@@ -1,0 +1,5 @@
+dist/
+coverage/
+vendor/
+public/units/
+package-lock.json

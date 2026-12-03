@@ -1,0 +1,72 @@
+# 素材
+
+## RTS Units 素材包
+
+- 來源：https://3d-asset.com/packs/rts-units/ （需免費帳號）
+- 版本：0.1.0（86 隻兵種、8 個陣營）
+- 授權：3D Asset Royalty-Free License，全文在 `vendor/rts-units/LICENSE.txt`
+
+### 授權重點
+
+| 可以                                   | 不可以                               |
+| -------------------------------------- | ------------------------------------ |
+| 個人與商業專案使用、無上限             | 原樣或修改後轉散布、轉售、公開原始檔 |
+| 修改、重新上色、組合                   | 用於訓練、微調或評估生成式模型       |
+| 包進遊戲發佈給玩家（即使玩家能拆出來） | 把模型或素材包當成自己的素材商品     |
+| 不需署名                               |                                      |
+
+因此：**素材包與同步出來的模型都不進 Git**（`vendor/`、`public/units/` 在 `.gitignore`）。打包後的遊戲（`dist/`）可以發佈。
+
+### 放置與同步
+
+```
+vendor/rts-units/          ← 解壓縮後的完整素材包（不要改裡面的檔案）
+  glb/                     ← 網頁版：Draco 壓縮 + WebP 貼圖（遊戲用這個）
+  dcc/                     ← 給 Blender / Unity / Godot 的未壓縮版
+  components/              ← React Three Fiber 元件（本專案不用）
+  preview/showroom.html    ← 雙擊即可瀏覽全部兵種
+  manifest.json            ← 每個檔案的大小與 sha256
+public/units/              ← `npm run sync-units` 產生，只含遊戲用到的模型
+```
+
+1. 下載 `pack.zip`，解壓縮到 `vendor/rts-units/`（確認 `vendor/rts-units/manifest.json` 存在）。
+2. `npm run dev` 或 `npm run build` 會自動執行同步：
+   - 讀取 `src/content/units.json` 列出的兵種；
+   - 從 `vendor/rts-units/glb/` 複製到 `public/units/`；
+   - 每個檔案都以 `manifest.json` 的 sha256 驗證，不符就中止；
+   - 移除 `public/units/` 中已不需要的檔案。
+3. 沒有素材包時同步會略過，遊戲使用 `src/assets/placeholderUnit.ts` 的替代單位。
+
+不要把素材包放在 `src/` 底下：裡面的 `.tsx` 元件會被 TypeScript 檢查而讓建置失敗。
+
+### 新增一個兵種
+
+1. 在 `vendor/rts-units/preview/showroom.html` 找到兵種，檔名是 `rts-units-<id>.glb`。
+2. 在 `src/content/units.json` 加一筆：
+   ```json
+   "bone-archer": { "file": "rts-units-bone-archer.glb", "role": "enemy" }
+   ```
+3. 在程式中以 id 使用（`UnitId` 型別會自動包含新 id）。
+4. `npm run sync-units`，確認輸出 `N units ready`。
+
+### 模型慣例（素材包保證）
+
+- 1 單位 = 1 公尺，+Y 向上，模型面向 −Z，原點在腳底。
+- 每隻一個 SkinnedMesh、一張 128px 像素圖集（騎兵 256px），貼圖要用最近鄰取樣。
+- 每隻都有的動畫片段：`Idle1`、`Idle2`、`Walk`、`Run`、`Attack1`、`DefendIn`、`DefendLoop`、`DefendOut`、`Hit`、`Death1`、`Death2`、`Victory`。其他片段（`Attack2`、`Cast1`、`Rally`…）依兵種而定，見 `manifest.json` 的 `rigs`。
+- 隊伍顏色畫在圖集中（飽和藍）。程式以 `render/teamColor.ts` 換成其他色相，原檔不動。
+
+## pixelfx（M5 使用）
+
+- 來源：https://github.com/patch-gg/pixelfx ，MIT 授權（部分改作自 Sprite Fusion 與 Hollow Crown，皆 MIT）。
+- 發佈時需保留其 MIT 授權聲明。
+- `gallery/fonts` 的字型**不在** MIT 範圍內，不要使用。
+- 其 Claude Code skill 的「發佈到 Patch」段落會建議 `curl | sh` 安裝 CLI 並公開發佈，本專案不採用。
+
+## 安全檢查紀錄
+
+| 日期       | 對象                     | 結果                                                                                              |
+| ---------- | ------------------------ | ------------------------------------------------------------------------------------------------- |
+| 2026-12-04 | RTS Units 0.1.0          | 265 個檔案 sha256 全部與 manifest 相符；無可執行檔；showroom 不連外                               |
+| 2026-12-04 | pixelfx 0.3.1            | 執行時無相依；工具只呼叫本機 ffmpeg；略過其 `curl \| sh` 發佈步驟                                 |
+| 2026-12-04 | ohmygame（評估後未採用） | Skill 本身無害但需安裝其桌面 App；App 安裝檔未簽章、預設開啟使用分析、內建 agent 預設跳過權限確認 |

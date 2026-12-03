@@ -1,0 +1,84 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #120f16;
+  color: #e8e2cf;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+#app canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  touch-action: none;
+}
+
+.hud {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 6px 8px;
+  background: rgb(10 8 14 / 0.72);
+  border: 1px solid rgb(232 226 207 / 0.18);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.hud .warn {
+  color: #ffb35c;
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  font-size: 12px;
+  opacity: 0.7;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.stick-base,
+.stick-knob {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  display: none;
+  transform: translate(-50%, -50%);
+}
+
+.stick-base {
+  width: 110px;
+  height: 110px;
+  border: 2px solid rgb(232 226 207 / 0.35);
+  background: rgb(232 226 207 / 0.08);
+}
+
+.stick-knob {
+  width: 46px;
+  height: 46px;
+  background: rgb(232 226 207 / 0.45);
+}
+
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+}

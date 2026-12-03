@@ -1,0 +1,114 @@
+const UP = ["KeyW", "ArrowUp"];
+const DOWN = ["KeyS", "ArrowDown"];
+const LEFT = ["KeyA", "ArrowLeft"];
+const RIGHT = ["KeyD", "ArrowRight"];
+const STICK_RADIUS = 50;
+
+export interface MoveVector {
+  /** Screen right, in [-1, 1]. */
+  x: number;
+  /** Screen down, in [-1, 1] (world +Z for this camera). */
+  z: number;
+}
+
+/**
+ * Keyboard (WASD / arrows) and a floating virtual stick for touch or mouse drag on the left of
+ * the screen. Produces one movement vector with length ≤ 1.
+ */
+export class Input {
+  private readonly keys = new Set<string>();
+  private readonly pressed = new Map<string, () => void>();
+  private readonly stick = { id: -1, ox: 0, oy: 0, x: 0, y: 0 };
+  private readonly base: HTMLDivElement;
+  private readonly knob: HTMLDivElement;
+
+  constructor(surface: HTMLElement, overlay: HTMLElement) {
+    this.base = overlay.appendChild(document.createElement("div"));
+    this.base.className = "stick-base";
+    this.knob = overlay.appendChild(document.createElement("div"));
+    this.knob.className = "stick-knob";
+
+    window.addEventListener("keydown", (e) => {
+      if (!e.repeat) this.pressed.get(e.code)?.();
+      this.keys.add(e.code);
+      if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
+    });
+    window.addEventListener("keyup", (e) => this.keys.delete(e.code));
+    window.addEventListener("blur", () => {
+      this.keys.clear();
+      this.releaseStick();
+    });
+
+    surface.addEventListener("pointerdown", (e) => {
+      if (this.stick.id !== -1 || e.clientX > window.innerWidth * 0.6) return;
+      surface.setPointerCapture(e.pointerId);
+      Object.assign(this.stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 });
+      this.drawStick();
+    });
+    surface.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== this.stick.id) return;
+      let dx = e.clientX - this.stick.ox;
+      let dy = e.clientY - this.stick.oy;
+      const len = Math.hypot(dx, dy);
+      if (len > STICK_RADIUS) {
+        dx = (dx / len) * STICK_RADIUS;
+        dy = (dy / len) * STICK_RADIUS;
+      }
+      this.stick.x = dx / STICK_RADIUS;
+      this.stick.y = dy / STICK_RADIUS;
+      this.drawStick();
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId === this.stick.id) this.releaseStick();
+    };
+    surface.addEventListener("pointerup", end);
+    surface.addEventListener("pointercancel", end);
+  }
+
+  /** Run `action` once per key press (ignores auto-repeat). */
+  onPress(code: string, action: () => void): void {
+    this.pressed.set(code, action);
+  }
+
+  read(out: MoveVector): MoveVector {
+    let x = this.axis(RIGHT) - this.axis(LEFT);
+    let z = this.axis(DOWN) - this.axis(UP);
+    if (this.stick.id !== -1) {
+      x += this.stick.x;
+      z += this.stick.y;
+    }
+    const len = Math.hypot(x, z);
+    if (len > 1) {
+      x /= len;
+      z /= len;
+    } else if (len < 0.12) {
+      x = 0;
+      z = 0;
+    }
+    out.x = x;
+    out.z = z;
+    return out;
+  }
+
+  private axis(codes: string[]): number {
+    return codes.some((c) => this.keys.has(c)) ? 1 : 0;
+  }
+
+  private releaseStick(): void {
+    this.stick.id = -1;
+    this.stick.x = 0;
+    this.stick.y = 0;
+    this.base.style.display = "none";
+    this.knob.style.display = "none";
+  }
+
+  private drawStick(): void {
+    const { ox, oy, x, y } = this.stick;
+    this.base.style.display = "block";
+    this.knob.style.display = "block";
+    this.base.style.left = `${ox}px`;
+    this.base.style.top = `${oy}px`;
+    this.knob.style.left = `${ox + x * STICK_RADIUS}px`;
+    this.knob.style.top = `${oy + y * STICK_RADIUS}px`;
+  }
+}

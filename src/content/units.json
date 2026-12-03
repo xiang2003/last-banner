@@ -1,0 +1,4 @@
+{
+  "lord-commander": { "file": "rts-units-lord-commander.glb", "role": "hero" },
+  "skeleton-warrior": { "file": "rts-units-skeleton-warrior.glb", "role": "enemy" }
+}

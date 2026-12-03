@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.vite/
+
+# RTS Units pack (3d-asset.com). Its licence forbids redistributing the files,
+# so neither the pack nor the copies served to the game are committed.
+vendor/
+public/units/
+
+# Local, per-developer Claude Code settings
+.claude/settings.local.json
