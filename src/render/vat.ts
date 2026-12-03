@@ -125,12 +125,18 @@ function floatTexture(data: Float32Array, height: number): THREE.DataTexture {
   return tex;
 }
 
-/** Name of the per-instance attribute: x = start frame, y = frame count, z = phase (s), w = playback speed. */
+/**
+ * Per-instance animation state, written by the swarm:
+ * x = first frame of the clip, y = frame count, z = start time t0 (s, on the shared clock),
+ * w = playback speed. A looping clip can start "in the middle" by moving t0 into the past.
+ */
 export const VAT_ANIM_ATTRIBUTE = "aAnim";
+/** Per-instance effects: x = 1 to loop the clip, 0 to hold its last frame; y = flash until (s). */
+export const VAT_FX_ATTRIBUTE = "aFx";
 
 /**
  * Toon material whose vertex stage reads position and normal from the VAT. `time` is shared so
- * every swarm animates from the same clock.
+ * every swarm animates from the same clock; pausing that clock freezes every swarm.
  */
 export function createVatMaterial(
   vat: VatData,
@@ -156,26 +162,41 @@ uniform int uVatVertexCount;
 uniform float uVatFps;
 uniform float uTime;
 attribute vec4 ${VAT_ANIM_ATTRIBUTE};
+attribute vec2 ${VAT_FX_ATTRIBUTE};
+varying float vVatFlash;
 ivec2 vatCoord(int frame) {
   int i = frame * uVatVertexCount + gl_VertexID;
   return ivec2(i % uVatWidth, i / uVatWidth);
 }
 int vatFrame() {
-  float local = floor((uTime * ${VAT_ANIM_ATTRIBUTE}.w + ${VAT_ANIM_ATTRIBUTE}.z) * uVatFps);
+  float local = max(0.0, floor((uTime - ${VAT_ANIM_ATTRIBUTE}.z) * ${VAT_ANIM_ATTRIBUTE}.w * uVatFps));
   float count = max(${VAT_ANIM_ATTRIBUTE}.y, 1.0);
-  return int(${VAT_ANIM_ATTRIBUTE}.x + mod(local, count));
+  float f = ${VAT_FX_ATTRIBUTE}.x > 0.5 ? mod(local, count) : min(local, count - 1.0);
+  return int(${VAT_ANIM_ATTRIBUTE}.x + f);
 }`,
       )
       .replace(
         "#include <beginnormal_vertex>",
         /* glsl */ `ivec2 vatTexel = vatCoord(vatFrame());
-vec3 objectNormal = texelFetch(uVatNrm, vatTexel, 0).xyz;`,
+vec3 objectNormal = texelFetch(uVatNrm, vatTexel, 0).xyz;
+vVatFlash = step(uTime, ${VAT_FX_ATTRIBUTE}.y);`,
       )
       .replace(
         "#include <begin_vertex>",
         /* glsl */ `vec3 transformed = texelFetch(uVatPos, vatTexel, 0).xyz;`,
       );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        /* glsl */ `#include <common>
+varying float vVatFlash;`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        /* glsl */ `#include <emissivemap_fragment>
+totalEmissiveRadiance += vec3(0.85) * vVatFlash;`,
+      );
   };
-  material.customProgramCacheKey = () => "vat-toon";
+  material.customProgramCacheKey = () => "vat-toon-fx";
   return material;
 }

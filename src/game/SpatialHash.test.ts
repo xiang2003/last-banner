@@ -35,6 +35,11 @@ describe("SpatialHash", () => {
     expect(neighbours(grid, 0, 0).has(1)).toBe(false);
   });
 
+  it("is empty before the first clear (regression: a query used to loop forever)", () => {
+    const grid = new SpatialHash(1, 4);
+    expect(neighbours(grid, 0, 0).size).toBe(0);
+  });
+
   it("forgets everything on clear", () => {
     const grid = new SpatialHash(1, 4);
     grid.clear();

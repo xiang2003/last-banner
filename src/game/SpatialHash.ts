@@ -16,6 +16,8 @@ export class SpatialHash {
     this.head = new Int32Array(1 << tableBits);
     this.next = new Int32Array(capacity);
     this.mask = (1 << tableBits) - 1;
+    // Start empty: a zero-filled head would point every bucket at index 0, whose next is also 0.
+    this.clear();
   }
 
   clear(): void {

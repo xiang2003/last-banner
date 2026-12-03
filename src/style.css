@@ -82,3 +82,189 @@ body {
   font-size: 14px;
   letter-spacing: 0.1em;
 }
+
+/* ---------- In-game UI (full resolution over the pixel canvas) ---------- */
+
+.ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --ui-gold: #e8c46a;
+  --ui-panel: rgb(14 10 18 / 0.86);
+  --ui-line: rgb(232 226 207 / 0.22);
+}
+
+.ui-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+}
+
+.ui-xp {
+  position: relative;
+  height: 14px;
+  background: rgb(10 8 14 / 0.8);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.ui-xp-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(#7af0ff, #2fa8d8);
+}
+
+.ui-xp-level {
+  position: absolute;
+  right: 8px;
+  top: 0;
+  font-size: 11px;
+  line-height: 14px;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 12px;
+  font-size: 15px;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 4px #000;
+}
+
+.ui-row > * {
+  flex: 1;
+}
+
+.ui-timer {
+  text-align: center;
+  font-size: 22px;
+  letter-spacing: 0.06em;
+}
+
+.ui-hp {
+  position: absolute;
+  left: 12px;
+  bottom: 40px;
+  width: min(260px, 40vw);
+  height: 16px;
+  background: rgb(10 8 14 / 0.8);
+  border: 1px solid var(--ui-line);
+}
+
+.ui-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(#ff6a5a, #b8282c);
+}
+
+.ui-hp-text {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  font-size: 11px;
+  line-height: 16px;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-weapons {
+  position: absolute;
+  left: 12px;
+  bottom: 62px;
+  font-size: 12px;
+  opacity: 0.85;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-modal {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: rgb(8 6 12 / 0.55);
+  pointer-events: auto;
+}
+
+.ui-modal-title {
+  font-size: 28px;
+  color: var(--ui-gold);
+  letter-spacing: 0.12em;
+  text-shadow: 0 2px 0 #000;
+}
+
+.ui-gameover .ui-modal-title {
+  color: #ff6a5a;
+}
+
+.ui-modal-hint {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.ui-summary {
+  font-size: 16px;
+}
+
+.ui-cards {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 0 12px;
+}
+
+.ui-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 190px;
+  min-height: 130px;
+  padding: 16px 14px 14px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--ui-panel);
+  border: 2px solid var(--ui-line);
+  cursor: pointer;
+}
+
+.ui-card:hover,
+.ui-card:focus-visible {
+  border-color: var(--ui-gold);
+  outline: none;
+}
+
+.ui-card-key {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+  font-size: 11px;
+  opacity: 0.5;
+}
+
+.ui-card-title {
+  font-size: 18px;
+  color: var(--ui-gold);
+}
+
+.ui-card-tag {
+  font-size: 11px;
+  color: #7af0ff;
+}
+
+.ui-card-text {
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0.9;
+}
+
+/* The debug overlay moves below the top bar now that the game has its own UI. */
+.hud {
+  top: 56px;
+}

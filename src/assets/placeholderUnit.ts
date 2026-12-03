@@ -5,7 +5,7 @@ import type { UnitSource } from "./unitLoader";
 /**
  * Procedural stand-ins for RTS Units models, used until the pack is downloaded. They follow the
  * pack's conventions (1 unit = 1 m, +Y up, facing −Z, pivot on the ground, one skinned mesh,
- * clips named Idle1 / Run / Walk) and are tessellated to about the pack's median triangle count,
+ * clips named Idle1 / Run / Walk / Death1) and are tessellated to about the pack's median triangle count,
  * so the same loading, baking and performance numbers apply to both.
  */
 
@@ -172,6 +172,19 @@ function skeletonWalkClip(): THREE.AnimationClip {
   return clip;
 }
 
+/** Topple backwards and lie still: enough to read as a death at game scale. */
+function deathClip(): THREE.AnimationClip {
+  const t = [0, 0.25, 0.7, 1.2];
+  return new THREE.AnimationClip("Death1", 1.2, [
+    hipsBob(t, [0, -0.15, -0.6, -0.68]),
+    rotation("spine", "x", t, [0, 0.4, 1.35, 1.45]),
+    rotation("legL", "x", t, [0, 0.3, 1.2, 1.3]),
+    rotation("legR", "x", t, [0, 0.2, 1.1, 1.25]),
+    rotation("armL", "z", t, [0, -0.6, -1.2, -1.3]),
+    rotation("armR", "z", t, [0, 0.6, 1.2, 1.3]),
+  ]);
+}
+
 function assemble(name: string, parts: Part[], clips: THREE.AnimationClip[]): UnitSource {
   const geometry = buildGeometry(parts);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
@@ -188,9 +201,13 @@ function assemble(name: string, parts: Part[], clips: THREE.AnimationClip[]): Un
 }
 
 export function placeholderHero(): UnitSource {
-  return assemble("lord-commander", HERO_PARTS, [idleClip(), swingClip("Run", 0.6, 0.75, 0.6, -0.16, 0.05)]);
+  return assemble("lord-commander", HERO_PARTS, [
+    idleClip(),
+    swingClip("Run", 0.6, 0.75, 0.6, -0.16, 0.05),
+    deathClip(),
+  ]);
 }
 
 export function placeholderSkeletonWarrior(): UnitSource {
-  return assemble("skeleton-warrior", SKELETON_PARTS, [idleClip(), skeletonWalkClip()]);
+  return assemble("skeleton-warrior", SKELETON_PARTS, [idleClip(), skeletonWalkClip(), deathClip()]);
 }
