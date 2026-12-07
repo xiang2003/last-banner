@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { ARMY, SOLDIERS, type SoldierId } from "../content/army";
 import { xpToNext } from "../content/balance";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { seededRng } from "../util/rng";
-import { Experience, Loadout, describeOffer } from "./progression";
+import { Experience, Loadout, describeOffer, draftKindAt } from "./progression";
 
 describe("Experience", () => {
   it("needs more XP for each level", () => {
@@ -33,17 +34,33 @@ describe("Loadout", () => {
     expect(l.passives.size).toBe(0);
   });
 
-  it("offers distinct cards for the next level of each item", () => {
+  it("offers three distinct upgrades for the next level of each item, and no soldiers", () => {
     const l = new Loadout();
     l.reset("whirl");
-    const offers = l.rollOffers(seededRng(1));
+    const offers = l.rollOffers(seededRng(1), "upgrade");
     expect(offers).toHaveLength(3);
-    const keys = offers.map((o) => (o.kind === "heal" ? "heal" : `${o.kind}:${o.id}`));
+    expect(offers.every((o) => o.kind === "weapon" || o.kind === "passive")).toBe(true);
+    const keys = offers.map((o) => (o.kind === "weapon" || o.kind === "passive" ? `${o.kind}:${o.id}` : ""));
     expect(new Set(keys).size).toBe(3);
     // The owned whirl offers its next level; anything new starts at level 1.
-    const levels = offers.map((o) => (o.kind === "heal" ? 0 : o.level));
+    const levels = offers.map((o) => (o.kind === "weapon" || o.kind === "passive" ? o.level : 0));
     const expected = offers.map((o) => (o.kind === "weapon" && o.id === "whirl" ? 2 : 1));
     expect(levels).toEqual(expected);
+  });
+
+  it("a recruit draft offers soldiers only, including a merge when one is possible", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    const first = l.rollOffers(seededRng(1), "recruit");
+    expect(first).toHaveLength(Math.min(ARMY.recruitDraftSize, Object.keys(SOLDIERS).length));
+    expect(first.every((o) => o.kind === "recruit" && o.isNew)).toBe(true);
+
+    l.roster.recruit("archer");
+    l.roster.recruit("archer");
+    for (let seed = 0; seed < 20; seed++) {
+      const draft = l.rollOffers(seededRng(seed), "recruit");
+      expect(draft).toContainEqual({ kind: "recruit", id: "archer", star: 2, isNew: false });
+    }
   });
 
   it("never offers an item past its max level, and heals when all is maxed", () => {
@@ -53,8 +70,27 @@ describe("Loadout", () => {
       l.weapons.set(id, WEAPONS[id].levels.length);
     for (const id of Object.keys(PASSIVES) as (keyof typeof PASSIVES)[])
       l.passives.set(id, PASSIVES[id].levels.length);
-    expect(l.candidates()).toEqual([]);
-    expect(l.rollOffers(seededRng(2))).toEqual([{ kind: "heal", amount: 30 }]);
+    // A full army of ★3 soldiers (27 recruits of a type make three ★3): nobody can join.
+    for (const id of Object.keys(SOLDIERS) as SoldierId[]) for (let k = 0; k < 27; k++) l.roster.recruit(id);
+    expect(l.roster.size).toBe(ARMY.maxSoldiers);
+    expect(l.upgradeCandidates()).toEqual([]);
+    expect(l.recruitCandidates()).toEqual([]);
+    const heal = [{ kind: "heal", amount: 30 }];
+    expect(l.rollOffers(seededRng(2), "upgrade")).toEqual(heal);
+    // A recruit draft with nobody to recruit falls back to the upgrade draft.
+    expect(l.rollOffers(seededRng(2), "recruit")).toEqual(heal);
+  });
+
+  it("makes every third level a recruit draft", () => {
+    expect([2, 3, 4, 5, 6, 9, 10].map(draftKindAt)).toEqual([
+      "upgrade",
+      "recruit",
+      "upgrade",
+      "upgrade",
+      "recruit",
+      "recruit",
+      "upgrade",
+    ]);
   });
 
   it("combines passives", () => {

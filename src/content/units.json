@@ -1,4 +1,8 @@
 {
   "lord-commander": { "file": "rts-units-lord-commander.glb", "role": "hero" },
-  "skeleton-warrior": { "file": "rts-units-skeleton-warrior.glb", "role": "enemy" }
+  "skeleton-warrior": { "file": "rts-units-skeleton-warrior.glb", "role": "enemy" },
+  "footman": { "file": "rts-units-footman.glb", "role": "ally" },
+  "archer": { "file": "rts-units-archer.glb", "role": "ally" },
+  "orc-grunt": { "file": "rts-units-orc-grunt.glb", "role": "ally" },
+  "axe-thrower": { "file": "rts-units-axe-thrower.glb", "role": "ally" }
 }

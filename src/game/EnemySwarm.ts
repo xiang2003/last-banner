@@ -34,6 +34,19 @@ export interface SwarmOptions {
   rng?: Rng;
 }
 
+/**
+ * Other bodies the swarm cannot walk through (the hero's soldiers). The swarm pushes enemies out
+ * of each circle and counts, per blocker, the living enemies touching it.
+ */
+export interface Blockers {
+  count: number;
+  x: Float32Array;
+  z: Float32Array;
+  radius: Float32Array;
+  /** Written by `update`: enemies within contact reach of each blocker. */
+  touching: Uint16Array;
+}
+
 const STEER_RATE = 6;
 const TURN_RATE = 10;
 /** Velocity gained per metre of overlap with neighbours. */
@@ -282,9 +295,16 @@ export class EnemySwarm {
 
   /**
    * Step the simulation. Returns how many living enemies touch the hero (within `contactReach`
-   * beyond the keep-out ring).
+   * beyond the keep-out ring); per-blocker contacts go to `blockers.touching`.
    */
-  update(dt: number, hx: number, hz: number, heroRadius: number, contactReach: number): number {
+  update(
+    dt: number,
+    hx: number,
+    hz: number,
+    heroRadius: number,
+    contactReach: number,
+    blockers?: Blockers,
+  ): number {
     const now = this.time.value;
     this.removeExpiredCorpses(now);
 
@@ -300,6 +320,8 @@ export class EnemySwarm {
     const turn = 1 - Math.exp(-dt * TURN_RATE);
     const friction = Math.exp(-dt * CORPSE_FRICTION);
     let touching = 0;
+    const nb = blockers?.count ?? 0;
+    if (blockers) blockers.touching.fill(0, 0, nb);
 
     grid.clear();
     for (let i = 0; i < n; i++) if (state[i] === ALIVE) grid.insert(i, x[i], z[i]);
@@ -366,6 +388,7 @@ export class EnemySwarm {
         z[i] = hz + (hdz / hd) * keepOut;
       }
       if (hd2 <= touch2) touching++;
+      if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach);
 
       // Face the hero rather than the jittery velocity, so a jammed crowd still reads as "coming at you".
       yaw[i] = turnToward(yaw[i], yawToward(dx, dz), turn);
@@ -373,6 +396,25 @@ export class EnemySwarm {
 
     this.writeMatrices(now);
     return touching;
+  }
+
+  /** Push enemy `i` out of every blocker and count contacts. */
+  private collideBlockers(i: number, b: Blockers, r: number, reach: number): void {
+    const { x, z } = this;
+    for (let k = 0; k < b.count; k++) {
+      const keep = b.radius[k] + r;
+      const dx = x[i] - b.x[k];
+      const dz = z[i] - b.z[k];
+      const d2 = dx * dx + dz * dz;
+      const reach2 = (keep + reach) * (keep + reach);
+      if (d2 > reach2) continue;
+      b.touching[k]++;
+      if (d2 < keep * keep) {
+        const d = Math.sqrt(d2) || 1e-4;
+        x[i] = b.x[k] + (dx / d) * keep;
+        z[i] = b.z[k] + (dz / d) * keep;
+      }
+    }
   }
 
   private walkSpeed(i: number): number {

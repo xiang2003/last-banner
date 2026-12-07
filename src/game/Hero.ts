@@ -26,6 +26,8 @@ export class Hero {
   speed: number;
   /** Multiplies `speed` (passives). */
   speedMul = 1;
+  /** Absorbs damage before HP does (army synergy). */
+  shield = 0;
   private invulnerableUntil = 0;
   private hurtUntil = 0;
   private readonly mixer: THREE.AnimationMixer;
@@ -70,6 +72,7 @@ export class Hero {
     this.hp = this.stats.maxHp;
     this.speed = this.stats.speed;
     this.speedMul = 1;
+    this.shield = 0;
     this.invulnerableUntil = 0;
     this.hurtUntil = 0;
     this.position.set(0, 0, 0);
@@ -81,11 +84,18 @@ export class Hero {
   /** Apply damage unless still invulnerable from the last hit. Returns true if it landed. */
   takeDamage(amount: number, now: number): boolean {
     if (!this.alive || now < this.invulnerableUntil) return false;
-    this.hp = Math.max(0, this.hp - amount);
+    const absorbed = Math.min(this.shield, amount);
+    this.shield -= absorbed;
+    this.hp = Math.max(0, this.hp - (amount - absorbed));
     this.invulnerableUntil = now + this.stats.invulnerableFor;
     this.hurtUntil = now + HURT_FLASH;
     if (!this.alive) this.play(this.death, 0.1);
     return true;
+  }
+
+  /** Raise the shield to `amount` (shields do not stack). */
+  addShield(amount: number): void {
+    if (this.alive) this.shield = Math.max(this.shield, amount);
   }
 
   heal(amount: number): void {

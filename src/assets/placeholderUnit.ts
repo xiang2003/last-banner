@@ -211,3 +211,43 @@ export function placeholderHero(): UnitSource {
 export function placeholderSkeletonWarrior(): UnitSource {
   return assemble("skeleton-warrior", SKELETON_PARTS, [idleClip(), skeletonWalkClip(), deathClip()]);
 }
+
+/** Overhead swing: wind up, strike down, recover. */
+function attackClip(): THREE.AnimationClip {
+  const t = [0, 0.3, 0.45, 0.8];
+  return new THREE.AnimationClip("Attack1", 0.8, [
+    rotation("armR", "x", t, [0, -2.2, 0.6, 0]),
+    rotation("armL", "x", t, [0, -0.4, 0.2, 0]),
+    rotation("spine", "x", t, [0, -0.15, 0.25, 0]),
+  ]);
+}
+
+export interface PlaceholderSoldierLook {
+  /** Tunic colour (team trim in the real models). */
+  body: number;
+  skin: number;
+  /** A long weapon in the right hand (sword/axe) or a bow in the left. */
+  weapon: "blade" | "bow";
+}
+
+/** A generic soldier in the hero's proportions, coloured and armed per type. */
+export function placeholderSoldier(name: string, look: PlaceholderSoldierLook): UnitSource {
+  const parts: Part[] = [
+    ...mirrored({ bone: "leg", size: [0.2, 0.82, 0.24], center: [0.13, 0.43, 0], color: 0x4a4038 }),
+    { bone: "spine", size: [0.52, 0.58, 0.32], center: [0, 1.13, 0], color: look.body },
+    { bone: "head", size: [0.34, 0.34, 0.34], center: [0, 1.6, 0], color: look.skin },
+    { bone: "head", size: [0.38, 0.1, 0.38], center: [0, 1.8, 0], color: 0x8a8f98 },
+    ...mirrored({ bone: "arm", size: [0.15, 0.6, 0.18], center: [0.35, 1.08, 0], color: look.body }),
+  ];
+  if (look.weapon === "blade") {
+    parts.push({ bone: "armR", size: [0.07, 0.8, 0.07], center: [0.37, 0.72, -0.15], color: 0xdfe6ee });
+  } else {
+    parts.push({ bone: "armL", size: [0.05, 0.9, 0.05], center: [-0.37, 1.0, -0.2], color: 0x8a6a48 });
+  }
+  return assemble(name, parts, [
+    idleClip(),
+    swingClip("Run", 0.6, 0.75, 0.6, -0.16, 0.05),
+    attackClip(),
+    deathClip(),
+  ]);
+}

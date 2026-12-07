@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE, xpToNext } from "../content/balance";
-import { makeGems, makeHero, makeSwarm, place } from "../test-support/fixtures";
+import { makeArmy, makeGems, makeHero, makeSwarm, place } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
 import type { MoveVector } from "./Input";
 import { Session } from "./Session";
@@ -11,7 +11,7 @@ function makeSession() {
   const { swarm, time } = makeSwarm({ capacity: 400 });
   const hero = makeHero();
   const gems = makeGems();
-  const session = new Session({ hero, swarm, gems, time, rng: seededRng(3) });
+  const session = new Session({ hero, army: makeArmy(), swarm, gems, time, rng: seededRng(3) });
   return { session, hero, swarm, gems, time };
 }
 
@@ -97,5 +97,40 @@ describe("Session", () => {
     session.offers = [{ kind: "passive", id: "vigor", level: 1 }];
     session.choose(0);
     expect(hero.maxHp).toBe(BALANCE.hero.maxHp + 20);
+  });
+
+  it("a recruit card adds a soldier to the army, and a restart disbands it", () => {
+    const { session, gems } = makeSession();
+    gems.drop(0.5, 0, xpToNext(1));
+    session.update(1 / 60, STILL);
+    session.offers = [{ kind: "recruit", id: "footman", star: 1, isNew: true }];
+    session.choose(0);
+    expect(session.army.list.map((s) => s.type)).toEqual(["footman"]);
+    session.restart();
+    expect(session.army.list).toHaveLength(0);
+  });
+
+  it("switches formation only while playing", () => {
+    const { session, gems } = makeSession();
+    session.toggleFormation();
+    expect(session.army.formation).toBe("spread");
+    gems.drop(0.5, 0, xpToNext(1));
+    session.update(1 / 60, STILL);
+    expect(session.state).toBe("levelup");
+    session.toggleFormation();
+    expect(session.army.formation).toBe("spread");
+  });
+
+  it("every third level is a recruit draft, also inside a chain of level-ups", () => {
+    const { session, gems } = makeSession();
+    gems.drop(0.5, 0, xpToNext(1) + xpToNext(2));
+    session.update(1 / 60, STILL);
+    expect(session.draft).toBe("upgrade"); // Lv 2
+    session.choose(0);
+    expect(session.draft).toBe("recruit"); // Lv 3
+    expect(session.offers.every((o) => o.kind === "recruit")).toBe(true);
+    session.choose(0);
+    expect(session.army.list).toHaveLength(1);
+    expect(session.state).toBe("playing");
   });
 });

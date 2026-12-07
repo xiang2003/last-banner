@@ -1,10 +1,13 @@
 import * as THREE from "three";
 import { CONFIG } from "./config";
 import { placeholderHero, placeholderSkeletonWarrior } from "./assets/placeholderUnit";
+import { createSoldierKit, loadSoldierSources } from "./assets/soldierKit";
 import { CLIPS, loadUnit, requireClip } from "./assets/unitLoader";
+import { ARMY } from "./content/army";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { HERO_UNIT, STAGE1_ENEMY } from "./content/units";
 import { Hud } from "./debug/Hud";
+import { Army } from "./game/army/Army";
 import { EnemySwarm } from "./game/EnemySwarm";
 import { Gems } from "./game/Gems";
 import { Hero } from "./game/Hero";
@@ -25,6 +28,7 @@ declare global {
     __game?: {
       session: Session;
       swarm: EnemySwarm;
+      army: Army;
       /** Spawn `n` extra enemies around the hero (stress testing). */
       spawn(n: number): void;
       stats(): { fps: number; draws: number; triangles: number; enemies: number };
@@ -58,9 +62,10 @@ async function main(): Promise<void> {
   view.onResize = (w, h) => follow.setViewport(w, h);
   follow.setViewport(view.width, view.height);
 
-  const [heroAsset, enemyAsset] = await Promise.all([
+  const [heroAsset, enemyAsset, soldierAssets] = await Promise.all([
     loadUnit(HERO_UNIT, placeholderHero),
     loadUnit(STAGE1_ENEMY, placeholderSkeletonWarrior),
+    loadSoldierSources(),
   ]);
 
   const hero = new Hero(heroAsset, BALANCE.hero);
@@ -101,10 +106,13 @@ async function main(): Promise<void> {
   const effects = new Effects();
   scene.add(effects.group);
 
-  const shadows = new BlobShadows(CONFIG.enemyCapacity + 1);
+  const army = new Army(createSoldierKit(soldierAssets), { enemyRadius: CONFIG.enemyRadius, effects });
+  scene.add(army.group);
+
+  const shadows = new BlobShadows(CONFIG.enemyCapacity + ARMY.maxSoldiers + 1);
   scene.add(shadows.mesh);
 
-  const session = new Session({ hero, swarm, gems, effects, time });
+  const session = new Session({ hero, army, swarm, gems, effects, time });
   const spawn = (n: number) => {
     const hp = enemyHpAt(session.elapsed);
     for (let k = 0; k < n; k++) swarm.spawn(hero.position.x, hero.position.z, hp);
@@ -115,10 +123,11 @@ async function main(): Promise<void> {
   const hud = new Hud(app, CONFIG.showHud);
   const hint = app.appendChild(document.createElement("div"));
   hint.className = "hint";
-  hint.textContent = "WASD／方向鍵／左側拖曳 移動";
+  hint.textContent = "WASD／方向鍵／左側拖曳 移動　空白鍵 切換陣形";
 
   const input = new Input(renderer.domElement, app);
   input.onPress("KeyH", () => hud.toggle());
+  input.onPress("Space", () => session.toggleFormation());
 
   let lastFps = 0;
   let frames = 0;
@@ -126,6 +135,7 @@ async function main(): Promise<void> {
   window.__game = {
     session,
     swarm,
+    army,
     spawn,
     stats: () => ({
       fps: lastFps,
@@ -152,9 +162,11 @@ async function main(): Promise<void> {
 
     session.update(dt, input.read(move));
 
-    shadows.set(0, hero.position.x, hero.position.z, 1.0);
-    for (let i = 0; i < swarm.count; i++) shadows.set(i + 1, swarm.x[i], swarm.z[i], 0.8);
-    shadows.commit(swarm.count + 1);
+    let shadow = 0;
+    shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
+    for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
+    for (let i = 0; i < swarm.count; i++) shadows.set(shadow++, swarm.x[i], swarm.z[i], 0.8);
+    shadows.commit(shadow);
     follow.update(hero.position, dt);
     renderer.render(scene, follow.camera);
     ui.update();

@@ -268,3 +268,88 @@ body {
 .hud {
   top: 56px;
 }
+
+/* ---------- Army ---------- */
+
+.ui-army {
+  position: absolute;
+  right: 12px;
+  top: 64px;
+  width: 168px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-synergies {
+  color: var(--ui-gold);
+  line-height: 1.6;
+}
+
+.ui-army-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ui-soldier {
+  display: grid;
+  grid-template-columns: 1fr 56px;
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  align-items: center;
+}
+
+.ui-soldier-hp {
+  height: 5px;
+  background: rgb(10 8 14 / 0.8);
+  border: 1px solid var(--ui-line);
+}
+
+.ui-soldier-hp-fill {
+  height: 100%;
+  background: #7ad86a;
+}
+
+.ui-soldier-status {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  color: #7fc8ff;
+  min-height: 0;
+}
+
+.ui-soldier-status:empty {
+  display: none;
+}
+
+.ui-soldier-status.fallen {
+  color: #ff8a6a;
+}
+
+.ui-formation {
+  position: absolute;
+  right: 12px;
+  bottom: 40px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: var(--ui-panel);
+  border: 2px solid var(--ui-line);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ui-formation.spread {
+  border-color: var(--ui-gold);
+}
+
+.ui-levelup.recruit .ui-modal-title {
+  color: #7fc8ff;
+}
+
+.ui-levelup.recruit .ui-card {
+  width: 170px;
+}

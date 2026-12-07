@@ -47,14 +47,17 @@ public/units/              ← `npm run sync-units` 產生，只含遊戲用到�
    "bone-archer": { "file": "rts-units-bone-archer.glb", "role": "enemy" }
    ```
 3. 在程式中以 id 使用（`UnitId` 型別會自動包含新 id）。
+   - 可招募兵種：在 `src/content/army.ts` 的 `SOLDIERS` 加一筆（`unit` 填這個 id），並在 `src/assets/soldierKit.ts` 的 `PLACEHOLDER_LOOKS` 給它替代外觀。需要 `Idle1`、`Run`、`Attack1`、`Death1` 四段動畫。
 4. `npm run sync-units`，確認輸出 `N units ready`。
+
+目前使用 6 隻：領主指揮官（英雄）、骷髏戰士（敵人）、步兵、弓箭手、獸人步兵、投斧手（可招募）。
 
 ### 模型慣例（素材包保證）
 
 - 1 單位 = 1 公尺，+Y 向上，模型面向 −Z，原點在腳底。
 - 每隻一個 SkinnedMesh、一張 128px 像素圖集（騎兵 256px），貼圖要用最近鄰取樣。
 - 每隻都有的動畫片段：`Idle1`、`Idle2`、`Walk`、`Run`、`Attack1`、`DefendIn`、`DefendLoop`、`DefendOut`、`Hit`、`Death1`、`Death2`、`Victory`。其他片段（`Attack2`、`Cast1`、`Rally`…）依兵種而定，見 `manifest.json` 的 `rigs`。
-- 隊伍顏色畫在圖集中（飽和藍）。程式以 `render/teamColor.ts` 換成其他色相，原檔不動。
+- 隊伍顏色畫在圖集中（飽和藍）。程式以 `render/teamColor.ts` 換成其他色相，原檔不動：敵人換成深紅；兵種 ★2 換成金色、★3 換成紫色。
 
 ## pixelfx（M5 使用）
 

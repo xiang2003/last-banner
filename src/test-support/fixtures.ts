@@ -4,8 +4,10 @@
  */
 import type * as THREE from "three";
 import { placeholderHero, placeholderSkeletonWarrior } from "../assets/placeholderUnit";
+import { createSoldierKit, placeholderSoldiers } from "../assets/soldierKit";
 import { CLIPS, requireClip } from "../assets/unitLoader";
 import { BALANCE } from "../content/balance";
+import { Army } from "../game/army/Army";
 import { EnemySwarm, type SwarmOptions } from "../game/EnemySwarm";
 import { Gems } from "../game/Gems";
 import { Hero } from "../game/Hero";
@@ -13,6 +15,7 @@ import { bakeVat, type VatData } from "../render/vat";
 import { seededRng } from "../util/rng";
 
 let vat: VatData | undefined;
+let soldierKit: ReturnType<typeof createSoldierKit> | undefined;
 
 /** Baking is the slow part, so tests share one VAT (its geometry gets the swarm's attributes). */
 function sharedVat(): VatData {
@@ -51,6 +54,11 @@ export function makeSwarm(
 
 export function makeHero(): Hero {
   return new Hero(placeholderHero(), BALANCE.hero);
+}
+
+export function makeArmy(seed = 11): Army {
+  soldierKit ??= createSoldierKit(placeholderSoldiers());
+  return new Army(soldierKit, { enemyRadius: SWARM_OPTIONS.radius, rng: seededRng(seed) });
 }
 
 export function makeGems(): Gems {

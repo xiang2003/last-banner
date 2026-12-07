@@ -1,0 +1,386 @@
+import * as THREE from "three";
+import {
+  ARMY,
+  FACTIONS,
+  FORMATIONS,
+  STARTING_FORMATION,
+  SYNERGY,
+  type FactionId,
+  type FormationId,
+} from "../../content/army";
+import type { Effects } from "../../render/Effects";
+import { defaultRng, type Rng } from "../../util/rng";
+import type { Blockers, EnemySwarm } from "../EnemySwarm";
+import type { Hero } from "../Hero";
+import { Projectiles } from "./Projectiles";
+import type { Roster } from "./Roster";
+import { Soldier, type SoldierKit } from "./Soldier";
+
+export interface ArmyOptions {
+  /** Enemy body radius, for melee reach. */
+  enemyRadius: number;
+  effects?: Effects;
+  rng?: Rng;
+}
+
+/** A faction's synergy right now: soldiers counted and the highest tier reached (0 = none). */
+export interface SynergyState {
+  faction: FactionId;
+  count: number;
+  tier: number;
+}
+
+const SHOT_COLORS = { kingdom: 0xf2e6c8, horde: 0xb7c0c8 } as const;
+const MELEE_HIT_COLOR = 0xfff0c0;
+const SHIELD_COLOR = 0x7fc8ff;
+const BERSERK_COLOR = 0xff5030;
+/** Slots in the first ring; each further ring holds this many more. */
+const RING_SLOTS = 6;
+const FACTION_IDS = Object.keys(FACTIONS) as FactionId[];
+
+/**
+ * Slot offsets (x, z pairs) around the hero for `n` soldiers in a formation: rings of 6, 12, …
+ * The first slot sits behind the hero (+Z is toward the camera).
+ */
+export function formationSlots(n: number, formation: FormationId, out: Float32Array): void {
+  const f = FORMATIONS[formation];
+  let placed = 0;
+  for (let ring = 0; placed < n; ring++) {
+    const inRing = Math.min(n - placed, RING_SLOTS * (ring + 1));
+    const radius = f.ringRadius + f.ringStep * ring;
+    // Stagger alternate rings so outer soldiers stand in the gaps of the inner ones.
+    const offset = Math.PI / 2 + (ring % 2) * (Math.PI / inRing);
+    for (let k = 0; k < inRing; k++, placed++) {
+      const a = offset + (k / inRing) * Math.PI * 2;
+      out[placed * 2] = Math.cos(a) * radius;
+      out[placed * 2 + 1] = Math.sin(a) * radius;
+    }
+  }
+}
+
+/**
+ * The hero's soldiers. Follows the roster (who is recruited) and simulates the rest: formation
+ * slots, chasing and hitting enemies, arrows, contact damage, banners and faction synergies.
+ */
+export class Army {
+  readonly group = new THREE.Group();
+  /** Living soldiers as obstacles for the swarm (index-aligned with `blockerOwner`). */
+  readonly blockers: Blockers = {
+    count: 0,
+    x: new Float32Array(ARMY.maxSoldiers),
+    z: new Float32Array(ARMY.maxSoldiers),
+    radius: new Float32Array(ARMY.maxSoldiers).fill(ARMY.radius),
+    touching: new Uint16Array(ARMY.maxSoldiers),
+  };
+  formation: FormationId = STARTING_FORMATION;
+  /** Enemies killed by soldiers this run. */
+  kills = 0;
+  private soldiers: Soldier[] = [];
+  private roster?: Roster;
+  private readonly blockerOwner: Soldier[] = [];
+  private readonly slots = new Float32Array(ARMY.maxSoldiers * 2);
+  private readonly target = new Int32Array(1);
+  private readonly projectiles: Projectiles;
+  private readonly rng: Rng;
+  private shieldTimer = 0;
+  private now = 0;
+  // Synergy tiers, refreshed whenever the roster changes.
+  private kingdomTier = 0;
+  private hordeTier = 0;
+  // Melee splash runs through one bound callback so attacks do not allocate closures.
+  private hitDamage = 0;
+  private hitX = 0;
+  private hitZ = 0;
+  private hitBy?: Soldier;
+  private hitSwarm?: EnemySwarm;
+  private readonly hitOne = (i: number): void => {
+    if (this.hitSwarm!.damage(i, this.hitDamage, this.hitX, this.hitZ)) this.credit(this.hitBy!);
+  };
+  private readonly onShotKill = (owner: Soldier): void => this.credit(owner);
+
+  constructor(
+    private readonly kit: SoldierKit,
+    private readonly opts: ArmyOptions,
+  ) {
+    this.rng = opts.rng ?? defaultRng;
+    this.projectiles = new Projectiles(opts.effects);
+  }
+
+  /** Soldiers in roster order, fallen ones included (for the UI and shadows). */
+  get list(): readonly Soldier[] {
+    return this.soldiers;
+  }
+
+  get living(): number {
+    let n = 0;
+    for (const s of this.soldiers) if (s.alive) n++;
+    return n;
+  }
+
+  toggleFormation(): void {
+    this.formation = this.formation === "wall" ? "spread" : "wall";
+  }
+
+  synergies(): SynergyState[] {
+    return FACTION_IDS.map((faction) => {
+      const count = this.roster?.factionCount(faction) ?? 0;
+      return { faction, count, tier: tierFor(faction, count) };
+    });
+  }
+
+  /**
+   * Make the soldiers match `roster`: drop the ones no longer in it (merged away) and create new
+   * ones. A soldier born from a merge appears where the merged ones stood.
+   */
+  sync(roster: Roster, heroX: number, heroZ: number): void {
+    this.roster = roster;
+    const keep = new Set(roster.list().map((e) => e.uid));
+    let mergeX = Number.NaN;
+    let mergeZ = 0;
+    for (const s of this.soldiers) {
+      if (keep.has(s.uid)) continue;
+      if (Number.isNaN(mergeX)) {
+        mergeX = s.position.x;
+        mergeZ = s.position.z;
+      }
+      this.group.remove(s.object);
+    }
+    const byUid = new Map(this.soldiers.map((s) => [s.uid, s]));
+    this.soldiers = roster.list().map((e) => {
+      const existing = byUid.get(e.uid);
+      if (existing) return existing;
+      const s = new Soldier(e.uid, e.type, e.star, this.kit);
+      if (Number.isNaN(mergeX)) {
+        const a = this.rng() * Math.PI * 2;
+        s.position.set(heroX + Math.cos(a) * 1.5, 0, heroZ + Math.sin(a) * 1.5);
+      } else {
+        s.position.set(mergeX, 0, mergeZ);
+        this.opts.effects?.ring(mergeX, mergeZ, 1.6, 0xffd060, 0.5);
+      }
+      this.group.add(s.object);
+      return s;
+    });
+    this.kingdomTier = tierFor("kingdom", roster.factionCount("kingdom"));
+    this.hordeTier = tierFor("horde", roster.factionCount("horde"));
+    this.writeBlockers();
+  }
+
+  clear(): void {
+    for (const s of this.soldiers) this.group.remove(s.object);
+    this.soldiers = [];
+    this.projectiles.clear();
+    this.blockers.count = 0;
+    this.formation = STARTING_FORMATION;
+    this.kills = 0;
+    this.shieldTimer = 0;
+    this.kingdomTier = 0;
+    this.hordeTier = 0;
+  }
+
+  /** Damage from enemies touching soldiers, read from `blockers.touching` after the swarm moved. */
+  applyContacts(dt: number, now: number): void {
+    const b = this.blockers;
+    const taken =
+      ARMY.contactDps *
+      dt *
+      FORMATIONS[this.formation].damageTakenMul *
+      (this.kingdomTier >= 1 ? SYNERGY.kingdomArmor : 1);
+    for (let k = 0; k < b.count; k++) {
+      const n = Math.min(b.touching[k], ARMY.maxAttackers);
+      if (n > 0) this.blockerOwner[k].takeDamage(n * taken, now);
+    }
+  }
+
+  /** Move, fight, revive and expire. `playing` false freezes everything but animation. */
+  update(dt: number, now: number, swarm: EnemySwarm, hero: Hero, playing: boolean): void {
+    this.now = now;
+    if (playing) {
+      this.updateShield(dt, hero);
+      this.updateBanners(now, hero);
+      this.layoutSlots();
+      const speed = hero.speed * hero.speedMul * ARMY.speedOverHero;
+      const regen = ARMY.regenPerSecond * dt;
+      for (const s of this.soldiers) {
+        if (!s.alive) continue;
+        s.hp = Math.min(s.maxHp, s.hp + s.maxHp * regen);
+        this.updateSoldier(s, dt, now, swarm, hero, speed);
+      }
+      this.projectiles.update(dt, swarm, this.onShotKill);
+    }
+    for (const s of this.soldiers) if (s.fallen || !playing) s.animate(dt, now, false);
+    this.writeBlockers();
+  }
+
+  private updateSoldier(
+    s: Soldier,
+    dt: number,
+    now: number,
+    swarm: EnemySwarm,
+    hero: Hero,
+    speed: number,
+  ): void {
+    const f = FORMATIONS[this.formation];
+    const sx = hero.position.x + this.slots[s.slot * 2];
+    const sz = hero.position.z + this.slots[s.slot * 2 + 1];
+    const def = s.def;
+    const melee = def.role === "melee";
+    const reach = melee ? ARMY.radius + this.opts.enemyRadius + def.range : def.range * f.rangeMul;
+
+    // Left far behind (stuck behind a wall of enemies): rejoin at the slot.
+    if (Math.hypot(s.position.x - sx, s.position.z - sz) > ARMY.leash) s.position.set(sx, 0, sz);
+
+    // Melee soldiers look for enemies near their slot and step out to meet them; ranged ones
+    // shoot from where they stand.
+    const found = melee
+      ? swarm.nearestAlive(sx, sz, 1, f.engage + reach, this.target)
+      : swarm.nearestAlive(s.position.x, s.position.z, 1, reach, this.target);
+    const t = found > 0 ? this.target[0] : -1;
+
+    let goalX = sx;
+    let goalZ = sz;
+    let tx = 0;
+    let tz = 0;
+    let inReach = false;
+    if (t >= 0) {
+      tx = swarm.x[t];
+      tz = swarm.z[t];
+      const ex = tx - s.position.x;
+      const ez = tz - s.position.z;
+      const d = Math.hypot(ex, ez) || 1e-4;
+      inReach = d <= reach;
+      if (melee) {
+        // Stop just inside reach rather than walking into the enemy.
+        const stop = reach * 0.8;
+        goalX = tx - (ex / d) * stop;
+        goalZ = tz - (ez / d) * stop;
+      }
+    }
+
+    const gx = goalX - s.position.x;
+    const gz = goalZ - s.position.z;
+    const gd = Math.hypot(gx, gz);
+    const moving = gd > 0.15;
+    if (moving) {
+      const step = Math.min(gd, speed * dt);
+      s.position.x += (gx / gd) * step;
+      s.position.z += (gz / gd) * step;
+    }
+    if (t >= 0) s.face(tx - s.position.x, tz - s.position.z, dt);
+    else if (moving) s.face(gx, gz, dt);
+
+    const attackSpeed = this.attackSpeed(s, now);
+    s.cooldown -= dt * attackSpeed;
+    if (t >= 0 && inReach && s.cooldown <= 0) {
+      s.cooldown = def.cooldown;
+      s.swing(now, def.cooldown / attackSpeed);
+      if (melee) this.strike(s, t, swarm);
+      else
+        this.projectiles.fire(
+          s,
+          s.position.x,
+          s.position.z,
+          tx,
+          tz,
+          def.projectileSpeed ?? 15,
+          s.damage,
+          def.splash,
+          SHOT_COLORS[def.faction],
+        );
+    }
+    s.animate(dt, now, moving);
+  }
+
+  private strike(s: Soldier, t: number, swarm: EnemySwarm): void {
+    const x = swarm.x[t];
+    const z = swarm.z[t];
+    if (s.def.splash > 0) {
+      this.hitSwarm = swarm;
+      this.hitBy = s;
+      this.hitDamage = s.damage;
+      this.hitX = s.position.x;
+      this.hitZ = s.position.z;
+      swarm.forEachAliveInRadius(x, z, s.def.splash, this.hitOne);
+      this.opts.effects?.ring(x, z, s.def.splash, MELEE_HIT_COLOR, 0.18);
+    } else {
+      if (swarm.damage(t, s.damage, s.position.x, s.position.z)) this.credit(s);
+      this.opts.effects?.ring(x, z, 0.5, MELEE_HIT_COLOR, 0.12);
+    }
+  }
+
+  private credit(s: Soldier): void {
+    this.kills++;
+    if (this.hordeTier >= 2 && s.def.faction === "horde" && this.rng() < SYNERGY.hordeBerserkChance) {
+      s.berserkUntil = this.now + SYNERGY.hordeBerserkTime;
+      this.opts.effects?.ring(s.position.x, s.position.z, 1.0, BERSERK_COLOR, 0.35);
+    }
+  }
+
+  private attackSpeed(s: Soldier, now: number): number {
+    let mul = FORMATIONS[this.formation].attackSpeedMul;
+    if (this.hordeTier >= 1) mul *= SYNERGY.hordeAttackSpeed;
+    if (now < s.berserkUntil) mul *= SYNERGY.hordeBerserkSpeed;
+    return mul;
+  }
+
+  private updateShield(dt: number, hero: Hero): void {
+    if (this.kingdomTier < 2) {
+      this.shieldTimer = 0;
+      return;
+    }
+    this.shieldTimer += dt;
+    if (this.shieldTimer < SYNERGY.kingdomShieldEvery) return;
+    this.shieldTimer -= SYNERGY.kingdomShieldEvery;
+    hero.addShield(hero.maxHp * SYNERGY.kingdomShield);
+    this.opts.effects?.ring(hero.position.x, hero.position.z, 1.2, SHIELD_COLOR, 0.5);
+    for (const s of this.soldiers) {
+      if (!s.alive) continue;
+      s.addShield(s.maxHp * SYNERGY.kingdomShield);
+      this.opts.effects?.ring(s.position.x, s.position.z, 0.8, SHIELD_COLOR, 0.5);
+    }
+  }
+
+  /** Fallen soldiers: revived if the hero reaches the banner in time, otherwise gone for good. */
+  private updateBanners(now: number, hero: Hero): void {
+    let lost = false;
+    for (const s of this.soldiers) {
+      if (!s.fallen) continue;
+      const d = Math.hypot(s.position.x - hero.position.x, s.position.z - hero.position.z);
+      if (d <= ARMY.bannerPickupRadius && now - s.fallenAt >= ARMY.bannerArmDelay) {
+        s.revive(ARMY.reviveHp);
+        this.opts.effects?.ring(s.position.x, s.position.z, 1.2, 0xffd060, 0.4);
+      } else if (now - s.fallenAt >= ARMY.bannerTime) {
+        this.roster?.remove(s.uid);
+        lost = true;
+      }
+    }
+    if (lost && this.roster) this.sync(this.roster, hero.position.x, hero.position.z);
+  }
+
+  /** Melee soldiers take the inner slots, ranged ones the outer. */
+  private layoutSlots(): void {
+    let n = 0;
+    for (const s of this.soldiers) if (s.alive && s.def.role === "melee") s.slot = n++;
+    for (const s of this.soldiers) if (s.alive && s.def.role !== "melee") s.slot = n++;
+    formationSlots(n, this.formation, this.slots);
+  }
+
+  private writeBlockers(): void {
+    const b = this.blockers;
+    let k = 0;
+    for (const s of this.soldiers) {
+      if (!s.alive) continue;
+      b.x[k] = s.position.x;
+      b.z[k] = s.position.z;
+      this.blockerOwner[k] = s;
+      k++;
+    }
+    b.count = k;
+  }
+}
+
+/** Highest synergy tier `count` soldiers of `faction` reach (1-based, 0 = none). */
+export function tierFor(faction: FactionId, count: number): number {
+  let tier = 0;
+  for (const t of FACTIONS[faction].tiers) if (count >= t.count) tier++;
+  return tier;
+}

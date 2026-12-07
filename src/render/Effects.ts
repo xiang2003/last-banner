@@ -18,6 +18,7 @@ interface Burst {
 
 const BURSTS = 64;
 const ORBS = 48;
+const BOLTS = 64;
 const GROUND_Y = 0.05;
 
 export class Effects {
@@ -25,6 +26,8 @@ export class Effects {
   private readonly bursts: Burst[] = [];
   private readonly orbs: THREE.Mesh[] = [];
   private readonly freeOrbs: THREE.Mesh[] = [];
+  private readonly bolts: THREE.Mesh[] = [];
+  private readonly freeBolts: THREE.Mesh[] = [];
 
   constructor() {
     const ring = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2);
@@ -50,6 +53,16 @@ export class Effects {
       this.group.add(orb);
       this.orbs.push(orb);
       this.freeOrbs.push(orb);
+    }
+
+    // Arrows and thrown axes: a thin stick pointing along its local −Z, like the units.
+    const boltGeometry = new THREE.BoxGeometry(0.07, 0.07, 0.55);
+    for (let i = 0; i < BOLTS; i++) {
+      const bolt = new THREE.Mesh(boltGeometry, new THREE.MeshBasicMaterial());
+      bolt.visible = false;
+      this.group.add(bolt);
+      this.bolts.push(bolt);
+      this.freeBolts.push(bolt);
     }
   }
 
@@ -78,6 +91,23 @@ export class Effects {
     this.freeOrbs.push(orb);
   }
 
+  /** Take a projectile stick from the pool (null if all are in flight). */
+  acquireBolt(color: number): THREE.Mesh | null {
+    const bolt = this.freeBolts.pop() ?? null;
+    if (bolt) {
+      (bolt.material as THREE.MeshBasicMaterial).color.setHex(color);
+      bolt.visible = true;
+    }
+    return bolt;
+  }
+
+  /** Return a projectile stick to the pool. Releasing one that is already free does nothing. */
+  releaseBolt(bolt: THREE.Mesh): void {
+    if (!bolt.visible) return;
+    bolt.visible = false;
+    this.freeBolts.push(bolt);
+  }
+
   update(dt: number): void {
     for (const b of this.bursts) {
       if (!b.mesh.visible) continue;
@@ -100,6 +130,11 @@ export class Effects {
     for (const orb of this.orbs) {
       orb.visible = false;
       this.freeOrbs.push(orb);
+    }
+    this.freeBolts.length = 0;
+    for (const bolt of this.bolts) {
+      bolt.visible = false;
+      this.freeBolts.push(bolt);
     }
   }
 

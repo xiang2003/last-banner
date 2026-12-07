@@ -1,15 +1,28 @@
+import { ARMY, FACTIONS, SOLDIERS, type SoldierId } from "../content/army";
 import { xpToNext } from "../content/balance";
 import { PASSIVES, WEAPONS, type PassiveId, type PassiveStats, type WeaponId } from "../content/upgrades";
 import { shuffled, type Rng } from "../util/rng";
+import { Roster } from "./army/Roster";
 
 export const MAX_WEAPONS = 6;
 export const MAX_PASSIVES = 6;
 export const HEAL_OFFER_AMOUNT = 30;
+const UPGRADE_DRAFT_SIZE = 3;
+
+/** A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. */
+export type DraftKind = "upgrade" | "recruit";
+
+/** Which kind of draft reaching `level` gives. */
+export function draftKindAt(level: number): DraftKind {
+  return level % ARMY.recruitEvery === 0 ? "recruit" : "upgrade";
+}
 
 /** One level-up card. `level` is the level the item reaches if the card is taken. */
 export type Offer =
   | { kind: "weapon"; id: WeaponId; level: number }
   | { kind: "passive"; id: PassiveId; level: number }
+  /** `star` is the star the new soldier ends up as (> 1 when the card completes a merge). */
+  | { kind: "recruit"; id: SoldierId; star: number; isNew: boolean }
   | { kind: "heal"; amount: number };
 
 /** Experience and level. Pure bookkeeping: the caller decides what a level-up does. */
@@ -40,19 +53,21 @@ export class Experience {
   }
 }
 
-/** What the hero carries: weapon and passive levels. */
+/** What the hero carries: weapon and passive levels, and who is in the army. */
 export class Loadout {
   readonly weapons = new Map<WeaponId, number>();
   readonly passives = new Map<PassiveId, number>();
+  readonly roster = new Roster();
 
   reset(startingWeapon: WeaponId): void {
     this.weapons.clear();
     this.passives.clear();
+    this.roster.reset();
     this.weapons.set(startingWeapon, 1);
   }
 
-  /** Every card that could be offered right now. */
-  candidates(): Offer[] {
+  /** Every weapon and passive card that could be offered right now. */
+  upgradeCandidates(): Offer[] {
     const out: Offer[] = [];
     for (const id of Object.keys(WEAPONS) as WeaponId[]) {
       const level = this.weapons.get(id) ?? 0;
@@ -67,16 +82,40 @@ export class Loadout {
     return out;
   }
 
-  /** Up to `n` distinct cards; a heal card when everything is maxed. */
-  rollOffers(rng: Rng, n = 3): Offer[] {
-    const pool = this.candidates();
+  /** Every soldier that could be recruited right now (none when the army is full and nothing merges). */
+  recruitCandidates(): Offer[] {
+    const out: Offer[] = [];
+    for (const id of Object.keys(SOLDIERS) as SoldierId[]) {
+      const preview = this.roster.preview(id);
+      if (preview) out.push({ kind: "recruit", id, ...preview });
+    }
+    return out;
+  }
+
+  /**
+   * The cards for one level-up. A recruit draft shows soldiers only and always includes a merge
+   * when one is possible; if nobody can be recruited it falls back to upgrades. Upgrades fall back
+   * to a heal card when everything is maxed.
+   */
+  rollOffers(rng: Rng, kind: DraftKind): Offer[] {
+    if (kind === "recruit") {
+      const pool = shuffled(this.recruitCandidates(), rng);
+      if (pool.length > 0) {
+        const draft = pool.slice(0, ARMY.recruitDraftSize);
+        const merge = pool.find((o) => o.kind === "recruit" && o.star > 1);
+        if (merge && !draft.includes(merge)) draft[draft.length - 1] = merge;
+        return draft;
+      }
+    }
+    const pool = this.upgradeCandidates();
     if (pool.length === 0) return [{ kind: "heal", amount: HEAL_OFFER_AMOUNT }];
-    return shuffled(pool, rng).slice(0, n);
+    return shuffled(pool, rng).slice(0, UPGRADE_DRAFT_SIZE);
   }
 
   apply(offer: Offer): void {
     if (offer.kind === "weapon") this.weapons.set(offer.id, offer.level);
     else if (offer.kind === "passive") this.passives.set(offer.id, offer.level);
+    else if (offer.kind === "recruit") this.roster.recruit(offer.id);
   }
 
   /** All passives combined: multipliers multiply, bonuses add. */
@@ -95,6 +134,11 @@ export class Loadout {
 /** Card title and text for the UI. */
 export function describeOffer(offer: Offer): { title: string; tag: string; text: string } {
   if (offer.kind === "heal") return { title: "急救", tag: "回復", text: `回復 ${offer.amount} 生命` };
+  if (offer.kind === "recruit") {
+    const def = SOLDIERS[offer.id];
+    const tag = offer.isNew ? "新兵種" : offer.star > 1 ? `合成 ★${offer.star}` : "增援";
+    return { title: `招募：${def.name}`, tag, text: `${FACTIONS[def.faction].name}・${def.blurb}` };
+  }
   const def = offer.kind === "weapon" ? WEAPONS[offer.id] : PASSIVES[offer.id];
   const tag = offer.level === 1 ? (offer.kind === "weapon" ? "新武器" : "新能力") : `Lv ${offer.level}`;
   return { title: def.name, tag, text: def.describe(offer.level) };
