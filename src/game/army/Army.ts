@@ -365,6 +365,7 @@ export class Army {
       s.position.x += (gx / gd) * step;
       s.position.z += (gz / gd) * step;
     }
+    this.keepClear(s, hero);
     if (t >= 0) s.face(tx - s.position.x, tz - s.position.z, dt);
     else if (moving) s.face(gx, gz, dt);
 
@@ -449,6 +450,25 @@ export class Army {
     this.lifesteal(s, n * s.damage);
   }
 
+  /**
+   * Push soldier `s` out of the hero's clearance circle. A soldier heading past the hero slides
+   * round the circle (its step toward the goal keeps only the sideways part), and one the hero
+   * walks into is shoved aside: the hero is never held up by its own army.
+   */
+  private keepClear(s: Soldier, hero: Hero): void {
+    const dx = s.position.x - hero.position.x;
+    const dz = s.position.z - hero.position.z;
+    const d2 = dx * dx + dz * dz;
+    const r = ARMY.heroClearance;
+    if (d2 >= r * r) return;
+    const d = Math.sqrt(d2);
+    // Dead centre (a respawn or a merge on the hero): any side will do.
+    const nx = d > 1e-4 ? dx / d : 1;
+    const nz = d > 1e-4 ? dz / d : 0;
+    s.position.x = hero.position.x + nx * r;
+    s.position.z = hero.position.z + nz * r;
+  }
+
   /** Priests and druids heal, drummers and rune priests keep an aura; all keep to their slot. */
   private updateSupport(
     s: Soldier,
@@ -469,6 +489,7 @@ export class Army {
       s.position.z += (gz / gd) * step;
       s.face(gx, gz, dt);
     }
+    this.keepClear(s, hero);
     s.cooldown -= dt;
     if (s.cooldown <= 0) {
       const def = s.def;

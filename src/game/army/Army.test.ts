@@ -204,6 +204,28 @@ describe("Army", () => {
     expect(army.respawnTime).toBe(ARMY.minRespawnTime);
   });
 
+  it("soldiers step aside for the hero instead of overlapping it", () => {
+    const { army, hero, step } = battle(["footman", "archer", "treant", "priest", "ranger", "grunt"]);
+    step(2);
+    // Walk straight through the ranks one way, then turn back into the stragglers.
+    let closest = Infinity;
+    const walk = (dx: number, seconds: number) => {
+      for (let t = 0; t < seconds; t += STEP) {
+        hero.position.x += dx * hero.speed * STEP;
+        step(STEP);
+        for (const s of army.list) {
+          closest = Math.min(
+            closest,
+            Math.hypot(s.position.x - hero.position.x, s.position.z - hero.position.z),
+          );
+        }
+      }
+    };
+    walk(1, 1.5);
+    walk(-1, 1.5);
+    expect(closest).toBeGreaterThanOrEqual(ARMY.heroClearance - 1e-4);
+  });
+
   it("the shield wall takes less damage than the spread formation", () => {
     expect(contactDamage(false)).toBeCloseTo(contactDamage(true) * FORMATIONS.wall.damageTakenMul);
   });
