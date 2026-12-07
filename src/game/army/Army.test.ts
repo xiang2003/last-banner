@@ -277,7 +277,7 @@ describe("support and caster soldiers", () => {
     footman.hp = footman.maxHp * 0.8;
     // The first heal comes at once; the next only after a full cooldown.
     step(0.1);
-    expect(hero.hp).toBeCloseTo(hero.maxHp * 0.5 + SOLDIERS.priest.heal, 0);
+    expect(hero.hp).toBeCloseTo(hero.maxHp * 0.5 + SOLDIERS.priest.heal * ARMY.heroHealShare, 0);
     expect(footman.hp).toBeLessThan(footman.maxHp * 0.85);
     expect(army.list[0].cooldown).toBeGreaterThan(SOLDIERS.priest.cooldown - 0.2);
   });
@@ -375,7 +375,9 @@ describe("dwarf and sylvan soldiers", () => {
     for (const s of army.list) s.hp = s.maxHp * 0.5;
     army.list[0].cooldown = 0;
     step(0.05);
-    expect(hero.hp).toBeGreaterThanOrEqual(hero.maxHp * 0.5 + SOLDIERS.druid.healAll - 0.01);
+    expect(hero.hp).toBeGreaterThanOrEqual(
+      hero.maxHp * 0.5 + SOLDIERS.druid.healAll * ARMY.heroHealShare - 0.01,
+    );
     for (const s of army.list.slice(1)) expect(s.hp).toBeGreaterThan(s.maxHp * 0.5 + 1);
   });
 

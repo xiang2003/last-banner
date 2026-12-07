@@ -102,10 +102,10 @@ export const SOLDIERS = {
     blurb: "不攻擊；定時治療傷勢最重的兵種或英雄",
     maxHp: 90,
     damage: 0,
-    cooldown: 2.5,
+    cooldown: 3,
     range: 7,
     splash: 0,
-    heal: 16,
+    heal: 14,
   },
   mage: {
     name: "法師",
@@ -244,10 +244,10 @@ export const SOLDIERS = {
     blurb: "不攻擊；定時回復範圍內所有兵種與英雄",
     maxHp: 90,
     damage: 0,
-    cooldown: 3,
+    cooldown: 3.5,
     range: 5,
     splash: 0,
-    healAll: 7,
+    healAll: 6,
   },
 } as const satisfies Record<string, SoldierDef>;
 
@@ -260,6 +260,13 @@ export const ARMY = {
   mergeCount: 3,
   /** Stat multiplier (HP and damage) per star, index 0 = ★1. */
   starMul: [1, 1.8, 3.2],
+  /** Healing grows more gently with stars than HP and damage do, so ★3 healers cannot outheal a mob. */
+  healStarMul: [1, 1.4, 1.8],
+  /**
+   * Soldier heals that land on the hero restore only this share: the hero has far more HP and its
+   * own sustain, and full heals made a healer escort all but immortal.
+   */
+  heroHealShare: 0.7,
   /** Body radius used for blocking enemies. */
   radius: 0.45,
   /**

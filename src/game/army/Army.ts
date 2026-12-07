@@ -494,7 +494,7 @@ export class Army {
     if (s.cooldown <= 0) {
       const def = s.def;
       s.cooldown = def.cooldown;
-      const star = ARMY.starMul[s.star - 1];
+      const star = ARMY.healStarMul[s.star - 1];
       if (def.heal && this.healMostHurt(s, def.heal * star, hero)) {
         s.swing(now, 0.6);
       } else if (def.healAll) {
@@ -528,7 +528,7 @@ export class Army {
       }
     }
     if (!pick) return false;
-    if (pick === hero) hero.heal(amount);
+    if (pick === hero) hero.heal(amount * ARMY.heroHealShare);
     else (pick as Soldier).hp = Math.min(pick.maxHp, pick.hp + amount);
     this.opts.effects?.ring(pick.position.x, pick.position.z, 0.9, HEAL_COLOR, 0.4);
     this.opts.cues?.emit("heal", pick.position.x, pick.position.z, 0, amount);
@@ -539,7 +539,7 @@ export class Army {
   private healAround(s: Soldier, amount: number, hero: Hero): void {
     const range = s.def.range;
     const near = (x: number, z: number) => Math.hypot(x - s.position.x, z - s.position.z) <= range;
-    if (hero.alive && near(hero.position.x, hero.position.z)) hero.heal(amount);
+    if (hero.alive && near(hero.position.x, hero.position.z)) hero.heal(amount * ARMY.heroHealShare);
     for (const o of this.soldiers) {
       if (o.alive && near(o.position.x, o.position.z)) o.hp = Math.min(o.maxHp, o.hp + amount);
     }
