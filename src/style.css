@@ -11,6 +11,10 @@ body {
 }
 
 #app {
+  /* UI colours, shared by the in-game overlay and the pause menu. */
+  --ui-gold: #e8c46a;
+  --ui-panel: rgb(14 10 18 / 0.86);
+  --ui-line: rgb(232 226 207 / 0.22);
   position: fixed;
   inset: 0;
 }
@@ -81,4 +85,512 @@ body {
   place-items: center;
   font-size: 14px;
   letter-spacing: 0.1em;
+}
+
+/* ---------- In-game UI (full resolution over the pixel canvas) ---------- */
+
+.ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ui-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+}
+
+.ui-xp {
+  position: relative;
+  height: 14px;
+  background: rgb(10 8 14 / 0.8);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.ui-xp-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(#7af0ff, #2fa8d8);
+}
+
+.ui-xp-level {
+  position: absolute;
+  right: 8px;
+  top: 0;
+  font-size: 11px;
+  line-height: 14px;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 12px;
+  font-size: 15px;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 4px #000;
+}
+
+.ui-row > * {
+  flex: 1;
+}
+
+.ui-timer {
+  text-align: center;
+  font-size: 22px;
+  letter-spacing: 0.06em;
+}
+
+.ui-hp {
+  position: absolute;
+  left: 12px;
+  bottom: 40px;
+  width: min(260px, 40vw);
+  height: 16px;
+  background: rgb(10 8 14 / 0.8);
+  border: 1px solid var(--ui-line);
+}
+
+.ui-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(#ff6a5a, #b8282c);
+}
+
+.ui-hp-text {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  font-size: 11px;
+  line-height: 16px;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-weapons {
+  position: absolute;
+  left: 12px;
+  bottom: 62px;
+  font-size: 12px;
+  opacity: 0.85;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-modal {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: rgb(8 6 12 / 0.55);
+  pointer-events: auto;
+}
+
+.ui-modal-title {
+  font-size: 28px;
+  color: var(--ui-gold);
+  letter-spacing: 0.12em;
+  text-shadow: 0 2px 0 #000;
+}
+
+.ui-gameover .ui-modal-title {
+  color: #ff6a5a;
+}
+
+.ui-gameover.won .ui-modal-title {
+  color: var(--ui-gold);
+}
+
+.ui-countdown {
+  text-align: center;
+  font-size: 11px;
+  margin-top: -4px;
+  opacity: 0.75;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-bossbar {
+  display: none;
+  width: min(420px, 70vw);
+  margin: 6px auto 0;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-bossbar-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.ui-bossbar-status {
+  color: #7fd8ff;
+}
+
+.ui-bossbar-track {
+  height: 8px;
+  background: rgb(10 8 14 / 0.85);
+  border: 1px solid var(--ui-line);
+}
+
+.ui-bossbar.boss .ui-bossbar-track {
+  height: 12px;
+  border-color: var(--ui-gold);
+}
+
+.ui-bossbar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(#c45aff, #6a2aa8);
+}
+
+.ui-bossbar.warded .ui-bossbar-fill {
+  background: linear-gradient(#9ae4ff, #3a8ac8);
+}
+
+.ui-announce {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 22%;
+  text-align: center;
+  font-size: 22px;
+  letter-spacing: 0.1em;
+  color: #ffd27a;
+  opacity: 0;
+  text-shadow:
+    0 2px 0 #000,
+    0 0 8px #000;
+}
+
+.ui-modal-hint {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.ui-summary {
+  font-size: 16px;
+}
+
+.ui-cards {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 0 12px;
+}
+
+.ui-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 190px;
+  min-height: 130px;
+  padding: 16px 14px 14px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--ui-panel);
+  border: 2px solid var(--ui-line);
+  cursor: pointer;
+}
+
+.ui-card:hover,
+.ui-card:focus-visible {
+  border-color: var(--ui-gold);
+  outline: none;
+}
+
+.ui-card-key {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+  font-size: 11px;
+  opacity: 0.5;
+}
+
+.ui-card-title {
+  font-size: 18px;
+  color: var(--ui-gold);
+}
+
+.ui-card-tag {
+  font-size: 11px;
+  color: #7af0ff;
+}
+
+.ui-card-text {
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0.9;
+}
+
+/* The debug overlay moves below the top bar now that the game has its own UI. */
+.hud {
+  top: 56px;
+}
+
+/* ---------- Army ---------- */
+
+.ui-army {
+  position: absolute;
+  right: 12px;
+  top: 64px;
+  width: 168px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-synergies {
+  color: var(--ui-gold);
+  line-height: 1.6;
+}
+
+.ui-army-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ui-soldier {
+  display: grid;
+  grid-template-columns: 1fr 56px;
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  align-items: center;
+}
+
+.ui-soldier-hp {
+  height: 5px;
+  background: rgb(10 8 14 / 0.8);
+  border: 1px solid var(--ui-line);
+}
+
+.ui-soldier-hp-fill {
+  height: 100%;
+  background: #7ad86a;
+}
+
+.ui-soldier-status {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  color: #7fc8ff;
+  min-height: 0;
+}
+
+.ui-soldier-status:empty {
+  display: none;
+}
+
+.ui-soldier-status.fallen {
+  color: #ff8a6a;
+}
+
+.ui-formation {
+  position: absolute;
+  right: 12px;
+  bottom: 40px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: var(--ui-panel);
+  border: 2px solid var(--ui-line);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ui-formation.spread {
+  border-color: var(--ui-gold);
+}
+
+.ui-levelup.recruit .ui-modal-title {
+  color: #7fc8ff;
+}
+
+.ui-levelup.chest .ui-modal-title {
+  color: #ffb84a;
+}
+
+.ui-levelup.recruit .ui-card {
+  width: 170px;
+}
+
+/* ---------- Pixel effects layer (same size and upscale as the WebGL canvas) ---------- */
+
+#app canvas.fx-layer {
+  pointer-events: none;
+}
+
+/* ---------- M5 feedback: hurt flash, low HP, pops and entrances ---------- */
+
+.ui-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 90px 30px rgb(200 20 20 / 0.75);
+}
+
+.ui-vignette.low {
+  animation: low-hp 1.1s ease-in-out infinite;
+}
+
+.ui-vignette.hit {
+  animation: hurt 0.35s ease-out;
+}
+
+.ui-vignette.low.hit {
+  animation:
+    hurt 0.35s ease-out,
+    low-hp 1.1s ease-in-out 0.35s infinite;
+}
+
+@keyframes hurt {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes low-hp {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.ui-kills.pop {
+  display: inline-block;
+  animation: pop 0.4s ease-out;
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(1.6);
+    color: var(--ui-gold);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.ui-announce.slam {
+  animation: slam 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+@keyframes slam {
+  from {
+    transform: scale(1.8);
+    letter-spacing: 0.4em;
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.ui-bossbar.enter {
+  animation: bar-in 0.5s ease-out;
+}
+
+@keyframes bar-in {
+  from {
+    transform: translateY(-14px) scaleX(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.ui-levelup .ui-modal-title {
+  animation: slam 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.ui-card {
+  animation: card-in 0.28s ease-out backwards;
+}
+
+.ui-card:hover,
+.ui-card:focus-visible {
+  transform: translateY(-4px);
+}
+
+@keyframes card-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* ---------- Pause menu ---------- */
+
+.ui-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 260px;
+  padding: 16px 20px;
+  background: var(--ui-panel);
+  border: 2px solid var(--ui-line);
+}
+
+.ui-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ui-settings-label {
+  flex: 1;
+}
+
+.ui-settings-value {
+  min-width: 3.5em;
+  text-align: center;
+}
+
+.ui-settings-button {
+  min-width: 2.4em;
+  padding: 3px 10px;
+  font: inherit;
+  color: var(--ui-gold);
+  background: rgb(10 8 14 / 0.85);
+  border: 1px solid var(--ui-gold);
+  cursor: pointer;
+}
+
+.ui-settings-button.off {
+  color: #9a8f86;
+  border-color: var(--ui-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-vignette.low,
+  .ui-kills.pop,
+  .ui-announce.slam,
+  .ui-bossbar.enter,
+  .ui-card,
+  .ui-levelup .ui-modal-title {
+    animation: none;
+  }
 }

@@ -11,6 +11,8 @@ export class FollowCamera {
   private readonly offset: THREE.Vector3;
   private readonly sinPitch: number;
   private unitsPerPixel = 0.05;
+  private shakeX = 0;
+  private shakeY = 0;
 
   constructor(
     private readonly viewHeight: number,
@@ -40,6 +42,17 @@ export class FollowCamera {
     this.apply();
   }
 
+  /** Throw the picture by whole game pixels (right, down) on the next update. */
+  setShake(pixelsX: number, pixelsY: number): void {
+    this.shakeX = pixelsX;
+    this.shakeY = pixelsY;
+  }
+
+  /** Game pixels per metre along the ground's screen-right axis. */
+  get pixelsPerMeter(): number {
+    return 1 / this.unitsPerPixel;
+  }
+
   update(target: THREE.Vector3, dt: number): void {
     this.focus.lerp(target, 1 - Math.exp(-dt * this.followRate));
     this.apply();
@@ -48,8 +61,9 @@ export class FollowCamera {
   private apply(): void {
     const upp = this.unitsPerPixel;
     // Screen-right is world +X; screen-up on the ground plane is world -Z scaled by sin(pitch).
-    const x = Math.round(this.focus.x / upp) * upp;
-    const screenUp = Math.round((-this.focus.z * this.sinPitch) / upp) * upp;
+    // Shake moves the camera by whole pixels, so the shaken picture stays on the pixel grid.
+    const x = (Math.round(this.focus.x / upp) - this.shakeX) * upp;
+    const screenUp = (Math.round((-this.focus.z * this.sinPitch) / upp) + this.shakeY) * upp;
     this.snapped.set(x, 0, -screenUp / this.sinPitch);
     this.camera.position.copy(this.snapped).add(this.offset);
     this.camera.lookAt(this.snapped);

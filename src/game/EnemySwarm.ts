@@ -1,23 +1,82 @@
 import * as THREE from "three";
-import { VAT_ANIM_ATTRIBUTE, createVatMaterial, type VatClip, type VatData } from "../render/vat";
+import {
+  VAT_ANIM_ATTRIBUTE,
+  VAT_FX_ATTRIBUTE,
+  createVatMaterial,
+  type VatClip,
+  type VatData,
+} from "../render/vat";
+import { defaultRng, type Rng } from "../util/rng";
 import { turnToward, yawToward } from "./angles";
 import { SpatialHash } from "./SpatialHash";
 
-export interface SwarmOptions {
-  capacity: number;
+/** One enemy type as the swarm sees it (built from content/enemies.ts by game/enemies/kinds.ts). */
+export interface EnemyKind {
+  name: string;
+  /** Baked clips to draw it with the crowd; null for types drawn elsewhere (elites, bosses). */
+  vat: VatData | null;
   radius: number;
   speedMin: number;
   speedMax: number;
+  scale: number;
+  /** Clip speed at which the walk animation's stride matches 1 m/s of movement. */
+  clipSpeed: number;
+  contactDamage: number;
+  /** Multiplies knock-back (0 = immovable). */
+  knockback: number;
+  /** Its corpse can be raised by a necromancer. */
+  raisable: boolean;
+}
+
+export interface SwarmOptions {
+  capacity: number;
   spawnRadiusMin: number;
   spawnRadiusMax: number;
   despawnRadius: number;
-  /** Clip speed at which the walk animation's stride matches its movement speed. */
-  clipSpeed: number;
-  /** Team colour of this swarm's trim (degrees); see render/teamColor.ts. */
+  /** Team colour of the crowd's trim (degrees); see render/teamColor.ts. */
   teamHue: number;
+  /** Baked clip names; attack and cast fall back to walk when a unit lacks them. */
+  walkClip: string;
+  attackClip: string;
+  castClip: string;
+  deathClip: string;
+  deathClipSpeed: number;
+  /** Seconds a corpse stays (the death clip plays, then it sinks away). */
+  corpseTime: number;
+  /** Speed (m/s) added away from the attacker on every hit. */
+  knockback: number;
+  flashTime: number;
+  rng?: Rng;
 }
 
+/**
+ * Other bodies the swarm cannot walk through (the hero's soldiers). The swarm pushes enemies out
+ * of each circle and counts, per blocker, the living enemies touching it.
+ */
+export interface Blockers {
+  count: number;
+  x: Float32Array;
+  z: Float32Array;
+  radius: Float32Array;
+  /** Written by `update`: enemies within contact reach of each blocker. */
+  touching: Uint16Array;
+}
+
+/** Animation slots every kind has (missing clips fall back to walk). */
+export const ANIM = { walk: 0, attack: 1, cast: 2, death: 3 } as const;
+export type AnimSlot = (typeof ANIM)[keyof typeof ANIM];
+
+/**
+ * How an enemy moves; behaviour code (game/enemies) switches it.
+ * - chase: walk at the hero.
+ * - hold: stand still facing the hero (aiming, casting, winding up).
+ * - dash: run along the unit vector (goalX, goalZ) at `goalSpeed`.
+ * - goal: walk to the point (goalX, goalZ) at `goalSpeed` (or its own speed when 0).
+ */
+export const MODE = { chase: 0, hold: 1, dash: 2, goal: 3 } as const;
+
 const STEER_RATE = 6;
+const DASH_STEER_RATE = 30;
 const TURN_RATE = 10;
 /** Velocity gained per metre of overlap with neighbours. */
 const SEPARATION = 5;
@@ -26,115 +85,467 @@ const SEPARATION = 5;
  * loses to a crowd all pushing toward the hero; this relaxation keeps bodies from sinking in.
  */
 const RELAX = 0.5;
+/** How quickly a corpse's knock-back slide stops (per second). */
+const CORPSE_FRICTION = 6;
+const SINK_TIME = 0.4;
+const SINK_DEPTH = 1.0;
+const MAX_NEAREST = 64;
+/** Speed multiplier while chilled (frost weapons). */
+const CHILL_SLOW = 0.5;
+const ARRIVE = 0.3;
+
+const ALIVE = 0;
+const DYING = 1;
 
 /**
- * One enemy type drawn as a single VAT InstancedMesh. Simulation state lives in flat typed arrays
- * (structure of arrays) and nothing is allocated per frame.
+ * Every enemy of a stage in one simulation. State lives in flat typed arrays (structure of arrays)
+ * and nothing is allocated per frame. Types drawn with the crowd share one VAT InstancedMesh per
+ * type, refilled every frame; elites and bosses are drawn by render/EnemyModels, which follows
+ * them by `uid`.
+ *
+ * Indices `0..count-1` are instances in use, alive or dying. Removing one moves the last instance
+ * into its slot, so an index is only valid until the next `update`; `uid` is stable.
  */
 export class EnemySwarm {
-  readonly mesh: THREE.InstancedMesh;
+  /** The crowd's meshes, one per VAT-drawn kind. */
+  readonly group = new THREE.Group();
+  readonly kinds: readonly EnemyKind[];
   readonly x: Float32Array;
   readonly z: Float32Array;
+  readonly hp: Float32Array;
+  readonly maxHp: Float32Array;
+  readonly yaw: Float32Array;
+  readonly scale: Float32Array;
+  readonly kind: Uint8Array;
+  readonly uid: Uint32Array;
+  readonly mode: Uint8Array;
+  /** Free timer for behaviour code (seconds). */
+  readonly timer: Float32Array;
+  readonly goalX: Float32Array;
+  readonly goalZ: Float32Array;
+  readonly goalSpeed: Float32Array;
+  /** Behaviour step (each behaviour numbers its own phases). */
+  readonly phase: Uint8Array;
+  /** 1 while it cannot be hurt (a boss phase). */
+  readonly invulnerable: Uint8Array;
+  readonly anim: Uint8Array;
+  readonly animT0: Float32Array;
+  readonly flashUntil: Float32Array;
   private readonly vx: Float32Array;
   private readonly vz: Float32Array;
-  private readonly yaw: Float32Array;
   private readonly speed: Float32Array;
-  private readonly scale: Float32Array;
-  private readonly anim: THREE.InstancedBufferAttribute;
+  private readonly state: Uint8Array;
+  private readonly corpseUntil: Float32Array;
+  private readonly chillUntil: Float32Array;
+  readonly animSpeed: Float32Array;
+  private readonly animLoop: Uint8Array;
   private readonly grid: SpatialHash;
-  private readonly walk: VatClip;
+  /** Per kind: VAT clip per animation slot (null for kinds not drawn here). */
+  private readonly clips: (VatClip[] | null)[];
+  private readonly meshes: (THREE.InstancedMesh | null)[];
+  private readonly drawn: Int32Array;
+  private readonly rng: Rng;
+  // Query scratch: hits collected before callbacks run, and a stamp per instance to skip
+  // duplicates when two cells of a query share a hash bucket.
+  private readonly hits: Int32Array;
+  private readonly stamp: Uint32Array;
+  private query = 0;
+  private nextUid = 1;
+  private readonly nearestDist = new Float32Array(MAX_NEAREST);
+  /** Every per-instance array, so swap-remove copies them without allocating. */
+  private readonly columns: (Float32Array | Uint8Array | Uint32Array)[];
+
+  /** Instances in use (alive + dying). */
   count = 0;
+  /** Living enemies (can be hit, deal contact damage). */
+  alive = 0;
+  /** Called once when an enemy dies, at its position (index `i` is valid during the call). */
+  onDeath?: (x: number, z: number, kind: number, i: number) => void;
+  /** Called when an elite or boss (a kind that cannot be raised) takes damage. */
+  onBigHit?: (i: number, amount: number) => void;
 
   constructor(
-    vat: VatData,
-    walkClipName: string,
-    time: THREE.IUniform<number>,
+    kinds: readonly EnemyKind[],
+    private readonly time: THREE.IUniform<number>,
     private readonly opts: SwarmOptions,
   ) {
+    if (kinds.length === 0 || kinds.length > 255) throw new Error("EnemySwarm: 1–255 kinds");
+    this.kinds = kinds;
     const cap = opts.capacity;
-    const walk = vat.clips.get(walkClipName);
-    if (!walk) throw new Error(`EnemySwarm: clip ${walkClipName} was not baked`);
-    this.walk = walk;
-    this.x = new Float32Array(cap);
-    this.z = new Float32Array(cap);
-    this.vx = new Float32Array(cap);
-    this.vz = new Float32Array(cap);
-    this.yaw = new Float32Array(cap);
-    this.speed = new Float32Array(cap);
-    this.scale = new Float32Array(cap);
-    this.grid = new SpatialHash(opts.radius * 2.5, cap);
+    this.rng = opts.rng ?? defaultRng;
+    const f32 = () => new Float32Array(cap);
+    const u8 = () => new Uint8Array(cap);
+    this.x = f32();
+    this.z = f32();
+    this.hp = f32();
+    this.maxHp = f32();
+    this.yaw = f32();
+    this.scale = f32();
+    this.kind = u8();
+    this.uid = new Uint32Array(cap);
+    this.mode = u8();
+    this.timer = f32();
+    this.goalX = f32();
+    this.goalZ = f32();
+    this.goalSpeed = f32();
+    this.phase = u8();
+    this.invulnerable = u8();
+    this.anim = u8();
+    this.animT0 = f32();
+    this.flashUntil = f32();
+    this.vx = f32();
+    this.vz = f32();
+    this.speed = f32();
+    this.state = u8();
+    this.corpseUntil = f32();
+    this.chillUntil = f32();
+    this.animSpeed = f32();
+    this.animLoop = u8();
+    this.hits = new Int32Array(cap);
+    this.stamp = new Uint32Array(cap);
+    // Cells as large as the widest pair of bodies, so separation only needs the 3×3 neighbourhood.
+    const widest = Math.max(...kinds.map((k) => k.radius));
+    this.grid = new SpatialHash(widest * 2, cap);
+    this.columns = [
+      this.x,
+      this.z,
+      this.hp,
+      this.maxHp,
+      this.yaw,
+      this.scale,
+      this.kind,
+      this.uid,
+      this.mode,
+      this.timer,
+      this.goalX,
+      this.goalZ,
+      this.goalSpeed,
+      this.phase,
+      this.invulnerable,
+      this.anim,
+      this.animT0,
+      this.flashUntil,
+      this.vx,
+      this.vz,
+      this.speed,
+      this.state,
+      this.corpseUntil,
+      this.chillUntil,
+      this.animSpeed,
+      this.animLoop,
+    ];
 
-    this.anim = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-    this.anim.setUsage(THREE.DynamicDrawUsage);
-    vat.geometry.setAttribute(VAT_ANIM_ATTRIBUTE, this.anim);
-
-    this.mesh = new THREE.InstancedMesh(
-      vat.geometry,
-      createVatMaterial(vat, time, { teamHue: opts.teamHue }),
-      cap,
-    );
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    // Instances spread over the whole arena; bounds would be stale every frame.
-    this.mesh.frustumCulled = false;
-    this.mesh.count = 0;
+    this.clips = kinds.map((k) => (k.vat ? this.clipTable(k) : null));
+    this.meshes = kinds.map((k) => (k.vat ? this.createMesh(k.vat, cap) : null));
+    for (const mesh of this.meshes) if (mesh) this.group.add(mesh);
+    this.drawn = new Int32Array(kinds.length);
   }
 
-  /** Grow or shrink the live population; new enemies appear on a ring around (cx, cz). */
-  setCount(n: number, cx: number, cz: number): void {
-    n = Math.max(0, Math.min(this.opts.capacity, Math.floor(n)));
-    for (let i = this.count; i < n; i++) this.spawn(i, cx, cz);
-    this.count = n;
-    this.mesh.count = n;
-    this.anim.needsUpdate = true;
+  get capacity(): number {
+    return this.opts.capacity;
   }
 
-  private spawn(i: number, cx: number, cz: number): void {
-    const { spawnRadiusMin: r0, spawnRadiusMax: r1, speedMin, speedMax, clipSpeed } = this.opts;
-    const a = Math.random() * Math.PI * 2;
-    const r = r0 + Math.random() * (r1 - r0);
-    this.x[i] = cx + Math.cos(a) * r;
-    this.z[i] = cz + Math.sin(a) * r;
+  isAlive(i: number): boolean {
+    return i < this.count && this.state[i] === ALIVE;
+  }
+
+  /** Index of the instance with this uid, or -1 once it is gone. */
+  indexOf(uid: number): number {
+    for (let i = 0; i < this.count; i++) if (this.uid[i] === uid) return i;
+    return -1;
+  }
+
+  /** Add one enemy of `kind` on the spawn ring around (cx, cz). Returns its index, or -1 when full. */
+  spawn(cx: number, cz: number, hp: number, kind = 0): number {
+    const { spawnRadiusMin: r0, spawnRadiusMax: r1 } = this.opts;
+    const a = this.rng() * Math.PI * 2;
+    const r = r0 + this.rng() * (r1 - r0);
+    return this.spawnAt(cx + Math.cos(a) * r, cz + Math.sin(a) * r, hp, kind, cx, cz);
+  }
+
+  /** Add one enemy of `kind` at (x, z), facing (faceX, faceZ). Returns its index, or -1 when full. */
+  spawnAt(x: number, z: number, hp: number, kind = 0, faceX = 0, faceZ = 0): number {
+    if (this.count >= this.opts.capacity) return -1;
+    const k = this.kinds[kind];
+    const i = this.count++;
+    this.x[i] = x;
+    this.z[i] = z;
+    this.yaw[i] = yawToward(faceX - x, faceZ - z);
     this.vx[i] = 0;
     this.vz[i] = 0;
-    this.yaw[i] = yawToward(cx - this.x[i], cz - this.z[i]);
-    this.speed[i] = speedMin + Math.random() * (speedMax - speedMin);
-    this.scale[i] = 0.94 + Math.random() * 0.12;
-    const o = i * 4;
-    const arr = this.anim.array as Float32Array;
-    arr[o] = this.walk.start;
-    arr[o + 1] = this.walk.frames;
-    arr[o + 2] = Math.random() * this.walk.duration;
-    arr[o + 3] = this.speed[i] / clipSpeed;
-    this.anim.needsUpdate = true;
+    this.kind[i] = kind;
+    this.uid[i] = this.nextUid++;
+    this.speed[i] = k.speedMin + this.rng() * (k.speedMax - k.speedMin);
+    this.scale[i] = k.scale * (0.94 + this.rng() * 0.12);
+    this.hp[i] = hp;
+    this.maxHp[i] = hp;
+    this.state[i] = ALIVE;
+    this.mode[i] = MODE.chase;
+    this.timer[i] = 0;
+    this.phase[i] = 0;
+    this.goalSpeed[i] = 0;
+    this.invulnerable[i] = 0;
+    this.chillUntil[i] = 0;
+    this.flashUntil[i] = 0;
+    // Start the walk cycle at a random point so the crowd does not march in lockstep.
+    this.walk(i, this.rng());
+    this.alive++;
+    return i;
   }
 
-  update(dt: number, hx: number, hz: number, heroRadius: number): void {
-    const { x, z, vx, vz, yaw, speed, grid } = this;
+  /** Remove every enemy at once (new run). */
+  clear(): void {
+    this.count = 0;
+    this.alive = 0;
+    for (const mesh of this.meshes) if (mesh) mesh.count = 0;
+  }
+
+  /**
+   * Hit enemy `i` for `amount`, knocking it away from (fromX, fromZ).
+   * Returns true when this hit killed it.
+   */
+  damage(i: number, amount: number, fromX: number, fromZ: number): boolean {
+    if (!this.isAlive(i)) return false;
+    const now = this.time.value;
+    this.flashUntil[i] = now + this.opts.flashTime;
+    if (this.invulnerable[i]) return false;
+    this.hp[i] -= amount;
+    // Elites and bosses (not raisable) report their hits, for damage numbers; the crowd does not.
+    if (this.onBigHit && !this.kinds[this.kind[i]].raisable) this.onBigHit(i, amount);
+
+    const push = this.opts.knockback * this.kinds[this.kind[i]].knockback;
+    if (push > 0) {
+      const dx = this.x[i] - fromX;
+      const dz = this.z[i] - fromZ;
+      const d = Math.hypot(dx, dz) || 1;
+      this.vx[i] += (dx / d) * push;
+      this.vz[i] += (dz / d) * push;
+    }
+    if (this.hp[i] > 0) return false;
+    this.state[i] = DYING;
+    this.corpseUntil[i] = now + this.opts.corpseTime;
+    this.alive--;
+    this.play(i, ANIM.death, this.opts.deathClipSpeed);
+    this.onDeath?.(this.x[i], this.z[i], this.kind[i], i);
+    return true;
+  }
+
+  /**
+   * Every living enemy of the common crowd (or, with `all`, every one) collapses at once, without a
+   * death callback: no kills, no drops. Used when a final boss clears the field for the duel, and
+   * when it falls.
+   */
+  crumble(all = false): number {
+    const now = this.time.value;
+    let n = 0;
+    for (let i = 0; i < this.count; i++) {
+      if (this.state[i] !== ALIVE || (!all && !this.kinds[this.kind[i]].raisable)) continue;
+      this.state[i] = DYING;
+      // Staggered a little so the field crumbles in a wave rather than in one frame.
+      this.corpseUntil[i] = now + this.opts.corpseTime + this.rng() * 0.5;
+      this.play(i, ANIM.death, this.opts.deathClipSpeed * (0.8 + this.rng() * 0.4));
+      this.alive--;
+      n++;
+    }
+    return n;
+  }
+
+  /** Slow enemy `i` until `until` (seconds on the shared clock). */
+  chill(i: number, until: number): void {
+    if (this.chillUntil[i] < until) this.chillUntil[i] = until;
+  }
+
+  /**
+   * Raise up to `max` raisable corpses within `r` of (x, z) with `hp`. Returns how many rose.
+   */
+  raise(x: number, z: number, r: number, max: number, hp: number): number {
+    const r2 = r * r;
+    let raised = 0;
+    for (let i = 0; i < this.count && raised < max; i++) {
+      if (this.state[i] !== DYING || !this.kinds[this.kind[i]].raisable) continue;
+      const dx = this.x[i] - x;
+      const dz = this.z[i] - z;
+      if (dx * dx + dz * dz > r2) continue;
+      this.state[i] = ALIVE;
+      this.hp[i] = hp;
+      this.maxHp[i] = hp;
+      this.mode[i] = MODE.chase;
+      this.vx[i] = 0;
+      this.vz[i] = 0;
+      this.walk(i, 0);
+      this.alive++;
+      raised++;
+    }
+    return raised;
+  }
+
+  /** Loop the walk cycle on enemy `i`, starting `phase` (0..1) of the way through it. */
+  walk(i: number, phase = 0): void {
+    const k = this.kinds[this.kind[i]];
+    const clip = this.clips[this.kind[i]]?.[ANIM.walk];
+    const speed = this.speed[i] / k.clipSpeed;
+    const offset = clip && speed > 0 ? (phase * clip.duration) / speed : 0;
+    this.anim[i] = ANIM.walk;
+    this.animT0[i] = this.time.value - offset;
+    this.animSpeed[i] = speed;
+    this.animLoop[i] = 1;
+  }
+
+  /** Play `slot` once on enemy `i` so that it lasts `seconds` (0 = its natural length). */
+  act(i: number, slot: AnimSlot, seconds = 0): void {
+    const clip = this.clips[this.kind[i]]?.[slot];
+    this.play(i, slot, clip && seconds > 0 ? clip.duration / seconds : 1);
+  }
+
+  /** Call `fn(i)` for every living enemy within `r` of (x, z). Damaging inside `fn` is safe. */
+  forEachAliveInRadius(x: number, z: number, r: number, fn: (i: number) => void): void {
+    const { grid, stamp, hits } = this;
+    const id = ++this.query;
+    // Large bodies count when their edge is in range, so widen the search by the widest radius.
+    const reach = r + grid.cellSize / 2;
+    let n = 0;
+    for (let cx = grid.cell(x - reach), cx1 = grid.cell(x + reach); cx <= cx1; cx++) {
+      for (let cz = grid.cell(z - reach), cz1 = grid.cell(z + reach); cz <= cz1; cz++) {
+        for (let j = grid.head[grid.bucket(cx, cz)]; j !== -1; j = grid.next[j]) {
+          if (stamp[j] === id || j >= this.count || this.state[j] !== ALIVE) continue;
+          stamp[j] = id;
+          if (this.within(j, x, z, r)) hits[n++] = j;
+        }
+      }
+    }
+    // Callbacks run after the walk, so a kill inside `fn` cannot disturb it.
+    for (let k = 0; k < n; k++) fn(hits[k]);
+  }
+
+  /** True if any living enemy is within `r` of (x, z). Allocation-free, for per-frame hit tests. */
+  anyAliveInRadius(x: number, z: number, r: number): boolean {
+    const grid = this.grid;
+    const reach = r + grid.cellSize / 2;
+    for (let cx = grid.cell(x - reach), cx1 = grid.cell(x + reach); cx <= cx1; cx++) {
+      for (let cz = grid.cell(z - reach), cz1 = grid.cell(z + reach); cz <= cz1; cz++) {
+        for (let j = grid.head[grid.bucket(cx, cz)]; j !== -1; j = grid.next[j]) {
+          if (j < this.count && this.state[j] === ALIVE && this.within(j, x, z, r)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Fill `out` with up to `k` (≤ 64) living, hittable enemies nearest to (x, z) within `maxRange`,
+   * nearest first. Returns how many were found.
+   */
+  nearestAlive(x: number, z: number, k: number, maxRange: number, out: Int32Array): number {
+    k = Math.min(k, MAX_NEAREST, out.length);
+    const dist = this.nearestDist;
+    const max2 = maxRange * maxRange;
+    let found = 0;
+    for (let i = 0; i < this.count; i++) {
+      if (this.state[i] !== ALIVE || this.invulnerable[i]) continue;
+      const dx = this.x[i] - x;
+      const dz = this.z[i] - z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > max2) continue;
+      let p: number;
+      if (found < k) p = found++;
+      else if (d2 < dist[k - 1]) p = k - 1;
+      else continue;
+      // Insertion into the short sorted list.
+      while (p > 0 && dist[p - 1] > d2) {
+        dist[p] = dist[p - 1];
+        out[p] = out[p - 1];
+        p--;
+      }
+      dist[p] = d2;
+      out[p] = i;
+    }
+    return found;
+  }
+
+  /**
+   * Step the simulation. Returns the contact damage of the hardest-hitting living enemy touching
+   * the hero (within `contactReach` beyond the keep-out ring), 0 if none; per-blocker contacts go
+   * to `blockers.touching`.
+   */
+  update(
+    dt: number,
+    hx: number,
+    hz: number,
+    heroRadius: number,
+    contactReach: number,
+    blockers?: Blockers,
+  ): number {
+    const now = this.time.value;
+    this.removeExpiredCorpses(now);
+
+    const { x, z, vx, vz, yaw, speed, grid, state, kind, mode, goalX, goalZ, goalSpeed, kinds } = this;
     const n = this.count;
-    const r = this.opts.radius;
-    const minD = r * 2;
-    const minD2 = minD * minD;
-    const keepOut = heroRadius + r;
     const despawn2 = this.opts.despawnRadius ** 2;
-    const steer = 1 - Math.exp(-dt * STEER_RATE);
+    const friction = Math.exp(-dt * CORPSE_FRICTION);
     const turn = 1 - Math.exp(-dt * TURN_RATE);
+    let touchDamage = 0;
+    const nb = blockers?.count ?? 0;
+    if (blockers) blockers.touching.fill(0, 0, nb);
 
     grid.clear();
-    for (let i = 0; i < n; i++) grid.insert(i, x[i], z[i]);
+    for (let i = 0; i < n; i++) if (state[i] === ALIVE) grid.insert(i, x[i], z[i]);
 
     for (let i = 0; i < n; i++) {
+      if (state[i] !== ALIVE) {
+        // Corpses slide out their knock-back and stop.
+        vx[i] *= friction;
+        vz[i] *= friction;
+        x[i] += vx[i] * dt;
+        z[i] += vz[i] * dt;
+        continue;
+      }
+      const k = kinds[kind[i]];
+      const r = k.radius;
       let dx = hx - x[i];
       let dz = hz - z[i];
       const d2 = dx * dx + dz * dz;
-      if (d2 > despawn2) {
-        this.spawn(i, hx, hz);
+      if (d2 > despawn2 && mode[i] !== MODE.dash) {
+        // Left far behind: bring it back on the ring instead of letting it walk forever (bosses
+        // too: a slow boss must not lose the hero for good).
+        const { spawnRadiusMin: r0, spawnRadiusMax: r1 } = this.opts;
+        const a = this.rng() * Math.PI * 2;
+        const rr = r0 + this.rng() * (r1 - r0);
+        x[i] = hx + Math.cos(a) * rr;
+        z[i] = hz + Math.sin(a) * rr;
         continue;
       }
       const dist = Math.sqrt(d2) || 1e-4;
       dx /= dist;
       dz /= dist;
-      let wantX = dx * speed[i];
-      let wantZ = dz * speed[i];
+
+      const slow = this.chillUntil[i] > now ? CHILL_SLOW : 1;
+      let wantX = 0;
+      let wantZ = 0;
+      let faceX = dx;
+      let faceZ = dz;
+      let steerRate = STEER_RATE;
+      const m = mode[i];
+      if (m === MODE.chase) {
+        wantX = dx * speed[i] * slow;
+        wantZ = dz * speed[i] * slow;
+      } else if (m === MODE.dash) {
+        wantX = goalX[i] * goalSpeed[i];
+        wantZ = goalZ[i] * goalSpeed[i];
+        faceX = goalX[i];
+        faceZ = goalZ[i];
+        steerRate = DASH_STEER_RATE;
+      } else if (m === MODE.goal) {
+        const gx = goalX[i] - x[i];
+        const gz = goalZ[i] - z[i];
+        const gd = Math.hypot(gx, gz);
+        if (gd > ARRIVE) {
+          const s = (goalSpeed[i] || speed[i]) * slow;
+          wantX = (gx / gd) * s;
+          wantZ = (gz / gd) * s;
+          faceX = gx;
+          faceZ = gz;
+        }
+      }
 
       // Separation from neighbours in the 3×3 cells around this enemy.
       let px = 0;
@@ -145,12 +556,15 @@ export class EnemySwarm {
         for (let oz = -1; oz <= 1; oz++) {
           for (let j = grid.head[grid.bucket(cx + ox, cz + oz)]; j !== -1; j = grid.next[j]) {
             if (j === i) continue;
+            const minD = r + kinds[kind[j]].radius;
             const ax = x[i] - x[j];
             const az = z[i] - z[j];
             const e2 = ax * ax + az * az;
-            if (e2 >= minD2 || e2 < 1e-8) continue;
+            if (e2 >= minD * minD || e2 < 1e-8) continue;
             const e = Math.sqrt(e2);
-            const push = (minD - e) / e;
+            // Heavier bodies (lower knock-back) yield less.
+            const yieldShare = k.knockback < 1 ? 0.25 : 1;
+            const push = ((minD - e) / e) * yieldShare;
             px += ax * push;
             pz += az * push;
           }
@@ -159,12 +573,14 @@ export class EnemySwarm {
       wantX += px * SEPARATION;
       wantZ += pz * SEPARATION;
 
+      const steer = 1 - Math.exp(-dt * steerRate);
       vx[i] += (wantX - vx[i]) * steer;
       vz[i] += (wantZ - vz[i]) * steer;
       x[i] += vx[i] * dt + px * RELAX;
       z[i] += vz[i] * dt + pz * RELAX;
 
       // Hard keep-out circle around the hero so the swarm surrounds instead of overlapping.
+      const keepOut = heroRadius + r;
       const hdx = x[i] - hx;
       const hdz = z[i] - hz;
       const hd2 = hdx * hdx + hdz * hdz;
@@ -173,22 +589,126 @@ export class EnemySwarm {
         x[i] = hx + (hdx / hd) * keepOut;
         z[i] = hz + (hdz / hd) * keepOut;
       }
+      const touch = keepOut + contactReach;
+      if (hd2 <= touch * touch && k.contactDamage > touchDamage) touchDamage = k.contactDamage;
+      if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach);
 
       // Face the hero rather than the jittery velocity, so a jammed crowd still reads as "coming at you".
-      yaw[i] = turnToward(yaw[i], yawToward(dx, dz), turn);
+      if (faceX !== 0 || faceZ !== 0) yaw[i] = turnToward(yaw[i], yawToward(faceX, faceZ), turn);
     }
 
-    this.writeMatrices();
+    this.writeInstances(now);
+    return touchDamage;
   }
 
-  private writeMatrices(): void {
-    const m = this.mesh.instanceMatrix.array as Float32Array;
+  /** How far below the ground enemy `i` is drawn (corpses sink before they vanish). */
+  sinkOffset(i: number, now: number): number {
+    if (this.state[i] !== DYING) return 0;
+    const sink = (now - (this.corpseUntil[i] - SINK_TIME)) / SINK_TIME;
+    return sink > 0 ? -Math.min(1, sink) * SINK_DEPTH : 0;
+  }
+
+  /** True when (x, z) is within `r` of enemy `j`'s body edge. */
+  private within(j: number, x: number, z: number, r: number): boolean {
+    const dx = this.x[j] - x;
+    const dz = this.z[j] - z;
+    // Small enemies are tested by their centre (as before); big ones by their edge.
+    const reach = r + Math.max(0, this.kinds[this.kind[j]].radius - 0.5);
+    return dx * dx + dz * dz <= reach * reach;
+  }
+
+  /** Push enemy `i` out of every blocker and count contacts. */
+  private collideBlockers(i: number, b: Blockers, r: number, reach: number): void {
+    const { x, z } = this;
+    for (let k = 0; k < b.count; k++) {
+      const keep = b.radius[k] + r;
+      const dx = x[i] - b.x[k];
+      const dz = z[i] - b.z[k];
+      const d2 = dx * dx + dz * dz;
+      const reach2 = (keep + reach) * (keep + reach);
+      if (d2 > reach2) continue;
+      b.touching[k]++;
+      if (d2 < keep * keep) {
+        const d = Math.sqrt(d2) || 1e-4;
+        x[i] = b.x[k] + (dx / d) * keep;
+        z[i] = b.z[k] + (dz / d) * keep;
+      }
+    }
+  }
+
+  private play(i: number, slot: AnimSlot, speed: number): void {
+    this.anim[i] = slot;
+    this.animT0[i] = this.time.value;
+    this.animSpeed[i] = speed;
+    this.animLoop[i] = 0;
+  }
+
+  private clipTable(k: EnemyKind): VatClip[] {
+    const clips = k.vat!.clips;
+    const { walkClip, attackClip, castClip, deathClip } = this.opts;
+    const walk = clips.get(walkClip);
+    const death = clips.get(deathClip);
+    if (!walk || !death) throw new Error(`EnemySwarm: ${k.name} lacks ${walkClip} / ${deathClip}`);
+    const attack = clips.get(attackClip) ?? walk;
+    const cast = clips.get(castClip) ?? attack;
+    const table: VatClip[] = [];
+    table[ANIM.walk] = walk;
+    table[ANIM.attack] = attack;
+    table[ANIM.cast] = cast;
+    table[ANIM.death] = death;
+    return table;
+  }
+
+  private createMesh(vat: VatData, cap: number): THREE.InstancedMesh {
+    // Each kind has its own geometry (its own baked unit), so the attributes are per kind.
+    const anim = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
+    anim.setUsage(THREE.DynamicDrawUsage);
+    const fx = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2);
+    fx.setUsage(THREE.DynamicDrawUsage);
+    const geometry = vat.geometry.clone();
+    geometry.setAttribute(VAT_ANIM_ATTRIBUTE, anim);
+    geometry.setAttribute(VAT_FX_ATTRIBUTE, fx);
+    const mesh = new THREE.InstancedMesh(
+      geometry,
+      createVatMaterial(vat, this.time, { teamHue: this.opts.teamHue }),
+      cap,
+    );
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // Instances spread over the whole arena; bounds would be stale every frame.
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    return mesh;
+  }
+
+  private removeExpiredCorpses(now: number): void {
+    // Walk backwards: the instance swapped into slot i has already been checked.
+    for (let i = this.count - 1; i >= 0; i--) {
+      if (this.state[i] === DYING && now >= this.corpseUntil[i]) this.removeInstance(i);
+    }
+  }
+
+  /** Swap-remove instance `i`: the last instance moves into its slot. */
+  private removeInstance(i: number): void {
+    const last = --this.count;
+    if (i === last) return;
+    for (const column of this.columns) column[i] = column[last];
+  }
+
+  /** Refill each kind's instance buffers from the simulation (matrices, clip, flash). */
+  private writeInstances(now: number): void {
+    const drawn = this.drawn;
+    drawn.fill(0);
     for (let i = 0; i < this.count; i++) {
+      const k = this.kind[i];
+      const mesh = this.meshes[k];
+      if (!mesh) continue;
+      const slot = drawn[k]++;
       const s = this.scale[i];
       const c = Math.cos(this.yaw[i]) * s;
       const sn = Math.sin(this.yaw[i]) * s;
-      const o = i * 16;
-      // Column-major Y rotation × uniform scale, translated to (x, 0, z).
+      const m = mesh.instanceMatrix.array as Float32Array;
+      const o = slot * 16;
+      // Column-major Y rotation × uniform scale, translated to (x, y, z).
       m[o] = c;
       m[o + 1] = 0;
       m[o + 2] = -sn;
@@ -202,10 +722,35 @@ export class EnemySwarm {
       m[o + 10] = c;
       m[o + 11] = 0;
       m[o + 12] = this.x[i];
-      m[o + 13] = 0;
+      m[o + 13] = this.sinkOffset(i, now);
       m[o + 14] = this.z[i];
       m[o + 15] = 1;
+
+      const clip = this.clips[k]![this.anim[i]];
+      const a = mesh.geometry.attributes[VAT_ANIM_ATTRIBUTE].array as Float32Array;
+      a[slot * 4] = clip.start;
+      a[slot * 4 + 1] = clip.frames;
+      a[slot * 4 + 2] = this.animT0[i];
+      a[slot * 4 + 3] = this.animSpeed[i];
+      const f = mesh.geometry.attributes[VAT_FX_ATTRIBUTE].array as Float32Array;
+      f[slot * 2] = this.animLoop[i];
+      f[slot * 2 + 1] = this.flashUntil[i];
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    for (let k = 0; k < this.meshes.length; k++) {
+      const mesh = this.meshes[k];
+      if (!mesh) continue;
+      const n = drawn[k];
+      mesh.count = n;
+      upload(mesh.instanceMatrix, n * 16);
+      upload(mesh.geometry.attributes[VAT_ANIM_ATTRIBUTE] as THREE.InstancedBufferAttribute, n * 4);
+      upload(mesh.geometry.attributes[VAT_FX_ATTRIBUTE] as THREE.InstancedBufferAttribute, n * 2);
+    }
   }
+}
+
+/** Upload only the used part of an instance buffer. */
+function upload(attr: THREE.BufferAttribute, floats: number): void {
+  attr.clearUpdateRanges();
+  if (floats > 0) attr.addUpdateRange(0, floats);
+  attr.needsUpdate = true;
 }

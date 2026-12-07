@@ -1,0 +1,101 @@
+import type { FxOptions } from "pixelfx";
+import type { SoundId } from "../audio/sounds";
+import type { CueName } from "../game/cues";
+import type { FxId } from "../render/fxLibrary";
+
+/** A pixel effect played for a cue. */
+export interface FxResponse {
+  id: FxId;
+  /** Recolour (a dark-to-bright ramp); the effect's own colours otherwise. */
+  palette?: readonly string[];
+  /** Higher wins room in the effect budget from lower (0: the crowd, 5: the final boss). */
+  priority?: number;
+  /** Effect option set from the cue's size (metres → game pixels), e.g. a nova's reach. */
+  sizeOption?: string;
+  /** Use this variant only when the cue's size is at least this (metres). */
+  minSize?: number;
+  /** Minimum seconds between two of these (on top of the budget). */
+  every?: number;
+  options?: FxOptions;
+}
+
+/** How a cue is felt. Every part is optional. */
+export interface CueResponse {
+  /** One effect, or size variants (the last whose `minSize` fits wins). */
+  fx?: FxResponse | readonly FxResponse[];
+  sound?: SoundId;
+  /** Camera trauma added (0–1). */
+  shake?: number;
+  /** World freeze (seconds). */
+  hitStop?: number;
+  /** Shake and hit-stop only when the cue's value (damage…) is at least this. */
+  minValue?: number;
+}
+
+const FIRE = ["#4a1712", "#c9281f", "#f2561d", "#ff8a2a", "#ffc23d", "#ffe26b", "#fff3a6"];
+const VIOLET = ["#140a26", "#2b1252", "#481c88", "#6b2cc0", "#9a48ec", "#c684ff", "#ecc8ff", "#ffffff"];
+const GOLD = ["#2a1405", "#5c3008", "#9a5a0e", "#d48e18", "#f5b92c", "#ffde5e", "#fff4bc", "#ffffff"];
+const NECRO = ["#040e10", "#0a2228", "#0f3d44", "#16615f", "#23907f", "#45c4a0", "#9af0c8", "#e8fff4"];
+const BLOOD = ["#1a0508", "#4a0b12", "#8c1420", "#d42a2e", "#ff5a4a", "#ff9a86", "#ffd8cc"];
+
+/**
+ * The feel of every cue. Rare, big moments get big answers (effects that push others out, shake,
+ * hit-stop); the common ones (a skeleton dying) stay small and are dropped first when busy.
+ */
+export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
+  whirl: { fx: { id: "spinSlash", sizeOption: "radius", priority: 1 }, sound: "whirl" },
+  fireballBlast: {
+    fx: { id: "critHit", palette: FIRE, priority: 1 },
+    sound: "fireballBlast",
+    shake: 0.06,
+  },
+  chainHit: { fx: { id: "zapHit", every: 0.04 }, sound: "chainHit" },
+  frostNova: { fx: { id: "frostNova", sizeOption: "reach", priority: 1 }, sound: "frostNova", shake: 0.1 },
+  arcaneHit: { fx: { id: "hitSpark", palette: VIOLET }, sound: "arcaneHit" },
+  holyStrike: { fx: { id: "smite", priority: 1 }, sound: "holyStrike", shake: 0.08 },
+
+  enemyDeath: { fx: { id: "poof", every: 0.05 }, sound: "enemyDeath" },
+  eliteDeath: { fx: { id: "darkExplosion", priority: 3 }, sound: "eliteDeath", shake: 0.5, hitStop: 0.1 },
+  bossDeath: { fx: { id: "bigExplosion", priority: 5 }, sound: "bossDeath", shake: 1, hitStop: 0.2 },
+  bigHit: { sound: "bigHit" },
+  bossArrive: { fx: { id: "manaBurst", palette: VIOLET, priority: 4 }, sound: "bossArrive", shake: 0.35 },
+  bossPhase: { fx: { id: "darkExplosion", priority: 4 }, sound: "bossPhase", shake: 0.6, hitStop: 0.15 },
+  summon: { fx: { id: "manaBurst", palette: NECRO, priority: 2 }, sound: "summon" },
+  strike: {
+    fx: [
+      { id: "bluntHit", priority: 2 },
+      { id: "groundSlam", sizeOption: "reach", minSize: 2.5, priority: 2 },
+      // The Lich King's ice ring and storm cover the field: a burst of frost, not a crater.
+      { id: "snowflakeBurst", minSize: 8, priority: 2 },
+    ],
+    sound: "strike",
+    shake: 0.15,
+  },
+  enemyShot: { sound: "enemyShot" },
+
+  heroHurt: {
+    fx: { id: "hitSpark", palette: BLOOD, priority: 2 },
+    sound: "heroHurt",
+    shake: 0.22,
+    hitStop: 0.05,
+    minValue: 10,
+  },
+  heroDeath: { sound: "heroDeath", shake: 0.8, hitStop: 0.25 },
+  soldierDown: { fx: { id: "poof", priority: 2 }, sound: "soldierDown", shake: 0.08 },
+  soldierRevive: { fx: { id: "heal", priority: 2 }, sound: "soldierRevive" },
+  recruit: { fx: { id: "collectBurst", palette: GOLD, priority: 2 }, sound: "recruit" },
+  merge: { fx: { id: "manaBurst", palette: GOLD, priority: 3 }, sound: "merge", shake: 0.15 },
+  heal: { fx: { id: "heal", priority: 1, every: 0.3 }, sound: "heal" },
+  lastStand: {
+    fx: { id: "smite", palette: GOLD, priority: 4 },
+    sound: "lastStand",
+    shake: 0.5,
+    hitStop: 0.12,
+  },
+
+  gemPickup: { sound: "gemPickup" },
+  levelUp: { fx: { id: "levelUp", priority: 4 }, sound: "levelUp" },
+  chestDrop: { fx: { id: "collectBurst", palette: GOLD, priority: 2 }, sound: "chestDrop" },
+  chestOpen: { fx: { id: "chestOpen", priority: 4 }, sound: "chestOpen", shake: 0.1 },
+  victory: { fx: { id: "levelUp", priority: 5, options: { text: "VICTORY!" } }, sound: "victory" },
+};

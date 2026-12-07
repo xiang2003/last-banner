@@ -3,3 +3,4 @@ coverage/
 vendor/
 public/units/
 package-lock.json
+third_party/

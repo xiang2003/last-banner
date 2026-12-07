@@ -1,0 +1,393 @@
+import type * as THREE from "three";
+import { BALANCE, enemyHpAt } from "../content/balance";
+import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef } from "../content/enemies";
+import { STAGE1, type StageEvent } from "../content/stage1";
+import { STARTING_WEAPON, type WeaponId } from "../content/upgrades";
+import type { Effects } from "../render/Effects";
+import { defaultRng, type Rng } from "../util/rng";
+import type { Army } from "./army/Army";
+import { Chests } from "./Chests";
+import type { Cues } from "./cues";
+import { Director, type DirectorSink } from "./Director";
+import { createBossBrain, type BossBrain, type BossContext } from "./enemies/bosses";
+import { EnemyAI } from "./enemies/EnemyAI";
+import type { EnemySwarm } from "./EnemySwarm";
+import type { Gems } from "./Gems";
+import { Hazards } from "./Hazards";
+import type { Hero } from "./Hero";
+import type { MoveVector } from "./Input";
+import { Experience, Loadout, draftKindAt, type DraftKind, type Offer } from "./progression";
+import { createWeapon, type CombatContext, type Weapon } from "./weapons";
+
+export type SessionState = "playing" | "levelup" | "dead" | "won";
+
+export interface SessionParts {
+  hero: Hero;
+  swarm: EnemySwarm;
+  army: Army;
+  gems: Gems;
+  /** Shared animation clock (the VAT shaders read it); the session advances it. */
+  time: THREE.IUniform<number>;
+  hazards?: Hazards;
+  chests?: Chests;
+  effects?: Effects;
+  /** Where moments to feel are reported (pixel effects, sound, shake); optional for tests. */
+  cues?: Cues;
+  rng?: Rng;
+}
+
+/** The health bar shown for the toughest enemy on the field. */
+export interface BossBar {
+  name: string;
+  hp: number;
+  maxHp: number;
+  boss: boolean;
+  invulnerable: boolean;
+  status: string;
+}
+
+const STILL: MoveVector = { x: 0, z: 0 };
+const DEFS: readonly EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id]);
+const LICH_KING = ENEMY_INDEX.lichKing;
+const ANNOUNCE_TIME = 3.5;
+
+/**
+ * One run, from spawn to death or victory. Owns the rules and the order things happen in each
+ * frame; the parts it drives (hero, army, swarm, gems, hazards, effects) know nothing about each
+ * other.
+ *
+ * States: `playing` → `levelup` (frozen until a card is chosen) → `playing` … → `dead` | `won`.
+ */
+export class Session {
+  state: SessionState = "playing";
+  /** Seconds survived in this run (stops while choosing cards and after the end). */
+  elapsed = 0;
+  /** Seconds since the run ended (for the end screen's delay). */
+  deadFor = 0;
+  kills = 0;
+  pickupRadius: number = BALANCE.hero.pickupRadius;
+  offers: Offer[] = [];
+  /** What the open draft offers: upgrades, soldiers (every few levels) or a chest's upgrades. */
+  draft: DraftKind = "upgrade";
+  /** Latest stage announcement and until when (shared clock) to show it. */
+  announcement = "";
+  announceUntil = 0;
+  readonly stage = STAGE1;
+  readonly xp = new Experience();
+  readonly loadout = new Loadout();
+  readonly hazards: Hazards;
+  readonly chests: Chests;
+
+  /** Drafts earned but not yet shown, oldest first. */
+  private readonly drafts: DraftKind[] = [];
+  private readonly weapons = new Map<WeaponId, Weapon>();
+  private readonly director: Director;
+  private readonly ai: EnemyAI;
+  private readonly bosses: BossBrain[] = [];
+  /** Uids of elites and bosses, for the health bar. */
+  private readonly tracked: number[] = [];
+  private won = false;
+  /** Called after every restart (the feel layer drops what was playing). */
+  onRestart?: () => void;
+  private readonly ctx: CombatContext;
+  private readonly bossCtx: BossContext;
+  private readonly rng: Rng;
+  private readonly sink: DirectorSink = {
+    spawn: (enemy, hp) => {
+      const { swarm, hero } = this.parts;
+      swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[enemy]);
+    },
+    event: (ev, hp) => this.arrive(ev, hp),
+  };
+
+  constructor(private readonly parts: SessionParts) {
+    this.rng = parts.rng ?? defaultRng;
+    this.hazards = parts.hazards ?? new Hazards();
+    this.chests = parts.chests ?? new Chests();
+    this.director = new Director(this.stage, this.rng);
+    this.ai = new EnemyAI(parts.swarm, this.hazards, parts.effects);
+    this.hazards.cues = parts.cues;
+    this.chests.cues = parts.cues;
+    parts.hero.cues = parts.cues;
+    parts.army.setCues(parts.cues);
+    this.ctx = {
+      swarm: parts.swarm,
+      effects: parts.effects,
+      cues: parts.cues,
+      heroX: 0,
+      heroZ: 0,
+      now: 0,
+      areaMul: 1,
+      cooldownMul: 1,
+    };
+    this.bossCtx = {
+      swarm: parts.swarm,
+      hazards: this.hazards,
+      effects: parts.effects,
+      rng: this.rng,
+      dt: 0,
+      now: 0,
+      hx: 0,
+      hz: 0,
+      baseHp: 0,
+    };
+    parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
+    parts.swarm.onBigHit = (i, amount) =>
+      parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
+    parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value);
+    this.restart();
+  }
+
+  restart(): void {
+    const { hero, army, swarm, gems, effects } = this.parts;
+    for (const w of this.weapons.values()) w.clear(this.ctx);
+    this.weapons.clear();
+    effects?.clear();
+    this.hazards.clear();
+    this.chests.clear();
+    army.clear();
+    swarm.clear();
+    gems.clear();
+    hero.reset();
+    this.director.reset();
+    this.xp.reset();
+    this.loadout.reset(STARTING_WEAPON);
+    this.syncLoadout();
+    this.state = "playing";
+    this.elapsed = 0;
+    this.deadFor = 0;
+    this.kills = 0;
+    this.offers = [];
+    this.drafts.length = 0;
+    this.bosses.length = 0;
+    this.tracked.length = 0;
+    this.won = false;
+    this.announcement = "";
+    this.announceUntil = 0;
+    this.onRestart?.();
+  }
+
+  update(dt: number, move: MoveVector): void {
+    if (this.state === "levelup") return;
+    const { hero, army, swarm, gems, effects, time } = this.parts;
+    time.value += dt;
+    const now = time.value;
+    const playing = this.state === "playing";
+
+    hero.slowMul = this.hazards.heroSlow;
+    hero.update(dt, playing ? move : STILL, now);
+    const hx = hero.position.x;
+    const hz = hero.position.z;
+
+    if (playing) {
+      this.elapsed += dt;
+      this.director.update(dt, this.elapsed, swarm.alive, this.sink);
+      const baseHp = enemyHpAt(this.elapsed);
+      this.ai.update(dt, now, hx, hz, baseHp);
+      this.updateBosses(dt, now, hx, hz, baseHp);
+    } else {
+      this.deadFor += dt;
+    }
+
+    // Soldiers block the swarm; the swarm reports who it touches.
+    const contact = swarm.update(dt, hx, hz, BALANCE.hero.radius, BALANCE.enemy.contactReach, army.blockers);
+
+    if (playing) {
+      army.applyContacts(dt, now);
+      if (contact > 0) hero.takeDamage(contact, now);
+    }
+    this.hazards.update(dt, now, hero, army, playing, effects);
+    if (playing) {
+      if (!hero.alive) {
+        this.state = "dead";
+        this.parts.cues?.emit("heroDeath", hx, hz);
+      } else {
+        this.ctx.heroX = hx;
+        this.ctx.heroZ = hz;
+        this.ctx.now = now;
+        for (const w of this.weapons.values()) w.update(dt, this.ctx);
+      }
+    }
+    army.update(dt, now, swarm, hero, this.state === "playing");
+
+    const gained = gems.update(dt, now, hx, hz, this.pickupRadius);
+    const opened = this.chests.update(now, hx, hz);
+    if (this.state === "playing") {
+      const levels = gained > 0 ? this.xp.add(gained) : 0;
+      if (gained > 0) this.parts.cues?.emit("gemPickup", hx, hz, 0, gained);
+      if (levels > 0) this.parts.cues?.emit("levelUp", hx, hz, 0, this.xp.level);
+      for (let l = this.xp.level - levels + 1; l <= this.xp.level; l++) this.drafts.push(draftKindAt(l));
+      for (let k = 0; k < opened; k++) this.drafts.push("chest");
+      if (opened > 0) {
+        gems.magnetAll();
+        hero.heal(hero.maxHp * BALANCE.chest.heal);
+      }
+      if (this.won) {
+        this.state = "won";
+        this.parts.cues?.emit("victory", hx, hz);
+        // The graveyard is cleansed: whatever still stands falls with its master.
+        swarm.crumble(true);
+      } else if (this.drafts.length > 0) this.openDraft();
+    }
+    effects?.update(dt);
+  }
+
+  /** Take card `index` of the open draft. Ignored unless a draft is open. */
+  choose(index: number): void {
+    if (this.state !== "levelup") return;
+    const offer = this.offers[index];
+    if (!offer) return;
+    this.loadout.apply(offer);
+    if (offer.kind === "heal") this.parts.hero.heal(offer.amount);
+    this.syncLoadout();
+    if (this.drafts.length > 0) this.openDraft();
+    else {
+      this.state = "playing";
+      this.offers = [];
+    }
+  }
+
+  get hero(): Hero {
+    return this.parts.hero;
+  }
+
+  /** The shared clock (seconds), for UI countdowns. */
+  get time(): number {
+    return this.parts.time.value;
+  }
+
+  get army(): Army {
+    return this.parts.army;
+  }
+
+  /** Seconds until the stage's final boss (0 once it is here). */
+  get bossIn(): number {
+    return Math.max(0, this.stage.bossAt - this.elapsed);
+  }
+
+  /** The most important elite or boss alive, for the health bar (bosses first, then toughest). */
+  bossBar(): BossBar | null {
+    const swarm = this.parts.swarm;
+    let best: BossBar | null = null;
+    for (const uid of this.tracked) {
+      const i = swarm.indexOf(uid);
+      if (i < 0 || !swarm.isAlive(i)) continue;
+      const def = DEFS[swarm.kind[i]];
+      const boss = "boss" in def && def.boss === true;
+      // Bosses before elites, then the toughest.
+      if (best && (best.boss !== boss ? best.boss : best.maxHp >= swarm.maxHp[i])) continue;
+      const brain = this.bosses.find((b) => b.uid === uid);
+      best = {
+        name: def.name,
+        hp: swarm.hp[i],
+        maxHp: swarm.maxHp[i],
+        boss,
+        invulnerable: swarm.invulnerable[i] === 1,
+        status: brain?.status ?? "",
+      };
+    }
+    return best;
+  }
+
+  /** Switch between shield wall and spread (only while playing). */
+  toggleFormation(): void {
+    if (this.state === "playing") this.parts.army.toggleFormation();
+  }
+
+  /** Weapons the hero has, for the UI. */
+  weaponLevels(): ReadonlyMap<WeaponId, number> {
+    return this.loadout.weapons;
+  }
+
+  /** A scheduled elite or boss arrives on the spawn ring. */
+  private arrive(ev: StageEvent, hp: number): void {
+    const { swarm, hero } = this.parts;
+    if (ev.clearsField) swarm.crumble();
+    for (let k = 0; k < ev.count; k++) {
+      const i = swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[ev.enemy]);
+      if (i < 0) continue;
+      const uid = swarm.uid[i];
+      this.tracked.push(uid);
+      const brain = createBossBrain(ev.enemy, uid);
+      if (brain) this.bosses.push(brain);
+      const def = ENEMIES[ev.enemy];
+      if ("boss" in def && def.boss)
+        this.parts.cues?.emit("bossArrive", swarm.x[i], swarm.z[i], 0, swarm.kind[i]);
+    }
+    this.announce(ev.announce);
+  }
+
+  private announce(text: string): void {
+    this.announcement = text;
+    this.announceUntil = this.parts.time.value + ANNOUNCE_TIME;
+  }
+
+  private updateBosses(dt: number, now: number, hx: number, hz: number, baseHp: number): void {
+    const swarm = this.parts.swarm;
+    const c = this.bossCtx;
+    c.dt = dt;
+    c.now = now;
+    c.hx = hx;
+    c.hz = hz;
+    c.baseHp = baseHp;
+    for (let k = this.bosses.length - 1; k >= 0; k--) {
+      const i = swarm.indexOf(this.bosses[k].uid);
+      if (i < 0 || !swarm.isAlive(i)) this.bosses.splice(k, 1);
+      else this.bosses[k].update(c, i);
+    }
+  }
+
+  private onEnemyDeath(x: number, z: number, kind: number): void {
+    this.kills++;
+    const def = DEFS[kind];
+    const cue =
+      "boss" in def && def.boss ? "bossDeath" : "elite" in def && def.elite ? "eliteDeath" : "enemyDeath";
+    this.parts.cues?.emit(cue, x, z, 0, kind);
+    if (def.xp > 0) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
+    if ("elite" in def && def.elite && kind !== LICH_KING) this.chests.drop(x, z);
+    if (def.deathFog) {
+      const fog = def.deathFog;
+      this.hazards.zone(this.parts.time.value, fog.seconds, fog.slow, {
+        shape: "circle",
+        x,
+        z,
+        radius: fog.radius,
+        color: 0x8a7ab8,
+      });
+    }
+    if (kind === LICH_KING) {
+      this.won = true;
+      this.announce("巫妖王倒下了！");
+    }
+  }
+
+  private openDraft(): void {
+    const kind = this.drafts.shift()!;
+    this.offers = this.loadout.rollOffers(this.rng, kind);
+    // A recruit draft with nobody to recruit falls back to upgrades.
+    this.draft = kind === "recruit" && this.offers[0]?.kind !== "recruit" ? "upgrade" : kind;
+    this.state = "levelup";
+  }
+
+  /** Make weapons and hero stats match the loadout. */
+  private syncLoadout(): void {
+    for (const [id, level] of this.loadout.weapons) {
+      let weapon = this.weapons.get(id);
+      if (!weapon) {
+        weapon = createWeapon(id);
+        this.weapons.set(id, weapon);
+      }
+      weapon.level = level;
+    }
+    const stats = this.loadout.passiveStats();
+    const { hero, army } = this.parts;
+    army.sync(this.loadout.roster, hero.position.x, hero.position.z);
+    hero.speedMul = stats.moveSpeedMul;
+    hero.setMaxHpBonus(stats.maxHpBonus);
+    hero.armor = stats.armor;
+    hero.regen = BALANCE.hero.regen + stats.regen;
+    this.ctx.areaMul = stats.areaMul;
+    this.ctx.cooldownMul = stats.cooldownMul;
+    this.pickupRadius = BALANCE.hero.pickupRadius * stats.pickupRadiusMul;
+  }
+}

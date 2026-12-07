@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import { ARMY, SOLDIERS, type SoldierId } from "../content/army";
+import { xpToNext } from "../content/balance";
+import { PASSIVES, WEAPONS } from "../content/upgrades";
+import { seededRng } from "../util/rng";
+import { Experience, Loadout, describeOffer, draftKindAt } from "./progression";
+
+describe("Experience", () => {
+  it("needs more XP for each level", () => {
+    for (let l = 1; l < 20; l++) expect(xpToNext(l + 1)).toBeGreaterThan(xpToNext(l));
+  });
+
+  it("levels up and carries the remainder", () => {
+    const xp = new Experience();
+    expect(xp.add(xpToNext(1) - 1)).toBe(0);
+    expect(xp.add(3)).toBe(1);
+    expect(xp.level).toBe(2);
+    expect(xp.xp).toBe(2);
+  });
+
+  it("can gain several levels from one big pickup", () => {
+    const xp = new Experience();
+    expect(xp.add(xpToNext(1) + xpToNext(2) + xpToNext(3))).toBe(3);
+    expect(xp.level).toBe(4);
+    expect(xp.xp).toBe(0);
+  });
+});
+
+describe("Loadout", () => {
+  it("starts with only the starting weapon", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    expect([...l.weapons]).toEqual([["whirl", 1]]);
+    expect(l.passives.size).toBe(0);
+  });
+
+  it("offers three distinct upgrades for the next level of each item, and no soldiers", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    const offers = l.rollOffers(seededRng(1), "upgrade");
+    expect(offers).toHaveLength(3);
+    expect(offers.every((o) => o.kind === "weapon" || o.kind === "passive")).toBe(true);
+    const keys = offers.map((o) => (o.kind === "weapon" || o.kind === "passive" ? `${o.kind}:${o.id}` : ""));
+    expect(new Set(keys).size).toBe(3);
+    // The owned whirl offers its next level; anything new starts at level 1.
+    const levels = offers.map((o) => (o.kind === "weapon" || o.kind === "passive" ? o.level : 0));
+    const expected = offers.map((o) => (o.kind === "weapon" && o.id === "whirl" ? 2 : 1));
+    expect(levels).toEqual(expected);
+  });
+
+  it("a recruit draft offers soldiers only, including a merge when one is possible", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    const first = l.rollOffers(seededRng(1), "recruit");
+    expect(first).toHaveLength(Math.min(ARMY.recruitDraftSize, Object.keys(SOLDIERS).length));
+    expect(first.every((o) => o.kind === "recruit" && o.isNew)).toBe(true);
+
+    l.roster.recruit("archer");
+    l.roster.recruit("archer");
+    for (let seed = 0; seed < 20; seed++) {
+      const draft = l.rollOffers(seededRng(seed), "recruit");
+      expect(draft).toContainEqual({ kind: "recruit", id: "archer", star: 2, isNew: false });
+    }
+  });
+
+  it("never offers an item past its max level, and heals when all is maxed", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    for (const id of Object.keys(WEAPONS) as (keyof typeof WEAPONS)[])
+      l.weapons.set(id, WEAPONS[id].levels.length);
+    for (const id of Object.keys(PASSIVES) as (keyof typeof PASSIVES)[])
+      l.passives.set(id, PASSIVES[id].levels.length);
+    // A full army of ★3 soldiers (27 recruits of a type make three ★3): nobody can join.
+    for (const id of Object.keys(SOLDIERS) as SoldierId[]) for (let k = 0; k < 27; k++) l.roster.recruit(id);
+    expect(l.roster.size).toBe(ARMY.maxSoldiers);
+    expect(l.upgradeCandidates()).toEqual([]);
+    expect(l.recruitCandidates()).toEqual([]);
+    const heal = [{ kind: "heal", amount: 30 }];
+    expect(l.rollOffers(seededRng(2), "upgrade")).toEqual(heal);
+    // A recruit draft with nobody to recruit falls back to the upgrade draft.
+    expect(l.rollOffers(seededRng(2), "recruit")).toEqual(heal);
+  });
+
+  it("makes every third level a recruit draft", () => {
+    expect([2, 3, 4, 5, 6, 9, 10].map(draftKindAt)).toEqual([
+      "upgrade",
+      "recruit",
+      "upgrade",
+      "upgrade",
+      "recruit",
+      "recruit",
+      "upgrade",
+    ]);
+  });
+
+  it("combines passives", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    l.apply({ kind: "passive", id: "swift", level: 2 });
+    l.apply({ kind: "passive", id: "vigor", level: 1 });
+    const s = l.passiveStats();
+    expect(s.moveSpeedMul).toBeCloseTo(1.2);
+    expect(s.maxHpBonus).toBe(20);
+    expect(s.pickupRadiusMul).toBe(1);
+    l.apply({ kind: "passive", id: "haste", level: 2 });
+    l.apply({ kind: "passive", id: "armor", level: 3 });
+    const t = l.passiveStats();
+    expect(t.cooldownMul).toBeCloseTo(0.84);
+    expect(t.armor).toBe(3);
+    expect(t.areaMul).toBe(1);
+  });
+
+  it("describes new items and level-ups differently", () => {
+    expect(describeOffer({ kind: "weapon", id: "fireball", level: 1 }).tag).toBe("新武器");
+    expect(describeOffer({ kind: "weapon", id: "fireball", level: 2 }).tag).toBe("Lv 2");
+  });
+});

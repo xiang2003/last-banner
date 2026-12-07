@@ -1,0 +1,258 @@
+import { describe, expect, it } from "vitest";
+import { BALANCE, xpToNext } from "../content/balance";
+import { ENEMIES, ENEMY_INDEX } from "../content/enemies";
+import { makeArmy, makeGems, makeHero, makeSwarm, place } from "../test-support/fixtures";
+import { seededRng } from "../util/rng";
+import type { MoveVector } from "./Input";
+import { CueLog } from "./cues";
+import { Session } from "./Session";
+
+const STILL: MoveVector = { x: 0, z: 0 };
+
+function makeSession() {
+  const { swarm, time } = makeSwarm({ capacity: 400 });
+  const hero = makeHero();
+  const gems = makeGems();
+  const session = new Session({ hero, army: makeArmy(), swarm, gems, time, rng: seededRng(3) });
+  return { session, hero, swarm, gems, time };
+}
+
+function makeCuedSession() {
+  const { swarm, time } = makeSwarm({ capacity: 400 });
+  const hero = makeHero();
+  const gems = makeGems();
+  const cues = new CueLog();
+  const session = new Session({ hero, army: makeArmy(), swarm, gems, time, cues, rng: seededRng(3) });
+  return { session, hero, swarm, gems, cues };
+}
+
+function play(session: Session, seconds: number, move = STILL): void {
+  for (let t = 0; t < seconds && session.state === "playing"; t += 1 / 60) session.update(1 / 60, move);
+}
+
+describe("Session", () => {
+  it("starts a run with the starting weapon, full HP and no enemies", () => {
+    const { session, hero, swarm } = makeSession();
+    expect(session.state).toBe("playing");
+    expect([...session.weaponLevels()]).toEqual([["whirl", 1]]);
+    expect(hero.hp).toBe(BALANCE.hero.maxHp);
+    expect(swarm.count).toBe(0);
+  });
+
+  it("spawns enemies over time, and the whirl kills the ones that reach the hero", () => {
+    const { session, swarm } = makeSession();
+    play(session, 20);
+    expect(swarm.count).toBeGreaterThan(0);
+    expect(session.kills).toBeGreaterThan(0);
+  });
+
+  it("turns kills into gems and gems into a level-up that freezes the run", () => {
+    const { session, gems, time } = makeSession();
+    for (let k = 0; k < xpToNext(1); k++) gems.drop(0.5, 0, 1);
+    session.update(1 / 60, STILL);
+    expect(session.state).toBe("levelup");
+    expect(session.offers.length).toBeGreaterThan(0);
+
+    const frozen = time.value;
+    session.update(1, STILL);
+    expect(time.value).toBe(frozen);
+
+    session.choose(0);
+    expect(session.state).toBe("playing");
+    expect(session.xp.level).toBe(2);
+  });
+
+  it("chains level-ups when one pickup is worth several levels", () => {
+    const { session, gems } = makeSession();
+    gems.drop(0.5, 0, xpToNext(1) + xpToNext(2));
+    session.update(1 / 60, STILL);
+    session.choose(0);
+    expect(session.state).toBe("levelup");
+    session.choose(1);
+    expect(session.state).toBe("playing");
+  });
+
+  it("takes contact damage with invulnerability between hits", () => {
+    const { session, hero, swarm } = makeSession();
+    const i = swarm.spawn(0, 0, 1e9);
+    place(swarm, i, 0.8, 0);
+    session.update(1 / 60, STILL);
+    expect(hero.hp).toBe(BALANCE.hero.maxHp - ENEMIES.skeleton.contactDamage);
+    // Still touching, but invulnerable: only regen moves the bar.
+    const dt = BALANCE.hero.invulnerableFor / 2;
+    session.update(dt, STILL);
+    expect(hero.hp).toBeCloseTo(
+      BALANCE.hero.maxHp - ENEMIES.skeleton.contactDamage + BALANCE.hero.regen * dt,
+    );
+  });
+
+  it("ends the run when the hero dies, and restarts cleanly", () => {
+    const { session, hero, swarm, gems } = makeSession();
+    for (let k = 0; k < 8; k++) {
+      const i = swarm.spawn(0, 0, 1e9);
+      place(swarm, i, Math.cos(k) * 0.9, Math.sin(k) * 0.9);
+    }
+    // Nearly dead already, so the crowd finishes the hero before any level-up can interrupt.
+    hero.hp = 10;
+    play(session, 60);
+    expect(session.state).toBe("dead");
+    expect(hero.alive).toBe(false);
+
+    session.restart();
+    expect(session.state).toBe("playing");
+    expect(hero.hp).toBe(BALANCE.hero.maxHp);
+    expect(swarm.count).toBe(0);
+    expect(gems.count).toBe(0);
+    expect(session.kills).toBe(0);
+    expect(session.xp.level).toBe(1);
+  });
+
+  it("applies passives to the hero", () => {
+    const { session, hero, gems } = makeSession();
+    gems.drop(0.5, 0, xpToNext(1));
+    session.update(1 / 60, STILL);
+    session.offers = [{ kind: "passive", id: "vigor", level: 1 }];
+    session.choose(0);
+    expect(hero.maxHp).toBe(BALANCE.hero.maxHp + 20);
+  });
+
+  it("armor softens every hit (never below 1) and regen heals over time", () => {
+    const { session, hero, gems } = makeSession();
+    gems.drop(0.5, 0, xpToNext(1));
+    session.update(1 / 60, STILL);
+    session.offers = [{ kind: "passive", id: "armor", level: 5 }];
+    session.choose(0);
+    expect(hero.armor).toBe(5);
+    hero.takeDamage(12, 100);
+    expect(hero.hp).toBe(hero.maxHp - 7);
+    hero.takeDamage(3, 200);
+    expect(hero.hp).toBe(hero.maxHp - 8);
+    hero.regen = 2;
+    hero.update(1, STILL, 201);
+    expect(hero.hp).toBeCloseTo(hero.maxHp - 6, 5);
+  });
+
+  it("a recruit card adds a soldier to the army, and a restart disbands it", () => {
+    const { session, gems } = makeSession();
+    gems.drop(0.5, 0, xpToNext(1));
+    session.update(1 / 60, STILL);
+    session.offers = [{ kind: "recruit", id: "footman", star: 1, isNew: true }];
+    session.choose(0);
+    expect(session.army.list.map((s) => s.type)).toEqual(["footman"]);
+    session.restart();
+    expect(session.army.list).toHaveLength(0);
+  });
+
+  it("switches formation only while playing", () => {
+    const { session, gems } = makeSession();
+    session.toggleFormation();
+    expect(session.army.formation).toBe("spread");
+    gems.drop(0.5, 0, xpToNext(1));
+    session.update(1 / 60, STILL);
+    expect(session.state).toBe("levelup");
+    session.toggleFormation();
+    expect(session.army.formation).toBe("spread");
+  });
+
+  it("every third level is a recruit draft, also inside a chain of level-ups", () => {
+    const { session, gems } = makeSession();
+    gems.drop(0.5, 0, xpToNext(1) + xpToNext(2));
+    session.update(1 / 60, STILL);
+    expect(session.draft).toBe("upgrade"); // Lv 2
+    session.choose(0);
+    expect(session.draft).toBe("recruit"); // Lv 3
+    expect(session.offers.every((o) => o.kind === "recruit")).toBe(true);
+    session.choose(0);
+    expect(session.army.list).toHaveLength(1);
+    expect(session.state).toBe("playing");
+  });
+
+  it("an elite drops a chest that opens a free upgrade draft", () => {
+    const { session, swarm, hero } = makeSession();
+    const i = swarm.spawnAt(3, 0, 10, ENEMY_INDEX.boneGolem);
+    swarm.damage(i, 99, 0, 0);
+    expect(session.chests.count).toBe(1);
+    hero.position.set(3, 0, 0);
+    session.update(1 / 60, STILL);
+    expect(session.state).toBe("levelup");
+    // The golem's XP arrives with it, so its level-ups are queued ahead of the chest.
+    for (let k = 0; k < 10 && session.draft !== "chest"; k++) session.choose(0);
+    expect(session.draft).toBe("chest");
+    expect(session.offers.every((o) => o.kind === "weapon" || o.kind === "passive")).toBe(true);
+    session.choose(0);
+    expect(session.state).toBe("playing");
+  });
+
+  it("a mourner leaves a fog that slows the hero", () => {
+    const { session, swarm, hero } = makeSession();
+    const i = swarm.spawnAt(1, 0, 10, ENEMY_INDEX.mourner);
+    swarm.damage(i, 99, 0, 0);
+    session.update(1 / 60, STILL);
+    session.update(1 / 60, STILL);
+    expect(hero.slowMul).toBe(ENEMIES.mourner.deathFog.slow);
+  });
+
+  it("the stage's events arrive on time and the boss gets a health bar", () => {
+    const { session } = makeSession();
+    expect(session.bossBar()).toBeNull();
+    session.elapsed = session.stage.events[0].at - 0.01;
+    session.update(1 / 30, STILL);
+    const bar = session.bossBar();
+    expect(bar?.name).toBe(ENEMIES[session.stage.events[0].enemy].name);
+    expect(session.announcement).toBe(session.stage.events[0].announce);
+  });
+
+  it("felling the Lich King wins the run and clears the field", () => {
+    const { session, swarm } = makeSession();
+    const i = swarm.spawnAt(6, 0, 10, ENEMY_INDEX.lichKing);
+    swarm.spawnAt(-6, 0, 10, ENEMY_INDEX.deathKnight);
+    swarm.spawnAt(0, 6, 10);
+    swarm.damage(i, 99, 0, 0);
+    session.update(1 / 60, STILL);
+    expect(session.state).toBe("won");
+    // Everything left standing falls with it.
+    expect(swarm.alive).toBe(0);
+  });
+
+  describe("cues", () => {
+    it("reports kills by rank: the crowd, elites, bosses (both of those drop chests)", () => {
+      const { session, swarm, cues } = makeCuedSession();
+      swarm.damage(swarm.spawnAt(3, 0, 5, 0), 10, 0, 0);
+      swarm.damage(swarm.spawnAt(-3, 0, 5, ENEMY_INDEX.boneGolem), 10, 0, 0);
+      swarm.damage(swarm.spawnAt(0, 3, 5, ENEMY_INDEX.deathKnight), 10, 0, 0);
+      session.update(1 / 60, STILL);
+      expect([cues.count("enemyDeath"), cues.count("eliteDeath"), cues.count("bossDeath")]).toEqual([
+        1, 1, 1,
+      ]);
+      expect(cues.count("chestDrop")).toBe(2);
+    });
+
+    it("reports hits on elites with their uid, for damage numbers", () => {
+      const { swarm, cues } = makeCuedSession();
+      const i = swarm.spawnAt(3, 0, 1000, ENEMY_INDEX.boneGolem);
+      swarm.damage(i, 25, 0, 0);
+      swarm.damage(swarm.spawnAt(-3, 0, 1000, 0), 25, 0, 0);
+      expect(cues.list.filter((c) => c.name === "bigHit")).toEqual([
+        { name: "bigHit", x: swarm.x[i], z: swarm.z[i], size: swarm.uid[i], value: 25 },
+      ]);
+    });
+
+    it("reports the hero's hurt, level-ups and gem pickups", () => {
+      const { session, hero, swarm, gems, cues } = makeCuedSession();
+      place(swarm, swarm.spawn(0, 0, 1e6), 0.8, 0);
+      gems.drop(0.5, 0, xpToNext(1));
+      session.update(1 / 60, STILL);
+      expect(cues.list.find((c) => c.name === "heroHurt")?.value).toBe(ENEMIES.skeleton.contactDamage);
+      expect(cues.count("gemPickup")).toBe(1);
+      expect(cues.count("levelUp")).toBe(1);
+      expect(hero.alive).toBe(true);
+    });
+
+    it("reports the weapons as they fire", () => {
+      const { session, swarm, cues } = makeCuedSession();
+      place(swarm, swarm.spawn(0, 0, 1e6), 1.5, 0);
+      for (let k = 0; k < 120; k++) session.update(1 / 60, STILL);
+      expect(cues.count("whirl")).toBeGreaterThan(0);
+    });
+  });
+});

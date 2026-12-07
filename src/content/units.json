@@ -1,4 +1,20 @@
 {
   "lord-commander": { "file": "rts-units-lord-commander.glb", "role": "hero" },
-  "skeleton-warrior": { "file": "rts-units-skeleton-warrior.glb", "role": "enemy" }
+  "skeleton-warrior": { "file": "rts-units-skeleton-warrior.glb", "role": "enemy" },
+  "gravedigger": { "file": "rts-units-gravedigger.glb", "role": "enemy" },
+  "bone-archer": { "file": "rts-units-bone-archer.glb", "role": "enemy" },
+  "mourner": { "file": "rts-units-mourner.glb", "role": "enemy" },
+  "bone-rider": { "file": "rts-units-bone-rider.glb", "role": "enemy" },
+  "bone-golem": { "file": "rts-units-bone-golem.glb", "role": "enemy" },
+  "necromancer": { "file": "rts-units-necromancer.glb", "role": "enemy" },
+  "death-knight": { "file": "rts-units-death-knight.glb", "role": "enemy" },
+  "lich-king": { "file": "rts-units-lich-king.glb", "role": "enemy" },
+  "footman": { "file": "rts-units-footman.glb", "role": "ally" },
+  "archer": { "file": "rts-units-archer.glb", "role": "ally" },
+  "orc-grunt": { "file": "rts-units-orc-grunt.glb", "role": "ally" },
+  "axe-thrower": { "file": "rts-units-axe-thrower.glb", "role": "ally" },
+  "priest": { "file": "rts-units-priest.glb", "role": "ally" },
+  "mage": { "file": "rts-units-mage.glb", "role": "ally" },
+  "orc-shaman": { "file": "rts-units-orc-shaman.glb", "role": "ally" },
+  "war-drummer": { "file": "rts-units-war-drummer.glb", "role": "ally" }
 }

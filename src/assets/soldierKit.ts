@@ -1,0 +1,84 @@
+import type * as THREE from "three";
+import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { SOLDIERS, type SoldierId } from "../content/army";
+import { applyUnitMaterials } from "../render/materials";
+import { TEAM_HUES } from "../render/teamColor";
+import { placeholderSoldier, type PlaceholderSoldierLook } from "./placeholderUnit";
+import { loadUnit, requireClip, type UnitSource } from "./unitLoader";
+
+/** Team trim per star: the pack's blue, then gold, then violet, so a merge is visible at a glance. */
+const STAR_HUES = [TEAM_HUES.kingdom, 45, 285];
+
+const PLACEHOLDER_LOOKS: Record<SoldierId, PlaceholderSoldierLook> = {
+  footman: { body: 0x2f5fb3, skin: 0xe0b48a, weapon: "blade" },
+  archer: { body: 0x3d7f4a, skin: 0xe0b48a, weapon: "bow" },
+  grunt: { body: 0x7a5a32, skin: 0x6f9a3c, weapon: "blade" },
+  axe: { body: 0x8a4630, skin: 0x6f9a3c, weapon: "bow" },
+  priest: { body: 0xe8e2cf, skin: 0xe0b48a, weapon: "bow" },
+  mage: { body: 0x5a3fa8, skin: 0xe0b48a, weapon: "bow" },
+  shaman: { body: 0x4a6a8a, skin: 0x6f9a3c, weapon: "bow" },
+  drummer: { body: 0x9a3a2a, skin: 0x6f9a3c, weapon: "blade" },
+};
+
+const SOLDIER_IDS = Object.keys(SOLDIERS) as SoldierId[];
+
+export function placeholderSoldiers(): Record<SoldierId, UnitSource> {
+  const out = {} as Record<SoldierId, UnitSource>;
+  for (const id of SOLDIER_IDS) out[id] = placeholderSoldier(id, PLACEHOLDER_LOOKS[id]);
+  return out;
+}
+
+/** Load every recruitable unit (placeholders for any the pack does not provide). */
+export async function loadSoldierSources(): Promise<Record<SoldierId, UnitSource>> {
+  const loaded = await Promise.all(
+    SOLDIER_IDS.map((id) => loadUnit(SOLDIERS[id].unit, () => placeholderSoldier(id, PLACEHOLDER_LOOKS[id]))),
+  );
+  const out = {} as Record<SoldierId, UnitSource>;
+  SOLDIER_IDS.forEach((id, i) => (out[id] = loaded[i]));
+  return out;
+}
+
+function clipsOf(unit: UnitSource) {
+  return {
+    idle: requireClip(unit, "Idle1"),
+    run: requireClip(unit, "Run"),
+    attack: requireClip(unit, "Attack1"),
+    death: requireClip(unit, "Death1"),
+  };
+}
+
+/**
+ * Bodies and clips for soldiers (matches game/army's SoldierKit). One recoloured template per type
+ * and star is prepared on first use; each body is a clone with its own materials, so one soldier's
+ * hit flash does not light up the others.
+ */
+export function createSoldierKit(sources: Record<SoldierId, UnitSource>) {
+  const templates = new Map<string, THREE.Object3D>();
+  const clips = new Map<SoldierId, ReturnType<typeof clipsOf>>();
+
+  return {
+    body(type: SoldierId, star: number): THREE.Object3D {
+      const key = `${type}:${star}`;
+      let template = templates.get(key);
+      if (!template) {
+        template = cloneSkinned(sources[type].scene);
+        applyUnitMaterials(template, { teamHue: star > 1 ? STAR_HUES[star - 1] : undefined });
+        templates.set(key, template);
+      }
+      const body = cloneSkinned(template);
+      body.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (mesh.isMesh) mesh.material = (mesh.material as THREE.Material).clone();
+      });
+      return body;
+    },
+    clips(type: SoldierId) {
+      let c = clips.get(type);
+      if (!c) {
+        c = clipsOf(sources[type]);
+        clips.set(type, c);
+      }
+      return c;
+    },
+  };
+}

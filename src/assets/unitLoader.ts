@@ -16,6 +16,7 @@ export const CLIPS = {
   idle: "Idle1",
   walk: "Walk",
   run: "Run",
+  death: "Death1",
 } as const;
 
 let loader: GLTFLoader | undefined;

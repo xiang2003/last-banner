@@ -5,7 +5,7 @@ import type { UnitSource } from "./unitLoader";
 /**
  * Procedural stand-ins for RTS Units models, used until the pack is downloaded. They follow the
  * pack's conventions (1 unit = 1 m, +Y up, facing −Z, pivot on the ground, one skinned mesh,
- * clips named Idle1 / Run / Walk) and are tessellated to about the pack's median triangle count,
+ * clips named Idle1 / Run / Walk / Death1) and are tessellated to about the pack's median triangle count,
  * so the same loading, baking and performance numbers apply to both.
  */
 
@@ -172,6 +172,19 @@ function skeletonWalkClip(): THREE.AnimationClip {
   return clip;
 }
 
+/** Topple backwards and lie still: enough to read as a death at game scale. */
+function deathClip(): THREE.AnimationClip {
+  const t = [0, 0.25, 0.7, 1.2];
+  return new THREE.AnimationClip("Death1", 1.2, [
+    hipsBob(t, [0, -0.15, -0.6, -0.68]),
+    rotation("spine", "x", t, [0, 0.4, 1.35, 1.45]),
+    rotation("legL", "x", t, [0, 0.3, 1.2, 1.3]),
+    rotation("legR", "x", t, [0, 0.2, 1.1, 1.25]),
+    rotation("armL", "z", t, [0, -0.6, -1.2, -1.3]),
+    rotation("armR", "z", t, [0, 0.6, 1.2, 1.3]),
+  ]);
+}
+
 function assemble(name: string, parts: Part[], clips: THREE.AnimationClip[]): UnitSource {
   const geometry = buildGeometry(parts);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
@@ -188,9 +201,90 @@ function assemble(name: string, parts: Part[], clips: THREE.AnimationClip[]): Un
 }
 
 export function placeholderHero(): UnitSource {
-  return assemble("lord-commander", HERO_PARTS, [idleClip(), swingClip("Run", 0.6, 0.75, 0.6, -0.16, 0.05)]);
+  return assemble("lord-commander", HERO_PARTS, [
+    idleClip(),
+    swingClip("Run", 0.6, 0.75, 0.6, -0.16, 0.05),
+    deathClip(),
+  ]);
 }
 
 export function placeholderSkeletonWarrior(): UnitSource {
-  return assemble("skeleton-warrior", SKELETON_PARTS, [idleClip(), skeletonWalkClip()]);
+  return assemble("skeleton-warrior", SKELETON_PARTS, [
+    idleClip(),
+    skeletonWalkClip(),
+    attackClip(),
+    deathClip(),
+  ]);
+}
+
+/** Both arms raised overhead and held: reads as spell-casting at game scale. */
+function castClip(): THREE.AnimationClip {
+  const t = [0, 0.3, 1.0, 1.2];
+  return new THREE.AnimationClip("Cast1", 1.2, [
+    rotation("armL", "x", t, [0, -2.6, -2.6, 0]),
+    rotation("armR", "x", t, [0, -2.6, -2.6, 0]),
+    rotation("spine", "x", t, [0, -0.2, -0.2, 0]),
+  ]);
+}
+
+export interface PlaceholderEnemyLook {
+  /** Bones (or skin) colour. */
+  body: number;
+  /** Robe or armour over the torso. */
+  cloth: number;
+  eyes: number;
+}
+
+/**
+ * A generic undead in the skeleton's proportions, recoloured per type (size comes from the enemy's
+ * `scale`), with every clip an enemy may use (Walk, Attack1, Cast1, Death1).
+ */
+export function placeholderEnemy(name: string, look: PlaceholderEnemyLook): UnitSource {
+  const parts = SKELETON_PARTS.map((p): Part => {
+    if (p.color === 0xff3b2f) return { ...p, color: look.eyes };
+    if (p.bone === "spine" && p.size[1] === 0.5 && p.size[0] > 0.3) return { ...p, color: look.cloth };
+    if (p.color === 0x5b4636 || p.color === 0x8a6a48) return p;
+    return { ...p, color: look.body };
+  });
+  return assemble(name, parts, [idleClip(), skeletonWalkClip(), attackClip(), castClip(), deathClip()]);
+}
+
+/** Overhead swing: wind up, strike down, recover. */
+function attackClip(): THREE.AnimationClip {
+  const t = [0, 0.3, 0.45, 0.8];
+  return new THREE.AnimationClip("Attack1", 0.8, [
+    rotation("armR", "x", t, [0, -2.2, 0.6, 0]),
+    rotation("armL", "x", t, [0, -0.4, 0.2, 0]),
+    rotation("spine", "x", t, [0, -0.15, 0.25, 0]),
+  ]);
+}
+
+export interface PlaceholderSoldierLook {
+  /** Tunic colour (team trim in the real models). */
+  body: number;
+  skin: number;
+  /** A long weapon in the right hand (sword/axe) or a bow in the left. */
+  weapon: "blade" | "bow";
+}
+
+/** A generic soldier in the hero's proportions, coloured and armed per type. */
+export function placeholderSoldier(name: string, look: PlaceholderSoldierLook): UnitSource {
+  const parts: Part[] = [
+    ...mirrored({ bone: "leg", size: [0.2, 0.82, 0.24], center: [0.13, 0.43, 0], color: 0x4a4038 }),
+    { bone: "spine", size: [0.52, 0.58, 0.32], center: [0, 1.13, 0], color: look.body },
+    { bone: "head", size: [0.34, 0.34, 0.34], center: [0, 1.6, 0], color: look.skin },
+    { bone: "head", size: [0.38, 0.1, 0.38], center: [0, 1.8, 0], color: 0x8a8f98 },
+    ...mirrored({ bone: "arm", size: [0.15, 0.6, 0.18], center: [0.35, 1.08, 0], color: look.body }),
+  ];
+  if (look.weapon === "blade") {
+    parts.push({ bone: "armR", size: [0.07, 0.8, 0.07], center: [0.37, 0.72, -0.15], color: 0xdfe6ee });
+  } else {
+    parts.push({ bone: "armL", size: [0.05, 0.9, 0.05], center: [-0.37, 1.0, -0.2], color: 0x8a6a48 });
+  }
+  return assemble(name, parts, [
+    idleClip(),
+    swingClip("Run", 0.6, 0.75, 0.6, -0.16, 0.05),
+    attackClip(),
+    deathClip(),
+  ]);
 }

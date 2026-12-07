@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "sync-units": "node scripts/sync-units.mjs",
+    "sync-pixelfx": "node scripts/sync-pixelfx.mjs",
+    "deploy:pages": "node scripts/deploy-pages.mjs",
     "predev": "npm run sync-units",
     "dev": "vite --host 127.0.0.1 --port 5173",
     "prebuild": "npm run sync-units",
@@ -13,6 +15,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "vitest run",
     "test:watch": "vitest",
+    "sim": "vitest run --mode sim --silent=false",
     "lint": "oxlint --deny-warnings",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

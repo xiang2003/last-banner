@@ -1,0 +1,296 @@
+import { ARMY, FACTIONS, FORMATIONS } from "../content/army";
+import { WEAPONS } from "../content/upgrades";
+import type { Soldier } from "../game/army/Soldier";
+import { describeOffer, type Offer } from "../game/progression";
+import type { Session } from "../game/Session";
+import type { SoundSink } from "../feel/Feel";
+
+/** Seconds the death animation plays before the game-over panel appears. */
+const GAME_OVER_DELAY = 1.4;
+/** Below this share of HP the screen edge pulses red. */
+const LOW_HP = 0.3;
+/** The kill counter pops every this many kills. */
+const KILL_POP = 100;
+/** Seconds between card entrances. */
+const CARD_STAGGER = 0.06;
+
+/** Restart a one-shot CSS animation by removing and re-adding its class. */
+function replay(e: HTMLElement, className: string): void {
+  e.classList.remove(className);
+  void e.offsetWidth;
+  e.classList.add(className);
+}
+
+function clock(seconds: number): string {
+  const s = Math.floor(seconds);
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  parent: HTMLElement,
+  tag: K,
+  className: string,
+  text = "",
+): HTMLElementTagNameMap[K] {
+  const e = parent.appendChild(document.createElement(tag));
+  e.className = className;
+  if (text) e.textContent = text;
+  return e;
+}
+
+/**
+ * The in-game overlay, drawn as DOM at full resolution over the pixel canvas so text stays sharp.
+ * It reads the session every frame and only touches the DOM when a shown value changes.
+ * Input: 1/2/3 or click picks a card; Enter, Space or click restarts after the run ends; the formation
+ * button (or Space, handled by main) switches formation.
+ */
+export class GameUi {
+  private readonly root: HTMLDivElement;
+  private readonly xpFill: HTMLDivElement;
+  private readonly level: HTMLSpanElement;
+  private readonly timer: HTMLSpanElement;
+  private readonly kills: HTMLSpanElement;
+  private readonly countdown: HTMLDivElement;
+  private readonly bossBar: HTMLDivElement;
+  private readonly bossName: HTMLSpanElement;
+  private readonly bossFill: HTMLDivElement;
+  private readonly bossStatus: HTMLSpanElement;
+  private readonly announce: HTMLDivElement;
+  private readonly hpFill: HTMLDivElement;
+  private readonly hpText: HTMLSpanElement;
+  private readonly weapons: HTMLDivElement;
+  private readonly armyList: HTMLDivElement;
+  private readonly synergies: HTMLDivElement;
+  private readonly formation: HTMLButtonElement;
+  private armyRows: { soldier: Soldier; fill: HTMLDivElement; status: HTMLSpanElement }[] = [];
+  private armyKey = "";
+  private readonly levelUp: HTMLDivElement;
+  private readonly cards: HTMLDivElement;
+  private readonly levelUpTitle: HTMLDivElement;
+  private readonly levelUpHint: HTMLDivElement;
+  private readonly gameOver: HTMLDivElement;
+  private readonly endTitle: HTMLDivElement;
+  private readonly summary: HTMLDivElement;
+  private readonly vignette: HTMLDivElement;
+  private readonly shown = new Map<string, string>();
+  private shownOffers: readonly Offer[] | null = null;
+  private lastHp = 0;
+  private lastKillPop = 0;
+  private bossShown = false;
+
+  constructor(
+    parent: HTMLElement,
+    private readonly session: Session,
+    private readonly sound?: SoundSink,
+  ) {
+    this.root = el(parent, "div", "ui");
+    this.vignette = el(this.root, "div", "ui-vignette");
+
+    const top = el(this.root, "div", "ui-top");
+    const xp = el(top, "div", "ui-xp");
+    this.xpFill = el(xp, "div", "ui-xp-fill");
+    this.level = el(xp, "span", "ui-xp-level");
+    const row = el(top, "div", "ui-row");
+    this.kills = el(row, "span", "ui-kills");
+    this.timer = el(row, "span", "ui-timer");
+    el(row, "span", "ui-spacer");
+    this.countdown = el(top, "div", "ui-countdown");
+    this.bossBar = el(top, "div", "ui-bossbar");
+    const bossHead = el(this.bossBar, "div", "ui-bossbar-head");
+    this.bossName = el(bossHead, "span", "ui-bossbar-name");
+    this.bossStatus = el(bossHead, "span", "ui-bossbar-status");
+    this.bossFill = el(el(this.bossBar, "div", "ui-bossbar-track"), "div", "ui-bossbar-fill");
+    this.announce = el(this.root, "div", "ui-announce");
+
+    const hp = el(this.root, "div", "ui-hp");
+    this.hpFill = el(hp, "div", "ui-hp-fill");
+    this.hpText = el(hp, "span", "ui-hp-text");
+    this.weapons = el(this.root, "div", "ui-weapons");
+
+    const army = el(this.root, "div", "ui-army");
+    this.synergies = el(army, "div", "ui-synergies");
+    this.armyList = el(army, "div", "ui-army-list");
+    this.formation = el(this.root, "button", "ui-formation");
+    this.formation.addEventListener("click", () => this.session.toggleFormation());
+    // Never take focus: Space already switches formation, and a focused button would switch twice.
+    this.formation.tabIndex = -1;
+    this.formation.addEventListener("mousedown", (e) => e.preventDefault());
+
+    this.levelUp = el(this.root, "div", "ui-modal ui-levelup");
+    this.levelUpTitle = el(this.levelUp, "div", "ui-modal-title");
+    this.cards = el(this.levelUp, "div", "ui-cards");
+    this.levelUpHint = el(this.levelUp, "div", "ui-modal-hint");
+
+    this.gameOver = el(this.root, "div", "ui-modal ui-gameover");
+    this.endTitle = el(this.gameOver, "div", "ui-modal-title");
+    this.summary = el(this.gameOver, "div", "ui-summary");
+    el(this.gameOver, "div", "ui-modal-hint", "按 Enter 或點擊重新開始");
+    this.gameOver.addEventListener("click", () => this.restart());
+
+    window.addEventListener("keydown", (e) => {
+      const digit = /^Digit([1-9])$/.exec(e.code);
+      if (this.session.state === "levelup" && digit) {
+        this.pick(Number(digit[1]) - 1);
+      } else if (this.ended && (e.code === "Enter" || e.code === "Space")) {
+        this.restart();
+      }
+    });
+  }
+
+  update(): void {
+    const s = this.session;
+    this.xpFill.style.width = `${Math.min(1, s.xp.progress) * 100}%`;
+    this.set(this.level, "level", `Lv ${s.xp.level}`);
+    this.set(this.timer, "timer", clock(s.elapsed));
+    this.set(this.kills, "kills", `擊殺 ${s.kills}`);
+
+    const hero = s.hero;
+    this.hpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
+    this.updateFeedback();
+    this.set(this.hpText, "hp", `${Math.ceil(hero.hp)} / ${hero.maxHp}`);
+    const weapons = [...s.weaponLevels()].map(([id, l]) => `${WEAPONS[id].name} ${l}`).join("　");
+    this.set(this.weapons, "weapons", weapons);
+
+    this.updateArmy();
+
+    this.levelUp.style.display = s.state === "levelup" ? "flex" : "none";
+    if (s.state === "levelup" && this.shownOffers !== s.offers) this.renderCards();
+
+    this.updateStage();
+
+    const over = this.ended;
+    this.gameOver.style.display = over ? "flex" : "none";
+    if (over) {
+      const won = s.state === "won";
+      this.set(this.endTitle, "end", won ? "勝利！墓園已淨化" : "陣亡");
+      this.gameOver.classList.toggle("won", won);
+      this.set(this.summary, "summary", `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}`);
+    }
+  }
+
+  /** The run is over and the end panel is up (after the death animation had time to play). */
+  private get ended(): boolean {
+    const s = this.session;
+    return (s.state === "dead" || s.state === "won") && s.deadFor >= GAME_OVER_DELAY;
+  }
+
+  /** Boss countdown, the toughest enemy's health bar and stage announcements. */
+  private updateStage(): void {
+    const s = this.session;
+    const bossIn = s.bossIn;
+    this.set(this.countdown, "countdown", bossIn > 0 ? `巫妖王甦醒 ${clock(Math.ceil(bossIn))}` : "");
+
+    const bar = s.bossBar();
+    this.bossBar.style.display = bar ? "block" : "none";
+    if (bar && !this.bossShown) replay(this.bossBar, "enter");
+    this.bossShown = bar !== null;
+    if (bar) {
+      this.set(this.bossName, "bossName", bar.name);
+      this.set(this.bossStatus, "bossStatus", bar.status);
+      this.bossFill.style.width = `${Math.max(0, bar.hp / bar.maxHp) * 100}%`;
+      this.bossBar.classList.toggle("boss", bar.boss);
+      this.bossBar.classList.toggle("warded", bar.invulnerable);
+    }
+
+    const showing = s.time < s.announceUntil && s.announcement !== "";
+    const text = showing ? s.announcement : "";
+    if (text !== "" && this.shown.get("announce") !== text) replay(this.announce, "slam");
+    this.set(this.announce, "announce", text);
+    this.announce.style.opacity = showing ? String(Math.min(1, (s.announceUntil - s.time) / 0.6)) : "0";
+  }
+
+  private updateArmy(): void {
+    const army = this.session.army;
+    const key = army.list.map((x) => `${x.uid}:${x.star}`).join(",");
+    if (key !== this.armyKey) {
+      this.armyKey = key;
+      this.armyList.replaceChildren();
+      this.armyRows = army.list.map((soldier) => {
+        const row = el(this.armyList, "div", "ui-soldier");
+        el(row, "span", "ui-soldier-name", `${soldier.def.name}${"★".repeat(soldier.star)}`);
+        const bar = el(row, "div", "ui-soldier-hp");
+        const fill = el(bar, "div", "ui-soldier-hp-fill");
+        const status = el(row, "span", "ui-soldier-status");
+        return { soldier, fill, status };
+      });
+    }
+    const now = this.session.time;
+    for (const r of this.armyRows) {
+      const { soldier } = r;
+      r.fill.style.width = `${(soldier.hp / soldier.maxHp) * 100}%`;
+      const left = Math.ceil(ARMY.bannerTime - (now - soldier.fallenAt));
+      const status = soldier.fallen ? `殘旗 ${Math.max(0, left)}s` : soldier.shield > 0 ? "護盾" : "";
+      if (r.status.textContent !== status) r.status.textContent = status;
+      r.status.classList.toggle("fallen", soldier.fallen);
+    }
+
+    const synergy = army
+      .synergies()
+      .map(({ faction, count, tier }) => {
+        const def = FACTIONS[faction];
+        const next = def.tiers[tier]?.count ?? def.tiers.at(-1)!.count;
+        return `${tier > 0 ? "◆" : "◇"} ${def.name} ${count}/${next}`;
+      })
+      .join("　");
+    this.set(this.synergies, "synergies", army.list.length > 0 ? synergy : "");
+    this.set(this.formation, "formation", `陣形：${FORMATIONS[army.formation].name}`);
+    this.formation.classList.toggle("spread", army.formation === "spread");
+  }
+
+  private renderCards(): void {
+    const s = this.session;
+    this.shownOffers = s.offers;
+    const recruit = s.draft === "recruit";
+    const chest = s.draft === "chest";
+    this.levelUpTitle.textContent = recruit
+      ? "招募！選擇一名兵種"
+      : chest
+        ? "寶箱！選擇一項"
+        : "升級！選擇一項";
+    this.levelUp.classList.toggle("recruit", recruit);
+    this.levelUp.classList.toggle("chest", chest);
+    const keys = s.offers.map((_, i) => i + 1).join(" / ");
+    this.levelUpHint.textContent = `按 ${keys} 或點擊`;
+    this.cards.replaceChildren();
+    s.offers.forEach((offer, i) => {
+      const d = describeOffer(offer);
+      const card = el(this.cards, "button", "ui-card");
+      card.style.animationDelay = `${i * CARD_STAGGER}s`;
+      card.addEventListener("mouseenter", () => this.sound?.play("uiMove"));
+      el(card, "span", "ui-card-key", String(i + 1));
+      el(card, "span", "ui-card-title", d.title);
+      el(card, "span", "ui-card-tag", d.tag);
+      el(card, "span", "ui-card-text", d.text);
+      card.addEventListener("click", () => this.pick(i));
+    });
+  }
+
+  private pick(index: number): void {
+    if (this.session.state !== "levelup" || !this.session.offers[index]) return;
+    this.sound?.play("uiPick");
+    this.session.choose(index);
+  }
+
+  /** Red flash when the hero is hurt, a pulse while HP is low, a pop every hundred kills. */
+  private updateFeedback(): void {
+    const s = this.session;
+    const hero = s.hero;
+    if (hero.hp < this.lastHp - 0.5 && s.state === "playing") replay(this.vignette, "hit");
+    this.lastHp = hero.hp;
+    this.vignette.classList.toggle("low", hero.alive && hero.hp / hero.maxHp < LOW_HP);
+    const pop = Math.floor(s.kills / KILL_POP);
+    if (pop > this.lastKillPop) replay(this.kills, "pop");
+    this.lastKillPop = pop;
+  }
+
+  private restart(): void {
+    if (this.ended) this.session.restart();
+  }
+
+  /** Write text only when it changed, to avoid needless layout work every frame. */
+  private set(target: HTMLElement, key: string, text: string): void {
+    if (this.shown.get(key) === text) return;
+    this.shown.set(key, text);
+    target.textContent = text;
+  }
+}

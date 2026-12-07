@@ -12,17 +12,20 @@ npm run dev
 
 ## 指令
 
-| 指令                 | 作用                                                   |
-| -------------------- | ------------------------------------------------------ |
-| `npm run dev`        | 同步素材 → 開發伺服器 http://127.0.0.1:5173            |
-| `npm run build`      | 同步素材 → 型別檢查 → 打包到 `dist/`                   |
-| `npm run preview`    | 預覽 `dist/` 的正式版                                  |
-| `npm run check`      | **提交前必跑**：型別檢查 + lint + 格式檢查 + 測試      |
-| `npm run test`       | 跑一次所有測試                                         |
-| `npm run test:watch` | 監看模式                                               |
-| `npm run lint`       | oxlint，警告也視為失敗                                 |
-| `npm run format`     | Prettier 自動排版                                      |
-| `npm run sync-units` | 依 `src/content/units.json` 從素材包同步模型並驗證雜湊 |
+| 指令                   | 作用                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------- |
+| `npm run dev`          | 同步素材 → 開發伺服器 http://127.0.0.1:5173                                                       |
+| `npm run build`        | 同步素材 → 型別檢查 → 打包到 `dist/`                                                              |
+| `npm run preview`      | 預覽 `dist/` 的正式版                                                                             |
+| `npm run check`        | **提交前必跑**：型別檢查 + lint + 格式檢查 + 測試                                                 |
+| `npm run test`         | 跑一次所有測試                                                                                    |
+| `npm run test:watch`   | 監看模式                                                                                          |
+| `npm run sim`          | 平衡模擬：機器人整局玩完，回報勝率與存活時間（改數值後跑）                                        |
+| `npm run lint`         | oxlint，警告也視為失敗                                                                            |
+| `npm run format`       | Prettier 自動排版                                                                                 |
+| `npm run sync-units`   | 依 `src/content/units.json` 從素材包同步模型並驗證雜湊                                            |
+| `npm run deploy:pages` | 用本機的素材包建置，推到 `gh-pages` 分支發佈到 GitHub Pages（見下方「發佈」）                     |
+| `npm run sync-pixelfx` | 依 `src/render/fxLibrary.ts` 的 import 從 `vendor/pixelfx` 複製用到的特效到 `third_party/pixelfx` |
 
 ## 開發流程
 
@@ -47,7 +50,8 @@ npm run dev
 **原則**
 
 - **單一職責**：一個檔案一個概念。`main.ts` 只負責組裝，不寫遊戲規則。
-- **資料與程式分離**：兵種、數值放 `src/content/` 與 `config.ts`，不要寫死在邏輯裡。
+- **資料與程式分離**：兵種、戰鬥數值、武器每級數值放 `src/content/`，技術參數放 `config.ts`，不要寫死在邏輯裡。
+- **亂數可注入**：需要亂數的類別接受 `Rng` 參數（預設 `Math.random`），測試用 `seededRng` 讓結果可重現。
 - **單向相依**：`game` 可以用 `render`，`render` 不可以用 `game`（見 ARCHITECTURE）。
 - **每幀不配置**：熱路徑（每幀、每隻敵人）不建立新物件、陣列或閉包；用 typed array 與預先配置的暫存向量。
 - **失敗要大聲**：缺少必要資料（例如動畫片段）就丟出寫清楚的錯誤；只有「素材包不存在」這種預期情況才靜默退回替代品。
@@ -65,13 +69,36 @@ npm run dev
 
 測試檔與被測檔放在一起：`Foo.ts` ↔ `Foo.test.ts`。Vitest 在 Node 環境跑，不需要瀏覽器或 WebGL。
 
-| 測什麼                 | 例子                                           |
-| ---------------------- | ---------------------------------------------- |
-| 純函式                 | `angles`、`remapTeamTexel`、`planSync`         |
-| 模擬行為（以結果斷言） | 敵群會靠近英雄、不會進入英雄禁區、不會擠成一團 |
-| 與 three.js 的資料轉換 | VAT 烘焙結果等於 SkinnedMesh 當下的頂點位置    |
+| 測什麼                             | 例子                                                                                                           |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 純函式                             | `angles`、`remapTeamTexel`、`planSync`、`xpToNext`                                                             |
+| 純邏輯                             | 經驗升級、升級卡不重複且不超過滿級、生成速率與上限                                                             |
+| 模擬行為（以結果斷言）             | 敵群會靠近英雄、不會擠成一團；武器只打到範圍內；屍體移除後其他敵人狀態不變                                     |
+| 整局規則（`Session`）              | 接觸傷害與無敵時間、升級時世界凍結、連續升級、寶箱、時間表事件、Boss 血條、陣亡、勝利、重來會清空              |
+| 軍隊（`game/army/`）               | 合成與連鎖、滿員只接受合成、陣形位置、近戰與射擊擊殺、擋住敵人、殘旗復活與遺失、羈絆、治療、光環               |
+| 敵人（`game/enemies/`、`Hazards`） | 射手先瞄準再射、衝鋒、召喚復活、死亡騎士連斬、巫妖王三階段；危險區域的形狀判定、預告後才傷害                   |
+| 與 three.js 的資料轉換             | VAT 烘焙結果等於 SkinnedMesh 當下的頂點位置                                                                    |
+| 手感（`feel/`、`FxPool`）          | 停頓與冷卻、震動整數像素且會停、聲音上限、特效上限與預算（用真的 pixelfx）、cue 對照表、傷害數字加總、寶石音階 |
+| 發出的 cue（`Session`）            | 擊殺、精英死亡、升級、寶箱掉落與開啟會發出對應的 cue                                                           |
+| 設定（`ui/Settings`）              | 預設值、壞掉的存檔回到預設、音量夾在 0–1                                                                       |
 
-需要 DOM 或 WebGL 的部分（canvas 重新上色、實際渲染）在瀏覽器手動驗證。
+共用的測試建構函式在 `src/test-support/fixtures.ts`（替代單位、共用 VAT、`makeSwarm`／`makeGameSwarm`／`makeHero`／`makeGems`、`place`）。
+
+注意：敵群血量是 `Float32Array`，測試要「打不死」的敵人用 `1e6` 血就好；`1e9` 減掉小傷害在 32 位元浮點數下不會變。
+
+需要 DOM、WebGL 或 Web Audio 的部分（canvas 重新上色、實際渲染、UI、特效疊加層、音效）在瀏覽器手動驗證。音效可用 `OfflineAudioContext` 離線渲染，檢查沒有錯誤、峰值不破音、長度不超過宣告的時間。
+
+**平衡模擬**（`*.sim.test.ts`）不在 `npm test` 裡，用 `npm run sim` 執行（10 個種子 × 保留兵種／解散兩種玩法，約 15 秒）。斷言保留兵種的機器人勝率在 30%～90%、存活中位數 ≥ 8 分鐘、比解散的長、兵種擊殺佔 12% 以上；數值改壞會失敗。
+
+調數值時可用環境變數只跑一部分（只回報、不斷言）：
+
+```powershell
+$env:SIM_ONLY = "army"; $env:SIM_SEEDS = "1,2,3"; $env:SIM_TRACE = "1"; npm run sim -- --silent=false
+```
+
+- `SIM_ONLY=army|solo`：只跑一種玩法。
+- `SIM_SEEDS=1,2,3`：只跑這些種子。
+- `SIM_TRACE=1`：Boss 在場時每 20 秒印出 Boss 血量、無敵狀態、與英雄的距離、場上敵人數。
 
 ## Git 慣例
 
@@ -79,12 +106,33 @@ npm run dev
 - 分支命名：`feat/…`、`fix/…`、`docs/…`、`refactor/…`、`perf/…`。
 - 提交訊息用 [Conventional Commits](https://www.conventionalcommits.org/)：`feat(swarm): add death animation`。
 - **絕不提交** `vendor/`、`public/units/`（授權禁止散布原始檔），已在 `.gitignore`。
+- `third_party/pixelfx/` 要提交（MIT，附 LICENSE 與 NOTICE），但不要手改：改 `fxLibrary.ts` 的 import 後跑 `npm run sync-pixelfx` 重新產生。
+
+## 發佈（GitHub Pages）
+
+網址：https://xiang2003.github.io/last-banner/
+
+```powershell
+npm run deploy:pages
+```
+
+- 在**本機**建置，因為素材包不在 Git 裡，GitHub Actions 只拿得到替代單位。授權允許把模型包在遊戲裡發佈（見 [ASSETS.md](ASSETS.md)）。
+- 腳本會檢查 `vendor/rts-units` 存在、`dist/units` 有模型，否則中止，不會發佈只有替代單位的版本。
+- 工作樹有未提交的變更時會中止（`-- --allow-dirty` 可略過，部署紀錄會標 `+dirty`）；`-- --dry-run` 只建置不推送。
+- 以 `/<repo>/` 為 `base` 建置（Vite 的 `BASE_PATH` 環境變數），程式裡的資源路徑都要跟著 `import.meta.env.BASE_URL`，不要寫死 `/`。
+- `gh-pages` 每次都換成一個全新的 commit（強制推送），舊版本與舊的模型檔不會累積在 repo 歷史裡。
+- 本機預覽子路徑版本：建置後執行 `npx vite preview --base /last-banner/`。
 
 ## 除錯工具
 
 - 按 `H`：FPS、CPU 毫秒、繪製呼叫、三角面、解析度、模型來源（`glb` 或 `placeholder`）。
 - 主控台的 `window.__game`：
   - `__game.stats()` 取得數據
-  - `__game.setEnemies(2000)` 改變敵人數量
-  - `__game.hero` 英雄位置
-- 網址參數：`?enemies=N`、`?px=H`、`?hud=0`。
+  - `__game.spawn(200)` 立刻在外圈生成 200 隻（血量依目前時間）
+  - `__game.session` 目前這局：`state`、`elapsed`、`kills`、`xp.level`、`bossBar()`、`restart()`、`choose(i)`
+    - 測 Boss 戰：`__game.session.elapsed = 597` 直接跳到巫妖王前（中間的事件會一次全部觸發）
+  - `__game.swarm` 敵群
+  - `__game.army` 軍隊：`list`（每個兵種的位置、生命、星級）、`formation`、`synergies()`、`kills`
+  - `__game.feel` 手感：`__game.feel.emit("eliteDeath", x, z)` 手動播一個時刻（特效、音效、震動、停頓）。英雄位置在 `__game.session.hero.position`
+  - `__game.fx` 像素特效池：`count`、`cost`、`clear()`
+- 網址參數：`?enemies=N`（開局額外生成）、`?px=H`（內部解析度高度）、`?hud=1`（開啟效能數據）、`?fx=B`（像素特效每幀預算，0 = 關閉）。

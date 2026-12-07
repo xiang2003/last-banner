@@ -1,0 +1,52 @@
+import { CONFIG } from "../../config";
+import { BALANCE } from "../../content/balance";
+import { ENEMIES, ENEMY_CLIPS, ENEMY_IDS, type EnemyId } from "../../content/enemies";
+import { TEAM_HUES } from "../../render/teamColor";
+import type { VatData } from "../../render/vat";
+import type { Rng } from "../../util/rng";
+import type { EnemyKind, SwarmOptions } from "../EnemySwarm";
+
+/**
+ * The swarm's view of every enemy type, in `ENEMY_IDS` order (an enemy's kind is its index).
+ * `vats` holds the baked crowd animations of the types drawn by the swarm.
+ */
+export function enemyKinds(vats: Partial<Record<EnemyId, VatData>>): EnemyKind[] {
+  return ENEMY_IDS.map((id): EnemyKind => {
+    const def = ENEMIES[id];
+    const vat = def.render === "vat" ? vats[id] : undefined;
+    if (def.render === "vat" && !vat) throw new Error(`enemyKinds: ${id} has no baked animation`);
+    const elite = "elite" in def && def.elite === true;
+    return {
+      name: def.name,
+      vat: vat ?? null,
+      radius: def.radius,
+      speedMin: def.speedMin,
+      speedMax: def.speedMax,
+      scale: def.scale,
+      clipSpeed: def.clipSpeed,
+      contactDamage: def.contactDamage,
+      knockback: "knockback" in def ? def.knockback : 1,
+      raisable: !elite && def.render === "vat",
+    };
+  });
+}
+
+/** The swarm settings of a real run (the game and the balance simulation share them). */
+export function gameSwarmOptions(rng?: Rng): SwarmOptions {
+  return {
+    capacity: CONFIG.enemyCapacity,
+    spawnRadiusMin: CONFIG.spawnRadiusMin,
+    spawnRadiusMax: CONFIG.spawnRadiusMax,
+    despawnRadius: CONFIG.despawnRadius,
+    teamHue: TEAM_HUES.hostile,
+    walkClip: ENEMY_CLIPS.walk,
+    attackClip: ENEMY_CLIPS.attack,
+    castClip: ENEMY_CLIPS.cast,
+    deathClip: ENEMY_CLIPS.death,
+    deathClipSpeed: BALANCE.enemy.deathClipSpeed,
+    corpseTime: BALANCE.enemy.corpseTime,
+    knockback: BALANCE.enemy.knockback,
+    flashTime: BALANCE.enemy.flashTime,
+    rng,
+  };
+}

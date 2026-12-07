@@ -1,26 +1,52 @@
 import * as THREE from "three";
 import { CONFIG } from "./config";
-import { placeholderHero, placeholderSkeletonWarrior } from "./assets/placeholderUnit";
-import { CLIPS, loadUnit, requireClip } from "./assets/unitLoader";
-import { HERO_UNIT, STAGE1_ENEMY } from "./content/units";
+import { Sfx } from "./audio/Sfx";
+import { bakeEnemyVats, loadEnemySources } from "./assets/enemyKit";
+import { placeholderHero } from "./assets/placeholderUnit";
+import { createSoldierKit, loadSoldierSources } from "./assets/soldierKit";
+import { loadUnit } from "./assets/unitLoader";
+import { ARMY } from "./content/army";
+import { BALANCE, enemyHpAt } from "./content/balance";
+import { ENEMIES } from "./content/enemies";
+import { HERO_UNIT } from "./content/units";
 import { Hud } from "./debug/Hud";
+import { Feel } from "./feel/Feel";
+import { HitStop } from "./feel/HitStop";
+import { Shake } from "./feel/Shake";
+import { Army } from "./game/army/Army";
+import { Chests } from "./game/Chests";
+import { enemyKinds, gameSwarmOptions } from "./game/enemies/kinds";
 import { EnemySwarm } from "./game/EnemySwarm";
+import { Gems } from "./game/Gems";
+import { Hazards } from "./game/Hazards";
 import { Hero } from "./game/Hero";
 import { Input, type MoveVector } from "./game/Input";
+import { Session } from "./game/Session";
 import { BlobShadows } from "./render/BlobShadows";
+import { Effects } from "./render/Effects";
+import { EnemyModels } from "./render/EnemyModels";
 import { FollowCamera } from "./render/FollowCamera";
+import { FxPool } from "./render/FxPool";
+import { HazardView } from "./render/HazardView";
+import { PixelFxLayer } from "./render/PixelFxLayer";
 import { PixelView } from "./render/PixelView";
-import { TEAM_HUES } from "./render/teamColor";
-import { bakeVat } from "./render/vat";
+import { GameUi } from "./ui/GameUi";
+import { PauseMenu } from "./ui/PauseMenu";
+import { Settings, type SettingsData } from "./ui/Settings";
 import { createGround } from "./world/Ground";
 
-/** Debug handle for playtests and the console: read state, change the swarm. */
+/** Debug handle for playtests and the console. */
 declare global {
   interface Window {
     __game?: {
-      hero: THREE.Vector3;
+      session: Session;
       swarm: EnemySwarm;
-      setEnemies(n: number): void;
+      army: Army;
+      /** Cues go here: `__game.feel.emit("eliteDeath", x, z)` plays a moment by hand. */
+      feel: Feel;
+      fx: FxPool;
+      /** Spawn `n` extra enemies around the hero (stress testing). */
+      spawn(n: number): void;
       stats(): { fps: number; draws: number; triangles: number; enemies: number };
     };
   }
@@ -49,57 +75,116 @@ async function main(): Promise<void> {
     CONFIG.cameraDistance,
     CONFIG.cameraFollowRate,
   );
-  view.onResize = (w, h) => follow.setViewport(w, h);
-  follow.setViewport(view.width, view.height);
+  const fxPool = new FxPool(CONFIG.fxBudget);
+  const fxLayer = new PixelFxLayer(app, fxPool, follow.camera);
+  const fitLayers = (w: number, h: number) => {
+    follow.setViewport(w, h);
+    const style = renderer.domElement.style;
+    fxLayer.resize(w, h, style.width, style.height);
+  };
+  view.onResize = fitLayers;
+  fitLayers(view.width, view.height);
 
-  const [heroAsset, enemyAsset] = await Promise.all([
+  const sfx = new Sfx();
+  const shake = new Shake();
+  const hitStop = new HitStop();
+  const feel = new Feel({
+    fx: fxPool,
+    sound: sfx,
+    shake,
+    hitStop,
+    get pixelsPerMeter() {
+      return follow.pixelsPerMeter;
+    },
+  });
+  // Browsers allow audio only after a gesture.
+  const unlockAudio = () => sfx.unlock();
+  window.addEventListener("keydown", unlockAudio);
+  window.addEventListener("pointerdown", unlockAudio);
+
+  const [heroAsset, enemyAssets, soldierAssets] = await Promise.all([
     loadUnit(HERO_UNIT, placeholderHero),
-    loadUnit(STAGE1_ENEMY, placeholderSkeletonWarrior),
+    loadEnemySources(),
+    loadSoldierSources(),
   ]);
 
-  const hero = new Hero(heroAsset, CONFIG.heroSpeed);
+  const hero = new Hero(heroAsset, BALANCE.hero);
   scene.add(hero.object);
 
-  const walkClip = requireClip(enemyAsset, CLIPS.walk);
-  const vat = bakeVat(enemyAsset.scene, [walkClip], CONFIG.vatFps);
   const time: THREE.IUniform<number> = { value: 0 };
-  const swarm = new EnemySwarm(vat, walkClip.name, time, {
-    capacity: CONFIG.enemyCapacity,
-    radius: CONFIG.enemyRadius,
-    speedMin: CONFIG.enemySpeedMin,
-    speedMax: CONFIG.enemySpeedMax,
-    spawnRadiusMin: CONFIG.spawnRadiusMin,
-    spawnRadiusMax: CONFIG.spawnRadiusMax,
-    despawnRadius: CONFIG.despawnRadius,
-    clipSpeed: 1.8,
-    teamHue: TEAM_HUES.hostile,
-  });
-  scene.add(swarm.mesh);
-  swarm.setCount(CONFIG.enemyCount, 0, 0);
+  const vats = bakeEnemyVats(enemyAssets, CONFIG.vatFps);
+  const swarm = new EnemySwarm(enemyKinds(vats), time, gameSwarmOptions());
+  scene.add(swarm.group);
+  const models = new EnemyModels(enemyAssets);
+  scene.add(models.group);
 
-  const shadows = new BlobShadows(CONFIG.enemyCapacity + 1);
+  const gems = new Gems({
+    capacity: BALANCE.xp.maxGems,
+    magnetSpeed: BALANCE.xp.magnetSpeed,
+    collectRadius: BALANCE.xp.collectRadius,
+  });
+  scene.add(gems.mesh);
+
+  const effects = new Effects();
+  scene.add(effects.group);
+
+  const army = new Army(createSoldierKit(soldierAssets), { enemyRadius: ENEMIES.skeleton.radius, effects });
+  scene.add(army.group);
+
+  const shadows = new BlobShadows(CONFIG.enemyCapacity + ARMY.maxSoldiers + 1);
   scene.add(shadows.mesh);
 
+  const hazards = new Hazards();
+  const hazardView = new HazardView(hazards);
+  scene.add(hazardView.group);
+  const chests = new Chests();
+  scene.add(chests.group);
+
+  const session = new Session({ hero, army, swarm, gems, hazards, chests, effects, time, cues: feel });
+  session.onRestart = () => {
+    feel.clear();
+    fxPool.clear();
+    shake.clear();
+    hitStop.clear();
+  };
+  const spawn = (n: number) => {
+    const hp = enemyHpAt(session.elapsed);
+    for (let k = 0; k < n; k++) swarm.spawn(hero.position.x, hero.position.z, hp);
+  };
+  spawn(CONFIG.stressEnemies);
+
+  const settings = new Settings(typeof localStorage === "undefined" ? undefined : localStorage);
+  const applySettings = (data: SettingsData) => {
+    sfx.setVolume(data.volume);
+    sfx.setMuted(data.muted);
+    shake.enabled = data.shake;
+  };
+  applySettings(settings.data);
+
+  const ui = new GameUi(app, session, sfx);
+  const pause = new PauseMenu(app, session, settings, (data, changed) => {
+    applySettings(data);
+    if (changed === "pause" || changed === "volume") sfx.play("uiPause");
+  });
   const hud = new Hud(app, CONFIG.showHud);
   const hint = app.appendChild(document.createElement("div"));
   hint.className = "hint";
-  hint.textContent = "WASD / 方向鍵 / 左側拖曳 移動　＋／－ 敵人數量 ±100　H 切換數據";
+  hint.textContent = "WASD／方向鍵／左側拖曳 移動　空白鍵 切換陣形　Esc 暫停　M 靜音";
 
   const input = new Input(renderer.domElement, app);
-  const setEnemies = (n: number) => swarm.setCount(n, hero.position.x, hero.position.z);
-  input.onPress("Equal", () => setEnemies(swarm.count + 100));
-  input.onPress("NumpadAdd", () => setEnemies(swarm.count + 100));
-  input.onPress("Minus", () => setEnemies(swarm.count - 100));
-  input.onPress("NumpadSubtract", () => setEnemies(swarm.count - 100));
   input.onPress("KeyH", () => hud.toggle());
+  input.onPress("Space", () => session.toggleFormation());
 
   let lastFps = 0;
   let frames = 0;
   let fpsClock = 0;
   window.__game = {
-    hero: hero.position,
+    session,
     swarm,
-    setEnemies,
+    army,
+    feel,
+    fx: fxPool,
+    spawn,
     stats: () => ({
       fps: lastFps,
       draws: renderer.info.render.calls,
@@ -123,14 +208,27 @@ async function main(): Promise<void> {
     const dt = Math.min(realDt, 0.05);
     const t0 = performance.now();
 
-    time.value += dt;
-    hero.update(dt, input.read(move));
-    swarm.update(dt, hero.position.x, hero.position.z, CONFIG.heroRadius);
-    shadows.set(0, hero.position.x, hero.position.z, 1.0);
-    for (let i = 0; i < swarm.count; i++) shadows.set(i + 1, swarm.x[i], swarm.z[i], 0.8);
-    shadows.commit(swarm.count + 1);
+    // A hit-stop freezes the world (and its effects); shake and the camera keep real time.
+    const simDt = pause.paused ? 0 : hitStop.step(dt);
+    session.update(simDt, input.read(move));
+    feel.update(session.state === "levelup" ? 0 : simDt, hero.position.x, hero.position.z);
+    fxPool.update(hitStop.frozen || pause.paused ? 0 : dt);
+    models.update(swarm, session.state === "levelup" ? 0 : simDt, time.value);
+    hazardView.update(time.value);
+
+    let shadow = 0;
+    shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
+    for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
+    for (let i = 0; i < swarm.count; i++) {
+      shadows.set(shadow++, swarm.x[i], swarm.z[i], swarm.kinds[swarm.kind[i]].radius * 1.9);
+    }
+    shadows.commit(shadow);
+    shake.update(pause.paused ? 0 : dt);
+    follow.setShake(shake.x, shake.y);
     follow.update(hero.position, dt);
     renderer.render(scene, follow.camera);
+    fxLayer.render();
+    ui.update();
 
     const cpu = performance.now() - t0;
     frames++;
@@ -146,8 +244,11 @@ async function main(): Promise<void> {
       height: view.height,
       scale: view.scale,
       heroSource: heroAsset.source,
-      enemySource: enemyAsset.source,
-      vatTexels: vat.positions.image.width * vat.positions.image.height,
+      enemySource: enemyAssets.skeleton.source,
+      vatTexels: Object.values(vats).reduce(
+        (n, v) => n + v.positions.image.width * v.positions.image.height,
+        0,
+      ),
     });
   });
 }
