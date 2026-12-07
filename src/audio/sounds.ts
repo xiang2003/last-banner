@@ -1,0 +1,286 @@
+/**
+ * Every sound in the game, synthesised with Web Audio at play time: oscillators and filtered noise
+ * shaped by short envelopes. No audio files, so nothing to license or download.
+ *
+ * A recipe schedules nodes on `v.out` starting at `v.t`; frequencies are multiplied by `v.pitch`
+ * (random variation and pitch ladders) and levels by `v.gain` (distance falloff).
+ */
+
+export interface Voice {
+  ctx: BaseAudioContext;
+  out: AudioNode;
+  t: number;
+  pitch: number;
+  gain: number;
+  noise: AudioBuffer;
+}
+
+export type Bus = "sfx" | "ui";
+
+export interface SoundDef {
+  /** Seconds until the sound is silent (voice accounting). */
+  duration: number;
+  /** Copies that may play at once. */
+  maxVoices: number;
+  /** Minimum seconds between two starts. */
+  minGap: number;
+  /** Random pitch spread (± fraction). */
+  vary: number;
+  bus: Bus;
+  play(v: Voice): void;
+}
+
+type Wave = OscillatorType;
+
+interface ToneSpec {
+  type: Wave;
+  freq: number;
+  to?: number;
+  at?: number;
+  attack?: number;
+  decay: number;
+  gain: number;
+  lowpass?: number;
+}
+
+interface NoiseSpec {
+  filter: BiquadFilterType;
+  freq: number;
+  to?: number;
+  q?: number;
+  at?: number;
+  attack?: number;
+  decay: number;
+  gain: number;
+}
+
+/** A gain envelope starting at `t`: quick rise to `peak`, exponential fall over `decay`. */
+function envelope(v: Voice, t: number, attack: number, decay: number, peak: number): GainNode {
+  const g = v.ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(peak * v.gain, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  g.connect(v.out);
+  return g;
+}
+
+function tone(v: Voice, s: ToneSpec): void {
+  const t = v.t + (s.at ?? 0);
+  const attack = s.attack ?? 0.005;
+  const osc = v.ctx.createOscillator();
+  osc.type = s.type;
+  osc.frequency.setValueAtTime(s.freq * v.pitch, t);
+  if (s.to) osc.frequency.exponentialRampToValueAtTime(s.to * v.pitch, t + attack + s.decay);
+  let node: AudioNode = envelope(v, t, attack, s.decay, s.gain);
+  if (s.lowpass) {
+    const f = v.ctx.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.value = s.lowpass;
+    f.connect(node);
+    node = f;
+  }
+  osc.connect(node);
+  osc.start(t);
+  osc.stop(t + attack + s.decay + 0.05);
+}
+
+function noise(v: Voice, s: NoiseSpec): void {
+  const t = v.t + (s.at ?? 0);
+  const attack = s.attack ?? 0.003;
+  const src = v.ctx.createBufferSource();
+  src.buffer = v.noise;
+  // Start somewhere random in the buffer so repeats do not sound identical.
+  const offset = Math.random() * (v.noise.duration - 0.5);
+  const f = v.ctx.createBiquadFilter();
+  f.type = s.filter;
+  f.Q.value = s.q ?? 0.8;
+  f.frequency.setValueAtTime(s.freq * v.pitch, t);
+  if (s.to) f.frequency.exponentialRampToValueAtTime(s.to * v.pitch, t + attack + s.decay);
+  src.connect(f);
+  f.connect(envelope(v, t, attack, s.decay, s.gain));
+  src.start(t, offset);
+  src.stop(t + attack + s.decay + 0.05);
+}
+
+/** Notes `freqs` one after another, `step` seconds apart. */
+function arpeggio(
+  v: Voice,
+  type: Wave,
+  freqs: readonly number[],
+  step: number,
+  decay: number,
+  gain: number,
+): void {
+  freqs.forEach((freq, k) => tone(v, { type, freq, at: k * step, decay, gain }));
+}
+
+function boom(v: Voice, size: number, gain: number): void {
+  noise(v, { filter: "lowpass", freq: 1400, to: 90, decay: 0.3 * size, gain: 0.55 * gain });
+  tone(v, { type: "sine", freq: 120, to: 38, decay: 0.28 * size, gain: 0.7 * gain });
+}
+
+const sfx = (
+  duration: number,
+  maxVoices: number,
+  minGap: number,
+  play: (v: Voice) => void,
+  vary = 0.06,
+): SoundDef => ({
+  duration,
+  maxVoices,
+  minGap,
+  vary,
+  bus: "sfx",
+  play,
+});
+
+const C5 = 523.25;
+const E5 = 659.25;
+const G5 = 783.99;
+const C6 = 1046.5;
+const E6 = 1318.5;
+
+export const SOUNDS = {
+  // Hero weapons.
+  whirl: sfx(0.22, 2, 0.08, (v) => {
+    noise(v, { filter: "bandpass", freq: 500, to: 2600, q: 1.4, attack: 0.03, decay: 0.17, gain: 0.32 });
+  }),
+  fireballBlast: sfx(0.4, 3, 0.05, (v) => boom(v, 1, 0.8)),
+  chainHit: sfx(0.1, 4, 0.03, (v) => {
+    tone(v, { type: "sawtooth", freq: 1600, to: 320, decay: 0.07, gain: 0.12, lowpass: 5000 });
+    noise(v, { filter: "highpass", freq: 3000, decay: 0.05, gain: 0.12 });
+  }),
+  frostNova: sfx(0.6, 1, 0.2, (v) => {
+    for (const f of [1568, 2093, 2637])
+      tone(v, { type: "sine", freq: f, attack: 0.02, decay: 0.5, gain: 0.06 });
+    noise(v, { filter: "highpass", freq: 5000, attack: 0.02, decay: 0.4, gain: 0.14 });
+  }),
+  arcaneHit: sfx(0.1, 3, 0.04, (v) => {
+    tone(v, { type: "triangle", freq: 1250, to: 560, decay: 0.08, gain: 0.13 });
+  }),
+  holyStrike: sfx(0.8, 2, 0.08, (v) => {
+    tone(v, { type: "sine", freq: 880, decay: 0.7, gain: 0.12 });
+    tone(v, { type: "sine", freq: 2200, decay: 0.35, gain: 0.05 });
+    noise(v, { filter: "lowpass", freq: 900, to: 120, decay: 0.2, gain: 0.25 });
+  }),
+
+  // Enemies.
+  enemyDeath: sfx(
+    0.07,
+    4,
+    0.035,
+    (v) => {
+      noise(v, { filter: "bandpass", freq: 1900, q: 2.2, decay: 0.05, gain: 0.22 });
+      tone(v, { type: "square", freq: 230, to: 80, decay: 0.04, gain: 0.05 });
+    },
+    0.18,
+  ),
+  eliteDeath: sfx(1, 2, 0.15, (v) => {
+    boom(v, 2.4, 1);
+    noise(v, { filter: "bandpass", freq: 1500, q: 1.5, at: 0.02, decay: 0.25, gain: 0.3 });
+  }),
+  bossDeath: sfx(2.6, 1, 1, (v) => {
+    boom(v, 6, 1.1);
+    tone(v, { type: "sawtooth", freq: 110, to: 30, attack: 0.05, decay: 2.2, gain: 0.18, lowpass: 700 });
+  }),
+  bigHit: sfx(
+    0.1,
+    2,
+    0.07,
+    (v) => {
+      tone(v, { type: "sine", freq: 170, to: 60, decay: 0.08, gain: 0.35 });
+      noise(v, { filter: "lowpass", freq: 900, decay: 0.05, gain: 0.18 });
+    },
+    0.1,
+  ),
+  bossArrive: sfx(2, 1, 1, (v) => {
+    tone(v, { type: "sawtooth", freq: 98, attack: 0.25, decay: 1.6, gain: 0.25, lowpass: 650 });
+    tone(v, { type: "sawtooth", freq: 147, attack: 0.3, decay: 1.5, gain: 0.15, lowpass: 650 });
+    boom(v, 2, 0.6);
+  }),
+  bossPhase: sfx(1.4, 1, 0.5, (v) => {
+    boom(v, 3, 0.9);
+    noise(v, { filter: "bandpass", freq: 300, to: 3000, q: 2, attack: 0.4, decay: 0.6, gain: 0.2 });
+  }),
+  summon: sfx(0.8, 2, 0.3, (v) => {
+    tone(v, { type: "triangle", freq: 700, to: 210, attack: 0.05, decay: 0.6, gain: 0.1 });
+    tone(v, { type: "triangle", freq: 716, to: 214, attack: 0.05, decay: 0.6, gain: 0.08 });
+  }),
+  strike: sfx(0.5, 3, 0.06, (v) => boom(v, 1.4, 0.75)),
+  enemyShot: sfx(0.12, 3, 0.06, (v) => {
+    tone(v, { type: "triangle", freq: 540, to: 330, decay: 0.1, gain: 0.08 });
+  }),
+
+  // Hero and army.
+  heroHurt: sfx(0.2, 1, 0.12, (v) => {
+    tone(v, { type: "square", freq: 300, to: 110, decay: 0.14, gain: 0.12, lowpass: 2200 });
+    noise(v, { filter: "lowpass", freq: 1600, decay: 0.08, gain: 0.25 });
+  }),
+  heroDeath: sfx(1.4, 1, 1, (v) => {
+    tone(v, { type: "sawtooth", freq: 330, to: 55, attack: 0.02, decay: 1.2, gain: 0.2, lowpass: 1200 });
+    boom(v, 2, 0.6);
+  }),
+  soldierDown: sfx(0.35, 2, 0.15, (v) => {
+    tone(v, { type: "sine", freq: 220, to: 100, decay: 0.3, gain: 0.18 });
+    noise(v, { filter: "lowpass", freq: 700, decay: 0.12, gain: 0.25 });
+  }),
+  soldierRevive: sfx(0.5, 2, 0.15, (v) => arpeggio(v, "triangle", [C5, E5, G5], 0.07, 0.25, 0.12)),
+  recruit: sfx(0.45, 2, 0.1, (v) => {
+    tone(v, { type: "triangle", freq: 392, decay: 0.2, gain: 0.16 });
+    tone(v, { type: "triangle", freq: C5, at: 0.1, decay: 0.3, gain: 0.16 });
+  }),
+  merge: sfx(0.6, 2, 0.1, (v) => {
+    arpeggio(v, "triangle", [C5, E5, G5, C6], 0.06, 0.3, 0.12);
+    noise(v, { filter: "highpass", freq: 6000, at: 0.18, decay: 0.3, gain: 0.08 });
+  }),
+  heal: sfx(0.4, 2, 0.35, (v) => {
+    tone(v, { type: "sine", freq: 660, to: 990, attack: 0.05, decay: 0.3, gain: 0.07 });
+  }),
+  lastStand: sfx(1.2, 1, 1, (v) => {
+    for (const f of [220, 277.2, 329.6]) {
+      tone(v, { type: "sawtooth", freq: f, attack: 0.02, decay: 1, gain: 0.08, lowpass: 1500 });
+    }
+  }),
+
+  // Progress.
+  gemPickup: sfx(0.09, 3, 0.035, (v) => tone(v, { type: "sine", freq: 1046, decay: 0.07, gain: 0.08 }), 0),
+  levelUp: sfx(1, 1, 0.3, (v) => {
+    arpeggio(v, "triangle", [C5, E5, G5, C6, E6], 0.06, 0.35, 0.22);
+    tone(v, { type: "sine", freq: C6, at: 0.3, attack: 0.02, decay: 0.6, gain: 0.15 });
+  }),
+  chestDrop: sfx(0.4, 2, 0.2, (v) => {
+    tone(v, { type: "sine", freq: 150, to: 70, decay: 0.15, gain: 0.3 });
+    tone(v, { type: "sine", freq: 1760, at: 0.08, decay: 0.25, gain: 0.06 });
+  }),
+  chestOpen: sfx(0.9, 1, 0.3, (v) => {
+    noise(v, { filter: "bandpass", freq: 380, to: 950, q: 4, attack: 0.05, decay: 0.25, gain: 0.4 });
+    arpeggio(v, "sine", [1568, 2093, 2637, 3136], 0.07, 0.3, 0.15);
+  }),
+  victory: sfx(2.4, 1, 2, (v) => {
+    arpeggio(v, "triangle", [C5, E5, G5], 0.16, 0.4, 0.26);
+    tone(v, { type: "triangle", freq: C6, at: 0.48, attack: 0.02, decay: 1.6, gain: 0.26 });
+    tone(v, { type: "sawtooth", freq: 261.6, at: 0.48, attack: 0.1, decay: 1.6, gain: 0.1, lowpass: 900 });
+  }),
+
+  // Interface.
+  uiMove: {
+    ...sfx(0.05, 2, 0.03, (v) => tone(v, { type: "sine", freq: 1200, decay: 0.03, gain: 0.05 }), 0),
+    bus: "ui",
+  },
+  uiPick: {
+    ...sfx(
+      0.15,
+      2,
+      0.05,
+      (v) => tone(v, { type: "triangle", freq: 880, to: 1320, decay: 0.1, gain: 0.1 }),
+      0,
+    ),
+    bus: "ui",
+  },
+  uiPause: {
+    ...sfx(0.2, 1, 0.1, (v) => tone(v, { type: "sine", freq: 660, to: 440, decay: 0.15, gain: 0.08 }), 0),
+    bus: "ui",
+  },
+} as const satisfies Record<string, SoundDef>;
+
+export type SoundId = keyof typeof SOUNDS;

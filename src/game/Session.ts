@@ -7,6 +7,7 @@ import type { Effects } from "../render/Effects";
 import { defaultRng, type Rng } from "../util/rng";
 import type { Army } from "./army/Army";
 import { Chests } from "./Chests";
+import type { Cues } from "./cues";
 import { Director, type DirectorSink } from "./Director";
 import { createBossBrain, type BossBrain, type BossContext } from "./enemies/bosses";
 import { EnemyAI } from "./enemies/EnemyAI";
@@ -30,6 +31,8 @@ export interface SessionParts {
   hazards?: Hazards;
   chests?: Chests;
   effects?: Effects;
+  /** Where moments to feel are reported (pixel effects, sound, shake); optional for tests. */
+  cues?: Cues;
   rng?: Rng;
 }
 
@@ -84,6 +87,8 @@ export class Session {
   /** Uids of elites and bosses, for the health bar. */
   private readonly tracked: number[] = [];
   private won = false;
+  /** Called after every restart (the feel layer drops what was playing). */
+  onRestart?: () => void;
   private readonly ctx: CombatContext;
   private readonly bossCtx: BossContext;
   private readonly rng: Rng;
@@ -101,9 +106,14 @@ export class Session {
     this.chests = parts.chests ?? new Chests();
     this.director = new Director(this.stage, this.rng);
     this.ai = new EnemyAI(parts.swarm, this.hazards, parts.effects);
+    this.hazards.cues = parts.cues;
+    this.chests.cues = parts.cues;
+    parts.hero.cues = parts.cues;
+    parts.army.setCues(parts.cues);
     this.ctx = {
       swarm: parts.swarm,
       effects: parts.effects,
+      cues: parts.cues,
       heroX: 0,
       heroZ: 0,
       now: 0,
@@ -122,6 +132,8 @@ export class Session {
       baseHp: 0,
     };
     parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
+    parts.swarm.onBigHit = (i, amount) =>
+      parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
     parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value);
     this.restart();
   }
@@ -152,6 +164,7 @@ export class Session {
     this.won = false;
     this.announcement = "";
     this.announceUntil = 0;
+    this.onRestart?.();
   }
 
   update(dt: number, move: MoveVector): void {
@@ -187,6 +200,7 @@ export class Session {
     if (playing) {
       if (!hero.alive) {
         this.state = "dead";
+        this.parts.cues?.emit("heroDeath", hx, hz);
       } else {
         this.ctx.heroX = hx;
         this.ctx.heroZ = hz;
@@ -200,6 +214,8 @@ export class Session {
     const opened = this.chests.update(now, hx, hz);
     if (this.state === "playing") {
       const levels = gained > 0 ? this.xp.add(gained) : 0;
+      if (gained > 0) this.parts.cues?.emit("gemPickup", hx, hz, 0, gained);
+      if (levels > 0) this.parts.cues?.emit("levelUp", hx, hz, 0, this.xp.level);
       for (let l = this.xp.level - levels + 1; l <= this.xp.level; l++) this.drafts.push(draftKindAt(l));
       for (let k = 0; k < opened; k++) this.drafts.push("chest");
       if (opened > 0) {
@@ -208,6 +224,7 @@ export class Session {
       }
       if (this.won) {
         this.state = "won";
+        this.parts.cues?.emit("victory", hx, hz);
         // The graveyard is cleansed: whatever still stands falls with its master.
         swarm.crumble(true);
       } else if (this.drafts.length > 0) this.openDraft();
@@ -293,6 +310,9 @@ export class Session {
       this.tracked.push(uid);
       const brain = createBossBrain(ev.enemy, uid);
       if (brain) this.bosses.push(brain);
+      const def = ENEMIES[ev.enemy];
+      if ("boss" in def && def.boss)
+        this.parts.cues?.emit("bossArrive", swarm.x[i], swarm.z[i], 0, swarm.kind[i]);
     }
     this.announce(ev.announce);
   }
@@ -320,6 +340,9 @@ export class Session {
   private onEnemyDeath(x: number, z: number, kind: number): void {
     this.kills++;
     const def = DEFS[kind];
+    const cue =
+      "boss" in def && def.boss ? "bossDeath" : "elite" in def && def.elite ? "eliteDeath" : "enemyDeath";
+    this.parts.cues?.emit(cue, x, z, 0, kind);
     if (def.xp > 0) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
     if ("elite" in def && def.elite && kind !== LICH_KING) this.chests.drop(x, z);
     if (def.deathFog) {

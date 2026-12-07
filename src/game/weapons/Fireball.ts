@@ -81,6 +81,7 @@ export class Fireball implements Weapon {
       const bz = this.z[b];
       swarm.forEachAliveInRadius(bx, bz, blast, (i) => swarm.damage(i, damage, bx, bz));
       ctx.effects?.blast(bx, bz, blast, BLAST_COLOR);
+      ctx.cues?.emit("fireballBlast", bx, bz, blast);
       this.remove(b, ctx);
     }
   }

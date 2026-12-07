@@ -3,6 +3,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { CLIPS, requireClip, type UnitSource } from "../assets/unitLoader";
 import { applyUnitMaterials } from "../render/materials";
 import { turnToward, yawToward } from "./angles";
+import type { Cues } from "./cues";
 import type { MoveVector } from "./Input";
 
 const FADE = 0.15;
@@ -41,6 +42,8 @@ export class Hero {
    * kingdom's last-stand synergy) and has set `hp` itself.
    */
   onLethal?: () => boolean;
+  /** Where hits are reported as moments to feel (set by the session). */
+  cues?: Cues;
   private invulnerableUntil = 0;
   private hurtUntil = 0;
   private readonly mixer: THREE.AnimationMixer;
@@ -104,6 +107,8 @@ export class Hero {
     const absorbed = Math.min(this.shield, amount);
     this.shield -= absorbed;
     this.hp = Math.max(0, this.hp - (amount - absorbed));
+    if (amount > absorbed)
+      this.cues?.emit("heroHurt", this.position.x, this.position.z, 0, amount - absorbed);
     if (this.hp <= 0) this.onLethal?.();
     this.invulnerableUntil = now + this.stats.invulnerableFor;
     this.hurtUntil = now + HURT_FLASH;

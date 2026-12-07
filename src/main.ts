@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CONFIG } from "./config";
+import { Sfx } from "./audio/Sfx";
 import { bakeEnemyVats, loadEnemySources } from "./assets/enemyKit";
 import { placeholderHero } from "./assets/placeholderUnit";
 import { createSoldierKit, loadSoldierSources } from "./assets/soldierKit";
@@ -9,6 +10,9 @@ import { BALANCE, enemyHpAt } from "./content/balance";
 import { ENEMIES } from "./content/enemies";
 import { HERO_UNIT } from "./content/units";
 import { Hud } from "./debug/Hud";
+import { Feel } from "./feel/Feel";
+import { HitStop } from "./feel/HitStop";
+import { Shake } from "./feel/Shake";
 import { Army } from "./game/army/Army";
 import { Chests } from "./game/Chests";
 import { enemyKinds, gameSwarmOptions } from "./game/enemies/kinds";
@@ -22,9 +26,13 @@ import { BlobShadows } from "./render/BlobShadows";
 import { Effects } from "./render/Effects";
 import { EnemyModels } from "./render/EnemyModels";
 import { FollowCamera } from "./render/FollowCamera";
+import { FxPool } from "./render/FxPool";
 import { HazardView } from "./render/HazardView";
+import { PixelFxLayer } from "./render/PixelFxLayer";
 import { PixelView } from "./render/PixelView";
 import { GameUi } from "./ui/GameUi";
+import { PauseMenu } from "./ui/PauseMenu";
+import { Settings, type SettingsData } from "./ui/Settings";
 import { createGround } from "./world/Ground";
 
 /** Debug handle for playtests and the console. */
@@ -34,6 +42,9 @@ declare global {
       session: Session;
       swarm: EnemySwarm;
       army: Army;
+      /** Cues go here: `__game.feel.emit("eliteDeath", x, z)` plays a moment by hand. */
+      feel: Feel;
+      fx: FxPool;
       /** Spawn `n` extra enemies around the hero (stress testing). */
       spawn(n: number): void;
       stats(): { fps: number; draws: number; triangles: number; enemies: number };
@@ -64,8 +75,32 @@ async function main(): Promise<void> {
     CONFIG.cameraDistance,
     CONFIG.cameraFollowRate,
   );
-  view.onResize = (w, h) => follow.setViewport(w, h);
-  follow.setViewport(view.width, view.height);
+  const fxPool = new FxPool(CONFIG.fxBudget);
+  const fxLayer = new PixelFxLayer(app, fxPool, follow.camera);
+  const fitLayers = (w: number, h: number) => {
+    follow.setViewport(w, h);
+    const style = renderer.domElement.style;
+    fxLayer.resize(w, h, style.width, style.height);
+  };
+  view.onResize = fitLayers;
+  fitLayers(view.width, view.height);
+
+  const sfx = new Sfx();
+  const shake = new Shake();
+  const hitStop = new HitStop();
+  const feel = new Feel({
+    fx: fxPool,
+    sound: sfx,
+    shake,
+    hitStop,
+    get pixelsPerMeter() {
+      return follow.pixelsPerMeter;
+    },
+  });
+  // Browsers allow audio only after a gesture.
+  const unlockAudio = () => sfx.unlock();
+  window.addEventListener("keydown", unlockAudio);
+  window.addEventListener("pointerdown", unlockAudio);
 
   const [heroAsset, enemyAssets, soldierAssets] = await Promise.all([
     loadUnit(HERO_UNIT, placeholderHero),
@@ -105,18 +140,36 @@ async function main(): Promise<void> {
   const chests = new Chests();
   scene.add(chests.group);
 
-  const session = new Session({ hero, army, swarm, gems, hazards, chests, effects, time });
+  const session = new Session({ hero, army, swarm, gems, hazards, chests, effects, time, cues: feel });
+  session.onRestart = () => {
+    feel.clear();
+    fxPool.clear();
+    shake.clear();
+    hitStop.clear();
+  };
   const spawn = (n: number) => {
     const hp = enemyHpAt(session.elapsed);
     for (let k = 0; k < n; k++) swarm.spawn(hero.position.x, hero.position.z, hp);
   };
   spawn(CONFIG.stressEnemies);
 
-  const ui = new GameUi(app, session);
+  const settings = new Settings(typeof localStorage === "undefined" ? undefined : localStorage);
+  const applySettings = (data: SettingsData) => {
+    sfx.setVolume(data.volume);
+    sfx.setMuted(data.muted);
+    shake.enabled = data.shake;
+  };
+  applySettings(settings.data);
+
+  const ui = new GameUi(app, session, sfx);
+  const pause = new PauseMenu(app, session, settings, (data, changed) => {
+    applySettings(data);
+    if (changed === "pause" || changed === "volume") sfx.play("uiPause");
+  });
   const hud = new Hud(app, CONFIG.showHud);
   const hint = app.appendChild(document.createElement("div"));
   hint.className = "hint";
-  hint.textContent = "WASD／方向鍵／左側拖曳 移動　空白鍵 切換陣形";
+  hint.textContent = "WASD／方向鍵／左側拖曳 移動　空白鍵 切換陣形　Esc 暫停　M 靜音";
 
   const input = new Input(renderer.domElement, app);
   input.onPress("KeyH", () => hud.toggle());
@@ -129,6 +182,8 @@ async function main(): Promise<void> {
     session,
     swarm,
     army,
+    feel,
+    fx: fxPool,
     spawn,
     stats: () => ({
       fps: lastFps,
@@ -153,8 +208,12 @@ async function main(): Promise<void> {
     const dt = Math.min(realDt, 0.05);
     const t0 = performance.now();
 
-    session.update(dt, input.read(move));
-    models.update(swarm, session.state === "levelup" ? 0 : dt, time.value);
+    // A hit-stop freezes the world (and its effects); shake and the camera keep real time.
+    const simDt = pause.paused ? 0 : hitStop.step(dt);
+    session.update(simDt, input.read(move));
+    feel.update(session.state === "levelup" ? 0 : simDt, hero.position.x, hero.position.z);
+    fxPool.update(hitStop.frozen || pause.paused ? 0 : dt);
+    models.update(swarm, session.state === "levelup" ? 0 : simDt, time.value);
     hazardView.update(time.value);
 
     let shadow = 0;
@@ -164,8 +223,11 @@ async function main(): Promise<void> {
       shadows.set(shadow++, swarm.x[i], swarm.z[i], swarm.kinds[swarm.kind[i]].radius * 1.9);
     }
     shadows.commit(shadow);
+    shake.update(pause.paused ? 0 : dt);
+    follow.setShake(shake.x, shake.y);
     follow.update(hero.position, dt);
     renderer.render(scene, follow.camera);
+    fxLayer.render();
     ui.update();
 
     const cpu = performance.now() - t0;

@@ -20,5 +20,5 @@
       }
     ]
   },
-  "ignorePatterns": ["dist/**", "vendor/**", "public/units/**", "coverage/**"]
+  "ignorePatterns": ["dist/**", "vendor/**", "third_party/**", "public/units/**", "coverage/**"]
 }

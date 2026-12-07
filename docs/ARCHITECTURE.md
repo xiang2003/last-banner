@@ -29,6 +29,7 @@ src/
                        敵人模型與 VAT 烘焙（enemyKit）
   game/                遊戲邏輯（不碰 DOM）
     Session.ts         一局遊戲的規則與每幀順序（狀態機：playing ⇄ levelup → dead／won）
+    cues.ts            遊戲對外發出的「時刻」（擊殺、命中、受傷、升級…）的名稱與介面
     Director.ts        照戰場時間表生成敵人與觸發事件
     EnemySwarm.ts      敵群（多種敵人）：移動模式、受傷、死亡、復活、範圍查詢
     enemies/           kinds（敵人資料 → 敵群種類）、EnemyAI（射手、衝鋒、召喚）、
@@ -42,19 +43,27 @@ src/
     army/              軍隊：Roster（誰在隊上，純邏輯）、Army（陣形、戰鬥、殘旗、羈絆）、
                        Soldier（單一兵種的模型與動畫）、Projectiles（箭與飛斧）
   render/              渲染：像素視窗、鏡頭、材質、VAT、隊伍顏色、陰影、特效、
-                       精英與 Boss 的骨骼模型（EnemyModels）、危險區域外觀（HazardView）
-  ui/                  DOM 介面：血條、經驗條、升級卡片、結算畫面
+                       精英與 Boss 的骨骼模型（EnemyModels）、危險區域外觀（HazardView）、
+                       像素特效（fxLibrary 清單、FxPool 預算、PixelFxLayer 疊加層）
+  feel/                手感：Feel 把 cue 轉成特效、音效、震動、停頓；responses.ts 是對照表；
+                       Shake（創傷值震動）、HitStop（停頓）
+  audio/               程式合成音效：Sfx（混音匯流排）、sounds（每種聲音的合成）、VoiceLimiter
+  ui/                  DOM 介面：血條、經驗條、升級卡片、結算畫面、暫停選單、設定（localStorage）
   world/               場景地形與裝飾
   util/                與遊戲無關的小工具（可指定種子的亂數）
   debug/               效能面板
   test-support/        測試用的共用建構函式（只給 *.test.ts 用）
-scripts/               建置前工具（同步素材包）
+scripts/               建置前工具（同步素材包、同步 pixelfx）
+third_party/pixelfx/   pixelfx 用到的部分（核心 + 用到的特效 + 授權），MIT，進版控
 vendor/rts-units/      完整素材包（不進版控）
+vendor/pixelfx/        pixelfx 完整 clone（不進版控，sync-pixelfx 的來源）
 public/units/          同步後實際提供給遊戲的模型（不進版控）
 docs/                  文件
 ```
 
-**相依方向**：`main` → `ui` → `game` → `render` / `assets` → `content`、`config`、`util`。
+**相依方向**：`main` → `ui` → `game` → `render` / `assets` → `content`、`config`、`util`；`main` → `feel` → `render`、`audio`。
+
+- `game` 不知道 `feel` 存在：它只對 `Cues` 介面（`game/cues.ts`）呼叫 `emit(名稱, x, z, 大小, 數值)`，由 `main` 把 `Feel` 接上。測試可以接 `CueLog` 記錄發出了哪些 cue，或什麼都不接。
 
 - `game` 只依賴 `render` 的介面（例如 `createVatMaterial`、`Effects`），`render` 不依賴 `game`。
 - `ui` 只讀取 `Session` 的公開狀態並呼叫 `choose()`／`restart()`，不直接改遊戲物件。
@@ -68,7 +77,9 @@ docs/                  文件
 ```
 renderer.setAnimationLoop
  ├─ 計時：realDt（真實時間，給效能面板）與 dt = min(realDt, 50ms)（模擬步長，避免分頁卡住後瞬移）
- ├─ session.update(dt, input)     升級選擇中直接返回（整個世界凍結，VAT 時鐘也停）
+ ├─ simDt = 暫停中 ? 0 : hitStop.step(dt)   停頓中回傳 0：世界與特效凍結，鏡頭與震動照真實時間
+ ├─ session.update(simDt, input)  升級選擇中直接返回（整個世界凍結，VAT 時鐘也停）
+ │   │                            過程中各零件對 cues 發出時刻（命中、擊殺、受傷、升級…）
  │   ├─ time += dt                VAT 與危險區域共用的時鐘
  │   ├─ hero.update               先套用危險區域的減速；位移、轉向、動畫；每秒回血
  │   ├─ director.update           依時間表的波次權重生成雜兵；到點觸發事件（精英、Boss、公告）
@@ -84,11 +95,15 @@ renderer.setAnimationLoop
  │   ├─ gems.update / chests.update 拾取 → 經驗；開寶箱 → 吸走全場寶石、回血、排入寶箱抽卡
  │   ├─ 抽卡佇列                   升級、招募關、寶箱依序開啟；巫妖王倒下 → won
  │   └─ effects.update            光環、爆炸、閃電的淡出
+ ├─ feel.update                   累積的傷害數字送出；音效以英雄為聽者計算聲像與音量
+ ├─ fxPool.update                 像素特效前進（停頓或暫停時不動）；播完的移除
  ├─ enemyModels.update            精英與 Boss 的骨骼模型跟著敵群位置（依 uid）
  ├─ hazardView.update             預告區域、安全圈、敵方彈道的外觀
  ├─ shadows.set / commit          英雄 + 兵種 + 每隻敵人的圓形陰影（大小依種類半徑）
- ├─ follow.update(hero)           鏡頭平滑跟隨、對齊像素格
+ ├─ shake.update → follow.setShake 創傷值衰減，換算成整數像素的鏡頭偏移
+ ├─ follow.update(hero)           鏡頭平滑跟隨、對齊像素格，再加上震動偏移
  ├─ renderer.render
+ ├─ fxLayer.render                像素特效畫到疊在 WebGL 上的 2D canvas（每幀重新投影地面錨點）
  ├─ ui.update                     只在數值改變時寫入 DOM（含 Boss 血條、公告、倒數）
  └─ hud.frame                     每 0.5 秒更新一次數據
 ```
@@ -167,6 +182,39 @@ renderer.setAnimationLoop
   - **羈絆**：依 Roster 中的陣營人數。人類王國 2 名全隊減傷、4 名每 20 秒全隊與英雄護盾、6 名英雄致命傷時由一名兵種代死；獸人部落 2 名全隊攻速、4 名擊殺時機率狂暴、6 名吸血。
 - **Soldier**：一般 SkinnedMesh + 自己的 AnimationMixer（最多 12 個，成本可忽略），Idle1／Run／Attack1／Death1。每個兵種有自己的材質，受擊閃紅不會連帶別人。
 
+## 手感（`game/cues.ts` → `feel/`）
+
+遊戲邏輯只發出「時刻」，不決定看起來、聽起來如何：
+
+```
+Hero／Army／Hazards／Chests／weapons／bosses／Session
+  └─ cues.emit("eliteDeath", x, z, 大小, 數值)
+       └─ Feel（feel/Feel.ts）查 responses.ts 的對照表
+            ├─ FxPool.spawn       像素特效（變體依大小挑選、調色盤、節流、優先度）
+            ├─ Sfx.play           程式合成音效（依與英雄的距離算聲像與音量）
+            ├─ Shake.add          創傷值（震動幅度 = 創傷值²）
+            └─ HitStop.trigger    停頓（冷卻中忽略，一大群同時死只停一次）
+```
+
+- **對照表**（`feel/responses.ts`）：每個 cue 對應特效、音效、震動、停頓，以及 `minValue`（例如英雄受傷 10 以下不震）。調手感只改這張表。
+- **節流**：`every` 讓密集的 cue（雜兵死亡、連鎖閃電）每隔一段時間才出一次特效；聲音另外由 `VoiceLimiter` 限制同時播放數與最小間隔。
+- **傷害數字**：只顯示精英與 Boss 受到的傷害（雜兵太多，數字會蓋滿畫面）。同一目標 0.3 秒內的傷害加總成一個數字。
+- **寶石拾取**：0.5 秒內連續撿到時音高每次升一個半音（最多 12），停下來就從頭開始。
+
+### 像素特效（`render/FxPool.ts`、`render/PixelFxLayer.ts`）
+
+- pixelfx 是軟體繪製：每個特效每幀把像素寫進 `Frame`（color／light 兩個 `Uint32Array`），再合成成 `ImageData`。
+- `PixelFxLayer` 建立一個與 WebGL canvas 同解析度、同 CSS 大小的 2D canvas 疊在上面（`pointer-events: none`）。特效錨在地面座標，每幀用鏡頭重新投影，所以鏡頭移動時特效留在原地。沒有特效時只清一次畫面，之後不再繪製。
+- **預算**：繪製成本差很多（hit-spark 約 0.03 ms，大爆炸約 1.5 ms），所以 `fxLibrary.ts` 為每種特效標了成本與同時上限。`FxPool` 讓總成本不超過預算（`?fx=`，預設 3）：滿了的時候，優先度高的（Boss 死亡）擠掉優先度低的，低的（又一隻骷髏倒下）直接略過。
+- 不接受非有限數的座標：pixelfx 在 NaN 位置繪製會進入無窮迴圈，整個分頁卡死。
+
+### 音效（`audio/`）
+
+- 沒有音檔，全部用 Web Audio 即時合成（振盪器、雜訊、包絡），每次播放隨機微調音高。
+- 匯流排：sfx（−4 dB）、ui（−8 dB）→ master（音量）→ 壓縮器 → 輸出。
+- 瀏覽器規定要使用者互動後才能出聲：第一次按鍵或點擊時 `unlock()`。
+- 設定（音量、靜音、鏡頭震動）存在 localStorage（`ui/Settings.ts`），`Esc` 暫停選單可改，`M` 靜音。
+
 ## 平衡模擬（`game/balance.sim.test.ts`）
 
 用機器人整局玩完（最多 15 分鐘），回報存活時間、死因、接觸／危險區域傷害、最後的裝備與兵種。機器人：
@@ -193,6 +241,8 @@ M4 調整後的結果（10 個種子）：army 勝 6／10、中位數約 660 秒
 | VAT 貼圖                   | 骷髏兵 Walk：約 4 萬 texel（約 1.3 MB）  |
 
 M4 實測（瀏覽器窗格在背景、開發模式）：315 隻敵人、9 次繪製呼叫、約 37 萬三角面，整幀 CPU 約 0.3 ms。所有敵人的 VAT 共約 118 萬 texel（位置與法線兩張 RGBA32F，約 38 MB 顯示記憶體），M6 可考慮改半精度。
+
+M5 實測：機器人快轉 180 秒的實戰中，同時最多 14 個像素特效、預算使用峰值 2.18／3。刻意堆出的重場面（精英爆炸、旋風斬、火球、連鎖閃電、雜兵死亡）實際繪製約 3 ms／幀，比成本表估的 1.93 高約 1.5 倍（瀏覽器窗格節流下量測），仍在 16.6 ms 內。Feel 本身每幀約 0.02 ms。
 
 注意：Claude 桌面版內建瀏覽器在背景時會節流畫面更新，那時的 FPS 不代表遊戲效能，以 CPU 毫秒數為準。
 

@@ -3,9 +3,23 @@ import { WEAPONS } from "../content/upgrades";
 import type { Soldier } from "../game/army/Soldier";
 import { describeOffer, type Offer } from "../game/progression";
 import type { Session } from "../game/Session";
+import type { SoundSink } from "../feel/Feel";
 
 /** Seconds the death animation plays before the game-over panel appears. */
 const GAME_OVER_DELAY = 1.4;
+/** Below this share of HP the screen edge pulses red. */
+const LOW_HP = 0.3;
+/** The kill counter pops every this many kills. */
+const KILL_POP = 100;
+/** Seconds between card entrances. */
+const CARD_STAGGER = 0.06;
+
+/** Restart a one-shot CSS animation by removing and re-adding its class. */
+function replay(e: HTMLElement, className: string): void {
+  e.classList.remove(className);
+  void e.offsetWidth;
+  e.classList.add(className);
+}
 
 function clock(seconds: number): string {
   const s = Math.floor(seconds);
@@ -57,14 +71,20 @@ export class GameUi {
   private readonly gameOver: HTMLDivElement;
   private readonly endTitle: HTMLDivElement;
   private readonly summary: HTMLDivElement;
+  private readonly vignette: HTMLDivElement;
   private readonly shown = new Map<string, string>();
   private shownOffers: readonly Offer[] | null = null;
+  private lastHp = 0;
+  private lastKillPop = 0;
+  private bossShown = false;
 
   constructor(
     parent: HTMLElement,
     private readonly session: Session,
+    private readonly sound?: SoundSink,
   ) {
     this.root = el(parent, "div", "ui");
+    this.vignette = el(this.root, "div", "ui-vignette");
 
     const top = el(this.root, "div", "ui-top");
     const xp = el(top, "div", "ui-xp");
@@ -110,7 +130,7 @@ export class GameUi {
     window.addEventListener("keydown", (e) => {
       const digit = /^Digit([1-9])$/.exec(e.code);
       if (this.session.state === "levelup" && digit) {
-        this.session.choose(Number(digit[1]) - 1);
+        this.pick(Number(digit[1]) - 1);
       } else if (this.ended && (e.code === "Enter" || e.code === "Space")) {
         this.restart();
       }
@@ -126,6 +146,7 @@ export class GameUi {
 
     const hero = s.hero;
     this.hpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
+    this.updateFeedback();
     this.set(this.hpText, "hp", `${Math.ceil(hero.hp)} / ${hero.maxHp}`);
     const weapons = [...s.weaponLevels()].map(([id, l]) => `${WEAPONS[id].name} ${l}`).join("　");
     this.set(this.weapons, "weapons", weapons);
@@ -161,6 +182,8 @@ export class GameUi {
 
     const bar = s.bossBar();
     this.bossBar.style.display = bar ? "block" : "none";
+    if (bar && !this.bossShown) replay(this.bossBar, "enter");
+    this.bossShown = bar !== null;
     if (bar) {
       this.set(this.bossName, "bossName", bar.name);
       this.set(this.bossStatus, "bossStatus", bar.status);
@@ -170,7 +193,9 @@ export class GameUi {
     }
 
     const showing = s.time < s.announceUntil && s.announcement !== "";
-    this.set(this.announce, "announce", showing ? s.announcement : "");
+    const text = showing ? s.announcement : "";
+    if (text !== "" && this.shown.get("announce") !== text) replay(this.announce, "slam");
+    this.set(this.announce, "announce", text);
     this.announce.style.opacity = showing ? String(Math.min(1, (s.announceUntil - s.time) / 0.6)) : "0";
   }
 
@@ -230,12 +255,32 @@ export class GameUi {
     s.offers.forEach((offer, i) => {
       const d = describeOffer(offer);
       const card = el(this.cards, "button", "ui-card");
+      card.style.animationDelay = `${i * CARD_STAGGER}s`;
+      card.addEventListener("mouseenter", () => this.sound?.play("uiMove"));
       el(card, "span", "ui-card-key", String(i + 1));
       el(card, "span", "ui-card-title", d.title);
       el(card, "span", "ui-card-tag", d.tag);
       el(card, "span", "ui-card-text", d.text);
-      card.addEventListener("click", () => s.choose(i));
+      card.addEventListener("click", () => this.pick(i));
     });
+  }
+
+  private pick(index: number): void {
+    if (this.session.state !== "levelup" || !this.session.offers[index]) return;
+    this.sound?.play("uiPick");
+    this.session.choose(index);
+  }
+
+  /** Red flash when the hero is hurt, a pulse while HP is low, a pop every hundred kills. */
+  private updateFeedback(): void {
+    const s = this.session;
+    const hero = s.hero;
+    if (hero.hp < this.lastHp - 0.5 && s.state === "playing") replay(this.vignette, "hit");
+    this.lastHp = hero.hp;
+    this.vignette.classList.toggle("low", hero.alive && hero.hp / hero.maxHp < LOW_HP);
+    const pop = Math.floor(s.kills / KILL_POP);
+    if (pop > this.lastKillPop) replay(this.kills, "pop");
+    this.lastKillPop = pop;
   }
 
   private restart(): void {

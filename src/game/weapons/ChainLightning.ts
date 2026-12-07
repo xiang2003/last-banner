@@ -34,6 +34,7 @@ export class ChainLightning implements Weapon {
       const tx = swarm.x[target];
       const tz = swarm.z[target];
       ctx.effects?.zap(px, pz, tx, tz, COLOR);
+      ctx.cues?.emit("chainHit", tx, tz);
       swarm.damage(target, stats.damage, px, pz);
       this.hit[n++] = target;
       px = tx;

@@ -4,6 +4,7 @@ import { ENEMIES, ENEMY_INDEX } from "../content/enemies";
 import { makeArmy, makeGems, makeHero, makeSwarm, place } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
 import type { MoveVector } from "./Input";
+import { CueLog } from "./cues";
 import { Session } from "./Session";
 
 const STILL: MoveVector = { x: 0, z: 0 };
@@ -14,6 +15,15 @@ function makeSession() {
   const gems = makeGems();
   const session = new Session({ hero, army: makeArmy(), swarm, gems, time, rng: seededRng(3) });
   return { session, hero, swarm, gems, time };
+}
+
+function makeCuedSession() {
+  const { swarm, time } = makeSwarm({ capacity: 400 });
+  const hero = makeHero();
+  const gems = makeGems();
+  const cues = new CueLog();
+  const session = new Session({ hero, army: makeArmy(), swarm, gems, time, cues, rng: seededRng(3) });
+  return { session, hero, swarm, gems, cues };
 }
 
 function play(session: Session, seconds: number, move = STILL): void {
@@ -202,5 +212,47 @@ describe("Session", () => {
     expect(session.state).toBe("won");
     // Everything left standing falls with it.
     expect(swarm.alive).toBe(0);
+  });
+
+  describe("cues", () => {
+    it("reports kills by rank: the crowd, elites, bosses (both of those drop chests)", () => {
+      const { session, swarm, cues } = makeCuedSession();
+      swarm.damage(swarm.spawnAt(3, 0, 5, 0), 10, 0, 0);
+      swarm.damage(swarm.spawnAt(-3, 0, 5, ENEMY_INDEX.boneGolem), 10, 0, 0);
+      swarm.damage(swarm.spawnAt(0, 3, 5, ENEMY_INDEX.deathKnight), 10, 0, 0);
+      session.update(1 / 60, STILL);
+      expect([cues.count("enemyDeath"), cues.count("eliteDeath"), cues.count("bossDeath")]).toEqual([
+        1, 1, 1,
+      ]);
+      expect(cues.count("chestDrop")).toBe(2);
+    });
+
+    it("reports hits on elites with their uid, for damage numbers", () => {
+      const { swarm, cues } = makeCuedSession();
+      const i = swarm.spawnAt(3, 0, 1000, ENEMY_INDEX.boneGolem);
+      swarm.damage(i, 25, 0, 0);
+      swarm.damage(swarm.spawnAt(-3, 0, 1000, 0), 25, 0, 0);
+      expect(cues.list.filter((c) => c.name === "bigHit")).toEqual([
+        { name: "bigHit", x: swarm.x[i], z: swarm.z[i], size: swarm.uid[i], value: 25 },
+      ]);
+    });
+
+    it("reports the hero's hurt, level-ups and gem pickups", () => {
+      const { session, hero, swarm, gems, cues } = makeCuedSession();
+      place(swarm, swarm.spawn(0, 0, 1e6), 0.8, 0);
+      gems.drop(0.5, 0, xpToNext(1));
+      session.update(1 / 60, STILL);
+      expect(cues.list.find((c) => c.name === "heroHurt")?.value).toBe(ENEMIES.skeleton.contactDamage);
+      expect(cues.count("gemPickup")).toBe(1);
+      expect(cues.count("levelUp")).toBe(1);
+      expect(hero.alive).toBe(true);
+    });
+
+    it("reports the weapons as they fire", () => {
+      const { session, swarm, cues } = makeCuedSession();
+      place(swarm, swarm.spawn(0, 0, 1e6), 1.5, 0);
+      for (let k = 0; k < 120; k++) session.update(1 / 60, STILL);
+      expect(cues.count("whirl")).toBeGreaterThan(0);
+    });
   });
 });

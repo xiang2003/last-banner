@@ -161,6 +161,8 @@ export class EnemySwarm {
   alive = 0;
   /** Called once when an enemy dies, at its position (index `i` is valid during the call). */
   onDeath?: (x: number, z: number, kind: number, i: number) => void;
+  /** Called when an elite or boss (a kind that cannot be raised) takes damage. */
+  onBigHit?: (i: number, amount: number) => void;
 
   constructor(
     kinds: readonly EnemyKind[],
@@ -308,6 +310,8 @@ export class EnemySwarm {
     this.flashUntil[i] = now + this.opts.flashTime;
     if (this.invulnerable[i]) return false;
     this.hp[i] -= amount;
+    // Elites and bosses (not raisable) report their hits, for damage numbers; the crowd does not.
+    if (this.onBigHit && !this.kinds[this.kind[i]].raisable) this.onBigHit(i, amount);
 
     const push = this.opts.knockback * this.kinds[this.kind[i]].knockback;
     if (push > 0) {

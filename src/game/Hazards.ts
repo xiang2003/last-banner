@@ -1,5 +1,6 @@
 import type { Effects } from "../render/Effects";
 import type { Army } from "./army/Army";
+import type { Cues } from "./cues";
 import type { Hero } from "./Hero";
 
 /**
@@ -77,6 +78,8 @@ export class Hazards {
 
   /** Hero speed multiplier from zones this frame (1 = none). */
   heroSlow = 1;
+  /** Where landed strikes and enemy shots are reported as moments to feel (set by the session). */
+  cues?: Cues;
 
   /** Announce a strike landing after `warn` seconds. */
   strike(now: number, warn: number, damage: number, spec: HazardSpec): Hazard {
@@ -107,6 +110,7 @@ export class Hazards {
     color = 0xb4ff6a,
   ): void {
     if (this.shotCount >= MAX_SHOTS) return;
+    this.cues?.emit("enemyShot", x, z);
     const d = Math.hypot(dirX, dirZ) || 1;
     const s = this.shotCount++;
     this.shotX[s] = x;
@@ -177,6 +181,7 @@ export class Hazards {
           }
         }
         this.landEffect(h, effects);
+        this.strikeCue(h);
       }
       this.release(k);
     }
@@ -230,6 +235,20 @@ export class Hazards {
     this.shotLeft[s] = this.shotLeft[last];
     this.shotDamage[s] = this.shotDamage[last];
     this.shotColor[s] = this.shotColor[last];
+  }
+
+  /** Report a landed strike at its middle, sized by its reach. */
+  private strikeCue(h: Hazard): void {
+    if (!this.cues) return;
+    if (h.shape === "line") {
+      const half = h.length * 0.5;
+      this.cues.emit("strike", h.x + h.dirX * half, h.z + h.dirZ * half, h.width * 2, h.damage);
+    } else if (h.shape === "arc") {
+      const half = h.radius * 0.5;
+      this.cues.emit("strike", h.x + h.dirX * half, h.z + h.dirZ * half, h.radius, h.damage);
+    } else {
+      this.cues.emit("strike", h.x, h.z, h.radius, h.damage);
+    }
   }
 
   private landEffect(h: Hazard, effects?: Effects): void {

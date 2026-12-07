@@ -9,6 +9,7 @@ import {
   type FormationId,
 } from "../../content/army";
 import type { Effects } from "../../render/Effects";
+import type { Cues } from "../cues";
 import { defaultRng, type Rng } from "../../util/rng";
 import type { Blockers, EnemySwarm } from "../EnemySwarm";
 import type { Hero } from "../Hero";
@@ -20,6 +21,8 @@ export interface ArmyOptions {
   /** Enemy body radius, for melee reach. */
   enemyRadius: number;
   effects?: Effects;
+  /** Moments to feel; may be set after construction (the session owns them). */
+  cues?: Cues;
   rng?: Rng;
 }
 
@@ -170,7 +173,9 @@ export class Army {
       } else {
         s.position.set(mergeX, 0, mergeZ);
         this.opts.effects?.ring(mergeX, mergeZ, 1.6, 0xffd060, 0.5);
+        this.opts.cues?.emit("merge", mergeX, mergeZ, 0, e.star);
       }
+      if (Number.isNaN(mergeX)) this.opts.cues?.emit("recruit", s.position.x, s.position.z);
       this.group.add(s.object);
       return s;
     });
@@ -198,13 +203,25 @@ export class Army {
     const taken = ARMY.contactDps * dt * this.damageTakenMul();
     for (let k = 0; k < b.count; k++) {
       const n = Math.min(b.touching[k], ARMY.maxAttackers);
-      if (n > 0) this.blockerOwner[k].takeDamage(n * taken, now);
+      if (n > 0) {
+        const s = this.blockerOwner[k];
+        if (s.takeDamage(n * taken, now)) this.fell(s);
+      }
     }
   }
 
   /** Hit soldier `s` with an enemy attack (formation and armour apply). */
   hurt(s: Soldier, amount: number, now: number): void {
-    s.takeDamage(amount * this.damageTakenMul(), now);
+    if (s.takeDamage(amount * this.damageTakenMul(), now)) this.fell(s);
+  }
+
+  /** Where the army reports moments to feel (set by the session). */
+  setCues(cues: Cues | undefined): void {
+    this.opts.cues = cues;
+  }
+
+  private fell(s: Soldier): void {
+    this.opts.cues?.emit("soldierDown", s.position.x, s.position.z);
   }
 
   private damageTakenMul(): number {
@@ -416,6 +433,7 @@ export class Army {
     if (pick === hero) hero.heal(amount);
     else (pick as Soldier).hp = Math.min(pick.maxHp, pick.hp + amount);
     this.opts.effects?.ring(pick.position.x, pick.position.z, 0.9, HEAL_COLOR, 0.4);
+    this.opts.cues?.emit("heal", pick.position.x, pick.position.z, 0, amount);
     return true;
   }
 
@@ -438,6 +456,7 @@ export class Army {
     this.nextSacrifice = now + SYNERGY.kingdomSacrificeEvery;
     this.opts.effects?.ring(hero.position.x, hero.position.z, 1.6, SACRIFICE_COLOR, 0.6);
     this.opts.effects?.ring(pick.position.x, pick.position.z, 1.2, SACRIFICE_COLOR, 0.6);
+    this.opts.cues?.emit("lastStand", pick.position.x, pick.position.z);
     return true;
   }
 
@@ -494,6 +513,7 @@ export class Army {
       if (d <= ARMY.bannerPickupRadius && now - s.fallenAt >= ARMY.bannerArmDelay) {
         s.revive(ARMY.reviveHp);
         this.opts.effects?.ring(s.position.x, s.position.z, 1.2, 0xffd060, 0.4);
+        this.opts.cues?.emit("soldierRevive", s.position.x, s.position.z);
       } else if (now - s.fallenAt >= ARMY.bannerTime) {
         this.roster?.remove(s.uid);
         lost = true;

@@ -27,6 +27,12 @@ export const CONFIG = {
   /** Baked animation sample rate; pixel art reads better on stepped frames. */
   vatFps: 15,
 
+  /**
+   * Pixel effects: the most drawing time (≈ ms per frame) live effects may cost together
+   * (`?fx=0` turns them off). See src/render/fxLibrary.ts for each effect's cost.
+   */
+  fxBudget: numberParam("fx", 3, 0, 20),
+
   /** Where scripts/sync-units.mjs puts the models the game uses (public/units). */
   unitsBasePath: "/units/",
 

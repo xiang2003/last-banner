@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Cues } from "./cues";
 
 const MAX_CHESTS = 8;
 const PICKUP_RADIUS = 1.0;
@@ -10,6 +11,8 @@ const SIZE = 0.55;
  */
 export class Chests {
   readonly group = new THREE.Group();
+  /** Where drops and openings are reported as moments to feel (set by the session). */
+  cues?: Cues;
   private readonly meshes: THREE.Mesh[] = [];
   count = 0;
 
@@ -31,6 +34,7 @@ export class Chests {
 
   drop(x: number, z: number): void {
     if (this.count >= MAX_CHESTS) return;
+    this.cues?.emit("chestDrop", x, z);
     const chest = this.meshes[this.count++];
     chest.position.set(x, 0, z);
     chest.visible = true;
@@ -45,6 +49,7 @@ export class Chests {
       chest.position.y = 0.1 + Math.abs(Math.sin(now * 3)) * 0.15;
       if (Math.hypot(chest.position.x - hx, chest.position.z - hz) > PICKUP_RADIUS) continue;
       opened++;
+      this.cues?.emit("chestOpen", chest.position.x, chest.position.z);
       this.remove(k);
     }
     return opened;

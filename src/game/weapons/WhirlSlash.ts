@@ -22,6 +22,7 @@ export class WhirlSlash implements Weapon {
       swarm.damage(i, stats.damage, heroX, heroZ);
     });
     ctx.effects?.ring(heroX, heroZ, radius, COLOR, 0.22);
+    ctx.cues?.emit("whirl", heroX, heroZ, radius);
   }
 
   clear(): void {

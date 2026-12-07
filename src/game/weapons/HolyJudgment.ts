@@ -46,6 +46,7 @@ export class HolyJudgment implements Weapon {
       const z = this.z[m];
       ctx.swarm.forEachAliveInRadius(x, z, radius, (i) => ctx.swarm.damage(i, stats.damage, x, z));
       ctx.effects?.blast(x, z, radius, COLOR, 0.35);
+      ctx.cues?.emit("holyStrike", x, z, radius);
       const last = --this.marks;
       this.x[m] = this.x[last];
       this.z[m] = this.z[last];

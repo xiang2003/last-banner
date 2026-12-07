@@ -96,6 +96,7 @@ export class ArcaneMissiles implements Weapon {
       if (Math.hypot(swarm.x[t] - this.x[m], swarm.z[t] - this.z[m]) <= HIT_RADIUS + 0.4) {
         swarm.damage(t, damage, this.x[m], this.z[m]);
         ctx.effects?.ring(this.x[m], this.z[m], 0.6, COLOR, 0.15);
+        ctx.cues?.emit("arcaneHit", this.x[m], this.z[m]);
         this.remove(m, ctx);
       }
     }

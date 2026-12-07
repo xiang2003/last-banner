@@ -64,10 +64,13 @@ public/units/              ← `npm run sync-units` 產生，只含遊戲用到�
 - 每隻都有的動畫片段：`Idle1`、`Idle2`、`Walk`、`Run`、`Attack1`、`DefendIn`、`DefendLoop`、`DefendOut`、`Hit`、`Death1`、`Death2`、`Victory`。其他片段（`Attack2`、`Cast1`、`Rally`…）依兵種而定，見 `manifest.json` 的 `rigs`。
 - 隊伍顏色畫在圖集中（飽和藍）。程式以 `render/teamColor.ts` 換成其他色相，原檔不動：敵人換成深紅；兵種 ★2 換成金色、★3 換成紫色。
 
-## pixelfx（M5 使用）
+## pixelfx
 
 - 來源：https://github.com/patch-gg/pixelfx ，MIT 授權（部分改作自 Sprite Fusion 與 Hollow Crown，皆 MIT）。
-- 發佈時需保留其 MIT 授權聲明。
+- 完整 clone 放在 `vendor/pixelfx`（不進版控）。遊戲只用到一部分，由 `npm run sync-pixelfx` 複製到 `third_party/pixelfx`（進版控）：`src/core/`、`src/fx/` 中用到的特效與其同目錄的 `_lib.js`、`LICENSE`、`NOTICE.md`，並寫下來源版本與 commit 的 `SOURCE.md`。
+- 用哪些特效由 `src/render/fxLibrary.ts` 的 `import … from "pixelfx/fx/<分類>/<名稱>"` 決定；Vite 的 alias 把 `pixelfx` 指到 `third_party/pixelfx`。
+- 新增特效：在 `fxLibrary.ts` 加 import 與成本、上限 → `npm run sync-pixelfx` → 在 `feel/responses.ts` 接到 cue。成本可以用 Node 量一次繪製時間估算。
+- 發佈時需保留其 MIT 授權聲明（`third_party/pixelfx/LICENSE`、`NOTICE.md` 已包含）。
 - `gallery/fonts` 的字型**不在** MIT 範圍內，不要使用。
 - 其 Claude Code skill 的「發佈到 Patch」段落會建議 `curl | sh` 安裝 CLI 並公開發佈，本專案不採用。
 
@@ -77,4 +80,5 @@ public/units/              ← `npm run sync-units` 產生，只含遊戲用到�
 | ---------- | ------------------------ | ------------------------------------------------------------------------------------------------- |
 | 2026-12-04 | RTS Units 0.1.0          | 265 個檔案 sha256 全部與 manifest 相符；無可執行檔；showroom 不連外                               |
 | 2026-12-04 | pixelfx 0.3.1            | 執行時無相依；工具只呼叫本機 ffmpeg；略過其 `curl \| sh` 發佈步驟                                 |
+| 2026-12-07 | pixelfx 0.3.1（5294518） | 複製進 third_party 的檔案只有純運算的 JS（不連網、不碰 DOM、無 eval）；不含 gallery 字型          |
 | 2026-12-04 | ohmygame（評估後未採用） | Skill 本身無害但需安裝其桌面 App；App 安裝檔未簽章、預設開啟使用分析、內建 agent 預設跳過權限確認 |

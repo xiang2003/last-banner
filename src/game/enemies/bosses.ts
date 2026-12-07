@@ -131,6 +131,7 @@ export class DeathKnightBrain implements BossBrain {
         s.spawnAt(s.x[i] + Math.cos(a) * 1.8, s.z[i] + Math.sin(a) * 1.8, ctx.baseHp, SKELETON, hx, hz);
       }
       ctx.effects?.ring(s.x[i], s.z[i], 2.5, SHADOW, 0.5);
+      ctx.hazards.cues?.emit("summon", s.x[i], s.z[i]);
       this.timer = DEATH_KNIGHT.every;
     } else if (d <= DEATH_KNIGHT.reach) {
       this.slashesLeft = DEATH_KNIGHT.slashes;
@@ -192,6 +193,7 @@ export class LichKingBrain implements BossBrain {
         this.status = "";
         s.invulnerable[i] = 0;
         ctx.effects?.blast(s.x[i], s.z[i], 3, ICE);
+        ctx.hazards.cues?.emit("bossPhase", s.x[i], s.z[i], 0, 3);
       }
     }
 
@@ -278,6 +280,7 @@ export class LichKingBrain implements BossBrain {
       this.adds.push(s.uid[j]);
     }
     ctx.effects?.ring(s.x[i], s.z[i], 4, SHADOW, 0.6);
+    ctx.hazards.cues?.emit("bossPhase", s.x[i], s.z[i], 0, 2);
   }
 
   /** Frost everywhere around the hero except a few safe circles nearby. */

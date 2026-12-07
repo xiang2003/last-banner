@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "sync-units": "node scripts/sync-units.mjs",
+    "sync-pixelfx": "node scripts/sync-pixelfx.mjs",
     "predev": "npm run sync-units",
     "dev": "vite --host 127.0.0.1 --port 5173",
     "prebuild": "npm run sync-units",

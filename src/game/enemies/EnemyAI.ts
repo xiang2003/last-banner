@@ -200,6 +200,7 @@ export class EnemyAI {
         s.spawnAt(x + Math.cos(a) * 1.6, z + Math.sin(a) * 1.6, baseHp, SKELETON, hx, hz);
       }
       this.effects?.ring(x, z, def.raiseRadius ?? 6, CAST_COLOR, 0.5);
+      this.hazards.cues?.emit("summon", x, z);
       s.phase[i] = APPROACH;
       s.timer[i] = def.castEvery ?? 6;
       s.walk(i);
