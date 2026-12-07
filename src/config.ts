@@ -38,6 +38,8 @@ export const CONFIG = {
    * `base`, so the build also works under a sub-path such as GitHub Pages' /<repo>/.
    */
   unitsBasePath: `${import.meta.env.BASE_URL}units/`,
+  /** Nature models built by scripts/build-scenery.mjs (committed, unlike the units). */
+  sceneryUrl: `${import.meta.env.BASE_URL}scenery/nature.glb`,
 
   /** Debug performance overlay (`?hud=1`, or press H). */
   showHud: params.get("hud") === "1",

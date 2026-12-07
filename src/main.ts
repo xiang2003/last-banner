@@ -34,7 +34,10 @@ import { PixelView } from "./render/PixelView";
 import { GameUi } from "./ui/GameUi";
 import { PauseMenu } from "./ui/PauseMenu";
 import { Settings, type SettingsData } from "./ui/Settings";
-import { createGround } from "./world/Ground";
+import { createGround, SCATTER_EXTENT } from "./world/Ground";
+import { buildScenery, loadSceneryModels, planScenery } from "./world/Scenery";
+import { STAGE1_SCENERY } from "./content/scenery";
+import { seededRng } from "./util/rng";
 
 /** Debug handle for playtests and the console. */
 declare global {
@@ -69,6 +72,14 @@ async function main(): Promise<void> {
   sun.position.set(-4, 10, 6);
   scene.add(sun);
   scene.add(createGround());
+  try {
+    const models = await loadSceneryModels(CONFIG.sceneryUrl);
+    const placements = planScenery(STAGE1_SCENERY, seededRng(2024), SCATTER_EXTENT);
+    scene.add(buildScenery(models, placements, STAGE1_SCENERY));
+  } catch (err) {
+    // Scenery is decoration: the battlefield still works on the bare floor and gravestones.
+    console.warn(`[scenery] ${CONFIG.sceneryUrl} failed to load`, err);
+  }
 
   const follow = new FollowCamera(
     CONFIG.viewHeightMeters,
