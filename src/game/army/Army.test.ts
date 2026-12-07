@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { ARMY, FORMATIONS, SOLDIERS, SYNERGY, type SoldierId } from "../../content/army";
+import {
+  ARMY,
+  FORMATIONS,
+  SOLDIERS,
+  STAR_TRAITS,
+  SYNERGY,
+  traitsAt,
+  type SoldierId,
+} from "../../content/army";
 import { BALANCE } from "../../content/balance";
-import { ENEMY_IDS, type EnemyId } from "../../content/enemies";
+import { ENEMIES, ENEMY_IDS, type EnemyId } from "../../content/enemies";
 import { makeArmy, makeHero, makeSwarm, place } from "../../test-support/fixtures";
 import { formationSlots, type Army } from "./Army";
 import { Roster } from "./Roster";
@@ -14,8 +22,11 @@ function kindIndex(id: EnemyId): number {
 }
 
 /** An army with the given recruits, a hero at the origin and an empty swarm, stepped like Session does. */
-function battle(recruits: SoldierId[]) {
-  const { swarm, time } = makeSwarm({ despawnRadius: 100 });
+function battle(recruits: SoldierId[], knockback?: number) {
+  const { swarm, time } = makeSwarm({
+    despawnRadius: 100,
+    ...(knockback === undefined ? {} : { knockback }),
+  });
   const hero = makeHero();
   const army = makeArmy();
   const roster = new Roster();
@@ -416,5 +427,198 @@ describe("dwarf and sylvan soldiers", () => {
   it("sylvan: ranged soldiers reach further from two", () => {
     expect(rangerReaches(["ranger"])).toBe(false);
     expect(rangerReaches(["ranger", "warden"])).toBe(true);
+  });
+});
+
+/** Enough recruits of one type to merge into a single soldier of `star`. */
+function starred(type: SoldierId, star: number): SoldierId[] {
+  return Array.from({ length: 3 ** (star - 1) }, () => type);
+}
+
+/** A tough enemy at (x, z), rooted so it stays put (the crowd kind can be rooted). */
+function dummy(swarm: ReturnType<typeof battle>["swarm"], x: number, z: number, hp = 1e6): number {
+  const i = swarm.spawn(0, 0, hp);
+  place(swarm, i, x, z);
+  swarm.root(i, 1e9);
+  return i;
+}
+
+/** How many of three enemies in a row one archer of `star` hurts with its first arrow. */
+function archerLineHits(star: number): number {
+  const { army, swarm, step } = battle(starred("archer", star));
+  step(1);
+  const s = army.list[0].position;
+  const line = [3, 4, 5].map((dx) => dummy(swarm, s.x + dx, s.z));
+  step(0.8);
+  return line.filter((i) => swarm.hp[i] < swarm.maxHp[i]).length;
+}
+
+describe("star traits", () => {
+  it("every soldier has a named ★2 and ★3 trait, and ★3 keeps ★2's", () => {
+    for (const id of Object.keys(SOLDIERS) as SoldierId[]) {
+      const [two, three] = STAR_TRAITS[id];
+      expect(two.name && two.text && three.name && three.text).toBeTruthy();
+      expect(traitsAt(id, 1)).toEqual({});
+      expect(traitsAt(id, 3)).toMatchObject(three.fx);
+      for (const key of Object.keys(two.fx)) expect(traitsAt(id, 3)).toHaveProperty(key);
+    }
+  });
+
+  it("a ★2 archer's arrow pierces a line of enemies; a ★1 archer's stops at the first", () => {
+    expect(archerLineHits(1)).toBe(1);
+    expect(archerLineHits(2)).toBe(3);
+  });
+
+  it("a ★3 archer looses three arrows at three enemies", () => {
+    const { army, swarm, step } = battle(starred("archer", 3));
+    step(1);
+    const s = army.list[0].position;
+    const foes = [-1, 0, 1].map((dz) => dummy(swarm, s.x + 5, s.z + dz * 2));
+    army.list[0].cooldown = 0;
+    step(0.5);
+    for (const i of foes) expect(swarm.hp[i]).toBeLessThan(swarm.maxHp[i]);
+  });
+
+  it("a ★2 axe thrower's axe bounces on to a second enemy", () => {
+    const { army, swarm, step } = battle(starred("axe", 2));
+    step(1);
+    const s = army.list[0].position;
+    const first = dummy(swarm, s.x + 4, s.z);
+    const second = dummy(swarm, s.x + 4, s.z + 3.5);
+    step(1);
+    expect(swarm.hp[first]).toBeLessThan(swarm.maxHp[first]);
+    expect(swarm.hp[second]).toBeLessThan(swarm.maxHp[second]);
+  });
+
+  it("a ★3 grunt's every third blow roots everything around it", () => {
+    const { army, swarm, step } = battle(starred("grunt", 3));
+    step(1);
+    const s = army.list[0];
+    s.attacks = 2;
+    const target = swarm.spawn(0, 0, 1e6);
+    place(swarm, target, s.position.x + 1.1, s.position.z);
+    const behind = swarm.spawn(0, 0, 1e6);
+    place(swarm, behind, s.position.x - 1.6, s.position.z);
+    step(0.3);
+    expect(s.attacks).toBe(3);
+    expect(swarm.isRooted(behind)).toBe(true);
+    expect(swarm.hp[behind]).toBeLessThan(swarm.maxHp[behind]);
+  });
+
+  it("a ★2 treant's slam roots the enemies it hits", () => {
+    const { army, swarm, step } = battle(starred("treant", 2));
+    step(1);
+    const s = army.list[0].position;
+    const i = swarm.spawn(0, 0, 1e6);
+    place(swarm, i, s.x + 1.2, s.z);
+    step(0.4);
+    expect(swarm.isRooted(i)).toBe(true);
+  });
+
+  it("a ★3 ranger marks what it hits to take more damage", () => {
+    const { army, swarm, step } = battle(starred("ranger", 3));
+    step(1);
+    const s = army.list[0].position;
+    const i = dummy(swarm, s.x + 4, s.z);
+    step(0.6);
+    expect(swarm.isExposed(i)).toBe(true);
+  });
+
+  it("a ★3 musketeer hits elites twice as hard", () => {
+    const eliteKind = ENEMY_IDS.findIndex((id) => "elite" in ENEMIES[id] && ENEMIES[id].elite);
+    const dealt = (star: number) => {
+      const { army, swarm, step } = battle(starred("musketeer", star));
+      step(1);
+      const s = army.list[0];
+      const i = swarm.spawn(0, 0, 1e6, eliteKind);
+      place(swarm, i, s.position.x + 5, s.position.z);
+      s.cooldown = 0;
+      step(0.4);
+      return (swarm.maxHp[i] - swarm.hp[i]) / s.damage;
+    };
+    expect(dealt(3)).toBeCloseTo(2 * dealt(2), 1);
+  });
+
+  it("a ★2 engineer's blast leaves the ground burning", () => {
+    // No knock-back: the blast would throw the target out of the fire.
+    const { army, swarm, step } = battle(starred("engineer", 2), 0);
+    step(1);
+    const s = army.list[0].position;
+    const i = dummy(swarm, s.x + 5, s.z);
+    step(1.2);
+    expect(army.zoneCount).toBeGreaterThan(0);
+    const after = swarm.hp[i];
+    step(1);
+    expect(swarm.hp[i]).toBeLessThan(after);
+  });
+
+  it("a ★2 shaman's lightning roots what it strikes", () => {
+    const { army, swarm, step } = battle(starred("shaman", 2));
+    step(1);
+    const s = army.list[0].position;
+    const i = swarm.spawn(0, 0, 1e6);
+    place(swarm, i, s.x + 4, s.z);
+    step(0.3);
+    expect(swarm.isRooted(i)).toBe(true);
+  });
+
+  it("a ★2 shieldbearer's spikes hurt the enemies pressed against it", () => {
+    const { army, swarm, step } = battle(starred("shieldbearer", 2), 0);
+    step(1);
+    const s = army.list[0];
+    s.cooldown = 1e9; // no blows: only the spikes
+    const i = dummy(swarm, s.position.x + 0.9, s.position.z);
+    step(1.1);
+    expect(swarm.hp[i]).toBeLessThan(swarm.maxHp[i]);
+  });
+
+  it("a ★2 priest heals two allies at once, and a ★3 one shields them too", () => {
+    for (const star of [2, 3]) {
+      const { army, hero, step } = battle([...starred("priest", star), "footman"]);
+      step(2);
+      hero.hp = hero.maxHp * 0.5;
+      const footman = army.list.find((s) => s.type === "footman")!;
+      footman.hp = footman.maxHp * 0.5;
+      const priest = army.list.find((s) => s.type === "priest")!;
+      priest.cooldown = 0;
+      step(0.05);
+      expect(hero.hp).toBeGreaterThan(hero.maxHp * 0.5);
+      expect(footman.hp).toBeGreaterThan(footman.maxHp * 0.5);
+      expect(footman.shield > 0).toBe(star === 3);
+    }
+  });
+
+  it("a ★3 druid's bloom brings fallen soldiers in range back sooner", () => {
+    const { army, step, time } = battle([...starred("druid", 3), "footman"]);
+    step(2);
+    const footman = army.list.find((s) => s.type === "footman")!;
+    const druid = army.list.find((s) => s.type === "druid")!;
+    footman.position.copy(druid.position);
+    army.hurt(footman, 1e9, time.value);
+    const due = footman.respawnAt;
+    druid.cooldown = 0;
+    step(0.05, true);
+    expect(footman.respawnAt).toBeCloseTo(due - STAR_TRAITS.druid[1].fx.bloomRespawn!, 1);
+  });
+
+  it("a ★3 drummer's every third beat sends the soldiers around it berserk", () => {
+    const { army, step, time } = battle([...starred("drummer", 3), "footman"]);
+    step(2);
+    const drummer = army.list.find((s) => s.type === "drummer")!;
+    const footman = army.list.find((s) => s.type === "footman")!;
+    drummer.attacks = 2;
+    drummer.cooldown = 0;
+    step(0.05);
+    expect(footman.berserkUntil).toBeGreaterThan(time.value);
+  });
+
+  it("a ★2 rune priest's pulse shields the soldiers around it", () => {
+    const { army, step } = battle([...starred("runePriest", 2), "footman"]);
+    step(2);
+    const rune = army.list.find((s) => s.type === "runePriest")!;
+    const footman = army.list.find((s) => s.type === "footman")!;
+    rune.cooldown = 0;
+    step(0.05);
+    expect(footman.shield).toBeGreaterThan(0);
   });
 });

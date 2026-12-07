@@ -98,6 +98,11 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   recruit: { fx: { id: "collectBurst", palette: GOLD, priority: 2 }, sound: "recruit" },
   merge: { fx: { id: "manaBurst", palette: GOLD, priority: 3 }, sound: "merge", shake: 0.15 },
   heal: { fx: { id: "heal", priority: 1, every: 0.3 }, sound: "heal" },
+  soldierSlam: {
+    fx: { id: "groundSlam", palette: GOLD, sizeOption: "reach", priority: 1, every: 0.15 },
+    sound: "fireballBlast",
+    shake: 0.04,
+  },
   lastStand: {
     fx: { id: "smite", palette: GOLD, priority: 4 },
     sound: "lastStand",

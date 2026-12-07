@@ -94,6 +94,8 @@ const SINK_DEPTH = 1.0;
 const MAX_NEAREST = 64;
 /** Speed multiplier while chilled (frost weapons). */
 const CHILL_SLOW = 0.5;
+/** Damage multiplier on an exposed enemy (soldiers' armour-breaking hits). */
+export const EXPOSE_MUL = 1.25;
 const ARRIVE = 0.3;
 
 const ALIVE = 0;
@@ -139,6 +141,8 @@ export class EnemySwarm {
   private readonly state: Uint8Array;
   private readonly corpseUntil: Float32Array;
   private readonly chillUntil: Float32Array;
+  private readonly rootUntil: Float32Array;
+  private readonly exposeUntil: Float32Array;
   readonly animSpeed: Float32Array;
   private readonly animLoop: Uint8Array;
   private readonly grid: SpatialHash;
@@ -201,6 +205,8 @@ export class EnemySwarm {
     this.state = u8();
     this.corpseUntil = f32();
     this.chillUntil = f32();
+    this.rootUntil = f32();
+    this.exposeUntil = f32();
     this.animSpeed = f32();
     this.animLoop = u8();
     this.hits = new Int32Array(cap);
@@ -233,6 +239,8 @@ export class EnemySwarm {
       this.state,
       this.corpseUntil,
       this.chillUntil,
+      this.rootUntil,
+      this.exposeUntil,
       this.animSpeed,
       this.animLoop,
     ];
@@ -288,6 +296,8 @@ export class EnemySwarm {
     this.goalSpeed[i] = 0;
     this.invulnerable[i] = 0;
     this.chillUntil[i] = 0;
+    this.rootUntil[i] = 0;
+    this.exposeUntil[i] = 0;
     this.flashUntil[i] = 0;
     // Start the walk cycle at a random point so the crowd does not march in lockstep.
     this.walk(i, this.rng());
@@ -311,6 +321,7 @@ export class EnemySwarm {
     const now = this.time.value;
     this.flashUntil[i] = now + this.opts.flashTime;
     if (this.invulnerable[i]) return false;
+    if (this.exposeUntil[i] > now) amount *= EXPOSE_MUL;
     this.hp[i] -= amount;
     // Elites and bosses (not raisable) report their hits, for damage numbers; the crowd does not.
     if (this.onBigHit && !this.kinds[this.kind[i]].raisable) this.onBigHit(i, amount);
@@ -355,6 +366,41 @@ export class EnemySwarm {
   /** Slow enemy `i` until `until` (seconds on the shared clock). */
   chill(i: number, until: number): void {
     if (this.chillUntil[i] < until) this.chillUntil[i] = until;
+  }
+
+  /**
+   * Hold enemy `i` in place until `until`. Only the common crowd: elites and bosses (not raisable)
+   * shrug roots off, so their scripted attacks keep working.
+   */
+  root(i: number, until: number): void {
+    if (!this.kinds[this.kind[i]].raisable) return;
+    if (this.rootUntil[i] < until) this.rootUntil[i] = until;
+  }
+
+  /** True while enemy `i` is held in place. */
+  isRooted(i: number): boolean {
+    return this.rootUntil[i] > this.time.value;
+  }
+
+  /** Enemy `i` takes `EXPOSE_MUL` damage from every source until `until`. */
+  expose(i: number, until: number): void {
+    if (this.exposeUntil[i] < until) this.exposeUntil[i] = until;
+  }
+
+  /** True while enemy `i` is exposed. */
+  isExposed(i: number): boolean {
+    return this.exposeUntil[i] > this.time.value;
+  }
+
+  /** Push enemy `i` away from (fromX, fromZ) at `speed` m/s (heavy kinds yield less). */
+  shove(i: number, fromX: number, fromZ: number, speed: number): void {
+    if (!this.isAlive(i)) return;
+    const push = speed * this.kinds[this.kind[i]].knockback;
+    const dx = this.x[i] - fromX;
+    const dz = this.z[i] - fromZ;
+    const d = Math.hypot(dx, dz) || 1;
+    this.vx[i] += (dx / d) * push;
+    this.vz[i] += (dz / d) * push;
   }
 
   /** True while enemy `i` is slowed. */
@@ -528,7 +574,7 @@ export class EnemySwarm {
       dx /= dist;
       dz /= dist;
 
-      const slow = this.chillUntil[i] > now ? CHILL_SLOW : 1;
+      const slow = this.rootUntil[i] > now ? 0 : this.chillUntil[i] > now ? CHILL_SLOW : 1;
       let wantX = 0;
       let wantZ = 0;
       let faceX = dx;

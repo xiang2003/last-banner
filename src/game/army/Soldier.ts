@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ARMY, SOLDIERS, type SoldierDef, type SoldierId } from "../../content/army";
+import { ARMY, SOLDIERS, traitsAt, type SoldierDef, type SoldierId, type TraitFx } from "../../content/army";
 import { turnToward, yawToward } from "../angles";
 
 export interface SoldierClips {
@@ -71,6 +71,8 @@ export class Soldier {
   readonly object = new THREE.Group();
   readonly position: THREE.Vector3;
   readonly def: SoldierDef;
+  /** What its star changes in how it fights (empty at ★1). */
+  readonly fx: TraitFx;
   /** Max HP and damage at this star, before upgrades and synergies (see `setMultipliers`). */
   readonly baseMaxHp: number;
   readonly baseDamage: number;
@@ -87,6 +89,11 @@ export class Soldier {
   /** Seconds until the next attack may start. */
   cooldown = 0;
   berserkUntil = 0;
+  /** Attacks (or support pulses) so far, for every-n-th empowered ones. */
+  attacks = 0;
+  /** Next thorns tick, and when it may next leave a ground zone. */
+  thornNext = 0;
+  zoneReadyAt = 0;
   /** Index in the formation's slot list (set by the army each frame). */
   slot = 0;
   private readonly body: THREE.Object3D;
@@ -111,6 +118,7 @@ export class Soldier {
     kit: SoldierKit,
   ) {
     this.def = SOLDIERS[type];
+    this.fx = traitsAt(type, star);
     const mul = ARMY.starMul[star - 1];
     this.baseMaxHp = this.def.maxHp * mul;
     this.baseDamage = this.def.damage * mul;

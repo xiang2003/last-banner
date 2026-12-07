@@ -1,4 +1,4 @@
-import { ARMY, FACTIONS, SOLDIERS, type SoldierId } from "../content/army";
+import { ARMY, FACTIONS, SOLDIERS, STAR_TRAITS, type SoldierId } from "../content/army";
 import { xpToNext } from "../content/balance";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import {
@@ -164,8 +164,16 @@ export class Loadout {
   }
 }
 
-/** Card title and text for the UI. */
-export function describeOffer(offer: Offer): { title: string; tag: string; text: string } {
+/**
+ * Card title and text for the UI. `note`, when there is one, is a second line: for soldiers, what
+ * the star brings (a merge) or what stars will bring (a new recruit).
+ */
+export function describeOffer(offer: Offer): {
+  title: string;
+  tag: string;
+  text: string;
+  note?: string;
+} {
   if (offer.kind === "heal") return { title: "急救", tag: "回復", text: `回復 ${offer.amount} 生命` };
   if (offer.kind === "evolve") {
     const form = formInfo(offer.id, offer.form);
@@ -174,7 +182,13 @@ export function describeOffer(offer: Offer): { title: string; tag: string; text:
   if (offer.kind === "recruit") {
     const def = SOLDIERS[offer.id];
     const tag = offer.isNew ? "新兵種" : offer.star > 1 ? `合成 ★${offer.star}` : "增援";
-    return { title: `招募：${def.name}`, tag, text: `${FACTIONS[def.faction].name}・${def.blurb}` };
+    const [two, three] = STAR_TRAITS[offer.id];
+    const gained = offer.star === 3 ? three : two;
+    const note =
+      offer.star > 1
+        ? `★${offer.star}「${gained.name}」${gained.text}`
+        : `升星：★2 ${two.name}／★3 ${three.name}`;
+    return { title: `招募：${def.name}`, tag, text: `${FACTIONS[def.faction].name}・${def.blurb}`, note };
   }
   const def = offer.kind === "weapon" ? WEAPONS[offer.id] : PASSIVES[offer.id];
   const tag = offer.level === 1 ? (offer.kind === "weapon" ? "新武器" : "新能力") : `Lv ${offer.level}`;

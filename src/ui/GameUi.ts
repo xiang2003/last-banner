@@ -1,4 +1,4 @@
-import { FACTIONS, FORMATIONS } from "../content/army";
+import { FACTIONS, FORMATIONS, STAR_TRAITS } from "../content/army";
 import { formInfo } from "../content/evolutions";
 import { WEAPONS } from "../content/upgrades";
 import type { Soldier } from "../game/army/Soldier";
@@ -257,6 +257,11 @@ export class GameUi {
         el(row, "span", "ui-soldier-name", `${soldier.def.name}${"★".repeat(soldier.star)}`);
         const bar = el(row, "div", "ui-soldier-hp");
         const fill = el(bar, "div", "ui-soldier-hp-fill");
+        // The traits its stars have brought, by name.
+        const traits = STAR_TRAITS[soldier.type].slice(0, soldier.star - 1);
+        if (traits.length > 0) {
+          el(row, "span", "ui-soldier-trait", traits.map((t) => t.name).join("・"));
+        }
         const status = el(row, "span", "ui-soldier-status");
         return { soldier, fill, status };
       });
@@ -314,6 +319,7 @@ export class GameUi {
       el(card, "span", "ui-card-title", d.title);
       el(card, "span", "ui-card-tag", d.tag);
       el(card, "span", "ui-card-text", d.text);
+      if (d.note) el(card, "span", "ui-card-note", d.note);
       card.addEventListener("click", () => this.pick(i));
     });
   }

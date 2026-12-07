@@ -13,7 +13,7 @@ import type { Cues } from "../cues";
 import { defaultRng, type Rng } from "../../util/rng";
 import type { Blockers, EnemySwarm } from "../EnemySwarm";
 import type { Hero } from "../Hero";
-import { Projectiles } from "./Projectiles";
+import { Projectiles, type ShotHooks } from "./Projectiles";
 import type { Roster } from "./Roster";
 import { Soldier, type SoldierKit } from "./Soldier";
 
@@ -54,8 +54,18 @@ const RUNE_COLOR = 0x8ab8ff;
 const GROVE_COLOR = 0x9aff8a;
 const BLAST_COLOR = 0xff9040;
 const RESPAWN_COLOR = 0xffe08a;
+const EMPOWER_COLOR = 0xffd27a;
+const PULSE_SHIELD_COLOR = 0x9ac8ff;
 /** How far a shaman's lightning jumps between enemies. */
 const CHAIN_JUMP = 3.5;
+/** How far a bouncing axe looks for its next enemy. */
+const BOUNCE_RANGE = 5;
+/** Seconds between ticks of ground zones and thorns. */
+const TICK = 0.5;
+/** How long a rune pulse slows the enemies it hits. */
+const PULSE_SLOW = 1.5;
+/** Burning and thorny ground patches alive at once (the oldest goes out first). */
+const MAX_ZONES = 32;
 /** Slots in the first ring; each further ring holds this many more. */
 const RING_SLOTS = 6;
 const FACTION_IDS = Object.keys(FACTIONS) as FactionId[];
@@ -110,6 +120,9 @@ export class Army {
   private nextSacrifice = 0;
   private readonly chainHits = new Int32Array(8);
   private readonly near = new Int32Array(9);
+  // Who a priest's cast has healed already (★2 priests heal several).
+  private readonly healed = new Set<Soldier>();
+  private healedHero = false;
   // Synergy tiers, refreshed whenever the roster changes.
   private readonly tier: Record<FactionId, number> = { kingdom: 0, horde: 0, dwarf: 0, sylvan: 0 };
   private upgrades: ArmyUpgrades = NO_UPGRADES;
@@ -119,17 +132,45 @@ export class Army {
   private hitX = 0;
   private hitZ = 0;
   private hitBy?: Soldier;
-  private hitSwarm?: EnemySwarm;
   private hitDealt = 0;
+  /** Extra root seconds and knock-back for the hits in progress (empowered blows). */
+  private hitRoot = 0;
+  private hitShove = 0;
   private readonly hitOne = (i: number): void => {
-    this.hitDealt += this.hitDamage;
-    const slow = this.hitBy!.def.slow;
-    if (slow) this.hitSwarm!.chill(i, this.now + slow);
-    if (this.hitSwarm!.damage(i, this.hitDamage, this.hitX, this.hitZ)) this.credit(this.hitBy!);
+    this.hitDealt += this.hitEnemy(
+      this.hitBy!,
+      i,
+      this.hitDamage,
+      this.hitX,
+      this.hitZ,
+      this.hitRoot,
+      this.hitShove,
+    );
   };
-  private readonly onShotImpact = (owner: Soldier, dealt: number, kills: number): void => {
-    this.lifesteal(owner, dealt);
-    for (let k = 0; k < kills; k++) this.credit(owner);
+  // Ground zones (burning ground, thorns): a structure of arrays.
+  private zones = 0;
+  private readonly zx = new Float32Array(MAX_ZONES);
+  private readonly zz = new Float32Array(MAX_ZONES);
+  private readonly zr = new Float32Array(MAX_ZONES);
+  private readonly zDamage = new Float32Array(MAX_ZONES);
+  private readonly zUntil = new Float32Array(MAX_ZONES);
+  private readonly zNext = new Float32Array(MAX_ZONES);
+  private readonly zSlow = new Uint8Array(MAX_ZONES);
+  private readonly zColor = new Uint32Array(MAX_ZONES);
+  private readonly zOwner: (Soldier | null)[] = Array.from({ length: MAX_ZONES }, () => null);
+  private zoneB = 0;
+  private readonly zoneOne = (i: number): void => {
+    const b = this.zoneB;
+    const swarm = this.swarm!;
+    if (this.zSlow[b]) swarm.chill(i, this.now + TICK + 0.2);
+    if (swarm.damage(i, this.zDamage[b], this.zx[b], this.zz[b])) this.credit(this.zOwner[b]!);
+  };
+  private readonly shotHooks: ShotHooks = {
+    hit: (owner, i, damage, fromX, fromZ, big) => {
+      const root = big ? (owner.fx.every?.root ?? 0) : 0;
+      this.lifesteal(owner, this.hitEnemy(owner, i, damage, fromX, fromZ, root, 0));
+    },
+    landed: (owner, x, z, last, bounce) => this.landed(owner, x, z, last, bounce),
   };
 
   constructor(
@@ -227,6 +268,8 @@ export class Army {
     this.kills = 0;
     this.shieldTimer = 0;
     this.nextSacrifice = 0;
+    this.zones = 0;
+    this.zOwner.fill(null);
     for (const f of FACTION_IDS) this.tier[f] = 0;
   }
 
@@ -264,11 +307,12 @@ export class Army {
   private blast(s: Soldier, swarm: EnemySwarm): void {
     const x = s.position.x;
     const z = s.position.z;
-    this.hitSwarm = swarm;
     this.hitBy = s;
     this.hitDamage = SYNERGY.dwarfBlastDamage * ARMY.starMul[s.star - 1] * this.upgrades.damageMul;
     this.hitX = x;
     this.hitZ = z;
+    this.hitRoot = 0;
+    this.hitShove = 0;
     swarm.forEachAliveInRadius(x, z, SYNERGY.dwarfBlastRadius, this.hitOne);
     this.opts.effects?.ring(x, z, SYNERGY.dwarfBlastRadius, BLAST_COLOR, 0.45);
     this.opts.cues?.emit("fireballBlast", x, z, 0, SYNERGY.dwarfBlastRadius);
@@ -300,7 +344,8 @@ export class Army {
         if (regen > 0) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * regen * dt);
         this.updateSoldier(s, dt, now, swarm, hero, speed);
       }
-      this.projectiles.update(dt, swarm, this.onShotImpact);
+      this.projectiles.update(dt, swarm, this.shotHooks);
+      this.updateZones(now, swarm);
     }
     for (const s of this.soldiers) if (s.fallen || !playing) s.animate(dt, now, false);
     this.writeBlockers();
@@ -371,26 +416,96 @@ export class Army {
 
     const attackSpeed = this.attackSpeed(s, now);
     s.cooldown -= dt * attackSpeed;
+    if (s.fx.thorns && now >= s.thornNext) this.thorns(s, now, swarm);
     if (t >= 0 && inReach && s.cooldown <= 0) {
       s.cooldown = def.cooldown;
       s.swing(now, def.cooldown / attackSpeed);
-      if (melee) this.strike(s, t, swarm);
-      else if (def.chainJumps) this.chain(s, t, def.chainJumps, swarm);
-      else {
-        this.shoot(s, tx, tz);
-        // Sylvan volley: now and then a second shot, at another enemy when there is one.
-        if (this.tier.sylvan >= 2 && this.rng() < SYNERGY.sylvanExtraShot) {
-          const near = swarm.nearestAlive(s.position.x, s.position.z, 2, reach, this.near);
-          const u = near > 1 ? this.near[1] : t;
-          this.shoot(s, swarm.x[u], swarm.z[u]);
-        }
-      }
+      s.attacks++;
+      const damage = s.damage * this.auraBonus(s, "damage");
+      if (melee) this.strike(s, t, damage, swarm);
+      else if (def.chainJumps) this.chain(s, t, def.chainJumps, damage, swarm);
+      else this.volley(s, t, damage, reach, swarm);
     }
     s.animate(dt, now, moving);
   }
 
-  private shoot(s: Soldier, tx: number, tz: number): void {
+  /**
+   * Hit enemy `i` for `amount` on behalf of soldier `s`, with its traits: slows, roots, exposure,
+   * knock-back, bonus damage on elites and bosses. Returns the damage dealt (0 if it was not alive).
+   */
+  private hitEnemy(
+    s: Soldier,
+    i: number,
+    amount: number,
+    fromX: number,
+    fromZ: number,
+    extraRoot: number,
+    shove: number,
+  ): number {
+    const swarm = this.swarm!;
+    if (!swarm.isAlive(i)) return 0;
+    const fx = s.fx;
+    if (fx.bigDamage && !swarm.kinds[swarm.kind[i]].raisable) amount *= fx.bigDamage;
+    const slow = Math.max(s.def.slow ?? 0, fx.slow ?? 0);
+    if (slow > 0) swarm.chill(i, this.now + slow);
+    const root = Math.max(fx.root ?? 0, extraRoot);
+    if (root > 0) swarm.root(i, this.now + root);
+    if (fx.expose) swarm.expose(i, this.now + fx.expose);
+    if (shove > 0) swarm.shove(i, fromX, fromZ, shove);
+    if (swarm.damage(i, amount, fromX, fromZ)) this.credit(s);
+    return amount;
+  }
+
+  /** Splash `damage` over `radius` around (x, z) for soldier `s`. Returns the damage dealt. */
+  private splashAt(
+    s: Soldier,
+    x: number,
+    z: number,
+    radius: number,
+    damage: number,
+    root: number,
+    shove: number,
+    fromX = x,
+    fromZ = z,
+  ): number {
+    this.hitBy = s;
+    this.hitDamage = damage;
+    this.hitX = fromX;
+    this.hitZ = fromZ;
+    this.hitRoot = root;
+    this.hitShove = shove;
+    this.hitDealt = 0;
+    this.swarm!.forEachAliveInRadius(x, z, radius, this.hitOne);
+    return this.hitDealt;
+  }
+
+  /** A ranged attack: the shot at `t`, then any extra shots at other enemies in reach. */
+  private volley(s: Soldier, t: number, damage: number, reach: number, swarm: EnemySwarm): void {
+    const every = s.fx.every;
+    const big = !!every?.radius && s.attacks % every.n === 0;
+    this.shoot(s, swarm.x[t], swarm.z[t], damage, reach, big);
+    // Sylvan volley: now and then one more shot.
+    const volley = this.tier.sylvan >= 2 && this.rng() < SYNERGY.sylvanExtraShot ? 1 : 0;
+    const extra = (s.fx.extraShots ?? 0) + volley;
+    if (extra === 0) return;
+    const near = swarm.nearestAlive(
+      s.position.x,
+      s.position.z,
+      Math.min(extra + 1, this.near.length),
+      reach,
+      this.near,
+    );
+    for (let k = 1; k <= extra; k++) {
+      // Fewer enemies than shots: the spare ones go at the first target.
+      const u = k < near ? this.near[k] : t;
+      this.shoot(s, swarm.x[u], swarm.z[u], damage, reach, false);
+    }
+  }
+
+  private shoot(s: Soldier, tx: number, tz: number, damage: number, reach: number, big: boolean): void {
     const def = s.def;
+    const fx = s.fx;
+    const every = fx.every;
     this.projectiles.fire(
       s,
       s.position.x,
@@ -398,35 +513,150 @@ export class Army {
       tx,
       tz,
       def.projectileSpeed ?? 15,
-      s.damage,
-      def.splash,
-      SHOT_COLORS[def.faction],
+      big ? damage * (every?.damageMul ?? 1) : damage,
+      big ? (every?.radius ?? def.splash) : def.splash,
+      big ? EMPOWER_COLOR : SHOT_COLORS[def.faction],
+      { pierce: fx.pierce ?? 0, bounce: fx.bounce ?? 0, big, skip: -1 },
+      // A piercing shot flies its full reach instead of stopping at the target.
+      fx.pierce ? reach + 1 : 0,
     );
   }
 
-  private strike(s: Soldier, t: number, swarm: EnemySwarm): void {
+  /** What a landed shot leaves: burning ground, a cluster of blasts, an axe bouncing on. */
+  private landed(s: Soldier, x: number, z: number, last: number, bounce: number): void {
+    const swarm = this.swarm;
+    if (!swarm) return;
+    const fx = s.fx;
+    if (fx.zone) this.addZone(s, x, z);
+    if (fx.cluster && s.def.splash > 0) {
+      const c = fx.cluster;
+      const turn = this.rng() * Math.PI * 2;
+      for (let k = 0; k < c.count; k++) {
+        const a = turn + (k / c.count) * Math.PI * 2;
+        const px = x + Math.cos(a) * s.def.splash;
+        const pz = z + Math.sin(a) * s.def.splash;
+        this.lifesteal(s, this.splashAt(s, px, pz, c.radius, s.damage * c.damageMul, 0, 0));
+        this.opts.effects?.blast(px, pz, c.radius, BLAST_COLOR, 0.3);
+      }
+    }
+    if (bounce > 0) {
+      const found = swarm.nearestAlive(x, z, 2, BOUNCE_RANGE, this.near);
+      let next = -1;
+      for (let k = 0; k < found && next < 0; k++) if (this.near[k] !== last) next = this.near[k];
+      if (next >= 0) {
+        const def = s.def;
+        this.projectiles.fire(
+          s,
+          x,
+          z,
+          swarm.x[next],
+          swarm.z[next],
+          def.projectileSpeed ?? 15,
+          s.damage,
+          def.splash,
+          SHOT_COLORS[def.faction],
+          { pierce: 0, bounce: bounce - 1, big: false, skip: last },
+        );
+      }
+    }
+  }
+
+  private strike(s: Soldier, t: number, damage: number, swarm: EnemySwarm): void {
     const x = swarm.x[t];
     const z = swarm.z[t];
+    const fx = s.fx;
+    const every = fx.every;
+    if (every?.radius && s.attacks % every.n === 0) {
+      // The empowered blow: everything around the soldier.
+      const dealt = this.splashAt(
+        s,
+        s.position.x,
+        s.position.z,
+        every.radius,
+        damage * (every.damageMul ?? 1),
+        every.root ?? 0,
+        every.shove ?? 0,
+      );
+      this.lifesteal(s, dealt);
+      if (every.selfHeal) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * every.selfHeal);
+      this.opts.effects?.blast(s.position.x, s.position.z, every.radius, EMPOWER_COLOR, 0.35);
+      this.opts.cues?.emit("soldierSlam", s.position.x, s.position.z, every.radius);
+      return;
+    }
+    const shove = fx.shove ?? 0;
     if (s.def.splash > 0) {
-      this.hitSwarm = swarm;
-      this.hitBy = s;
-      this.hitDamage = s.damage;
-      this.hitX = s.position.x;
-      this.hitZ = s.position.z;
-      this.hitDealt = 0;
-      swarm.forEachAliveInRadius(x, z, s.def.splash, this.hitOne);
-      this.lifesteal(s, this.hitDealt);
+      const dealt = this.splashAt(s, x, z, s.def.splash, damage, 0, shove, s.position.x, s.position.z);
+      this.lifesteal(s, dealt);
       this.opts.effects?.ring(x, z, s.def.splash, MELEE_HIT_COLOR, 0.18);
     } else {
-      if (s.def.slow) swarm.chill(t, this.now + s.def.slow);
-      if (swarm.damage(t, s.damage, s.position.x, s.position.z)) this.credit(s);
-      this.lifesteal(s, s.damage);
+      this.lifesteal(s, this.hitEnemy(s, t, damage, s.position.x, s.position.z, 0, shove));
       this.opts.effects?.ring(x, z, 0.5, MELEE_HIT_COLOR, 0.12);
     }
   }
 
+  /** Spikes: every tick, the enemies pressing on soldier `s` take a share of its damage. */
+  private thorns(s: Soldier, now: number, swarm: EnemySwarm): void {
+    s.thornNext = now + TICK;
+    // Everything within its melee reach: it stands off a little from what it fights.
+    const reach = ARMY.radius + this.opts.enemyRadius + s.def.range;
+    if (!swarm.anyAliveInRadius(s.position.x, s.position.z, reach)) return;
+    const damage = s.damage * (s.fx.thorns ?? 0) * TICK;
+    this.lifesteal(s, this.splashAt(s, s.position.x, s.position.z, reach, damage, 0, 0));
+  }
+
+  /** Lay a patch of burning (or thorny) ground for soldier `s` at (x, z). */
+  private addZone(s: Soldier, x: number, z: number): void {
+    const zone = s.fx.zone!;
+    if (this.now < s.zoneReadyAt) return;
+    s.zoneReadyAt = this.now + (zone.every ?? 0);
+    let b = this.zones;
+    if (b >= MAX_ZONES) {
+      // Full: the oldest patch goes out first.
+      b = 0;
+      for (let k = 1; k < MAX_ZONES; k++) if (this.zUntil[k] < this.zUntil[b]) b = k;
+    } else this.zones++;
+    this.zx[b] = x;
+    this.zz[b] = z;
+    this.zr[b] = zone.radius;
+    this.zDamage[b] = s.damage * zone.dpsMul * TICK;
+    this.zUntil[b] = this.now + zone.seconds;
+    this.zNext[b] = this.now;
+    this.zSlow[b] = zone.slow ? 1 : 0;
+    this.zColor[b] = zone.color;
+    this.zOwner[b] = s;
+  }
+
+  private updateZones(now: number, swarm: EnemySwarm): void {
+    for (let b = this.zones - 1; b >= 0; b--) {
+      if (now >= this.zUntil[b]) {
+        const last = --this.zones;
+        this.zx[b] = this.zx[last];
+        this.zz[b] = this.zz[last];
+        this.zr[b] = this.zr[last];
+        this.zDamage[b] = this.zDamage[last];
+        this.zUntil[b] = this.zUntil[last];
+        this.zNext[b] = this.zNext[last];
+        this.zSlow[b] = this.zSlow[last];
+        this.zColor[b] = this.zColor[last];
+        this.zOwner[b] = this.zOwner[last];
+        this.zOwner[last] = null;
+        continue;
+      }
+      if (now < this.zNext[b]) continue;
+      this.zNext[b] += TICK;
+      this.zoneB = b;
+      swarm.forEachAliveInRadius(this.zx[b], this.zz[b], this.zr[b], this.zoneOne);
+      this.opts.effects?.blast(this.zx[b], this.zz[b], this.zr[b], this.zColor[b], TICK);
+    }
+  }
+
+  /** Ground patches burning right now (for tests). */
+  get zoneCount(): number {
+    return this.zones;
+  }
+
   /** Lightning from soldier `s` to enemy `t`, then on to the nearest enemies not yet hit. */
-  private chain(s: Soldier, t: number, jumps: number, swarm: EnemySwarm): void {
+  private chain(s: Soldier, t: number, jumps: number, damage: number, swarm: EnemySwarm): void {
     let px = s.position.x;
     let pz = s.position.z;
     let n = 0;
@@ -435,7 +665,7 @@ export class Army {
       const tx = swarm.x[t];
       const tz = swarm.z[t];
       this.opts.effects?.zap(px, pz, tx, tz, CHAIN_COLOR);
-      if (swarm.damage(t, s.damage, px, pz)) this.credit(s);
+      this.hitEnemy(s, t, damage, px, pz, 0, 0);
       this.chainHits[n++] = t;
       px = tx;
       pz = tz;
@@ -447,7 +677,15 @@ export class Army {
         if (!seen) t = this.near[k];
       }
     }
-    this.lifesteal(s, n * s.damage);
+    let dealt = n * damage;
+    const strike = s.fx.chainBlast;
+    if (strike && n > 0) {
+      // The last jump comes down as a thunderbolt.
+      dealt += this.splashAt(s, px, pz, strike.radius, damage * strike.damageMul, 0, 0);
+      this.opts.effects?.blast(px, pz, strike.radius, CHAIN_COLOR, 0.35);
+      this.opts.cues?.emit("thunder", px, pz, strike.radius);
+    }
+    this.lifesteal(s, dealt);
   }
 
   /**
@@ -495,32 +733,74 @@ export class Army {
       const def = s.def;
       s.cooldown = def.cooldown;
       const star = ARMY.healStarMul[s.star - 1];
-      if (def.heal && this.healMostHurt(s, def.heal * star, hero)) {
-        s.swing(now, 0.6);
+      if (def.heal) {
+        // ★2 priests heal more than one ally at a time, the most hurt first.
+        const targets = s.fx.healTargets ?? 1;
+        let healed = 0;
+        this.healedHero = false;
+        this.healed.clear();
+        while (healed < targets && this.healMostHurt(s, def.heal * star, hero)) healed++;
+        if (healed > 0) s.swing(now, 0.6);
       } else if (def.healAll) {
-        this.healAround(s, def.healAll * star, hero);
+        this.healAround(s, def.healAll * star, hero, now);
         s.swing(now, 0.6);
       } else if (def.aura) {
         s.swing(now, 0.6);
-        const color = def.aura.damageTaken ? RUNE_COLOR : DRUM_COLOR;
-        this.opts.effects?.ring(s.position.x, s.position.z, def.aura.radius, color, 0.5);
+        this.pulse(s, now);
       }
     }
     s.animate(dt, now, moving);
   }
 
-  /** Heal whoever in range is missing the largest share of HP (hero included). */
+  /** A drum beat or rune pulse: the aura ring, plus what the soldier's stars add to it. */
+  private pulse(s: Soldier, now: number): void {
+    const aura = s.def.aura!;
+    const x = s.position.x;
+    const z = s.position.z;
+    const fx = s.fx;
+    s.attacks++;
+    this.opts.effects?.ring(x, z, aura.radius, aura.damageTaken ? RUNE_COLOR : DRUM_COLOR, 0.5);
+    const near = (o: Soldier) => o.alive && Math.hypot(o.position.x - x, o.position.z - z) <= aura.radius;
+    const every = fx.every;
+    if (every?.berserk && s.attacks % every.n === 0) {
+      // War cry: the drums send everyone around berserk.
+      for (const o of this.soldiers) {
+        if (!near(o) || o.def.role === "support") continue;
+        o.berserkUntil = Math.max(o.berserkUntil, now + every.berserk);
+        this.opts.effects?.ring(o.position.x, o.position.z, 1.0, BERSERK_COLOR, 0.35);
+      }
+      this.opts.cues?.emit("soldierSlam", x, z, aura.radius);
+    }
+    if (fx.pulseShield) {
+      for (const o of this.soldiers) {
+        if (!near(o)) continue;
+        o.addShield(o.maxHp * fx.pulseShield);
+        this.opts.effects?.ring(o.position.x, o.position.z, 0.8, PULSE_SHIELD_COLOR, 0.4);
+      }
+    }
+    if (fx.pulseDamage && this.swarm) {
+      const damage = fx.pulseDamage * ARMY.starMul[s.star - 1] * this.upgrades.damageMul;
+      this.splashAt(s, x, z, aura.radius, damage, 0, 0);
+      this.swarm.forEachAliveInRadius(x, z, aura.radius, (i) => this.swarm!.chill(i, now + PULSE_SLOW));
+      this.opts.effects?.blast(x, z, aura.radius, RUNE_COLOR, 0.3);
+    }
+  }
+
+  /**
+   * Heal whoever in range (and not yet healed this cast) is missing the largest share of HP, hero
+   * included. ★3 priests also shield whoever they heal.
+   */
   private healMostHurt(s: Soldier, amount: number, hero: Hero): boolean {
     const range = s.def.range;
     let worst = 0.999;
     let pick: Soldier | Hero | undefined;
     const heroD = Math.hypot(hero.position.x - s.position.x, hero.position.z - s.position.z);
-    if (hero.alive && heroD <= range && hero.hp / hero.maxHp < worst) {
+    if (hero.alive && !this.healedHero && heroD <= range && hero.hp / hero.maxHp < worst) {
       worst = hero.hp / hero.maxHp;
       pick = hero;
     }
     for (const o of this.soldiers) {
-      if (!o.alive) continue;
+      if (!o.alive || this.healed.has(o)) continue;
       const d = Math.hypot(o.position.x - s.position.x, o.position.z - s.position.z);
       if (d <= range && o.hp / o.maxHp < worst) {
         worst = o.hp / o.maxHp;
@@ -528,23 +808,50 @@ export class Army {
       }
     }
     if (!pick) return false;
-    if (pick === hero) hero.heal(amount * ARMY.heroHealShare);
-    else (pick as Soldier).hp = Math.min(pick.maxHp, pick.hp + amount);
-    this.opts.effects?.ring(pick.position.x, pick.position.z, 0.9, HEAL_COLOR, 0.4);
+    const shield = amount * (s.fx.healShield ?? 0);
+    if (pick === hero) {
+      this.healedHero = true;
+      hero.heal(amount * ARMY.heroHealShare);
+      if (shield > 0) hero.addShield(shield * ARMY.heroHealShare);
+    } else {
+      const o = pick as Soldier;
+      this.healed.add(o);
+      o.hp = Math.min(o.maxHp, o.hp + amount);
+      if (shield > 0) o.addShield(shield);
+    }
+    this.opts.effects?.ring(
+      pick.position.x,
+      pick.position.z,
+      0.9,
+      shield > 0 ? PULSE_SHIELD_COLOR : HEAL_COLOR,
+      0.4,
+    );
     this.opts.cues?.emit("heal", pick.position.x, pick.position.z, 0, amount);
     return true;
   }
 
-  /** Druid's bloom: everyone in range (hero included) regains `amount`. */
-  private healAround(s: Soldier, amount: number, hero: Hero): void {
+  /**
+   * Druid's bloom: everyone in range (hero included) regains `amount`. ★2 also tangles the enemies
+   * in it; ★3 hurries the fallen soldiers in it back to their feet.
+   */
+  private healAround(s: Soldier, amount: number, hero: Hero, now: number): void {
     const range = s.def.range;
-    const near = (x: number, z: number) => Math.hypot(x - s.position.x, z - s.position.z) <= range;
+    const x = s.position.x;
+    const z = s.position.z;
+    const near = (px: number, pz: number) => Math.hypot(px - x, pz - z) <= range;
     if (hero.alive && near(hero.position.x, hero.position.z)) hero.heal(amount * ARMY.heroHealShare);
+    const sooner = s.fx.bloomRespawn ?? 0;
     for (const o of this.soldiers) {
-      if (o.alive && near(o.position.x, o.position.z)) o.hp = Math.min(o.maxHp, o.hp + amount);
+      if (!near(o.position.x, o.position.z)) continue;
+      if (o.alive) o.hp = Math.min(o.maxHp, o.hp + amount);
+      else if (sooner > 0) o.respawnAt = Math.max(now, o.respawnAt - sooner);
     }
-    this.opts.effects?.ring(s.position.x, s.position.z, range, GROVE_COLOR, 0.6);
-    this.opts.cues?.emit("heal", s.position.x, s.position.z, 0, amount);
+    const slow = s.fx.bloomSlow;
+    if (slow && this.swarm) {
+      this.swarm.forEachAliveInRadius(x, z, range, (i) => this.swarm!.chill(i, now + slow));
+    }
+    this.opts.effects?.ring(x, z, range, GROVE_COLOR, 0.6);
+    this.opts.cues?.emit("heal", x, z, 0, amount);
   }
 
   private lifesteal(s: Soldier, dealt: number): void {
@@ -572,6 +879,8 @@ export class Army {
 
   private credit(s: Soldier): void {
     this.kills++;
+    const heal = s.fx.killHeal;
+    if (heal && s.alive) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * heal);
     if (this.tier.horde >= 2 && s.def.faction === "horde" && this.rng() < SYNERGY.hordeBerserkChance) {
       s.berserkUntil = this.now + SYNERGY.hordeBerserkTime;
       this.opts.effects?.ring(s.position.x, s.position.z, 1.0, BERSERK_COLOR, 0.35);
@@ -587,16 +896,18 @@ export class Army {
 
   /**
    * The best aura of one kind reaching soldier `s` (auras of a kind do not stack): an attack-speed
-   * multiplier (drums, +0.1 per extra star) or a damage-taken share (runes, −0.05 per extra star).
+   * multiplier (drums, +0.1 per extra star), a damage multiplier (★2 drums) or a damage-taken share
+   * (runes, −0.05 per extra star).
    */
-  private auraBonus(s: Soldier, kind: "attackSpeed" | "damageTaken"): number {
+  private auraBonus(s: Soldier, kind: "attackSpeed" | "damageTaken" | "damage"): number {
     let best = 1;
     for (const d of this.soldiers) {
-      const value = d.def.aura?.[kind];
+      const value = kind === "damage" ? d.fx.auraDamage : d.def.aura?.[kind];
       if (value === undefined || !d.alive || d === s) continue;
       const radius = d.def.aura!.radius;
       if (Math.hypot(d.position.x - s.position.x, d.position.z - s.position.z) > radius) continue;
       if (kind === "attackSpeed") best = Math.max(best, value + 0.1 * (d.star - 1));
+      else if (kind === "damage") best = Math.max(best, value);
       else best = Math.min(best, value - 0.05 * (d.star - 1));
     }
     return best;
