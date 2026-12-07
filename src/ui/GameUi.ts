@@ -1,11 +1,13 @@
-import { FACTIONS, FORMATIONS, STAR_TRAITS } from "../content/army";
+import { ARMY, FORMATIONS, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
 import { formInfo } from "../content/evolutions";
 import { WEAPONS } from "../content/upgrades";
+import { tierFor } from "../game/army/Army";
 import type { Soldier } from "../game/army/Soldier";
 import { describeOffer, type Offer } from "../game/progression";
 import type { Session } from "../game/Session";
 import type { SoundSink } from "../feel/Feel";
 import { CONFIG } from "../config";
+import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 
 /** Seconds the death animation plays before the game-over panel appears. */
 const GAME_OVER_DELAY = 1.4;
@@ -70,7 +72,7 @@ export class GameUi {
   private readonly hpText: HTMLSpanElement;
   private readonly weapons: HTMLDivElement;
   private readonly armyList: HTMLDivElement;
-  private readonly synergies: HTMLDivElement;
+  private readonly synergies: SynergyPanel;
   private readonly formation: HTMLButtonElement;
   private armyRows: { soldier: Soldier; fill: HTMLDivElement; status: HTMLSpanElement }[] = [];
   private armyKey = "";
@@ -120,8 +122,8 @@ export class GameUi {
     this.hpText = el(hp, "span", "ui-hp-text");
     this.weapons = el(this.root, "div", "ui-weapons");
 
+    this.synergies = new SynergyPanel(this.root);
     const army = el(this.root, "div", "ui-army");
-    this.synergies = el(army, "div", "ui-synergies");
     this.armyList = el(army, "div", "ui-army-list");
     this.formation = el(this.root, "button", "ui-formation");
     this.formation.addEventListener("click", () => this.session.toggleFormation());
@@ -276,17 +278,7 @@ export class GameUi {
       r.status.classList.toggle("fallen", soldier.fallen);
     }
 
-    // Only factions in the army; with four of them a full list would crowd the panel.
-    const synergy = army
-      .synergies()
-      .filter(({ count }) => count > 0)
-      .map(({ faction, count, tier }) => {
-        const def = FACTIONS[faction];
-        const next = def.tiers[tier]?.count ?? def.tiers.at(-1)!.count;
-        return `${tier > 0 ? "◆" : "◇"} ${def.name} ${count}/${next}`;
-      })
-      .join("　");
-    this.set(this.synergies, "synergies", army.list.length > 0 ? synergy : "");
+    this.synergies.update(army.synergies());
     this.set(this.formation, "formation", `陣形：${FORMATIONS[army.formation].name}`);
     this.formation.classList.toggle("spread", army.formation === "spread");
   }
@@ -318,10 +310,32 @@ export class GameUi {
       el(card, "span", "ui-card-key", String(i + 1));
       el(card, "span", "ui-card-title", d.title);
       el(card, "span", "ui-card-tag", d.tag);
+      if (offer.kind === "recruit") this.recruitBadges(card, offer.id, offer.star);
       el(card, "span", "ui-card-text", d.text);
       if (d.note) el(card, "span", "ui-card-note", d.note);
       card.addEventListener("click", () => this.pick(i));
     });
+  }
+
+  /**
+   * The soldier's faction and class on its recruit card, with what taking it does to each count.
+   * A merge takes soldiers away (three become one), so the count can drop.
+   */
+  private recruitBadges(card: HTMLElement, type: SoldierId, star: number): void {
+    const army = this.session.army;
+    const def = SOLDIERS[type];
+    const delta = 1 - (ARMY.mergeCount - 1) * (star - 1);
+    const row = el(card, "div", "ui-card-traits");
+    for (const id of [def.faction, def.class] as const) {
+      const now = army.synergyCount(id);
+      const after = now + delta;
+      const was = tierFor(id, now);
+      const will = tierFor(id, after);
+      const change = will > was ? "up" : will < was ? "down" : "";
+      const badge = el(row, "span", `ui-card-trait ${tierStyle(id, will)} ${change}`);
+      badge.append(synergyIcon(id, "ui-card-trait-img"));
+      el(badge, "span", "", `${synergyDef(id).name} ${now}→${after}`);
+    }
   }
 
   private pick(index: number): void {

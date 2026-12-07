@@ -72,7 +72,9 @@ export class Soldier {
   readonly position: THREE.Vector3;
   readonly def: SoldierDef;
   /** What its star changes in how it fights (empty at ★1). */
-  readonly fx: TraitFx;
+  readonly baseFx: TraitFx;
+  /** Its star traits with the class synergies laid over them (the army sets this). */
+  fx: TraitFx;
   /** Max HP and damage at this star, before upgrades and synergies (see `setMultipliers`). */
   readonly baseMaxHp: number;
   readonly baseDamage: number;
@@ -118,7 +120,8 @@ export class Soldier {
     kit: SoldierKit,
   ) {
     this.def = SOLDIERS[type];
-    this.fx = traitsAt(type, star);
+    this.baseFx = traitsAt(type, star);
+    this.fx = this.baseFx;
     const mul = ARMY.starMul[star - 1];
     this.baseMaxHp = this.def.maxHp * mul;
     this.baseDamage = this.def.damage * mul;

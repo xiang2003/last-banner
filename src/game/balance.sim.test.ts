@@ -7,6 +7,7 @@
  * anything in content/ (balance, enemies, stage1, upgrades, army).
  */
 import { expect, it } from "vitest";
+import { SOLDIERS } from "../content/army";
 import { BALANCE } from "../content/balance";
 import { ENEMIES } from "../content/enemies";
 import { makeArmy, makeGameSwarm, makeGems, makeHero } from "../test-support/fixtures";
@@ -189,8 +190,9 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
 const DEFENSIVE = new Set(["vigor", "armor", "regen"]);
 
 /**
- * Card choice of a sensible player: a merge first; then levelling a weapon it has; a new weapon
- * while it has fewer than four; defence when hurt; then any weapon, any passive.
+ * Card choice of a sensible player: a merge first; then the recruit that builds on the synergies it
+ * already has (what the recruit cards' synergy badges point to); then levelling a weapon it has; a
+ * new weapon while it has fewer than four; defence when hurt; then any weapon, any passive.
  */
 function pick(offers: Offer[], session: Session, seed: number): number {
   // Evolutions: each seed favours one form slot, so a run of seeds tries all three of every weapon.
@@ -200,7 +202,7 @@ function pick(offers: Offer[], session: Session, seed: number): number {
   const owned = session.loadout.weapons;
   const order = [
     find((o) => o.kind === "recruit" && o.star > 1),
-    find((o) => o.kind === "recruit"),
+    bestRecruit(offers, session),
     hurt ? find((o) => o.kind === "passive" && DEFENSIVE.has(o.id)) : -1,
     find((o) => o.kind === "weapon" && owned.has(o.id)),
     owned.size < 4 ? find((o) => o.kind === "weapon") : -1,
@@ -209,6 +211,22 @@ function pick(offers: Offer[], session: Session, seed: number): number {
     find((o) => o.kind === "passive"),
   ];
   return Math.max(0, order.find((i) => i >= 0) ?? 0);
+}
+
+/** The recruit offer whose faction and class the army has the most of already, or -1. */
+function bestRecruit(offers: Offer[], session: Session): number {
+  let best = -1;
+  let bestScore = -1;
+  offers.forEach((o, i) => {
+    if (o.kind !== "recruit") return;
+    const def = SOLDIERS[o.id];
+    const score = session.army.synergyCount(def.faction) + session.army.synergyCount(def.class);
+    if (score > bestScore) {
+      best = i;
+      bestScore = score;
+    }
+  });
+  return best;
 }
 
 /** The boss to fight, or its nearest elite guard while it cannot be hurt; -1 when no boss is up. */

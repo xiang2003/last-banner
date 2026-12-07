@@ -188,6 +188,7 @@ renderer.setAnimationLoop
   - **回血**：最後一次受傷 3 秒後才每秒回 4%；精靈 6 名羈絆讓兵種戰鬥中也回血。
   - **殘旗與復活**：兵種倒下時記下 `respawnAt`（12 秒 × 戰地醫官 × 矮人羈絆，最短 3 秒），時間到就在英雄身旁滿血站起；冷卻中英雄走上旗子（倒下 1 秒後、0.8 公尺內）可立刻以一半生命扶起。兵種不再因倒下而離開 Roster。
   - **支援兵種**：牧師治療範圍內最殘血的隊友（含英雄）；德魯伊一次回復範圍內所有隊友與英雄；光環（戰鼓手攻速、符文祭司減傷）同種取最強、不疊加。獸人薩滿的攻擊是連鎖閃電，林地守衛打中的敵人會被減速。
+  - **羈絆**：陣營（`FACTIONS`）與職業（`CLASSES`）是同一種資料形狀，合稱 `SynergyId`。`Army.synergyCount` 計算人數（陣營另加英雄紋章 `HERO_EMBLEM`），`tierFor` 換算層級；職業的效果在 `classFx` 疊到 `Soldier.fx`（`mergeFx`，數值取大者），其餘在 `damageTakenMul`、`attackSpeed`、`supportRange` 等處讀層級。介面在 `ui/SynergyPanel.ts`，圖示是 `content/icons.ts` 的像素圖，經 `drawPixelArt` 畫成圖片。
   - **升星特性**：`STAR_TRAITS`（content/army.ts）定義每種兵種 ★2／★3 的特性，`traitsAt` 合併成 `TraitFx` 存在 `Soldier.fx`。Army 的 `hitEnemy` 統一套用減速、定身、易傷、擊退與對精英加傷；投射物把命中與落地交回 Army（`ShotHooks`），由 Army 處理彈跳、集束爆炸與燃燒地面（Army 內的 zone 陣列）。EnemySwarm 提供 `root`、`expose`、`shove`。
   - **羈絆**：依 Roster 中的陣營人數（四個陣營，2／4／6 名）。王國：減傷、護盾、捨身護主；部落：攻速、狂暴、吸血；矮人：生命 +15%、復活冷卻 −40%、倒下時爆炸；精靈：遠程射程、機率多射一發、戰鬥中回血。
   - **軍隊被動**：Session 把被動的 `soldierHpMul`、`soldierDamageMul`、`respawnMul` 透過 `army.setUpgrades` 傳進來；Soldier 以 `baseMaxHp`／`baseDamage` 乘上倍率（生命維持原本的比例）。

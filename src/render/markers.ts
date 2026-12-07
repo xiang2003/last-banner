@@ -1,17 +1,14 @@
 import * as THREE from "three";
+import type { PixelArt } from "../content/icons";
 import { HOSTILE_FX } from "./teamColor";
+
+export type { PixelArt } from "../content/icons";
 
 /**
  * Overhead markers for elites and bosses, drawn as pixel art so they stay legible at the game's
  * low resolution (a 3D crown's spikes shrink to a pixel or two). Each art pixel is drawn
  * `PIXELS_PER_DOT` game pixels wide at the default internal resolution, so edges stay crisp.
  */
-
-/** One row per line, one character per pixel; `.` is transparent. */
-export interface PixelArt {
-  rows: readonly string[];
-  palette: Readonly<Record<string, number>>;
-}
 
 /** A gold crown with three ball-tipped points and a jewelled band, outlined in dark brown. */
 export const BOSS_CROWN: PixelArt = {
@@ -57,7 +54,8 @@ export function artSize(art: PixelArt): { width: number; height: number } {
   return { width: art.rows[0].length * dot, height: art.rows.length * dot };
 }
 
-function toTexture(art: PixelArt): THREE.Texture {
+/** `art` painted at one canvas pixel per art pixel (scale it up with nearest filtering). */
+export function drawPixelArt(art: PixelArt): HTMLCanvasElement {
   const w = art.rows[0].length;
   const h = art.rows.length;
   const canvas = document.createElement("canvas");
@@ -77,7 +75,11 @@ function toTexture(art: PixelArt): THREE.Texture {
     }
   });
   ctx.putImageData(image, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
+  return canvas;
+}
+
+function toTexture(art: PixelArt): THREE.Texture {
+  const texture = new THREE.CanvasTexture(drawPixelArt(art));
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
   texture.generateMipmaps = false;
