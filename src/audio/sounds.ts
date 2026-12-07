@@ -164,6 +164,50 @@ export const SOUNDS = {
     noise(v, { filter: "lowpass", freq: 900, to: 120, decay: 0.2, gain: 0.25 });
   }),
 
+  // Evolved weapon forms.
+  bladeHit: sfx(
+    0.08,
+    3,
+    0.04,
+    (v) => noise(v, { filter: "bandpass", freq: 3200, q: 2, decay: 0.06, gain: 0.14 }),
+    0.15,
+  ),
+  meteor: sfx(1.1, 1, 0.3, (v) => {
+    noise(v, { filter: "bandpass", freq: 2400, to: 300, q: 1, attack: 0.2, decay: 0.15, gain: 0.12 });
+    boom(v, 3, 1);
+  }),
+  flame: sfx(
+    0.18,
+    2,
+    0.08,
+    (v) => noise(v, { filter: "bandpass", freq: 900, q: 0.7, attack: 0.03, decay: 0.14, gain: 0.12 }),
+    0.12,
+  ),
+  thunder: sfx(0.35, 3, 0.05, (v) => {
+    noise(v, { filter: "highpass", freq: 2500, decay: 0.08, gain: 0.2 });
+    tone(v, { type: "sawtooth", freq: 900, to: 90, decay: 0.12, gain: 0.1, lowpass: 4000 });
+    noise(v, { filter: "lowpass", freq: 500, to: 80, at: 0.03, decay: 0.28, gain: 0.25 });
+  }),
+  shatter: sfx(
+    0.3,
+    3,
+    0.04,
+    (v) => {
+      for (const f of [2637, 3520, 4186]) tone(v, { type: "triangle", freq: f, decay: 0.12, gain: 0.04 });
+      noise(v, { filter: "highpass", freq: 6000, decay: 0.15, gain: 0.12 });
+    },
+    0.15,
+  ),
+  voidBurst: sfx(1, 1, 0.3, (v) => {
+    tone(v, { type: "sine", freq: 60, to: 240, attack: 0.25, decay: 0.2, gain: 0.25 });
+    boom(v, 2, 0.8);
+  }),
+  hammer: sfx(1, 2, 0.15, (v) => {
+    boom(v, 2, 1);
+    tone(v, { type: "sine", freq: 660, at: 0.02, decay: 0.9, gain: 0.1 });
+    tone(v, { type: "sine", freq: 1320, at: 0.02, decay: 0.5, gain: 0.05 });
+  }),
+
   // Enemies.
   enemyDeath: sfx(
     0.07,
@@ -255,6 +299,18 @@ export const SOUNDS = {
   chestOpen: sfx(0.9, 1, 0.3, (v) => {
     noise(v, { filter: "bandpass", freq: 380, to: 950, q: 4, attack: 0.05, decay: 0.25, gain: 0.4 });
     arpeggio(v, "sine", [1568, 2093, 2637, 3136], 0.07, 0.3, 0.15);
+  }),
+  soulDrop: sfx(0.7, 2, 0.2, (v) => {
+    tone(v, { type: "triangle", freq: 392, to: 784, attack: 0.05, decay: 0.4, gain: 0.12 });
+    tone(v, { type: "sine", freq: 1568, at: 0.2, decay: 0.45, gain: 0.06 });
+  }),
+  soulPickup: sfx(0.7, 1, 0.2, (v) => {
+    arpeggio(v, "sine", [784, 1175, 1568, 2349], 0.05, 0.45, 0.1);
+  }),
+  evolve: sfx(1.8, 1, 0.5, (v) => {
+    arpeggio(v, "triangle", [C5, G5, C6, E6, G5 * 2], 0.07, 0.4, 0.2);
+    tone(v, { type: "sawtooth", freq: 130.8, attack: 0.05, decay: 1.6, gain: 0.12, lowpass: 900 });
+    boom(v, 2, 0.6);
   }),
   victory: sfx(2.4, 1, 2, (v) => {
     arpeggio(v, "triangle", [C5, E5, G5], 0.16, 0.4, 0.26);

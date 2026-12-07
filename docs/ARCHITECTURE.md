@@ -39,7 +39,8 @@ src/
     Hero.ts            英雄：移動、生命、受傷無敵時間
     Gems.ts            經驗寶石：掉落、吸附、拾取
     progression.ts     等級、裝備欄、升級選項（純邏輯）
-    weapons/           每把武器一個檔案，實作 Weapon 介面
+    weapons/           每把武器一個檔案，實作 Weapon 介面；evolved/ 是 18 種進化型態（每把武器一個檔案）
+    SoulCrystals.ts    魂晶：綁定一把滿級武器的掉落物，撿到開啟進化抽卡
     army/              軍隊：Roster（誰在隊上，純邏輯）、Army（陣形、戰鬥、殘旗、羈絆）、
                        Soldier（單一兵種的模型與動畫）、Projectiles（箭與飛斧）
   render/              渲染：像素視窗、鏡頭、材質、VAT、隊伍顏色、陰影、特效、
@@ -165,7 +166,13 @@ renderer.setAnimationLoop
   - 奧術飛彈：追蹤飛彈，依 `uid` 追同一個目標，目標死了就換最近的。
   - 聖光審判：在附近敵人身上預告光柱，延遲後落下範圍傷害。
 - **被動**：`PassiveStats` 每一項都是加法或乘法（名稱以 `Mul` 結尾的相乘），`passiveStats()` 依等級合併；Session 把結果寫進英雄（移速、生命、拾取、護甲、回血）與 `CombatContext`（範圍、冷卻倍率）。
-- **抽卡佇列**：升級、招募關、寶箱都排進同一個佇列，依序開啟，所以一次升多級又開寶箱也不會漏。
+- **抽卡佇列**：升級、招募關、寶箱、魂晶都排進同一個佇列，依序開啟，所以一次升多級又開寶箱也不會漏。
+- **武器進化**（`content/evolutions.ts`、`weapons/evolved/`）：
+  - `Loadout.evolvable()` 列出滿級且未進化的武器。Session 在擊殺時（`maybeDropSoul`）為其中第一把「還沒有魂晶在路上」的武器擲骰：精英與 Boss 必掉、一般敵人 0.4%、250 次擊殺保底。
+  - 魂晶（`SoulCrystals`）記得綁定的武器；撿到時排入 `evolve` 抽卡，卡片是該武器的 3 種型態（`Offer` 的 `evolve` 種類）。
+  - 選定後 `Loadout.evolved` 記下型態，`syncLoadout` 發現 `weapon.form` 不同就 `clear()` 舊武器、用 `createEvolved(form)` 換上新的。進化後的武器仍實作同一個 `Weapon` 介面，Session 不需要分辨。
+  - 型態的共用工具在 `evolved/targeting.ts`：`densest`（敵群最密處，給隕石、暴風雪、黑洞）、`toughest`（精英與 Boss 優先，給審判之錘）、`segmentDistance`（光束）、`turnToward`（會轉向的噴火與光束）。
+  - 需要回血的型態（血之迴旋、聖域）透過 `CombatContext.heal` 回呼，不直接持有英雄。
 - **成長**：`progression.ts` 是純邏輯（不碰 three.js）。`Experience` 管經驗與等級（一次拿到多級會依序跳出多次選擇），`Loadout` 管已有的武器、被動與軍隊名單，並抽卡：`draftKindAt(level)` 決定該級是一般升級（武器與被動 3 選 1，全部滿級時給回血卡）還是招募關（每 3 級，兵種 4 選 1，能合成時保證有合成卡）。連續升多級時，每次選擇依序對應各自的等級。
 - **亂數**：需要亂數的地方都接受 `Rng` 參數，測試與平衡模擬用固定種子，結果可重現。
 

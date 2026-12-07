@@ -54,6 +54,18 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   arcaneHit: { fx: { id: "hitSpark", palette: VIOLET }, sound: "arcaneHit" },
   holyStrike: { fx: { id: "smite", priority: 1 }, sound: "holyStrike", shake: 0.08 },
 
+  bladeHit: { fx: { id: "hitSpark", every: 0.04 }, sound: "bladeHit" },
+  meteor: {
+    fx: { id: "groundSlam", palette: FIRE, sizeOption: "reach", priority: 2 },
+    sound: "meteor",
+    shake: 0.3,
+  },
+  flame: { fx: { id: "critHit", palette: FIRE, every: 0.09 }, sound: "flame" },
+  thunder: { fx: { id: "zapHit", every: 0.05 }, sound: "thunder", shake: 0.05 },
+  shatter: { fx: { id: "snowflakeBurst", every: 0.05 }, sound: "shatter" },
+  voidBurst: { fx: { id: "darkExplosion", palette: VIOLET, priority: 2 }, sound: "voidBurst", shake: 0.25 },
+  hammer: { fx: { id: "smite", palette: GOLD, priority: 3 }, sound: "hammer", shake: 0.35, hitStop: 0.06 },
+
   enemyDeath: { fx: { id: "poof", every: 0.05 }, sound: "enemyDeath" },
   eliteDeath: { fx: { id: "darkExplosion", priority: 3 }, sound: "eliteDeath", shake: 0.5, hitStop: 0.1 },
   bossDeath: { fx: { id: "bigExplosion", priority: 5 }, sound: "bossDeath", shake: 1, hitStop: 0.2 },
@@ -97,5 +109,13 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   levelUp: { fx: { id: "levelUp", priority: 4 }, sound: "levelUp" },
   chestDrop: { fx: { id: "collectBurst", palette: GOLD, priority: 2 }, sound: "chestDrop" },
   chestOpen: { fx: { id: "chestOpen", priority: 4 }, sound: "chestOpen", shake: 0.1 },
+  soulDrop: { fx: { id: "manaBurst", palette: VIOLET, priority: 3 }, sound: "soulDrop" },
+  soulPickup: { fx: { id: "collectBurst", palette: VIOLET, priority: 3 }, sound: "soulPickup" },
+  evolve: {
+    fx: { id: "levelUp", priority: 5, options: { text: "EVOLVE!" } },
+    sound: "evolve",
+    shake: 0.4,
+    hitStop: 0.12,
+  },
   victory: { fx: { id: "levelUp", priority: 5, options: { text: "VICTORY!" } }, sound: "victory" },
 };

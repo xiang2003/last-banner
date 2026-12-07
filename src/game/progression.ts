@@ -1,5 +1,6 @@
 import { ARMY, FACTIONS, SOLDIERS, type SoldierId } from "../content/army";
 import { xpToNext } from "../content/balance";
+import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import {
   NO_PASSIVES,
   PASSIVES,
@@ -20,7 +21,7 @@ const UPGRADE_DRAFT_SIZE = 3;
  * A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. An
  * elite's chest offers upgrades too.
  */
-export type DraftKind = "upgrade" | "recruit" | "chest";
+export type DraftKind = "upgrade" | "recruit" | "chest" | "evolve";
 
 /** Which kind of draft reaching `level` gives. */
 export function draftKindAt(level: number): "upgrade" | "recruit" {
@@ -33,7 +34,9 @@ export type Offer =
   | { kind: "passive"; id: PassiveId; level: number }
   /** `star` is the star the new soldier ends up as (> 1 when the card completes a merge). */
   | { kind: "recruit"; id: SoldierId; star: number; isNew: boolean }
-  | { kind: "heal"; amount: number };
+  | { kind: "heal"; amount: number }
+  /** Evolve a max-level weapon into one of its forms (a soul crystal's draft). */
+  | { kind: "evolve"; id: WeaponId; form: FormId };
 
 /** Experience and level. Pure bookkeeping: the caller decides what a level-up does. */
 export class Experience {
@@ -67,10 +70,13 @@ export class Experience {
 export class Loadout {
   readonly weapons = new Map<WeaponId, number>();
   readonly passives = new Map<PassiveId, number>();
+  /** Weapons that have evolved, and into which form. */
+  readonly evolved = new Map<WeaponId, FormId>();
   readonly roster = new Roster();
 
   reset(startingWeapon: WeaponId): void {
     this.weapons.clear();
+    this.evolved.clear();
     this.passives.clear();
     this.roster.reset();
     this.weapons.set(startingWeapon, 1);
@@ -90,6 +96,20 @@ export class Loadout {
       if (canAdd && level < PASSIVES[id].levels.length) out.push({ kind: "passive", id, level: level + 1 });
     }
     return out;
+  }
+
+  /** Weapons at their max level that have not evolved yet, in the order they were first taken. */
+  evolvable(): WeaponId[] {
+    const out: WeaponId[] = [];
+    for (const [id, level] of this.weapons) {
+      if (level >= WEAPONS[id].levels.length && !this.evolved.has(id)) out.push(id);
+    }
+    return out;
+  }
+
+  /** The cards of a soul crystal bound to `weapon`: its three forms. */
+  evolveOffers(weapon: WeaponId): Offer[] {
+    return formsOf(weapon).map((form) => ({ kind: "evolve", id: weapon, form }));
   }
 
   /** Every soldier that could be recruited right now (none when the army is full and nothing merges). */
@@ -126,6 +146,7 @@ export class Loadout {
     if (offer.kind === "weapon") this.weapons.set(offer.id, offer.level);
     else if (offer.kind === "passive") this.passives.set(offer.id, offer.level);
     else if (offer.kind === "recruit") this.roster.recruit(offer.id);
+    else if (offer.kind === "evolve") this.evolved.set(offer.id, offer.form);
   }
 
   /** All passives combined: multipliers (`…Mul`) multiply, everything else adds. */
@@ -145,6 +166,10 @@ export class Loadout {
 /** Card title and text for the UI. */
 export function describeOffer(offer: Offer): { title: string; tag: string; text: string } {
   if (offer.kind === "heal") return { title: "急救", tag: "回復", text: `回復 ${offer.amount} 生命` };
+  if (offer.kind === "evolve") {
+    const form = formInfo(offer.id, offer.form);
+    return { title: form.name, tag: `${WEAPONS[offer.id].name}・進化`, text: form.blurb };
+  }
   if (offer.kind === "recruit") {
     const def = SOLDIERS[offer.id];
     const tag = offer.isNew ? "新兵種" : offer.star > 1 ? `合成 ★${offer.star}` : "增援";

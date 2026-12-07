@@ -14,6 +14,18 @@ export type CueName =
   | "frostNova"
   | "arcaneHit"
   | "holyStrike"
+  // Evolved weapon forms. size = area radius (m) where one applies.
+  /** A blade or a sword wave of an evolved 旋風劍斬 hits. */
+  | "bladeHit"
+  | "meteor"
+  | "flame"
+  /** A lightning bolt from the sky (雷暴), or an overload burst. */
+  | "thunder"
+  /** An enemy shatters into ice shards (碎冰). */
+  | "shatter"
+  /** A void singularity collapses. */
+  | "voidBurst"
+  | "hammer"
   // Enemies. value = enemy kind.
   | "enemyDeath"
   | "eliteDeath"
@@ -42,6 +54,10 @@ export type CueName =
   | "levelUp"
   | "chestDrop"
   | "chestOpen"
+  | "soulDrop"
+  | "soulPickup"
+  /** A weapon evolved; value = index of the form (0..2). */
+  | "evolve"
   | "victory";
 
 export interface Cues {

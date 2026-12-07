@@ -1,4 +1,5 @@
 import { ARMY, FACTIONS, FORMATIONS } from "../content/army";
+import { formInfo } from "../content/evolutions";
 import { WEAPONS } from "../content/upgrades";
 import type { Soldier } from "../game/army/Soldier";
 import { describeOffer, type Offer } from "../game/progression";
@@ -148,7 +149,12 @@ export class GameUi {
     this.hpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
     this.updateFeedback();
     this.set(this.hpText, "hp", `${Math.ceil(hero.hp)} / ${hero.maxHp}`);
-    const weapons = [...s.weaponLevels()].map(([id, l]) => `${WEAPONS[id].name} ${l}`).join("　");
+    const weapons = [...s.weaponLevels()]
+      .map(([id, l]) => {
+        const form = s.evolvedForm(id);
+        return form ? `✦${formInfo(id, form).name}` : `${WEAPONS[id].name} ${l}`;
+      })
+      .join("　");
     this.set(this.weapons, "weapons", weapons);
 
     this.updateArmy();
@@ -242,13 +248,17 @@ export class GameUi {
     this.shownOffers = s.offers;
     const recruit = s.draft === "recruit";
     const chest = s.draft === "chest";
+    const evolve = s.draft === "evolve" && s.evolving !== null;
     this.levelUpTitle.textContent = recruit
       ? "招募！選擇一名兵種"
       : chest
         ? "寶箱！選擇一項"
-        : "升級！選擇一項";
+        : evolve
+          ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
+          : "升級！選擇一項";
     this.levelUp.classList.toggle("recruit", recruit);
     this.levelUp.classList.toggle("chest", chest);
+    this.levelUp.classList.toggle("evolve", evolve);
     const keys = s.offers.map((_, i) => i + 1).join(" / ");
     this.levelUpHint.textContent = `按 ${keys} 或點擊`;
     this.cards.replaceChildren();

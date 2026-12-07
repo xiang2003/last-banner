@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef } from "../content/enemies";
+import { SOUL, formsOf, type FormId } from "../content/evolutions";
 import { STAGE1, type StageEvent } from "../content/stage1";
 import { STARTING_WEAPON, type WeaponId } from "../content/upgrades";
 import type { Effects } from "../render/Effects";
@@ -16,8 +17,10 @@ import type { Gems } from "./Gems";
 import { Hazards } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
+import { SoulCrystals } from "./SoulCrystals";
 import { Experience, Loadout, draftKindAt, type DraftKind, type Offer } from "./progression";
 import { createWeapon, type CombatContext, type Weapon } from "./weapons";
+import { createEvolved } from "./weapons/evolved";
 
 export type SessionState = "playing" | "levelup" | "dead" | "won";
 
@@ -30,6 +33,7 @@ export interface SessionParts {
   time: THREE.IUniform<number>;
   hazards?: Hazards;
   chests?: Chests;
+  crystals?: SoulCrystals;
   effects?: Effects;
   /** Where moments to feel are reported (pixel effects, sound, shake); optional for tests. */
   cues?: Cues;
@@ -67,8 +71,10 @@ export class Session {
   kills = 0;
   pickupRadius: number = BALANCE.hero.pickupRadius;
   offers: Offer[] = [];
-  /** What the open draft offers: upgrades, soldiers (every few levels) or a chest's upgrades. */
+  /** What the open draft offers: upgrades, soldiers (every few levels), a chest's upgrades or an evolution. */
   draft: DraftKind = "upgrade";
+  /** The weapon an open evolution draft is for. */
+  evolving: WeaponId | null = null;
   /** Latest stage announcement and until when (shared clock) to show it. */
   announcement = "";
   announceUntil = 0;
@@ -77,9 +83,14 @@ export class Session {
   readonly loadout = new Loadout();
   readonly hazards: Hazards;
   readonly chests: Chests;
+  readonly crystals: SoulCrystals;
 
   /** Drafts earned but not yet shown, oldest first. */
   private readonly drafts: DraftKind[] = [];
+  /** Weapons whose crystals were picked up, for the queued evolution drafts, oldest first. */
+  private readonly evolveQueue: WeaponId[] = [];
+  /** Kills since the last soul crystal while a weapon could evolve (bad-luck protection). */
+  private soulKills = 0;
   private readonly weapons = new Map<WeaponId, Weapon>();
   private readonly director: Director;
   private readonly ai: EnemyAI;
@@ -104,16 +115,19 @@ export class Session {
     this.rng = parts.rng ?? defaultRng;
     this.hazards = parts.hazards ?? new Hazards();
     this.chests = parts.chests ?? new Chests();
+    this.crystals = parts.crystals ?? new SoulCrystals();
     this.director = new Director(this.stage, this.rng);
     this.ai = new EnemyAI(parts.swarm, this.hazards, parts.effects);
     this.hazards.cues = parts.cues;
     this.chests.cues = parts.cues;
+    this.crystals.cues = parts.cues;
     parts.hero.cues = parts.cues;
     parts.army.setCues(parts.cues);
     this.ctx = {
       swarm: parts.swarm,
       effects: parts.effects,
       cues: parts.cues,
+      heal: (amount) => parts.hero.heal(amount),
       heroX: 0,
       heroZ: 0,
       now: 0,
@@ -145,6 +159,10 @@ export class Session {
     effects?.clear();
     this.hazards.clear();
     this.chests.clear();
+    this.crystals.clear();
+    this.evolveQueue.length = 0;
+    this.soulKills = 0;
+    this.evolving = null;
     army.clear();
     swarm.clear();
     gems.clear();
@@ -212,12 +230,17 @@ export class Session {
 
     const gained = gems.update(dt, now, hx, hz, this.pickupRadius);
     const opened = this.chests.update(now, hx, hz);
+    const souls = this.crystals.update(dt, now, hx, hz, this.pickupRadius);
     if (this.state === "playing") {
       const levels = gained > 0 ? this.xp.add(gained) : 0;
       if (gained > 0) this.parts.cues?.emit("gemPickup", hx, hz, 0, gained);
       if (levels > 0) this.parts.cues?.emit("levelUp", hx, hz, 0, this.xp.level);
       for (let l = this.xp.level - levels + 1; l <= this.xp.level; l++) this.drafts.push(draftKindAt(l));
       for (let k = 0; k < opened; k++) this.drafts.push("chest");
+      for (const weapon of souls) {
+        this.evolveQueue.push(weapon);
+        this.drafts.push("evolve");
+      }
       if (opened > 0) {
         gems.magnetAll();
         hero.heal(hero.maxHp * BALANCE.chest.heal);
@@ -239,6 +262,10 @@ export class Session {
     if (!offer) return;
     this.loadout.apply(offer);
     if (offer.kind === "heal") this.parts.hero.heal(offer.amount);
+    if (offer.kind === "evolve") {
+      const { x, z } = this.parts.hero.position;
+      this.parts.cues?.emit("evolve", x, z, 0, formsOf(offer.id).indexOf(offer.form));
+    }
     this.syncLoadout();
     if (this.drafts.length > 0) this.openDraft();
     else {
@@ -299,6 +326,11 @@ export class Session {
     return this.loadout.weapons;
   }
 
+  /** The form a weapon has evolved into, if it has. */
+  evolvedForm(id: WeaponId): FormId | undefined {
+    return this.loadout.evolved.get(id);
+  }
+
   /** A scheduled elite or boss arrives on the spawn ring. */
   private arrive(ev: StageEvent, hp: number): void {
     const { swarm, hero } = this.parts;
@@ -344,7 +376,9 @@ export class Session {
       "boss" in def && def.boss ? "bossDeath" : "elite" in def && def.elite ? "eliteDeath" : "enemyDeath";
     this.parts.cues?.emit(cue, x, z, 0, kind);
     if (def.xp > 0) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
-    if ("elite" in def && def.elite && kind !== LICH_KING) this.chests.drop(x, z);
+    const elite = "elite" in def && def.elite === true;
+    if (elite && kind !== LICH_KING) this.chests.drop(x, z);
+    this.maybeDropSoul(x, z, elite);
     if (def.deathFog) {
       const fog = def.deathFog;
       this.hazards.zone(this.parts.time.value, fog.seconds, fog.slow, {
@@ -361,8 +395,32 @@ export class Session {
     }
   }
 
+  /**
+   * While a max-level weapon waits to evolve (and has no crystal on the way), kills may drop a soul
+   * crystal for it: always from elites and bosses, by chance from the crowd, and surely after
+   * `SOUL.pity` kills without one.
+   */
+  private maybeDropSoul(x: number, z: number, elite: boolean): void {
+    const weapon = this.loadout
+      .evolvable()
+      .find((w) => !this.crystals.has(w) && !this.evolveQueue.includes(w));
+    if (!weapon) return;
+    this.soulKills++;
+    if (!elite && this.soulKills < SOUL.pity && this.rng() >= SOUL.chance) return;
+    if (this.crystals.drop(x, z, weapon)) this.soulKills = 0;
+  }
+
   private openDraft(): void {
     const kind = this.drafts.shift()!;
+    if (kind === "evolve") {
+      const weapon = this.evolveQueue.shift()!;
+      this.evolving = weapon;
+      this.offers = this.loadout.evolveOffers(weapon);
+      this.draft = "evolve";
+      this.state = "levelup";
+      return;
+    }
+    this.evolving = null;
     this.offers = this.loadout.rollOffers(this.rng, kind);
     // A recruit draft with nobody to recruit falls back to upgrades.
     this.draft = kind === "recruit" && this.offers[0]?.kind !== "recruit" ? "upgrade" : kind;
@@ -372,9 +430,15 @@ export class Session {
   /** Make weapons and hero stats match the loadout. */
   private syncLoadout(): void {
     for (const [id, level] of this.loadout.weapons) {
+      const form = this.loadout.evolved.get(id);
       let weapon = this.weapons.get(id);
+      // Evolving swaps the behaviour: whatever the old form had in flight is dropped.
+      if (weapon && weapon.form !== form) {
+        weapon.clear(this.ctx);
+        weapon = undefined;
+      }
       if (!weapon) {
-        weapon = createWeapon(id);
+        weapon = form ? createEvolved(form) : createWeapon(id);
         this.weapons.set(id, weapon);
       }
       weapon.level = level;

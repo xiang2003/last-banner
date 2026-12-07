@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE, xpToNext } from "../content/balance";
 import { ENEMIES, ENEMY_INDEX } from "../content/enemies";
+import { SOUL, formsOf } from "../content/evolutions";
 import { makeArmy, makeGems, makeHero, makeSwarm, place } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
 import type { MoveVector } from "./Input";
@@ -254,5 +255,103 @@ describe("Session", () => {
       for (let k = 0; k < 120; k++) session.update(1 / 60, STILL);
       expect(cues.count("whirl")).toBeGreaterThan(0);
     });
+  });
+});
+
+/** A session whose RNG never rolls a lucky drop, so soul crystals come only from elites and pity. */
+function makeUnluckySession() {
+  // Room for every corpse of the pity tests: they stay in the pool until the swarm next updates.
+  const { swarm, time } = makeSwarm({ capacity: 1200 });
+  const hero = makeHero();
+  const cues = new CueLog();
+  const session = new Session({
+    hero,
+    army: makeArmy(),
+    swarm,
+    gems: makeGems(),
+    time,
+    cues,
+    rng: () => 0.99,
+  });
+  return { session, hero, swarm, cues };
+}
+
+/** Kill a crowd enemy on the spot (as if a weapon had). */
+function killOne(swarm: ReturnType<typeof makeSwarm>["swarm"], x = 20, z = 0): void {
+  const i = swarm.spawnAt(x, z, 1, 0);
+  swarm.damage(i, 99, 0, 0);
+}
+
+describe("weapon evolution", () => {
+  it("drops no soul crystals while no weapon is at its max level", () => {
+    const { session, swarm } = makeUnluckySession();
+    for (let k = 0; k < SOUL.pity + 5; k++) killOne(swarm);
+    const elite = swarm.spawnAt(20, 0, 10, ENEMY_INDEX.boneGolem);
+    swarm.damage(elite, 99, 0, 0);
+    expect(session.crystals.count).toBe(0);
+  });
+
+  it("drops a crystal for a max-level weapon from an elite at once, and from the crowd by pity", () => {
+    const { session, swarm } = makeUnluckySession();
+    session.loadout.weapons.set("whirl", 5);
+    const elite = swarm.spawnAt(20, 0, 10, ENEMY_INDEX.boneGolem);
+    swarm.damage(elite, 99, 0, 0);
+    expect(session.crystals.count).toBe(1);
+    expect(session.crystals.has("whirl")).toBe(true);
+
+    // One crystal per weapon on the way: no second whirl crystal while the first lies there.
+    for (let k = 0; k < SOUL.pity + 5; k++) killOne(swarm);
+    expect(session.crystals.count).toBe(1);
+
+    // A second weapon maxes out: the crowd's pity drop goes to it.
+    session.loadout.weapons.set("frost", 5);
+    for (let k = 0; k < SOUL.pity - 1; k++) killOne(swarm);
+    expect(session.crystals.count).toBe(1);
+    killOne(swarm);
+    expect(session.crystals.has("frost")).toBe(true);
+  });
+
+  it("picking up a crystal offers the weapon's three forms; choosing one swaps the weapon for good", () => {
+    const { session, swarm, hero, cues } = makeUnluckySession();
+    session.loadout.weapons.set("whirl", 5);
+    const elite = swarm.spawnAt(1.5, 0, 10, ENEMY_INDEX.boneGolem);
+    swarm.damage(elite, 99, 0, 0);
+    // Skip the elite's own drafts (its XP and chest) until the evolution comes up.
+    for (let k = 0; k < 120 && session.draft !== "evolve"; k++) {
+      if (session.state === "levelup") session.choose(0);
+      else session.update(1 / 60, STILL);
+    }
+    expect(session.draft).toBe("evolve");
+    expect(session.evolving).toBe("whirl");
+    expect(session.offers).toEqual(formsOf("whirl").map((form) => ({ kind: "evolve", id: "whirl", form })));
+    expect(cues.count("soulPickup")).toBe(1);
+
+    session.choose(1);
+    expect(session.evolvedForm("whirl")).toBe("rendingWave");
+    expect(cues.count("evolve")).toBe(1);
+    expect(session.loadout.evolvable()).toEqual([]);
+    // An evolved weapon is never offered again.
+    expect(session.loadout.upgradeCandidates().some((o) => o.kind === "weapon" && o.id === "whirl")).toBe(
+      false,
+    );
+
+    // The new form fights: its waves fly out past the old whirl's reach.
+    while (session.state === "levelup") session.choose(0);
+    const far = swarm.spawnAt(hero.position.x + 7, hero.position.z, 1000, 0);
+    const uid = swarm.uid[far];
+    for (let k = 0; k < 90; k++) session.update(1 / 60, STILL);
+    const now = swarm.indexOf(uid);
+    expect(now >= 0 ? swarm.hp[now] : 0).toBeLessThan(1000);
+  });
+
+  it("a restart forgets evolutions and crystals", () => {
+    const { session, swarm } = makeUnluckySession();
+    session.loadout.weapons.set("whirl", 5);
+    const elite = swarm.spawnAt(20, 0, 10, ENEMY_INDEX.boneGolem);
+    swarm.damage(elite, 99, 0, 0);
+    session.loadout.evolved.set("frost", "shatter");
+    session.restart();
+    expect(session.crystals.count).toBe(0);
+    expect(session.loadout.evolved.size).toBe(0);
   });
 });
