@@ -76,7 +76,7 @@ export const LICH_KING = {
 
 const ICE = 0x7fd8ff;
 const SHADOW = 0x9a5aff;
-const SLASH = 0xff4a3a;
+const SLASH = 0xff2a55;
 const SKELETON = ENEMY_INDEX.skeleton;
 const NECROMANCER = ENEMY_INDEX.necromancer;
 

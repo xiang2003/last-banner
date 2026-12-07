@@ -1,10 +1,11 @@
-import { ARMY, FACTIONS, FORMATIONS } from "../content/army";
+import { FACTIONS, FORMATIONS } from "../content/army";
 import { formInfo } from "../content/evolutions";
 import { WEAPONS } from "../content/upgrades";
 import type { Soldier } from "../game/army/Soldier";
 import { describeOffer, type Offer } from "../game/progression";
 import type { Session } from "../game/Session";
 import type { SoundSink } from "../feel/Feel";
+import { CONFIG } from "../config";
 
 /** Seconds the death animation plays before the game-over panel appears. */
 const GAME_OVER_DELAY = 1.4;
@@ -14,6 +15,11 @@ const LOW_HP = 0.3;
 const KILL_POP = 100;
 /** Seconds between card entrances. */
 const CARD_STAGGER = 0.06;
+/** The boss pointer keeps this many CSS pixels from the screen edge… */
+const POINTER_MARGIN = 46;
+/** …and shows only when the boss is further out than this share of the half-screen. */
+const POINTER_SHOW = 0.92;
+const SIN_PITCH = Math.sin((CONFIG.cameraPitchDeg * Math.PI) / 180);
 
 /** Restart a one-shot CSS animation by removing and re-adding its class. */
 function replay(e: HTMLElement, className: string): void {
@@ -56,6 +62,9 @@ export class GameUi {
   private readonly bossName: HTMLSpanElement;
   private readonly bossFill: HTMLDivElement;
   private readonly bossStatus: HTMLSpanElement;
+  private readonly bossPointer: HTMLDivElement;
+  private readonly bossArrow: HTMLDivElement;
+  private readonly bossLabel: HTMLDivElement;
   private readonly announce: HTMLDivElement;
   private readonly hpFill: HTMLDivElement;
   private readonly hpText: HTMLSpanElement;
@@ -101,6 +110,9 @@ export class GameUi {
     this.bossName = el(bossHead, "span", "ui-bossbar-name");
     this.bossStatus = el(bossHead, "span", "ui-bossbar-status");
     this.bossFill = el(el(this.bossBar, "div", "ui-bossbar-track"), "div", "ui-bossbar-fill");
+    this.bossPointer = el(this.root, "div", "ui-boss-pointer");
+    this.bossArrow = el(this.bossPointer, "div", "ui-boss-pointer-arrow", "▲");
+    this.bossLabel = el(this.bossPointer, "div", "ui-boss-pointer-label");
     this.announce = el(this.root, "div", "ui-announce");
 
     const hp = el(this.root, "div", "ui-hp");
@@ -197,12 +209,41 @@ export class GameUi {
       this.bossBar.classList.toggle("boss", bar.boss);
       this.bossBar.classList.toggle("warded", bar.invulnerable);
     }
+    this.updateBossPointer(bar);
 
     const showing = s.time < s.announceUntil && s.announcement !== "";
     const text = showing ? s.announcement : "";
     if (text !== "" && this.shown.get("announce") !== text) replay(this.announce, "slam");
     this.set(this.announce, "announce", text);
     this.announce.style.opacity = showing ? String(Math.min(1, (s.announceUntil - s.time) / 0.6)) : "0";
+  }
+
+  /**
+   * An arrow on the screen edge toward the boss (or elite) on the health bar while it is off
+   * screen. The camera is a fixed-angle orthographic one centred on the hero: screen-right is
+   * world +X and screen-down is world +Z shortened by sin(pitch).
+   */
+  private updateBossPointer(bar: ReturnType<Session["bossBar"]>): void {
+    const hero = this.session.hero.position;
+    const playing = this.session.state === "playing";
+    const pxPerMeter = window.innerHeight / CONFIG.viewHeightMeters;
+    const dx = bar ? (bar.x - hero.x) * pxPerMeter : 0;
+    const dy = bar ? (bar.z - hero.z) * SIN_PITCH * pxPerMeter : 0;
+    const halfW = window.innerWidth / 2;
+    const halfH = window.innerHeight / 2;
+    const off = Math.abs(dx) > halfW * POINTER_SHOW || Math.abs(dy) > halfH * POINTER_SHOW;
+    const show = bar !== null && playing && off;
+    this.bossPointer.style.display = show ? "flex" : "none";
+    if (!show) return;
+    const t = Math.min(
+      (halfW - POINTER_MARGIN) / Math.abs(dx || 1e-6),
+      (halfH - POINTER_MARGIN) / Math.abs(dy || 1e-6),
+    );
+    this.bossPointer.style.transform = `translate(${halfW + dx * t}px, ${halfH + dy * t}px)`;
+    this.bossArrow.style.transform = `rotate(${Math.atan2(dx, -dy)}rad)`;
+    this.bossPointer.classList.toggle("boss", bar.boss);
+    const meters = Math.round(Math.hypot(bar.x - hero.x, bar.z - hero.z));
+    this.set(this.bossLabel, "bossPointer", `${bar.name} ${meters}m`);
   }
 
   private updateArmy(): void {
@@ -224,14 +265,16 @@ export class GameUi {
     for (const r of this.armyRows) {
       const { soldier } = r;
       r.fill.style.width = `${(soldier.hp / soldier.maxHp) * 100}%`;
-      const left = Math.ceil(ARMY.bannerTime - (now - soldier.fallenAt));
-      const status = soldier.fallen ? `殘旗 ${Math.max(0, left)}s` : soldier.shield > 0 ? "護盾" : "";
+      const left = Math.ceil(soldier.respawnAt - now);
+      const status = soldier.fallen ? `復活 ${Math.max(0, left)}s` : soldier.shield > 0 ? "護盾" : "";
       if (r.status.textContent !== status) r.status.textContent = status;
       r.status.classList.toggle("fallen", soldier.fallen);
     }
 
+    // Only factions in the army; with four of them a full list would crowd the panel.
     const synergy = army
       .synergies()
+      .filter(({ count }) => count > 0)
       .map(({ faction, count, tier }) => {
         const def = FACTIONS[faction];
         const next = def.tiers[tier]?.count ?? def.tiers.at(-1)!.count;

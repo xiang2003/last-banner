@@ -17,6 +17,7 @@ body {
   --ui-line: rgb(232 226 207 / 0.22);
   position: fixed;
   inset: 0;
+  overflow: hidden;
 }
 
 #app canvas {
@@ -251,6 +252,52 @@ body {
 
 .ui-bossbar.warded .ui-bossbar-fill {
   background: linear-gradient(#9ae4ff, #3a8ac8);
+}
+
+/* Off-screen pointer toward the boss on the health bar (crimson for elites, gold for bosses). */
+.ui-boss-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  /* Centred on its point: the transform sets where. */
+  margin: -14px 0 0 -40px;
+  width: 80px;
+  pointer-events: none;
+  color: #ff4d70;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 6px rgb(255 31 79 / 0.6);
+}
+
+.ui-boss-pointer.boss {
+  color: var(--ui-gold);
+  text-shadow:
+    0 1px 0 #000,
+    0 0 8px rgb(255 208 64 / 0.7);
+}
+
+.ui-boss-pointer-arrow {
+  font-size: 22px;
+  line-height: 1;
+  animation: boss-pointer-pulse 0.8s ease-in-out infinite alternate;
+}
+
+.ui-boss-pointer-label {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+@keyframes boss-pointer-pulse {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .ui-announce {

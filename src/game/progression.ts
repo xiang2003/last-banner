@@ -91,6 +91,7 @@ export class Loadout {
       if (canAdd && level < WEAPONS[id].levels.length) out.push({ kind: "weapon", id, level: level + 1 });
     }
     for (const id of Object.keys(PASSIVES) as PassiveId[]) {
+      if ("army" in PASSIVES[id] && this.roster.size === 0) continue;
       const level = this.passives.get(id) ?? 0;
       const canAdd = level > 0 || this.passives.size < MAX_PASSIVES;
       if (canAdd && level < PASSIVES[id].levels.length) out.push({ kind: "passive", id, level: level + 1 });

@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { ARMY, FORMATIONS, SOLDIERS, SYNERGY, type SoldierId } from "../../content/army";
 import { BALANCE } from "../../content/balance";
+import { ENEMY_IDS, type EnemyId } from "../../content/enemies";
 import { makeArmy, makeHero, makeSwarm, place } from "../../test-support/fixtures";
 import { formationSlots, type Army } from "./Army";
 import { Roster } from "./Roster";
 
 const STEP = 1 / 60;
+
+/** Index of an enemy type in the test swarm's kinds (they follow ENEMY_IDS). */
+function kindIndex(id: EnemyId): number {
+  return ENEMY_IDS.indexOf(id);
+}
 
 /** An army with the given recruits, a hero at the origin and an empty swarm, stepped like Session does. */
 function battle(recruits: SoldierId[]) {
@@ -153,15 +159,49 @@ describe("Army", () => {
     expect(roster.size).toBe(1);
   });
 
-  it("loses a fallen soldier whose banner is not picked up in time", () => {
-    const { army, roster, step, time } = battle(["archer"]);
+  it("a fallen soldier nobody picks up rises again by the hero after its respawn time", () => {
+    const { army, roster, step, time, hero } = battle(["archer"]);
     step(0.5);
     const s = army.list[0];
     s.position.set(6, 0, 0);
-    s.takeDamage(1e9, time.value);
-    step(ARMY.bannerTime + 0.5);
-    expect(army.list).toHaveLength(0);
-    expect(roster.size).toBe(0);
+    army.hurt(s, 1e9, time.value);
+    expect(s.fallen).toBe(true);
+    step(ARMY.respawnTime - 0.5);
+    expect(s.fallen).toBe(true);
+    step(1);
+    expect(s.fallen).toBe(false);
+    expect(s.hp).toBeCloseTo(s.maxHp * ARMY.respawnHp, 0);
+    expect(Math.hypot(s.position.x - hero.position.x, s.position.z - hero.position.z)).toBeLessThan(2);
+    expect(roster.size).toBe(1);
+  });
+
+  it("bigger enemies hurt soldiers more", () => {
+    expect(hurtBy(kindIndex("boneGolem"))).toBeGreaterThan(hurtBy(0) * 2);
+  });
+
+  it("soldiers only regenerate after a moment out of combat", () => {
+    const { army, step, time } = battle(["footman"]);
+    step(0.5);
+    const s = army.list[0];
+    army.hurt(s, s.maxHp * 0.5, time.value);
+    const hurt = s.hp;
+    step(ARMY.regenDelay - 0.5);
+    expect(s.hp).toBeCloseTo(hurt, 3);
+    step(2);
+    expect(s.hp).toBeGreaterThan(hurt);
+  });
+
+  it("army upgrades scale soldiers' HP, damage and respawn time", () => {
+    const { army } = battle(["footman"]);
+    const s = army.list[0];
+    s.hp = s.maxHp / 2;
+    army.setUpgrades({ hpMul: 1.5, damageMul: 1.2, respawnMul: 0.5 });
+    expect(s.maxHp).toBeCloseTo(s.baseMaxHp * 1.5);
+    expect(s.hp).toBeCloseTo(s.maxHp / 2);
+    expect(s.damage).toBeCloseTo(s.baseDamage * 1.2);
+    expect(army.respawnTime).toBeCloseTo(ARMY.respawnTime * 0.5);
+    army.setUpgrades({ hpMul: 1, damageMul: 1, respawnMul: 0.01 });
+    expect(army.respawnTime).toBe(ARMY.minRespawnTime);
   });
 
   it("the shield wall takes less damage than the spread formation", () => {
@@ -173,6 +213,8 @@ describe("Army", () => {
     expect(army.synergies()).toEqual([
       { faction: "kingdom", count: 4, tier: 2 },
       { faction: "horde", count: 0, tier: 0 },
+      { faction: "dwarf", count: 0, tier: 0 },
+      { faction: "sylvan", count: 0, tier: 0 },
     ]);
     step(SYNERGY.kingdomShieldEvery + 0.1);
     expect(hero.shield).toBeCloseTo(hero.maxHp * SYNERGY.kingdomShield);
@@ -253,5 +295,102 @@ describe("six-soldier synergies", () => {
     const six = lifestealRun(["grunt", "grunt", "axe", "axe", "shaman", "drummer"]);
     const four = lifestealRun(["grunt", "grunt", "axe", "axe"]);
     expect(six).toBeGreaterThan(four + 0.05);
+  });
+});
+
+/** HP a footman loses in one second of touching one enemy of `kind`. */
+function hurtBy(kind: number): number {
+  const { army, swarm, step } = battle(["footman"]);
+  step(2);
+  const s = army.list[0];
+  const i = swarm.spawnAt(0, 0, 1e9, kind);
+  place(swarm, i, s.position.x + 0.9, s.position.z);
+  swarm.update(0, 0, 0, 0.5, 0.25, army.blockers);
+  army.applyContacts(1, 0);
+  return s.maxHp - s.hp;
+}
+
+/** HP the first recruit (a footman) loses to a 40-damage hit alongside `recruits`. */
+function footmanHit(recruits: SoldierId[]): number {
+  const { army, step, time } = battle(recruits);
+  step(2);
+  const footman = army.list[0];
+  army.hurt(footman, 40, time.value);
+  return footman.maxHp - footman.hp;
+}
+
+/** Whether a ranger alongside `recruits` hits an enemy just past its base range. */
+function rangerReaches(recruits: SoldierId[]): boolean {
+  const { army, swarm, step } = battle(recruits);
+  step(1);
+  const r = army.list.find((s) => s.type === "ranger")!;
+  const i = swarm.spawn(0, 0, 1e6);
+  place(swarm, i, r.position.x + SOLDIERS.ranger.range * 1.1, r.position.z);
+  step(0.6);
+  return swarm.hp[i] < 1e6;
+}
+
+describe("dwarf and sylvan soldiers", () => {
+  it("a shieldbearer takes less damage than a footman under the same hit", () => {
+    const { army, time } = battle(["footman", "shieldbearer"]);
+    const [footman, shield] = army.list;
+    army.hurt(footman, 50, time.value);
+    army.hurt(shield, 50, time.value);
+    const lost = (s: typeof footman) => s.maxHp - s.hp;
+    expect(lost(shield)).toBeCloseTo(lost(footman) * SOLDIERS.shieldbearer.damageTaken);
+  });
+
+  it("a rune priest's aura cuts the damage nearby soldiers take", () => {
+    expect(footmanHit(["footman", "runePriest"])).toBeCloseTo(
+      footmanHit(["footman"]) * SOLDIERS.runePriest.aura.damageTaken,
+    );
+  });
+
+  it("a druid heals every hurt ally in range at once, hero included", () => {
+    const { army, hero, step } = battle(["druid", "footman", "archer"]);
+    step(2);
+    hero.hp = hero.maxHp * 0.5;
+    for (const s of army.list) s.hp = s.maxHp * 0.5;
+    army.list[0].cooldown = 0;
+    step(0.05);
+    expect(hero.hp).toBeGreaterThanOrEqual(hero.maxHp * 0.5 + SOLDIERS.druid.healAll - 0.01);
+    for (const s of army.list.slice(1)) expect(s.hp).toBeGreaterThan(s.maxHp * 0.5 + 1);
+  });
+
+  it("a grove warden's hits slow enemies", () => {
+    const { army, swarm, step } = battle(["warden"]);
+    step(1);
+    const s = army.list[0].position;
+    const i = swarm.spawn(0, 0, 1e6);
+    place(swarm, i, s.x + 1.2, s.z);
+    step(1);
+    expect(swarm.isChilled(i)).toBe(true);
+  });
+
+  it("dwarf: soldiers come back sooner from four, and blow up around them at six", () => {
+    const { army, swarm, step, time } = battle([
+      "shieldbearer",
+      "shieldbearer",
+      "musketeer",
+      "musketeer",
+      "engineer",
+      "runePriest",
+    ]);
+    expect(army.respawnTime).toBeCloseTo(ARMY.respawnTime * SYNERGY.dwarfRespawn);
+    expect(army.list[0].maxHp).toBeCloseTo(army.list[0].baseMaxHp * SYNERGY.dwarfHp);
+    step(1);
+    const s = army.list[0];
+    const i = swarm.spawn(0, 0, 50);
+    place(swarm, i, s.position.x + 1, s.position.z);
+    // The swarm's grid (used for area hits) is rebuilt by its update.
+    swarm.update(0, 0, 0, 0.5, 0.25);
+    army.hurt(s, 1e9, time.value);
+    expect(s.fallen).toBe(true);
+    expect(swarm.isAlive(i)).toBe(false);
+  });
+
+  it("sylvan: ranged soldiers reach further from two", () => {
+    expect(rangerReaches(["ranger"])).toBe(false);
+    expect(rangerReaches(["ranger", "warden"])).toBe(true);
   });
 });

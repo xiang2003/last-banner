@@ -60,6 +60,8 @@ export interface Blockers {
   radius: Float32Array;
   /** Written by `update`: enemies within contact reach of each blocker. */
   touching: Uint16Array;
+  /** Written by `update`: summed contact damage of those enemies. */
+  pressure: Float32Array;
 }
 
 /** Animation slots every kind has (missing clips fall back to walk). */
@@ -355,6 +357,11 @@ export class EnemySwarm {
     if (this.chillUntil[i] < until) this.chillUntil[i] = until;
   }
 
+  /** True while enemy `i` is slowed. */
+  isChilled(i: number): boolean {
+    return this.chillUntil[i] > this.time.value;
+  }
+
   /**
    * Raise up to `max` raisable corpses within `r` of (x, z) with `hp`. Returns how many rose.
    */
@@ -465,7 +472,7 @@ export class EnemySwarm {
   /**
    * Step the simulation. Returns the contact damage of the hardest-hitting living enemy touching
    * the hero (within `contactReach` beyond the keep-out ring), 0 if none; per-blocker contacts go
-   * to `blockers.touching`.
+   * to `blockers.touching` and `blockers.pressure`.
    */
   update(
     dt: number,
@@ -485,7 +492,10 @@ export class EnemySwarm {
     const turn = 1 - Math.exp(-dt * TURN_RATE);
     let touchDamage = 0;
     const nb = blockers?.count ?? 0;
-    if (blockers) blockers.touching.fill(0, 0, nb);
+    if (blockers) {
+      blockers.touching.fill(0, 0, nb);
+      blockers.pressure.fill(0, 0, nb);
+    }
 
     grid.clear();
     for (let i = 0; i < n; i++) if (state[i] === ALIVE) grid.insert(i, x[i], z[i]);
@@ -591,7 +601,7 @@ export class EnemySwarm {
       }
       const touch = keepOut + contactReach;
       if (hd2 <= touch * touch && k.contactDamage > touchDamage) touchDamage = k.contactDamage;
-      if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach);
+      if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach, k.contactDamage);
 
       // Face the hero rather than the jittery velocity, so a jammed crowd still reads as "coming at you".
       if (faceX !== 0 || faceZ !== 0) yaw[i] = turnToward(yaw[i], yawToward(faceX, faceZ), turn);
@@ -618,7 +628,7 @@ export class EnemySwarm {
   }
 
   /** Push enemy `i` out of every blocker and count contacts. */
-  private collideBlockers(i: number, b: Blockers, r: number, reach: number): void {
+  private collideBlockers(i: number, b: Blockers, r: number, reach: number, damage: number): void {
     const { x, z } = this;
     for (let k = 0; k < b.count; k++) {
       const keep = b.radius[k] + r;
@@ -628,6 +638,7 @@ export class EnemySwarm {
       const reach2 = (keep + reach) * (keep + reach);
       if (d2 > reach2) continue;
       b.touching[k]++;
+      b.pressure[k] += damage;
       if (d2 < keep * keep) {
         const d = Math.sqrt(d2) || 1e-4;
         x[i] = b.x[k] + (dx / d) * keep;

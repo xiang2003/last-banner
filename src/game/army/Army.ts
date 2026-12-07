@@ -26,6 +26,15 @@ export interface ArmyOptions {
   rng?: Rng;
 }
 
+/** What the hero's passives do to the army (multipliers; 1 = unchanged). */
+export interface ArmyUpgrades {
+  hpMul: number;
+  damageMul: number;
+  respawnMul: number;
+}
+
+const NO_UPGRADES: ArmyUpgrades = { hpMul: 1, damageMul: 1, respawnMul: 1 };
+
 /** A faction's synergy right now: soldiers counted and the highest tier reached (0 = none). */
 export interface SynergyState {
   faction: FactionId;
@@ -33,14 +42,18 @@ export interface SynergyState {
   tier: number;
 }
 
-const SHOT_COLORS = { kingdom: 0xf2e6c8, horde: 0xb7c0c8 } as const;
+const SHOT_COLORS = { kingdom: 0xf2e6c8, horde: 0xb7c0c8, dwarf: 0xffb060, sylvan: 0xb8ff9a } as const;
 const MELEE_HIT_COLOR = 0xfff0c0;
 const SHIELD_COLOR = 0x7fc8ff;
-const BERSERK_COLOR = 0xff5030;
+const BERSERK_COLOR = 0xffa030;
 const HEAL_COLOR = 0x7dff9a;
 const DRUM_COLOR = 0xffb050;
 const CHAIN_COLOR = 0x9ad8ff;
 const SACRIFICE_COLOR = 0xffd060;
+const RUNE_COLOR = 0x8ab8ff;
+const GROVE_COLOR = 0x9aff8a;
+const BLAST_COLOR = 0xff9040;
+const RESPAWN_COLOR = 0xffe08a;
 /** How far a shaman's lightning jumps between enemies. */
 const CHAIN_JUMP = 3.5;
 /** Slots in the first ring; each further ring holds this many more. */
@@ -80,6 +93,7 @@ export class Army {
     z: new Float32Array(ARMY.maxSoldiers),
     radius: new Float32Array(ARMY.maxSoldiers).fill(ARMY.radius),
     touching: new Uint16Array(ARMY.maxSoldiers),
+    pressure: new Float32Array(ARMY.maxSoldiers),
   };
   formation: FormationId = STARTING_FORMATION;
   /** Enemies killed by soldiers this run. */
@@ -97,8 +111,9 @@ export class Army {
   private readonly chainHits = new Int32Array(8);
   private readonly near = new Int32Array(9);
   // Synergy tiers, refreshed whenever the roster changes.
-  private kingdomTier = 0;
-  private hordeTier = 0;
+  private readonly tier: Record<FactionId, number> = { kingdom: 0, horde: 0, dwarf: 0, sylvan: 0 };
+  private upgrades: ArmyUpgrades = NO_UPGRADES;
+  private swarm?: EnemySwarm;
   // Melee splash runs through one bound callback so attacks do not allocate closures.
   private hitDamage = 0;
   private hitX = 0;
@@ -108,6 +123,8 @@ export class Army {
   private hitDealt = 0;
   private readonly hitOne = (i: number): void => {
     this.hitDealt += this.hitDamage;
+    const slow = this.hitBy!.def.slow;
+    if (slow) this.hitSwarm!.chill(i, this.now + slow);
     if (this.hitSwarm!.damage(i, this.hitDamage, this.hitX, this.hitZ)) this.credit(this.hitBy!);
   };
   private readonly onShotImpact = (owner: Soldier, dealt: number, kills: number): void => {
@@ -179,9 +196,26 @@ export class Army {
       this.group.add(s.object);
       return s;
     });
-    this.kingdomTier = tierFor("kingdom", roster.factionCount("kingdom"));
-    this.hordeTier = tierFor("horde", roster.factionCount("horde"));
+    for (const f of FACTION_IDS) this.tier[f] = tierFor(f, roster.factionCount(f));
+    this.applyMultipliers();
     this.writeBlockers();
+  }
+
+  /** The hero's army passives (the session sets them whenever the loadout changes). */
+  setUpgrades(upgrades: ArmyUpgrades): void {
+    this.upgrades = upgrades;
+    this.applyMultipliers();
+  }
+
+  /** Seconds a soldier that falls now stays down. */
+  get respawnTime(): number {
+    const synergy = this.tier.dwarf >= 2 ? SYNERGY.dwarfRespawn : 1;
+    return Math.max(ARMY.minRespawnTime, ARMY.respawnTime * this.upgrades.respawnMul * synergy);
+  }
+
+  private applyMultipliers(): void {
+    const hpMul = this.upgrades.hpMul * (this.tier.dwarf >= 1 ? SYNERGY.dwarfHp : 1);
+    for (const s of this.soldiers) s.setMultipliers(hpMul, this.upgrades.damageMul);
   }
 
   clear(): void {
@@ -193,26 +227,26 @@ export class Army {
     this.kills = 0;
     this.shieldTimer = 0;
     this.nextSacrifice = 0;
-    this.kingdomTier = 0;
-    this.hordeTier = 0;
+    for (const f of FACTION_IDS) this.tier[f] = 0;
   }
 
   /** Damage from enemies touching soldiers, read from `blockers.touching` after the swarm moved. */
   applyContacts(dt: number, now: number): void {
     const b = this.blockers;
-    const taken = ARMY.contactDps * dt * this.damageTakenMul();
+    const rate = ARMY.contactHitsPerSecond * dt;
     for (let k = 0; k < b.count; k++) {
-      const n = Math.min(b.touching[k], ARMY.maxAttackers);
-      if (n > 0) {
-        const s = this.blockerOwner[k];
-        if (s.takeDamage(n * taken, now)) this.fell(s);
-      }
+      const n = b.touching[k];
+      if (n === 0) continue;
+      // Past the attacker cap, the average enemy's share of the pressure counts.
+      const pressure = b.pressure[k] * Math.min(1, ARMY.maxAttackers / n);
+      const s = this.blockerOwner[k];
+      if (s.takeDamage(pressure * rate * this.damageTakenMul(s), now)) this.fell(s, now);
     }
   }
 
   /** Hit soldier `s` with an enemy attack (formation and armour apply). */
   hurt(s: Soldier, amount: number, now: number): void {
-    if (s.takeDamage(amount * this.damageTakenMul(), now)) this.fell(s);
+    if (s.takeDamage(amount * this.damageTakenMul(s), now)) this.fell(s, now);
   }
 
   /** Where the army reports moments to feel (set by the session). */
@@ -220,26 +254,50 @@ export class Army {
     this.opts.cues = cues;
   }
 
-  private fell(s: Soldier): void {
+  private fell(s: Soldier, now: number): void {
+    s.respawnAt = now + this.respawnTime;
     this.opts.cues?.emit("soldierDown", s.position.x, s.position.z);
+    if (this.tier.dwarf >= 3 && this.swarm) this.blast(s, this.swarm);
   }
 
-  private damageTakenMul(): number {
-    return FORMATIONS[this.formation].damageTakenMul * (this.kingdomTier >= 1 ? SYNERGY.kingdomArmor : 1);
+  /** Dwarven powder keg: a fallen soldier takes the enemies around it down with it. */
+  private blast(s: Soldier, swarm: EnemySwarm): void {
+    const x = s.position.x;
+    const z = s.position.z;
+    this.hitSwarm = swarm;
+    this.hitBy = s;
+    this.hitDamage = SYNERGY.dwarfBlastDamage * ARMY.starMul[s.star - 1] * this.upgrades.damageMul;
+    this.hitX = x;
+    this.hitZ = z;
+    swarm.forEachAliveInRadius(x, z, SYNERGY.dwarfBlastRadius, this.hitOne);
+    this.opts.effects?.ring(x, z, SYNERGY.dwarfBlastRadius, BLAST_COLOR, 0.45);
+    this.opts.cues?.emit("fireballBlast", x, z, 0, SYNERGY.dwarfBlastRadius);
+  }
+
+  /** Share of damage soldier `s` takes: formation, kingdom armour, its own armour, rune auras. */
+  private damageTakenMul(s: Soldier): number {
+    let mul = FORMATIONS[this.formation].damageTakenMul * (s.def.damageTaken ?? 1);
+    if (this.tier.kingdom >= 1) mul *= SYNERGY.kingdomArmor;
+    return mul * this.auraBonus(s, "damageTaken");
   }
 
   /** Move, fight, revive and expire. `playing` false freezes everything but animation. */
   update(dt: number, now: number, swarm: EnemySwarm, hero: Hero, playing: boolean): void {
     this.now = now;
+    this.swarm = swarm;
     if (playing) {
       this.updateShield(dt, hero);
       this.updateBanners(now, hero);
       this.layoutSlots();
       const speed = hero.speed * hero.speedMul * ARMY.speedOverHero;
-      const regen = ARMY.regenPerSecond * dt;
+      const grove = this.tier.sylvan >= 3;
+      if (grove && hero.alive) hero.heal(SYNERGY.sylvanHeroRegen * dt);
       for (const s of this.soldiers) {
         if (!s.alive) continue;
-        s.hp = Math.min(s.maxHp, s.hp + s.maxHp * regen);
+        // Out of combat soldiers patch themselves up; the grove heals them even while fighting.
+        let regen = now - s.hurtAt >= ARMY.regenDelay ? ARMY.regenPerSecond : 0;
+        if (grove) regen = Math.max(regen, SYNERGY.sylvanRegen);
+        if (regen > 0) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * regen * dt);
         this.updateSoldier(s, dt, now, swarm, hero, speed);
       }
       this.projectiles.update(dt, swarm, this.onShotImpact);
@@ -261,7 +319,8 @@ export class Army {
     const sz = hero.position.z + this.slots[s.slot * 2 + 1];
     const def = s.def;
     const melee = def.role === "melee";
-    const reach = melee ? ARMY.radius + this.opts.enemyRadius + def.range : def.range * f.rangeMul;
+    const rangeMul = f.rangeMul * (this.tier.sylvan >= 1 ? SYNERGY.sylvanRange : 1);
+    const reach = melee ? ARMY.radius + this.opts.enemyRadius + def.range : def.range * rangeMul;
 
     // Left far behind (stuck behind a wall of enemies): rejoin at the slot.
     if (Math.hypot(s.position.x - sx, s.position.z - sz) > ARMY.leash) s.position.set(sx, 0, sz);
@@ -316,20 +375,32 @@ export class Army {
       s.swing(now, def.cooldown / attackSpeed);
       if (melee) this.strike(s, t, swarm);
       else if (def.chainJumps) this.chain(s, t, def.chainJumps, swarm);
-      else
-        this.projectiles.fire(
-          s,
-          s.position.x,
-          s.position.z,
-          tx,
-          tz,
-          def.projectileSpeed ?? 15,
-          s.damage,
-          def.splash,
-          SHOT_COLORS[def.faction],
-        );
+      else {
+        this.shoot(s, tx, tz);
+        // Sylvan volley: now and then a second shot, at another enemy when there is one.
+        if (this.tier.sylvan >= 2 && this.rng() < SYNERGY.sylvanExtraShot) {
+          const near = swarm.nearestAlive(s.position.x, s.position.z, 2, reach, this.near);
+          const u = near > 1 ? this.near[1] : t;
+          this.shoot(s, swarm.x[u], swarm.z[u]);
+        }
+      }
     }
     s.animate(dt, now, moving);
+  }
+
+  private shoot(s: Soldier, tx: number, tz: number): void {
+    const def = s.def;
+    this.projectiles.fire(
+      s,
+      s.position.x,
+      s.position.z,
+      tx,
+      tz,
+      def.projectileSpeed ?? 15,
+      s.damage,
+      def.splash,
+      SHOT_COLORS[def.faction],
+    );
   }
 
   private strike(s: Soldier, t: number, swarm: EnemySwarm): void {
@@ -346,6 +417,7 @@ export class Army {
       this.lifesteal(s, this.hitDealt);
       this.opts.effects?.ring(x, z, s.def.splash, MELEE_HIT_COLOR, 0.18);
     } else {
+      if (s.def.slow) swarm.chill(t, this.now + s.def.slow);
       if (swarm.damage(t, s.damage, s.position.x, s.position.z)) this.credit(s);
       this.lifesteal(s, s.damage);
       this.opts.effects?.ring(x, z, 0.5, MELEE_HIT_COLOR, 0.12);
@@ -377,7 +449,7 @@ export class Army {
     this.lifesteal(s, n * s.damage);
   }
 
-  /** Priests heal, drummers drum; both keep to their slot. */
+  /** Priests and druids heal, drummers and rune priests keep an aura; all keep to their slot. */
   private updateSupport(
     s: Soldier,
     dt: number,
@@ -401,11 +473,16 @@ export class Army {
     if (s.cooldown <= 0) {
       const def = s.def;
       s.cooldown = def.cooldown;
-      if (def.heal && this.healMostHurt(s, def.heal * ARMY.starMul[s.star - 1], hero)) {
+      const star = ARMY.starMul[s.star - 1];
+      if (def.heal && this.healMostHurt(s, def.heal * star, hero)) {
+        s.swing(now, 0.6);
+      } else if (def.healAll) {
+        this.healAround(s, def.healAll * star, hero);
         s.swing(now, 0.6);
       } else if (def.aura) {
         s.swing(now, 0.6);
-        this.opts.effects?.ring(s.position.x, s.position.z, def.aura.radius, DRUM_COLOR, 0.5);
+        const color = def.aura.damageTaken ? RUNE_COLOR : DRUM_COLOR;
+        this.opts.effects?.ring(s.position.x, s.position.z, def.aura.radius, color, 0.5);
       }
     }
     s.animate(dt, now, moving);
@@ -437,8 +514,20 @@ export class Army {
     return true;
   }
 
+  /** Druid's bloom: everyone in range (hero included) regains `amount`. */
+  private healAround(s: Soldier, amount: number, hero: Hero): void {
+    const range = s.def.range;
+    const near = (x: number, z: number) => Math.hypot(x - s.position.x, z - s.position.z) <= range;
+    if (hero.alive && near(hero.position.x, hero.position.z)) hero.heal(amount);
+    for (const o of this.soldiers) {
+      if (o.alive && near(o.position.x, o.position.z)) o.hp = Math.min(o.maxHp, o.hp + amount);
+    }
+    this.opts.effects?.ring(s.position.x, s.position.z, range, GROVE_COLOR, 0.6);
+    this.opts.cues?.emit("heal", s.position.x, s.position.z, 0, amount);
+  }
+
   private lifesteal(s: Soldier, dealt: number): void {
-    if (this.hordeTier < 3 || dealt <= 0 || !s.alive) return;
+    if (this.tier.horde < 3 || dealt <= 0 || !s.alive) return;
     s.hp = Math.min(s.maxHp, s.hp + dealt * SYNERGY.hordeLifesteal);
   }
 
@@ -447,11 +536,11 @@ export class Army {
    * place (it leaves a banner as usual) and the hero keeps some HP. Returns true if it happened.
    */
   sacrifice(hero: Hero, now: number): boolean {
-    if (this.kingdomTier < 3 || now < this.nextSacrifice) return false;
+    if (this.tier.kingdom < 3 || now < this.nextSacrifice) return false;
     let pick: Soldier | undefined;
     for (const s of this.soldiers) if (s.alive && (!pick || s.hp > pick.hp)) pick = s;
     if (!pick) return false;
-    pick.takeDamage(pick.hp + pick.shield + 1, now);
+    if (pick.takeDamage(pick.hp + pick.shield + 1, now)) this.fell(pick, now);
     hero.hp = hero.maxHp * SYNERGY.kingdomSacrificeHp;
     this.nextSacrifice = now + SYNERGY.kingdomSacrificeEvery;
     this.opts.effects?.ring(hero.position.x, hero.position.z, 1.6, SACRIFICE_COLOR, 0.6);
@@ -462,7 +551,7 @@ export class Army {
 
   private credit(s: Soldier): void {
     this.kills++;
-    if (this.hordeTier >= 2 && s.def.faction === "horde" && this.rng() < SYNERGY.hordeBerserkChance) {
+    if (this.tier.horde >= 2 && s.def.faction === "horde" && this.rng() < SYNERGY.hordeBerserkChance) {
       s.berserkUntil = this.now + SYNERGY.hordeBerserkTime;
       this.opts.effects?.ring(s.position.x, s.position.z, 1.0, BERSERK_COLOR, 0.35);
     }
@@ -470,25 +559,30 @@ export class Army {
 
   private attackSpeed(s: Soldier, now: number): number {
     let mul = FORMATIONS[this.formation].attackSpeedMul;
-    if (this.hordeTier >= 1) mul *= SYNERGY.hordeAttackSpeed;
+    if (this.tier.horde >= 1) mul *= SYNERGY.hordeAttackSpeed;
     if (now < s.berserkUntil) mul *= SYNERGY.hordeBerserkSpeed;
-    return mul * this.drumBonus(s);
+    return mul * this.auraBonus(s, "attackSpeed");
   }
 
-  /** The best drum aura reaching soldier `s` (drums do not stack). */
-  private drumBonus(s: Soldier): number {
+  /**
+   * The best aura of one kind reaching soldier `s` (auras of a kind do not stack): an attack-speed
+   * multiplier (drums, +0.1 per extra star) or a damage-taken share (runes, −0.05 per extra star).
+   */
+  private auraBonus(s: Soldier, kind: "attackSpeed" | "damageTaken"): number {
     let best = 1;
     for (const d of this.soldiers) {
-      const aura = d.def.aura;
-      if (!aura || !d.alive || d === s) continue;
-      if (Math.hypot(d.position.x - s.position.x, d.position.z - s.position.z) > aura.radius) continue;
-      best = Math.max(best, aura.attackSpeed + 0.1 * (d.star - 1));
+      const value = d.def.aura?.[kind];
+      if (value === undefined || !d.alive || d === s) continue;
+      const radius = d.def.aura!.radius;
+      if (Math.hypot(d.position.x - s.position.x, d.position.z - s.position.z) > radius) continue;
+      if (kind === "attackSpeed") best = Math.max(best, value + 0.1 * (d.star - 1));
+      else best = Math.min(best, value - 0.05 * (d.star - 1));
     }
     return best;
   }
 
   private updateShield(dt: number, hero: Hero): void {
-    if (this.kingdomTier < 2) {
+    if (this.tier.kingdom < 2) {
       this.shieldTimer = 0;
       return;
     }
@@ -504,9 +598,11 @@ export class Army {
     }
   }
 
-  /** Fallen soldiers: revived if the hero reaches the banner in time, otherwise gone for good. */
+  /**
+   * Fallen soldiers: back at once (at half HP) if the hero walks over the banner, otherwise they
+   * rise again by the hero when their respawn time is up.
+   */
   private updateBanners(now: number, hero: Hero): void {
-    let lost = false;
     for (const s of this.soldiers) {
       if (!s.fallen) continue;
       const d = Math.hypot(s.position.x - hero.position.x, s.position.z - hero.position.z);
@@ -514,12 +610,14 @@ export class Army {
         s.revive(ARMY.reviveHp);
         this.opts.effects?.ring(s.position.x, s.position.z, 1.2, 0xffd060, 0.4);
         this.opts.cues?.emit("soldierRevive", s.position.x, s.position.z);
-      } else if (now - s.fallenAt >= ARMY.bannerTime) {
-        this.roster?.remove(s.uid);
-        lost = true;
+      } else if (now >= s.respawnAt) {
+        const a = this.rng() * Math.PI * 2;
+        s.position.set(hero.position.x + Math.cos(a) * 1.5, 0, hero.position.z + Math.sin(a) * 1.5);
+        s.revive(ARMY.respawnHp);
+        this.opts.effects?.ring(s.position.x, s.position.z, 1.2, RESPAWN_COLOR, 0.5);
+        this.opts.cues?.emit("soldierRevive", s.position.x, s.position.z);
       }
     }
-    if (lost && this.roster) this.sync(this.roster, hero.position.x, hero.position.z);
   }
 
   /** Melee soldiers take the inner slots, ranged ones the outer. */

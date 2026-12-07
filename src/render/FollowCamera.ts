@@ -3,6 +3,9 @@ import * as THREE from "three";
 /**
  * Fixed-angle orthographic camera that eases toward a target. The camera itself is snapped to the
  * pixel grid so the static world does not shimmer as it scrolls; moving units stay sub-pixel.
+ * What snapping leaves over is `subPixel`: shifting the upscaled picture by it scrolls smoothly.
+ * Without that shift the picture steps a whole game pixel at a time, and on a diagonal the two
+ * axes step out of rhythm (screen-up runs at sin(pitch) of the speed), so it judders.
  */
 export class FollowCamera {
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
@@ -13,6 +16,8 @@ export class FollowCamera {
   private unitsPerPixel = 0.05;
   private shakeX = 0;
   private shakeY = 0;
+  /** Game pixels (right, down) to move the rendered picture by to put the camera back on its focus. */
+  readonly subPixel = { x: 0, y: 0 };
 
   constructor(
     private readonly viewHeight: number,
@@ -62,8 +67,13 @@ export class FollowCamera {
     const upp = this.unitsPerPixel;
     // Screen-right is world +X; screen-up on the ground plane is world -Z scaled by sin(pitch).
     // Shake moves the camera by whole pixels, so the shaken picture stays on the pixel grid.
-    const x = (Math.round(this.focus.x / upp) - this.shakeX) * upp;
-    const screenUp = (Math.round((-this.focus.z * this.sinPitch) / upp) + this.shakeY) * upp;
+    const px = this.focus.x / upp;
+    const py = (-this.focus.z * this.sinPitch) / upp;
+    const x = (Math.round(px) - this.shakeX) * upp;
+    const screenUp = (Math.round(py) + this.shakeY) * upp;
+    // The camera sits short of its focus by the rounding; the picture moves the other way.
+    this.subPixel.x = Math.round(px) - px;
+    this.subPixel.y = py - Math.round(py);
     this.snapped.set(x, 0, -screenUp / this.sinPitch);
     this.camera.position.copy(this.snapped).add(this.offset);
     this.camera.lookAt(this.snapped);

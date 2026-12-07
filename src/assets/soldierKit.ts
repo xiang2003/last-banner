@@ -18,6 +18,14 @@ const PLACEHOLDER_LOOKS: Record<SoldierId, PlaceholderSoldierLook> = {
   mage: { body: 0x5a3fa8, skin: 0xe0b48a, weapon: "bow" },
   shaman: { body: 0x4a6a8a, skin: 0x6f9a3c, weapon: "bow" },
   drummer: { body: 0x9a3a2a, skin: 0x6f9a3c, weapon: "blade" },
+  shieldbearer: { body: 0x8a6a4a, skin: 0xd8a07a, weapon: "blade" },
+  musketeer: { body: 0x6a4a3a, skin: 0xd8a07a, weapon: "bow" },
+  engineer: { body: 0xa06a2a, skin: 0xd8a07a, weapon: "bow" },
+  runePriest: { body: 0x4a5a8a, skin: 0xd8a07a, weapon: "bow" },
+  warden: { body: 0x3a7a5a, skin: 0xf0d0b0, weapon: "blade" },
+  ranger: { body: 0x4a8a3a, skin: 0xf0d0b0, weapon: "bow" },
+  treant: { body: 0x6a4a2a, skin: 0x5a8a3a, weapon: "blade" },
+  druid: { body: 0x7aa05a, skin: 0xf0d0b0, weapon: "bow" },
 };
 
 const SOLDIER_IDS = Object.keys(SOLDIERS) as SoldierId[];

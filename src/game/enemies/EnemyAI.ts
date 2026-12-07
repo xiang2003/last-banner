@@ -8,7 +8,7 @@ const SUMMONER_DISTANCE = 6.5;
 const CAST_TIME = 1.0;
 /** Skeletons a summoner raises from bare ground when there are not enough corpses. */
 const FRESH_RAISES = 3;
-const AIM_COLOR = 0xff5a3a;
+const AIM_COLOR = 0xff2a55;
 const CAST_COLOR = 0xa070ff;
 
 // Behaviour steps, stored in swarm.phase.

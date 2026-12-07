@@ -81,6 +81,16 @@ describe("Loadout", () => {
     expect(l.rollOffers(seededRng(2), "recruit")).toEqual(heal);
   });
 
+  it("offers army upgrades only once there are soldiers", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    const armyCards = () =>
+      l.upgradeCandidates().filter((o) => o.kind === "passive" && "army" in PASSIVES[o.id]).length;
+    expect(armyCards()).toBe(0);
+    l.roster.recruit("footman");
+    expect(armyCards()).toBe(3);
+  });
+
   it("makes every third level a recruit draft", () => {
     expect([2, 3, 4, 5, 6, 9, 10].map(draftKindAt)).toEqual([
       "upgrade",

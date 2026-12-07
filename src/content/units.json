@@ -16,5 +16,13 @@
   "priest": { "file": "rts-units-priest.glb", "role": "ally" },
   "mage": { "file": "rts-units-mage.glb", "role": "ally" },
   "orc-shaman": { "file": "rts-units-orc-shaman.glb", "role": "ally" },
-  "war-drummer": { "file": "rts-units-war-drummer.glb", "role": "ally" }
+  "war-drummer": { "file": "rts-units-war-drummer.glb", "role": "ally" },
+  "dwarf-shieldbearer": { "file": "rts-units-dwarf-shieldbearer.glb", "role": "ally" },
+  "dwarf-musketeer": { "file": "rts-units-dwarf-musketeer.glb", "role": "ally" },
+  "dwarf-engineer": { "file": "rts-units-dwarf-engineer.glb", "role": "ally" },
+  "rune-priest": { "file": "rts-units-rune-priest.glb", "role": "ally" },
+  "grove-warden": { "file": "rts-units-grove-warden.glb", "role": "ally" },
+  "ranger": { "file": "rts-units-ranger.glb", "role": "ally" },
+  "treant": { "file": "rts-units-treant.glb", "role": "ally" },
+  "elf-druid": { "file": "rts-units-elf-druid.glb", "role": "ally" }
 }

@@ -107,7 +107,7 @@ export class Hazards {
     speed: number,
     damage: number,
     range: number,
-    color = 0xb4ff6a,
+    color = 0xff6a7a,
   ): void {
     if (this.shotCount >= MAX_SHOTS) return;
     this.cues?.emit("enemyShot", x, z);

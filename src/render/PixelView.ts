@@ -1,9 +1,13 @@
 import * as THREE from "three";
 
+/** Spare game pixels rendered past each edge of the window. */
+const MARGIN = 1;
+
 /**
  * Renders the 3D scene at a low internal resolution and lets CSS scale the canvas up by a whole
  * number with nearest-neighbour filtering, so every game pixel is a crisp N×N block. The width
- * follows the window's aspect ratio; the height stays near `targetHeight`.
+ * follows the window's aspect ratio; the height stays near `targetHeight`. One spare game pixel
+ * on every side lets `shift` slide the picture by a fraction of a pixel without showing an edge.
  */
 export class PixelView {
   readonly renderer: THREE.WebGLRenderer;
@@ -12,6 +16,9 @@ export class PixelView {
   /** Device pixels per game pixel. */
   scale = 1;
   onResize?: (width: number, height: number) => void;
+  /** Canvases laid over this one that must move with it (the effects layer). */
+  readonly layers: HTMLElement[] = [];
+  private lastShift = "";
 
   constructor(
     container: HTMLElement,
@@ -33,12 +40,26 @@ export class PixelView {
     const deviceW = window.innerWidth * dpr;
     const deviceH = window.innerHeight * dpr;
     this.scale = Math.max(1, Math.round(deviceH / this.targetHeight));
-    this.width = Math.ceil(deviceW / this.scale);
-    this.height = Math.ceil(deviceH / this.scale);
+    this.width = Math.ceil(deviceW / this.scale) + 2 * MARGIN;
+    this.height = Math.ceil(deviceH / this.scale) + 2 * MARGIN;
     this.renderer.setSize(this.width, this.height, false);
     const style = this.renderer.domElement.style;
     style.width = `${(this.width * this.scale) / dpr}px`;
     style.height = `${(this.height * this.scale) / dpr}px`;
+    this.lastShift = "";
     this.onResize?.(this.width, this.height);
+  }
+
+  /** Slide the picture (and its layers) by (`x`, `y`) game pixels, right and down. */
+  shift(x: number, y: number): void {
+    const css = this.scale / (window.devicePixelRatio || 1);
+    // Whole device pixels: the upscale stays crisp, and a still camera writes nothing.
+    const tx = Math.round((x - MARGIN) * this.scale) * (css / this.scale);
+    const ty = Math.round((y - MARGIN) * this.scale) * (css / this.scale);
+    const transform = `translate(${tx}px, ${ty}px)`;
+    if (transform === this.lastShift) return;
+    this.lastShift = transform;
+    this.renderer.domElement.style.transform = transform;
+    for (const layer of this.layers) layer.style.transform = transform;
   }
 }
