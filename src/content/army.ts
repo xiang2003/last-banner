@@ -253,6 +253,211 @@ export const SOLDIERS = {
 
 export type SoldierId = keyof typeof SOLDIERS;
 
+/**
+ * Every n-th attack (or, for support, every n-th pulse) is an empowered one. Melee: a blow on
+ * everything within `radius` of the soldier. Ranged: a shot that explodes over `radius`. Drums:
+ * a war cry that sends the soldiers in the aura berserk.
+ */
+export interface Empowered {
+  n: number;
+  radius?: number;
+  damageMul?: number;
+  /** Seconds the enemies it hits are held in place. */
+  root?: number;
+  /** Extra knock-back speed (m/s) on the enemies it hits. */
+  shove?: number;
+  /** Share of its own max HP the soldier regains. */
+  selfHeal?: number;
+  /** Seconds the soldiers in the aura go berserk. */
+  berserk?: number;
+}
+
+/** Ground that hurts enemies standing on it for a while (burning, thorny). */
+export interface GroundZone {
+  radius: number;
+  /** Damage per second, as a share of the soldier's own damage. */
+  dpsMul: number;
+  seconds: number;
+  /** Enemies on it are slowed too. */
+  slow?: boolean;
+  /** One zone at most this often per soldier (seconds). */
+  every?: number;
+  color: number;
+}
+
+/**
+ * What a star changes in how a soldier fights. ★2 adds its traits; ★3 adds its own on top and
+ * keeps ★2's. Fields are read by the army.
+ */
+export interface TraitFx {
+  /** Extra knock-back speed (m/s) on every melee hit. */
+  shove?: number;
+  every?: Empowered;
+  /** Enemies a shot passes through after the first. */
+  pierce?: number;
+  /** More shots per attack, each at another enemy in range. */
+  extraShots?: number;
+  /** A landed shot bounces on to the nearest other enemy this many times. */
+  bounce?: number;
+  /** Seconds the enemies it hits stay slowed. */
+  slow?: number;
+  /** Seconds the enemies it hits are held in place (the common crowd only). */
+  root?: number;
+  /** Seconds the enemies it hits take more damage from every source. */
+  expose?: number;
+  /** The lightning's last jump strikes the ground: damage over `radius` around it. */
+  chainBlast?: { radius: number; damageMul: number };
+  zone?: GroundZone;
+  /** A blast scatters this many smaller blasts around it. */
+  cluster?: { count: number; radius: number; damageMul: number };
+  /** Share of max HP regained per kill. */
+  killHeal?: number;
+  /** Damage multiplier against elites and bosses. */
+  bigDamage?: number;
+  /** Damage per second to every enemy touching it, as a share of its own damage. */
+  thorns?: number;
+  /** Healers: allies healed at once (the most hurt first). */
+  healTargets?: number;
+  /** Healers: the healed also gain a shield of this share of the heal. */
+  healShield?: number;
+  /** Drums: soldiers in the aura deal this much more damage. */
+  auraDamage?: number;
+  /** Runes: each pulse shields the soldiers in the aura for this share of their max HP. */
+  pulseShield?: number;
+  /** Runes: each pulse hits the enemies in the aura for this much (× star) and slows them. */
+  pulseDamage?: number;
+  /** Druid: seconds the enemies in the bloom stay slowed. */
+  bloomSlow?: number;
+  /** Druid: seconds the bloom takes off the respawn of fallen soldiers in range. */
+  bloomRespawn?: number;
+}
+
+export interface StarTrait {
+  name: string;
+  /** One line for the recruit card and the army panel. */
+  text: string;
+  fx: TraitFx;
+}
+
+const FIRE = 0xff8030;
+const THORN = 0x6fcf4f;
+
+/** ★2 and ★3 traits: stars change how a soldier fights, not only its numbers. */
+export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
+  footman: [
+    { name: "盾擊", text: "每次攻擊都把敵人撞退", fx: { shove: 5 } },
+    {
+      name: "旋風斬",
+      text: "每第 3 次攻擊改為旋身斬，砍中 2.2 公尺內所有敵人",
+      fx: { every: { n: 3, radius: 2.2, damageMul: 1.5 } },
+    },
+  ],
+  archer: [
+    { name: "穿透箭", text: "箭矢貫穿，最多再射穿 2 名敵人", fx: { pierce: 2 } },
+    { name: "三連射", text: "每次同時射出 3 支箭，各射不同敵人", fx: { extraShots: 2 } },
+  ],
+  grunt: [
+    { name: "嗜血", text: "每擊殺一名敵人回復 6% 最大生命", fx: { killHeal: 0.06 } },
+    {
+      name: "震地",
+      text: "每第 3 擊重砸地面，2 公尺內敵人定身 1.2 秒",
+      fx: { every: { n: 3, radius: 2, damageMul: 1.3, root: 1.2 } },
+    },
+  ],
+  axe: [
+    { name: "迴旋斧", text: "斧頭落地後再彈向附近另一名敵人", fx: { bounce: 1 } },
+    { name: "斷筋", text: "斧頭彈跳 2 次，打中的敵人減速 2 秒", fx: { bounce: 2, slow: 2 } },
+  ],
+  priest: [
+    { name: "雙重治療", text: "一次治療 2 名傷勢最重的隊友", fx: { healTargets: 2 } },
+    { name: "聖盾", text: "被治療者另外獲得等同治療量的護盾", fx: { healShield: 1 } },
+  ],
+  mage: [
+    { name: "冰霜法球", text: "爆炸範圍內的敵人減速 2 秒", fx: { slow: 2 } },
+    {
+      name: "大爆炸",
+      text: "每第 3 顆法球化為巨型爆炸（範圍更大、傷害 ×1.5），並定身 1 秒",
+      fx: { every: { n: 3, radius: 3, damageMul: 1.5, root: 1 } },
+    },
+  ],
+  shaman: [
+    { name: "麻痺", text: "被閃電打中的敵人定身 0.6 秒", fx: { root: 0.6 } },
+    {
+      name: "落雷",
+      text: "閃電最後一跳化為落雷，炸傷 2 公尺內所有敵人",
+      fx: { chainBlast: { radius: 2, damageMul: 2 } },
+    },
+  ],
+  drummer: [
+    { name: "戰歌", text: "鼓聲範圍內的兵種傷害 +15%", fx: { auraDamage: 1.15 } },
+    {
+      name: "戰吼",
+      text: "每第 3 次鼓聲讓範圍內兵種狂暴 4 秒，攻速再提升",
+      fx: { every: { n: 3, berserk: 4 } },
+    },
+  ],
+  shieldbearer: [
+    { name: "尖刺盾", text: "貼身的敵人持續受到反傷", fx: { thorns: 1 } },
+    {
+      name: "盾牆衝擊",
+      text: "每第 6 次攻擊猛撞地面，擊退 2.5 公尺內敵人並定身 1 秒",
+      fx: { every: { n: 6, radius: 2.5, damageMul: 1, root: 1, shove: 6 } },
+    },
+  ],
+  musketeer: [
+    { name: "穿甲彈", text: "子彈貫穿一整排敵人", fx: { pierce: 8 } },
+    { name: "重彈", text: "對精英與頭目的傷害 ×2", fx: { bigDamage: 2 } },
+  ],
+  engineer: [
+    {
+      name: "燃燒彈",
+      text: "爆炸處燃燒 3 秒，灼傷踏入的敵人",
+      fx: { zone: { radius: 1.8, dpsMul: 0.4, seconds: 3, color: FIRE } },
+    },
+    {
+      name: "集束炸藥",
+      text: "爆炸後再向四周炸開 3 顆子炸藥",
+      fx: { cluster: { count: 3, radius: 1.3, damageMul: 0.5 } },
+    },
+  ],
+  runePriest: [
+    { name: "符文護盾", text: "每次符文脈動給範圍內兵種 6% 最大生命的護盾", fx: { pulseShield: 0.06 } },
+    { name: "符文爆發", text: "符文脈動同時灼傷並減速範圍內的敵人", fx: { pulseDamage: 14 } },
+  ],
+  warden: [
+    { name: "纏根", text: "打中的敵人被藤蔓定身 0.6 秒", fx: { root: 0.6 } },
+    {
+      name: "荊棘地",
+      text: "攻擊處長出荊棘 2.5 秒，踏入的敵人受傷並減速",
+      fx: { zone: { radius: 1.3, dpsMul: 0.6, seconds: 2.5, slow: true, every: 1.5, color: THORN } },
+    },
+  ],
+  ranger: [
+    { name: "分裂箭", text: "每次多射 1 支箭給另一名敵人", fx: { extraShots: 1 } },
+    { name: "獵人印記", text: "被射中的敵人 3 秒內受到所有傷害 +25%", fx: { expose: 3 } },
+  ],
+  treant: [
+    { name: "根縛", text: "重砸讓範圍內敵人定身 1 秒", fx: { root: 1 } },
+    {
+      name: "地震波",
+      text: "每第 2 次重砸引發震波，擊退 3 公尺內所有敵人並回復自身 8% 生命",
+      fx: { every: { n: 2, radius: 3, damageMul: 1, shove: 7, selfHeal: 0.08 } },
+    },
+  ],
+  druid: [
+    { name: "纏繞綻放", text: "綻放時範圍內敵人減速 2 秒", fx: { bloomSlow: 2 } },
+    { name: "重生之種", text: "綻放讓範圍內倒下的兵種復活時間縮短 3 秒", fx: { bloomRespawn: 3 } },
+  ],
+};
+
+/** The traits a soldier of `type` has at `star` (★3 includes ★2's). */
+export function traitsAt(type: SoldierId, star: number): TraitFx {
+  const [two, three] = STAR_TRAITS[type];
+  if (star >= 3) return { ...two.fx, ...three.fx };
+  if (star === 2) return { ...two.fx };
+  return {};
+}
+
 export const ARMY = {
   /** Most soldiers following the hero at once. */
   maxSoldiers: 12,

@@ -378,6 +378,13 @@ body {
   opacity: 0.9;
 }
 
+/* What a soldier's stars bring (recruit cards). */
+.ui-card-note {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ui-gold);
+}
+
 /* The debug overlay moves below the top bar now that the game has its own UI. */
 .hud {
   top: 56px;
@@ -425,6 +432,12 @@ body {
 .ui-soldier-hp-fill {
   height: 100%;
   background: #7ad86a;
+}
+
+.ui-soldier-trait {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  color: var(--ui-gold);
 }
 
 .ui-soldier-status {

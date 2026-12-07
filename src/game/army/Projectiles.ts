@@ -7,10 +7,33 @@ const MAX_SHOTS = 64;
 const HIT_RADIUS = 0.45;
 const HEIGHT = 1.0;
 
+/** A shot's star traits, decided when it is fired. */
+export interface ShotTraits {
+  /** Enemies it may still pass through after the first. */
+  pierce: number;
+  /** Times it may still bounce on to another enemy after landing. */
+  bounce: number;
+  /** An empowered shot (the mage's every-third orb): the army decides what that means on impact. */
+  big: boolean;
+  /** An enemy it must not hit first (the one a bouncing axe just left), or −1. */
+  skip: number;
+}
+
+/** How the army hears about shots: it owns the damage (credit, statuses) and what a landing leaves. */
+export interface ShotHooks {
+  /** Shot from `owner` hits enemy `i` for `damage`, from (fromX, fromZ). */
+  hit(owner: Soldier, i: number, damage: number, fromX: number, fromZ: number, big: boolean): void;
+  /** The shot is done at (x, z); `last` is the enemy it hit last (−1 if none). */
+  landed(owner: Soldier, x: number, z: number, last: number, bounce: number, big: boolean): void;
+}
+
+const PLAIN: ShotTraits = { pierce: 0, bounce: 0, big: false, skip: -1 };
+
 /**
  * Arrows and axes in flight. Each flies straight at where its target stood; it hits the first
- * enemy it touches, or lands where it was aimed. Positions are a structure of arrays; the shooter
- * is kept so a kill can be credited to it.
+ * enemy it touches, or lands where it was aimed. A piercing shot keeps flying through enemies until
+ * it runs out of pierce or range. Positions are a structure of arrays; the shooter is kept so the
+ * army can credit kills and apply its traits.
  */
 export class Projectiles {
   count = 0;
@@ -22,23 +45,30 @@ export class Projectiles {
   private readonly speed = new Float32Array(MAX_SHOTS);
   private readonly damage = new Float32Array(MAX_SHOTS);
   private readonly splash = new Float32Array(MAX_SHOTS);
+  private readonly pierce = new Uint8Array(MAX_SHOTS);
+  private readonly bounce = new Uint8Array(MAX_SHOTS);
+  private readonly big = new Uint8Array(MAX_SHOTS);
+  private readonly last = new Int32Array(MAX_SHOTS);
   private readonly owner: (Soldier | null)[] = Array.from({ length: MAX_SHOTS }, () => null);
   private readonly mesh: (THREE.Mesh | null)[] = Array.from({ length: MAX_SHOTS }, () => null);
-  private readonly one = new Int32Array(1);
+  private readonly one = new Int32Array(2);
   // Splash hits run through one bound callback so impacts do not allocate closures.
-  private hitDamage = 0;
+  private hitB = 0;
   private hitX = 0;
   private hitZ = 0;
-  private hitKills = 0;
-  private hitCount = 0;
-  private hitSwarm?: EnemySwarm;
+  private hooks?: ShotHooks;
   private readonly hitOne = (i: number): void => {
-    this.hitCount++;
-    if (this.hitSwarm!.damage(i, this.hitDamage, this.hitX, this.hitZ)) this.hitKills++;
+    const b = this.hitB;
+    this.hooks!.hit(this.owner[b]!, i, this.damage[b], this.hitX, this.hitZ, this.big[b] === 1);
+    this.last[b] = i;
   };
 
   constructor(private readonly effects?: Effects) {}
 
+  /**
+   * Fire a shot from (x, z) toward (tx, tz). It lands after `travel` metres (default: at the
+   * target), or on the first enemy it touches.
+   */
   fire(
     owner: Soldier,
     x: number,
@@ -49,6 +79,8 @@ export class Projectiles {
     damage: number,
     splash: number,
     color: number,
+    traits: ShotTraits = PLAIN,
+    travel = 0,
   ): void {
     if (this.count >= MAX_SHOTS) return;
     const ax = tx - x;
@@ -59,25 +91,23 @@ export class Projectiles {
     this.z[b] = z;
     this.dx[b] = ax / d;
     this.dz[b] = az / d;
-    this.left[b] = d;
+    this.left[b] = Math.max(d, travel);
     this.speed[b] = speed;
     this.damage[b] = damage;
     this.splash[b] = splash;
+    this.pierce[b] = traits.pierce;
+    this.bounce[b] = traits.bounce;
+    this.big[b] = traits.big ? 1 : 0;
+    this.last[b] = traits.skip;
     this.owner[b] = owner;
     const mesh = this.effects?.acquireBolt(color) ?? null;
     if (mesh) mesh.rotation.set(0, Math.atan2(-ax, -az), 0);
     this.mesh[b] = mesh;
   }
 
-  /**
-   * Move every shot. On impact, `onImpact(owner, dealt, kills)` reports the damage it dealt in
-   * total and how many enemies it killed.
-   */
-  update(
-    dt: number,
-    swarm: EnemySwarm,
-    onImpact: (owner: Soldier, dealt: number, kills: number) => void,
-  ): void {
+  /** Move every shot; damage and landings go to `hooks`. */
+  update(dt: number, swarm: EnemySwarm, hooks: ShotHooks): void {
+    this.hooks = hooks;
     for (let b = this.count - 1; b >= 0; b--) {
       const step = Math.min(this.speed[b] * dt, this.left[b]);
       this.x[b] += this.dx[b] * step;
@@ -87,9 +117,23 @@ export class Projectiles {
 
       const touching = swarm.anyAliveInRadius(this.x[b], this.z[b], HIT_RADIUS);
       if (!touching && this.left[b] > 0) continue;
-      const kills = this.impact(b, swarm);
-      const owner = this.owner[b];
-      if (owner) onImpact(owner, this.hitCount * this.damage[b], kills);
+      const fresh = this.freshTarget(b, swarm);
+      // Still passing through the enemy it just pierced (or bounced off): fly on.
+      if (fresh < 0 && this.last[b] >= 0 && this.left[b] > 0) continue;
+      const owner = this.owner[b]!;
+      if (this.splash[b] > 0) this.blast(b, swarm);
+      else if (fresh >= 0) {
+        this.last[b] = fresh;
+        const fromX = this.x[b] - this.dx[b];
+        const fromZ = this.z[b] - this.dz[b];
+        hooks.hit(owner, fresh, this.damage[b], fromX, fromZ, this.big[b] === 1);
+        // A piercing shot flies on through.
+        if (this.pierce[b] > 0 && this.left[b] > 0) {
+          this.pierce[b]--;
+          continue;
+        }
+      }
+      hooks.landed(owner, this.x[b], this.z[b], this.last[b], this.bounce[b], this.big[b] === 1);
       this.remove(b);
     }
   }
@@ -99,24 +143,21 @@ export class Projectiles {
     this.count = 0;
   }
 
-  private impact(b: number, swarm: EnemySwarm): number {
+  /** The nearest enemy touching shot `b` that it has not just hit, or −1 (run only on contact). */
+  private freshTarget(b: number, swarm: EnemySwarm): number {
+    const found = swarm.nearestAlive(this.x[b], this.z[b], 2, HIT_RADIUS + 0.2, this.one);
+    for (let k = 0; k < found; k++) if (this.one[k] !== this.last[b]) return this.one[k];
+    return -1;
+  }
+
+  private blast(b: number, swarm: EnemySwarm): void {
     const x = this.x[b];
     const z = this.z[b];
-    if (this.splash[b] > 0) {
-      this.hitSwarm = swarm;
-      this.hitDamage = this.damage[b];
-      this.hitX = x - this.dx[b];
-      this.hitZ = z - this.dz[b];
-      this.hitKills = 0;
-      this.hitCount = 0;
-      swarm.forEachAliveInRadius(x, z, this.splash[b], this.hitOne);
-      this.effects?.ring(x, z, this.splash[b], 0xc8f070, 0.2);
-      return this.hitKills;
-    }
-    this.hitCount = 0;
-    if (swarm.nearestAlive(x, z, 1, HIT_RADIUS + 0.2, this.one) === 0) return 0;
-    this.hitCount = 1;
-    return swarm.damage(this.one[0], this.damage[b], x - this.dx[b], z - this.dz[b]) ? 1 : 0;
+    this.hitB = b;
+    this.hitX = x - this.dx[b];
+    this.hitZ = z - this.dz[b];
+    swarm.forEachAliveInRadius(x, z, this.splash[b], this.hitOne);
+    this.effects?.ring(x, z, this.splash[b], 0xc8f070, 0.2);
   }
 
   private remove(b: number): void {
@@ -131,6 +172,10 @@ export class Projectiles {
     this.speed[b] = this.speed[last];
     this.damage[b] = this.damage[last];
     this.splash[b] = this.splash[last];
+    this.pierce[b] = this.pierce[last];
+    this.bounce[b] = this.bounce[last];
+    this.big[b] = this.big[last];
+    this.last[b] = this.last[last];
     this.owner[b] = this.owner[last];
     this.mesh[b] = this.mesh[last];
     this.owner[last] = null;

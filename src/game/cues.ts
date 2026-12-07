@@ -48,6 +48,8 @@ export type CueName =
   | "merge"
   | "heal"
   | "lastStand"
+  /** A soldier's empowered blow (★3 whirl, ground slam, shockwave); size = its radius. */
+  | "soldierSlam"
   // Progress.
   /** value = XP of the gem. */
   | "gemPickup"

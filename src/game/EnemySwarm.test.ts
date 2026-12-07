@@ -2,7 +2,7 @@ import type * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { ENEMIES, ENEMY_INDEX } from "../content/enemies";
 import { ENEMY_RADIUS, SWARM_OPTIONS, makeSwarm, place } from "../test-support/fixtures";
-import { MODE, type EnemySwarm } from "./EnemySwarm";
+import { EXPOSE_MUL, MODE, type EnemySwarm } from "./EnemySwarm";
 
 const HERO_R = 0.5;
 const REACH = 0.25;
@@ -222,5 +222,42 @@ describe("EnemySwarm kinds", () => {
     swarm.goalSpeed[i] = 10;
     step(swarm, time, 0.5, 0, -20);
     expect(swarm.x[i]).toBeGreaterThan(3.5);
+  });
+});
+
+describe("EnemySwarm statuses", () => {
+  const eliteKind = Object.values(ENEMIES).findIndex((d) => "elite" in d && d.elite);
+
+  it("a root holds the crowd in place but not elites", () => {
+    const { swarm, time } = makeSwarm();
+    const crowd = swarm.spawn(0, 0, 10);
+    const elite = swarm.spawn(0, 0, 10, eliteKind);
+    place(swarm, crowd, 6, 0);
+    place(swarm, elite, -6, 0);
+    swarm.root(crowd, 5);
+    swarm.root(elite, 5);
+    step(swarm, time, 1);
+    expect(swarm.isRooted(crowd)).toBe(true);
+    expect(swarm.x[crowd]).toBeCloseTo(6, 1);
+    expect(swarm.isRooted(elite)).toBe(false);
+    expect(swarm.x[elite]).toBeGreaterThan(-5.5);
+  });
+
+  it("an exposed enemy takes more damage from every hit", () => {
+    const { swarm } = makeSwarm({ knockback: 0 });
+    const i = swarm.spawn(0, 0, 100);
+    swarm.expose(i, 5);
+    swarm.damage(i, 10, 0, 0);
+    expect(swarm.hp[i]).toBeCloseTo(100 - 10 * EXPOSE_MUL);
+  });
+
+  it("a shove pushes an enemy away from where it came from", () => {
+    const { swarm, time } = makeSwarm({ knockback: 0 });
+    const i = swarm.spawn(0, 0, 100);
+    place(swarm, i, 8, 0);
+    swarm.root(i, 10);
+    swarm.shove(i, 7, 0, 6);
+    step(swarm, time, 0.3);
+    expect(swarm.x[i]).toBeGreaterThan(8.3);
   });
 });

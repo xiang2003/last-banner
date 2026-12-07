@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARMY, SOLDIERS, type SoldierId } from "../content/army";
+import { ARMY, SOLDIERS, STAR_TRAITS, type SoldierId } from "../content/army";
 import { xpToNext } from "../content/balance";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { seededRng } from "../util/rng";
@@ -123,5 +123,15 @@ describe("Loadout", () => {
   it("describes new items and level-ups differently", () => {
     expect(describeOffer({ kind: "weapon", id: "fireball", level: 1 }).tag).toBe("新武器");
     expect(describeOffer({ kind: "weapon", id: "fireball", level: 2 }).tag).toBe("Lv 2");
+  });
+
+  it("says what a soldier's stars bring on its recruit cards", () => {
+    const [two, three] = STAR_TRAITS.footman;
+    const fresh = describeOffer({ kind: "recruit", id: "footman", star: 1, isNew: true });
+    expect(fresh.note).toContain(two.name);
+    expect(fresh.note).toContain(three.name);
+    const merge = describeOffer({ kind: "recruit", id: "footman", star: 3, isNew: false });
+    expect(merge.tag).toBe("合成 ★3");
+    expect(merge.note).toContain(three.text);
   });
 });
