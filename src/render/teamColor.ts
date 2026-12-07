@@ -11,6 +11,13 @@ const TEAM_HUE_MIN = 205;
 const TEAM_HUE_MAX = 260;
 const TEAM_SATURATION_MIN = 0.45;
 
+/**
+ * The hostile colour for effects. Everything enemies do (telegraph edges, projectile halos) carries
+ * it, like their crimson trim; the hero's and the army's effects never use it, so "is that mine or
+ * theirs?" reads at a glance.
+ */
+export const HOSTILE_FX = 0xff1f4f;
+
 export const TEAM_HUES = {
   /** The pack's own colour: the player's side. */
   kingdom: 232,

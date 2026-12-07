@@ -48,6 +48,9 @@ export interface BossBar {
   boss: boolean;
   invulnerable: boolean;
   status: string;
+  /** Where it stands (for the off-screen pointer). */
+  x: number;
+  z: number;
 }
 
 const STILL: MoveVector = { x: 0, z: 0 };
@@ -311,6 +314,8 @@ export class Session {
         boss,
         invulnerable: swarm.invulnerable[i] === 1,
         status: brain?.status ?? "",
+        x: swarm.x[i],
+        z: swarm.z[i],
       };
     }
     return best;
@@ -446,6 +451,11 @@ export class Session {
     const stats = this.loadout.passiveStats();
     const { hero, army } = this.parts;
     army.sync(this.loadout.roster, hero.position.x, hero.position.z);
+    army.setUpgrades({
+      hpMul: stats.soldierHpMul,
+      damageMul: stats.soldierDamageMul,
+      respawnMul: stats.respawnMul,
+    });
     hero.speedMul = stats.moveSpeedMul;
     hero.setMaxHpBonus(stats.maxHpBonus);
     hero.armor = stats.armor;

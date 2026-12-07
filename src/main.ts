@@ -78,6 +78,7 @@ async function main(): Promise<void> {
   );
   const fxPool = new FxPool(CONFIG.fxBudget);
   const fxLayer = new PixelFxLayer(app, fxPool, follow.camera);
+  view.layers.push(fxLayer.canvas);
   const fitLayers = (w: number, h: number) => {
     follow.setViewport(w, h);
     const style = renderer.domElement.style;
@@ -240,6 +241,7 @@ async function main(): Promise<void> {
     shake.update(pause.paused ? 0 : dt);
     follow.setShake(shake.x, shake.y);
     follow.update(hero.position, dt);
+    view.shift(follow.subPixel.x, follow.subPixel.y);
     renderer.render(scene, follow.camera);
     fxLayer.render();
     ui.update();

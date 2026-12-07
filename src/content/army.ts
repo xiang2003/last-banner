@@ -5,7 +5,7 @@ import type { UnitId } from "./units";
  * balance.ts, every number a designer might tune lives here. Units: metres, seconds, hit points.
  */
 
-export type FactionId = "kingdom" | "horde";
+export type FactionId = "kingdom" | "horde" | "dwarf" | "sylvan";
 /** melee: fights at its slot. ranged: shoots from it. support: never attacks; heals or drums. */
 export type SoldierRole = "melee" | "ranged" | "support";
 
@@ -30,8 +30,17 @@ export interface SoldierDef {
   chainJumps?: number;
   /** Support: HP restored to the most hurt ally in `range` every `cooldown` (scales with star). */
   heal?: number;
-  /** Support: soldiers within `radius` attack this much faster (+0.1 per extra star). */
-  aura?: { radius: number; attackSpeed: number };
+  /** Support: HP restored to every ally in `range` (hero included) every `cooldown` (scales with star). */
+  healAll?: number;
+  /**
+   * Support: soldiers within `radius` attack this much faster (+0.1 per extra star) and/or take
+   * this share of damage (−0.05 per extra star). Auras of one kind do not stack.
+   */
+  aura?: { radius: number; attackSpeed?: number; damageTaken?: number };
+  /** Share of damage this soldier takes (its own armour; 1 = none). */
+  damageTaken?: number;
+  /** Seconds the enemies it hits stay slowed. */
+  slow?: number;
 }
 
 export const SOLDIERS = {
@@ -137,6 +146,109 @@ export const SOLDIERS = {
     splash: 0,
     aura: { radius: 5, attackSpeed: 1.25 },
   },
+  shieldbearer: {
+    name: "矮人盾衛",
+    unit: "dwarf-shieldbearer",
+    faction: "dwarf",
+    role: "melee",
+    blurb: "身披重甲，受到的傷害 −40%，用盾撞開身前敵人",
+    maxHp: 200,
+    damage: 12,
+    cooldown: 0.9,
+    range: 0.7,
+    splash: 0.9,
+    damageTaken: 0.6,
+  },
+  musketeer: {
+    name: "矮人火槍手",
+    unit: "dwarf-musketeer",
+    faction: "dwarf",
+    role: "ranged",
+    blurb: "射程最遠，裝填緩慢，一槍重創單一目標",
+    maxHp: 80,
+    damage: 46,
+    cooldown: 2.0,
+    range: 11,
+    projectileSpeed: 32,
+    splash: 0,
+  },
+  engineer: {
+    name: "矮人工兵",
+    unit: "dwarf-engineer",
+    faction: "dwarf",
+    role: "ranged",
+    blurb: "拋出炸藥包，炸開一大片敵人",
+    maxHp: 110,
+    damage: 30,
+    cooldown: 2.2,
+    range: 7.5,
+    projectileSpeed: 9,
+    splash: 2.1,
+  },
+  runePriest: {
+    name: "符文祭司",
+    unit: "rune-priest",
+    faction: "dwarf",
+    role: "support",
+    blurb: "不攻擊；符文讓附近兵種受到的傷害 −25%",
+    maxHp: 120,
+    damage: 0,
+    cooldown: 2.4,
+    range: 0,
+    splash: 0,
+    aura: { radius: 5, damageTaken: 0.75 },
+  },
+  warden: {
+    name: "林地守衛",
+    unit: "grove-warden",
+    faction: "sylvan",
+    role: "melee",
+    blurb: "出手快的近戰兵，打中的敵人被藤蔓纏住減速",
+    maxHp: 130,
+    damage: 14,
+    cooldown: 0.6,
+    range: 0.8,
+    splash: 0.7,
+    slow: 1.5,
+  },
+  ranger: {
+    name: "遊俠",
+    unit: "ranger",
+    faction: "sylvan",
+    role: "ranged",
+    blurb: "連珠快箭，射速最快的遠程兵",
+    maxHp: 75,
+    damage: 10,
+    cooldown: 0.45,
+    range: 9.5,
+    projectileSpeed: 24,
+    splash: 0,
+  },
+  treant: {
+    name: "樹人",
+    unit: "treant",
+    faction: "sylvan",
+    role: "melee",
+    blurb: "最高的生命，緩慢重砸一大片敵人",
+    maxHp: 260,
+    damage: 34,
+    cooldown: 1.9,
+    range: 0.9,
+    splash: 1.7,
+  },
+  druid: {
+    name: "德魯伊",
+    unit: "elf-druid",
+    faction: "sylvan",
+    role: "support",
+    blurb: "不攻擊；定時回復範圍內所有兵種與英雄",
+    maxHp: 90,
+    damage: 0,
+    cooldown: 3,
+    range: 5,
+    splash: 0,
+    healAll: 7,
+  },
 } as const satisfies Record<string, SoldierDef>;
 
 export type SoldierId = keyof typeof SOLDIERS;
@@ -154,19 +266,28 @@ export const ARMY = {
   speedOverHero: 1.2,
   /** A soldier this far from its slot is teleported back (left behind behind a wall of enemies). */
   leash: 14,
-  /** Damage per second each touching enemy deals to a soldier. */
-  contactDps: 4,
+  /**
+   * A touching enemy deals its own contact damage (the hero's per-hit figure) this many times per
+   * second to a soldier, so bigger enemies hurt soldiers more.
+   */
+  contactHitsPerSecond: 1.5,
   /** At most this many enemies hurt one soldier at a time (a mob cannot delete it in one frame). */
   maxAttackers: 3,
-  /** Living soldiers heal this share of their max HP per second. */
-  regenPerSecond: 0.03,
-  /** A fallen soldier leaves a banner; the hero walking over it within this time revives it. */
-  bannerTime: 10,
+  /** Soldiers out of combat heal this share of their max HP per second… */
+  regenPerSecond: 0.04,
+  /** …once they have taken no damage for this long. */
+  regenDelay: 3,
+  /** A fallen soldier leaves a banner and rises again by the hero after this many seconds. */
+  respawnTime: 12,
+  /** Upgrades and synergies never bring the respawn below this. */
+  minRespawnTime: 3,
+  /** Share of max HP a soldier comes back with when it respawns. */
+  respawnHp: 1,
   /** Small, and only after a moment, so reviving takes walking over on purpose (the shield wall's
    * ring sits well outside it). */
   bannerPickupRadius: 0.8,
   bannerArmDelay: 1,
-  /** Share of max HP a revived soldier comes back with. */
+  /** Share of max HP a soldier picked up from its banner (before the respawn) comes back with. */
   reviveHp: 0.5,
   /** Every this many levels (Lv 3, 6, 9 …) the level-up is a recruit draft instead of upgrades. */
   recruitEvery: 3,
@@ -240,6 +361,22 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
       { count: 6, text: "全隊吸血：兵種造成傷害的 15% 回復自身" },
     ],
   },
+  dwarf: {
+    name: "矮人山堡",
+    tiers: [
+      { count: 2, text: "全隊最大生命 +15%" },
+      { count: 4, text: "兵種復活冷卻 −40%" },
+      { count: 6, text: "兵種倒下時引爆火藥，重創周圍敵人" },
+    ],
+  },
+  sylvan: {
+    name: "精靈林地",
+    tiers: [
+      { count: 2, text: "遠程兵種射程 +15%" },
+      { count: 4, text: "遠程兵種攻擊時 25% 機率多射一發" },
+      { count: 6, text: "兵種戰鬥中也會回復生命，英雄每秒回復 1 生命" },
+    ],
+  },
 };
 
 /** Synergy numbers, kept next to the tier texts above. */
@@ -256,4 +393,14 @@ export const SYNERGY = {
   /** HP share the hero keeps after a soldier takes the fatal blow. */
   kingdomSacrificeHp: 0.3,
   hordeLifesteal: 0.15,
+  dwarfHp: 1.15,
+  dwarfRespawn: 0.6,
+  /** Blast when a soldier falls: damage (× the soldier's star multiplier) and radius. */
+  dwarfBlastDamage: 70,
+  dwarfBlastRadius: 2.6,
+  sylvanRange: 1.15,
+  sylvanExtraShot: 0.25,
+  /** Share of max HP per second soldiers regain even while fighting. */
+  sylvanRegen: 0.015,
+  sylvanHeroRegen: 1,
 } as const;

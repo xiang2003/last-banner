@@ -21,7 +21,31 @@ const TURN_RATE = 12;
 /** Stars make a soldier a little bigger, on top of the colour change. */
 const STAR_SCALE = 0.1;
 const HURT_FLASH = 0.1;
-const BANNER_COLORS = { kingdom: 0x2f5fb3, horde: 0x4f8a2b } as const;
+const BANNER_COLORS = { kingdom: 0x2f5fb3, horde: 0x4f8a2b, dwarf: 0xc0782a, sylvan: 0x6fd6c0 } as const;
+/** Health bar over the head: size in metres and height above the ground (× the star scale). */
+const BAR_WIDTH = 0.9;
+const BAR_HEIGHT = 0.1;
+const BAR_Y = 2.05;
+const BAR_BACK = 0x1a0f0a;
+
+let barBack: THREE.SpriteMaterial | undefined;
+
+/** A sprite bar that always faces the camera: a dark back and a fill anchored at its left end. */
+function makeHealthBar(): { bar: THREE.Group; fill: THREE.Sprite } {
+  barBack ??= new THREE.SpriteMaterial({ color: BAR_BACK, depthTest: false });
+  const bar = new THREE.Group();
+  const back = new THREE.Sprite(barBack);
+  back.scale.set(BAR_WIDTH + 0.06, BAR_HEIGHT + 0.06, 1);
+  back.renderOrder = 20;
+  const fill = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x5fd35f, depthTest: false }));
+  fill.center.set(0, 0.5);
+  fill.position.x = -BAR_WIDTH / 2;
+  fill.scale.set(BAR_WIDTH, BAR_HEIGHT, 1);
+  fill.renderOrder = 21;
+  bar.add(back, fill);
+  bar.visible = false;
+  return { bar, fill };
+}
 
 let bannerParts: { pole: THREE.BoxGeometry; cloth: THREE.BoxGeometry; wood: THREE.Material } | undefined;
 
@@ -47,12 +71,19 @@ export class Soldier {
   readonly object = new THREE.Group();
   readonly position: THREE.Vector3;
   readonly def: SoldierDef;
-  readonly maxHp: number;
-  readonly damage: number;
+  /** Max HP and damage at this star, before upgrades and synergies (see `setMultipliers`). */
+  readonly baseMaxHp: number;
+  readonly baseDamage: number;
+  maxHp: number;
+  damage: number;
   hp: number;
   shield = 0;
   fallen = false;
   fallenAt = 0;
+  /** When a fallen soldier rises again by the hero (set by the army when it falls). */
+  respawnAt = 0;
+  /** Last time damage got through the shield (regeneration waits for a quiet moment). */
+  hurtAt = -Infinity;
   /** Seconds until the next attack may start. */
   cooldown = 0;
   berserkUntil = 0;
@@ -60,6 +91,8 @@ export class Soldier {
   slot = 0;
   private readonly body: THREE.Object3D;
   private readonly banner: THREE.Object3D;
+  private readonly bar: THREE.Group;
+  private readonly barFill: THREE.Sprite;
   private readonly mixer: THREE.AnimationMixer;
   private readonly idle: THREE.AnimationAction;
   private readonly run: THREE.AnimationAction;
@@ -79,8 +112,10 @@ export class Soldier {
   ) {
     this.def = SOLDIERS[type];
     const mul = ARMY.starMul[star - 1];
-    this.maxHp = this.def.maxHp * mul;
-    this.damage = this.def.damage * mul;
+    this.baseMaxHp = this.def.maxHp * mul;
+    this.baseDamage = this.def.damage * mul;
+    this.maxHp = this.baseMaxHp;
+    this.damage = this.baseDamage;
     this.hp = this.maxHp;
 
     this.body = kit.body(type, star);
@@ -91,7 +126,9 @@ export class Soldier {
       if (mesh.isMesh) this.materials.push(mesh.material as THREE.Material);
     });
     this.banner = makeBanner(BANNER_COLORS[this.def.faction]);
-    this.object.add(this.body, this.banner);
+    ({ bar: this.bar, fill: this.barFill } = makeHealthBar());
+    this.bar.position.y = BAR_Y * (1 + STAR_SCALE * (star - 1));
+    this.object.add(this.body, this.banner, this.bar);
     this.position = this.object.position;
 
     const clips = kit.clips(type);
@@ -116,7 +153,10 @@ export class Soldier {
     const absorbed = Math.min(this.shield, amount);
     this.shield -= absorbed;
     this.hp -= amount - absorbed;
-    if (absorbed < amount) this.hurtUntil = now + HURT_FLASH;
+    if (absorbed < amount) {
+      this.hurtUntil = now + HURT_FLASH;
+      this.hurtAt = now;
+    }
     if (this.hp > 0) return false;
     this.hp = 0;
     this.fallen = true;
@@ -128,7 +168,18 @@ export class Soldier {
     return true;
   }
 
-  /** Back on its feet (its banner was picked up). */
+  /**
+   * Scale max HP and damage from upgrades and synergies. Current HP keeps its share of the max, so
+   * an upgrade never heals or hurts.
+   */
+  setMultipliers(hpMul: number, damageMul: number): void {
+    const share = this.hp / this.maxHp;
+    this.maxHp = this.baseMaxHp * hpMul;
+    this.damage = this.baseDamage * damageMul;
+    this.hp = this.fallen ? 0 : this.maxHp * share;
+  }
+
+  /** Back on its feet (its banner was picked up, or its respawn came up). */
   revive(hpShare: number): void {
     this.fallen = false;
     this.hp = this.maxHp * hpShare;
@@ -159,6 +210,7 @@ export class Soldier {
 
   /** Advance animation; `moving` picks run or idle when not attacking or fallen. */
   animate(dt: number, now: number, moving: boolean): void {
+    this.updateBar();
     if (!this.fallen && now >= this.attackUntil) this.play(moving ? this.run : this.idle);
     const hurt = now < this.hurtUntil;
     for (const m of this.materials) {
@@ -166,6 +218,16 @@ export class Soldier {
       if (emissive) emissive.setRGB(hurt ? 0.8 : 0, hurt ? 0.1 : 0, hurt ? 0.05 : 0);
     }
     this.mixer.update(dt);
+  }
+
+  /** Show the bar only when hurt; it stays level however the soldier faces. */
+  private updateBar(): void {
+    const share = this.fallen ? 1 : Math.max(0, this.hp / this.maxHp);
+    this.bar.visible = share < 0.995;
+    if (!this.bar.visible) return;
+    this.bar.rotation.y = -this.object.rotation.y;
+    this.barFill.scale.x = BAR_WIDTH * share;
+    this.barFill.material.color.setHex(share > 0.6 ? 0x5fd35f : share > 0.3 ? 0xf0c040 : 0xe8483a);
   }
 
   private play(next: THREE.AnimationAction, fade = FADE, restart = false): void {

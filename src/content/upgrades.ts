@@ -67,6 +67,12 @@ export interface PassiveStats {
   armor: number;
   /** HP regained per second. */
   regen: number;
+  /** Soldiers' max HP multiplier. */
+  soldierHpMul: number;
+  /** Soldiers' damage multiplier. */
+  soldierDamageMul: number;
+  /** Fallen soldiers' respawn time multiplier (lower is sooner). */
+  respawnMul: number;
 }
 
 export const NO_PASSIVES: PassiveStats = {
@@ -77,6 +83,9 @@ export const NO_PASSIVES: PassiveStats = {
   cooldownMul: 1,
   armor: 0,
   regen: 0,
+  soldierHpMul: 1,
+  soldierDamageMul: 1,
+  respawnMul: 1,
 };
 
 interface UpgradeBase<S> {
@@ -84,6 +93,8 @@ interface UpgradeBase<S> {
   /** One line per level describing what that level adds. */
   describe: (level: number) => string;
   levels: readonly S[];
+  /** Only offered once the hero has soldiers (it does nothing without them). */
+  army?: true;
 }
 
 export const WEAPONS = {
@@ -203,6 +214,24 @@ export const PASSIVES = {
     name: "再生",
     describe: () => "每秒回復 0.4 生命",
     levels: LEVELS_5.map((l) => ({ regen: 0.4 * l })),
+  },
+  armory: {
+    name: "軍需鎧甲",
+    describe: () => "兵種最大生命 +15%",
+    army: true,
+    levels: LEVELS_5.map((l) => ({ soldierHpMul: 1 + 0.15 * l })),
+  },
+  drill: {
+    name: "操練",
+    describe: () => "兵種傷害 +12%",
+    army: true,
+    levels: LEVELS_5.map((l) => ({ soldierDamageMul: 1 + 0.12 * l })),
+  },
+  medic: {
+    name: "戰地醫官",
+    describe: () => "兵種復活冷卻 −12%",
+    army: true,
+    levels: LEVELS_5.map((l) => ({ respawnMul: 1 - 0.12 * l })),
   },
 } as const satisfies Record<string, UpgradeBase<Partial<PassiveStats>>>;
 
