@@ -4,6 +4,8 @@ import { defineConfig } from "vite";
 const pixelfx = fileURLToPath(new URL("./third_party/pixelfx/src/", import.meta.url));
 
 export default defineConfig({
+  // "/" locally; scripts/deploy-pages.mjs builds with "/<repo>/" for GitHub Pages.
+  base: process.env.BASE_PATH ?? "/",
   build: { target: "es2022", chunkSizeWarningLimit: 1200 },
   resolve: {
     // pixelfx is vendored as plain JavaScript (see third_party/pixelfx/SOURCE.md); types in

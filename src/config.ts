@@ -33,8 +33,11 @@ export const CONFIG = {
    */
   fxBudget: numberParam("fx", 3, 0, 20),
 
-  /** Where scripts/sync-units.mjs puts the models the game uses (public/units). */
-  unitsBasePath: "/units/",
+  /**
+   * Where scripts/sync-units.mjs puts the models the game uses (public/units). Follows Vite's
+   * `base`, so the build also works under a sub-path such as GitHub Pages' /<repo>/.
+   */
+  unitsBasePath: `${import.meta.env.BASE_URL}units/`,
 
   /** Debug performance overlay (`?hud=1`, or press H). */
   showHud: params.get("hud") === "1",

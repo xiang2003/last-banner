@@ -24,6 +24,7 @@ npm run dev
 | `npm run lint`         | oxlint，警告也視為失敗                                                                            |
 | `npm run format`       | Prettier 自動排版                                                                                 |
 | `npm run sync-units`   | 依 `src/content/units.json` 從素材包同步模型並驗證雜湊                                            |
+| `npm run deploy:pages` | 用本機的素材包建置，推到 `gh-pages` 分支發佈到 GitHub Pages（見下方「發佈」）                     |
 | `npm run sync-pixelfx` | 依 `src/render/fxLibrary.ts` 的 import 從 `vendor/pixelfx` 複製用到的特效到 `third_party/pixelfx` |
 
 ## 開發流程
@@ -106,6 +107,21 @@ $env:SIM_ONLY = "army"; $env:SIM_SEEDS = "1,2,3"; $env:SIM_TRACE = "1"; npm run 
 - 提交訊息用 [Conventional Commits](https://www.conventionalcommits.org/)：`feat(swarm): add death animation`。
 - **絕不提交** `vendor/`、`public/units/`（授權禁止散布原始檔），已在 `.gitignore`。
 - `third_party/pixelfx/` 要提交（MIT，附 LICENSE 與 NOTICE），但不要手改：改 `fxLibrary.ts` 的 import 後跑 `npm run sync-pixelfx` 重新產生。
+
+## 發佈（GitHub Pages）
+
+網址：https://xiang2003.github.io/last-banner/
+
+```powershell
+npm run deploy:pages
+```
+
+- 在**本機**建置，因為素材包不在 Git 裡，GitHub Actions 只拿得到替代單位。授權允許把模型包在遊戲裡發佈（見 [ASSETS.md](ASSETS.md)）。
+- 腳本會檢查 `vendor/rts-units` 存在、`dist/units` 有模型，否則中止，不會發佈只有替代單位的版本。
+- 工作樹有未提交的變更時會中止（`-- --allow-dirty` 可略過，部署紀錄會標 `+dirty`）；`-- --dry-run` 只建置不推送。
+- 以 `/<repo>/` 為 `base` 建置（Vite 的 `BASE_PATH` 環境變數），程式裡的資源路徑都要跟著 `import.meta.env.BASE_URL`，不要寫死 `/`。
+- `gh-pages` 每次都換成一個全新的 commit（強制推送），舊版本與舊的模型檔不會累積在 repo 歷史裡。
+- 本機預覽子路徑版本：建置後執行 `npx vite preview --base /last-banner/`。
 
 ## 除錯工具
 

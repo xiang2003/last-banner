@@ -4,6 +4,14 @@
 
 ## [未發佈]
 
+### 新增
+
+- `npm run deploy:pages`：在本機用素材包建置，推到 `gh-pages` 發佈到 GitHub Pages。
+
+### 變更
+
+- 模型路徑跟著 Vite 的 `base`，遊戲可以放在子路徑（例如 `/last-banner/`）下執行。
+
 ## [0.5.0] - 2026-12-07 · M5 手感
 
 ### 新增

@@ -15,7 +15,7 @@
 | 包進遊戲發佈給玩家（即使玩家能拆出來） | 把模型或素材包當成自己的素材商品     |
 | 不需署名                               |                                      |
 
-因此：**素材包與同步出來的模型都不進 Git**（`vendor/`、`public/units/` 在 `.gitignore`）。打包後的遊戲（`dist/`）可以發佈。
+因此：**素材包與同步出來的模型都不進 Git**（`vendor/`、`public/units/` 在 `.gitignore`）。打包後的遊戲（`dist/`）可以發佈：`npm run deploy:pages` 把它放上 GitHub Pages，模型只出現在 `gh-pages` 分支的建置結果中（每次部署覆蓋，不留歷史）。
 
 ### 放置與同步
 
