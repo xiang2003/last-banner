@@ -4,7 +4,8 @@ import type { UnitSource } from "../assets/unitLoader";
 import { ENEMIES, ENEMY_CLIPS, ENEMY_IDS, type EnemyId } from "../content/enemies";
 import { ANIM, type EnemySwarm } from "../game/EnemySwarm";
 import { applyUnitMaterials } from "./materials";
-import { TEAM_HUES } from "./teamColor";
+import { artSize, BOSS_CROWN, ELITE_ARROW, markerSprite } from "./markers";
+import { HOSTILE_FX, TEAM_HUES } from "./teamColor";
 
 const FLASH = new THREE.Color(0.9, 0.15, 0.1);
 const WARD = new THREE.Color(0.15, 0.35, 0.9);
@@ -12,8 +13,8 @@ const NONE = new THREE.Color(0, 0, 0);
 const FADE = 0.12;
 const ENEMY_SCALE = ENEMY_IDS.map((id) => ENEMIES[id].scale);
 const IS_BOSS = ENEMY_IDS.map((id) => "boss" in ENEMIES[id] && ENEMIES[id].boss === true);
-/** Elites: a crimson ring underfoot and a crimson marker overhead. Bosses: gold, bigger, doubled. */
-const ELITE_MARK = 0xff1f4f;
+/** Elites: a crimson ring underfoot and a crimson arrow overhead. Bosses add a gold ring and crown. */
+const ELITE_MARK = HOSTILE_FX;
 const BOSS_MARK = 0xffd040;
 /** Marker height above the feet, in the model's own (unscaled) metres, and its bob. */
 const MARK_Y = 2.5;
@@ -26,7 +27,7 @@ interface View {
   /** One action per animation slot (ANIM). */
   actions: THREE.AnimationAction[];
   materials: THREE.MeshToonMaterial[];
-  /** The marker floating overhead (bobs and spins). */
+  /** The marker floating overhead (bobs; its sprites always face the camera). */
   marker: THREE.Object3D;
   active?: THREE.AnimationAction;
   slot: number;
@@ -93,10 +94,9 @@ export class EnemyModels {
       }
       const glow = swarm.flashUntil[i] > now ? FLASH : swarm.invulnerable[i] ? WARD : NONE;
       for (const m of view.materials) m.emissive.copy(glow);
-      // Dead ones keep no marker; live ones bob and turn (on the shared clock, so pause stills them).
+      // Dead ones keep no marker; live ones bob (on the shared clock, so pause stills them).
       view.marker.visible = swarm.isAlive(i);
       view.marker.position.y = MARK_Y + Math.sin(now * 3 + uid) * MARK_BOB;
-      view.marker.rotation.y = now * 2 - swarm.yaw[i];
       view.mixer.update(dt);
     }
     for (const [uid, view] of this.views) {
@@ -166,7 +166,7 @@ export class EnemyModels {
     // Sized to the body (the model's own scale is applied on top).
     ring.scale.setScalar(this.radius.get(kind)! / ENEMIES.boneGolem.radius / ENEMY_SCALE[kind]);
     object.add(ring);
-    const marker = makeMarker(boss);
+    const marker = makeMarker(boss, ENEMY_SCALE[kind]);
     object.add(marker);
     this.group.add(object);
     const mixer = new THREE.AnimationMixer(object);
@@ -180,28 +180,18 @@ function ringMaterial(color: number, opacity: number): THREE.MeshBasicMaterial {
 }
 
 /**
- * The overhead marker: a downward point (a "this one" arrow) drawn over everything. Bosses get a
- * bigger gold one with a crown of three spikes; elites a small crimson one.
+ * The overhead marker: a crimson arrow pointing down at the enemy; a boss also wears a big gold
+ * crown above it. Both are pixel-art sprites at a fixed size on screen whatever the model's scale.
  */
-function makeMarker(boss: boolean): THREE.Object3D {
-  const material = new THREE.MeshBasicMaterial({
-    color: boss ? BOSS_MARK : ELITE_MARK,
-    depthTest: false,
-    transparent: true,
-  });
+function makeMarker(boss: boolean, scale: number): THREE.Object3D {
   const marker = new THREE.Group();
-  const size = boss ? 0.42 : 0.26;
-  const point = new THREE.Mesh(new THREE.ConeGeometry(size, size * 1.6, 4).rotateX(Math.PI), material);
-  point.renderOrder = 30;
-  marker.add(point);
+  const arrow = markerSprite(ELITE_ARROW, scale);
+  marker.add(arrow);
   if (boss) {
-    for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI * 2;
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 4), material);
-      spike.position.set(Math.cos(a) * 0.3, size * 0.8 + 0.17, Math.sin(a) * 0.3);
-      spike.renderOrder = 30;
-      marker.add(spike);
-    }
+    const crown = markerSprite(BOSS_CROWN, scale);
+    // Stacked just above the arrow, in the model's own (unscaled) metres.
+    crown.position.y = (artSize(ELITE_ARROW).height / 2 + artSize(BOSS_CROWN).height / 2 + 0.05) / scale;
+    marker.add(crown);
   }
   return marker;
 }

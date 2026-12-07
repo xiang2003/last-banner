@@ -262,6 +262,12 @@ export const ARMY = {
   starMul: [1, 1.8, 3.2],
   /** Body radius used for blocking enemies. */
   radius: 0.45,
+  /**
+   * Soldiers never stand closer than this to the hero's centre (hero radius + soldier radius): the
+   * hero walks through its own ranks and they step aside, instead of overlapping it. Kept below
+   * the shield wall's ring (1.35 m).
+   */
+  heroClearance: 0.95,
   /** Soldiers run this much faster than the hero's base speed, so they can catch up. */
   speedOverHero: 1.2,
   /** A soldier this far from its slot is teleported back (left behind behind a wall of enemies). */
