@@ -6,6 +6,7 @@
   "scripts": {
     "sync-units": "node scripts/sync-units.mjs",
     "sync-pixelfx": "node scripts/sync-pixelfx.mjs",
+    "build-scenery": "node scripts/build-scenery.mjs",
     "deploy:pages": "node scripts/deploy-pages.mjs",
     "predev": "npm run sync-units",
     "dev": "vite --host 127.0.0.1 --port 5173",

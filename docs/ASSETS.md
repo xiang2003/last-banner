@@ -74,6 +74,22 @@ public/units/              ← `npm run sync-units` 產生，只含遊戲用到�
 - `gallery/fonts` 的字型**不在** MIT 範圍內，不要使用。
 - 其 Claude Code skill 的「發佈到 Patch」段落會建議 `curl | sh` 安裝 CLI 並公開發佈，本專案不採用。
 
+## 自然場景素材包（CC0）
+
+- 來源：Quaternius 的低多邊形自然素材（樹、岩石、樹樁、草、灌木，OBJ＋MTL，只用材質顏色、沒有貼圖）。兩包都是 **CC0**，可以自由使用、修改與轉散布，不需署名。
+- 原始檔放在 `vendor/nature/`（不進版控）：
+  ```
+  vendor/nature/
+    nature-pack/   ← 150 個模型：四季與積雪版的樹、岩石、樹樁、原木、草、灌木、仙人掌…
+    trees-pack/    ← 45 棵較高的樹：Birch、DeadBirch、DeadTree、Pine、Tree（各 5–10 公尺）
+  ```
+- 遊戲用的模型列在 `src/content/scenery.json`。`npm run build-scenery` 把它們轉成一個 `public/scenery/nature.glb`（**進版控**，約 730 KiB、gzip 後約 380 KiB）：
+  - 每個模型一個節點，名稱就是 OBJ 檔名（`DeadTree_3`），保留原本的公尺單位與原點（樹幹底部）。
+  - 只保留頂點位置與顏色（材質的 Kd 直接寫進頂點色），貼圖座標與法線丟掉，遊戲用平面著色。
+  - trees-pack 的材質是等貼圖用的灰色佔位，顏色改由 `scenery.json` 的 `materials` 指定。
+- 改了清單之後要重跑 `npm run build-scenery` 並提交新的 `nature.glb`；`Scenery.test.ts` 會檢查兩者一致。
+- 各戰場放哪些模型、多密、多高、怎麼調色，寫在 `src/content/scenery.ts`（目前只有第一戰場）。積雪、秋季、仙人掌、棕櫚等版本留給之後的戰場。
+
 ## 安全檢查紀錄
 
 | 日期       | 對象                     | 結果                                                                                              |
@@ -81,4 +97,5 @@ public/units/              ← `npm run sync-units` 產生，只含遊戲用到�
 | 2026-12-04 | RTS Units 0.1.0          | 265 個檔案 sha256 全部與 manifest 相符；無可執行檔；showroom 不連外                               |
 | 2026-12-04 | pixelfx 0.3.1            | 執行時無相依；工具只呼叫本機 ffmpeg；略過其 `curl \| sh` 發佈步驟                                 |
 | 2026-12-07 | pixelfx 0.3.1（5294518） | 複製進 third_party 的檔案只有純運算的 JS（不連網、不碰 DOM、無 eval）；不含 gallery 字型          |
+| 2026-12-08 | 自然場景素材包（CC0）    | 只有 OBJ／MTL 純文字（195 個模型），沒有貼圖、腳本或其他檔案；MTL 不引用外部檔案                  |
 | 2026-12-04 | ohmygame（評估後未採用） | Skill 本身無害但需安裝其桌面 App；App 安裝檔未簽章、預設開啟使用分析、內建 agent 預設跳過權限確認 |

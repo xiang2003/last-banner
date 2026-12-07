@@ -1,6 +1,8 @@
 import * as THREE from "three";
 
 const SIZE = 400;
+/** Half the side of the square that scenery and gravestones are scattered over. */
+export const SCATTER_EXTENT = SIZE * 0.45;
 /** Metres covered by one repeat of the ground texture (64 px → ~16 px per metre, close to 1:1 on screen). */
 const TILE_METERS = 4;
 
@@ -68,7 +70,10 @@ function scatter(
   return mesh;
 }
 
-/** The first battlefield's floor: a dim wasteland with gravestones and rocks for motion reference. */
+/**
+ * The first battlefield's floor: a dim wasteland with gravestones for motion reference. Trees, rocks
+ * and grass come from the scenery file (world/Scenery.ts), loaded separately.
+ */
 export function createGround(): THREE.Group {
   const rand = mulberry32(1337);
   const group = new THREE.Group();
@@ -79,7 +84,7 @@ export function createGround(): THREE.Group {
   );
   group.add(floor);
 
-  const spread = SIZE * 0.45;
+  const spread = SCATTER_EXTENT;
   const pos = new THREE.Vector3();
   const quat = new THREE.Quaternion();
   const euler = new THREE.Euler();
@@ -97,14 +102,6 @@ export function createGround(): THREE.Group {
       euler.set((r() - 0.5) * 0.25, r() * Math.PI * 2, (r() - 0.5) * 0.3);
       const s = 0.8 + r() * 0.5;
       m.compose(pos, quat.setFromEuler(euler), scl.set(s, s, s));
-    }),
-  );
-  group.add(
-    scatter(new THREE.DodecahedronGeometry(0.45, 0).translate(0, 0.2, 0), 0x55505c, 520, rand, (m, r) => {
-      randomSpot(r);
-      euler.set(r() * 3, r() * 3, r() * 3);
-      const s = 0.5 + r() * 1.3;
-      m.compose(pos, quat.setFromEuler(euler), scl.set(s, s * 0.7, s));
     }),
   );
   return group;

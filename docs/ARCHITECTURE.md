@@ -50,14 +50,16 @@ src/
                        Shake（創傷值震動）、HitStop（停頓）
   audio/               程式合成音效：Sfx（混音匯流排）、sounds（每種聲音的合成）、VoiceLimiter
   ui/                  DOM 介面：血條、經驗條、升級卡片、結算畫面、暫停選單、設定（localStorage）
-  world/               場景地形與裝飾
+  world/               場景：Ground（地面與墓碑）、Scenery（自然裝飾的擺放、調色，合成一個 BatchedMesh）
   util/                與遊戲無關的小工具（可指定種子的亂數）
   debug/               效能面板
   test-support/        測試用的共用建構函式（只給 *.test.ts 用）
-scripts/               建置前工具（同步素材包、同步 pixelfx）
+scripts/               建置前工具（同步素材包、同步 pixelfx、轉換自然場景模型）
 third_party/pixelfx/   pixelfx 用到的部分（核心 + 用到的特效 + 授權），MIT，進版控
 vendor/rts-units/      完整素材包（不進版控）
 vendor/pixelfx/        pixelfx 完整 clone（不進版控，sync-pixelfx 的來源）
+vendor/nature/         CC0 自然素材包原始 OBJ（不進版控，build-scenery 的來源）
+public/scenery/        build-scenery 產生的 nature.glb（進版控）
 public/units/          同步後實際提供給遊戲的模型（不進版控）
 docs/                  文件
 ```
