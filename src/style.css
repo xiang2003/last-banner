@@ -392,6 +392,187 @@ body {
 
 /* ---------- Army ---------- */
 
+/* Synergy column (left), in the manner of auto-battlers: icon in a tier frame, count, steps. */
+.ui-traits {
+  --tier-off: rgb(120 116 128 / 0.7);
+  --tier-bronze: #c07a3c;
+  --tier-silver: #c9d2dc;
+  --tier-gold: #f2c84a;
+  position: absolute;
+  left: 10px;
+  top: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-trait {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ui-trait-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: rgb(12 9 16 / 0.85);
+  border: 2px solid var(--tier-off);
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+
+.ui-trait-img,
+.ui-card-trait-img {
+  width: 22px;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.ui-trait.off .ui-trait-img {
+  filter: grayscale(1) brightness(0.75);
+}
+
+.ui-trait.bronze .ui-trait-icon {
+  border-color: var(--tier-bronze);
+  background: rgb(70 38 14 / 0.9);
+}
+
+.ui-trait.silver .ui-trait-icon {
+  border-color: var(--tier-silver);
+  background: rgb(52 60 72 / 0.9);
+}
+
+.ui-trait.gold .ui-trait-icon {
+  border-color: var(--tier-gold);
+  background: rgb(92 66 10 / 0.9);
+}
+
+.ui-trait-count {
+  position: absolute;
+  right: -2px;
+  bottom: -3px;
+  min-width: 13px;
+  padding: 0 2px;
+  font-size: 10px;
+  line-height: 13px;
+  text-align: center;
+  color: #fff;
+  background: #1a1220;
+}
+
+.ui-trait-body {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.ui-trait-name {
+  font-size: 11px;
+}
+
+.ui-trait.off .ui-trait-name {
+  opacity: 0.65;
+}
+
+.ui-trait-steps {
+  font-size: 10px;
+  color: rgb(232 226 207 / 0.5);
+}
+
+.ui-trait-sep {
+  margin: 0 2px;
+}
+
+.ui-trait-step.on {
+  color: var(--ui-gold);
+}
+
+.ui-trait-tip {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 0;
+  display: none;
+  width: 210px;
+  padding: 8px 10px;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-line);
+  font-size: 11px;
+  line-height: 1.5;
+  z-index: 5;
+}
+
+.ui-trait-tip-title {
+  color: var(--ui-gold);
+  margin-bottom: 2px;
+}
+
+.ui-trait-tip-tier {
+  display: flex;
+  gap: 6px;
+  opacity: 0.6;
+}
+
+.ui-trait-tip-tier.on {
+  opacity: 1;
+  color: var(--ui-gold);
+}
+
+.ui-trait-tip-count {
+  min-width: 10px;
+}
+
+.ui-trait-tip-note {
+  margin-top: 2px;
+  color: #7af0ff;
+}
+
+/* Hover for details where there is a mouse; touch players read the recruit cards instead (the
+   left side of the screen is the movement stick). */
+@media (hover: hover) {
+  .ui-trait {
+    pointer-events: auto;
+  }
+
+  .ui-trait:hover .ui-trait-tip {
+    display: block;
+  }
+}
+
+/* Faction and class on a recruit card, with how the count changes. */
+.ui-card-traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ui-card-trait {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px 1px 2px;
+  font-size: 11px;
+  border: 1px solid var(--ui-line);
+  background: rgb(10 8 14 / 0.6);
+}
+
+.ui-card-trait.up {
+  border-color: var(--ui-gold);
+  color: var(--ui-gold);
+}
+
+.ui-card-trait.down {
+  opacity: 0.6;
+}
+
+.ui-card-trait-img {
+  width: 16px;
+}
+
 .ui-army {
   position: absolute;
   right: 12px;
@@ -402,11 +583,6 @@ body {
   gap: 6px;
   font-size: 12px;
   text-shadow: 0 1px 0 #000;
-}
-
-.ui-synergies {
-  color: var(--ui-gold);
-  line-height: 1.6;
 }
 
 .ui-army-list {

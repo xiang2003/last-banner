@@ -3,6 +3,8 @@ import {
   ARMY,
   FORMATIONS,
   SOLDIERS,
+  CLASS_IDS,
+  HERO_EMBLEM,
   STAR_TRAITS,
   SYNERGY,
   traitsAt,
@@ -241,13 +243,18 @@ describe("Army", () => {
     expect(contactDamage(false)).toBeCloseTo(contactDamage(true) * FORMATIONS.wall.damageTakenMul);
   });
 
-  it("activates faction synergies by soldier count", () => {
+  it("activates faction and class synergies by soldier count, the hero counting for its faction", () => {
     const { army, hero, step } = battle(["footman", "archer", "footman", "archer"]);
     expect(army.synergies()).toEqual([
-      { faction: "kingdom", count: 4, tier: 2 },
-      { faction: "horde", count: 0, tier: 0 },
-      { faction: "dwarf", count: 0, tier: 0 },
-      { faction: "sylvan", count: 0, tier: 0 },
+      { id: "kingdom", count: 5, tier: 2 },
+      { id: "horde", count: 0, tier: 0 },
+      { id: "dwarf", count: 0, tier: 0 },
+      { id: "sylvan", count: 0, tier: 0 },
+      { id: "guardian", count: 2, tier: 1 },
+      { id: "marksman", count: 2, tier: 1 },
+      { id: "caster", count: 0, tier: 0 },
+      { id: "brawler", count: 0, tier: 0 },
+      { id: "mystic", count: 0, tier: 0 },
     ]);
     step(SYNERGY.kingdomShieldEvery + 0.1);
     expect(hero.shield).toBeCloseTo(hero.maxHp * SYNERGY.kingdomShield);
@@ -620,5 +627,76 @@ describe("star traits", () => {
     rune.cooldown = 0;
     step(0.05);
     expect(footman.shield).toBeGreaterThan(0);
+  });
+});
+
+/** Whether a priest (the first recruit) heals the hero standing `distance` from it. */
+function priestReachesHero(recruits: SoldierId[], distance: number): boolean {
+  const { army, hero, step } = battle(recruits);
+  step(2);
+  const priest = army.list[0];
+  hero.hp = hero.maxHp * 0.5;
+  hero.position.set(priest.position.x + distance, 0, priest.position.z);
+  priest.cooldown = 0;
+  army.update(0.01, 2.01, makeSwarm().swarm, hero, true);
+  return hero.hp > hero.maxHp * 0.5;
+}
+
+describe("class synergies", () => {
+  it("every soldier has a class, and every class can reach its top tier", () => {
+    for (const id of CLASS_IDS) {
+      const members = (Object.keys(SOLDIERS) as SoldierId[]).filter((t) => SOLDIERS[t].class === id);
+      expect(members.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("the hero's emblem counts as one soldier of its faction", () => {
+    const { army } = battle(["footman"]);
+    expect(army.synergyCount(HERO_EMBLEM)).toBe(2);
+    expect(army.synergies().find((s) => s.id === HERO_EMBLEM)!.tier).toBe(1);
+  });
+
+  it("two guardians take less damage", () => {
+    expect(footmanHit(["footman", "shieldbearer"])).toBeCloseTo(
+      footmanHit(["footman", "archer"]) * SYNERGY.guardianArmor,
+    );
+  });
+
+  it("two marksmen shoot faster", () => {
+    expect(archerSwings(["archer", "musketeer"])).toBeGreaterThan(archerSwings(["archer", "footman"]) * 1.08);
+  });
+
+  it("four of a class lay their bonus over the soldiers' own traits", () => {
+    const { army } = battle(["footman", "footman", "shieldbearer", "treant", "archer"]);
+    const footman = army.list[0];
+    expect(footman.fx.thorns).toBe(SYNERGY.guardianThorns);
+    expect(army.list.find((s) => s.type === "archer")!.fx.thorns).toBeUndefined();
+  });
+
+  it("four brawlers expose what they hit; four casters slow it", () => {
+    const { army, swarm, step } = battle([
+      "grunt",
+      "grunt",
+      "warden",
+      "warden",
+      "mage",
+      "mage",
+      "shaman",
+      "engineer",
+    ]);
+    expect(army.list[0].fx.expose).toBe(SYNERGY.brawlerExpose);
+    step(1);
+    const s = army.list[0].position;
+    const i = swarm.spawn(0, 0, 1e6);
+    place(swarm, i, s.x + 1.1, s.z);
+    step(1.2);
+    expect(swarm.isExposed(i)).toBe(true);
+    expect(army.list.find((x) => x.type === "shaman")!.fx.slow).toBe(SYNERGY.casterSlow);
+  });
+
+  it("two mystics heal from further away", () => {
+    const beyond = SOLDIERS.priest.range * 1.1;
+    expect(priestReachesHero(["priest", "footman"], beyond)).toBe(false);
+    expect(priestReachesHero(["priest", "druid"], beyond)).toBe(true);
   });
 });

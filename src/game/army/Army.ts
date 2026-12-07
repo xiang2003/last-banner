@@ -1,12 +1,19 @@
 import * as THREE from "three";
 import {
   ARMY,
-  FACTIONS,
   FORMATIONS,
+  HERO_EMBLEM,
   STARTING_FORMATION,
   SYNERGY,
+  SYNERGY_IDS,
+  isFaction,
+  mergeFx,
+  synergyDef,
+  type ClassId,
   type FactionId,
   type FormationId,
+  type SynergyId,
+  type TraitFx,
 } from "../../content/army";
 import type { Effects } from "../../render/Effects";
 import type { Cues } from "../cues";
@@ -24,6 +31,8 @@ export interface ArmyOptions {
   /** Moments to feel; may be set after construction (the session owns them). */
   cues?: Cues;
   rng?: Rng;
+  /** The faction the hero counts as for synergies (default: the Lord Commander's). */
+  heroEmblem?: FactionId;
 }
 
 /** What the hero's passives do to the army (multipliers; 1 = unchanged). */
@@ -37,7 +46,7 @@ const NO_UPGRADES: ArmyUpgrades = { hpMul: 1, damageMul: 1, respawnMul: 1 };
 
 /** A faction's synergy right now: soldiers counted and the highest tier reached (0 = none). */
 export interface SynergyState {
-  faction: FactionId;
+  id: SynergyId;
   count: number;
   tier: number;
 }
@@ -68,7 +77,6 @@ const PULSE_SLOW = 1.5;
 const MAX_ZONES = 32;
 /** Slots in the first ring; each further ring holds this many more. */
 const RING_SLOTS = 6;
-const FACTION_IDS = Object.keys(FACTIONS) as FactionId[];
 
 /**
  * Slot offsets (x, z pairs) around the hero for `n` soldiers in a formation: rings of 6, 12, …
@@ -123,8 +131,8 @@ export class Army {
   // Who a priest's cast has healed already (★2 priests heal several).
   private readonly healed = new Set<Soldier>();
   private healedHero = false;
-  // Synergy tiers, refreshed whenever the roster changes.
-  private readonly tier: Record<FactionId, number> = { kingdom: 0, horde: 0, dwarf: 0, sylvan: 0 };
+  // Synergy tiers (factions and classes), refreshed whenever the roster changes.
+  private readonly tier = Object.fromEntries(SYNERGY_IDS.map((id) => [id, 0])) as Record<SynergyId, number>;
   private upgrades: ArmyUpgrades = NO_UPGRADES;
   private swarm?: EnemySwarm;
   // Melee splash runs through one bound callback so attacks do not allocate closures.
@@ -196,11 +204,20 @@ export class Army {
     this.formation = this.formation === "wall" ? "spread" : "wall";
   }
 
+  /** Every synergy (factions, then classes): how many count toward it and the tier reached. */
   synergies(): SynergyState[] {
-    return FACTION_IDS.map((faction) => {
-      const count = this.roster?.factionCount(faction) ?? 0;
-      return { faction, count, tier: tierFor(faction, count) };
+    return SYNERGY_IDS.map((id) => {
+      const count = this.synergyCount(id);
+      return { id, count, tier: tierFor(id, count) };
     });
+  }
+
+  /** Soldiers counting toward synergy `id`; the hero's emblem counts as one of its faction. */
+  synergyCount(id: SynergyId): number {
+    const roster = this.roster;
+    if (!isFaction(id)) return roster?.classCount(id) ?? 0;
+    const emblem = (this.opts.heroEmblem ?? HERO_EMBLEM) === id ? 1 : 0;
+    return (roster?.factionCount(id) ?? 0) + emblem;
   }
 
   /**
@@ -237,8 +254,9 @@ export class Army {
       this.group.add(s.object);
       return s;
     });
-    for (const f of FACTION_IDS) this.tier[f] = tierFor(f, roster.factionCount(f));
+    for (const id of SYNERGY_IDS) this.tier[id] = tierFor(id, this.synergyCount(id));
     this.applyMultipliers();
+    for (const s of this.soldiers) s.fx = mergeFx(s.baseFx, this.classFx(s.def.class));
     this.writeBlockers();
   }
 
@@ -252,6 +270,34 @@ export class Army {
   get respawnTime(): number {
     const synergy = this.tier.dwarf >= 2 ? SYNERGY.dwarfRespawn : 1;
     return Math.max(ARMY.minRespawnTime, ARMY.respawnTime * this.upgrades.respawnMul * synergy);
+  }
+
+  /** What a class's synergy tier adds to its soldiers' traits. */
+  private classFx(id: ClassId): TraitFx {
+    const tier = this.tier[id];
+    if (tier < 2) return id === "brawler" && tier >= 1 ? { killHeal: SYNERGY.brawlerKillHeal } : {};
+    switch (id) {
+      case "guardian":
+        return { thorns: SYNERGY.guardianThorns };
+      case "marksman":
+        return { pierce: SYNERGY.marksmanPierce };
+      case "caster":
+        return { slow: SYNERGY.casterSlow };
+      case "brawler":
+        return { killHeal: SYNERGY.brawlerKillHeal, expose: SYNERGY.brawlerExpose };
+      default:
+        return {};
+    }
+  }
+
+  /** True when soldier `s`'s class synergy has reached `tier`. */
+  private classAt(s: Soldier, tier: number): boolean {
+    return this.tier[s.def.class] >= tier;
+  }
+
+  /** How far soldier `s`'s heals and auras reach (mystics reach further). */
+  private supportRange(s: Soldier, base: number): number {
+    return s.def.class === "mystic" && this.classAt(s, 1) ? base * SYNERGY.mysticRange : base;
   }
 
   private applyMultipliers(): void {
@@ -270,7 +316,7 @@ export class Army {
     this.nextSacrifice = 0;
     this.zones = 0;
     this.zOwner.fill(null);
-    for (const f of FACTION_IDS) this.tier[f] = 0;
+    for (const id of SYNERGY_IDS) this.tier[id] = 0;
   }
 
   /** Damage from enemies touching soldiers, read from `blockers.touching` after the swarm moved. */
@@ -322,6 +368,7 @@ export class Army {
   private damageTakenMul(s: Soldier): number {
     let mul = FORMATIONS[this.formation].damageTakenMul * (s.def.damageTaken ?? 1);
     if (this.tier.kingdom >= 1) mul *= SYNERGY.kingdomArmor;
+    if (s.def.class === "guardian" && this.classAt(s, 1)) mul *= SYNERGY.guardianArmor;
     return mul * this.auraBonus(s, "damageTaken");
   }
 
@@ -421,7 +468,8 @@ export class Army {
       s.cooldown = def.cooldown;
       s.swing(now, def.cooldown / attackSpeed);
       s.attacks++;
-      const damage = s.damage * this.auraBonus(s, "damage");
+      const caster = s.def.class === "caster" && this.classAt(s, 1) ? SYNERGY.casterDamage : 1;
+      const damage = s.damage * this.auraBonus(s, "damage") * caster;
       if (melee) this.strike(s, t, damage, swarm);
       else if (def.chainJumps) this.chain(s, t, def.chainJumps, damage, swarm);
       else this.volley(s, t, damage, reach, swarm);
@@ -728,7 +776,7 @@ export class Army {
       s.face(gx, gz, dt);
     }
     this.keepClear(s, hero);
-    s.cooldown -= dt;
+    s.cooldown -= dt * (s.def.class === "mystic" && this.classAt(s, 2) ? SYNERGY.mysticHaste : 1);
     if (s.cooldown <= 0) {
       const def = s.def;
       s.cooldown = def.cooldown;
@@ -759,8 +807,9 @@ export class Army {
     const z = s.position.z;
     const fx = s.fx;
     s.attacks++;
-    this.opts.effects?.ring(x, z, aura.radius, aura.damageTaken ? RUNE_COLOR : DRUM_COLOR, 0.5);
-    const near = (o: Soldier) => o.alive && Math.hypot(o.position.x - x, o.position.z - z) <= aura.radius;
+    const radius = this.supportRange(s, aura.radius);
+    this.opts.effects?.ring(x, z, radius, aura.damageTaken ? RUNE_COLOR : DRUM_COLOR, 0.5);
+    const near = (o: Soldier) => o.alive && Math.hypot(o.position.x - x, o.position.z - z) <= radius;
     const every = fx.every;
     if (every?.berserk && s.attacks % every.n === 0) {
       // War cry: the drums send everyone around berserk.
@@ -769,7 +818,7 @@ export class Army {
         o.berserkUntil = Math.max(o.berserkUntil, now + every.berserk);
         this.opts.effects?.ring(o.position.x, o.position.z, 1.0, BERSERK_COLOR, 0.35);
       }
-      this.opts.cues?.emit("soldierSlam", x, z, aura.radius);
+      this.opts.cues?.emit("soldierSlam", x, z, radius);
     }
     if (fx.pulseShield) {
       for (const o of this.soldiers) {
@@ -780,9 +829,9 @@ export class Army {
     }
     if (fx.pulseDamage && this.swarm) {
       const damage = fx.pulseDamage * ARMY.starMul[s.star - 1] * this.upgrades.damageMul;
-      this.splashAt(s, x, z, aura.radius, damage, 0, 0);
-      this.swarm.forEachAliveInRadius(x, z, aura.radius, (i) => this.swarm!.chill(i, now + PULSE_SLOW));
-      this.opts.effects?.blast(x, z, aura.radius, RUNE_COLOR, 0.3);
+      this.splashAt(s, x, z, radius, damage, 0, 0);
+      this.swarm.forEachAliveInRadius(x, z, radius, (i) => this.swarm!.chill(i, now + PULSE_SLOW));
+      this.opts.effects?.blast(x, z, radius, RUNE_COLOR, 0.3);
     }
   }
 
@@ -791,7 +840,7 @@ export class Army {
    * included. ★3 priests also shield whoever they heal.
    */
   private healMostHurt(s: Soldier, amount: number, hero: Hero): boolean {
-    const range = s.def.range;
+    const range = this.supportRange(s, s.def.range);
     let worst = 0.999;
     let pick: Soldier | Hero | undefined;
     const heroD = Math.hypot(hero.position.x - s.position.x, hero.position.z - s.position.z);
@@ -835,7 +884,7 @@ export class Army {
    * in it; ★3 hurries the fallen soldiers in it back to their feet.
    */
   private healAround(s: Soldier, amount: number, hero: Hero, now: number): void {
-    const range = s.def.range;
+    const range = this.supportRange(s, s.def.range);
     const x = s.position.x;
     const z = s.position.z;
     const near = (px: number, pz: number) => Math.hypot(px - x, pz - z) <= range;
@@ -891,6 +940,7 @@ export class Army {
     let mul = FORMATIONS[this.formation].attackSpeedMul;
     if (this.tier.horde >= 1) mul *= SYNERGY.hordeAttackSpeed;
     if (now < s.berserkUntil) mul *= SYNERGY.hordeBerserkSpeed;
+    if (s.def.class === "marksman" && this.classAt(s, 1)) mul *= SYNERGY.marksmanAttackSpeed;
     return mul * this.auraBonus(s, "attackSpeed");
   }
 
@@ -904,7 +954,7 @@ export class Army {
     for (const d of this.soldiers) {
       const value = kind === "damage" ? d.fx.auraDamage : d.def.aura?.[kind];
       if (value === undefined || !d.alive || d === s) continue;
-      const radius = d.def.aura!.radius;
+      const radius = this.supportRange(d, d.def.aura!.radius);
       if (Math.hypot(d.position.x - s.position.x, d.position.z - s.position.z) > radius) continue;
       if (kind === "attackSpeed") best = Math.max(best, value + 0.1 * (d.star - 1));
       else if (kind === "damage") best = Math.max(best, value);
@@ -974,9 +1024,9 @@ export class Army {
   }
 }
 
-/** Highest synergy tier `count` soldiers of `faction` reach (1-based, 0 = none). */
-export function tierFor(faction: FactionId, count: number): number {
+/** Highest tier `count` soldiers reach in synergy `id` (1-based, 0 = none). */
+export function tierFor(id: SynergyId, count: number): number {
   let tier = 0;
-  for (const t of FACTIONS[faction].tiers) if (count >= t.count) tier++;
+  for (const t of synergyDef(id).tiers) if (count >= t.count) tier++;
   return tier;
 }

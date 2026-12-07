@@ -1,0 +1,170 @@
+import type { SynergyId } from "./army";
+
+/** One row per line, one character per pixel; `.` is transparent. */
+export interface PixelArt {
+  rows: readonly string[];
+  palette: Readonly<Record<string, number>>;
+}
+
+const OUTLINE = 0x140d08;
+
+/**
+ * Synergy icons, 11 pixels wide, drawn crisp at an integer scale in the HUD and on recruit cards.
+ * Factions use their banner colour; classes say what the soldier does.
+ */
+export const SYNERGY_ICONS: Record<SynergyId, PixelArt> = {
+  // A blue shield with a gold cross.
+  kingdom: {
+    rows: [
+      ".kkkkkkkkk.",
+      "kbbbbybbbbk",
+      "kbbbbybbbbk",
+      "kbbbbybbbbk",
+      "kyyyyyyyyyk",
+      "kbbbbybbbbk",
+      "kbbbbybbbbk",
+      ".kbbbybbbk.",
+      ".kbbbybbbk.",
+      "..kbbybbk..",
+      "...kbybk...",
+      "....kkk....",
+    ],
+    palette: { k: OUTLINE, b: 0x3f74d0, y: 0xf2c84a },
+  },
+  // A green double-bladed war axe.
+  horde: {
+    rows: [
+      ".kk.....kk.",
+      "kggk.k.kggk",
+      "kgggkwkgggk",
+      "kggggwggggk",
+      "kgggkwkgggk",
+      "kggk.w.kggk",
+      ".kk..w..kk.",
+      ".....w.....",
+      "....kwk....",
+      "....kwk....",
+      ".....k.....",
+    ],
+    palette: { k: OUTLINE, g: 0x86c84e, w: 0x9a6a36 },
+  },
+  // An orange forge hammer.
+  dwarf: {
+    rows: [
+      "kkkkkkkkkkk",
+      "khhhhhhhhhk",
+      "koooooooook",
+      "koooooooook",
+      "kkkkkwkkkkk",
+      "....kwk....",
+      "....kwk....",
+      "....kwk....",
+      "....kwk....",
+      "....kok....",
+      "....kkk....",
+    ],
+    palette: { k: OUTLINE, h: 0xffcf86, o: 0xd8862e, w: 0x9a6a36 },
+  },
+  // A teal leaf with a pale vein.
+  sylvan: {
+    rows: [
+      ".....k.....",
+      "....kgk....",
+      "...kglgk...",
+      "..kgglggk..",
+      ".kggglgggk.",
+      ".kggglgggk.",
+      ".kggglgggk.",
+      "..kgglggk..",
+      "...kglgk...",
+      "....klk....",
+      ".....l.....",
+      ".....l.....",
+    ],
+    palette: { k: OUTLINE, g: 0x3fbf96, l: 0xbfffe0 },
+  },
+  // A steel helm with a dark visor and nose guard.
+  guardian: {
+    rows: [
+      "....kkk....",
+      "..kkssskk..",
+      ".ksssssssk.",
+      "ksssssssssk",
+      "ksssssssssk",
+      "kdddddddddk",
+      "ksssskssssk",
+      "ksssskssssk",
+      ".ksssksssk.",
+      "..kkkkkkk..",
+    ],
+    palette: { k: OUTLINE, s: 0xc4cad4, d: 0x2a2e36 },
+  },
+  // A target: the marksman's mark.
+  marksman: {
+    rows: [
+      "...kkkkk...",
+      ".kkwwwwwkk.",
+      ".kwrrrrrwk.",
+      "kwrwwwwwrwk",
+      "kwrwrrrwrwk",
+      "kwrwryrwrwk",
+      "kwrwrrrwrwk",
+      "kwrwwwwwrwk",
+      ".kwrrrrrwk.",
+      ".kkwwwwwkk.",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, w: 0xf0e8d8, r: 0xe07040, y: 0xffe060 },
+  },
+  // A violet four-pointed spark.
+  caster: {
+    rows: [
+      ".....k.....",
+      "....kpk....",
+      "....kpk....",
+      "...kpppk...",
+      ".kkpppppkk.",
+      "kppppwppppk",
+      ".kkpppppkk.",
+      "...kpppk...",
+      "....kpk....",
+      "....kpk....",
+      ".....k.....",
+    ],
+    palette: { k: OUTLINE, p: 0xb07aff, w: 0xffffff },
+  },
+  // Two crossed blades with gold guards.
+  brawler: {
+    rows: [
+      "s.........s",
+      ".s.......s.",
+      "..s.....s..",
+      "...s...s...",
+      "....s.s....",
+      ".....s.....",
+      "....s.s....",
+      ".hhs...shh.",
+      "..h.....h..",
+      ".w.......w.",
+      "w.........w",
+    ],
+    palette: { s: 0xe8e8f0, h: 0xd4a030, w: 0x9a6a36 },
+  },
+  // A gold cross of healing light.
+  mystic: {
+    rows: [
+      "...kkkkk...",
+      "...kyyyk...",
+      "...kyyyk...",
+      "kkkkyyykkkk",
+      "kyyyywyyyyk",
+      "kyyywwwyyyk",
+      "kyyyywyyyyk",
+      "kkkkyyykkkk",
+      "...kyyyk...",
+      "...kyyyk...",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, y: 0xffd65a, w: 0xfff6c8 },
+  },
+};

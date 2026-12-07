@@ -1,4 +1,4 @@
-import { ARMY, SOLDIERS, type FactionId, type SoldierId } from "../../content/army";
+import { ARMY, SOLDIERS, type ClassId, type FactionId, type SoldierId } from "../../content/army";
 
 export interface RosterEntry {
   /** Stable identity: the simulation keeps one soldier per uid. */
@@ -77,6 +77,13 @@ export class Roster {
   factionCount(faction: FactionId): number {
     let n = 0;
     for (const e of this.entries) if (SOLDIERS[e.type].faction === faction) n++;
+    return n;
+  }
+
+  /** Soldiers of a class (for synergies). */
+  classCount(id: ClassId): number {
+    let n = 0;
+    for (const e of this.entries) if (SOLDIERS[e.type].class === id) n++;
     return n;
   }
 

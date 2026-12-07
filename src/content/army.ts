@@ -6,6 +6,10 @@ import type { UnitId } from "./units";
  */
 
 export type FactionId = "kingdom" | "horde" | "dwarf" | "sylvan";
+/** The second synergy axis: what a soldier does in the fight, whatever its faction. */
+export type ClassId = "guardian" | "marksman" | "caster" | "brawler" | "mystic";
+/** Any synergy: a faction (origin) or a class. */
+export type SynergyId = FactionId | ClassId;
 /** melee: fights at its slot. ranged: shoots from it. support: never attacks; heals or drums. */
 export type SoldierRole = "melee" | "ranged" | "support";
 
@@ -13,6 +17,7 @@ export interface SoldierDef {
   name: string;
   unit: UnitId;
   faction: FactionId;
+  class: ClassId;
   role: SoldierRole;
   /** One line for the recruit card. */
   blurb: string;
@@ -48,6 +53,7 @@ export const SOLDIERS = {
     name: "步兵",
     unit: "footman",
     faction: "kingdom",
+    class: "guardian",
     role: "melee",
     blurb: "血厚的近戰兵，擋在英雄前面，順劈身前敵人",
     maxHp: 160,
@@ -60,6 +66,7 @@ export const SOLDIERS = {
     name: "弓箭手",
     unit: "archer",
     faction: "kingdom",
+    class: "marksman",
     role: "ranged",
     blurb: "遠距離射擊單一目標",
     maxHp: 80,
@@ -73,6 +80,7 @@ export const SOLDIERS = {
     name: "獸人步兵",
     unit: "orc-grunt",
     faction: "horde",
+    class: "brawler",
     role: "melee",
     blurb: "重擊近戰兵，打中會波及身旁敵人",
     maxHp: 120,
@@ -85,6 +93,7 @@ export const SOLDIERS = {
     name: "投斧手",
     unit: "axe-thrower",
     faction: "horde",
+    class: "caster",
     role: "ranged",
     blurb: "中距離擲斧，落點小範圍傷害",
     maxHp: 90,
@@ -98,6 +107,7 @@ export const SOLDIERS = {
     name: "牧師",
     unit: "priest",
     faction: "kingdom",
+    class: "mystic",
     role: "support",
     blurb: "不攻擊；定時治療傷勢最重的兵種或英雄",
     maxHp: 90,
@@ -111,6 +121,7 @@ export const SOLDIERS = {
     name: "法師",
     unit: "mage",
     faction: "kingdom",
+    class: "caster",
     role: "ranged",
     blurb: "緩慢施放大範圍爆炸法球",
     maxHp: 70,
@@ -124,6 +135,7 @@ export const SOLDIERS = {
     name: "獸人薩滿",
     unit: "orc-shaman",
     faction: "horde",
+    class: "caster",
     role: "ranged",
     blurb: "召喚閃電，在敵人之間跳躍三次",
     maxHp: 100,
@@ -137,6 +149,7 @@ export const SOLDIERS = {
     name: "戰鼓手",
     unit: "war-drummer",
     faction: "horde",
+    class: "mystic",
     role: "support",
     blurb: "不攻擊；鼓聲讓附近兵種攻速 +25%",
     maxHp: 130,
@@ -150,6 +163,7 @@ export const SOLDIERS = {
     name: "矮人盾衛",
     unit: "dwarf-shieldbearer",
     faction: "dwarf",
+    class: "guardian",
     role: "melee",
     blurb: "身披重甲，受到的傷害 −40%，用盾撞開身前敵人",
     maxHp: 200,
@@ -163,6 +177,7 @@ export const SOLDIERS = {
     name: "矮人火槍手",
     unit: "dwarf-musketeer",
     faction: "dwarf",
+    class: "marksman",
     role: "ranged",
     blurb: "射程最遠，裝填緩慢，一槍重創單一目標",
     maxHp: 80,
@@ -176,6 +191,7 @@ export const SOLDIERS = {
     name: "矮人工兵",
     unit: "dwarf-engineer",
     faction: "dwarf",
+    class: "caster",
     role: "ranged",
     blurb: "拋出炸藥包，炸開一大片敵人",
     maxHp: 110,
@@ -189,6 +205,7 @@ export const SOLDIERS = {
     name: "符文祭司",
     unit: "rune-priest",
     faction: "dwarf",
+    class: "mystic",
     role: "support",
     blurb: "不攻擊；符文讓附近兵種受到的傷害 −25%",
     maxHp: 120,
@@ -202,6 +219,7 @@ export const SOLDIERS = {
     name: "林地守衛",
     unit: "grove-warden",
     faction: "sylvan",
+    class: "brawler",
     role: "melee",
     blurb: "出手快的近戰兵，打中的敵人被藤蔓纏住減速",
     maxHp: 130,
@@ -215,6 +233,7 @@ export const SOLDIERS = {
     name: "遊俠",
     unit: "ranger",
     faction: "sylvan",
+    class: "marksman",
     role: "ranged",
     blurb: "連珠快箭，射速最快的遠程兵",
     maxHp: 75,
@@ -228,6 +247,7 @@ export const SOLDIERS = {
     name: "樹人",
     unit: "treant",
     faction: "sylvan",
+    class: "guardian",
     role: "melee",
     blurb: "最高的生命，緩慢重砸一大片敵人",
     maxHp: 260,
@@ -240,6 +260,7 @@ export const SOLDIERS = {
     name: "德魯伊",
     unit: "elf-druid",
     faction: "sylvan",
+    class: "mystic",
     role: "support",
     blurb: "不攻擊；定時回復範圍內所有兵種與英雄",
     maxHp: 90,
@@ -450,6 +471,20 @@ export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
   ],
 };
 
+/**
+ * `extra` laid over `base`: a number keeps the larger of the two (a ★2 shieldbearer's own spikes
+ * outdo the guardians' bonus), anything else keeps `base`'s when it has one.
+ */
+export function mergeFx(base: TraitFx, extra: TraitFx): TraitFx {
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(extra)) {
+    const own = out[key];
+    if (own === undefined) out[key] = value;
+    else if (typeof own === "number" && typeof value === "number") out[key] = Math.max(own, value);
+  }
+  return out as TraitFx;
+}
+
 /** The traits a soldier of `type` has at `star` (★3 includes ★2's). */
 export function traitsAt(type: SoldierId, star: number): TraitFx {
   const [two, three] = STAR_TRAITS[type];
@@ -562,6 +597,9 @@ export interface FactionDef {
   tiers: readonly SynergyTier[];
 }
 
+/** A class synergy has the same shape as a faction's. */
+export type ClassDef = FactionDef;
+
 export const FACTIONS: Record<FactionId, FactionDef> = {
   kingdom: {
     name: "人類王國",
@@ -598,6 +636,65 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
 };
 
 /** Synergy numbers, kept next to the tier texts above. */
+/** Class synergies: 2 and 4 soldiers of a class. Their effects reach that class's soldiers only. */
+export const CLASSES: Record<ClassId, ClassDef> = {
+  guardian: {
+    name: "鐵衛",
+    tiers: [
+      { count: 2, text: "鐵衛受到傷害 −15%" },
+      { count: 4, text: "近身的敵人持續受到鐵衛的反傷" },
+    ],
+  },
+  marksman: {
+    name: "射手",
+    tiers: [
+      { count: 2, text: "射手攻速 +15%" },
+      { count: 4, text: "射手的箭矢與子彈多貫穿 1 名敵人" },
+    ],
+  },
+  caster: {
+    name: "術士",
+    tiers: [
+      { count: 2, text: "術士傷害 +15%" },
+      { count: 4, text: "術士打中的敵人減速 1.5 秒" },
+    ],
+  },
+  brawler: {
+    name: "狂戰",
+    tiers: [
+      { count: 2, text: "狂戰每擊殺回復 5% 最大生命" },
+      { count: 4, text: "狂戰打中的敵人 2 秒內受到所有傷害 +25%" },
+    ],
+  },
+  mystic: {
+    name: "聖職",
+    tiers: [
+      { count: 2, text: "聖職的治療、光環範圍 +20%" },
+      { count: 4, text: "聖職施法與脈動加快 25%" },
+    ],
+  },
+};
+
+export const FACTION_IDS = Object.keys(FACTIONS) as FactionId[];
+export const CLASS_IDS = Object.keys(CLASSES) as ClassId[];
+/** Every synergy, factions first. */
+export const SYNERGY_IDS: readonly SynergyId[] = [...FACTION_IDS, ...CLASS_IDS];
+
+export function isFaction(id: SynergyId): id is FactionId {
+  return id in FACTIONS;
+}
+
+/** Name and tiers of any synergy. */
+export function synergyDef(id: SynergyId): FactionDef {
+  return isFaction(id) ? FACTIONS[id] : CLASSES[id];
+}
+
+/**
+ * The hero's emblem: it counts as one soldier of this faction for synergies (like an emblem in
+ * auto-battlers). The Lord Commander is a man of the kingdom; each hero will have its own.
+ */
+export const HERO_EMBLEM: FactionId = "kingdom";
+
 export const SYNERGY = {
   kingdomArmor: 0.9,
   kingdomShieldEvery: 20,
@@ -621,4 +718,15 @@ export const SYNERGY = {
   /** Share of max HP per second soldiers regain even while fighting. */
   sylvanRegen: 0.015,
   sylvanHeroRegen: 1,
+  guardianArmor: 0.85,
+  /** Thorns (× the guardian's own damage per second) at four guardians. */
+  guardianThorns: 0.6,
+  marksmanAttackSpeed: 1.15,
+  marksmanPierce: 1,
+  casterDamage: 1.15,
+  casterSlow: 1.5,
+  brawlerKillHeal: 0.05,
+  brawlerExpose: 2,
+  mysticRange: 1.2,
+  mysticHaste: 1.25,
 } as const;
