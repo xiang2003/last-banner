@@ -1,0 +1,214 @@
+import type { WeaponId } from "./upgrades";
+
+/**
+ * Weapon evolutions. A weapon at its max level can be evolved with a soul crystal into one of three
+ * forms. Each form is a different way to fight, not just bigger numbers (docs/GAME_DESIGN.md,
+ * 「武器進化」). Radii and cooldowns are base values: the area and cooldown passives still scale them.
+ */
+
+/** How soul crystals drop while a weapon is waiting to evolve. */
+export const SOUL = {
+  /** Chance per crowd kill. Elites and bosses always drop one. */
+  chance: 0.004,
+  /** At most this many eligible kills without a drop (bad-luck protection). */
+  pity: 250,
+  /** Crystals on the ground at once. */
+  maxOnField: 6,
+} as const;
+
+export const EVOLUTIONS = {
+  whirl: {
+    bladeStorm: {
+      name: "劍刃風暴",
+      blurb: "4 把劍刃持續繞身旋轉，碰到就砍",
+      stats: { blades: 4, orbit: 2.0, spin: 4.2, reach: 1.1, damage: 13, tick: 0.1 },
+    },
+    rendingWave: {
+      name: "裂地斬",
+      blurb: "斬擊朝 4 個方向射出貫穿的劍氣，每次轉 45°",
+      stats: {
+        damage: 34,
+        radius: 3.0,
+        cooldown: 0.9,
+        waves: 4,
+        waveDamage: 18,
+        speed: 11,
+        range: 10,
+        width: 0.9,
+      },
+    },
+    bloodWhirl: {
+      name: "血之迴旋",
+      blurb: "大範圍斬擊，每砍中一隻回血；砍中 5 隻以上疊加嗜血，傷害越砍越高",
+      stats: {
+        damage: 30,
+        radius: 4.2,
+        cooldown: 0.9,
+        healPerHit: 0.6,
+        maxHealHits: 12,
+        stackAt: 5,
+        stackBonus: 0.06,
+        maxStacks: 10,
+      },
+    },
+  },
+  fireball: {
+    meteor: {
+      name: "隕石",
+      blurb: "瞄準敵群最密集處降下巨大隕石，留下燃燒的地面",
+      stats: {
+        damage: 110,
+        radius: 3.8,
+        cooldown: 2.6,
+        delay: 0.7,
+        range: 14,
+        burnRadius: 3.0,
+        burnDamage: 12,
+        burnTick: 0.5,
+        burnTime: 3,
+      },
+    },
+    clusterBomb: {
+      name: "連環爆",
+      blurb: "火球爆炸後再噴出 5 顆小火球向外炸開",
+      stats: {
+        damage: 32,
+        count: 3,
+        cooldown: 1.2,
+        blastRadius: 2.3,
+        speed: 14,
+        bomblets: 5,
+        bombletDamage: 22,
+        bombletRadius: 1.5,
+        bombletReach: 3.2,
+      },
+    },
+    flamethrower: {
+      name: "烈焰噴射",
+      blurb: "朝最近的敵人持續噴出扇形火焰",
+      stats: { damage: 14, tick: 0.1, length: 5.5, halfAngle: 0.5, turnRate: 6 },
+    },
+  },
+  chain: {
+    thunderstorm: {
+      name: "雷暴",
+      blurb: "天空不斷隨機落雷，打在附近的敵人身上並擴散",
+      stats: { damage: 55, splash: 1.4, interval: 0.3, range: 11 },
+    },
+    ballLightning: {
+      name: "球狀閃電",
+      blurb: "射出緩慢前進的電球，沿路電擊周圍的敵人",
+      stats: { count: 2, cooldown: 1.6, speed: 4, life: 3.5, reach: 3, zaps: 3, damage: 8, tick: 0.15 },
+    },
+    overload: {
+      name: "超載",
+      blurb: "閃電跳躍 12 次，每次擊中都引發電爆",
+      stats: {
+        damage: 26,
+        jumps: 12,
+        cooldown: 1.0,
+        range: 11,
+        jumpRange: 4.2,
+        burstRadius: 1.6,
+        burstDamage: 5,
+      },
+    },
+  },
+  frost: {
+    permafrost: {
+      name: "永凍領域",
+      blurb: "英雄周圍持續的寒氣光環，範圍內的敵人一直被減速並受傷",
+      stats: { radius: 4.6, damage: 12, tick: 0.4 },
+    },
+    shatter: {
+      name: "碎冰",
+      blurb: "新星擊殺的敵人碎裂成冰片傷害周圍，可以連鎖",
+      stats: {
+        damage: 32,
+        radius: 5,
+        cooldown: 1.8,
+        chill: 3,
+        shardRadius: 2,
+        shardDamage: 32,
+        maxShatters: 24,
+      },
+    },
+    blizzard: {
+      name: "暴風雪",
+      blurb: "在敵群中心召喚持續的暴風雪，減速並傷害",
+      stats: { radius: 3.6, damage: 10, tick: 0.25, duration: 4, cooldown: 3.2, range: 10, maxStorms: 3 },
+    },
+  },
+  arcane: {
+    splitting: {
+      name: "分裂飛彈",
+      blurb: "飛彈命中後分裂成 2 顆，追向其他敵人",
+      stats: { damage: 24, count: 6, cooldown: 1.0, speed: 11, splits: 2, splitDamage: 15 },
+    },
+    beam: {
+      name: "奧術光束",
+      blurb: "對最近的敵人照射光束，貫穿整條直線",
+      stats: { damage: 6, tick: 0.1, range: 10, width: 0.9, turnRate: 5 },
+    },
+    singularity: {
+      name: "虛空奇點",
+      blurb: "射出黑洞，把敵人吸向中心並持續傷害，最後爆開",
+      stats: {
+        cooldown: 3.4,
+        speed: 7,
+        range: 10,
+        life: 3,
+        pull: 4.5,
+        pullSpeed: 3.5,
+        core: 1.6,
+        damage: 5,
+        tick: 0.25,
+        finalRadius: 3,
+        finalDamage: 60,
+      },
+    },
+  },
+  holy: {
+    holyCross: {
+      name: "聖光十字",
+      blurb: "光柱落下時朝 4 個方向展開十字形光刃",
+      stats: { damage: 100, count: 3, radius: 1.6, arm: 4.5, width: 0.9, cooldown: 2.2, delay: 0.4 },
+    },
+    sanctuary: {
+      name: "聖域",
+      blurb: "在腳下留下聖地：站在裡面回血，敵人進入受傷",
+      stats: { radius: 3.5, duration: 5, cooldown: 4.5, tick: 0.5, damage: 40, heal: 4, maxZones: 2 },
+    },
+    hammer: {
+      name: "審判之錘",
+      blurb: "優先鎖定精英與 Boss，降下單體超高傷害的巨錘",
+      stats: { damage: 340, splash: 1.3, splashDamage: 45, cooldown: 2.4, delay: 0.35, range: 12 },
+    },
+  },
+} as const satisfies Record<
+  WeaponId,
+  Record<string, { name: string; blurb: string; stats: Record<string, number> }>
+>;
+
+export type FormId = { [W in WeaponId]: keyof (typeof EVOLUTIONS)[W] }[WeaponId];
+
+/** The three forms of a weapon, in card order. */
+export function formsOf(weapon: WeaponId): FormId[] {
+  return Object.keys(EVOLUTIONS[weapon]) as FormId[];
+}
+
+/** Name and blurb of a form, whichever weapon it belongs to. */
+export function formInfo(weapon: WeaponId, form: FormId): { name: string; blurb: string } {
+  const forms: Record<string, { name: string; blurb: string }> = EVOLUTIONS[weapon];
+  return forms[form];
+}
+
+/** Each weapon's theme colour: its crystal, and its evolved effects. */
+export const WEAPON_COLORS: Record<WeaponId, number> = {
+  whirl: 0xdfe8ff,
+  fireball: 0xff7a2a,
+  chain: 0x9ad8ff,
+  frost: 0x8ae0ff,
+  arcane: 0xc07aff,
+  holy: 0xffe08a,
+};

@@ -146,6 +146,17 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     gx += ox * w;
     gz += oz * w;
   }
+  // Soul crystals matter more than any gem: head for them.
+  for (let k = 0; k < session.crystals.count; k++) {
+    const p = session.crystals.positionOf(k);
+    const ox = p.x - hero.position.x;
+    const oz = p.z - hero.position.z;
+    const d = Math.hypot(ox, oz);
+    if (d < GEM_SEEK) {
+      gx += (ox / d) * 3;
+      gz += (oz / d) * 3;
+    }
+  }
   // A boss on the field: close in on it (or, while it is warded, on its nearest elite guard).
   const target = duelTarget(swarm, hero);
   if (target >= 0) {
@@ -181,7 +192,9 @@ const DEFENSIVE = new Set(["vigor", "armor", "regen"]);
  * Card choice of a sensible player: a merge first; then levelling a weapon it has; a new weapon
  * while it has fewer than four; defence when hurt; then any weapon, any passive.
  */
-function pick(offers: Offer[], session: Session): number {
+function pick(offers: Offer[], session: Session, seed: number): number {
+  // Evolutions: each seed favours one form slot, so a run of seeds tries all three of every weapon.
+  if (offers[0]?.kind === "evolve") return (seed + offers.length) % offers.length;
   const find = (test: (o: Offer) => boolean) => offers.findIndex(test);
   const hurt = session.hero.hp < session.hero.maxHp * 0.6;
   const owned = session.loadout.weapons;
@@ -270,7 +283,7 @@ function play(picks: Picks, seed: number): RunResult {
   let wander = seed;
   while ((session.state === "playing" || session.state === "levelup") && session.elapsed < GIVE_UP_AT) {
     if (session.state === "levelup") {
-      session.choose(pick(session.offers, session));
+      session.choose(pick(session.offers, session, seed));
       if (picks === "solo" && session.loadout.roster.size > 0) {
         session.loadout.roster.reset();
         session.army.sync(session.loadout.roster, hero.position.x, hero.position.z);
@@ -290,7 +303,9 @@ function play(picks: Picks, seed: number): RunResult {
     kills: session.kills,
     armyKills: session.army.kills,
     soldiers: session.army.list.map((s) => `${s.type}${s.star}`).join(" "),
-    weapons: [...session.weaponLevels()].map(([id, l]) => `${id} ${l}`).join(", "),
+    weapons: [...session.weaponLevels()]
+      .map(([id, l]) => `${session.evolvedForm(id) ?? `${id} ${l}`}`)
+      .join(", "),
     end: won ? "won" : session.state === "dead" ? nearestEnemy(swarm, hero) : "time",
     taken,
     alive: swarm.alive,

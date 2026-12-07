@@ -425,6 +425,16 @@ body {
   width: 170px;
 }
 
+.ui-levelup.evolve .ui-modal-title {
+  color: #d9a6ff;
+}
+
+.ui-levelup.evolve .ui-card {
+  width: 190px;
+  border-color: #9a48ec;
+  box-shadow: 0 0 12px rgb(154 72 236 / 45%);
+}
+
 /* ---------- Pixel effects layer (same size and upscale as the WebGL canvas) ---------- */
 
 #app canvas.fx-layer {

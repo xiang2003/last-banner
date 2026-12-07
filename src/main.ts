@@ -15,6 +15,7 @@ import { HitStop } from "./feel/HitStop";
 import { Shake } from "./feel/Shake";
 import { Army } from "./game/army/Army";
 import { Chests } from "./game/Chests";
+import { SoulCrystals } from "./game/SoulCrystals";
 import { enemyKinds, gameSwarmOptions } from "./game/enemies/kinds";
 import { EnemySwarm } from "./game/EnemySwarm";
 import { Gems } from "./game/Gems";
@@ -139,8 +140,21 @@ async function main(): Promise<void> {
   scene.add(hazardView.group);
   const chests = new Chests();
   scene.add(chests.group);
+  const crystals = new SoulCrystals();
+  scene.add(crystals.group);
 
-  const session = new Session({ hero, army, swarm, gems, hazards, chests, effects, time, cues: feel });
+  const session = new Session({
+    hero,
+    army,
+    swarm,
+    gems,
+    hazards,
+    chests,
+    crystals,
+    effects,
+    time,
+    cues: feel,
+  });
   session.onRestart = () => {
     feel.clear();
     fxPool.clear();

@@ -17,7 +17,7 @@ interface Burst {
 }
 
 const BURSTS = 64;
-const ORBS = 48;
+const ORBS = 96;
 const BOLTS = 64;
 const ZAPS = 48;
 const ZAP_HEIGHT = 0.9;
@@ -123,6 +123,8 @@ export class Effects {
   acquireOrb(color = 0xffa040): THREE.Mesh | null {
     const orb = this.freeOrbs.pop() ?? null;
     if (orb) {
+      // Some weapons resize their orbs; every new user starts from the plain size.
+      orb.scale.set(1, 1, 1);
       (orb.material as THREE.MeshBasicMaterial).color.setHex(color);
       orb.visible = true;
     }
@@ -140,6 +142,7 @@ export class Effects {
   acquireBolt(color: number): THREE.Mesh | null {
     const bolt = this.freeBolts.pop() ?? null;
     if (bolt) {
+      bolt.scale.set(1, 1, 1);
       (bolt.material as THREE.MeshBasicMaterial).color.setHex(color);
       bolt.visible = true;
     }
