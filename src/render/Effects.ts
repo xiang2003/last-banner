@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 /**
- * Simple pooled combat visuals: expanding rings, blasts and glowing orbs. They stand in for the
+ * Simple pooled combat visuals: expanding rings, blasts, glowing orbs, projectiles and lightning. They stand in for the
  * pixelfx effects planned for M5 and share one interface, so weapons will not change then.
  * All meshes are created up front; nothing is allocated during play.
  */
@@ -19,6 +19,8 @@ interface Burst {
 const BURSTS = 64;
 const ORBS = 48;
 const BOLTS = 64;
+const ZAPS = 48;
+const ZAP_HEIGHT = 0.9;
 const GROUND_Y = 0.05;
 
 export class Effects {
@@ -28,6 +30,12 @@ export class Effects {
   private readonly freeOrbs: THREE.Mesh[] = [];
   private readonly bolts: THREE.Mesh[] = [];
   private readonly freeBolts: THREE.Mesh[] = [];
+  private readonly zaps: {
+    mesh: THREE.Mesh;
+    material: THREE.MeshBasicMaterial;
+    age: number;
+    duration: number;
+  }[] = [];
 
   constructor() {
     const ring = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2);
@@ -46,9 +54,8 @@ export class Effects {
     }
 
     const orbGeometry = new THREE.IcosahedronGeometry(0.22, 0);
-    const orbMaterial = new THREE.MeshBasicMaterial({ color: 0xffa040 });
     for (let i = 0; i < ORBS; i++) {
-      const orb = new THREE.Mesh(orbGeometry, orbMaterial);
+      const orb = new THREE.Mesh(orbGeometry, new THREE.MeshBasicMaterial());
       orb.visible = false;
       this.group.add(orb);
       this.orbs.push(orb);
@@ -64,6 +71,41 @@ export class Effects {
       this.bolts.push(bolt);
       this.freeBolts.push(bolt);
     }
+    // Lightning: a unit-long stick along local +Z, stretched between two points.
+    const zapGeometry = new THREE.BoxGeometry(0.09, 0.09, 1).translate(0, 0, 0.5);
+    for (let i = 0; i < ZAPS; i++) {
+      const material = new THREE.MeshBasicMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const mesh = new THREE.Mesh(zapGeometry, material);
+      mesh.visible = false;
+      mesh.renderOrder = 3;
+      this.group.add(mesh);
+      this.zaps.push({ mesh, material, age: 0, duration: 0 });
+    }
+  }
+
+  /** A short-lived streak of light from (x1, z1) to (x2, z2), like a lightning arc. */
+  zap(x1: number, z1: number, x2: number, z2: number, color: number, duration = 0.18): void {
+    let pick = this.zaps[0];
+    for (const z of this.zaps) {
+      if (!z.mesh.visible) {
+        pick = z;
+        break;
+      }
+      if (z.age / z.duration > pick.age / pick.duration) pick = z;
+    }
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    pick.mesh.position.set(x1, ZAP_HEIGHT, z1);
+    pick.mesh.rotation.set(0, Math.atan2(x2 - x1, z2 - z1), 0);
+    pick.mesh.scale.set(1, 1, Math.max(0.01, len));
+    pick.material.color.setHex(color);
+    pick.material.opacity = 1;
+    pick.age = 0;
+    pick.duration = duration;
+    pick.mesh.visible = true;
   }
 
   /** A ring that expands from 30% to full `radius` and fades. */
@@ -78,9 +120,12 @@ export class Effects {
   }
 
   /** Take a glowing orb from the pool (null if all are in flight). */
-  acquireOrb(): THREE.Mesh | null {
+  acquireOrb(color = 0xffa040): THREE.Mesh | null {
     const orb = this.freeOrbs.pop() ?? null;
-    if (orb) orb.visible = true;
+    if (orb) {
+      (orb.material as THREE.MeshBasicMaterial).color.setHex(color);
+      orb.visible = true;
+    }
     return orb;
   }
 
@@ -122,10 +167,17 @@ export class Effects {
       b.mesh.scale.set(s, 1, s);
       b.material.opacity = b.opacity * (1 - t);
     }
+    for (const z of this.zaps) {
+      if (!z.mesh.visible) continue;
+      z.age += dt;
+      if (z.age >= z.duration) z.mesh.visible = false;
+      else z.material.opacity = 1 - z.age / z.duration;
+    }
   }
 
   clear(): void {
     for (const b of this.bursts) b.mesh.visible = false;
+    for (const z of this.zaps) z.mesh.visible = false;
     this.freeOrbs.length = 0;
     for (const orb of this.orbs) {
       orb.visible = false;

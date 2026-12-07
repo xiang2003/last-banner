@@ -15,6 +15,8 @@ export interface HeroStats {
   maxHp: number;
   speed: number;
   invulnerableFor: number;
+  /** Base HP regained per second (passives add to it). */
+  regen: number;
 }
 
 /** The player's unit: a regular skinned mesh with an AnimationMixer (there is only one). */
@@ -26,8 +28,19 @@ export class Hero {
   speed: number;
   /** Multiplies `speed` (passives). */
   speedMul = 1;
+  /** Multiplies speed this frame (slowing zones); set by the session every frame. */
+  slowMul = 1;
   /** Absorbs damage before HP does (army synergy). */
   shield = 0;
+  /** Subtracted from every hit, down to 1 (passive). */
+  armor = 0;
+  /** HP regained per second (base plus passives). */
+  regen = 0;
+  /**
+   * Asked when a hit would kill the hero; returning true means something took the blow (the
+   * kingdom's last-stand synergy) and has set `hp` itself.
+   */
+  onLethal?: () => boolean;
   private invulnerableUntil = 0;
   private hurtUntil = 0;
   private readonly mixer: THREE.AnimationMixer;
@@ -72,7 +85,10 @@ export class Hero {
     this.hp = this.stats.maxHp;
     this.speed = this.stats.speed;
     this.speedMul = 1;
+    this.slowMul = 1;
     this.shield = 0;
+    this.armor = 0;
+    this.regen = this.stats.regen;
     this.invulnerableUntil = 0;
     this.hurtUntil = 0;
     this.position.set(0, 0, 0);
@@ -84,9 +100,11 @@ export class Hero {
   /** Apply damage unless still invulnerable from the last hit. Returns true if it landed. */
   takeDamage(amount: number, now: number): boolean {
     if (!this.alive || now < this.invulnerableUntil) return false;
+    amount = Math.max(1, amount - this.armor);
     const absorbed = Math.min(this.shield, amount);
     this.shield -= absorbed;
     this.hp = Math.max(0, this.hp - (amount - absorbed));
+    if (this.hp <= 0) this.onLethal?.();
     this.invulnerableUntil = now + this.stats.invulnerableFor;
     this.hurtUntil = now + HURT_FLASH;
     if (!this.alive) this.play(this.death, 0.1);
@@ -112,9 +130,10 @@ export class Hero {
 
   update(dt: number, move: MoveVector, now: number): void {
     if (this.alive) {
+      if (this.regen > 0) this.hp = Math.min(this.maxHp, this.hp + this.regen * dt);
       const moving = move.x !== 0 || move.z !== 0;
       if (moving) {
-        const step = this.speed * this.speedMul * dt;
+        const step = this.speed * this.speedMul * this.slowMul * dt;
         this.position.x += move.x * step;
         this.position.z += move.z * step;
         this.yaw = turnToward(this.yaw, yawToward(move.x, move.z), 1 - Math.exp(-dt * TURN_RATE));

@@ -1,6 +1,13 @@
 import { ARMY, FACTIONS, SOLDIERS, type SoldierId } from "../content/army";
 import { xpToNext } from "../content/balance";
-import { PASSIVES, WEAPONS, type PassiveId, type PassiveStats, type WeaponId } from "../content/upgrades";
+import {
+  NO_PASSIVES,
+  PASSIVES,
+  WEAPONS,
+  type PassiveId,
+  type PassiveStats,
+  type WeaponId,
+} from "../content/upgrades";
 import { shuffled, type Rng } from "../util/rng";
 import { Roster } from "./army/Roster";
 
@@ -9,11 +16,14 @@ export const MAX_PASSIVES = 6;
 export const HEAL_OFFER_AMOUNT = 30;
 const UPGRADE_DRAFT_SIZE = 3;
 
-/** A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. */
-export type DraftKind = "upgrade" | "recruit";
+/**
+ * A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. An
+ * elite's chest offers upgrades too.
+ */
+export type DraftKind = "upgrade" | "recruit" | "chest";
 
 /** Which kind of draft reaching `level` gives. */
-export function draftKindAt(level: number): DraftKind {
+export function draftKindAt(level: number): "upgrade" | "recruit" {
   return level % ARMY.recruitEvery === 0 ? "recruit" : "upgrade";
 }
 
@@ -118,14 +128,15 @@ export class Loadout {
     else if (offer.kind === "recruit") this.roster.recruit(offer.id);
   }
 
-  /** All passives combined: multipliers multiply, bonuses add. */
+  /** All passives combined: multipliers (`…Mul`) multiply, everything else adds. */
   passiveStats(): PassiveStats {
-    const total: PassiveStats = { moveSpeedMul: 1, maxHpBonus: 0, pickupRadiusMul: 1 };
+    const total: PassiveStats = { ...NO_PASSIVES };
     for (const [id, level] of this.passives) {
-      const s = PASSIVES[id].levels[level - 1];
-      total.moveSpeedMul *= s.moveSpeedMul;
-      total.maxHpBonus += s.maxHpBonus;
-      total.pickupRadiusMul *= s.pickupRadiusMul;
+      const s: Partial<PassiveStats> = PASSIVES[id].levels[level - 1];
+      for (const key of Object.keys(s) as (keyof PassiveStats)[]) {
+        const v = s[key]!;
+        total[key] = key.endsWith("Mul") ? total[key] * v : total[key] + v;
+      }
     }
     return total;
   }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE, xpToNext } from "../content/balance";
+import { ENEMIES, ENEMY_INDEX } from "../content/enemies";
 import { makeArmy, makeGems, makeHero, makeSwarm, place } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
 import type { MoveVector } from "./Input";
@@ -66,9 +67,13 @@ describe("Session", () => {
     const i = swarm.spawn(0, 0, 1e9);
     place(swarm, i, 0.8, 0);
     session.update(1 / 60, STILL);
-    expect(hero.hp).toBe(BALANCE.hero.maxHp - BALANCE.enemy.contactDamage);
-    session.update(BALANCE.hero.invulnerableFor / 2, STILL);
-    expect(hero.hp).toBe(BALANCE.hero.maxHp - BALANCE.enemy.contactDamage);
+    expect(hero.hp).toBe(BALANCE.hero.maxHp - ENEMIES.skeleton.contactDamage);
+    // Still touching, but invulnerable: only regen moves the bar.
+    const dt = BALANCE.hero.invulnerableFor / 2;
+    session.update(dt, STILL);
+    expect(hero.hp).toBeCloseTo(
+      BALANCE.hero.maxHp - ENEMIES.skeleton.contactDamage + BALANCE.hero.regen * dt,
+    );
   });
 
   it("ends the run when the hero dies, and restarts cleanly", () => {
@@ -77,6 +82,8 @@ describe("Session", () => {
       const i = swarm.spawn(0, 0, 1e9);
       place(swarm, i, Math.cos(k) * 0.9, Math.sin(k) * 0.9);
     }
+    // Nearly dead already, so the crowd finishes the hero before any level-up can interrupt.
+    hero.hp = 10;
     play(session, 60);
     expect(session.state).toBe("dead");
     expect(hero.alive).toBe(false);
@@ -97,6 +104,22 @@ describe("Session", () => {
     session.offers = [{ kind: "passive", id: "vigor", level: 1 }];
     session.choose(0);
     expect(hero.maxHp).toBe(BALANCE.hero.maxHp + 20);
+  });
+
+  it("armor softens every hit (never below 1) and regen heals over time", () => {
+    const { session, hero, gems } = makeSession();
+    gems.drop(0.5, 0, xpToNext(1));
+    session.update(1 / 60, STILL);
+    session.offers = [{ kind: "passive", id: "armor", level: 5 }];
+    session.choose(0);
+    expect(hero.armor).toBe(5);
+    hero.takeDamage(12, 100);
+    expect(hero.hp).toBe(hero.maxHp - 7);
+    hero.takeDamage(3, 200);
+    expect(hero.hp).toBe(hero.maxHp - 8);
+    hero.regen = 2;
+    hero.update(1, STILL, 201);
+    expect(hero.hp).toBeCloseTo(hero.maxHp - 6, 5);
   });
 
   it("a recruit card adds a soldier to the army, and a restart disbands it", () => {
@@ -132,5 +155,52 @@ describe("Session", () => {
     session.choose(0);
     expect(session.army.list).toHaveLength(1);
     expect(session.state).toBe("playing");
+  });
+
+  it("an elite drops a chest that opens a free upgrade draft", () => {
+    const { session, swarm, hero } = makeSession();
+    const i = swarm.spawnAt(3, 0, 10, ENEMY_INDEX.boneGolem);
+    swarm.damage(i, 99, 0, 0);
+    expect(session.chests.count).toBe(1);
+    hero.position.set(3, 0, 0);
+    session.update(1 / 60, STILL);
+    expect(session.state).toBe("levelup");
+    // The golem's XP arrives with it, so its level-ups are queued ahead of the chest.
+    for (let k = 0; k < 10 && session.draft !== "chest"; k++) session.choose(0);
+    expect(session.draft).toBe("chest");
+    expect(session.offers.every((o) => o.kind === "weapon" || o.kind === "passive")).toBe(true);
+    session.choose(0);
+    expect(session.state).toBe("playing");
+  });
+
+  it("a mourner leaves a fog that slows the hero", () => {
+    const { session, swarm, hero } = makeSession();
+    const i = swarm.spawnAt(1, 0, 10, ENEMY_INDEX.mourner);
+    swarm.damage(i, 99, 0, 0);
+    session.update(1 / 60, STILL);
+    session.update(1 / 60, STILL);
+    expect(hero.slowMul).toBe(ENEMIES.mourner.deathFog.slow);
+  });
+
+  it("the stage's events arrive on time and the boss gets a health bar", () => {
+    const { session } = makeSession();
+    expect(session.bossBar()).toBeNull();
+    session.elapsed = session.stage.events[0].at - 0.01;
+    session.update(1 / 30, STILL);
+    const bar = session.bossBar();
+    expect(bar?.name).toBe(ENEMIES[session.stage.events[0].enemy].name);
+    expect(session.announcement).toBe(session.stage.events[0].announce);
+  });
+
+  it("felling the Lich King wins the run and clears the field", () => {
+    const { session, swarm } = makeSession();
+    const i = swarm.spawnAt(6, 0, 10, ENEMY_INDEX.lichKing);
+    swarm.spawnAt(-6, 0, 10, ENEMY_INDEX.deathKnight);
+    swarm.spawnAt(0, 6, 10);
+    swarm.damage(i, 99, 0, 0);
+    session.update(1 / 60, STILL);
+    expect(session.state).toBe("won");
+    // Everything left standing falls with it.
+    expect(swarm.alive).toBe(0);
   });
 });

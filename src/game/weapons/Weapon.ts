@@ -9,6 +9,11 @@ export interface CombatContext {
   effects?: Effects;
   heroX: number;
   heroZ: number;
+  /** The shared clock (seconds). */
+  now: number;
+  /** Passive multipliers on every weapon's radius and cooldown. */
+  areaMul: number;
+  cooldownMul: number;
 }
 
 export interface Weapon {

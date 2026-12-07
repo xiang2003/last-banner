@@ -1,0 +1,74 @@
+import * as THREE from "three";
+import { ENEMIES, ENEMY_CLIPS, ENEMY_IDS, type EnemyDef, type EnemyId } from "../content/enemies";
+import { bakeVat, type VatData } from "../render/vat";
+import { placeholderEnemy, placeholderSkeletonWarrior, type PlaceholderEnemyLook } from "./placeholderUnit";
+import { loadUnit, requireClip, type UnitSource } from "./unitLoader";
+
+const LOOKS: Record<Exclude<EnemyId, "skeleton">, PlaceholderEnemyLook> = {
+  gravedigger: { body: 0x9c9a7a, cloth: 0x4d4436, eyes: 0xffc94a },
+  boneArcher: { body: 0xd9d2bc, cloth: 0x3f5a3a, eyes: 0x7dff6a },
+  mourner: { body: 0xb8b4d6, cloth: 0x3b2f55, eyes: 0xb48cff },
+  boneRider: { body: 0xcfc4a6, cloth: 0x5a2a2a, eyes: 0xff5a3a },
+  boneGolem: { body: 0xe6dcc0, cloth: 0x6b6050, eyes: 0xff7a2a },
+  necromancer: { body: 0xc9c2b0, cloth: 0x2a1f3d, eyes: 0x6aff9c },
+  deathKnight: { body: 0x9aa0aa, cloth: 0x1c1f2a, eyes: 0x4ad2ff },
+  lichKing: { body: 0xdde6f0, cloth: 0x274a7a, eyes: 0x8af0ff },
+};
+
+function placeholderFor(id: EnemyId): UnitSource {
+  return id === "skeleton" ? placeholderSkeletonWarrior() : placeholderEnemy(ENEMIES[id].unit, LOOKS[id]);
+}
+
+export function placeholderEnemies(): Record<EnemyId, UnitSource> {
+  const out = {} as Record<EnemyId, UnitSource>;
+  for (const id of ENEMY_IDS) out[id] = placeholderFor(id);
+  return out;
+}
+
+/** Load every enemy unit (placeholders for any the pack does not provide). */
+export async function loadEnemySources(): Promise<Record<EnemyId, UnitSource>> {
+  const loaded = await Promise.all(
+    ENEMY_IDS.map((id) => loadUnit(ENEMIES[id].unit, () => placeholderFor(id))),
+  );
+  const out = {} as Record<EnemyId, UnitSource>;
+  ENEMY_IDS.forEach((id, i) => (out[id] = loaded[i]));
+  return out;
+}
+
+/**
+ * The clips to bake for a unit: walk and death always, attack and cast only when the type's
+ * behaviour plays them and the unit has them. Every baked frame costs texture memory per vertex.
+ */
+export function enemyClips(
+  unit: UnitSource,
+  needs: { attack: boolean; cast: boolean } = ALL,
+): THREE.AnimationClip[] {
+  const find = (name: string) => THREE.AnimationClip.findByName(unit.animations, name);
+  const out = [requireClip(unit, ENEMY_CLIPS.walk)];
+  const attack = needs.attack ? find(ENEMY_CLIPS.attack) : undefined;
+  const cast = needs.cast ? find(ENEMY_CLIPS.cast) : undefined;
+  if (attack) out.push(attack);
+  if (cast) out.push(cast);
+  out.push(requireClip(unit, ENEMY_CLIPS.death));
+  return out;
+}
+
+const ALL = { attack: true, cast: true };
+
+/** Bake the crowd animation of every enemy type the swarm draws. */
+export function bakeEnemyVats(
+  sources: Record<EnemyId, UnitSource>,
+  fps: number,
+): Partial<Record<EnemyId, VatData>> {
+  const out: Partial<Record<EnemyId, VatData>> = {};
+  for (const id of ENEMY_IDS) {
+    const def: EnemyDef = ENEMIES[id];
+    if (def.render !== "vat") continue;
+    const needs = {
+      attack: def.behavior === "shooter" || def.behavior === "charger",
+      cast: def.behavior === "summoner",
+    };
+    out[id] = bakeVat(sources[id].scene, enemyClips(sources[id], needs), fps);
+  }
+  return out;
+}

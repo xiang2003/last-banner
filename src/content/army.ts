@@ -6,7 +6,8 @@ import type { UnitId } from "./units";
  */
 
 export type FactionId = "kingdom" | "horde";
-export type SoldierRole = "melee" | "ranged";
+/** melee: fights at its slot. ranged: shoots from it. support: never attacks; heals or drums. */
+export type SoldierRole = "melee" | "ranged" | "support";
 
 export interface SoldierDef {
   name: string;
@@ -25,6 +26,12 @@ export interface SoldierDef {
   projectileSpeed?: number;
   /** Damage radius around the hit point (0 = one target). */
   splash: number;
+  /** Ranged only: instead of a projectile, lightning that jumps to this many more enemies. */
+  chainJumps?: number;
+  /** Support: HP restored to the most hurt ally in `range` every `cooldown` (scales with star). */
+  heal?: number;
+  /** Support: soldiers within `radius` attack this much faster (+0.1 per extra star). */
+  aura?: { radius: number; attackSpeed: number };
 }
 
 export const SOLDIERS = {
@@ -77,6 +84,58 @@ export const SOLDIERS = {
     range: 6.5,
     projectileSpeed: 13,
     splash: 1.2,
+  },
+  priest: {
+    name: "牧師",
+    unit: "priest",
+    faction: "kingdom",
+    role: "support",
+    blurb: "不攻擊；定時治療傷勢最重的兵種或英雄",
+    maxHp: 90,
+    damage: 0,
+    cooldown: 2.5,
+    range: 7,
+    splash: 0,
+    heal: 16,
+  },
+  mage: {
+    name: "法師",
+    unit: "mage",
+    faction: "kingdom",
+    role: "ranged",
+    blurb: "緩慢施放大範圍爆炸法球",
+    maxHp: 70,
+    damage: 26,
+    cooldown: 1.8,
+    range: 8,
+    projectileSpeed: 11,
+    splash: 1.9,
+  },
+  shaman: {
+    name: "獸人薩滿",
+    unit: "orc-shaman",
+    faction: "horde",
+    role: "ranged",
+    blurb: "召喚閃電，在敵人之間跳躍三次",
+    maxHp: 100,
+    damage: 15,
+    cooldown: 1.4,
+    range: 7,
+    splash: 0,
+    chainJumps: 3,
+  },
+  drummer: {
+    name: "戰鼓手",
+    unit: "war-drummer",
+    faction: "horde",
+    role: "support",
+    blurb: "不攻擊；鼓聲讓附近兵種攻速 +25%",
+    maxHp: 130,
+    damage: 0,
+    cooldown: 2.4,
+    range: 0,
+    splash: 0,
+    aura: { radius: 5, attackSpeed: 1.25 },
   },
 } as const satisfies Record<string, SoldierDef>;
 
@@ -170,6 +229,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     tiers: [
       { count: 2, text: "全隊受到傷害 −10%" },
       { count: 4, text: "每 20 秒全隊與英雄獲得護盾" },
+      { count: 6, text: "英雄受到致命傷時，由一名兵種代死（每 60 秒一次）" },
     ],
   },
   horde: {
@@ -177,6 +237,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     tiers: [
       { count: 2, text: "全隊攻速 +10%" },
       { count: 4, text: "兵種擊殺時 10% 機率狂暴（攻速 +50%）" },
+      { count: 6, text: "全隊吸血：兵種造成傷害的 15% 回復自身" },
     ],
   },
 };
@@ -191,4 +252,8 @@ export const SYNERGY = {
   hordeBerserkChance: 0.1,
   hordeBerserkTime: 4,
   hordeBerserkSpeed: 1.5,
+  kingdomSacrificeEvery: 60,
+  /** HP share the hero keeps after a soldier takes the fatal blow. */
+  kingdomSacrificeHp: 0.3,
+  hordeLifesteal: 0.15,
 } as const;

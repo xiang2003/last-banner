@@ -35,10 +35,10 @@ export class Fireball implements Weapon {
     const stats = WEAPONS.fireball.levels[this.level - 1];
     this.timer -= dt;
     if (this.timer <= 0) {
-      this.timer += stats.cooldown;
+      this.timer += stats.cooldown * ctx.cooldownMul;
       this.volley(stats.count, ctx);
     }
-    this.fly(dt, stats.speed, stats.damage, stats.blastRadius, ctx);
+    this.fly(dt, stats.speed, stats.damage, stats.blastRadius * ctx.areaMul, ctx);
   }
 
   clear(ctx: Pick<CombatContext, "effects">): void {

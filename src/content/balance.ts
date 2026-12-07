@@ -4,19 +4,20 @@
  */
 export const BALANCE = {
   hero: {
-    maxHp: 100,
+    maxHp: 150,
     speed: 5,
     radius: 0.5,
-    pickupRadius: 2.2,
+    pickupRadius: 3,
     /** Invulnerability after being hit, so a crowd cannot delete the hero in one frame. */
     invulnerableFor: 0.5,
+    /** HP regained per second without any passive. */
+    regen: 0.25,
   },
 
   enemy: {
     baseHp: 10,
     /** Enemy HP multiplies by this every minute survived. */
-    hpGrowthPerMinute: 1.4,
-    contactDamage: 6,
+    hpGrowthPerMinute: 1.13,
     /** Distance at which an enemy touching the hero deals contact damage (beyond the keep-out ring). */
     contactReach: 0.25,
     /** Knock-back speed added on every hit (m/s). */
@@ -31,10 +32,14 @@ export const BALANCE = {
     /** Enemies per second at t = 0 … */
     rateStart: 1.5,
     /** … plus this many per second for every minute survived. */
-    rateGrowthPerMinute: 4,
-    maxAlive: 500,
+    rateGrowthPerMinute: 1.2,
+    maxAlive: 350,
   },
 
+  chest: {
+    /** Share of max HP an opened chest heals (it also pulls in every gem on the field). */
+    heal: 0.25,
+  },
   xp: {
     gemValue: 1,
     /** Magnetised gems fly to the hero at this speed (m/s). */
@@ -46,7 +51,7 @@ export const BALANCE = {
 
 /** XP needed to go from `level` to `level + 1` (level starts at 1). */
 export function xpToNext(level: number): number {
-  return Math.round(5 + 10 * Math.pow(level - 1, 1.3));
+  return 5 + 10 * (level - 1);
 }
 
 /** Enemy HP at `seconds` into the run. */

@@ -27,7 +27,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
 /**
  * The in-game overlay, drawn as DOM at full resolution over the pixel canvas so text stays sharp.
  * It reads the session every frame and only touches the DOM when a shown value changes.
- * Input: 1/2/3 or click picks a card; Enter, Space or click restarts after death; the formation
+ * Input: 1/2/3 or click picks a card; Enter, Space or click restarts after the run ends; the formation
  * button (or Space, handled by main) switches formation.
  */
 export class GameUi {
@@ -36,6 +36,12 @@ export class GameUi {
   private readonly level: HTMLSpanElement;
   private readonly timer: HTMLSpanElement;
   private readonly kills: HTMLSpanElement;
+  private readonly countdown: HTMLDivElement;
+  private readonly bossBar: HTMLDivElement;
+  private readonly bossName: HTMLSpanElement;
+  private readonly bossFill: HTMLDivElement;
+  private readonly bossStatus: HTMLSpanElement;
+  private readonly announce: HTMLDivElement;
   private readonly hpFill: HTMLDivElement;
   private readonly hpText: HTMLSpanElement;
   private readonly weapons: HTMLDivElement;
@@ -49,6 +55,7 @@ export class GameUi {
   private readonly levelUpTitle: HTMLDivElement;
   private readonly levelUpHint: HTMLDivElement;
   private readonly gameOver: HTMLDivElement;
+  private readonly endTitle: HTMLDivElement;
   private readonly summary: HTMLDivElement;
   private readonly shown = new Map<string, string>();
   private shownOffers: readonly Offer[] | null = null;
@@ -67,6 +74,13 @@ export class GameUi {
     this.kills = el(row, "span", "ui-kills");
     this.timer = el(row, "span", "ui-timer");
     el(row, "span", "ui-spacer");
+    this.countdown = el(top, "div", "ui-countdown");
+    this.bossBar = el(top, "div", "ui-bossbar");
+    const bossHead = el(this.bossBar, "div", "ui-bossbar-head");
+    this.bossName = el(bossHead, "span", "ui-bossbar-name");
+    this.bossStatus = el(bossHead, "span", "ui-bossbar-status");
+    this.bossFill = el(el(this.bossBar, "div", "ui-bossbar-track"), "div", "ui-bossbar-fill");
+    this.announce = el(this.root, "div", "ui-announce");
 
     const hp = el(this.root, "div", "ui-hp");
     this.hpFill = el(hp, "div", "ui-hp-fill");
@@ -88,7 +102,7 @@ export class GameUi {
     this.levelUpHint = el(this.levelUp, "div", "ui-modal-hint");
 
     this.gameOver = el(this.root, "div", "ui-modal ui-gameover");
-    el(this.gameOver, "div", "ui-modal-title", "陣亡");
+    this.endTitle = el(this.gameOver, "div", "ui-modal-title");
     this.summary = el(this.gameOver, "div", "ui-summary");
     el(this.gameOver, "div", "ui-modal-hint", "按 Enter 或點擊重新開始");
     this.gameOver.addEventListener("click", () => this.restart());
@@ -97,7 +111,7 @@ export class GameUi {
       const digit = /^Digit([1-9])$/.exec(e.code);
       if (this.session.state === "levelup" && digit) {
         this.session.choose(Number(digit[1]) - 1);
-      } else if (this.session.state === "dead" && (e.code === "Enter" || e.code === "Space")) {
+      } else if (this.ended && (e.code === "Enter" || e.code === "Space")) {
         this.restart();
       }
     });
@@ -121,11 +135,43 @@ export class GameUi {
     this.levelUp.style.display = s.state === "levelup" ? "flex" : "none";
     if (s.state === "levelup" && this.shownOffers !== s.offers) this.renderCards();
 
-    const over = s.state === "dead" && s.deadFor >= GAME_OVER_DELAY;
+    this.updateStage();
+
+    const over = this.ended;
     this.gameOver.style.display = over ? "flex" : "none";
     if (over) {
+      const won = s.state === "won";
+      this.set(this.endTitle, "end", won ? "勝利！墓園已淨化" : "陣亡");
+      this.gameOver.classList.toggle("won", won);
       this.set(this.summary, "summary", `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}`);
     }
+  }
+
+  /** The run is over and the end panel is up (after the death animation had time to play). */
+  private get ended(): boolean {
+    const s = this.session;
+    return (s.state === "dead" || s.state === "won") && s.deadFor >= GAME_OVER_DELAY;
+  }
+
+  /** Boss countdown, the toughest enemy's health bar and stage announcements. */
+  private updateStage(): void {
+    const s = this.session;
+    const bossIn = s.bossIn;
+    this.set(this.countdown, "countdown", bossIn > 0 ? `巫妖王甦醒 ${clock(Math.ceil(bossIn))}` : "");
+
+    const bar = s.bossBar();
+    this.bossBar.style.display = bar ? "block" : "none";
+    if (bar) {
+      this.set(this.bossName, "bossName", bar.name);
+      this.set(this.bossStatus, "bossStatus", bar.status);
+      this.bossFill.style.width = `${Math.max(0, bar.hp / bar.maxHp) * 100}%`;
+      this.bossBar.classList.toggle("boss", bar.boss);
+      this.bossBar.classList.toggle("warded", bar.invulnerable);
+    }
+
+    const showing = s.time < s.announceUntil && s.announcement !== "";
+    this.set(this.announce, "announce", showing ? s.announcement : "");
+    this.announce.style.opacity = showing ? String(Math.min(1, (s.announceUntil - s.time) / 0.6)) : "0";
   }
 
   private updateArmy(): void {
@@ -170,8 +216,14 @@ export class GameUi {
     const s = this.session;
     this.shownOffers = s.offers;
     const recruit = s.draft === "recruit";
-    this.levelUpTitle.textContent = recruit ? "招募！選擇一名兵種" : "升級！選擇一項";
+    const chest = s.draft === "chest";
+    this.levelUpTitle.textContent = recruit
+      ? "招募！選擇一名兵種"
+      : chest
+        ? "寶箱！選擇一項"
+        : "升級！選擇一項";
     this.levelUp.classList.toggle("recruit", recruit);
+    this.levelUp.classList.toggle("chest", chest);
     const keys = s.offers.map((_, i) => i + 1).join(" / ");
     this.levelUpHint.textContent = `按 ${keys} 或點擊`;
     this.cards.replaceChildren();
@@ -187,7 +239,7 @@ export class GameUi {
   }
 
   private restart(): void {
-    if (this.session.state === "dead" && this.session.deadFor >= GAME_OVER_DELAY) this.session.restart();
+    if (this.ended) this.session.restart();
   }
 
   /** Write text only when it changed, to avoid needless layout work every frame. */

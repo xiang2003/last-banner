@@ -209,7 +209,44 @@ export function placeholderHero(): UnitSource {
 }
 
 export function placeholderSkeletonWarrior(): UnitSource {
-  return assemble("skeleton-warrior", SKELETON_PARTS, [idleClip(), skeletonWalkClip(), deathClip()]);
+  return assemble("skeleton-warrior", SKELETON_PARTS, [
+    idleClip(),
+    skeletonWalkClip(),
+    attackClip(),
+    deathClip(),
+  ]);
+}
+
+/** Both arms raised overhead and held: reads as spell-casting at game scale. */
+function castClip(): THREE.AnimationClip {
+  const t = [0, 0.3, 1.0, 1.2];
+  return new THREE.AnimationClip("Cast1", 1.2, [
+    rotation("armL", "x", t, [0, -2.6, -2.6, 0]),
+    rotation("armR", "x", t, [0, -2.6, -2.6, 0]),
+    rotation("spine", "x", t, [0, -0.2, -0.2, 0]),
+  ]);
+}
+
+export interface PlaceholderEnemyLook {
+  /** Bones (or skin) colour. */
+  body: number;
+  /** Robe or armour over the torso. */
+  cloth: number;
+  eyes: number;
+}
+
+/**
+ * A generic undead in the skeleton's proportions, recoloured per type (size comes from the enemy's
+ * `scale`), with every clip an enemy may use (Walk, Attack1, Cast1, Death1).
+ */
+export function placeholderEnemy(name: string, look: PlaceholderEnemyLook): UnitSource {
+  const parts = SKELETON_PARTS.map((p): Part => {
+    if (p.color === 0xff3b2f) return { ...p, color: look.eyes };
+    if (p.bone === "spine" && p.size[1] === 0.5 && p.size[0] > 0.3) return { ...p, color: look.cloth };
+    if (p.color === 0x5b4636 || p.color === 0x8a6a48) return p;
+    return { ...p, color: look.body };
+  });
+  return assemble(name, parts, [idleClip(), skeletonWalkClip(), attackClip(), castClip(), deathClip()]);
 }
 
 /** Overhead swing: wind up, strike down, recover. */

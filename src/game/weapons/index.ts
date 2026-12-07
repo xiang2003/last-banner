@@ -1,5 +1,9 @@
 import type { WeaponId } from "../../content/upgrades";
+import { ArcaneMissiles } from "./ArcaneMissiles";
+import { ChainLightning } from "./ChainLightning";
 import { Fireball } from "./Fireball";
+import { FrostNova } from "./FrostNova";
+import { HolyJudgment } from "./HolyJudgment";
 import type { Weapon } from "./Weapon";
 import { WhirlSlash } from "./WhirlSlash";
 
@@ -12,5 +16,13 @@ export function createWeapon(id: WeaponId): Weapon {
       return new WhirlSlash();
     case "fireball":
       return new Fireball();
+    case "chain":
+      return new ChainLightning();
+    case "frost":
+      return new FrostNova();
+    case "arcane":
+      return new ArcaneMissiles();
+    case "holy":
+      return new HolyJudgment();
   }
 }

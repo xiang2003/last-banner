@@ -48,9 +48,14 @@ public/units/              ← `npm run sync-units` 產生，只含遊戲用到�
    ```
 3. 在程式中以 id 使用（`UnitId` 型別會自動包含新 id）。
    - 可招募兵種：在 `src/content/army.ts` 的 `SOLDIERS` 加一筆（`unit` 填這個 id），並在 `src/assets/soldierKit.ts` 的 `PLACEHOLDER_LOOKS` 給它替代外觀。需要 `Idle1`、`Run`、`Attack1`、`Death1` 四段動畫。
+   - 敵人：在 `src/content/enemies.ts` 的 `ENEMIES` 加一筆（加在最後，陣列順序就是敵群的 kind 編號），在 `src/assets/enemyKit.ts` 給它替代外觀，再寫進 `src/content/stage1.ts` 的波次或事件。雜兵（`render: "vat"`）會烘焙成 VAT；精英與 Boss（`"skinned"`）用骨骼模型。需要 `Walk`、`Death1`；雜兵的射手與衝鋒另需 `Attack1`、召喚者需 `Cast1`。骨骼模型的 `Attack1`、`Cast1` 可省略（改用 `Walk`／`Attack1` 代替）。
 4. `npm run sync-units`，確認輸出 `N units ready`。
 
-目前使用 6 隻：領主指揮官（英雄）、骷髏戰士（敵人）、步兵、弓箭手、獸人步兵、投斧手（可招募）。
+目前使用 18 隻：
+
+- 英雄：領主指揮官。
+- 敵人（9）：骷髏戰士、掘墓人、骨弓手、哀悼者、骨騎兵、骨魔像、死靈法師、死亡騎士、巫妖王。
+- 可招募（8）：步兵、弓箭手、牧師、法師、獸人步兵、投斧手、獸人薩滿、戰鼓手。
 
 ### 模型慣例（素材包保證）
 

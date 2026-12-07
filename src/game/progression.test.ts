@@ -102,6 +102,12 @@ describe("Loadout", () => {
     expect(s.moveSpeedMul).toBeCloseTo(1.2);
     expect(s.maxHpBonus).toBe(20);
     expect(s.pickupRadiusMul).toBe(1);
+    l.apply({ kind: "passive", id: "haste", level: 2 });
+    l.apply({ kind: "passive", id: "armor", level: 3 });
+    const t = l.passiveStats();
+    expect(t.cooldownMul).toBeCloseTo(0.84);
+    expect(t.armor).toBe(3);
+    expect(t.areaMul).toBe(1);
   });
 
   it("describes new items and level-ups differently", () => {

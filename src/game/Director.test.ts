@@ -1,43 +1,79 @@
 import { describe, expect, it } from "vitest";
-import { BALANCE, spawnRateAt } from "../content/balance";
-import { Director } from "./Director";
+import { BALANCE, enemyHpAt, spawnRateAt } from "../content/balance";
+import { ENEMIES, type EnemyId } from "../content/enemies";
+import { STAGE1 } from "../content/stage1";
+import { seededRng } from "../util/rng";
+import { Director, type DirectorSink } from "./Director";
 
-function run(seconds: number, alive = 0, startAt = 0): number {
-  const d = new Director();
-  let spawned = 0;
-  for (let t = 0; t < seconds; t += 1 / 60) d.update(1 / 60, startAt + t, alive, () => spawned++);
-  return spawned;
+interface Log {
+  spawned: { id: EnemyId; hp: number; at: number }[];
+  events: { enemy: EnemyId; hp: number; at: number }[];
+}
+
+function recorder(clock: { t: number }): DirectorSink & Log {
+  const spawned: Log["spawned"] = [];
+  const events: Log["events"] = [];
+  return {
+    spawned,
+    events,
+    spawn: (id, hp) => spawned.push({ id, hp, at: clock.t }),
+    event: (ev, hp) => events.push({ enemy: ev.enemy, hp, at: clock.t }),
+  };
+}
+
+function run(seconds: number, alive = 0, startAt = 0, dt = 1 / 60): Log {
+  const d = new Director(STAGE1, seededRng(5));
+  const clock = { t: 0 };
+  const log = recorder(clock);
+  // Integer steps so floating-point drift cannot add or drop a frame.
+  const steps = Math.round(seconds / dt);
+  for (let k = 0; k < steps; k++) {
+    clock.t = startAt + k * dt;
+    d.update(dt, clock.t, alive, log);
+  }
+  return log;
 }
 
 describe("Director", () => {
   it("spawns at the configured rate regardless of frame rate", () => {
     // The rate ramps linearly, so the count over [0, 10] is the mean rate times ten.
     const expected = ((spawnRateAt(0) + spawnRateAt(10)) / 2) * 10;
-    expect(Math.abs(run(10) - expected)).toBeLessThanOrEqual(1);
-    const coarse = new Director();
-    let coarseCount = 0;
-    for (let t = 0; t < 10; t += 0.1) coarse.update(0.1, t, 0, () => coarseCount++);
-    expect(Math.abs(coarseCount - expected)).toBeLessThanOrEqual(1);
+    expect(Math.abs(run(10).spawned.length - expected)).toBeLessThanOrEqual(1);
+    expect(Math.abs(run(10, 0, 0, 0.1).spawned.length - expected)).toBeLessThanOrEqual(1);
   });
 
   it("spawns faster later in the run", () => {
-    expect(run(10, 0, 180)).toBeGreaterThan(run(10, 0, 0) * 3);
+    expect(run(10, 0, 180).spawned.length).toBeGreaterThan(run(10, 0, 0).spawned.length * 3);
   });
 
   it("respects the population cap and does not bank a burst while capped", () => {
-    expect(run(10, BALANCE.spawn.maxAlive)).toBe(0);
-    const d = new Director();
-    for (let t = 0; t < 10; t += 1 / 60) d.update(1 / 60, t, BALANCE.spawn.maxAlive, () => {});
-    let burst = 0;
-    d.update(1 / 60, 10, 0, () => burst++);
-    expect(burst).toBeLessThanOrEqual(1);
+    expect(run(10, BALANCE.spawn.maxAlive).spawned).toHaveLength(0);
+    const d = new Director(STAGE1, seededRng(1));
+    const clock = { t: 0 };
+    const log = recorder(clock);
+    for (let k = 0; k < 600; k++) d.update(1 / 60, k / 60, BALANCE.spawn.maxAlive, log);
+    d.update(1 / 60, 10, 0, log);
+    expect(log.spawned.length).toBeLessThanOrEqual(1);
   });
 
-  it("hands out enemy HP that grows with time", () => {
-    const d = new Director();
-    const hps: number[] = [];
-    d.update(1, 0, 0, (hp) => hps.push(hp));
-    d.update(1, 300, 0, (hp) => hps.push(hp));
-    expect(hps.at(-1)!).toBeGreaterThan(hps[0]);
+  it("follows the stage's mix: only first-wave types early, later types later", () => {
+    const early = new Set(run(30).spawned.map((s) => s.id));
+    const firstWave = Object.keys(STAGE1.waves[0].weights);
+    for (const id of early) expect(firstWave).toContain(id);
+    const late = new Set(run(30, 0, 400).spawned.map((s) => s.id));
+    expect(late.has("boneRider")).toBe(true);
+  });
+
+  it("gives each type the stage HP times its multiplier, growing over time", () => {
+    const log = run(5, 0, 300);
+    for (const s of log.spawned) expect(s.hp).toBeCloseTo(enemyHpAt(s.at) * ENEMIES[s.id].hpMul, 3);
+    expect(enemyHpAt(300)).toBeGreaterThan(enemyHpAt(0));
+  });
+
+  it("fires every scheduled event once, in order, including the final boss", () => {
+    const log = run(STAGE1.bossAt + 1, BALANCE.spawn.maxAlive, 0, 0.25);
+    expect(log.events.map((e) => e.enemy)).toEqual(STAGE1.events.map((e) => e.enemy));
+    expect(log.events.at(-1)!.enemy).toBe("lichKing");
+    expect(log.events.at(-1)!.hp).toBeCloseTo(enemyHpAt(STAGE1.bossAt) * ENEMIES.lichKing.hpMul, 1);
   });
 });

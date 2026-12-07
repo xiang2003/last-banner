@@ -15,12 +15,13 @@ export class WhirlSlash implements Weapon {
     const stats = WEAPONS.whirl.levels[this.level - 1];
     this.timer -= dt;
     if (this.timer > 0) return;
-    this.timer += stats.cooldown;
+    this.timer += stats.cooldown * ctx.cooldownMul;
     const { heroX, heroZ, swarm } = ctx;
-    swarm.forEachAliveInRadius(heroX, heroZ, stats.radius, (i) => {
+    const radius = stats.radius * ctx.areaMul;
+    swarm.forEachAliveInRadius(heroX, heroZ, radius, (i) => {
       swarm.damage(i, stats.damage, heroX, heroZ);
     });
-    ctx.effects?.ring(heroX, heroZ, stats.radius, COLOR, 0.22);
+    ctx.effects?.ring(heroX, heroZ, radius, COLOR, 0.22);
   }
 
   clear(): void {

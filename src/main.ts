@@ -1,24 +1,29 @@
 import * as THREE from "three";
 import { CONFIG } from "./config";
-import { placeholderHero, placeholderSkeletonWarrior } from "./assets/placeholderUnit";
+import { bakeEnemyVats, loadEnemySources } from "./assets/enemyKit";
+import { placeholderHero } from "./assets/placeholderUnit";
 import { createSoldierKit, loadSoldierSources } from "./assets/soldierKit";
-import { CLIPS, loadUnit, requireClip } from "./assets/unitLoader";
+import { loadUnit } from "./assets/unitLoader";
 import { ARMY } from "./content/army";
 import { BALANCE, enemyHpAt } from "./content/balance";
-import { HERO_UNIT, STAGE1_ENEMY } from "./content/units";
+import { ENEMIES } from "./content/enemies";
+import { HERO_UNIT } from "./content/units";
 import { Hud } from "./debug/Hud";
 import { Army } from "./game/army/Army";
+import { Chests } from "./game/Chests";
+import { enemyKinds, gameSwarmOptions } from "./game/enemies/kinds";
 import { EnemySwarm } from "./game/EnemySwarm";
 import { Gems } from "./game/Gems";
+import { Hazards } from "./game/Hazards";
 import { Hero } from "./game/Hero";
 import { Input, type MoveVector } from "./game/Input";
 import { Session } from "./game/Session";
 import { BlobShadows } from "./render/BlobShadows";
 import { Effects } from "./render/Effects";
+import { EnemyModels } from "./render/EnemyModels";
 import { FollowCamera } from "./render/FollowCamera";
+import { HazardView } from "./render/HazardView";
 import { PixelView } from "./render/PixelView";
-import { TEAM_HUES } from "./render/teamColor";
-import { bakeVat } from "./render/vat";
 import { GameUi } from "./ui/GameUi";
 import { createGround } from "./world/Ground";
 
@@ -62,9 +67,9 @@ async function main(): Promise<void> {
   view.onResize = (w, h) => follow.setViewport(w, h);
   follow.setViewport(view.width, view.height);
 
-  const [heroAsset, enemyAsset, soldierAssets] = await Promise.all([
+  const [heroAsset, enemyAssets, soldierAssets] = await Promise.all([
     loadUnit(HERO_UNIT, placeholderHero),
-    loadUnit(STAGE1_ENEMY, placeholderSkeletonWarrior),
+    loadEnemySources(),
     loadSoldierSources(),
   ]);
 
@@ -72,29 +77,11 @@ async function main(): Promise<void> {
   scene.add(hero.object);
 
   const time: THREE.IUniform<number> = { value: 0 };
-  const vat = bakeVat(
-    enemyAsset.scene,
-    [requireClip(enemyAsset, CLIPS.walk), requireClip(enemyAsset, CLIPS.death)],
-    CONFIG.vatFps,
-  );
-  const swarm = new EnemySwarm(vat, time, {
-    capacity: CONFIG.enemyCapacity,
-    radius: CONFIG.enemyRadius,
-    speedMin: CONFIG.enemySpeedMin,
-    speedMax: CONFIG.enemySpeedMax,
-    spawnRadiusMin: CONFIG.spawnRadiusMin,
-    spawnRadiusMax: CONFIG.spawnRadiusMax,
-    despawnRadius: CONFIG.despawnRadius,
-    clipSpeed: 1.8,
-    teamHue: TEAM_HUES.hostile,
-    walkClip: CLIPS.walk,
-    deathClip: CLIPS.death,
-    deathClipSpeed: BALANCE.enemy.deathClipSpeed,
-    corpseTime: BALANCE.enemy.corpseTime,
-    knockback: BALANCE.enemy.knockback,
-    flashTime: BALANCE.enemy.flashTime,
-  });
-  scene.add(swarm.mesh);
+  const vats = bakeEnemyVats(enemyAssets, CONFIG.vatFps);
+  const swarm = new EnemySwarm(enemyKinds(vats), time, gameSwarmOptions());
+  scene.add(swarm.group);
+  const models = new EnemyModels(enemyAssets);
+  scene.add(models.group);
 
   const gems = new Gems({
     capacity: BALANCE.xp.maxGems,
@@ -106,13 +93,19 @@ async function main(): Promise<void> {
   const effects = new Effects();
   scene.add(effects.group);
 
-  const army = new Army(createSoldierKit(soldierAssets), { enemyRadius: CONFIG.enemyRadius, effects });
+  const army = new Army(createSoldierKit(soldierAssets), { enemyRadius: ENEMIES.skeleton.radius, effects });
   scene.add(army.group);
 
   const shadows = new BlobShadows(CONFIG.enemyCapacity + ARMY.maxSoldiers + 1);
   scene.add(shadows.mesh);
 
-  const session = new Session({ hero, army, swarm, gems, effects, time });
+  const hazards = new Hazards();
+  const hazardView = new HazardView(hazards);
+  scene.add(hazardView.group);
+  const chests = new Chests();
+  scene.add(chests.group);
+
+  const session = new Session({ hero, army, swarm, gems, hazards, chests, effects, time });
   const spawn = (n: number) => {
     const hp = enemyHpAt(session.elapsed);
     for (let k = 0; k < n; k++) swarm.spawn(hero.position.x, hero.position.z, hp);
@@ -161,11 +154,15 @@ async function main(): Promise<void> {
     const t0 = performance.now();
 
     session.update(dt, input.read(move));
+    models.update(swarm, session.state === "levelup" ? 0 : dt, time.value);
+    hazardView.update(time.value);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
     for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
-    for (let i = 0; i < swarm.count; i++) shadows.set(shadow++, swarm.x[i], swarm.z[i], 0.8);
+    for (let i = 0; i < swarm.count; i++) {
+      shadows.set(shadow++, swarm.x[i], swarm.z[i], swarm.kinds[swarm.kind[i]].radius * 1.9);
+    }
     shadows.commit(shadow);
     follow.update(hero.position, dt);
     renderer.render(scene, follow.camera);
@@ -185,8 +182,11 @@ async function main(): Promise<void> {
       height: view.height,
       scale: view.scale,
       heroSource: heroAsset.source,
-      enemySource: enemyAsset.source,
-      vatTexels: vat.positions.image.width * vat.positions.image.height,
+      enemySource: enemyAssets.skeleton.source,
+      vatTexels: Object.values(vats).reduce(
+        (n, v) => n + v.positions.image.width * v.positions.image.height,
+        0,
+      ),
     });
   });
 }

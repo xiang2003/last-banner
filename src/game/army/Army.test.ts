@@ -178,3 +178,80 @@ describe("Army", () => {
     expect(hero.shield).toBeCloseTo(hero.maxHp * SYNERGY.kingdomShield);
   });
 });
+
+/** Archer hits landed in six seconds on one target alongside `recruits`. */
+function archerSwings(recruits: SoldierId[]): number {
+  const { army, swarm, step } = battle(recruits);
+  step(1);
+  const archer = army.list.find((s) => s.type === "archer")!;
+  const i = swarm.spawn(0, 0, 1e6);
+  place(swarm, i, archer.position.x + 4, archer.position.z);
+  const before = swarm.hp[i];
+  step(6);
+  return (before - swarm.hp[i]) / archer.damage;
+}
+
+/** HP share a hurt grunt (the first recruit) is back to after three seconds of fighting. */
+function lifestealRun(recruits: SoldierId[]): number {
+  const { army, swarm, step } = battle(recruits);
+  step(1);
+  const grunt = army.list[0];
+  const i = swarm.spawn(0, 0, 1e6);
+  place(swarm, i, grunt.position.x + 1.2, grunt.position.z);
+  grunt.hp = grunt.maxHp * 0.3;
+  step(3);
+  return grunt.hp / grunt.maxHp;
+}
+
+describe("support and caster soldiers", () => {
+  it("a priest heals whoever is hurt worst, hero included, and never attacks", () => {
+    const { army, hero, swarm, step } = battle(["priest", "footman"]);
+    const i = swarm.spawn(0, 0, 1000);
+    place(swarm, i, 1.5, 0);
+    hero.hp = hero.maxHp * 0.5;
+    const footman = army.list[1];
+    footman.hp = footman.maxHp * 0.8;
+    // The first heal comes at once; the next only after a full cooldown.
+    step(0.1);
+    expect(hero.hp).toBeCloseTo(hero.maxHp * 0.5 + SOLDIERS.priest.heal, 0);
+    expect(footman.hp).toBeLessThan(footman.maxHp * 0.85);
+    expect(army.list[0].cooldown).toBeGreaterThan(SOLDIERS.priest.cooldown - 0.2);
+  });
+
+  it("a drummer's aura makes nearby soldiers attack faster", () => {
+    expect(archerSwings(["archer", "drummer"])).toBeGreaterThan(archerSwings(["archer"]) * 1.15);
+  });
+
+  it("a shaman's lightning jumps across several enemies", () => {
+    const { army, swarm, step } = battle(["shaman"]);
+    step(1);
+    const s = army.list[0];
+    const ids = [0, 1, 2, 3, 4].map((k) => {
+      const i = swarm.spawn(0, 0, 1e6);
+      place(swarm, i, s.position.x + 3 + k * 2, s.position.z);
+      return swarm.uid[i];
+    });
+    step(SOLDIERS.shaman.cooldown);
+    const hit = ids.filter((uid) => swarm.hp[swarm.indexOf(uid)] < 1e6);
+    expect(hit.length).toBe(SOLDIERS.shaman.chainJumps + 1);
+  });
+});
+
+describe("six-soldier synergies", () => {
+  it("kingdom: a soldier takes the hero's fatal blow, once per cooldown", () => {
+    const { army, hero, time } = battle(["footman", "footman", "archer", "archer", "priest", "mage"]);
+    hero.onLethal = () => army.sacrifice(hero, time.value);
+    hero.takeDamage(hero.maxHp + 50, 10);
+    expect(hero.alive).toBe(true);
+    expect(hero.hp).toBeCloseTo(hero.maxHp * SYNERGY.kingdomSacrificeHp);
+    expect(army.living).toBe(5);
+    hero.takeDamage(hero.maxHp + 50, 20);
+    expect(hero.alive).toBe(false);
+  });
+
+  it("horde: soldiers heal from the damage they deal", () => {
+    const six = lifestealRun(["grunt", "grunt", "axe", "axe", "shaman", "drummer"]);
+    const four = lifestealRun(["grunt", "grunt", "axe", "axe"]);
+    expect(six).toBeGreaterThan(four + 0.05);
+  });
+});

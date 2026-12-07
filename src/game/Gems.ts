@@ -64,6 +64,11 @@ export class Gems {
     this.mesh.count = 0;
   }
 
+  /** Magnetise every gem on the field (they all fly to the hero). */
+  magnetAll(): void {
+    this.magnet.fill(1, 0, this.count);
+  }
+
   /** Move magnetised gems and collect those that reach the hero. Returns the XP collected. */
   update(dt: number, now: number, hx: number, hz: number, pickupRadius: number): number {
     const pick2 = pickupRadius * pickupRadius;

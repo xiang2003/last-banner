@@ -1,0 +1,65 @@
+import * as THREE from "three";
+
+const MAX_CHESTS = 8;
+const PICKUP_RADIUS = 1.0;
+const SIZE = 0.55;
+
+/**
+ * Treasure chests dropped by elites. Walking onto one opens a free upgrade draft. A handful at
+ * most, so each is its own mesh; pooled and allocation-free during play.
+ */
+export class Chests {
+  readonly group = new THREE.Group();
+  private readonly meshes: THREE.Mesh[] = [];
+  count = 0;
+
+  constructor() {
+    const geometry = new THREE.BoxGeometry(SIZE, SIZE * 0.7, SIZE * 0.7);
+    geometry.translate(0, SIZE * 0.35, 0);
+    const material = new THREE.MeshToonMaterial({ color: 0xd8a63a, emissive: 0x4a2a00 });
+    const lid = new THREE.BoxGeometry(SIZE * 1.05, SIZE * 0.18, SIZE * 0.75);
+    lid.translate(0, SIZE * 0.75, 0);
+    const lidMaterial = new THREE.MeshToonMaterial({ color: 0x8a4a20 });
+    for (let k = 0; k < MAX_CHESTS; k++) {
+      const chest = new THREE.Mesh(geometry, material);
+      chest.add(new THREE.Mesh(lid, lidMaterial));
+      chest.visible = false;
+      this.group.add(chest);
+      this.meshes.push(chest);
+    }
+  }
+
+  drop(x: number, z: number): void {
+    if (this.count >= MAX_CHESTS) return;
+    const chest = this.meshes[this.count++];
+    chest.position.set(x, 0, z);
+    chest.visible = true;
+  }
+
+  /** Bob the chests and open those the hero reaches. Returns how many were opened. */
+  update(now: number, hx: number, hz: number): number {
+    let opened = 0;
+    for (let k = this.count - 1; k >= 0; k--) {
+      const chest = this.meshes[k];
+      chest.rotation.y = now * 1.5;
+      chest.position.y = 0.1 + Math.abs(Math.sin(now * 3)) * 0.15;
+      if (Math.hypot(chest.position.x - hx, chest.position.z - hz) > PICKUP_RADIUS) continue;
+      opened++;
+      this.remove(k);
+    }
+    return opened;
+  }
+
+  clear(): void {
+    for (const chest of this.meshes) chest.visible = false;
+    this.count = 0;
+  }
+
+  private remove(k: number): void {
+    const last = --this.count;
+    const chest = this.meshes[k];
+    chest.position.copy(this.meshes[last].position);
+    this.meshes[last].visible = false;
+    chest.visible = this.count > k;
+  }
+}

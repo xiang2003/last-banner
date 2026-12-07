@@ -201,6 +201,72 @@ body {
   color: #ff6a5a;
 }
 
+.ui-gameover.won .ui-modal-title {
+  color: var(--ui-gold);
+}
+
+.ui-countdown {
+  text-align: center;
+  font-size: 11px;
+  margin-top: -4px;
+  opacity: 0.75;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-bossbar {
+  display: none;
+  width: min(420px, 70vw);
+  margin: 6px auto 0;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-bossbar-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.ui-bossbar-status {
+  color: #7fd8ff;
+}
+
+.ui-bossbar-track {
+  height: 8px;
+  background: rgb(10 8 14 / 0.85);
+  border: 1px solid var(--ui-line);
+}
+
+.ui-bossbar.boss .ui-bossbar-track {
+  height: 12px;
+  border-color: var(--ui-gold);
+}
+
+.ui-bossbar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(#c45aff, #6a2aa8);
+}
+
+.ui-bossbar.warded .ui-bossbar-fill {
+  background: linear-gradient(#9ae4ff, #3a8ac8);
+}
+
+.ui-announce {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 22%;
+  text-align: center;
+  font-size: 22px;
+  letter-spacing: 0.1em;
+  color: #ffd27a;
+  opacity: 0;
+  text-shadow:
+    0 2px 0 #000,
+    0 0 8px #000;
+}
+
 .ui-modal-hint {
   font-size: 12px;
   opacity: 0.7;
@@ -348,6 +414,10 @@ body {
 
 .ui-levelup.recruit .ui-modal-title {
   color: #7fc8ff;
+}
+
+.ui-levelup.chest .ui-modal-title {
+  color: #ffb84a;
 }
 
 .ui-levelup.recruit .ui-card {

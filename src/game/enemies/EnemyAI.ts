@@ -1,0 +1,208 @@
+import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef } from "../../content/enemies";
+import type { Effects } from "../../render/Effects";
+import { ANIM, MODE, type EnemySwarm } from "../EnemySwarm";
+import type { Hazards } from "../Hazards";
+
+/** Necromancers keep this far from the hero. */
+const SUMMONER_DISTANCE = 6.5;
+const CAST_TIME = 1.0;
+/** Skeletons a summoner raises from bare ground when there are not enough corpses. */
+const FRESH_RAISES = 3;
+const AIM_COLOR = 0xff5a3a;
+const CAST_COLOR = 0xa070ff;
+
+// Behaviour steps, stored in swarm.phase.
+const APPROACH = 0;
+const AIM = 1;
+const DASH = 2;
+const CAST = 1;
+/** swarm.phase of a summoner channelling a boss ritual: rooted in place, it never casts. */
+export const RITUAL = 3;
+
+const DEFS: readonly EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id]);
+const SKELETON = ENEMY_INDEX.skeleton;
+
+/**
+ * Behaviour of the special enemies that live in the swarm (shooters, chargers, summoners). Plain
+ * chasers need nothing; scripted bosses have their own controllers (bosses.ts). Every attack is
+ * telegraphed through `hazards` before it can hurt.
+ */
+export class EnemyAI {
+  constructor(
+    private readonly swarm: EnemySwarm,
+    private readonly hazards: Hazards,
+    private readonly effects?: Effects,
+  ) {}
+
+  /** `baseHp` is the stage's current HP for a 1× enemy (raised dead use it). */
+  update(dt: number, now: number, hx: number, hz: number, baseHp: number): void {
+    const s = this.swarm;
+    for (let i = 0; i < s.count; i++) {
+      if (!s.isAlive(i)) continue;
+      const def = DEFS[s.kind[i]];
+      switch (def.behavior) {
+        case "shooter":
+          this.shooter(i, def, dt, now, hx, hz);
+          break;
+        case "charger":
+          this.charger(i, def, dt, now, hx, hz);
+          break;
+        case "summoner":
+          this.summoner(i, def, dt, now, hx, hz, baseHp);
+          break;
+      }
+    }
+  }
+
+  /** Walk into range, aim along a warning line, then loose a shot down that line. */
+  private shooter(i: number, def: EnemyDef, dt: number, now: number, hx: number, hz: number): void {
+    const s = this.swarm;
+    const range = def.range ?? 7;
+    const windup = def.windup ?? 0.8;
+    s.timer[i] -= dt;
+    const dx = hx - s.x[i];
+    const dz = hz - s.z[i];
+    const d = Math.hypot(dx, dz) || 1;
+    if (s.phase[i] === APPROACH) {
+      if (d <= range && s.timer[i] <= 0) {
+        s.phase[i] = AIM;
+        s.mode[i] = MODE.hold;
+        s.timer[i] = windup;
+        s.goalX[i] = dx / d;
+        s.goalZ[i] = dz / d;
+        s.act(i, ANIM.attack, windup + 0.2);
+        this.hazards.warning(now, windup, {
+          shape: "line",
+          x: s.x[i],
+          z: s.z[i],
+          dirX: dx,
+          dirZ: dz,
+          length: range * 1.4,
+          width: 0.12,
+          color: AIM_COLOR,
+        });
+      } else {
+        // Reloading in range: hold ground instead of walking into the hero's blade.
+        const wasHolding = s.mode[i] === MODE.hold;
+        s.mode[i] = d <= range * 0.85 ? MODE.hold : MODE.chase;
+        if (wasHolding && s.mode[i] === MODE.chase) s.walk(i);
+      }
+    } else if (s.timer[i] <= 0) {
+      this.hazards.shoot(
+        s.x[i] + s.goalX[i] * 0.5,
+        s.z[i] + s.goalZ[i] * 0.5,
+        s.goalX[i],
+        s.goalZ[i],
+        def.shotSpeed ?? 10,
+        def.shotDamage ?? 6,
+        range * 1.6,
+      );
+      s.phase[i] = APPROACH;
+      s.timer[i] = (def.cooldown ?? 3) - windup;
+      s.walk(i);
+    }
+  }
+
+  /** Close in, wind up along a warning line, dash through it; heavy ones slam where they stop. */
+  private charger(i: number, def: EnemyDef, dt: number, now: number, hx: number, hz: number): void {
+    const s = this.swarm;
+    const windup = def.windup ?? 1;
+    const dashSpeed = def.dashSpeed ?? 10;
+    const dashRange = def.dashRange ?? 8;
+    s.timer[i] -= dt;
+    if (s.phase[i] === APPROACH) {
+      const dx = hx - s.x[i];
+      const dz = hz - s.z[i];
+      const d = Math.hypot(dx, dz) || 1;
+      if (s.timer[i] > 0 || d > (def.dashTrigger ?? 8)) return;
+      s.phase[i] = AIM;
+      s.mode[i] = MODE.hold;
+      s.timer[i] = windup;
+      s.goalX[i] = dx / d;
+      s.goalZ[i] = dz / d;
+      s.act(i, ANIM.attack, windup);
+      this.hazards.warning(now, windup + dashRange / dashSpeed, {
+        shape: "line",
+        x: s.x[i],
+        z: s.z[i],
+        dirX: dx,
+        dirZ: dz,
+        length: dashRange,
+        width: s.kinds[s.kind[i]].radius,
+        color: AIM_COLOR,
+      });
+      const slam = def.slamRadius ?? 0;
+      if (slam > 0) {
+        this.hazards.strike(now, windup + dashRange / dashSpeed, def.slamDamage ?? 10, {
+          shape: "circle",
+          x: s.x[i] + (dx / d) * dashRange,
+          z: s.z[i] + (dz / d) * dashRange,
+          radius: slam,
+        });
+      }
+    } else if (s.phase[i] === AIM) {
+      if (s.timer[i] > 0) return;
+      s.phase[i] = DASH;
+      s.mode[i] = MODE.dash;
+      s.goalSpeed[i] = dashSpeed;
+      s.timer[i] = dashRange / dashSpeed;
+      s.walk(i);
+    } else if (s.timer[i] <= 0) {
+      s.phase[i] = APPROACH;
+      s.mode[i] = MODE.chase;
+      s.timer[i] = def.cooldown ?? 4;
+    }
+  }
+
+  /** Keep away from the hero; every few seconds raise the dead around itself. */
+  private summoner(
+    i: number,
+    def: EnemyDef,
+    dt: number,
+    now: number,
+    hx: number,
+    hz: number,
+    baseHp: number,
+  ): void {
+    const s = this.swarm;
+    if (s.phase[i] === RITUAL) {
+      s.mode[i] = MODE.hold;
+      return;
+    }
+    s.timer[i] -= dt;
+    const dx = s.x[i] - hx;
+    const dz = s.z[i] - hz;
+    const d = Math.hypot(dx, dz) || 1;
+    if (s.phase[i] === APPROACH) {
+      s.mode[i] = MODE.goal;
+      s.goalSpeed[i] = 0;
+      s.goalX[i] = hx + (dx / d) * SUMMONER_DISTANCE;
+      s.goalZ[i] = hz + (dz / d) * SUMMONER_DISTANCE;
+      if (s.timer[i] > 0) return;
+      s.phase[i] = CAST;
+      s.mode[i] = MODE.hold;
+      s.timer[i] = CAST_TIME;
+      s.act(i, ANIM.cast, CAST_TIME);
+      this.hazards.warning(now, CAST_TIME, {
+        shape: "circle",
+        x: s.x[i],
+        z: s.z[i],
+        radius: def.raiseRadius ?? 6,
+        color: CAST_COLOR,
+      });
+    } else if (s.timer[i] <= 0) {
+      const max = def.raiseCount ?? 4;
+      const x = s.x[i];
+      const z = s.z[i];
+      const raised = s.raise(x, z, def.raiseRadius ?? 6, max, baseHp);
+      for (let k = raised; k < Math.min(max, raised + FRESH_RAISES); k++) {
+        const a = (k / FRESH_RAISES) * Math.PI * 2 + now;
+        s.spawnAt(x + Math.cos(a) * 1.6, z + Math.sin(a) * 1.6, baseHp, SKELETON, hx, hz);
+      }
+      this.effects?.ring(x, z, def.raiseRadius ?? 6, CAST_COLOR, 0.5);
+      s.phase[i] = APPROACH;
+      s.timer[i] = def.castEvery ?? 6;
+      s.walk(i);
+    }
+  }
+}

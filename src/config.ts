@@ -19,9 +19,6 @@ export const CONFIG = {
   /** Debug: enemies spawned at once at the start of a run (`?enemies=N`), on top of the director's. */
   stressEnemies: numberParam("enemies", 0, 0, 3000),
   enemyCapacity: 3000,
-  enemyRadius: 0.42,
-  enemySpeedMin: 1.4,
-  enemySpeedMax: 2.4,
   /** Just beyond the screen's corners at the default zoom, so enemies walk in from off-screen. */
   spawnRadiusMin: 13.5,
   spawnRadiusMax: 17,

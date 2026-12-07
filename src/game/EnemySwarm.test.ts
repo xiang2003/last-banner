@@ -1,6 +1,8 @@
+import type * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { SWARM_OPTIONS, makeSwarm, place } from "../test-support/fixtures";
-import type { EnemySwarm } from "./EnemySwarm";
+import { ENEMIES, ENEMY_INDEX } from "../content/enemies";
+import { ENEMY_RADIUS, SWARM_OPTIONS, makeSwarm, place } from "../test-support/fixtures";
+import { MODE, type EnemySwarm } from "./EnemySwarm";
 
 const HERO_R = 0.5;
 const REACH = 0.25;
@@ -38,7 +40,7 @@ describe("EnemySwarm movement", () => {
     const { swarm, time } = makeSwarm();
     spawnMany(swarm, 200);
     step(swarm, time, 8);
-    const keepOut = HERO_R + SWARM_OPTIONS.radius;
+    const keepOut = HERO_R + ENEMY_RADIUS;
     for (let i = 0; i < swarm.count; i++) {
       expect(Math.hypot(swarm.x[i], swarm.z[i])).toBeGreaterThanOrEqual(keepOut - 1e-3);
     }
@@ -52,7 +54,7 @@ describe("EnemySwarm movement", () => {
     let tooClose = 0;
     for (let i = 0; i < swarm.count; i++) {
       for (let j = i + 1; j < swarm.count; j++) {
-        if (Math.hypot(swarm.x[i] - swarm.x[j], swarm.z[i] - swarm.z[j]) < SWARM_OPTIONS.radius) tooClose++;
+        if (Math.hypot(swarm.x[i] - swarm.x[j], swarm.z[i] - swarm.z[j]) < ENEMY_RADIUS) tooClose++;
       }
     }
     // Soft separation allows some squeezing under pressure, but not a pile-up.
@@ -136,5 +138,89 @@ describe("EnemySwarm combat", () => {
     expect(Array.from(out.slice(0, 3))).toEqual([1, 2, 0]);
     expect(swarm.nearestAlive(0, 0, 2, 10, out)).toBe(2);
     expect(Array.from(out.slice(0, 2))).toEqual([1, 2]);
+  });
+});
+
+describe("EnemySwarm kinds", () => {
+  it("gives each kind its own body and contact damage", () => {
+    const { swarm, time } = makeSwarm();
+    const golem = ENEMY_INDEX.boneGolem;
+    const i = swarm.spawnAt(2, 0, 100, golem);
+    expect(swarm.kind[i]).toBe(golem);
+    // The golem is wider than a skeleton, so the hero's keep-out ring is wider for it.
+    step(swarm, time, 3);
+    expect(Math.hypot(swarm.x[0], swarm.z[0])).toBeGreaterThanOrEqual(
+      HERO_R + ENEMIES.boneGolem.radius - 1e-3,
+    );
+    expect(swarm.update(1 / 60, 0, 0, HERO_R, REACH)).toBe(ENEMIES.boneGolem.contactDamage);
+  });
+
+  it("keeps uids stable while indices shift", () => {
+    const { swarm, time } = makeSwarm();
+    spawnMany(swarm, 3);
+    const lastUid = swarm.uid[2];
+    swarm.damage(0, 99, 0, 0);
+    step(swarm, time, SWARM_OPTIONS.corpseTime + 0.1);
+    expect(swarm.indexOf(lastUid)).toBe(0);
+    expect(swarm.indexOf(9999)).toBe(-1);
+  });
+
+  it("ignores damage while invulnerable, and skips it as a target", () => {
+    const { swarm } = makeSwarm();
+    const i = swarm.spawnAt(1, 0, 50, 0);
+    swarm.invulnerable[i] = 1;
+    expect(swarm.damage(i, 100, 0, 0)).toBe(false);
+    expect(swarm.hp[i]).toBe(50);
+    expect(swarm.nearestAlive(0, 0, 4, 10, new Int32Array(4))).toBe(0);
+  });
+
+  it("raises raisable corpses, not elites", () => {
+    const { swarm } = makeSwarm();
+    const a = swarm.spawnAt(1, 0, 5, 0);
+    const b = swarm.spawnAt(-1, 0, 5, ENEMY_INDEX.boneGolem);
+    swarm.damage(a, 10, 0, 0);
+    swarm.damage(b, 10, 0, 0);
+    expect(swarm.alive).toBe(0);
+    expect(swarm.raise(0, 0, 3, 5, 20)).toBe(1);
+    expect(swarm.isAlive(a)).toBe(true);
+    expect(swarm.hp[a]).toBe(20);
+    expect(swarm.isAlive(b)).toBe(false);
+  });
+
+  it("crumbles the common crowd without death callbacks, sparing elites and bosses", () => {
+    const { swarm } = makeSwarm();
+    let deaths = 0;
+    swarm.onDeath = () => deaths++;
+    swarm.spawnAt(1, 0, 10, 0);
+    swarm.spawnAt(2, 0, 10, ENEMY_INDEX.boneArcher);
+    const golem = swarm.spawnAt(-1, 0, 10, ENEMY_INDEX.boneGolem);
+    const lich = swarm.spawnAt(-2, 0, 10, ENEMY_INDEX.lichKing);
+    expect(swarm.crumble()).toBe(2);
+    expect(swarm.alive).toBe(2);
+    expect(deaths).toBe(0);
+    expect(swarm.isAlive(golem) && swarm.isAlive(lich)).toBe(true);
+  });
+
+  it("draws crowd kinds in their own meshes and leaves skinned kinds to the models", () => {
+    const { swarm } = makeSwarm();
+    swarm.spawn(0, 0, 10, 0);
+    swarm.spawn(0, 0, 10, 0);
+    swarm.spawn(0, 0, 10, ENEMY_INDEX.boneArcher);
+    swarm.spawn(0, 0, 10, ENEMY_INDEX.lichKing);
+    swarm.update(0, 0, 0, HERO_R, REACH);
+    const counts = swarm.group.children.map((m) => (m as THREE.InstancedMesh).count);
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(3);
+    expect(counts).toContain(2);
+  });
+
+  it("dashes along its goal direction much faster than it walks", () => {
+    const { swarm, time } = makeSwarm();
+    const i = swarm.spawnAt(0, 10, 10, 0);
+    swarm.mode[i] = MODE.dash;
+    swarm.goalX[i] = 1;
+    swarm.goalZ[i] = 0;
+    swarm.goalSpeed[i] = 10;
+    step(swarm, time, 0.5, 0, -20);
+    expect(swarm.x[i]).toBeGreaterThan(3.5);
   });
 });

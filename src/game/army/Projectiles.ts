@@ -30,8 +30,10 @@ export class Projectiles {
   private hitX = 0;
   private hitZ = 0;
   private hitKills = 0;
+  private hitCount = 0;
   private hitSwarm?: EnemySwarm;
   private readonly hitOne = (i: number): void => {
+    this.hitCount++;
     if (this.hitSwarm!.damage(i, this.hitDamage, this.hitX, this.hitZ)) this.hitKills++;
   };
 
@@ -67,8 +69,15 @@ export class Projectiles {
     this.mesh[b] = mesh;
   }
 
-  /** Move every shot; `onKill(owner)` runs once per enemy a shot kills. */
-  update(dt: number, swarm: EnemySwarm, onKill: (owner: Soldier) => void): void {
+  /**
+   * Move every shot. On impact, `onImpact(owner, dealt, kills)` reports the damage it dealt in
+   * total and how many enemies it killed.
+   */
+  update(
+    dt: number,
+    swarm: EnemySwarm,
+    onImpact: (owner: Soldier, dealt: number, kills: number) => void,
+  ): void {
     for (let b = this.count - 1; b >= 0; b--) {
       const step = Math.min(this.speed[b] * dt, this.left[b]);
       this.x[b] += this.dx[b] * step;
@@ -80,7 +89,7 @@ export class Projectiles {
       if (!touching && this.left[b] > 0) continue;
       const kills = this.impact(b, swarm);
       const owner = this.owner[b];
-      if (owner) for (let k = 0; k < kills; k++) onKill(owner);
+      if (owner) onImpact(owner, this.hitCount * this.damage[b], kills);
       this.remove(b);
     }
   }
@@ -99,11 +108,14 @@ export class Projectiles {
       this.hitX = x - this.dx[b];
       this.hitZ = z - this.dz[b];
       this.hitKills = 0;
+      this.hitCount = 0;
       swarm.forEachAliveInRadius(x, z, this.splash[b], this.hitOne);
       this.effects?.ring(x, z, this.splash[b], 0xc8f070, 0.2);
       return this.hitKills;
     }
+    this.hitCount = 0;
     if (swarm.nearestAlive(x, z, 1, HIT_RADIUS + 0.2, this.one) === 0) return 0;
+    this.hitCount = 1;
     return swarm.damage(this.one[0], this.damage[b], x - this.dx[b], z - this.dz[b]) ? 1 : 0;
   }
 

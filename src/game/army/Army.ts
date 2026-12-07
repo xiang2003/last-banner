@@ -34,6 +34,12 @@ const SHOT_COLORS = { kingdom: 0xf2e6c8, horde: 0xb7c0c8 } as const;
 const MELEE_HIT_COLOR = 0xfff0c0;
 const SHIELD_COLOR = 0x7fc8ff;
 const BERSERK_COLOR = 0xff5030;
+const HEAL_COLOR = 0x7dff9a;
+const DRUM_COLOR = 0xffb050;
+const CHAIN_COLOR = 0x9ad8ff;
+const SACRIFICE_COLOR = 0xffd060;
+/** How far a shaman's lightning jumps between enemies. */
+const CHAIN_JUMP = 3.5;
 /** Slots in the first ring; each further ring holds this many more. */
 const RING_SLOTS = 6;
 const FACTION_IDS = Object.keys(FACTIONS) as FactionId[];
@@ -84,6 +90,9 @@ export class Army {
   private readonly rng: Rng;
   private shieldTimer = 0;
   private now = 0;
+  private nextSacrifice = 0;
+  private readonly chainHits = new Int32Array(8);
+  private readonly near = new Int32Array(9);
   // Synergy tiers, refreshed whenever the roster changes.
   private kingdomTier = 0;
   private hordeTier = 0;
@@ -93,10 +102,15 @@ export class Army {
   private hitZ = 0;
   private hitBy?: Soldier;
   private hitSwarm?: EnemySwarm;
+  private hitDealt = 0;
   private readonly hitOne = (i: number): void => {
+    this.hitDealt += this.hitDamage;
     if (this.hitSwarm!.damage(i, this.hitDamage, this.hitX, this.hitZ)) this.credit(this.hitBy!);
   };
-  private readonly onShotKill = (owner: Soldier): void => this.credit(owner);
+  private readonly onShotImpact = (owner: Soldier, dealt: number, kills: number): void => {
+    this.lifesteal(owner, dealt);
+    for (let k = 0; k < kills; k++) this.credit(owner);
+  };
 
   constructor(
     private readonly kit: SoldierKit,
@@ -173,6 +187,7 @@ export class Army {
     this.formation = STARTING_FORMATION;
     this.kills = 0;
     this.shieldTimer = 0;
+    this.nextSacrifice = 0;
     this.kingdomTier = 0;
     this.hordeTier = 0;
   }
@@ -180,15 +195,20 @@ export class Army {
   /** Damage from enemies touching soldiers, read from `blockers.touching` after the swarm moved. */
   applyContacts(dt: number, now: number): void {
     const b = this.blockers;
-    const taken =
-      ARMY.contactDps *
-      dt *
-      FORMATIONS[this.formation].damageTakenMul *
-      (this.kingdomTier >= 1 ? SYNERGY.kingdomArmor : 1);
+    const taken = ARMY.contactDps * dt * this.damageTakenMul();
     for (let k = 0; k < b.count; k++) {
       const n = Math.min(b.touching[k], ARMY.maxAttackers);
       if (n > 0) this.blockerOwner[k].takeDamage(n * taken, now);
     }
+  }
+
+  /** Hit soldier `s` with an enemy attack (formation and armour apply). */
+  hurt(s: Soldier, amount: number, now: number): void {
+    s.takeDamage(amount * this.damageTakenMul(), now);
+  }
+
+  private damageTakenMul(): number {
+    return FORMATIONS[this.formation].damageTakenMul * (this.kingdomTier >= 1 ? SYNERGY.kingdomArmor : 1);
   }
 
   /** Move, fight, revive and expire. `playing` false freezes everything but animation. */
@@ -205,7 +225,7 @@ export class Army {
         s.hp = Math.min(s.maxHp, s.hp + s.maxHp * regen);
         this.updateSoldier(s, dt, now, swarm, hero, speed);
       }
-      this.projectiles.update(dt, swarm, this.onShotKill);
+      this.projectiles.update(dt, swarm, this.onShotImpact);
     }
     for (const s of this.soldiers) if (s.fallen || !playing) s.animate(dt, now, false);
     this.writeBlockers();
@@ -228,6 +248,10 @@ export class Army {
 
     // Left far behind (stuck behind a wall of enemies): rejoin at the slot.
     if (Math.hypot(s.position.x - sx, s.position.z - sz) > ARMY.leash) s.position.set(sx, 0, sz);
+    if (def.role === "support") {
+      this.updateSupport(s, dt, now, hero, speed, sx, sz);
+      return;
+    }
 
     // Melee soldiers look for enemies near their slot and step out to meet them; ranged ones
     // shoot from where they stand.
@@ -274,6 +298,7 @@ export class Army {
       s.cooldown = def.cooldown;
       s.swing(now, def.cooldown / attackSpeed);
       if (melee) this.strike(s, t, swarm);
+      else if (def.chainJumps) this.chain(s, t, def.chainJumps, swarm);
       else
         this.projectiles.fire(
           s,
@@ -299,12 +324,121 @@ export class Army {
       this.hitDamage = s.damage;
       this.hitX = s.position.x;
       this.hitZ = s.position.z;
+      this.hitDealt = 0;
       swarm.forEachAliveInRadius(x, z, s.def.splash, this.hitOne);
+      this.lifesteal(s, this.hitDealt);
       this.opts.effects?.ring(x, z, s.def.splash, MELEE_HIT_COLOR, 0.18);
     } else {
       if (swarm.damage(t, s.damage, s.position.x, s.position.z)) this.credit(s);
+      this.lifesteal(s, s.damage);
       this.opts.effects?.ring(x, z, 0.5, MELEE_HIT_COLOR, 0.12);
     }
+  }
+
+  /** Lightning from soldier `s` to enemy `t`, then on to the nearest enemies not yet hit. */
+  private chain(s: Soldier, t: number, jumps: number, swarm: EnemySwarm): void {
+    let px = s.position.x;
+    let pz = s.position.z;
+    let n = 0;
+    // Damage never removes an instance mid-frame, so indices hold for the whole chain.
+    while (t >= 0 && n <= jumps && n < this.chainHits.length) {
+      const tx = swarm.x[t];
+      const tz = swarm.z[t];
+      this.opts.effects?.zap(px, pz, tx, tz, CHAIN_COLOR);
+      if (swarm.damage(t, s.damage, px, pz)) this.credit(s);
+      this.chainHits[n++] = t;
+      px = tx;
+      pz = tz;
+      const found = swarm.nearestAlive(px, pz, Math.min(n + 1, this.near.length), CHAIN_JUMP, this.near);
+      t = -1;
+      for (let k = 0; k < found && t < 0; k++) {
+        let seen = false;
+        for (let h = 0; h < n && !seen; h++) seen = this.chainHits[h] === this.near[k];
+        if (!seen) t = this.near[k];
+      }
+    }
+    this.lifesteal(s, n * s.damage);
+  }
+
+  /** Priests heal, drummers drum; both keep to their slot. */
+  private updateSupport(
+    s: Soldier,
+    dt: number,
+    now: number,
+    hero: Hero,
+    speed: number,
+    sx: number,
+    sz: number,
+  ): void {
+    const gx = sx - s.position.x;
+    const gz = sz - s.position.z;
+    const gd = Math.hypot(gx, gz);
+    const moving = gd > 0.15;
+    if (moving) {
+      const step = Math.min(gd, speed * dt);
+      s.position.x += (gx / gd) * step;
+      s.position.z += (gz / gd) * step;
+      s.face(gx, gz, dt);
+    }
+    s.cooldown -= dt;
+    if (s.cooldown <= 0) {
+      const def = s.def;
+      s.cooldown = def.cooldown;
+      if (def.heal && this.healMostHurt(s, def.heal * ARMY.starMul[s.star - 1], hero)) {
+        s.swing(now, 0.6);
+      } else if (def.aura) {
+        s.swing(now, 0.6);
+        this.opts.effects?.ring(s.position.x, s.position.z, def.aura.radius, DRUM_COLOR, 0.5);
+      }
+    }
+    s.animate(dt, now, moving);
+  }
+
+  /** Heal whoever in range is missing the largest share of HP (hero included). */
+  private healMostHurt(s: Soldier, amount: number, hero: Hero): boolean {
+    const range = s.def.range;
+    let worst = 0.999;
+    let pick: Soldier | Hero | undefined;
+    const heroD = Math.hypot(hero.position.x - s.position.x, hero.position.z - s.position.z);
+    if (hero.alive && heroD <= range && hero.hp / hero.maxHp < worst) {
+      worst = hero.hp / hero.maxHp;
+      pick = hero;
+    }
+    for (const o of this.soldiers) {
+      if (!o.alive) continue;
+      const d = Math.hypot(o.position.x - s.position.x, o.position.z - s.position.z);
+      if (d <= range && o.hp / o.maxHp < worst) {
+        worst = o.hp / o.maxHp;
+        pick = o;
+      }
+    }
+    if (!pick) return false;
+    if (pick === hero) hero.heal(amount);
+    else (pick as Soldier).hp = Math.min(pick.maxHp, pick.hp + amount);
+    this.opts.effects?.ring(pick.position.x, pick.position.z, 0.9, HEAL_COLOR, 0.4);
+    return true;
+  }
+
+  private lifesteal(s: Soldier, dealt: number): void {
+    if (this.hordeTier < 3 || dealt <= 0 || !s.alive) return;
+    s.hp = Math.min(s.maxHp, s.hp + dealt * SYNERGY.hordeLifesteal);
+  }
+
+  /**
+   * Kingdom last stand: when a hit would kill the hero, the healthiest soldier falls in their
+   * place (it leaves a banner as usual) and the hero keeps some HP. Returns true if it happened.
+   */
+  sacrifice(hero: Hero, now: number): boolean {
+    if (this.kingdomTier < 3 || now < this.nextSacrifice) return false;
+    let pick: Soldier | undefined;
+    for (const s of this.soldiers) if (s.alive && (!pick || s.hp > pick.hp)) pick = s;
+    if (!pick) return false;
+    pick.takeDamage(pick.hp + pick.shield + 1, now);
+    hero.hp = hero.maxHp * SYNERGY.kingdomSacrificeHp;
+    this.nextSacrifice = now + SYNERGY.kingdomSacrificeEvery;
+    this.opts.effects?.ring(hero.position.x, hero.position.z, 1.6, SACRIFICE_COLOR, 0.6);
+    this.opts.effects?.ring(pick.position.x, pick.position.z, 1.2, SACRIFICE_COLOR, 0.6);
+    return true;
   }
 
   private credit(s: Soldier): void {
@@ -319,7 +453,19 @@ export class Army {
     let mul = FORMATIONS[this.formation].attackSpeedMul;
     if (this.hordeTier >= 1) mul *= SYNERGY.hordeAttackSpeed;
     if (now < s.berserkUntil) mul *= SYNERGY.hordeBerserkSpeed;
-    return mul;
+    return mul * this.drumBonus(s);
+  }
+
+  /** The best drum aura reaching soldier `s` (drums do not stack). */
+  private drumBonus(s: Soldier): number {
+    let best = 1;
+    for (const d of this.soldiers) {
+      const aura = d.def.aura;
+      if (!aura || !d.alive || d === s) continue;
+      if (Math.hypot(d.position.x - s.position.x, d.position.z - s.position.z) > aura.radius) continue;
+      best = Math.max(best, aura.attackSpeed + 0.1 * (d.star - 1));
+    }
+    return best;
   }
 
   private updateShield(dt: number, hero: Hero): void {
