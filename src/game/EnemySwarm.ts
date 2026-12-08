@@ -9,6 +9,7 @@ import {
 import { defaultRng, type Rng } from "../util/rng";
 import { turnToward, yawToward } from "./angles";
 import { SpatialHash } from "./SpatialHash";
+import type { MeterKind } from "./DamageMeter";
 
 /** One enemy type as the swarm sees it (built from content/enemies.ts by game/enemies/kinds.ts). */
 export interface EnemyKind {
@@ -175,6 +176,11 @@ export class EnemySwarm {
   onDeath?: (x: number, z: number, kind: number, i: number) => void;
   /** Called when an elite or boss (a kind that cannot be raised) takes damage. */
   onBigHit?: (i: number, amount: number) => void;
+  /** Who is hitting right now, for the damage meter ("" = nobody tracked); set around each source's hits. */
+  source = "";
+  sourceKind: MeterKind = "weapon";
+  /** Called with the HP a tracked hit took off (overkill not counted). */
+  onDamage?: (kind: MeterKind, id: string, amount: number) => void;
 
   constructor(
     kinds: readonly EnemyKind[],
@@ -328,6 +334,8 @@ export class EnemySwarm {
     this.flashUntil[i] = now + this.opts.flashTime;
     if (this.invulnerable[i]) return false;
     if (this.exposeUntil[i] > now) amount *= EXPOSE_MUL;
+    if (this.source && this.onDamage)
+      this.onDamage(this.sourceKind, this.source, Math.min(amount, this.hp[i]));
     this.hp[i] -= amount;
     // Elites and bosses (not raisable) report their hits, for damage numbers; the crowd does not.
     if (this.onBigHit && !this.kinds[this.kind[i]].raisable) this.onBigHit(i, amount);

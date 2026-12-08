@@ -11,6 +11,7 @@ import type { Effects } from "../render/Effects";
 import { defaultRng, type Rng } from "../util/rng";
 import type { Army } from "./army/Army";
 import { Chests } from "./Chests";
+import { DamageMeter } from "./DamageMeter";
 import type { Cues } from "./cues";
 import { Director, type DirectorSink } from "./Director";
 import { createBossBrain, type BossBrain, type BossContext } from "./enemies/bosses";
@@ -133,6 +134,9 @@ export class Session {
   /** Kills since the last soul crystal while a weapon could evolve (bad-luck protection). */
   private soulKills = 0;
   private readonly weapons = new Map<WeaponId, Weapon>();
+  /** Damage, and time in play, per weapon, awakening and soldier type this run. */
+  readonly meter = new DamageMeter();
+  private readonly soldierTypes = new Set<SoldierId>();
   private readonly director: Director;
   /** The kind whose death wins the run. */
   private finalKind = 0;
@@ -208,6 +212,7 @@ export class Session {
     parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
     parts.swarm.onBigHit = (i, amount) =>
       parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
+    parts.swarm.onDamage = (kind, id, amount) => this.meter.hit(kind, id, amount);
     parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value);
     this.restart();
   }
@@ -265,6 +270,7 @@ export class Session {
     this.elapsed = 0;
     this.deadFor = 0;
     this.kills = 0;
+    this.meter.clear();
     this.offers = [];
     this.drafts.length = 0;
     this.bosses.length = 0;
@@ -337,8 +343,15 @@ export class Session {
         this.ctx.now = now;
         // 餘波: the hero's weapons knock enemies back harder (soldiers' blows are not touched).
         swarm.extraKnockback = this.loadout.isAwakened("area") ? AWAKEN.area.knockback : 0;
-        for (const w of this.weapons.values()) w.update(dt, this.ctx);
+        swarm.sourceKind = "weapon";
+        for (const [id, w] of this.weapons) {
+          swarm.source = id;
+          w.update(dt, this.ctx);
+          this.meter.tick("weapon", id, dt);
+        }
+        swarm.source = "";
         swarm.extraKnockback = 0;
+        if (this.loadout.isAwakened("armor")) this.meter.tick("awaken", "armor", dt);
         // 引力場: every gem on the field comes in, at once on awakening and then on a timer.
         if (this.loadout.isAwakened("magnet") && now >= this.gravityAt) {
           gems.magnetAll();
@@ -348,6 +361,7 @@ export class Session {
       }
     }
     army.update(dt, now, swarm, hero, this.state === "playing");
+    if (this.state === "playing") this.tickSoldiers(dt);
 
     const gained = gems.update(dt, now, hx, hz, this.pickupRadius);
     const opened = this.chests.update(now, hx, hz);
@@ -559,11 +573,25 @@ export class Session {
   private thorns(hx: number, hz: number): void {
     const swarm = this.parts.swarm;
     const t = AWAKEN.armor;
+    swarm.sourceKind = "awaken";
+    swarm.source = "armor";
     swarm.forEachAliveInRadius(hx, hz, t.radius, (i) => {
       swarm.damage(i, t.damage, hx, hz);
       swarm.shove(i, hx, hz, t.knockback);
     });
+    swarm.source = "";
     this.parts.cues?.emit("thorns", hx, hz, t.radius);
+  }
+
+  /** Count `dt` seconds for every soldier type in the army (once per type, fallen ones too). */
+  private tickSoldiers(dt: number): void {
+    const seen = this.soldierTypes;
+    seen.clear();
+    for (const s of this.parts.army.list) {
+      if (seen.has(s.type)) continue;
+      seen.add(s.type);
+      this.meter.tick("soldier", s.type, dt);
+    }
   }
 
   /** The passives that have awakened (max level), in the order they were taken. */

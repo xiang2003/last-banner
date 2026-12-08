@@ -212,9 +212,12 @@ export class Army {
     const b = this.zoneB;
     const swarm = this.swarm!;
     if (this.zSlow[b]) swarm.chill(i, this.now + TICK + 0.2);
-    if (swarm.damage(i, this.zDamage[b], this.zx[b], this.zz[b])) {
-      this.credit(this.zOwner[b]!, swarm.x[i], swarm.z[i]);
-    }
+    const owner = this.zOwner[b]!;
+    swarm.sourceKind = "soldier";
+    swarm.source = owner.type;
+    const killed = swarm.damage(i, this.zDamage[b], this.zx[b], this.zz[b]);
+    swarm.source = "";
+    if (killed) this.credit(owner, swarm.x[i], swarm.z[i]);
   };
   private readonly shotHooks: ShotHooks = {
     hit: (owner, i, damage, fromX, fromZ, big) => {
@@ -593,7 +596,11 @@ export class Army {
     if (root > 0) swarm.root(i, this.now + root);
     if (fx.expose) swarm.expose(i, this.now + fx.expose);
     if (shove > 0) swarm.shove(i, fromX, fromZ, shove);
-    if (swarm.damage(i, amount, fromX, fromZ)) this.credit(s, swarm.x[i], swarm.z[i]);
+    swarm.sourceKind = "soldier";
+    swarm.source = s.type;
+    const killed = swarm.damage(i, amount, fromX, fromZ);
+    swarm.source = "";
+    if (killed) this.credit(s, swarm.x[i], swarm.z[i]);
     return amount;
   }
 
