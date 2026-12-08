@@ -13,6 +13,7 @@ import {
 import { ENEMY_IDS, type EnemyId } from "../content/enemies";
 import { EVOLUTIONS, formsOf, type FormId } from "../content/evolutions";
 import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes";
+import { DEFAULT_STAGE, STAGE_IDS, stageDef, type StageId } from "../content/stages";
 import type { WeaponId } from "../content/upgrades";
 import type { RunReport } from "../game/Session";
 
@@ -37,6 +38,10 @@ export interface SaveData {
   merit: number;
   /** The hero picked last time (the hero select screen starts on it). */
   hero: HeroId;
+  /** The stage picked last time (the stage select screen starts on it). */
+  stage: StageId;
+  /** Stages won at least once (winning one opens the next). */
+  cleared: StageId[];
   armory: Partial<Record<ArmoryId, number>>;
   unlocked: UnlockId[];
   records: Records;
@@ -52,6 +57,8 @@ export function emptySave(): SaveData {
     version: SAVE_VERSION,
     merit: 0,
     hero: DEFAULT_HERO,
+    stage: DEFAULT_STAGE,
+    cleared: [],
     armory: {},
     unlocked: [],
     records: { runs: 0, wins: 0, bestSeconds: 0, bestKills: 0, bestLevel: 0, totalKills: 0, meritEarned: 0 },
@@ -96,6 +103,7 @@ export function readSave(raw: unknown): SaveData | null {
     }
   }
   save.unlocked = known(data.unlocked, UNLOCK_IDS);
+  if (STAGE_IDS.includes(data.stage as StageId)) save.stage = data.stage as StageId;
   const records = (typeof data.records === "object" && data.records) as Record<string, unknown> | false;
   if (records)
     for (const key of Object.keys(save.records) as (keyof Records)[]) save.records[key] = count(records[key]);
@@ -105,7 +113,17 @@ export function readSave(raw: unknown): SaveData | null {
     save.codex.soldiers = known(codex.soldiers, SOLDIER_IDS);
     save.codex.forms = known(codex.forms, ALL_FORMS);
   }
+  // Saves from before there were stages: their wins were all on the graveyard.
+  save.cleared =
+    "cleared" in data ? known(data.cleared, STAGE_IDS) : save.records.wins > 0 ? ["graveyard"] : [];
+  if (!stageOpenIn(save, save.stage)) save.stage = DEFAULT_STAGE;
   return save;
+}
+
+/** Whether a save may fight on stage `id` (it needs no earlier stage, or has won it). */
+function stageOpenIn(save: SaveData, id: StageId): boolean {
+  const after = stageDef(id).after;
+  return !after || save.cleared.includes(after);
 }
 
 /** One line of the merit a run earned, for the end screen. */
@@ -114,7 +132,10 @@ export interface MeritLine {
   amount: number;
 }
 
-/** The merit a run earns, line by line. `firstWin`: no earlier run beat the stage. */
+/**
+ * The merit a run earns, line by line. `firstWin`: no earlier run beat the stage. A tougher stage
+ * adds a bonus line on top.
+ */
 export function meritFor(report: RunReport, firstWin: boolean): MeritLine[] {
   const lines: MeritLine[] = [
     { label: "存活", amount: Math.floor((report.seconds / 60) * MERIT.perMinute) },
@@ -124,6 +145,11 @@ export function meritFor(report: RunReport, firstWin: boolean): MeritLine[] {
   ];
   if (report.won) lines.push({ label: "通關", amount: MERIT.victory });
   if (report.won && firstWin) lines.push({ label: "首次通關", amount: MERIT.firstVictory });
+  const mul = stageDef(report.stage).meritMul;
+  if (mul !== 1) {
+    const sum = lines.reduce((total, l) => total + l.amount, 0);
+    lines.push({ label: "戰場加成", amount: Math.floor(sum * (mul - 1)) });
+  }
   return lines.filter((l) => l.amount > 0);
 }
 
@@ -135,6 +161,8 @@ export interface RunOutcome {
   records: string[];
   /** Codex entries seen for the first time. */
   discovered: number;
+  /** Names of the stages this run's win opened. */
+  opened: string[];
 }
 
 /** The part of `localStorage` used here, so tests can pass a plain object. */
@@ -181,6 +209,18 @@ export class Progress {
   pickHero(id: HeroId): void {
     if (!this.heroOpen(id) || this.data.hero === id) return;
     this.data.hero = id;
+    this.save();
+  }
+
+  /** Whether stage `id` can be fought (it needs no earlier stage, or that one has been won). */
+  stageOpen(id: StageId): boolean {
+    return stageOpenIn(this.data, id);
+  }
+
+  /** Remember the stage picked for the next visit. */
+  pickStage(id: StageId): void {
+    if (!this.stageOpen(id) || this.data.stage === id) return;
+    this.data.stage = id;
     this.save();
   }
 
@@ -237,7 +277,10 @@ export class Progress {
   recordRun(report: RunReport): RunOutcome {
     const d = this.data;
     const r = d.records;
-    const lines = meritFor(report, r.wins === 0);
+    const lines = meritFor(report, !d.cleared.includes(report.stage));
+    const closed = STAGE_IDS.filter((id) => !this.stageOpen(id));
+    if (report.won && !d.cleared.includes(report.stage)) d.cleared.push(report.stage);
+    const opened = closed.filter((id) => this.stageOpen(id)).map((id) => stageDef(id).name);
     const merit = lines.reduce((sum, l) => sum + l.amount, 0);
     const records: string[] = [];
     if (r.runs > 0 && report.seconds > r.bestSeconds) records.push("最長存活");
@@ -256,7 +299,7 @@ export class Progress {
     d.codex.forms = [...new Set([...d.codex.forms, ...report.forms])];
     const after = d.codex.enemies.length + d.codex.soldiers.length + d.codex.forms.length;
     this.save();
-    return { lines, merit, records, discovered: after - before };
+    return { lines, merit, records, discovered: after - before, opened };
   }
 
   /** The save as a text code, to carry it to another browser. */

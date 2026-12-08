@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { StageLook } from "../content/stages";
 
 const SIZE = 400;
 /** Half the side of the square that scenery and gravestones are scattered over. */
@@ -20,24 +21,24 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function wastelandTexture(rand: () => number): THREE.CanvasTexture {
+function floorTexture(look: StageLook, rand: () => number): THREE.CanvasTexture {
   const px = 64;
   const canvas = document.createElement("canvas");
   canvas.width = px;
   canvas.height = px;
   const ctx = canvas.getContext("2d")!;
-  const palette = ["#3a3440", "#423a47", "#4a4150", "#37323d", "#514656"];
+  const palette = look.floor;
   for (let y = 0; y < px; y++) {
     for (let x = 0; x < px; x++) {
       ctx.fillStyle = palette[Math.floor(rand() * rand() * palette.length)];
       ctx.fillRect(x, y, 1, 1);
     }
   }
-  // Sparse dead-grass tufts and pebbles.
+  // Sparse specks: dead-grass tufts and pebbles, or embers and ash.
   for (let i = 0; i < 26; i++) {
     const x = Math.floor(rand() * px);
     const y = Math.floor(rand() * px);
-    ctx.fillStyle = rand() < 0.6 ? "#5e5a3e" : "#6b6273";
+    ctx.fillStyle = rand() < 0.6 ? look.specks[0] : look.specks[1];
     ctx.fillRect(x, y, 1, 1);
     if (rand() < 0.5) ctx.fillRect(x + 1, y - 1, 1, 1);
   }
@@ -80,20 +81,24 @@ export interface Ground {
    * The battlefield has no edge; gravestones and scenery stay where they were scattered.
    */
   follow(x: number, z: number): void;
+  /** Dress the floor and stones for a stage. */
+  use(look: StageLook): void;
 }
 
-/**
- * The first battlefield's floor: a dim wasteland with gravestones for motion reference. Trees, rocks
- * and grass come from the scenery file (world/Scenery.ts), loaded separately.
- */
-export function createGround(): Ground {
-  const rand = mulberry32(1337);
-  const group = new THREE.Group();
+const STONE_SHAPES: Record<StageLook["stones"]["shape"], () => THREE.BufferGeometry> = {
+  slab: () => new THREE.BoxGeometry(0.55, 0.8, 0.16).translate(0, 0.4, 0),
+  shard: () => new THREE.ConeGeometry(0.22, 0.9, 4).translate(0, 0.4, 0),
+};
 
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2),
-    new THREE.MeshLambertMaterial({ map: wastelandTexture(rand) }),
-  );
+/**
+ * The battlefield floor: a pixel-textured plane under the hero, with stones (gravestones, obsidian
+ * shards) scattered for motion reference. Trees, rocks and grass come from the scenery file
+ * (world/Scenery.ts), loaded separately.
+ */
+export function createGround(look: StageLook): Ground {
+  const group = new THREE.Group();
+  const material = new THREE.MeshLambertMaterial();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2), material);
   group.add(floor);
 
   const spread = SCATTER_EXTENT;
@@ -107,17 +112,35 @@ export function createGround(): Ground {
       pos.set((r() * 2 - 1) * spread, 0, (r() * 2 - 1) * spread);
     } while (pos.lengthSq() < 9);
   };
+  const stones = new Map<string, THREE.InstancedMesh>();
+  const stonesFor = (shape: StageLook["stones"]["shape"]) => {
+    let mesh = stones.get(shape);
+    if (!mesh) {
+      mesh = scatter(STONE_SHAPES[shape](), 0xffffff, 420, mulberry32(4242), (m, r) => {
+        randomSpot(r);
+        euler.set((r() - 0.5) * 0.25, r() * Math.PI * 2, (r() - 0.5) * 0.3);
+        const s = 0.8 + r() * 0.5;
+        m.compose(pos, quat.setFromEuler(euler), scl.set(s, s, s));
+      });
+      stones.set(shape, mesh);
+      group.add(mesh);
+    }
+    return mesh;
+  };
 
-  group.add(
-    scatter(new THREE.BoxGeometry(0.55, 0.8, 0.16).translate(0, 0.4, 0), 0x6f6878, 420, rand, (m, r) => {
-      randomSpot(r);
-      euler.set((r() - 0.5) * 0.25, r() * Math.PI * 2, (r() - 0.5) * 0.3);
-      const s = 0.8 + r() * 0.5;
-      m.compose(pos, quat.setFromEuler(euler), scl.set(s, s, s));
-    }),
-  );
+  const use = (next: StageLook) => {
+    material.map?.dispose();
+    material.map = floorTexture(next, mulberry32(1337));
+    material.needsUpdate = true;
+    for (const mesh of stones.values()) mesh.visible = false;
+    const mesh = stonesFor(next.stones.shape);
+    mesh.visible = true;
+    (mesh.material as THREE.MeshLambertMaterial).color.setHex(next.stones.color);
+  };
+  use(look);
   return {
     object: group,
     follow: (x, z) => floor.position.set(snap(x), 0, snap(z)),
+    use,
   };
 }

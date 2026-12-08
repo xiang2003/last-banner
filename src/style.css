@@ -1149,6 +1149,36 @@ body {
   opacity: 0.85;
 }
 
+/* Stage select: one wide card per battlefield, tinted with its colours. */
+.stages-panel {
+  width: min(720px, calc(100vw - 24px));
+}
+
+.stages-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.stage-card {
+  cursor: pointer;
+  gap: 8px;
+}
+
+.stage-card.on {
+  border-color: var(--ui-gold);
+  box-shadow: 0 0 0 1px var(--ui-gold);
+}
+
+.stage-graveyard {
+  background: linear-gradient(160deg, rgb(74 65 80 / 0.55), rgb(27 23 32 / 0.55));
+}
+
+.stage-abyss {
+  background: linear-gradient(160deg, rgb(138 58 28 / 0.5), rgb(26 13 12 / 0.6));
+}
+
 .hero-role {
   font-size: 12px;
   opacity: 0.8;

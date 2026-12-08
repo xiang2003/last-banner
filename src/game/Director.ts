@@ -1,6 +1,6 @@
 import { BALANCE, enemyHpAt, spawnRateAt } from "../content/balance";
 import { ENEMIES, type EnemyId } from "../content/enemies";
-import { STAGE1, type Stage, type StageEvent } from "../content/stage1";
+import { STAGES, type Stage, type StageEvent } from "../content/stages";
 import { defaultRng, type Rng } from "../util/rng";
 
 /** Where the director's decisions go (the session places and tracks the enemies). */
@@ -21,23 +21,18 @@ interface WavePick {
 /**
  * Decides when and which enemies appear, following the stage's timeline. The spawn rate grows with
  * time survived; fractional spawns carry over between frames so the rate is exact at any frame
- * rate. Every enemy's HP is the stage's HP curve at that moment times its type's multiplier.
+ * rate. Every enemy's HP is the HP curve at that moment times the stage's and its type's multipliers.
  */
 export class Director {
   private carry = 0;
   private nextEvent = 0;
-  private readonly waves: WavePick[];
+  private waves: WavePick[] = [];
 
   constructor(
-    private readonly stage: Stage = STAGE1,
+    private stage: Stage = STAGES.graveyard,
     private readonly rng: Rng = defaultRng,
   ) {
-    this.waves = stage.waves.map((w) => {
-      const ids = Object.keys(w.weights) as EnemyId[];
-      let sum = 0;
-      const cumulative = ids.map((id) => (sum += w.weights[id] ?? 0));
-      return { from: w.from, rateMul: w.rateMul, ids, cumulative };
-    });
+    this.reset(stage);
   }
 
   /**
@@ -48,12 +43,12 @@ export class Director {
     const events = this.stage.events;
     while (this.nextEvent < events.length && events[this.nextEvent].at <= elapsed) {
       const ev = events[this.nextEvent++];
-      sink.event(ev, enemyHpAt(ev.at) * ENEMIES[ev.enemy].hpMul);
+      sink.event(ev, enemyHpAt(ev.at) * this.stage.hpMul * ENEMIES[ev.enemy].hpMul);
     }
 
     const wave = this.waveAt(elapsed);
     this.carry += spawnRateAt(elapsed) * wave.rateMul * dt;
-    const base = enemyHpAt(elapsed);
+    const base = enemyHpAt(elapsed) * this.stage.hpMul;
     let room = BALANCE.spawn.maxAlive - alive;
     while (this.carry >= 1 && room > 0) {
       const id = this.pick(wave);
@@ -65,7 +60,15 @@ export class Director {
     if (room <= 0) this.carry = Math.min(this.carry, 1);
   }
 
-  reset(): void {
+  /** Start over from the first second, on `stage` (by default the same one). */
+  reset(stage: Stage = this.stage): void {
+    this.stage = stage;
+    this.waves = stage.waves.map((w) => {
+      const ids = Object.keys(w.weights) as EnemyId[];
+      let sum = 0;
+      const cumulative = ids.map((id) => (sum += w.weights[id] ?? 0));
+      return { from: w.from, rateMul: w.rateMul, ids, cumulative };
+    });
     this.carry = 0;
     this.nextEvent = 0;
   }

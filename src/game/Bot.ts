@@ -1,5 +1,5 @@
 import { SOLDIERS } from "../content/army";
-import { ENEMIES } from "../content/enemies";
+import { ENEMIES, type EnemyDef } from "../content/enemies";
 import type { EnemySwarm } from "./EnemySwarm";
 import type { Gems } from "./Gems";
 import { Hazards } from "./Hazards";
@@ -187,6 +187,12 @@ function bestRecruit(offers: Offer[], session: Session): number {
   return best;
 }
 
+const BOSS_NAMES = new Set(
+  Object.values(ENEMIES as Record<string, EnemyDef>)
+    .filter((def) => def.boss)
+    .map((def) => def.name),
+);
+
 /** The boss to fight, or its nearest elite guard while it cannot be hurt; -1 when no boss is up. */
 function duelTarget(swarm: EnemySwarm, hero: Hero): number {
   let boss = -1;
@@ -195,7 +201,7 @@ function duelTarget(swarm: EnemySwarm, hero: Hero): number {
   for (let i = 0; i < swarm.count; i++) {
     if (!swarm.isAlive(i)) continue;
     const kind = swarm.kinds[swarm.kind[i]];
-    if (kind.name === ENEMIES.lichKing.name || kind.name === ENEMIES.deathKnight.name) {
+    if (BOSS_NAMES.has(kind.name)) {
       if (!swarm.invulnerable[i]) boss = i;
     } else if (!kind.raisable) {
       const d = Math.hypot(swarm.x[i] - hero.position.x, swarm.z[i] - hero.position.z);

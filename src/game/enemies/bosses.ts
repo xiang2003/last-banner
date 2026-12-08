@@ -1,7 +1,8 @@
-import { ENEMIES, ENEMY_INDEX, type EnemyId } from "../../content/enemies";
+import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyId } from "../../content/enemies";
 import type { Effects } from "../../render/Effects";
 import type { Rng } from "../../util/rng";
 import { ANIM, MODE, type EnemySwarm } from "../EnemySwarm";
+import type { Eruptions } from "../Eruptions";
 import type { Hazards } from "../Hazards";
 import { RITUAL } from "./EnemyAI";
 
@@ -17,6 +18,8 @@ export interface BossContext {
   hz: number;
   /** The stage's current HP for a 1× enemy (summons scale from it). */
   baseHp: number;
+  /** The stage's lava vents (a boss of the abyss can set them off). */
+  eruptions?: Eruptions;
 }
 
 /** Drives one boss in the swarm, found each frame by its uid. */
@@ -74,11 +77,70 @@ export const LICH_KING = {
   castTime: 1.0,
 } as const;
 
+export const EXECUTIONER = {
+  /** Seconds between attack patterns. */
+  every: 3.4,
+  /** Starts a pattern when the hero is this close. */
+  reach: 7,
+  /** Two chops along a line, each aimed at the hero when it is announced… */
+  chops: 2,
+  chopGap: 0.8,
+  chopWarn: 0.75,
+  chopLength: 9,
+  chopWidth: 1.2,
+  chopDamage: 22,
+  /** …then the execution: a slam all around itself. */
+  slamWarn: 0.9,
+  slamRadius: 3.8,
+  slamDamage: 26,
+  /** Every n-th pattern calls imps instead. */
+  summonEvery: 3,
+  summonCount: 8,
+  castTime: 1.2,
+} as const;
+
+export const ASH_DUKE = {
+  keepDistance: 5.5,
+  /** Phase 2 (the lava surge) at this HP share, phase 3 (judgement) at the second. */
+  surgeAt: 0.6,
+  judgementAt: 0.3,
+  boltEvery: 2.6,
+  bolts: 3,
+  boltSpread: 0.35,
+  boltSpeed: 10,
+  boltDamage: 11,
+  /** Meteors: one on the hero, the rest scattered around it. */
+  meteorEvery: 4.5,
+  meteors: 4,
+  meteorWarn: 1.3,
+  meteorRadius: 2.3,
+  meteorScatter: 6,
+  meteorDamage: 20,
+  /** Phase 2: he walks at the hero, sets off every vent near it and bursts into flame around himself. */
+  surgeImps: 6,
+  lavaEvery: 4,
+  lavaDamage: 22,
+  novaEvery: 5,
+  novaWarn: 1.1,
+  novaRadius: 4.5,
+  novaDamage: 24,
+  /** Phase 3: lines of fire from him in a cross, turned 45° each time. */
+  crossEvery: 3.8,
+  crossWarn: 1.2,
+  crossLength: 16,
+  crossWidth: 1.1,
+  crossDamage: 26,
+  castTime: 1.0,
+} as const;
+
 const ICE = 0x7fd8ff;
 const SHADOW = 0x9a5aff;
 const SLASH = 0xff2a55;
 const SKELETON = ENEMY_INDEX.skeleton;
 const NECROMANCER = ENEMY_INDEX.necromancer;
+const IMP = ENEMY_INDEX.imp;
+const FIRE = 0xff6a1a;
+const EMBER = 0xffb040;
 
 /** 死亡騎士: closes in, then three telegraphed cleaves in a row; every third pattern raises an escort. */
 export class DeathKnightBrain implements BossBrain {
@@ -306,9 +368,272 @@ export class LichKingBrain implements BossBrain {
   }
 }
 
+/** Call `count` enemies of `kind` in a circle around boss `i`. */
+function summonRing(ctx: BossContext, i: number, kind: number, count: number, color: number): void {
+  const { swarm: s, hx, hz } = ctx;
+  const hp = ctx.baseHp * ENEMIES[ENEMY_IDS[kind]].hpMul;
+  for (let k = 0; k < count; k++) {
+    const a = (k / count) * Math.PI * 2;
+    s.spawnAt(s.x[i] + Math.cos(a) * 1.8, s.z[i] + Math.sin(a) * 1.8, hp, kind, hx, hz);
+  }
+  ctx.effects?.ring(s.x[i], s.z[i], 2.5, color, 0.5);
+  ctx.hazards.cues?.emit("summon", s.x[i], s.z[i]);
+}
+
+/**
+ * 深淵處刑者: closes in, chops twice along a line and then slams the ground all around itself, so
+ * the hero must first sidestep and then back off; every third pattern calls a pack of imps.
+ */
+export class AbyssExecutionerBrain implements BossBrain {
+  readonly enemy = "abyssExecutioner" as const;
+  status = "";
+  private timer: number = EXECUTIONER.every;
+  /** Steps left in the current pattern: the chops, then the slam. */
+  private stepsLeft = 0;
+  private patterns = 0;
+
+  constructor(readonly uid: number) {}
+
+  update(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, dt, now, hx, hz } = ctx;
+    const dx = hx - s.x[i];
+    const dz = hz - s.z[i];
+    const d = Math.hypot(dx, dz) || 1;
+    this.timer -= dt;
+
+    if (this.stepsLeft > 0) {
+      s.mode[i] = MODE.hold;
+      if (this.timer > 0) return;
+      if (this.stepsLeft > 1) {
+        hazards.strike(now, EXECUTIONER.chopWarn, EXECUTIONER.chopDamage, {
+          shape: "line",
+          x: s.x[i],
+          z: s.z[i],
+          dirX: dx / d,
+          dirZ: dz / d,
+          length: EXECUTIONER.chopLength,
+          width: EXECUTIONER.chopWidth,
+          color: SLASH,
+        });
+        s.act(i, ANIM.attack, EXECUTIONER.chopGap);
+        this.timer = EXECUTIONER.chopGap;
+      } else {
+        hazards.strike(now, EXECUTIONER.slamWarn, EXECUTIONER.slamDamage, {
+          shape: "circle",
+          x: s.x[i],
+          z: s.z[i],
+          radius: EXECUTIONER.slamRadius,
+          color: FIRE,
+        });
+        s.act(i, ANIM.cast, EXECUTIONER.slamWarn + 0.3);
+        this.timer = EXECUTIONER.every;
+        this.status = "";
+      }
+      this.stepsLeft--;
+      return;
+    }
+
+    if (s.mode[i] !== MODE.chase) {
+      s.mode[i] = MODE.chase;
+      s.walk(i);
+    }
+    if (this.timer > 0) return;
+    this.patterns++;
+    if (this.patterns % EXECUTIONER.summonEvery === 0) {
+      s.act(i, ANIM.cast, EXECUTIONER.castTime);
+      summonRing(ctx, i, IMP, EXECUTIONER.summonCount, FIRE);
+      this.timer = EXECUTIONER.every;
+    } else if (d <= EXECUTIONER.reach) {
+      this.stepsLeft = EXECUTIONER.chops + 1;
+      this.status = "處刑！";
+      this.timer = 0;
+    } else {
+      this.patterns--;
+      this.timer = 0.3;
+    }
+  }
+}
+
+type DukePhase = 1 | 2 | 3;
+
+/**
+ * 灰燼公爵, three phases:
+ * 1. Keeps his distance, throws fireballs and calls meteors on and around the hero.
+ * 2. At 60% HP, the lava surge: he walks at the hero, every vent near it erupts in turn and fire
+ *    bursts around him; imps pour out as it begins.
+ * 3. At 30% HP, judgement: he keeps his distance again and sends lines of fire out in a turning
+ *    cross, with meteors between.
+ */
+export class AshDukeBrain implements BossBrain {
+  readonly enemy = "ashDuke" as const;
+  status = "";
+  phase: DukePhase = 1;
+  private boltTimer: number = ASH_DUKE.boltEvery;
+  private meteorTimer: number = ASH_DUKE.meteorEvery * 0.6;
+  private lavaTimer = 0;
+  private novaTimer = 0;
+  private crossTimer = 0;
+  private crossTurn = 0;
+  private castUntil = 0;
+
+  constructor(readonly uid: number) {}
+
+  update(ctx: BossContext, i: number): void {
+    const { swarm: s, dt, now, hx, hz } = ctx;
+    if (this.phase === 1 && s.hp[i] <= s.maxHp[i] * ASH_DUKE.surgeAt) this.surge(ctx, i);
+    if (this.phase === 2 && s.hp[i] <= s.maxHp[i] * ASH_DUKE.judgementAt) this.judgement(ctx, i);
+    this.move(ctx, i);
+
+    this.boltTimer -= dt;
+    if (this.boltTimer <= 0) {
+      this.boltTimer = ASH_DUKE.boltEvery;
+      this.fireballs(ctx, i);
+    }
+    if (this.phase !== 2) {
+      this.meteorTimer -= dt;
+      if (this.meteorTimer <= 0) {
+        this.meteorTimer = this.phase === 3 ? ASH_DUKE.meteorEvery * 0.8 : ASH_DUKE.meteorEvery;
+        this.meteors(ctx, i);
+      }
+    }
+    if (this.phase === 2) {
+      this.lavaTimer -= dt;
+      if (this.lavaTimer <= 0) {
+        this.lavaTimer = ASH_DUKE.lavaEvery;
+        ctx.eruptions?.erupt(now, hx, hz, Infinity, ASH_DUKE.lavaDamage, ctx.hazards, ctx.rng);
+      }
+      this.novaTimer -= dt;
+      if (this.novaTimer <= 0) {
+        this.novaTimer = ASH_DUKE.novaEvery;
+        this.cast(ctx, i);
+        ctx.hazards.strike(now, ASH_DUKE.novaWarn, ASH_DUKE.novaDamage, {
+          shape: "circle",
+          x: s.x[i],
+          z: s.z[i],
+          radius: ASH_DUKE.novaRadius,
+          color: FIRE,
+        });
+      }
+    }
+    if (this.phase === 3) {
+      this.crossTimer -= dt;
+      if (this.crossTimer <= 0) {
+        this.crossTimer = ASH_DUKE.crossEvery;
+        this.cross(ctx, i);
+      }
+    }
+  }
+
+  /** Phase 2 walks at the hero; the others hover at a distance. Casting roots him. */
+  private move(ctx: BossContext, i: number): void {
+    const { swarm: s, now, hx, hz } = ctx;
+    if (now < this.castUntil) {
+      s.mode[i] = MODE.hold;
+      return;
+    }
+    if (this.phase === 2) {
+      if (s.mode[i] !== MODE.chase) {
+        s.mode[i] = MODE.chase;
+        s.walk(i);
+      }
+      return;
+    }
+    const dx = s.x[i] - hx;
+    const dz = s.z[i] - hz;
+    const d = Math.hypot(dx, dz) || 1;
+    s.mode[i] = MODE.goal;
+    s.goalSpeed[i] = 0;
+    s.goalX[i] = hx + (dx / d) * ASH_DUKE.keepDistance;
+    s.goalZ[i] = hz + (dz / d) * ASH_DUKE.keepDistance;
+    if (s.anim[i] !== ANIM.walk) s.walk(i);
+  }
+
+  private cast(ctx: BossContext, i: number): void {
+    ctx.swarm.act(i, ANIM.cast, ASH_DUKE.castTime);
+    this.castUntil = ctx.now + ASH_DUKE.castTime;
+  }
+
+  private surge(ctx: BossContext, i: number): void {
+    const s = ctx.swarm;
+    this.phase = 2;
+    this.status = "熔岩湧動";
+    this.cast(ctx, i);
+    this.lavaTimer = ASH_DUKE.castTime;
+    this.novaTimer = ASH_DUKE.novaEvery * 0.5;
+    summonRing(ctx, i, IMP, ASH_DUKE.surgeImps, FIRE);
+    ctx.effects?.blast(s.x[i], s.z[i], 3, FIRE);
+    ctx.hazards.cues?.emit("bossPhase", s.x[i], s.z[i], 0, 2);
+  }
+
+  private judgement(ctx: BossContext, i: number): void {
+    const s = ctx.swarm;
+    this.phase = 3;
+    this.status = "灰燼審判";
+    this.crossTimer = ASH_DUKE.castTime;
+    ctx.effects?.blast(s.x[i], s.z[i], 3, EMBER);
+    ctx.hazards.cues?.emit("bossPhase", s.x[i], s.z[i], 0, 3);
+  }
+
+  private fireballs(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, hx, hz } = ctx;
+    const base = Math.atan2(hz - s.z[i], hx - s.x[i]);
+    const n = ASH_DUKE.bolts;
+    for (let k = 0; k < n; k++) {
+      const a = base + (k - (n - 1) / 2) * (ASH_DUKE.boltSpread / (n - 1)) * 2;
+      hazards.shoot(
+        s.x[i],
+        s.z[i],
+        Math.cos(a),
+        Math.sin(a),
+        ASH_DUKE.boltSpeed,
+        ASH_DUKE.boltDamage,
+        18,
+        FIRE,
+      );
+    }
+  }
+
+  private meteors(ctx: BossContext, i: number): void {
+    const { hazards, now, hx, hz, rng } = ctx;
+    this.cast(ctx, i);
+    for (let k = 0; k < ASH_DUKE.meteors; k++) {
+      const a = rng() * Math.PI * 2;
+      const r = k === 0 ? 0 : 2 + rng() * (ASH_DUKE.meteorScatter - 2);
+      hazards.strike(now, ASH_DUKE.meteorWarn, ASH_DUKE.meteorDamage, {
+        shape: "circle",
+        x: hx + Math.cos(a) * r,
+        z: hz + Math.sin(a) * r,
+        radius: ASH_DUKE.meteorRadius,
+        color: EMBER,
+      });
+    }
+  }
+
+  private cross(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, now } = ctx;
+    this.cast(ctx, i);
+    const turn = this.crossTurn++ % 2 === 0 ? 0 : Math.PI / 4;
+    for (let k = 0; k < 4; k++) {
+      const a = turn + (k * Math.PI) / 2;
+      hazards.strike(now, ASH_DUKE.crossWarn, ASH_DUKE.crossDamage, {
+        shape: "line",
+        x: s.x[i],
+        z: s.z[i],
+        dirX: Math.cos(a),
+        dirZ: Math.sin(a),
+        length: ASH_DUKE.crossLength,
+        width: ASH_DUKE.crossWidth,
+        color: FIRE,
+      });
+    }
+  }
+}
+
 /** The controller for a scripted boss, or undefined for enemies that need none. */
 export function createBossBrain(enemy: EnemyId, uid: number): BossBrain | undefined {
   if (enemy === "deathKnight") return new DeathKnightBrain(uid);
   if (enemy === "lichKing") return new LichKingBrain(uid);
+  if (enemy === "abyssExecutioner") return new AbyssExecutionerBrain(uid);
+  if (enemy === "ashDuke") return new AshDukeBrain(uid);
   return undefined;
 }

@@ -76,7 +76,7 @@ npm run dev
 | 模擬行為（以結果斷言）                    | 敵群會靠近英雄、不會擠成一團；武器只打到範圍內；屍體移除後其他敵人狀態不變                                                                                                                                                                                                  |
 | 整局規則（`Session`）                     | 接觸傷害與無敵時間、升級時世界凍結、連續升級、寶箱、時間表事件、Boss 血條、陣亡、勝利、重來會清空                                                                                                                                                                           |
 | 軍隊（`game/army/`）                      | 合成與連鎖、滿員只接受合成、陣形位置、近戰與射擊擊殺、擋住敵人、依敵人種類扣血、脫戰才回血、殘旗扶起與冷卻復活、軍隊被動、四個陣營的羈絆、治療、光環、減速                                                                                                                  |
-| 敵人（`game/enemies/`、`Hazards`）        | 射手先瞄準再射、衝鋒、召喚復活、死亡騎士連斬、巫妖王三階段；危險區域的形狀判定、預告後才傷害                                                                                                                                                                                |
+| 敵人（`game/enemies/`、`Hazards`）        | 射手先瞄準再射、衝鋒、召喚復活（召喚者叫出自己的 `summons`）、死亡騎士連斬、巫妖王三階段、深淵處刑者劈砍與重擊、灰燼公爵三階段、熔岩裂口的位置與噴發；危險區域的形狀判定、預告後才傷害                                                                                      |
 | 與 three.js 的資料轉換                    | VAT 烘焙結果等於 SkinnedMesh 當下的頂點位置                                                                                                                                                                                                                                 |
 | 手感（`feel/`、`FxPool`）                 | 停頓與冷卻、震動整數像素且會停、聲音上限、特效上限與預算（用真的 pixelfx）、cue 對照表、傷害數字加總、寶石音階                                                                                                                                                              |
 | 發出的 cue（`Session`）                   | 擊殺、精英死亡、升級、寶箱掉落與開啟會發出對應的 cue                                                                                                                                                                                                                        |
@@ -89,7 +89,7 @@ npm run dev
 
 需要 DOM、WebGL 或 Web Audio 的部分（canvas 重新上色、實際渲染、UI、特效疊加層、音效）在瀏覽器手動驗證。音效可用 `OfflineAudioContext` 離線渲染，檢查沒有錯誤、峰值不破音、長度不超過宣告的時間。
 
-**平衡模擬**（`*.sim.test.ts`）不在 `npm test` 裡，用 `npm run sim` 執行（10 個種子 × 保留兵種／解散兩種玩法，約 15 秒）。斷言保留兵種的機器人勝率在 30%～90%、存活中位數 ≥ 8 分鐘、比解散的長、兵種擊殺佔 12% 以上；數值改壞會失敗。
+**平衡模擬**（`*.sim.test.ts`）不在 `npm test` 裡，用 `npm run sim` 執行（10 個種子 × 保留兵種／解散兩種玩法，約 15 秒）。斷言保留兵種的機器人勝率在 30%～90%、存活中位數 ≥ 8 分鐘、比解散的長、兵種擊殺佔 12% 以上；每位英雄的勝率也在帶內；熔岩深淵在軍備全滿時勝率在帶內、沒有軍備時比墓園低。數值改壞會失敗。
 
 調數值時可用環境變數只跑一部分（只回報、不斷言）：
 
@@ -97,7 +97,7 @@ npm run dev
 $env:SIM_ONLY = "army"; $env:SIM_SEEDS = "1,2,3"; $env:SIM_TRACE = "1"; npm run sim -- --silent=false
 ```
 
-- `SIM_ONLY=army|solo`：只跑一種玩法。
+- `SIM_ONLY=army|solo|maxed|heroes|abyss`：只跑一種玩法、只跑英雄，或只跑熔岩深淵。
 - `SIM_SEEDS=1,2,3`：只跑這些種子。
 - `SIM_TRACE=1`：Boss 在場時每 20 秒印出 Boss 血量、無敵狀態、與英雄的距離、場上敵人數。
 
@@ -131,7 +131,8 @@ npm run deploy:pages
   - `__game.stats()` 取得數據
   - `__game.spawn(200)` 立刻在外圈生成 200 隻（血量依目前時間）
   - `__game.session` 目前這局：`state`、`elapsed`、`kills`、`xp.level`、`bossBar()`、`restart()`、`choose(i)`
-    - 測 Boss 戰：`__game.session.elapsed = 597` 直接跳到巫妖王前（中間的事件會一次全部觸發）
+    - 測 Boss 戰：`__game.session.elapsed = 597` 直接跳到最終 Boss 前（中間的事件會一次全部觸發）
+    - 換戰場：`__game.session.restart(undefined, undefined, "abyss")`（只換規則；地面與裝飾要從戰場選擇畫面開局才會換），或 `await __game.bench({ stage: "abyss", at: 615 })`
   - `__game.swarm` 敵群
   - `__game.army` 軍隊：`list`（每個兵種的位置、生命、星級）、`formation`、`synergies()`、`kills`
   - `__game.feel` 手感：`__game.feel.emit("eliteDeath", x, z)` 手動播一個時刻（特效、音效、震動、停頓）。英雄位置在 `__game.session.hero.position`

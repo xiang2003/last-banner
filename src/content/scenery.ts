@@ -84,3 +84,35 @@ export const STAGE1_SCENERY: ScenerySet = {
   grade: { desaturate: 0.55, tint: [0.95, 0.85, 1.05] },
   clearRadius: 4,
 };
+
+/** The second battlefield, a scorched abyss: charred trees, slag rocks, nothing green. */
+export const ABYSS_SCENERY: ScenerySet = {
+  kinds: [
+    {
+      models: [...range("DeadTree", 10), ...range("CommonTree_Dead", 5)],
+      density: 3,
+      height: [2.4, 3.8],
+      spacing: 4,
+      clump: { size: [1, 3], radius: 5 },
+      tint: [0.55, 0.5, 0.5],
+    },
+    {
+      models: ["TreeStump", "WoodLog"],
+      density: 2.5,
+      height: [0.4, 0.65],
+      spacing: 2.5,
+      tint: [0.5, 0.45, 0.45],
+    },
+    {
+      models: range("Rock", 7),
+      density: 22,
+      height: [0.4, 1.3],
+      spacing: 1.3,
+      tilt: 0.3,
+      clump: { size: [2, 5], radius: 3 },
+      tint: [0.5, 0.42, 0.42],
+    },
+  ],
+  grade: { desaturate: 0.85, tint: [0.95, 0.55, 0.48] },
+  clearRadius: 4,
+};

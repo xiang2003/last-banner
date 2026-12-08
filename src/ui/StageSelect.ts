@@ -1,0 +1,130 @@
+import { ENEMIES } from "../content/enemies";
+import { STAGE_IDS, stageDef, type StageId } from "../content/stages";
+import type { SoundSink } from "../feel/Feel";
+import type { Progress } from "../meta/Progress";
+import { button, el } from "./dom";
+
+/**
+ * Pick the battlefield, after the hero. Locked stages are shown with what opens them. ←/→ (or A/D,
+ * or 1–9) move the choice, Enter sets out, Esc goes back to the heroes. The pick is remembered.
+ */
+export class StageSelect {
+  private readonly root: HTMLDivElement;
+  private readonly grid: HTMLDivElement;
+  private readonly startButton: HTMLButtonElement;
+  private choice: StageId;
+  /** When the screen opened: the Enter that opened it must not also set out. */
+  private openedAt = 0;
+
+  constructor(
+    parent: HTMLElement,
+    private readonly progress: Progress,
+    private readonly actions: { start: (id: StageId) => void; back: () => void },
+    private readonly sound?: SoundSink,
+  ) {
+    this.choice = progress.data.stage;
+    this.root = el(parent, "div", "menu menu-stages");
+    const panel = el(this.root, "div", "camp-panel stages-panel");
+    const head = el(panel, "div", "camp-head");
+    el(head, "div", "camp-title", "選擇戰場");
+    el(head, "span", "ui-spacer");
+    button(head, "menu-button", "返回（Esc）", () => this.back());
+    this.startButton = button(head, "menu-button primary", "出征（Enter）", () => this.start());
+    this.grid = el(panel, "div", "stages-grid");
+    el(panel, "div", "ui-modal-hint", "←／→ 或數字鍵選擇　擊敗一個戰場的首領，開啟下一個");
+
+    window.addEventListener("keydown", (e) => {
+      if (!this.visible || e.timeStamp <= this.openedAt) return;
+      if (e.code === "Enter") this.start();
+      else if (e.code === "Escape") this.back();
+      else if (e.code === "ArrowLeft" || e.code === "KeyA") this.step(-1);
+      else if (e.code === "ArrowRight" || e.code === "KeyD") this.step(1);
+      else if (/^Digit[1-9]$/.test(e.code)) {
+        const id = STAGE_IDS[Number(e.code.slice(5)) - 1];
+        if (id) this.pick(id);
+      }
+    });
+    this.hide();
+  }
+
+  get visible(): boolean {
+    return this.root.style.display !== "none";
+  }
+
+  show(): void {
+    const last = this.progress.data.stage;
+    this.choice = this.progress.stageOpen(last) ? last : STAGE_IDS[0];
+    this.root.style.display = "flex";
+    this.openedAt = performance.now();
+    this.render();
+  }
+
+  hide(): void {
+    this.root.style.display = "none";
+  }
+
+  private step(delta: number): void {
+    const n = STAGE_IDS.length;
+    this.pick(STAGE_IDS[(STAGE_IDS.indexOf(this.choice) + delta + n) % n]);
+  }
+
+  private pick(id: StageId): void {
+    if (id === this.choice) return;
+    this.choice = id;
+    this.sound?.play("uiMove");
+    this.progress.pickStage(id);
+    this.render();
+  }
+
+  private start(): void {
+    if (!this.progress.stageOpen(this.choice)) return;
+    this.sound?.play("uiPick");
+    this.actions.start(this.choice);
+  }
+
+  private back(): void {
+    this.sound?.play("uiMove");
+    this.actions.back();
+  }
+
+  private render(): void {
+    this.grid.replaceChildren();
+    STAGE_IDS.forEach((id, k) => this.card(id, k));
+    this.startButton.disabled = !this.progress.stageOpen(this.choice);
+  }
+
+  private card(id: StageId, index: number): void {
+    const def = stageDef(id);
+    const open = this.progress.stageOpen(id);
+    const card = el(this.grid, "div", `camp-card stage-card stage-${id}`);
+    card.classList.toggle("on", id === this.choice);
+    card.classList.toggle("locked", !open);
+    card.addEventListener("click", () => this.pick(id));
+
+    const head = el(card, "div", "camp-card-head");
+    el(head, "span", "camp-card-name", def.name);
+    el(head, "span", "camp-card-level", String(index + 1));
+    el(card, "div", "camp-card-text", def.blurb);
+
+    const stats = el(card, "div", "hero-stats");
+    const stat = (label: string, value: string) => {
+      const row = el(stats, "div", "hero-stat");
+      el(row, "span", "hero-stat-label", label);
+      el(row, "span", "hero-stat-value", value);
+    };
+    stat("首領", ENEMIES[def.finalBoss].name);
+    stat("敵人生命", `×${def.hpMul}`);
+    stat("戰功", `×${def.meritMul}`);
+    stat("狀態", this.progress.data.cleared.includes(id) ? "已通關" : open ? "未通關" : "未開啟");
+
+    if (!open && def.after) {
+      const before = stageDef(def.after);
+      el(
+        card,
+        "div",
+        "camp-card-note hero-lock",
+        `需要：在${before.name}擊敗${ENEMIES[before.finalBoss].name}`,
+      );
+    }
+  }
+}

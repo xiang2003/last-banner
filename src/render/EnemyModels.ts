@@ -59,7 +59,8 @@ export class EnemyModels {
       const death = find(ENEMY_CLIPS.death);
       if (!walk || !death) throw new Error(`EnemyModels: ${id} lacks Walk / Death1`);
       const attack = find(ENEMY_CLIPS.attack) ?? walk;
-      const cast = find(ENEMY_CLIPS.cast) ?? attack;
+      const def = ENEMIES[id];
+      const cast = find(("castClip" in def && def.castClip) || ENEMY_CLIPS.cast) ?? attack;
       const clips: THREE.AnimationClip[] = [];
       clips[ANIM.walk] = walk;
       clips[ANIM.attack] = attack;
