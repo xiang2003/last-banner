@@ -25,6 +25,7 @@ src/
     stage1.ts          第一戰場的時間表：波次權重與定時事件（精英、Boss）
     upgrades.ts        武器與被動的每級數值、升級卡片文字
     army.ts            兵種、星級、陣形、陣營羈絆的數值
+    armory.ts          局外成長：戰功計算的數值、軍備（永久加成）、解鎖、RunBoosts
   assets/              模型載入、替代單位、兵種外觀（soldierKit：依星級換色）、
                        敵人模型與 VAT 烘焙（enemyKit）
   game/                遊戲邏輯（不碰 DOM）
@@ -49,7 +50,10 @@ src/
   feel/                手感：Feel 把 cue 轉成特效、音效、震動、停頓；responses.ts 是對照表；
                        Shake（創傷值震動）、HitStop（停頓）
   audio/               程式合成音效：Sfx（混音匯流排）、sounds（每種聲音的合成）、VoiceLimiter
-  ui/                  DOM 介面：血條、經驗條、升級卡片、結算畫面、暫停選單、設定（localStorage）
+  meta/                局外成長：Progress（存檔的讀寫、版本遷移、戰功、軍備與解鎖的購買、
+                       紀錄與圖鑑、匯出／匯入），純邏輯，Node 可測
+  ui/                  DOM 介面：血條、經驗條、升級卡片（含重抽／放逐）、結算畫面（含戰功）、
+                       暫停選單、設定（localStorage）、標題畫面（TitleScreen）、營地（CampScreen）
   world/               場景：Ground（地面與墓碑）、Scenery（自然裝飾的擺放、調色，合成一個 BatchedMesh）
   util/                與遊戲無關的小工具（可指定種子的亂數）
   debug/               效能面板
@@ -64,7 +68,10 @@ public/units/          同步後實際提供給遊戲的模型（不進版控）
 docs/                  文件
 ```
 
-**相依方向**：`main` → `ui` → `game` → `render` / `assets` → `content`、`config`、`util`；`main` → `feel` → `render`、`audio`。
+**相依方向**：`main` → `ui` → `meta` → `game` → `render` / `assets` → `content`、`config`、`util`；`main` → `feel` → `render`、`audio`。
+
+- `game` 不知道存檔存在：`Session.restart(boosts)` 接收營地給的 `RunBoosts`，一局結束時呼叫 `onEnd(RunReport)`。`main` 把報告交給 `meta/Progress` 記帳，再把結果（戰功明細、新紀錄）交給結算畫面。
+- 畫面模式在 `main`：`title`／`camp` 時世界凍結（`simDt = 0`、不讀輸入、不能暫停），`run` 時才正常推進。
 
 - `game` 不知道 `feel` 存在：它只對 `Cues` 介面（`game/cues.ts`）呼叫 `emit(名稱, x, z, 大小, 數值)`，由 `main` 把 `Feel` 接上。測試可以接 `CueLog` 記錄發出了哪些 cue，或什麼都不接。
 

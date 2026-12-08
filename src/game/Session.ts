@@ -1,6 +1,8 @@
 import type * as THREE from "three";
+import { ARMY, type SoldierId } from "../content/army";
+import { NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE, enemyHpAt } from "../content/balance";
-import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef } from "../content/enemies";
+import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef, type EnemyId } from "../content/enemies";
 import { SOUL, formsOf, type FormId } from "../content/evolutions";
 import { STAGE1, type StageEvent } from "../content/stage1";
 import { STARTING_WEAPON, type WeaponId } from "../content/upgrades";
@@ -18,7 +20,7 @@ import { Hazards } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
 import { SoulCrystals } from "./SoulCrystals";
-import { Experience, Loadout, draftKindAt, type DraftKind, type Offer } from "./progression";
+import { Experience, Loadout, draftKindAt, offerKey, type DraftKind, type Offer } from "./progression";
 import { createWeapon, type CombatContext, type Weapon } from "./weapons";
 import { createEvolved } from "./weapons/evolved";
 
@@ -51,6 +53,23 @@ export interface BossBar {
   /** Where it stands (for the off-screen pointer). */
   x: number;
   z: number;
+}
+
+/** How a run went, for the camp: merit, records and the codex. */
+export interface RunReport {
+  won: boolean;
+  /** The player walked away from the pause menu. */
+  retreated: boolean;
+  seconds: number;
+  kills: number;
+  level: number;
+  /** Elites slain (bosses not included). */
+  elites: number;
+  /** Bosses slain (the death knight and the lich king). */
+  bosses: number;
+  enemies: EnemyId[];
+  soldiers: SoldierId[];
+  forms: FormId[];
 }
 
 const STILL: MoveVector = { x: 0, z: 0 };
@@ -87,6 +106,13 @@ export class Session {
   readonly hazards: Hazards;
   readonly chests: Chests;
   readonly crystals: SoulCrystals;
+  /** Bonuses from the camp; a restart applies them. */
+  boosts: RunBoosts = NO_BOOSTS;
+  /** Draft rerolls and banishes left this run. */
+  rerolls = 0;
+  banishes = 0;
+  /** Called once when a run ends: death, victory or retreat. */
+  onEnd?: (report: RunReport) => void;
 
   /** Drafts earned but not yet shown, oldest first. */
   private readonly drafts: DraftKind[] = [];
@@ -101,6 +127,13 @@ export class Session {
   /** Uids of elites and bosses, for the health bar. */
   private readonly tracked: number[] = [];
   private won = false;
+  private retreated = false;
+  private elites = 0;
+  private bossKills = 0;
+  private readonly seen = new Set<EnemyId>();
+  private readonly recruited = new Set<SoldierId>();
+  /** The kind the open draft was rolled as (a reroll rolls it again). */
+  private rolled: DraftKind = "upgrade";
   /** Called after every restart (the feel layer drops what was playing). */
   onRestart?: () => void;
   private readonly ctx: CombatContext;
@@ -109,6 +142,7 @@ export class Session {
   private readonly sink: DirectorSink = {
     spawn: (enemy, hp) => {
       const { swarm, hero } = this.parts;
+      this.seen.add(enemy);
       swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[enemy]);
     },
     event: (ev, hp) => this.arrive(ev, hp),
@@ -155,8 +189,14 @@ export class Session {
     this.restart();
   }
 
-  restart(): void {
+  /** Start a new run, with the camp's `boosts` (by default the ones the last run had). */
+  restart(boosts: RunBoosts = this.boosts): void {
     const { hero, army, swarm, gems, effects } = this.parts;
+    this.boosts = boosts;
+    hero.maxHpMul = boosts.heroHpMul;
+    this.loadout.recruitDraftSize = ARMY.recruitDraftSize + boosts.recruitChoices;
+    this.rerolls = boosts.rerolls;
+    this.banishes = boosts.banishes;
     for (const w of this.weapons.values()) w.clear(this.ctx);
     this.weapons.clear();
     effects?.clear();
@@ -183,6 +223,11 @@ export class Session {
     this.bosses.length = 0;
     this.tracked.length = 0;
     this.won = false;
+    this.retreated = false;
+    this.elites = 0;
+    this.bossKills = 0;
+    this.seen.clear();
+    this.recruited.clear();
     this.announcement = "";
     this.announceUntil = 0;
     this.onRestart?.();
@@ -222,6 +267,7 @@ export class Session {
       if (!hero.alive) {
         this.state = "dead";
         this.parts.cues?.emit("heroDeath", hx, hz);
+        this.onEnd?.(this.report());
       } else {
         this.ctx.heroX = hx;
         this.ctx.heroZ = hz;
@@ -253,6 +299,7 @@ export class Session {
         this.parts.cues?.emit("victory", hx, hz);
         // The graveyard is cleansed: whatever still stands falls with its master.
         swarm.crumble(true);
+        this.onEnd?.(this.report());
       } else if (this.drafts.length > 0) this.openDraft();
     }
     effects?.update(dt);
@@ -264,6 +311,7 @@ export class Session {
     const offer = this.offers[index];
     if (!offer) return;
     this.loadout.apply(offer);
+    if (offer.kind === "recruit") this.recruited.add(offer.id);
     if (offer.kind === "heal") this.parts.hero.heal(offer.amount);
     if (offer.kind === "evolve") {
       const { x, z } = this.parts.hero.position;
@@ -275,6 +323,65 @@ export class Session {
       this.state = "playing";
       this.offers = [];
     }
+  }
+
+  /** Whether the open draft can be rerolled (an evolution always shows every form). */
+  get canReroll(): boolean {
+    return (
+      this.state === "levelup" &&
+      this.draft !== "evolve" &&
+      this.rerolls > 0 &&
+      this.offers[0]?.kind !== "heal"
+    );
+  }
+
+  /** Deal the open draft again. Returns false when there is no reroll to spend. */
+  reroll(): boolean {
+    if (!this.canReroll) return false;
+    this.rerolls--;
+    this.roll(this.rolled);
+    return true;
+  }
+
+  /** Whether card `index` of the open draft can be banished. */
+  canBanish(index: number): boolean {
+    const offer = this.offers[index];
+    return this.state === "levelup" && this.banishes > 0 && offer !== undefined && offerKey(offer) !== null;
+  }
+
+  /** Take card `index` out of this run for good, and deal the draft again (free). */
+  banish(index: number): boolean {
+    if (!this.canBanish(index)) return false;
+    this.banishes--;
+    this.loadout.banished.add(offerKey(this.offers[index])!);
+    this.roll(this.rolled);
+    return true;
+  }
+
+  /** End the run where it stands (from the pause menu); it counts as a loss. */
+  retreat(): void {
+    if (this.state !== "playing" && this.state !== "levelup") return;
+    this.retreated = true;
+    this.state = "dead";
+    this.offers = [];
+    this.drafts.length = 0;
+    this.onEnd?.(this.report());
+  }
+
+  /** How the run has gone so far. */
+  report(): RunReport {
+    return {
+      won: this.state === "won",
+      retreated: this.retreated,
+      seconds: this.elapsed,
+      kills: this.kills,
+      level: this.xp.level,
+      elites: this.elites,
+      bosses: this.bossKills,
+      enemies: [...this.seen],
+      soldiers: [...this.recruited],
+      forms: [...this.loadout.evolved.values()],
+    };
   }
 
   get hero(): Hero {
@@ -340,6 +447,7 @@ export class Session {
   private arrive(ev: StageEvent, hp: number): void {
     const { swarm, hero } = this.parts;
     if (ev.clearsField) swarm.crumble();
+    this.seen.add(ev.enemy);
     for (let k = 0; k < ev.count; k++) {
       const i = swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[ev.enemy]);
       if (i < 0) continue;
@@ -380,6 +488,8 @@ export class Session {
     const cue =
       "boss" in def && def.boss ? "bossDeath" : "elite" in def && def.elite ? "eliteDeath" : "enemyDeath";
     this.parts.cues?.emit(cue, x, z, 0, kind);
+    if (cue === "bossDeath") this.bossKills++;
+    else if (cue === "eliteDeath") this.elites++;
     if (def.xp > 0) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
     const elite = "elite" in def && def.elite === true;
     if (elite && kind !== LICH_KING) this.chests.drop(x, z);
@@ -426,10 +536,15 @@ export class Session {
       return;
     }
     this.evolving = null;
+    this.roll(kind);
+    this.state = "levelup";
+  }
+
+  private roll(kind: DraftKind): void {
+    this.rolled = kind;
     this.offers = this.loadout.rollOffers(this.rng, kind);
     // A recruit draft with nobody to recruit falls back to upgrades.
     this.draft = kind === "recruit" && this.offers[0]?.kind !== "recruit" ? "upgrade" : kind;
-    this.state = "levelup";
   }
 
   /** Make weapons and hero stats match the loadout. */
@@ -452,9 +567,9 @@ export class Session {
     const { hero, army } = this.parts;
     army.sync(this.loadout.roster, hero.position.x, hero.position.z);
     army.setUpgrades({
-      hpMul: stats.soldierHpMul,
+      hpMul: stats.soldierHpMul * this.boosts.soldierHpMul,
       damageMul: stats.soldierDamageMul,
-      respawnMul: stats.respawnMul,
+      respawnMul: stats.respawnMul * this.boosts.respawnMul,
     });
     hero.speedMul = stats.moveSpeedMul;
     hero.setMaxHpBonus(stats.maxHpBonus);
@@ -462,6 +577,6 @@ export class Session {
     hero.regen = BALANCE.hero.regen + stats.regen;
     this.ctx.areaMul = stats.areaMul;
     this.ctx.cooldownMul = stats.cooldownMul;
-    this.pickupRadius = BALANCE.hero.pickupRadius * stats.pickupRadiusMul;
+    this.pickupRadius = BALANCE.hero.pickupRadius * stats.pickupRadiusMul * this.boosts.pickupMul;
   }
 }

@@ -1,13 +1,15 @@
 /**
  * Balance simulation: plays whole runs headless with a simple bot and reports how they go.
- * Two runs per seed: one that keeps its recruits ("army") and one that disbands them at once
- * ("solo", same upgrades otherwise). M4's goals: a decent player can finish the stage (beat the
+ * Three runs per seed: one that keeps its recruits ("army"), one that disbands them at once
+ * ("solo", same upgrades otherwise), and an army run with the camp's armory fully upgraded
+ * ("maxed"; the bot never rerolls or banishes, so only the stat bonuses count). M4's goals: a decent player can finish the stage (beat the
  * Lich King at 10:00), it is not a walkover, and the army still clearly matters.
  * Slow (minutes), so it is not part of `npm test`; run it with `npm run sim` after changing
  * anything in content/ (balance, enemies, stage1, upgrades, army).
  */
 import { expect, it } from "vitest";
 import { SOLDIERS } from "../content/army";
+import { ARMORY, ARMORY_IDS, UNLOCK_IDS, boostsFor, NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE } from "../content/balance";
 import { ENEMIES } from "../content/enemies";
 import { makeArmy, makeGameSwarm, makeGems, makeHero } from "../test-support/fixtures";
@@ -24,8 +26,13 @@ import { Session } from "./Session";
 // fights every 20 s); the sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
 
-/** Keep recruited soldiers (army) or disband them as soon as they join (solo). */
-type Picks = "solo" | "army";
+/** Keep recruited soldiers (army), disband them as soon as they join (solo), or army with a maxed camp. */
+type Picks = "solo" | "army" | "maxed";
+
+const MAXED_BOOSTS: RunBoosts = boostsFor(
+  Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
+  new Set(UNLOCK_IDS),
+);
 
 /** The bot backs away from anything closer than this, so enemies queue at the whirl's edge. */
 const FLEE_RADIUS = 1.8;
@@ -39,6 +46,8 @@ const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 /** Of the army runs, at least this share beat the Lich King… */
 const ARMY_WIN_RATE: [number, number] = [0.3, 0.9];
+/** A fully upgraded camp helps but must not make the stage a walkover. */
+const MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
 /** …and the median army run reaches the Death Knight's minute at least. */
 const ARMY_MEDIAN_MIN = 480;
 /** The army matters: recruiting buys this much more time (median) than going solo. */
@@ -296,6 +305,7 @@ function play(picks: Picks, seed: number): RunResult {
   const hero = makeHero();
   const gems = makeGems(BALANCE.xp.maxGems);
   const session = new Session({ hero, army: makeArmy(seed), swarm, gems, time, rng: seededRng(seed + 100) });
+  session.restart(picks === "maxed" ? MAXED_BOOSTS : NO_BOOSTS);
   const taken = trackDamage(session);
   const move: MoveVector = { x: 0, z: 0 };
   let wander = seed;
@@ -339,11 +349,11 @@ it("a kiting player with an army can finish the stage, and the army matters", { 
   const only = process.env.SIM_ONLY as Picks | undefined;
   const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SEEDS;
   const rows: string[] = [];
-  const seconds: Record<Picks, number[]> = { solo: [], army: [] };
-  const wins: Record<Picks, number> = { solo: 0, army: 0 };
+  const seconds: Record<Picks, number[]> = { solo: [], army: [], maxed: [] };
+  const wins: Record<Picks, number> = { solo: 0, army: 0, maxed: 0 };
   let kills = 0;
   let armyKills = 0;
-  for (const picks of ["army", "solo"] as const) {
+  for (const picks of ["army", "solo", "maxed"] as const) {
     if (only && only !== picks) continue;
     for (const seed of seeds) {
       const r = play(picks, seed);
@@ -362,10 +372,11 @@ it("a kiting player with an army can finish the stage, and the army matters", { 
   const army = median(seconds.army);
   const solo = median(seconds.solo);
   const winRate = wins.army / seeds.length;
+  const maxedRate = wins.maxed / seeds.length;
   const share = armyKills / Math.max(1, kills);
   const summary =
-    `median: army ${army}s, solo ${solo}s; wins: army ${wins.army}/${seeds.length}, ` +
-    `solo ${wins.solo}/${seeds.length}; army kill share ${(share * 100).toFixed(0)}%`;
+    `median: army ${army}s, solo ${solo}s, maxed ${median(seconds.maxed)}s; wins: army ${wins.army}/${seeds.length}, ` +
+    `solo ${wins.solo}/${seeds.length}, maxed ${wins.maxed}/${seeds.length}; army kill share ${(share * 100).toFixed(0)}%`;
   console.info(["", ...rows, summary].join("\n"));
   // A partial run (SIM_ONLY / SIM_SEEDS, for tuning) only reports.
   if (only || process.env.SIM_SEEDS) return;
@@ -374,4 +385,6 @@ it("a kiting player with an army can finish the stage, and the army matters", { 
   expect(army).toBeGreaterThanOrEqual(ARMY_MEDIAN_MIN);
   expect(army).toBeGreaterThanOrEqual(Math.min(solo * ARMY_SURVIVAL_GAIN, 600));
   expect(share).toBeGreaterThanOrEqual(ARMY_KILL_SHARE);
+  expect(maxedRate).toBeGreaterThanOrEqual(MAXED_WIN_RATE[0]);
+  expect(maxedRate).toBeLessThanOrEqual(MAXED_WIN_RATE[1]);
 });

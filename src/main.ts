@@ -23,6 +23,7 @@ import { Hazards } from "./game/Hazards";
 import { Hero } from "./game/Hero";
 import { Input, type MoveVector } from "./game/Input";
 import { Session } from "./game/Session";
+import { Progress } from "./meta/Progress";
 import { BlobShadows } from "./render/BlobShadows";
 import { Effects } from "./render/Effects";
 import { EnemyModels } from "./render/EnemyModels";
@@ -31,13 +32,17 @@ import { FxPool } from "./render/FxPool";
 import { HazardView } from "./render/HazardView";
 import { PixelFxLayer } from "./render/PixelFxLayer";
 import { PixelView } from "./render/PixelView";
+import { CampScreen } from "./ui/CampScreen";
 import { GameUi } from "./ui/GameUi";
 import { PauseMenu } from "./ui/PauseMenu";
 import { Settings, type SettingsData } from "./ui/Settings";
+import { TitleScreen } from "./ui/TitleScreen";
 import { createGround, SCATTER_EXTENT } from "./world/Ground";
 import { buildScenery, loadSceneryModels, planScenery } from "./world/Scenery";
 import { STAGE1_SCENERY } from "./content/scenery";
 import { seededRng } from "./util/rng";
+
+const STILL: MoveVector = { x: 0, z: 0 };
 
 /** Debug handle for playtests and the console. */
 declare global {
@@ -179,7 +184,9 @@ async function main(): Promise<void> {
   };
   spawn(CONFIG.stressEnemies);
 
-  const settings = new Settings(typeof localStorage === "undefined" ? undefined : localStorage);
+  const storage = typeof localStorage === "undefined" ? undefined : localStorage;
+  const settings = new Settings(storage);
+  const progress = new Progress(storage);
   const applySettings = (data: SettingsData) => {
     sfx.setVolume(data.volume);
     sfx.setMuted(data.muted);
@@ -187,19 +194,56 @@ async function main(): Promise<void> {
   };
   applySettings(settings.data);
 
-  const ui = new GameUi(app, session, sfx);
+  // Screens: the title and the camp freeze the world behind them; a run plays it.
+  let mode: "title" | "camp" | "run" = "title";
+  const startRun = () => {
+    mode = "run";
+    title.hide();
+    camp.hide();
+    session.restart(progress.boosts());
+    ui.showOutcome(null);
+    ui.visible = true;
+    pause.enabled = true;
+    hint.style.display = "";
+  };
+  const showMenu = (next: "title" | "camp", notice = "") => {
+    mode = next;
+    pause.enabled = false;
+    ui.visible = false;
+    hint.style.display = "none";
+    if (next === "title") {
+      camp.hide();
+      title.show();
+    } else {
+      title.hide();
+      camp.show(notice);
+    }
+  };
+  session.onEnd = (report) => {
+    const outcome = progress.recordRun(report);
+    if (report.retreated) showMenu("camp", `撤退：獲得戰功 ${outcome.merit}`);
+    else ui.showOutcome(outcome);
+  };
+
+  const ui = new GameUi(app, session, { again: startRun, camp: () => showMenu("camp") }, sfx);
   const pause = new PauseMenu(app, session, settings, (data, changed) => {
     applySettings(data);
     if (changed === "pause" || changed === "volume") sfx.play("uiPause");
   });
+  pause.onRetreat = () => session.retreat();
+  const title = new TitleScreen(app, progress, { start: startRun, camp: () => showMenu("camp") }, sfx);
+  const camp = new CampScreen(app, progress, { start: startRun, back: () => showMenu("title") }, sfx);
   const hud = new Hud(app, CONFIG.showHud);
   const hint = app.appendChild(document.createElement("div"));
   hint.className = "hint";
   hint.textContent = "WASD／方向鍵／左側拖曳 移動　空白鍵 切換陣形　Esc 暫停　M 靜音";
+  showMenu("title");
 
   const input = new Input(renderer.domElement, app);
   input.onPress("KeyH", () => hud.toggle());
-  input.onPress("Space", () => session.toggleFormation());
+  input.onPress("Space", () => {
+    if (mode === "run") session.toggleFormation();
+  });
 
   let lastFps = 0;
   let frames = 0;
@@ -235,10 +279,11 @@ async function main(): Promise<void> {
     const t0 = performance.now();
 
     // A hit-stop freezes the world (and its effects); shake and the camera keep real time.
-    const simDt = pause.paused ? 0 : hitStop.step(dt);
-    session.update(simDt, input.read(move));
+    const frozen = pause.paused || mode !== "run";
+    const simDt = frozen ? 0 : hitStop.step(dt);
+    session.update(simDt, mode === "run" ? input.read(move) : STILL);
     feel.update(session.state === "levelup" ? 0 : simDt, hero.position.x, hero.position.z);
-    fxPool.update(hitStop.frozen || pause.paused ? 0 : dt);
+    fxPool.update(hitStop.frozen || frozen ? 0 : dt);
     models.update(swarm, session.state === "levelup" ? 0 : simDt, time.value);
     hazardView.update(time.value);
 
@@ -249,7 +294,7 @@ async function main(): Promise<void> {
       shadows.set(shadow++, swarm.x[i], swarm.z[i], swarm.kinds[swarm.kind[i]].radius * 1.9);
     }
     shadows.commit(shadow);
-    shake.update(pause.paused ? 0 : dt);
+    shake.update(frozen ? 0 : dt);
     follow.setShake(shake.x, shake.y);
     follow.update(hero.position, dt);
     view.shift(follow.subPixel.x, follow.subPixel.y);
