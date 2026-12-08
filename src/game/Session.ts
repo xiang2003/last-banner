@@ -28,6 +28,7 @@ import { Director, type DirectorSink } from "./Director";
 import { createBossBrain, type BossBrain, type BossContext } from "./enemies/bosses";
 import { EnemyAI } from "./enemies/EnemyAI";
 import { Eruptions } from "./Eruptions";
+import { Pools } from "./Pools";
 import type { EnemySwarm } from "./EnemySwarm";
 import type { Gems } from "./Gems";
 import { Hazards } from "./Hazards";
@@ -133,6 +134,8 @@ export class Session {
   endless = false;
   /** The stage's lava vents (idle on a stage without them). */
   readonly eruptions = new Eruptions();
+  /** The stage's poison pools (none on a stage without them). */
+  readonly pools = new Pools();
   readonly xp = new Experience();
   readonly loadout = new Loadout();
   readonly hazards: Hazards;
@@ -214,6 +217,7 @@ export class Session {
     this.director = new Director(this.stage, this.rng);
     this.ai = new EnemyAI(parts.swarm, this.hazards, parts.effects);
     this.hazards.cues = parts.cues;
+    this.hazards.pools = this.pools;
     this.chests.cues = parts.cues;
     this.crystals.cues = parts.cues;
     parts.hero.cues = parts.cues;
@@ -241,6 +245,7 @@ export class Session {
       hz: 0,
       baseHp: 0,
       eruptions: this.eruptions,
+      pools: this.pools,
     };
     parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
     parts.swarm.onBigHit = (i, amount) =>
@@ -268,6 +273,7 @@ export class Session {
     this.endless = endless;
     this.finalKind = ENEMY_INDEX[this.stage.finalBoss];
     this.eruptions.use(this.stage.eruptions);
+    this.pools.use(this.stage.pools);
     const def = this.heroDef;
     hero.setStats({
       maxHp: def.maxHp,

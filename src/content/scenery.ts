@@ -85,6 +85,45 @@ export const STAGE1_SCENERY: ScenerySet = {
   clearRadius: 4,
 };
 
+/** The third battlefield, a drowned swamp: dead willows, mossy logs and rocks, reeds in clumps. */
+export const SWAMP_SCENERY: ScenerySet = {
+  kinds: [
+    {
+      models: [...range("Willow_Dead", 5), ...range("DeadTree", 6)],
+      density: 5,
+      height: [3, 4.6],
+      spacing: 4,
+      clump: { size: [2, 4], radius: 6 },
+      tint: [0.6, 0.75, 0.55],
+    },
+    {
+      models: ["TreeStump_Moss", "WoodLog_Moss"],
+      density: 3.5,
+      height: [0.45, 0.7],
+      spacing: 2.5,
+    },
+    {
+      models: range("Rock_Moss", 7),
+      density: 10,
+      height: [0.35, 0.8],
+      spacing: 1.2,
+      tilt: 0.25,
+      clump: { size: [1, 4], radius: 2.5 },
+    },
+    { models: ["Bush_1", "Bush_2"], density: 4, height: [0.6, 1], spacing: 1.5, tint: [0.7, 0.95, 0.6] },
+    {
+      models: ["Grass", "Grass_2"],
+      density: 60,
+      height: [0.6, 1.1],
+      spacing: 0,
+      tint: [1.2, 1.6, 0.8],
+      clump: { size: [4, 10], radius: 2 },
+    },
+  ],
+  grade: { desaturate: 0.5, tint: [0.75, 1, 0.7] },
+  clearRadius: 4,
+};
+
 /** The second battlefield, a scorched abyss: charred trees, slag rocks, nothing green. */
 export const ABYSS_SCENERY: ScenerySet = {
   kinds: [

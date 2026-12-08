@@ -3,6 +3,7 @@ import type { Effects } from "../render/Effects";
 import type { Army } from "./army/Army";
 import type { Cues } from "./cues";
 import type { Hero } from "./Hero";
+import type { Pools } from "./Pools";
 
 /**
  * Enemy attacks that are not bodies: telegraphed strikes, lingering zones and projectiles.
@@ -55,6 +56,10 @@ export interface Hazard {
   burn: number;
   /** Its fire may burn the hero to death (bosses). */
   burnLethal: boolean;
+  /** Zone: poison damage per second to a hero standing in it (soldiers take BALANCE.poison's). */
+  poison: number;
+  /** Strike: leaves a poison pool of its radius for this many seconds where it lands (0 = none). */
+  pool: number;
   color: number;
 }
 
@@ -70,6 +75,7 @@ const SHOT_RADIUS = 0.3;
 const HERO_RADIUS = 0.5;
 const SOLDIER_RADIUS = 0.45;
 const BURN = BALANCE.burn;
+const POISON = BALANCE.poison;
 
 export class Hazards {
   /** Active hazards (read-only outside). */
@@ -87,6 +93,9 @@ export class Hazards {
   private readonly shotLeft = new Float32Array(MAX_SHOTS);
   private readonly shotDamage = new Float32Array(MAX_SHOTS);
   private readonly shotBurn = new Uint8Array(MAX_SHOTS);
+  /** Seconds and radius of the poison pool a shot leaves where it ends (0 = none). */
+  private readonly shotPool = new Float32Array(MAX_SHOTS);
+  private readonly shotPoolRadius = new Float32Array(MAX_SHOTS);
   readonly shotColor = new Uint32Array(MAX_SHOTS);
 
   /** Hero speed multiplier from zones this frame (1 = none). */
@@ -96,6 +105,12 @@ export class Hazards {
   /** When burning ground may next add stacks to the hero, and next burn the soldiers in it. */
   private heroFireAt = 0;
   private soldierFireAt = 0;
+  /** Poison damage per second the hero stands in this frame (0 = none). */
+  heroPoison = 0;
+  /** When poison next ticks. */
+  private poisonAt = 0;
+  /** The stage's fixed poison pools (set by the session). */
+  pools?: Pools;
   /** Where landed strikes and enemy shots are reported as moments to feel (set by the session). */
   cues?: Cues;
 
@@ -118,6 +133,14 @@ export class Hazards {
     return h;
   }
 
+  /** A poison pool for `seconds`: slows the hero and poisons hero and soldiers standing in it. */
+  poison(now: number, seconds: number, spec: HazardSpec): Hazard {
+    const h = this.add("zone", now, now + seconds, 0, { color: POISON.color, ...spec });
+    h.slow = POISON.slow;
+    h.poison = POISON.heroDps;
+    return h;
+  }
+
   /** A harmless warning shape for `seconds` (aim lines; the attack itself comes separately). */
   warning(now: number, seconds: number, spec: HazardSpec): Hazard {
     return this.add("warning", now, now + seconds, 0, spec);
@@ -134,6 +157,7 @@ export class Hazards {
     range: number,
     color = 0xff6a7a,
     burn = 0,
+    pool?: { radius: number; seconds: number },
   ): void {
     if (this.shotCount >= MAX_SHOTS) return;
     this.cues?.emit("enemyShot", x, z);
@@ -147,6 +171,8 @@ export class Hazards {
     this.shotLeft[s] = range;
     this.shotDamage[s] = damage;
     this.shotBurn[s] = burn;
+    this.shotPool[s] = pool?.seconds ?? 0;
+    this.shotPoolRadius[s] = pool?.radius ?? 0;
     this.shotColor[s] = color;
   }
 
@@ -194,6 +220,8 @@ export class Hazards {
     let slow = 1;
     let fire = 0;
     let lethalFire = false;
+    let poison = 0;
+    let poisonZones = 0;
     const burnSoldiers = harmful && army !== undefined && now >= this.soldierFireAt;
     if (burnSoldiers) this.soldierFireAt = now + BURN.tick;
     for (let k = this.list.length - 1; k >= 0; k--) {
@@ -203,7 +231,9 @@ export class Hazards {
           slow = Math.min(slow, h.slow);
           if (h.burn > fire) fire = h.burn;
           lethalFire ||= h.burn > 0 && h.burnLethal;
+          if (h.poison > poison) poison = h.poison;
         }
+        if (h.poison > 0 && now < h.at) poisonZones++;
         if (h.burn > 0 && burnSoldiers) this.burnSoldiers(h, army, now);
       }
       if (now < h.at) continue;
@@ -224,8 +254,20 @@ export class Hazards {
         }
         this.landEffect(h, effects);
         this.strikeCue(h);
+        if (h.pool > 0) this.poison(now, h.pool, { shape: "circle", x: h.x, z: h.z, radius: h.radius });
       }
       this.release(k);
+    }
+    const pools = this.pools?.def ? this.pools : undefined;
+    if (harmful && pools?.contains(hx, hz, 0)) {
+      slow = Math.min(slow, POISON.slow);
+      poison = Math.max(poison, POISON.heroDps);
+    }
+    this.heroPoison = poison;
+    if (harmful && (poisonZones > 0 || pools) && now >= this.poisonAt) {
+      this.poisonAt = now + POISON.tick;
+      if (poison > 0) hero.poison(poison * POISON.tick, now);
+      if (army) this.poisonSoldiers(army, now);
     }
     this.heroSlow = slow;
     this.heroFire = fire;
@@ -245,9 +287,27 @@ export class Hazards {
     }
   }
 
+  /** One poison tick for the soldiers standing in a pool (fixed or left behind). */
+  private poisonSoldiers(army: Army, now: number): void {
+    const damage = POISON.soldierDps * POISON.tick;
+    for (const s of army.list) {
+      if (!s.alive) continue;
+      const x = s.position.x;
+      const z = s.position.z;
+      let inside = this.pools?.contains(x, z, 0) ?? false;
+      for (let k = 0; !inside && k < this.list.length; k++) {
+        const h = this.list[k];
+        inside = h.role === "zone" && h.poison > 0 && Hazards.contains(h, x, z, 0);
+      }
+      if (inside) army.hurt(s, damage, now);
+    }
+  }
+
   clear(): void {
     for (let k = this.list.length - 1; k >= 0; k--) this.release(k);
     this.shotCount = 0;
+    this.heroPoison = 0;
+    this.poisonAt = 0;
     this.heroSlow = 1;
     this.heroFire = 0;
     this.heroFireAt = 0;
@@ -283,7 +343,12 @@ export class Hazards {
           }
         }
       }
-      if (hit || this.shotLeft[s] <= 0) this.removeShot(s);
+      if (hit || this.shotLeft[s] <= 0) {
+        if (this.shotPool[s] > 0) {
+          this.poison(now, this.shotPool[s], { shape: "circle", x, z, radius: this.shotPoolRadius[s] });
+        }
+        this.removeShot(s);
+      }
     }
   }
 
@@ -297,6 +362,8 @@ export class Hazards {
     this.shotLeft[s] = this.shotLeft[last];
     this.shotDamage[s] = this.shotDamage[last];
     this.shotBurn[s] = this.shotBurn[last];
+    this.shotPool[s] = this.shotPool[last];
+    this.shotPoolRadius[s] = this.shotPoolRadius[last];
     this.shotColor[s] = this.shotColor[last];
   }
 
@@ -361,6 +428,8 @@ export class Hazards {
     h.slow = 1;
     h.burn = spec.burn ?? 0;
     h.burnLethal = spec.burnLethal ?? false;
+    h.poison = spec.poison ?? 0;
+    h.pool = spec.pool ?? 0;
     h.color = spec.color ?? 0xff4a3a;
     this.list.push(h);
     return h;
@@ -403,6 +472,8 @@ function blank(): Hazard {
     slow: 1,
     burn: 0,
     burnLethal: false,
+    poison: 0,
+    pool: 0,
     color: 0,
   };
 }

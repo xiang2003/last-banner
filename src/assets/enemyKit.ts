@@ -22,6 +22,16 @@ const LOOKS: Record<Exclude<EnemyId, "skeleton">, PlaceholderEnemyLook> = {
   cultistSummoner: { body: 0xb09a8a, cloth: 0x5a1020, eyes: 0xff6a3a },
   abyssExecutioner: { body: 0x5a3a3a, cloth: 0x1a1010, eyes: 0xff3a1a },
   ashDuke: { body: 0x3a3030, cloth: 0x8a2a10, eyes: 0xffb030 },
+  reedGatherer: { body: 0x6a8a4a, cloth: 0x8a7a4a, eyes: 0xffe060 },
+  scaleWarrior: { body: 0x4a7a4a, cloth: 0x5a4a2a, eyes: 0xffd040 },
+  dartThrower: { body: 0x5a8a5a, cloth: 0x6a3a2a, eyes: 0xffa040 },
+  blowgunHunter: { body: 0x4a6a3a, cloth: 0x3a4a2a, eyes: 0xc0ff40 },
+  chameleonShaman: { body: 0x3a9a7a, cloth: 0x4a2a5a, eyes: 0xff60c0 },
+  runnerRider: { body: 0x5a7a3a, cloth: 0x7a4a2a, eyes: 0xffc040 },
+  swampBulwark: { body: 0x3a5a3a, cloth: 0x4a4a3a, eyes: 0xa0ff40 },
+  totemKeeper: { body: 0x5a6a4a, cloth: 0x8a5a2a, eyes: 0x60ffa0 },
+  featheredChief: { body: 0x4a8a5a, cloth: 0xc04a2a, eyes: 0xffe040 },
+  sunPriestess: { body: 0x6a9a6a, cloth: 0xe0b030, eyes: 0xfff0a0 },
 };
 
 function placeholderFor(id: EnemyId): UnitSource {

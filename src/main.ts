@@ -35,6 +35,7 @@ import { FxPool } from "./render/FxPool";
 import { HazardView } from "./render/HazardView";
 import { PixelFxLayer } from "./render/PixelFxLayer";
 import { PixelView } from "./render/PixelView";
+import { PoolView } from "./render/PoolView";
 import { VentView } from "./render/VentView";
 import { CampScreen } from "./ui/CampScreen";
 import { GameUi } from "./ui/GameUi";
@@ -256,6 +257,8 @@ async function main(): Promise<void> {
   });
   const ventView = new VentView(session.eruptions);
   scene.add(ventView.group);
+  const poolView = new PoolView(session.pools);
+  scene.add(poolView.group);
   session.onRestart = () => {
     feel.clear();
     fxPool.clear();
@@ -534,11 +537,13 @@ async function main(): Promise<void> {
     models.update(swarm, session.state === "levelup" ? 0 : simDt, time.value);
     hazardView.update(time.value);
     ventView.update(hero.position.x, hero.position.z, time.value);
+    poolView.update(hero.position.x, hero.position.z, time.value);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
     for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
     for (let i = 0; i < swarm.count; i++) {
+      if (swarm.hidden(i)) continue;
       shadows.set(shadow++, swarm.x[i], swarm.z[i], swarm.kinds[swarm.kind[i]].radius * 1.9);
     }
     shadows.commit(shadow);

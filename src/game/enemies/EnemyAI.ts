@@ -7,6 +7,7 @@ import {
   type EnemyId,
 } from "../../content/enemies";
 import type { Effects } from "../../render/Effects";
+import { BALANCE } from "../../content/balance";
 import { ANIM, MODE, type EnemySwarm } from "../EnemySwarm";
 import type { Hazards } from "../Hazards";
 
@@ -115,6 +116,9 @@ export class EnemyAI {
           def.shotSpeed ?? 10,
           def.shotDamage ?? 6,
           range * 1.6,
+          def.pool ? BALANCE.poison.color : undefined,
+          0,
+          def.pool,
         );
       });
       s.phase[i] = APPROACH;
@@ -255,6 +259,14 @@ export class EnemyAI {
       s.phase[i] = APPROACH;
       s.mode[i] = MODE.chase;
       s.timer[i] = def.cooldown ?? 4;
+      if (def.pool) {
+        this.hazards.poison(now, def.pool.seconds, {
+          shape: "circle",
+          x: s.x[i],
+          z: s.z[i],
+          radius: def.pool.radius,
+        });
+      }
       if (def.slamFire) {
         const fire = def.slamFire;
         this.hazards.fire(now, fire.seconds, {
@@ -326,7 +338,8 @@ export class EnemyAI {
           z: hz,
           radius: def.hex.radius,
           burn: def.hex.burn,
-          color: FIRE_COLOR,
+          pool: def.pool?.seconds ?? 0,
+          color: def.pool ? BALANCE.poison.color : FIRE_COLOR,
         });
       }
     } else if (s.timer[i] <= 0) {

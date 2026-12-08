@@ -1,5 +1,5 @@
 import type { EnemyId } from "./enemies";
-import { ABYSS_SCENERY, STAGE1_SCENERY, type ScenerySet } from "./scenery";
+import { ABYSS_SCENERY, STAGE1_SCENERY, SWAMP_SCENERY, type ScenerySet } from "./scenery";
 
 /**
  * The battlefields. Each is ten minutes of its faction, then a final boss whose fall wins the run.
@@ -55,6 +55,18 @@ export interface EruptionDef {
   damage: readonly [number, number];
 }
 
+/**
+ * Poison pools: fixed spots on the ground (a jittered grid, the same every run) that slow the hero
+ * and poison whoever stands in them (BALANCE.poison).
+ */
+export interface PoolDef {
+  /** Grid cell size in metres; each cell holds a pool with probability `density`. */
+  cell: number;
+  density: number;
+  /** Each pool's radius, picked per cell in this range. */
+  radius: readonly [number, number];
+}
+
 export interface Stage {
   name: string;
   /** One line for the stage select screen. */
@@ -78,6 +90,7 @@ export interface Stage {
   look: StageLook;
   scenery: ScenerySet;
   eruptions?: EruptionDef;
+  pools?: PoolDef;
 }
 
 const GRAVEYARD: Stage = {
@@ -191,9 +204,95 @@ const ABYSS: Stage = {
   },
 };
 
-export type StageId = "graveyard" | "abyss";
+const SWAMP: Stage = {
+  name: "毒沼",
+  blurb: "蜥蜴人的沼澤。毒池減速又傷身，變色龍薩滿隱身接近，太陽女祭司在深處等待。",
+  bossAt: 600,
+  finalBoss: "sunPriestess",
+  victory: "太陽女祭司的光熄滅了！",
+  countdown: "太陽女祭司降臨",
+  hpMul: 1.25,
+  meritMul: 2,
+  after: "abyss",
+  waves: [
+    { from: 0, rateMul: 1, weights: { reedGatherer: 3, scaleWarrior: 1 } },
+    { from: 60, rateMul: 1, weights: { reedGatherer: 2, scaleWarrior: 3 } },
+    { from: 120, rateMul: 1, weights: { reedGatherer: 2, scaleWarrior: 4, dartThrower: 1 } },
+    {
+      from: 180,
+      rateMul: 1,
+      weights: { reedGatherer: 1, scaleWarrior: 4, dartThrower: 1, chameleonShaman: 1 },
+    },
+    {
+      from: 240,
+      rateMul: 1,
+      weights: { scaleWarrior: 4, dartThrower: 1, chameleonShaman: 1, blowgunHunter: 1, runnerRider: 1 },
+    },
+    {
+      from: 300,
+      rateMul: 1,
+      weights: {
+        reedGatherer: 2,
+        scaleWarrior: 4,
+        dartThrower: 2,
+        chameleonShaman: 1,
+        blowgunHunter: 1,
+        runnerRider: 1,
+      },
+    },
+    {
+      from: 360,
+      rateMul: 1,
+      weights: { scaleWarrior: 3, dartThrower: 2, chameleonShaman: 2, blowgunHunter: 1, runnerRider: 2 },
+    },
+    {
+      from: 420,
+      rateMul: 1,
+      weights: {
+        reedGatherer: 2,
+        scaleWarrior: 3,
+        dartThrower: 2,
+        chameleonShaman: 2,
+        blowgunHunter: 2,
+        runnerRider: 2,
+      },
+    },
+    // The Chief's minute: fewer, so the duel reads.
+    { from: 480, rateMul: 0.6, weights: { reedGatherer: 2, scaleWarrior: 4, dartThrower: 1 } },
+    {
+      from: 540,
+      rateMul: 1,
+      weights: { scaleWarrior: 3, dartThrower: 2, chameleonShaman: 2, blowgunHunter: 2, runnerRider: 3 },
+    },
+    // The Sun Priestess: a thin crowd to keep the hero moving.
+    { from: 600, rateMul: 0.1, weights: { reedGatherer: 3, scaleWarrior: 2 } },
+  ],
+  events: [
+    { at: 120, enemy: "swampBulwark", count: 1, announce: "沼澤壁壘出現！擊倒可得寶箱" },
+    { at: 180, enemy: "totemKeeper", count: 1, announce: "圖騰守護者在呼喚族人！" },
+    { at: 240, enemy: "swampBulwark", count: 1, announce: "沼澤壁壘出現！" },
+    { at: 300, enemy: "totemKeeper", count: 1, announce: "圖騰守護者出現！" },
+    { at: 360, enemy: "swampBulwark", count: 2, announce: "兩隻沼澤壁壘！" },
+    { at: 420, enemy: "totemKeeper", count: 2, announce: "圖騰守護者集結！" },
+    { at: 480, enemy: "featheredChief", count: 1, announce: "羽冠酋長發出戰吼" },
+    { at: 540, enemy: "swampBulwark", count: 2, announce: "沼澤壁壘來襲！" },
+    { at: 600, enemy: "sunPriestess", count: 1, announce: "太陽女祭司降臨，沼澤沸騰", clearsField: true },
+  ],
+  look: {
+    sky: 0x0f1a14,
+    ambient: [0xb8e0b0, 0x16221a],
+    sun: 0xe8f0b0,
+    floor: ["#243026", "#2a3a2c", "#30402e", "#202a22", "#3a3f2a"],
+    specks: ["#4a6a2a", "#5a5236"],
+    stones: { color: 0x4a5446, shape: "slab" },
+  },
+  scenery: SWAMP_SCENERY,
+  pools: { cell: 9, density: 0.42, radius: [1.5, 2.6] },
+};
+
+export type StageId = "graveyard" | "abyss" | "swamp";
 /** In stage select order. */
-export const STAGES: Readonly<Record<StageId, Stage>> = { graveyard: GRAVEYARD, abyss: ABYSS };
+export const STAGES: Readonly<Record<StageId, Stage>> = { graveyard: GRAVEYARD, abyss: ABYSS, swamp: SWAMP };
 export const STAGE_IDS = Object.keys(STAGES) as StageId[];
 export const DEFAULT_STAGE: StageId = "graveyard";
 

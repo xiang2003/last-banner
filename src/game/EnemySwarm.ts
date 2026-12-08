@@ -29,6 +29,8 @@ export interface EnemyKind {
   knockback: number;
   /** Its corpse can be raised by a necromancer. */
   raisable: boolean;
+  /** Unseen while alive and farther than this from the hero (0 or absent: always seen). */
+  stealth?: number;
 }
 
 export interface SwarmOptions {
@@ -119,6 +121,9 @@ export class EnemySwarm {
   readonly kinds: readonly EnemyKind[];
   /** The most burn stacks of any enemy touching the hero in the last update (0 = none). */
   contactBurn = 0;
+  /** Where the hero was at the last update (stealthy enemies show only near it). */
+  private heroX = 0;
+  private heroZ = 0;
   /** Added to every hit's knock-back while set (餘波: the hero's weapons push harder). */
   extraKnockback = 0;
   readonly x: Float32Array;
@@ -558,6 +563,8 @@ export class EnemySwarm {
     blockers?: Blockers,
   ): number {
     const now = this.time.value;
+    this.heroX = hx;
+    this.heroZ = hz;
     this.removeExpiredCorpses(now);
 
     const { x, z, vx, vz, yaw, speed, grid, state, kind, mode, goalX, goalZ, goalSpeed, kinds } = this;
@@ -691,6 +698,31 @@ export class EnemySwarm {
     return touchDamage;
   }
 
+  /** Enemy `i`'s walking speed (m/s). */
+  speedOf(i: number): number {
+    return this.speed[i];
+  }
+
+  /** Make enemy `i` walk `mul` times as fast from now on (a war cry). */
+  hasten(i: number, mul: number): void {
+    this.speed[i] *= mul;
+  }
+
+  /** Put enemy `i` down at (x, z) at rest (a leap landing). */
+  moveTo(i: number, x: number, z: number): void {
+    this.x[i] = x;
+    this.z[i] = z;
+    this.vx[i] = 0;
+    this.vz[i] = 0;
+  }
+
+  /** True while enemy `i` is stealthed: alive and farther from the hero than its kind shows. */
+  hidden(i: number): boolean {
+    const stealth = this.kinds[this.kind[i]].stealth ?? 0;
+    if (stealth <= 0 || !this.isAlive(i)) return false;
+    return (this.x[i] - this.heroX) ** 2 + (this.z[i] - this.heroZ) ** 2 > stealth * stealth;
+  }
+
   /** How far below the ground enemy `i` is drawn (corpses sink before they vanish). */
   sinkOffset(i: number, now: number): number {
     if (this.state[i] !== DYING) return 0;
@@ -792,7 +824,7 @@ export class EnemySwarm {
     for (let i = 0; i < this.count; i++) {
       const k = this.kind[i];
       const mesh = this.meshes[k];
-      if (!mesh) continue;
+      if (!mesh || this.hidden(i)) continue;
       const slot = drawn[k]++;
       const s = this.scale[i];
       const c = Math.cos(this.yaw[i]) * s;

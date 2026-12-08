@@ -34,9 +34,10 @@ declare const process: { env: Record<string, string | undefined> };
 
 /**
  * Keep recruited soldiers (army), disband them as soon as they join (solo), army with a maxed camp,
- * or a maxed camp that has cleared the abyss and builds around the demons it can now recruit (demon).
+ * a maxed camp that has cleared the abyss and builds around the demons it can now recruit (demon),
+ * or a maxed camp that has won both earlier stages and picks freely (veteran: the swamp's camp).
  */
-type Picks = "solo" | "army" | "maxed" | "demon";
+type Picks = "solo" | "army" | "maxed" | "demon" | "veteran";
 
 const MAXED_BOOSTS: RunBoosts = boostsFor(
   Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
@@ -45,8 +46,11 @@ const MAXED_BOOSTS: RunBoosts = boostsFor(
 
 const DEMON_BOOSTS: RunBoosts = { ...MAXED_BOOSTS, factions: ["demon"] };
 
-/** A maxed camp that has won both stages: endless mode's rotation draws on all four bosses. */
-const ENDLESS_BOOSTS: RunBoosts = boostsFor(
+/**
+ * A maxed camp that has won the graveyard and the abyss: the camp that reaches the swamp, and
+ * endless mode's (its rotation draws on those stages' four bosses).
+ */
+const VETERAN_BOOSTS: RunBoosts = boostsFor(
   Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
   new Set(UNLOCK_IDS),
   ["graveyard", "abyss"],
@@ -63,6 +67,7 @@ const GIVE_UP_AT = 900;
 /** Endless runs are cut off here (45 minutes). */
 const ENDLESS_GIVE_UP_AT = 2700;
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const SWAMP_SEEDS = Array.from({ length: 20 }, (_, k) => k + 1);
 
 /** Of the army runs, at least this share beat the Lich King… */
 const ARMY_WIN_RATE: [number, number] = [0.3, 0.9];
@@ -72,6 +77,11 @@ const HERO_WIN_RATE: [number, number] = [0.3, 0.9];
 const MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
 /** On the abyss, a maxed camp's army run wins in this band (and a fresh camp less than on the graveyard). */
 const ABYSS_MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
+/**
+ * On the swamp, a veteran camp wins in this band, and no more often than the same camp on the abyss.
+ * Over 20 seeds: ten are too few to tell two stages this close apart.
+ */
+const SWAMP_WIN_RATE: [number, number] = [0.3, 0.9];
 /**
  * Built around demons, a maxed camp wins the graveyard in this band… (The abyss is hard for any build
  * that skips the commander's own kingdom: over 20 seeds the bot built around horde won 2, dwarf 0,
@@ -178,12 +188,14 @@ function play(
   const gems = makeGems(BALANCE.xp.maxGems);
   const session = new Session({ hero, army: makeArmy(seed), swarm, gems, time, rng: seededRng(seed + 100) });
   const boosts = endless
-    ? ENDLESS_BOOSTS
-    : picks === "maxed"
-      ? MAXED_BOOSTS
-      : picks === "demon"
-        ? DEMON_BOOSTS
-        : NO_BOOSTS;
+    ? VETERAN_BOOSTS
+    : picks === "veteran"
+      ? VETERAN_BOOSTS
+      : picks === "maxed"
+        ? MAXED_BOOSTS
+        : picks === "demon"
+          ? DEMON_BOOSTS
+          : NO_BOOSTS;
   session.restart(boosts, heroId, stageId, endless);
   const giveUpAt = endless ? ENDLESS_GIVE_UP_AT : GIVE_UP_AT;
   const taken = trackDamage(session);
@@ -230,13 +242,21 @@ function median(values: number[]): number {
 }
 
 it("a kiting player with an army can finish the stage, and the army matters", { timeout: 1_800_000 }, () => {
-  const only = process.env.SIM_ONLY as Picks | "heroes" | "abyss" | "endless" | undefined;
-  if (only === "heroes" || only === "abyss" || only === "demon" || only === "endless" || process.env.SIM_HERO)
+  const only = process.env.SIM_ONLY as Picks | "heroes" | "abyss" | "swamp" | "endless" | undefined;
+  if (
+    only === "heroes" ||
+    only === "abyss" ||
+    only === "swamp" ||
+    only === "demon" ||
+    only === "veteran" ||
+    only === "endless" ||
+    process.env.SIM_HERO
+  )
     return;
   const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SEEDS;
   const rows: string[] = [];
-  const seconds: Record<Exclude<Picks, "demon">, number[]> = { solo: [], army: [], maxed: [] };
-  const wins: Record<Exclude<Picks, "demon">, number> = { solo: 0, army: 0, maxed: 0 };
+  const seconds: Record<"solo" | "army" | "maxed", number[]> = { solo: [], army: [], maxed: [] };
+  const wins: Record<"solo" | "army" | "maxed", number> = { solo: 0, army: 0, maxed: 0 };
   let kills = 0;
   let armyKills = 0;
   for (const picks of ["army", "solo", "maxed"] as const) {
@@ -350,6 +370,41 @@ it(
     expect(maxedRate).toBeGreaterThanOrEqual(ABYSS_MAXED_WIN_RATE[0]);
     expect(maxedRate).toBeLessThanOrEqual(ABYSS_MAXED_WIN_RATE[1]);
     expect(wins.army).toBeLessThan(graveyardWins);
+  },
+);
+
+it(
+  "the swamp is harder still, and a veteran camp can finish it but not as a walkover",
+  { timeout: 1_800_000 },
+  () => {
+    const only = process.env.SIM_ONLY;
+    if (only !== undefined && only !== "swamp") return;
+    const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SWAMP_SEEDS;
+    const rows: string[] = [];
+    const seconds: number[] = [];
+    let wins = 0;
+    let abyssWins = 0;
+    if (!process.env.SIM_SEEDS)
+      for (const seed of seeds) if (play("veteran", seed, DEFAULT_HERO, "abyss").won) abyssWins++;
+    for (const seed of seeds) {
+      const r = play("veteran", seed, DEFAULT_HERO, "swamp");
+      seconds.push(r.seconds);
+      if (r.won) wins++;
+      rows.push(
+        `swamp veteran seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  hurt ${Math.round(r.taken.contact)}/${Math.round(r.taken.hazard)}/${Math.round(r.taken.burn)}  alive ${r.alive}  [${r.weapons}] {${r.soldiers}}`,
+      );
+      console.info(rows.at(-1));
+    }
+    const n = seeds.length;
+    console.info(
+      ["", ...rows, `swamp median ${median(seconds)}s; wins ${wins}/${n} (abyss ${abyssWins}/${n})`].join(
+        "\n",
+      ),
+    );
+    if (process.env.SIM_SEEDS) return;
+    expect(wins / n).toBeGreaterThanOrEqual(SWAMP_WIN_RATE[0]);
+    expect(wins / n).toBeLessThanOrEqual(SWAMP_WIN_RATE[1]);
+    expect(wins).toBeLessThanOrEqual(abyssWins);
   },
 );
 
