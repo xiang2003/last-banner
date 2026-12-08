@@ -6,6 +6,9 @@ export const SCATTER_EXTENT = SIZE * 0.45;
 /** Metres covered by one repeat of the ground texture (64 px → ~16 px per metre, close to 1:1 on screen). */
 const TILE_METERS = 4;
 
+/** Round to a whole texture tile, so a moved floor shows the same pattern. */
+const snap = (v: number) => Math.round(v / TILE_METERS) * TILE_METERS;
+
 /** Tiny deterministic PRNG so the arena looks the same every run. */
 function mulberry32(seed: number): () => number {
   return () => {
@@ -70,11 +73,20 @@ function scatter(
   return mesh;
 }
 
+export interface Ground {
+  object: THREE.Group;
+  /**
+   * Keep the floor under the hero: it moves in whole texture tiles, so the pattern never shifts.
+   * The battlefield has no edge; gravestones and scenery stay where they were scattered.
+   */
+  follow(x: number, z: number): void;
+}
+
 /**
  * The first battlefield's floor: a dim wasteland with gravestones for motion reference. Trees, rocks
  * and grass come from the scenery file (world/Scenery.ts), loaded separately.
  */
-export function createGround(): THREE.Group {
+export function createGround(): Ground {
   const rand = mulberry32(1337);
   const group = new THREE.Group();
 
@@ -104,5 +116,8 @@ export function createGround(): THREE.Group {
       m.compose(pos, quat.setFromEuler(euler), scl.set(s, s, s));
     }),
   );
-  return group;
+  return {
+    object: group,
+    follow: (x, z) => floor.position.set(snap(x), 0, snap(z)),
+  };
 }

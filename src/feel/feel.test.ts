@@ -132,6 +132,21 @@ describe("FxPool", () => {
     expect(pool.cost).toBeLessThanOrEqual(0.5);
   });
 
+  it("learns this machine's speed from measured draw times and keeps the budget in real milliseconds", () => {
+    const pool = new FxPool(1);
+    pool.spawn("poof", 0, 0);
+    pool.spawn("poof", 1, 0);
+    // Drawing takes twice what the library says.
+    for (let k = 0; k < 200; k++) pool.measured(pool.cost * 2);
+    expect(pool.scale).toBeCloseTo(2, 1);
+    pool.clear();
+    for (let k = 0; k < 10; k++) pool.spawn("poof", k, 0);
+    expect(pool.cost * pool.scale).toBeLessThanOrEqual(1);
+    // A wild reading (a GC pause) moves the estimate only a little, and never past the limits.
+    pool.measured(1000);
+    expect(pool.scale).toBeLessThan(2.2);
+  });
+
   it("draws effects where the projection puts them", () => {
     const pool = new FxPool(10);
     pool.spawn("hitSpark", 3, 4);

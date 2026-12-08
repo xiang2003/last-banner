@@ -41,6 +41,9 @@ export const CONFIG = {
   /** Nature models built by scripts/build-scenery.mjs (committed, unlike the units). */
   sceneryUrl: `${import.meta.env.BASE_URL}scenery/nature.glb`,
 
+  /** Debug: the balance sim's bot plays every run (`?bot=1`), for playtests and benchmarks. */
+  bot: params.get("bot") === "1",
+
   /** Debug performance overlay (`?hud=1`, or press H). */
   showHud: params.get("hud") === "1",
 } as const;

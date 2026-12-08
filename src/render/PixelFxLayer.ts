@@ -52,7 +52,9 @@ export class PixelFxLayer {
       return;
     }
     clearFrame(this.frame);
+    const t0 = performance.now();
     this.pool.draw(this.frame, this.project);
+    this.pool.measured(performance.now() - t0);
     composite(this.frame, this.image.data, null);
     this.ctx.putImageData(this.image, 0, 0);
     this.dirty = true;
