@@ -51,6 +51,12 @@ export type CueName =
   /** A burn tick; value = damage. */
   | "heroBurn"
   | "heroDeath"
+  /** 疾風步 dodges a blow. */
+  | "heroDodge"
+  /** 不屈 gets the hero back up from a killing blow. */
+  | "heroRally"
+  /** 荊棘 strikes back at the enemies around the hero; size = its radius. */
+  | "thorns"
   | "soldierDown"
   | "soldierRevive"
   | "recruit"
@@ -71,6 +77,12 @@ export type CueName =
   | "soulPickup"
   /** A weapon evolved; value = index of the form (0..2). */
   | "evolve"
+  /** A passive reached its max level and awakened. */
+  | "awaken"
+  /** 連發: a weapon goes off again at once. */
+  | "echo"
+  /** 引力場 pulls every gem on the field to the hero. */
+  | "gravity"
   | "victory";
 
 export interface Cues {

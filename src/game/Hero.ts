@@ -57,6 +57,19 @@ export class Hero {
   cues?: Cues;
   /** Burn stacks (0 = not burning); see BALANCE.burn. */
   burnStacks = 0;
+  /** Most burn stacks the hero can carry (鐵甲's awakening lowers it). */
+  burnCap: number = BURN.maxStacks;
+  /** 疾風步: after moving this long, the next hit is dodged; null when not awakened. */
+  dodge: { moveFor: number; cooldown: number } | null = null;
+  /** 不屈: once a run, get back up from a killing blow; null when not awakened. */
+  rally: { hpShare: number; invulnerable: number } | null = null;
+  /** 生命湧泉: regen past full HP fills the shield up to this (0 = not awakened). */
+  overflowShield = 0;
+  /** Seconds the hero has kept moving (for 疾風步). */
+  private movedFor = 0;
+  /** When 疾風步 may dodge again. */
+  private dodgeAt = 0;
+  private rallied = false;
   /** True while a stack from lethal fire (a boss's) burns: then burning can kill. */
   private burnLethal = false;
   private burnTickAt = 0;
@@ -133,6 +146,13 @@ export class Hero {
     this.regen = this.stats.regen;
     this.invulnerableUntil = 0;
     this.hurtUntil = 0;
+    this.burnCap = BURN.maxStacks;
+    this.dodge = null;
+    this.rally = null;
+    this.overflowShield = 0;
+    this.movedFor = 0;
+    this.dodgeAt = 0;
+    this.rallied = false;
     this.extinguish();
     this.position.set(0, 0, 0);
     this.mixer.stopAllAction();
@@ -140,20 +160,51 @@ export class Hero {
     this.play(this.idle);
   }
 
+  /** Whether 疾風步 would dodge a hit at `now`. */
+  dodgeReady(now: number): boolean {
+    return this.dodge !== null && this.movedFor >= this.dodge.moveFor && now >= this.dodgeAt;
+  }
+
   /** Apply damage unless still invulnerable from the last hit. Returns true if it landed. */
   takeDamage(amount: number, now: number): boolean {
     if (!this.alive || now < this.invulnerableUntil) return false;
+    if (this.dodge && this.dodgeReady(now)) {
+      // 疾風步: the blow whistles past; a moment of invulnerability so the crowd cannot follow up.
+      this.dodgeAt = now + this.dodge.cooldown;
+      this.movedFor = 0;
+      this.invulnerableUntil = now + this.stats.invulnerableFor;
+      this.cues?.emit("heroDodge", this.position.x, this.position.z);
+      return false;
+    }
     amount = Math.max(1, amount - this.armor);
     const absorbed = Math.min(this.shield, amount);
     this.shield -= absorbed;
     this.hp = Math.max(0, this.hp - (amount - absorbed));
     if (amount > absorbed)
       this.cues?.emit("heroHurt", this.position.x, this.position.z, 0, amount - absorbed);
-    if (this.hp <= 0) this.onLethal?.();
     this.invulnerableUntil = now + this.stats.invulnerableFor;
     this.hurtUntil = now + HURT_FLASH;
-    if (!this.alive) this.play(this.death, 0.1);
+    if (this.hp <= 0) this.fall(now);
     return true;
+  }
+
+  /**
+   * HP reached 0: a soldier may take the blow (the kingdom's last stand), else 不屈 gets the hero
+   * back up once a run, else the hero dies.
+   */
+  private fall(now: number): void {
+    this.onLethal?.();
+    if (this.alive) return;
+    if (this.rally && !this.rallied) {
+      this.rallied = true;
+      this.hp = Math.round(this.maxHp * this.rally.hpShare);
+      this.invulnerableUntil = now + this.rally.invulnerable;
+      this.extinguish();
+      this.cues?.emit("heroRally", this.position.x, this.position.z);
+      return;
+    }
+    this.extinguish();
+    this.play(this.death, 0.1);
   }
 
   /**
@@ -166,7 +217,7 @@ export class Hero {
       this.burnTickAt = now + BURN.tick;
       this.cues?.emit("heroIgnite", this.position.x, this.position.z, 0, stacks);
     }
-    this.burnStacks = Math.min(BURN.maxStacks, this.burnStacks + stacks);
+    this.burnStacks = Math.min(this.burnCap, this.burnStacks + stacks);
     this.burnDecayAt = now + BURN.decay;
     if (lethal) this.burnLethal = true;
   }
@@ -188,7 +239,7 @@ export class Hero {
         this.burnDecayAt += BURN.decay;
         if (this.burnStacks === 0) this.burnLethal = false;
       } else if (now >= this.burnTickAt) {
-        this.burn(this.burnStacks * BURN.dpsPerStack * BURN.tick);
+        this.burn(this.burnStacks * BURN.dpsPerStack * BURN.tick, now);
         this.burnTickAt += BURN.tick;
       } else {
         break;
@@ -197,7 +248,7 @@ export class Hero {
   }
 
   /** One burn tick: the shield soaks it, armor and invulnerability do not. */
-  private burn(amount: number): void {
+  private burn(amount: number, now: number): void {
     const absorbed = Math.min(this.shield, amount);
     this.shield -= absorbed;
     // Ordinary fire wears the hero down to its floor, never past it (nor lower than blows left it).
@@ -205,13 +256,7 @@ export class Hero {
     const before = this.hp;
     this.hp = Math.max(floor, this.hp - (amount - absorbed));
     if (this.hp < before) this.cues?.emit("heroBurn", this.position.x, this.position.z, 0, before - this.hp);
-    if (this.hp <= 0) {
-      this.onLethal?.();
-      if (!this.alive) {
-        this.extinguish();
-        this.play(this.death, 0.1);
-      }
-    }
+    if (this.hp <= 0) this.fall(now);
   }
 
   /** Raise the shield to `amount` (shields do not stack). */
@@ -234,8 +279,17 @@ export class Hero {
   update(dt: number, move: MoveVector, now: number): void {
     if (this.alive) {
       const regen = this.burnStacks > 0 ? this.regen * BURN.regenMul : this.regen;
-      if (regen > 0) this.hp = Math.min(this.maxHp, this.hp + regen * dt);
+      if (regen > 0) {
+        const gain = regen * dt;
+        const spill = gain - (this.maxHp - this.hp);
+        this.hp = Math.min(this.maxHp, this.hp + gain);
+        // 生命湧泉: what full HP cannot hold fills the shield (never lowering a bigger one).
+        if (spill > 0 && this.shield < this.overflowShield) {
+          this.shield = Math.min(this.overflowShield, this.shield + spill);
+        }
+      }
       const moving = move.x !== 0 || move.z !== 0;
+      this.movedFor = moving ? this.movedFor + dt : 0;
       if (moving) {
         const step = this.speed * this.speedMul * this.slowMul * dt;
         this.position.x += move.x * step;

@@ -1,7 +1,7 @@
 import type * as THREE from "three";
 import { EVOLUTIONS } from "../../../content/evolutions";
 import { GALE_COLOR, drawSlash, slashCone, slashDirections } from "../GaleSlash";
-import type { CombatContext, Weapon } from "../Weapon";
+import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
 
 const MAX_SLASHES = 4;
 const FRENZY_COLOR = 0xff6a5a;
@@ -44,7 +44,7 @@ export class Afterimage implements Weapon {
       const found = slashDirections(swarm, heroX, heroZ, s.slashes, reach, this.angles);
       if (found === 0) this.timer = 0;
       else {
-        this.timer += s.cooldown * ctx.cooldownMul;
+        this.timer += nextCooldown(ctx, s.cooldown);
         for (let k = 0; k < found; k++) {
           const a = this.angles[k];
           slashCone(swarm, heroX, heroZ, a, reach, s.damage);
@@ -117,7 +117,7 @@ export class VacuumBlade implements Weapon {
       const found = slashDirections(swarm, heroX, heroZ, s.slashes, reach, this.angles);
       if (found === 0) this.timer = 0;
       else {
-        this.timer += s.cooldown * ctx.cooldownMul;
+        this.timer += nextCooldown(ctx, s.cooldown);
         for (let k = 0; k < found; k++) {
           const a = this.angles[k];
           slashCone(swarm, heroX, heroZ, a, reach, s.damage);
@@ -222,7 +222,7 @@ export class FrenzyEdge implements Weapon {
       this.timer = 0;
       return;
     }
-    this.timer += (s.cooldown * ctx.cooldownMul) / (1 + s.stackHaste * this.stacks);
+    this.timer += nextCooldown(ctx, s.cooldown) / (1 + s.stackHaste * this.stacks);
     const damage = s.damage * (1 + s.stackDamage * this.stacks);
     let hit = 0;
     for (let k = 0; k < found; k++) {

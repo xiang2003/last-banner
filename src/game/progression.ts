@@ -179,6 +179,16 @@ export class Loadout {
     else if (offer.kind === "evolve") this.evolved.set(offer.id, offer.form);
   }
 
+  /** Whether passive `id` has reached its max level and awakened. */
+  isAwakened(id: PassiveId): boolean {
+    return (this.passives.get(id) ?? 0) >= PASSIVES[id].levels.length;
+  }
+
+  /** The passives that have awakened, in the order they were first taken. */
+  awakened(): PassiveId[] {
+    return [...this.passives.keys()].filter((id) => this.isAwakened(id));
+  }
+
   /** All passives combined: multipliers (`…Mul`) multiply, everything else adds. */
   passiveStats(): PassiveStats {
     const total: PassiveStats = { ...NO_PASSIVES };
@@ -202,6 +212,8 @@ export function describeOffer(offer: Offer): {
   tag: string;
   text: string;
   note?: string;
+  /** The card awakens a passive (its last level). */
+  awaken?: boolean;
 } {
   if (offer.kind === "heal") return { title: "急救", tag: "回復", text: `回復 ${offer.amount} 生命` };
   if (offer.kind === "evolve") {
@@ -221,5 +233,15 @@ export function describeOffer(offer: Offer): {
   }
   const def = offer.kind === "weapon" ? WEAPONS[offer.id] : PASSIVES[offer.id];
   const tag = offer.level === 1 ? (offer.kind === "weapon" ? "新武器" : "新能力") : `Lv ${offer.level}`;
+  if (offer.kind === "passive" && offer.level === PASSIVES[offer.id].levels.length) {
+    const awakening = PASSIVES[offer.id].awakening;
+    return {
+      title: def.name,
+      tag: `Lv ${offer.level}・覺醒`,
+      text: def.describe(offer.level),
+      note: `覺醒「${awakening.name}」${awakening.text}`,
+      awaken: true,
+    };
+  }
   return { title: def.name, tag, text: def.describe(offer.level) };
 }

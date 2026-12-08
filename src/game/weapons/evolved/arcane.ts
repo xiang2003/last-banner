@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { EVOLUTIONS } from "../../../content/evolutions";
-import type { CombatContext, Weapon } from "../Weapon";
+import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
 import { densest, segmentDistance, turnToward } from "./targeting";
 
 const VIOLET = 0xc07aff;
@@ -45,7 +45,7 @@ export class SplittingMissiles implements Weapon {
     const s = EVOLUTIONS.arcane.splitting.stats;
     this.timer -= dt;
     if (this.timer <= 0) {
-      this.timer += s.cooldown * ctx.cooldownMul;
+      this.timer += nextCooldown(ctx, s.cooldown);
       const { swarm, heroX, heroZ } = ctx;
       const found = swarm.nearestAlive(heroX, heroZ, Math.min(s.count, 8), RANGE, this.targets);
       const volley = found > 0 ? s.count : 0;
@@ -234,7 +234,7 @@ export class Singularity implements Weapon {
       const t = this.holes < MAX_HOLES ? densest(swarm, heroX, heroZ, s.range) : -1;
       if (t < 0) this.timer = RETRY;
       else {
-        this.timer += s.cooldown * ctx.cooldownMul;
+        this.timer += nextCooldown(ctx, s.cooldown);
         const h = this.holes++;
         this.hx[h] = heroX;
         this.hz[h] = heroZ;

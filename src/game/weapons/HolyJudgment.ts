@@ -1,5 +1,5 @@
 import { WEAPONS } from "../../content/upgrades";
-import type { CombatContext, Weapon } from "./Weapon";
+import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
 
 const MAX_MARKS = 8;
 const RANGE = 10;
@@ -29,7 +29,7 @@ export class HolyJudgment implements Weapon {
     const radius = stats.radius * ctx.areaMul;
     this.timer -= dt;
     if (this.timer <= 0) {
-      this.timer += stats.cooldown * ctx.cooldownMul;
+      this.timer += nextCooldown(ctx, stats.cooldown);
       const { swarm, heroX, heroZ } = ctx;
       const found = swarm.nearestAlive(heroX, heroZ, stats.count, RANGE, this.targets);
       for (let k = 0; k < found && this.marks < MAX_MARKS; k++) {

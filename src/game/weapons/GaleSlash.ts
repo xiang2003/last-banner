@@ -1,7 +1,7 @@
 import { WEAPONS } from "../../content/upgrades";
 import type { Effects } from "../../render/Effects";
 import type { EnemySwarm } from "../EnemySwarm";
-import type { CombatContext, Weapon } from "./Weapon";
+import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
 
 export const GALE_COLOR = 0xa8ffd8;
 /** Half the opening of a slash's cone (radians). */
@@ -112,7 +112,7 @@ export class GaleSlash implements Weapon {
       this.timer = 0;
       return;
     }
-    this.timer += stats.cooldown * ctx.cooldownMul;
+    this.timer += nextCooldown(ctx, stats.cooldown);
     for (let k = 0; k < found; k++) {
       const a = this.angles[k];
       slashCone(swarm, heroX, heroZ, a, reach, stats.damage);

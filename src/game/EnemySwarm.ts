@@ -118,6 +118,8 @@ export class EnemySwarm {
   readonly kinds: readonly EnemyKind[];
   /** The most burn stacks of any enemy touching the hero in the last update (0 = none). */
   contactBurn = 0;
+  /** Added to every hit's knock-back while set (餘波: the hero's weapons push harder). */
+  extraKnockback = 0;
   readonly x: Float32Array;
   readonly z: Float32Array;
   readonly hp: Float32Array;
@@ -330,7 +332,7 @@ export class EnemySwarm {
     // Elites and bosses (not raisable) report their hits, for damage numbers; the crowd does not.
     if (this.onBigHit && !this.kinds[this.kind[i]].raisable) this.onBigHit(i, amount);
 
-    const push = this.opts.knockback * this.kinds[this.kind[i]].knockback;
+    const push = (this.opts.knockback + this.extraKnockback) * this.kinds[this.kind[i]].knockback;
     if (push > 0) {
       const dx = this.x[i] - fromX;
       const dz = this.z[i] - fromZ;

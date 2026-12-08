@@ -456,7 +456,14 @@ describe("camp boosts and draft tools", () => {
     const { session } = makeSession();
     const setUpgrades = vi.spyOn(session.army, "setUpgrades");
     session.restart({ ...NO_BOOSTS, soldierHpMul: 1.4, soldierDamageMul: 1.3 });
-    expect(setUpgrades).toHaveBeenLastCalledWith({ hpMul: 1.4, damageMul: 1.3, respawnMul: 1 });
+    expect(setUpgrades).toHaveBeenLastCalledWith({
+      hpMul: 1.4,
+      damageMul: 1.3,
+      respawnMul: 1,
+      brace: false,
+      drill: false,
+      medic: false,
+    });
   });
 
   it("a reroll deals the draft again and spends one reroll", () => {

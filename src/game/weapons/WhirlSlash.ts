@@ -1,5 +1,5 @@
 import { WEAPONS } from "../../content/upgrades";
-import type { CombatContext, Weapon } from "./Weapon";
+import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
 
 const COLOR = 0xdfe8ff;
 /** First swing comes quickly so a new run feels responsive. */
@@ -15,7 +15,7 @@ export class WhirlSlash implements Weapon {
     const stats = WEAPONS.whirl.levels[this.level - 1];
     this.timer -= dt;
     if (this.timer > 0) return;
-    this.timer += stats.cooldown * ctx.cooldownMul;
+    this.timer += nextCooldown(ctx, stats.cooldown);
     const { heroX, heroZ, swarm } = ctx;
     const radius = stats.radius * ctx.areaMul;
     swarm.forEachAliveInRadius(heroX, heroZ, radius, (i) => {

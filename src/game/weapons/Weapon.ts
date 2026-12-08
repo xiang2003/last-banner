@@ -20,6 +20,26 @@ export interface CombatContext {
   /** Passive multipliers on every weapon's radius and cooldown. */
   areaMul: number;
   cooldownMul: number;
+  /** 連發 (急速's awakening): chance that a weapon fires again at once instead of cooling down. */
+  echoChance?: number;
+  /** Where 連發 rolls (the run's seeded RNG); only read while `echoChance` > 0. */
+  rng?: () => number;
+}
+
+/** How soon a 連發 echo follows the shot it repeats (seconds). */
+const ECHO_DELAY = 0.1;
+
+/**
+ * The wait before a weapon's next shot: its cooldown times the passives, or (連發) almost none,
+ * so the weapon goes off again at once.
+ */
+export function nextCooldown(ctx: CombatContext, base: number): number {
+  const chance = ctx.echoChance ?? 0;
+  if (chance > 0 && (ctx.rng ?? Math.random)() < chance) {
+    ctx.cues?.emit("echo", ctx.heroX, ctx.heroZ);
+    return ECHO_DELAY;
+  }
+  return base * ctx.cooldownMul;
 }
 
 export interface Weapon {

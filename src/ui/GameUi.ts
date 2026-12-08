@@ -1,7 +1,7 @@
 import { ARMY, FORMATIONS, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
 import { formInfo } from "../content/evolutions";
 import { FLAME_ICON } from "../content/icons";
-import { WEAPONS } from "../content/upgrades";
+import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { tierFor } from "../game/army/Army";
 import type { Soldier } from "../game/army/Soldier";
 import { describeOffer, type Offer } from "../game/progression";
@@ -228,12 +228,13 @@ export class GameUi {
     this.burn.style.display = stacks > 0 ? "flex" : "none";
     this.hpFill.classList.toggle("burning", stacks > 0);
     this.set(this.burnCount, "burn", `×${stacks}`);
-    const weapons = [...s.weaponLevels()]
-      .map(([id, l]) => {
+    const weapons = [
+      ...[...s.weaponLevels()].map(([id, l]) => {
         const form = s.evolvedForm(id);
         return form ? `✦${formInfo(id, form).name}` : `${WEAPONS[id].name} ${l}`;
-      })
-      .join("　");
+      }),
+      ...s.awakened().map((id) => `✧${PASSIVES[id].awakening.name}`),
+    ].join("　");
     this.set(this.weapons, "weapons", weapons);
 
     this.updateArmy();
@@ -376,7 +377,7 @@ export class GameUi {
     this.cards.replaceChildren();
     s.offers.forEach((offer, i) => {
       const d = describeOffer(offer);
-      const card = el(this.cards, "button", "ui-card");
+      const card = el(this.cards, "button", d.awaken ? "ui-card awaken" : "ui-card");
       card.style.animationDelay = `${i * CARD_STAGGER}s`;
       card.addEventListener("mouseenter", () => this.sound?.play("uiMove"));
       el(card, "span", "ui-card-key", String(i + 1));

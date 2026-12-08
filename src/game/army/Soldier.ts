@@ -133,6 +133,11 @@ export class Soldier {
   berserkUntil = 0;
   /** Attacks (or support pulses) so far, for every-n-th empowered ones. */
   attacks = 0;
+  /** 戰地急救: takes no damage until then (just back on its feet). */
+  guardUntil = 0;
+  /** 鋼鐵方陣: braced (damage halved) until then, and when it may brace again. */
+  braceUntil = 0;
+  braceReadyAt = 0;
   /** Next thorns tick, and when it may next leave a ground zone. */
   thornNext = 0;
   zoneReadyAt = 0;

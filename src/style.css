@@ -437,6 +437,18 @@ body {
   color: #7af0ff;
 }
 
+/* A passive's last level: it awakens, so the card glows like an evolution. */
+.ui-card.awaken {
+  border-color: #7af0ff;
+  box-shadow:
+    inset 0 0 18px rgb(122 240 255 / 0.18),
+    0 0 14px rgb(122 240 255 / 0.25);
+}
+
+.ui-card.awaken .ui-card-note {
+  color: #bff8ff;
+}
+
 .ui-card-text {
   font-size: 13px;
   line-height: 1.5;

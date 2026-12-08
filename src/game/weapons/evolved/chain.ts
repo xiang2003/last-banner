@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { EVOLUTIONS } from "../../../content/evolutions";
-import type { CombatContext, Weapon } from "../Weapon";
+import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
 
 const BOLT = 0x9ad8ff;
 const BRIGHT = 0xe8f6ff;
@@ -28,7 +28,7 @@ export class Thunderstorm implements Weapon {
       this.timer = RETRY;
       return;
     }
-    this.timer += s.interval * ctx.cooldownMul;
+    this.timer += nextCooldown(ctx, s.interval);
     // Step through the candidates by a stride coprime to most counts: scattered, but no RNG needed.
     const t = this.near[(this.strikes++ * 7) % found];
     const x = swarm.x[t];
@@ -81,7 +81,7 @@ export class BallLightning implements Weapon {
       const found = swarm.nearestAlive(heroX, heroZ, s.count, 12, this.targets);
       if (found === 0) this.timer = RETRY;
       else {
-        this.timer += s.cooldown * ctx.cooldownMul;
+        this.timer += nextCooldown(ctx, s.cooldown);
         for (let k = 0; k < s.count && this.count < MAX_BALLS; k++) {
           const t = this.targets[k % found];
           // A second ball at the same target veers off so the two sweep different ground.
@@ -169,7 +169,7 @@ export class Overload implements Weapon {
       this.timer = RETRY;
       return;
     }
-    this.timer += s.cooldown * ctx.cooldownMul;
+    this.timer += nextCooldown(ctx, s.cooldown);
     const burst = s.burstRadius * ctx.areaMul;
     let px = heroX;
     let pz = heroZ;
