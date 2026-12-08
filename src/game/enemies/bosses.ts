@@ -1,8 +1,10 @@
+import { BALANCE } from "../../content/balance";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyId } from "../../content/enemies";
 import type { Effects } from "../../render/Effects";
 import type { Rng } from "../../util/rng";
 import { ANIM, MODE, type EnemySwarm } from "../EnemySwarm";
 import type { Eruptions } from "../Eruptions";
+import type { Pools } from "../Pools";
 import type { Hazards } from "../Hazards";
 import { RITUAL } from "./EnemyAI";
 
@@ -20,6 +22,8 @@ export interface BossContext {
   baseHp: number;
   /** The stage's lava vents (a boss of the abyss can set them off). */
   eruptions?: Eruptions;
+  /** The stage's poison pools (the Sun Priestess makes them rise). */
+  pools?: Pools;
 }
 
 /** Drives one boss in the swarm, found each frame by its uid. */
@@ -142,6 +146,57 @@ export const ASH_DUKE = {
   castTime: 1.0,
 } as const;
 
+export const FEATHERED_CHIEF = {
+  /** Seconds between attack patterns; patterns cycle war cry, leap, spears. */
+  every: 3.2,
+  /** Starts a leap or spears when the hero is this close (the war cry needs no reach). */
+  reach: 11,
+  /** War cry: the lizardfolk around him run this much faster (each once), every other one calls warriors. */
+  cryRadius: 10,
+  cryHaste: 1.3,
+  cryWarriors: 4,
+  castTime: 1.0,
+  /** Leap: he lands where the hero stood, hitting all around and leaving a poison pool. */
+  leapWarn: 1.1,
+  leapRadius: 3,
+  leapDamage: 22,
+  leapPoolSeconds: 5,
+  /** Spears: three lines thrown in a fan at the hero. */
+  spears: 3,
+  spearSpread: 0.38,
+  spearWarn: 0.85,
+  spearLength: 12,
+  spearWidth: 0.7,
+  spearDamage: 18,
+} as const;
+
+export const SUN_PRIESTESS = {
+  keepDistance: 6,
+  /** Sun beams: lines from her all around, turned a little each time (more of them when risen). */
+  beamEvery: 5,
+  beams: 3,
+  risenBeams: 4,
+  beamTurn: (40 * Math.PI) / 180,
+  beamWarn: 1.2,
+  beamLength: 15,
+  beamWidth: 0.9,
+  beamDamage: 22,
+  /** Corona: burning light over everything around the hero but a few safe circles. */
+  coronaEvery: 9,
+  coronaWarn: 2.2,
+  coronaRadius: 13,
+  coronaSafe: 3,
+  coronaSafeRadius: 1.9,
+  coronaDamage: 30,
+  /** Calls blowgun hunters around herself. */
+  summonEvery: 12,
+  summonCount: 4,
+  /** At this HP share the swamp rises: every pool grows by `grow`. */
+  riseAt: 0.5,
+  grow: 1.5,
+  castTime: 1.0,
+} as const;
+
 const ICE = 0x7fd8ff;
 const SHADOW = 0x9a5aff;
 const SLASH = 0xff2a55;
@@ -150,6 +205,23 @@ const NECROMANCER = ENEMY_INDEX.necromancer;
 const IMP = ENEMY_INDEX.imp;
 const FIRE = 0xff6a1a;
 const EMBER = 0xffb040;
+const SCALE_WARRIOR = ENEMY_INDEX.scaleWarrior;
+const BLOWGUN = ENEMY_INDEX.blowgunHunter;
+const SUN = 0xffd04a;
+const WAR = 0xff8a3a;
+/** Kinds the Chief's war cry rouses: the lizardfolk. */
+const LIZARDFOLK = new Set(
+  (
+    [
+      "reedGatherer",
+      "scaleWarrior",
+      "dartThrower",
+      "blowgunHunter",
+      "chameleonShaman",
+      "runnerRider",
+    ] as const
+  ).map((id) => ENEMY_INDEX[id]),
+);
 
 /** 死亡騎士: closes in, then three telegraphed cleaves in a row; every third pattern raises an escort. */
 export class DeathKnightBrain implements BossBrain {
@@ -681,11 +753,252 @@ export class AshDukeBrain implements BossBrain {
   }
 }
 
+type ChiefMove = "cry" | "leap" | "spears";
+const CHIEF_CYCLE: readonly ChiefMove[] = ["cry", "leap", "spears"];
+
+/**
+ * 羽冠酋長: runs the hero down and cycles three moves: a war cry that hastens the lizardfolk
+ * around him (every other one calls scale warriors), a leap onto where the hero stood that leaves a
+ * poison pool, and a fan of three spears.
+ */
+export class FeatheredChiefBrain implements BossBrain {
+  readonly enemy = "featheredChief" as const;
+  status = "";
+  private timer: number = FEATHERED_CHIEF.every;
+  private moves = 0;
+  private cries = 0;
+  private castUntil = 0;
+  /** A leap in the air: when it lands and where. */
+  private landAt = -1;
+  private landX = 0;
+  private landZ = 0;
+  /** Lizardfolk already hastened (by uid), so cries do not stack. */
+  private readonly roused = new Set<number>();
+
+  constructor(readonly uid: number) {}
+
+  update(ctx: BossContext, i: number): void {
+    const { swarm: s, dt, now, hx, hz } = ctx;
+    this.timer -= dt;
+    if (this.landAt >= 0) {
+      if (now < this.landAt) return;
+      this.land(ctx, i);
+    }
+    if (now < this.castUntil) {
+      s.mode[i] = MODE.hold;
+      return;
+    }
+    if (s.mode[i] !== MODE.chase) {
+      s.mode[i] = MODE.chase;
+      s.walk(i);
+      this.status = "";
+    }
+    if (this.timer > 0) return;
+    const move = CHIEF_CYCLE[this.moves % CHIEF_CYCLE.length];
+    const d = Math.hypot(hx - s.x[i], hz - s.z[i]);
+    if (move !== "cry" && d > FEATHERED_CHIEF.reach) {
+      this.timer = 0.3;
+      return;
+    }
+    this.moves++;
+    this.timer = FEATHERED_CHIEF.every;
+    if (move === "cry") this.warCry(ctx, i);
+    else if (move === "leap") this.leap(ctx, i);
+    else this.spears(ctx, i);
+  }
+
+  private warCry(ctx: BossContext, i: number): void {
+    const { swarm: s, now } = ctx;
+    this.status = "戰吼";
+    s.act(i, ANIM.cast, FEATHERED_CHIEF.castTime);
+    this.castUntil = now + FEATHERED_CHIEF.castTime;
+    s.forEachAliveInRadius(s.x[i], s.z[i], FEATHERED_CHIEF.cryRadius, (j) => {
+      if (!LIZARDFOLK.has(s.kind[j]) || this.roused.has(s.uid[j])) return;
+      this.roused.add(s.uid[j]);
+      s.hasten(j, FEATHERED_CHIEF.cryHaste);
+    });
+    if (this.cries++ % 2 === 1) summonRing(ctx, i, SCALE_WARRIOR, FEATHERED_CHIEF.cryWarriors, WAR);
+    ctx.effects?.ring(s.x[i], s.z[i], FEATHERED_CHIEF.cryRadius, WAR, 0.5);
+    ctx.hazards.cues?.emit("bossPhase", s.x[i], s.z[i], 0, 1);
+  }
+
+  /** Jump at where the hero stands now: a warning circle there, and he arrives as it lands. */
+  private leap(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, now, hx, hz } = ctx;
+    this.status = "躍擊";
+    const dx = hx - s.x[i];
+    const dz = hz - s.z[i];
+    const d = Math.hypot(dx, dz) || 1;
+    hazards.strike(now, FEATHERED_CHIEF.leapWarn, FEATHERED_CHIEF.leapDamage, {
+      shape: "circle",
+      x: hx,
+      z: hz,
+      radius: FEATHERED_CHIEF.leapRadius,
+      pool: FEATHERED_CHIEF.leapPoolSeconds,
+      color: BALANCE.poison.color,
+    });
+    s.act(i, ANIM.attack, FEATHERED_CHIEF.leapWarn);
+    s.mode[i] = MODE.dash;
+    s.goalX[i] = dx / d;
+    s.goalZ[i] = dz / d;
+    s.goalSpeed[i] = d / FEATHERED_CHIEF.leapWarn;
+    this.landAt = now + FEATHERED_CHIEF.leapWarn;
+    this.landX = hx;
+    this.landZ = hz;
+  }
+
+  private land(ctx: BossContext, i: number): void {
+    const s = ctx.swarm;
+    this.landAt = -1;
+    s.moveTo(i, this.landX, this.landZ);
+    s.mode[i] = MODE.hold;
+    this.castUntil = ctx.now + 0.4;
+  }
+
+  private spears(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, now, hx, hz } = ctx;
+    this.status = "擲矛";
+    const base = Math.atan2(hz - s.z[i], hx - s.x[i]);
+    const n = FEATHERED_CHIEF.spears;
+    for (let k = 0; k < n; k++) {
+      const a = base + (k - (n - 1) / 2) * FEATHERED_CHIEF.spearSpread;
+      hazards.strike(now, FEATHERED_CHIEF.spearWarn, FEATHERED_CHIEF.spearDamage, {
+        shape: "line",
+        x: s.x[i],
+        z: s.z[i],
+        dirX: Math.cos(a),
+        dirZ: Math.sin(a),
+        length: FEATHERED_CHIEF.spearLength,
+        width: FEATHERED_CHIEF.spearWidth,
+        color: SLASH,
+      });
+    }
+    s.act(i, ANIM.attack, FEATHERED_CHIEF.spearWarn);
+    this.castUntil = now + FEATHERED_CHIEF.spearWarn;
+  }
+}
+
+/**
+ * 太陽女祭司: keeps her distance and turns sun beams around herself, calls a corona over the hero
+ * with a few safe circles, and blowgun hunters to her side. At half HP the swamp rises: every
+ * poison pool grows and she casts more beams.
+ */
+export class SunPriestessBrain implements BossBrain {
+  readonly enemy = "sunPriestess" as const;
+  status = "";
+  risen = false;
+  private beamTimer: number = SUN_PRIESTESS.beamEvery * 0.5;
+  private coronaTimer: number = SUN_PRIESTESS.coronaEvery;
+  private summonTimer: number = SUN_PRIESTESS.summonEvery * 0.5;
+  private beamTurn = 0;
+  private castUntil = 0;
+
+  constructor(readonly uid: number) {}
+
+  update(ctx: BossContext, i: number): void {
+    const { swarm: s, dt } = ctx;
+    if (!this.risen && s.hp[i] <= s.maxHp[i] * SUN_PRIESTESS.riseAt) this.rise(ctx, i);
+    this.move(ctx, i);
+    this.beamTimer -= dt;
+    if (this.beamTimer <= 0) {
+      this.beamTimer = SUN_PRIESTESS.beamEvery;
+      this.beams(ctx, i);
+    }
+    this.coronaTimer -= dt;
+    if (this.coronaTimer <= 0) {
+      this.coronaTimer = SUN_PRIESTESS.coronaEvery;
+      this.corona(ctx, i);
+    }
+    this.summonTimer -= dt;
+    if (this.summonTimer <= 0) {
+      this.summonTimer = SUN_PRIESTESS.summonEvery;
+      this.cast(ctx, i);
+      summonRing(ctx, i, BLOWGUN, SUN_PRIESTESS.summonCount, SUN);
+    }
+  }
+
+  private move(ctx: BossContext, i: number): void {
+    const { swarm: s, now, hx, hz } = ctx;
+    if (now < this.castUntil) {
+      s.mode[i] = MODE.hold;
+      return;
+    }
+    const dx = s.x[i] - hx;
+    const dz = s.z[i] - hz;
+    const d = Math.hypot(dx, dz) || 1;
+    s.mode[i] = MODE.goal;
+    s.goalSpeed[i] = 0;
+    s.goalX[i] = hx + (dx / d) * SUN_PRIESTESS.keepDistance;
+    s.goalZ[i] = hz + (dz / d) * SUN_PRIESTESS.keepDistance;
+    if (s.anim[i] !== ANIM.walk) s.walk(i);
+  }
+
+  private cast(ctx: BossContext, i: number): void {
+    ctx.swarm.act(i, ANIM.cast, SUN_PRIESTESS.castTime);
+    this.castUntil = ctx.now + SUN_PRIESTESS.castTime;
+  }
+
+  private rise(ctx: BossContext, i: number): void {
+    const s = ctx.swarm;
+    this.risen = true;
+    this.status = "沼澤沸騰";
+    if (ctx.pools) ctx.pools.grow = SUN_PRIESTESS.grow;
+    this.cast(ctx, i);
+    ctx.effects?.blast(s.x[i], s.z[i], 3, SUN);
+    ctx.hazards.cues?.emit("bossPhase", s.x[i], s.z[i], 0, 2);
+  }
+
+  private beams(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, now } = ctx;
+    this.cast(ctx, i);
+    const n = this.risen ? SUN_PRIESTESS.risenBeams : SUN_PRIESTESS.beams;
+    const turn = this.beamTurn;
+    this.beamTurn += SUN_PRIESTESS.beamTurn;
+    for (let k = 0; k < n; k++) {
+      const a = turn + (k / n) * Math.PI * 2;
+      hazards.strike(now, SUN_PRIESTESS.beamWarn, SUN_PRIESTESS.beamDamage, {
+        shape: "line",
+        x: s.x[i],
+        z: s.z[i],
+        dirX: Math.cos(a),
+        dirZ: Math.sin(a),
+        length: SUN_PRIESTESS.beamLength,
+        width: SUN_PRIESTESS.beamWidth,
+        color: SUN,
+      });
+    }
+  }
+
+  private corona(ctx: BossContext, i: number): void {
+    const { hazards, now, hx, hz, rng } = ctx;
+    this.cast(ctx, i);
+    const safe: number[] = [];
+    const start = rng() * Math.PI * 2;
+    for (let k = 0; k < SUN_PRIESTESS.coronaSafe; k++) {
+      const a = start + (k / SUN_PRIESTESS.coronaSafe) * Math.PI * 2 + (rng() - 0.5) * 0.6;
+      const r = 2.5 + rng() * 3;
+      safe.push(hx + Math.cos(a) * r, hz + Math.sin(a) * r);
+    }
+    hazards.strike(now, SUN_PRIESTESS.coronaWarn, SUN_PRIESTESS.coronaDamage, {
+      shape: "storm",
+      x: hx,
+      z: hz,
+      radius: SUN_PRIESTESS.coronaRadius,
+      safe,
+      safeRadius: SUN_PRIESTESS.coronaSafeRadius,
+      color: SUN,
+    });
+    this.status = "日冕";
+  }
+}
+
 /** The controller for a scripted boss, or undefined for enemies that need none. */
 export function createBossBrain(enemy: EnemyId, uid: number): BossBrain | undefined {
   if (enemy === "deathKnight") return new DeathKnightBrain(uid);
   if (enemy === "lichKing") return new LichKingBrain(uid);
   if (enemy === "abyssExecutioner") return new AbyssExecutionerBrain(uid);
   if (enemy === "ashDuke") return new AshDukeBrain(uid);
+  if (enemy === "featheredChief") return new FeatheredChiefBrain(uid);
+  if (enemy === "sunPriestess") return new SunPriestessBrain(uid);
   return undefined;
 }

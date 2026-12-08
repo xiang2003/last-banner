@@ -8,6 +8,7 @@ import type { MoveVector } from "./Input";
 import { BALANCE } from "../content/balance";
 
 const BURN = BALANCE.burn;
+const POISON = BALANCE.poison;
 
 const FADE = 0.15;
 const TURN_RATE = 14;
@@ -15,6 +16,7 @@ const HURT_FLASH = 0.12;
 const HURT_COLOR = new THREE.Color(0.9, 0.15, 0.1);
 const NO_GLOW = new THREE.Color(0, 0, 0);
 const BURN_GLOW = new THREE.Color(0.55, 0.18, 0.02);
+const POISON_GLOW = new THREE.Color(0.12, 0.45, 0.05);
 const glow = new THREE.Color();
 
 export interface HeroStats {
@@ -81,6 +83,8 @@ export class Hero {
   private burnTickAt = 0;
   private burnDecayAt = 0;
   private invulnerableUntil = 0;
+  /** Until when the hero shows poisoned (a green glow). */
+  private poisonedUntil = 0;
   private hurtUntil = 0;
   private model!: THREE.Object3D;
   private mixer!: THREE.AnimationMixer;
@@ -151,6 +155,7 @@ export class Hero {
     this.armor = 0;
     this.regen = this.stats.regen;
     this.invulnerableUntil = 0;
+    this.poisonedUntil = 0;
     this.hurtUntil = 0;
     this.burnCap = BURN.maxStacks;
     this.dodge = null;
@@ -270,6 +275,23 @@ export class Hero {
     if (this.hp <= 0) this.fall(now);
   }
 
+  /**
+   * One poison tick: the shield soaks it, armor and invulnerability do not, and it never takes the
+   * hero below BALANCE.poison.floor of max HP (nor lower than blows left it).
+   */
+  poison(amount: number, now: number): void {
+    if (!this.alive) return;
+    amount *= this.hurtMul;
+    const absorbed = Math.min(this.shield, amount);
+    this.shield -= absorbed;
+    const floor = Math.min(this.hp, this.maxHp * POISON.floor);
+    const before = this.hp;
+    this.hp = Math.max(floor, this.hp - (amount - absorbed));
+    this.poisonedUntil = now + POISON.tick * 1.5;
+    if (this.hp < before)
+      this.cues?.emit("heroPoison", this.position.x, this.position.z, 0, before - this.hp);
+  }
+
   /** Raise the shield to `amount` (shields do not stack). */
   addShield(amount: number): void {
     if (this.alive) this.shield = Math.max(this.shield, amount);
@@ -317,6 +339,8 @@ export class Hero {
     else if (this.burnStacks > 0) {
       const flicker = 0.55 + 0.45 * Math.abs(Math.sin(now * 17)) * (0.6 + 0.4 * Math.sin(now * 5.3));
       glow.copy(BURN_GLOW).multiplyScalar(flicker * (0.6 + (0.4 * this.burnStacks) / BURN.maxStacks));
+    } else if (now < this.poisonedUntil) {
+      glow.copy(POISON_GLOW).multiplyScalar(0.6 + 0.4 * Math.sin(now * 6));
     } else glow.copy(NO_GLOW);
     for (const m of this.materials) m.emissive.copy(glow);
     this.mixer.update(dt);

@@ -50,6 +50,8 @@ export type CueName =
   | "heroIgnite"
   /** A burn tick; value = damage. */
   | "heroBurn"
+  /** A poison tick; value = damage. */
+  | "heroPoison"
   | "heroDeath"
   /** 疾風步 dodges a blow. */
   | "heroDodge"

@@ -37,5 +37,15 @@
   "ranger": { "file": "rts-units-ranger.glb", "role": "ally" },
   "treant": { "file": "rts-units-treant.glb", "role": "ally" },
   "elf-druid": { "file": "rts-units-elf-druid.glb", "role": "ally" },
-  "whisper-matron": { "file": "rts-units-whisper-matron.glb", "role": "ally" }
+  "whisper-matron": { "file": "rts-units-whisper-matron.glb", "role": "ally" },
+  "reed-gatherer": { "file": "rts-units-reed-gatherer.glb", "role": "enemy" },
+  "scale-warrior": { "file": "rts-units-scale-warrior.glb", "role": "enemy" },
+  "dart-thrower": { "file": "rts-units-dart-thrower.glb", "role": "enemy" },
+  "blowgun-hunter": { "file": "rts-units-blowgun-hunter.glb", "role": "enemy" },
+  "chameleon-shaman": { "file": "rts-units-chameleon-shaman.glb", "role": "enemy" },
+  "runner-rider": { "file": "rts-units-runner-rider.glb", "role": "enemy" },
+  "swamp-bulwark": { "file": "rts-units-swamp-bulwark.glb", "role": "enemy" },
+  "totem-keeper": { "file": "rts-units-totem-keeper.glb", "role": "enemy" },
+  "feathered-chief": { "file": "rts-units-feathered-chief.glb", "role": "enemy" },
+  "sun-priestess": { "file": "rts-units-sun-priestess.glb", "role": "enemy" }
 }

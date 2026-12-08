@@ -6,9 +6,14 @@ import { MODE, type EnemySwarm } from "../EnemySwarm";
 import { Hazards } from "../Hazards";
 import { STAGES } from "../../content/stages";
 import { Eruptions, LAVA_COLOR } from "../Eruptions";
+import { Pools } from "../Pools";
 import {
   ASH_DUKE,
   AbyssExecutionerBrain,
+  FEATHERED_CHIEF,
+  FeatheredChiefBrain,
+  SUN_PRIESTESS,
+  SunPriestessBrain,
   AshDukeBrain,
   DEATH_KNIGHT,
   DeathKnightBrain,
@@ -29,11 +34,14 @@ function world() {
   const hero = makeHero();
   const eruptions = new Eruptions();
   eruptions.use(STAGES.abyss.eruptions);
+  const pools = new Pools();
+  pools.use(STAGES.swamp.pools);
   const step = (seconds: number, brain?: { update(c: BossContext, i: number): void; uid: number }) => {
     const ctx: BossContext = {
       swarm,
       hazards,
       eruptions,
+      pools,
       rng: seededRng(4),
       dt: DT,
       now: 0,
@@ -53,7 +61,7 @@ function world() {
       hazards.update(DT, time.value, hero, undefined, true);
     }
   };
-  return { swarm, hazards, hero, step, time };
+  return { swarm, hazards, hero, step, time, pools };
 }
 
 function spawn(swarm: EnemySwarm, id: keyof typeof ENEMY_INDEX, x: number, z: number, hp = 1000): number {
@@ -210,6 +218,89 @@ describe("EnemyAI", () => {
     step(1.5);
     expect(aliveOf(swarm, "imp")).toBeGreaterThan(0);
     expect(aliveOf(swarm, "skeleton")).toBe(0);
+  });
+});
+
+describe("The swamp", () => {
+  it("a chameleon shaman is unseen until it is close, or dead", () => {
+    const { swarm, step } = world();
+    const i = spawn(swarm, "chameleonShaman", 9, 0);
+    step(0.05);
+    expect(swarm.hidden(i)).toBe(true);
+    step(3);
+    expect(Math.hypot(swarm.x[i], swarm.z[i])).toBeLessThan(ENEMIES.chameleonShaman.stealth);
+    expect(swarm.hidden(i)).toBe(false);
+    const far = spawn(swarm, "chameleonShaman", 20, 0);
+    step(0.05);
+    swarm.damage(far, 1e6, 0, 0);
+    expect(swarm.hidden(far)).toBe(false);
+  });
+
+  it("a blowgun hunter's dart and a swamp bulwark's slam leave poison pools", () => {
+    const { swarm, hazards, step } = world();
+    spawn(swarm, "blowgunHunter", 9, 0);
+    step(ENEMIES.blowgunHunter.windup + 1.5);
+    expect(hazards.list.some((h) => h.role === "zone" && h.poison > 0)).toBe(true);
+    hazards.clear();
+    swarm.clear();
+    spawn(swarm, "swampBulwark", 6, 0);
+    step(ENEMIES.swampBulwark.windup + 2);
+    const pool = hazards.list.find((h) => h.role === "zone" && h.poison > 0);
+    expect(pool?.radius).toBe(ENEMIES.swampBulwark.pool.radius);
+  });
+
+  it("the Feathered Chief cries war (hastening the lizardfolk), leaps onto the hero, then throws spears", () => {
+    const { swarm, hazards, step } = world();
+    const i = spawn(swarm, "featheredChief", 5, 0, 1e6);
+    const w = spawn(swarm, "scaleWarrior", 7, 2);
+    const walk = swarm.speedOf(w);
+    const brain = new FeatheredChiefBrain(swarm.uid[i]);
+    step(FEATHERED_CHIEF.every + 0.1, brain);
+    expect(brain.status).toBe("戰吼");
+    expect(swarm.speedOf(w)).toBeCloseTo(walk * FEATHERED_CHIEF.cryHaste);
+    step(FEATHERED_CHIEF.every, brain);
+    const leap = hazards.list.find((h) => h.role === "strike" && h.shape === "circle");
+    expect(leap?.pool).toBe(FEATHERED_CHIEF.leapPoolSeconds);
+    step(FEATHERED_CHIEF.leapWarn + 0.1, brain);
+    const c = swarm.indexOf(brain.uid);
+    expect(Math.hypot(swarm.x[c], swarm.z[c])).toBeLessThan(1.5);
+    expect(hazards.list.some((h) => h.role === "zone" && h.poison > 0)).toBe(true);
+    step(FEATHERED_CHIEF.every - FEATHERED_CHIEF.leapWarn, brain);
+    const spears = hazards.list.filter((h) => h.role === "strike" && h.shape === "line");
+    expect(spears).toHaveLength(FEATHERED_CHIEF.spears);
+  });
+
+  it("the Sun Priestess turns sun beams, calls coronas and hunters, and makes the swamp rise at half HP", () => {
+    const { swarm, hazards, step, pools } = world();
+    const i = spawn(swarm, "sunPriestess", 7, 0, 1000);
+    const brain = new SunPriestessBrain(swarm.uid[i]);
+    step(SUN_PRIESTESS.beamEvery * 0.5 + 0.1, brain);
+    const beams = hazards.list.filter((h) => h.role === "strike" && h.shape === "line");
+    expect(beams).toHaveLength(SUN_PRIESTESS.beams);
+    step(SUN_PRIESTESS.summonEvery * 0.5, brain);
+    expect(aliveOf(swarm, "blowgunHunter")).toBe(SUN_PRIESTESS.summonCount);
+    hazards.clear();
+    step(SUN_PRIESTESS.coronaEvery - SUN_PRIESTESS.summonEvery * 0.5 - SUN_PRIESTESS.beamEvery * 0.5, brain);
+    expect(hazards.list.some((h) => h.shape === "storm")).toBe(true);
+
+    expect(pools.grow).toBe(1);
+    swarm.damage(swarm.indexOf(brain.uid), 1000 * SUN_PRIESTESS.riseAt + 1, 0, 0);
+    step(0.1, brain);
+    expect(brain.risen).toBe(true);
+    expect(pools.grow).toBe(SUN_PRIESTESS.grow);
+    hazards.clear();
+    let most = 0;
+    for (let t = 0; t < SUN_PRIESTESS.beamEvery; t += 0.1) {
+      step(0.1, brain);
+      most = Math.max(most, hazards.list.filter((h) => h.role === "strike" && h.shape === "line").length);
+    }
+    expect(most).toBe(SUN_PRIESTESS.risenBeams);
+  });
+
+  it("no enemy is wider than the earlier stages' widest, so the crowd's grid stays as it was", () => {
+    // The swarm sizes its grid cells by the widest kind; a wider newcomer reorders every stage's
+    // crowd and changes the earlier stages' simulations.
+    expect(Math.max(...Object.values(ENEMIES).map((d) => d.radius))).toBe(0.95);
   });
 });
 

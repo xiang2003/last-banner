@@ -53,17 +53,17 @@ for (const r of [1.5, 3, 5, 7.5]) {
 
 function inDanger(hazards: Hazards, x: number, z: number, now: number): boolean {
   for (const h of hazards.list) {
-    // Strikes about to land, aim lines (an arrow or a charge is coming down them) and burning
-    // ground (slowing fog is only walked through).
+    // Strikes about to land, aim lines (an arrow or a charge is coming down them), burning ground
+    // and poison (slowing fog is only walked through).
     const soon =
       h.role === "strike"
         ? h.at - now <= DODGE_WITHIN
         : h.role === "warning"
           ? h.shape === "line"
-          : h.burn > 0;
+          : h.burn > 0 || h.poison > 0;
     if (soon && Hazards.contains(h, x, z, 0.6)) return true;
   }
-  return false;
+  return hazards.pools?.contains(x, z, 0.4) ?? false;
 }
 
 /** If a strike is about to land on the hero (or it stands in fire), the nearest safe spot to run to. */

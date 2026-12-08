@@ -39,6 +39,7 @@ const NECRO = ["#040e10", "#0a2228", "#0f3d44", "#16615f", "#23907f", "#45c4a0",
 const WIND = ["#06140e", "#0c2e22", "#14523c", "#24805c", "#46b486", "#7ce0b4", "#bdf8dc", "#ffffff"];
 const RUNE = ["#041420", "#0a2c40", "#125070", "#1c7aa0", "#34a8cc", "#68d4ec", "#b4f2ff", "#ffffff"];
 const DRUM = ["#1e1408", "#3a2812", "#5c4220", "#86642e", "#b08c48", "#d4b878", "#f2e4b8"];
+const VENOM = ["#061206", "#0e2a0c", "#1a4a14", "#2e7a1e", "#4cac2c", "#7cd84a", "#c0f490"];
 const BLOOD = ["#1a0508", "#4a0b12", "#8c1420", "#d42a2e", "#ff5a4a", "#ff9a86", "#ffd8cc"];
 
 /**
@@ -105,6 +106,7 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   heroIgnite: { fx: { id: "hitSpark", palette: FIRE, priority: 2 }, sound: "ignite", shake: 0.1 },
   // Embers rising off the hero each tick; no shake, the tick is a steady pressure, not a hit.
   heroBurn: { fx: { id: "hitSpark", palette: FIRE, priority: 1, every: 0.45 }, sound: "burn" },
+  heroPoison: { fx: { id: "hitSpark", palette: VENOM, priority: 1, every: 0.45 }, sound: "burn" },
   heroDeath: { sound: "heroDeath", shake: 0.8, hitStop: 0.25 },
   heroDodge: { fx: { id: "critHit", palette: WIND, priority: 3 }, sound: "galeSlash" },
   heroRally: {

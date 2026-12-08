@@ -39,6 +39,21 @@ export const BALANCE = {
     contactEvery: 2,
   },
 
+  /** Poison pools: the swamp's own ground and the pools its lizardfolk leave behind. */
+  poison: {
+    /** Seconds between poison ticks. */
+    tick: 0.5,
+    /** Hero damage per second standing in a pool; armor and invulnerability do not stop it. */
+    heroDps: 3,
+    /** Poison never takes the hero below this share of max HP. */
+    floor: 0.5,
+    /** Soldier damage per second standing in a pool (they wade through unslowed). */
+    soldierDps: 3,
+    /** Hero speed multiplier inside a pool. */
+    slow: 0.6,
+    color: 0x5ac83a,
+  },
+
   enemy: {
     baseHp: 10,
     /** Enemy HP multiplies by this every minute survived. */
