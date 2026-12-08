@@ -5,9 +5,13 @@ import { makeUnitMaterial, type UnitMaterialOptions } from "./materials";
  * Vertex animation textures (VAT).
  *
  * A skinned unit's clips are sampled once at load: for every frame, every vertex's skinned position
- * and normal are written into two float textures. Swarm enemies then draw as one InstancedMesh with
+ * and normal are written into two textures. Swarm enemies then draw as one InstancedMesh with
  * a vertex shader that reads their frame from those textures, so 400 animated enemies cost one draw
  * call and no per-frame skeleton work on the CPU.
+ *
+ * Positions are half floats (under a millimetre off for a unit a couple of metres tall, far below a
+ * game pixel) and normals are bytes: 12 bytes per vertex per frame instead of 32 with full floats,
+ * which matters for integrated GPUs and phones (all enemies' textures went from about 38 MB to 14).
  */
 
 export interface VatClip {
@@ -48,8 +52,9 @@ export function bakeVat(root: THREE.Object3D, clips: THREE.AnimationClip[], fps:
   const totalFrames = plan.reduce((n, p) => n + p.frames, 0);
   const texels = totalFrames * vertexCount;
   const height = Math.ceil(texels / TEXTURE_WIDTH);
-  const posData = new Float32Array(TEXTURE_WIDTH * height * 4);
-  const nrmData = new Float32Array(TEXTURE_WIDTH * height * 4);
+  const posData = new Uint16Array(TEXTURE_WIDTH * height * 4);
+  const nrmData = new Uint8Array(TEXTURE_WIDTH * height * 4);
+  const one = THREE.DataUtils.toHalfFloat(1);
 
   const mixer = new THREE.AnimationMixer(root);
   const rootInverse = new THREE.Matrix4();
@@ -78,10 +83,10 @@ export function bakeVat(root: THREE.Object3D, clips: THREE.AnimationClip[], fps:
       for (let v = 0; v < vertexCount; v++) {
         const o = (frame * vertexCount + v) * 4;
         skinned.getVertexPosition(v, position).applyMatrix4(toRoot);
-        posData[o] = position.x;
-        posData[o + 1] = position.y;
-        posData[o + 2] = position.z;
-        posData[o + 3] = 1;
+        posData[o] = THREE.DataUtils.toHalfFloat(position.x);
+        posData[o + 1] = THREE.DataUtils.toHalfFloat(position.y);
+        posData[o + 2] = THREE.DataUtils.toHalfFloat(position.z);
+        posData[o + 3] = one;
 
         if (normalAttr) {
           normal.set(normalAttr.getX(v), normalAttr.getY(v), normalAttr.getZ(v), 0);
@@ -90,9 +95,9 @@ export function bakeVat(root: THREE.Object3D, clips: THREE.AnimationClip[], fps:
         } else {
           n3.set(0, 1, 0);
         }
-        nrmData[o] = n3.x;
-        nrmData[o + 1] = n3.y;
-        nrmData[o + 2] = n3.z;
+        nrmData[o] = toByte(n3.x);
+        nrmData[o + 1] = toByte(n3.y);
+        nrmData[o + 2] = toByte(n3.z);
       }
     }
     action.stop();
@@ -107,8 +112,8 @@ export function bakeVat(root: THREE.Object3D, clips: THREE.AnimationClip[], fps:
   return {
     geometry,
     sourceMaterial: Array.isArray(skinned.material) ? skinned.material[0] : skinned.material,
-    positions: floatTexture(posData, height),
-    normals: floatTexture(nrmData, height),
+    positions: dataTexture(posData, height, THREE.HalfFloatType),
+    normals: dataTexture(nrmData, height, THREE.UnsignedByteType),
     textureWidth: TEXTURE_WIDTH,
     vertexCount,
     fps,
@@ -116,8 +121,17 @@ export function bakeVat(root: THREE.Object3D, clips: THREE.AnimationClip[], fps:
   };
 }
 
-function floatTexture(data: Float32Array, height: number): THREE.DataTexture {
-  const tex = new THREE.DataTexture(data, TEXTURE_WIDTH, height, THREE.RGBAFormat, THREE.FloatType);
+/** A unit-vector component (−1…1) as a byte; the shader reads it back as `byte / 255 * 2 − 1`. */
+function toByte(v: number): number {
+  return Math.round((Math.min(1, Math.max(-1, v)) * 0.5 + 0.5) * 255);
+}
+
+function dataTexture(
+  data: Uint16Array | Uint8Array,
+  height: number,
+  type: THREE.TextureDataType,
+): THREE.DataTexture {
+  const tex = new THREE.DataTexture(data, TEXTURE_WIDTH, height, THREE.RGBAFormat, type);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
@@ -178,7 +192,7 @@ int vatFrame() {
       .replace(
         "#include <beginnormal_vertex>",
         /* glsl */ `ivec2 vatTexel = vatCoord(vatFrame());
-vec3 objectNormal = texelFetch(uVatNrm, vatTexel, 0).xyz;
+vec3 objectNormal = texelFetch(uVatNrm, vatTexel, 0).xyz * 2.0 - 1.0;
 vVatFlash = step(uTime, ${VAT_FX_ATTRIBUTE}.y);`,
       )
       .replace(

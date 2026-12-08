@@ -23,8 +23,13 @@ interface Shape {
   seen: number;
 }
 
+/**
+ * Shapes lie flat facing up and the camera always looks down, so one side is enough. A double-sided
+ * transparent material is drawn twice (back faces, then front), and late in a run there can be
+ * fifty hazards on screen.
+ */
 function flatMaterial(color: number): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  return new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false });
 }
 
 /**

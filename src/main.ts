@@ -9,11 +9,13 @@ import { ARMY } from "./content/army";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { ENEMIES } from "./content/enemies";
 import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
+import { FrameProfile, type ProfileSummary } from "./debug/FrameProfile";
 import { Hud } from "./debug/Hud";
 import { Feel } from "./feel/Feel";
 import { HitStop } from "./feel/HitStop";
 import { Shake } from "./feel/Shake";
 import { Army } from "./game/army/Army";
+import { Bot, BOT_STEP } from "./game/Bot";
 import { Chests } from "./game/Chests";
 import { SoulCrystals } from "./game/SoulCrystals";
 import { enemyKinds, gameSwarmOptions } from "./game/enemies/kinds";
@@ -45,6 +47,17 @@ import { seededRng } from "./util/rng";
 
 const STILL: MoveVector = { x: 0, z: 0 };
 
+interface BenchResult extends ProfileSummary {
+  at: number;
+  enemies: number;
+  soldiers: number;
+  draws: number;
+  triangles: number;
+  fx: number;
+  /** GPU cost of drawing the final scene once (ms), from `gpuProbe`. */
+  gpu: number;
+}
+
 /** Debug handle for playtests and the console. */
 declare global {
   interface Window {
@@ -58,8 +71,38 @@ declare global {
       /** Spawn `n` extra enemies around the hero (stress testing). */
       spawn(n: number): void;
       stats(): { fps: number; draws: number; triangles: number; enemies: number };
+      /** Let the bot play (and optionally keep the hero alive). */
+      autoplay(on: boolean, god?: boolean): void;
+      /** Fast-forward the current run by `seconds` without drawing (the bot plays). */
+      skip(seconds: number): void;
+      /**
+       * Benchmark: start a run, let the bot play it to `at` seconds headless (hero kept alive), then
+       * drive `frames` fixed 60 Hz frames and time each part, CPU and GPU. Frames are driven here,
+       * not by the display, so the numbers hold even when the page is in the background.
+       */
+      bench(opts?: { at?: number; frames?: number; hero?: HeroId; keep?: boolean }): Promise<BenchResult>;
+      scene: THREE.Scene;
+      /**
+       * GPU cost of drawing the current scene once (ms): `n` renders into an offscreen target, then a
+       * pixel read waits for all of them. Unlike a timer query it never includes waiting for the
+       * display, so it can compare settings on the same frozen scene.
+       */
+      gpuProbe(n?: number): number;
     };
   }
+}
+
+/** Run `step` `n` times, one per trip through the event loop. */
+function eachTask(n: number, step: () => void): Promise<void> {
+  return new Promise((done) => {
+    let left = n;
+    const next = () => {
+      if (left-- <= 0) return done();
+      step();
+      setTimeout(next, 0);
+    };
+    next();
+  });
 }
 
 async function main(): Promise<void> {
@@ -77,7 +120,8 @@ async function main(): Promise<void> {
   const sun = new THREE.DirectionalLight(0xffe0b8, 2.2);
   sun.position.set(-4, 10, 6);
   scene.add(sun);
-  scene.add(createGround());
+  const ground = createGround();
+  scene.add(ground.object);
   try {
     const models = await loadSceneryModels(CONFIG.sceneryUrl);
     const placements = planScenery(STAGE1_SCENERY, seededRng(2024), SCATTER_EXTENT);
@@ -281,6 +325,90 @@ async function main(): Promise<void> {
   let lastFps = 0;
   let frames = 0;
   let fpsClock = 0;
+  const profile = new FrameProfile();
+  // The balance sim's bot can play in the browser: playtests, and benchmarks that need a real run.
+  const bot = new Bot(1);
+  let autoplay = CONFIG.bot;
+  let god = false;
+  const skip = (seconds: number) => {
+    if (mode !== "run") return;
+    const until = session.elapsed + seconds;
+    const step: MoveVector = { x: 0, z: 0 };
+    // Nothing of the skipped stretch is seen or heard: no effects, no sounds.
+    const muted = sfx.isMuted;
+    sfx.setMuted(true);
+    while (session.elapsed < until && (session.state === "playing" || session.state === "levelup")) {
+      if (session.state === "levelup") {
+        session.choose(bot.pick(session));
+        continue;
+      }
+      bot.steer(session, swarm, gems, step);
+      if (god) hero.hp = hero.maxHp;
+      session.update(BOT_STEP, step);
+    }
+    sfx.setMuted(muted);
+    feel.clear();
+    fxPool.clear();
+    follow.snapTo(hero.position);
+  };
+  // A browser's GPU timer query also counts waiting for the display (it read 11 ms where the scene
+  // took 0.3), so GPU cost is measured by drawing offscreen and waiting for the result instead.
+  const gpuProbe = (n = 60) => {
+    const target = new THREE.WebGLRenderTarget(view.width, view.height);
+    const pixel = new Uint8Array(4);
+    renderer.setRenderTarget(target);
+    // One render and read first, so compiling and uploads are not timed.
+    renderer.render(scene, follow.camera);
+    renderer.readRenderTargetPixels(target, 0, 0, 1, 1, pixel);
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) renderer.render(scene, follow.camera);
+    renderer.readRenderTargetPixels(target, 0, 0, 1, 1, pixel);
+    const ms = (performance.now() - t0) / n;
+    renderer.setRenderTarget(null);
+    target.dispose();
+    return Math.round(ms * 1000) / 1000;
+  };
+  /** Frames driven by `bench`, not by the display (the rAF loop stands aside meanwhile). */
+  let benching = false;
+  const bench = async ({
+    at = 480,
+    frames: count = 600,
+    hero: heroId,
+    keep = false,
+  }: { at?: number; frames?: number; hero?: HeroId; keep?: boolean } = {}) => {
+    // `keep`: measure the run as it is now (to compare settings on the same scene).
+    autoplay = true;
+    god = true;
+    if (!keep || mode !== "run") {
+      startRun(heroId ?? session.heroId);
+      skip(at);
+    }
+    benching = true;
+    try {
+      // Fixed 60 Hz steps, each followed by a trip through the event loop (GPU timer results come
+      // back there). Warm-up frames first: effects seen for the first time compile their shaders.
+      await eachTask(30, () => tick(1 / 60));
+      profile.record();
+      let enemies = 0;
+      await eachTask(count, () => {
+        tick(1 / 60);
+        enemies += swarm.alive;
+      });
+      const summary = profile.stop()!;
+      return {
+        ...summary,
+        at: Math.round(session.elapsed),
+        enemies: Math.round(enemies / count),
+        soldiers: army.list.length,
+        draws: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        fx: fxPool.count,
+        gpu: gpuProbe(),
+      };
+    } finally {
+      benching = false;
+    }
+  };
   window.__game = {
     session,
     swarm,
@@ -294,6 +422,14 @@ async function main(): Promise<void> {
       triangles: renderer.info.render.triangles,
       enemies: swarm.count,
     }),
+    autoplay: (on: boolean, keepAlive = false) => {
+      autoplay = on;
+      god = on && keepAlive;
+    },
+    skip,
+    bench,
+    scene,
+    gpuProbe,
   };
 
   follow.snapTo(hero.position);
@@ -304,19 +440,25 @@ async function main(): Promise<void> {
   const move: MoveVector = { x: 0, z: 0 };
   const timer = new THREE.Timer();
   timer.connect(document);
-  renderer.setAnimationLoop((timestamp) => {
-    timer.update(timestamp);
-    const realDt = timer.getDelta();
+  /** One frame: simulate `realDt` seconds, draw, and time every part. */
+  const tick = (realDt: number) => {
     // Clamp the simulation step so a stalled tab does not teleport the swarm on resume.
     const dt = Math.min(realDt, 0.05);
-    const t0 = performance.now();
 
     // A hit-stop freezes the world (and its effects); shake and the camera keep real time.
     const frozen = pause.paused || mode !== "run";
     const simDt = frozen ? 0 : hitStop.step(dt);
-    session.update(simDt, mode === "run" ? input.read(move) : STILL);
+    if (mode === "run" && autoplay) {
+      if (session.state === "levelup") session.choose(bot.pick(session));
+      bot.steer(session, swarm, gems, move, simDt || BOT_STEP);
+      if (god) hero.hp = hero.maxHp;
+    }
+    profile.begin();
+    session.update(simDt, mode !== "run" ? STILL : autoplay ? move : input.read(move));
+    profile.mark("sim");
     feel.update(session.state === "levelup" ? 0 : simDt, hero.position.x, hero.position.z);
     fxPool.update(hitStop.frozen || frozen ? 0 : dt);
+    profile.mark("feel");
     models.update(swarm, session.state === "levelup" ? 0 : simDt, time.value);
     hazardView.update(time.value);
 
@@ -330,12 +472,17 @@ async function main(): Promise<void> {
     shake.update(frozen ? 0 : dt);
     follow.setShake(shake.x, shake.y);
     follow.update(hero.position, dt);
+    ground.follow(hero.position.x, hero.position.z);
     view.shift(follow.subPixel.x, follow.subPixel.y);
+    profile.mark("world");
     renderer.render(scene, follow.camera);
+    profile.mark("render");
     fxLayer.render();
+    profile.mark("fx");
     ui.update();
+    profile.mark("ui");
 
-    const cpu = performance.now() - t0;
+    const cpu = profile.end();
     frames++;
     fpsClock += realDt;
     if (fpsClock >= 0.5) {
@@ -350,11 +497,16 @@ async function main(): Promise<void> {
       scale: view.scale,
       heroSource: heroAsset.source,
       enemySource: enemyAssets.skeleton.source,
+      profile,
       vatTexels: Object.values(vats).reduce(
         (n, v) => n + v.positions.image.width * v.positions.image.height,
         0,
       ),
     });
+  };
+  renderer.setAnimationLoop((timestamp) => {
+    timer.update(timestamp);
+    if (!benching) tick(timer.getDelta());
   });
 }
 

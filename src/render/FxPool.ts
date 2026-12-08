@@ -14,10 +14,19 @@ interface Live {
   z: number;
 }
 
+/** How fast the pool's idea of this machine's speed follows the measured draw times. */
+const LEARN_RATE = 0.05;
+/** The library's costs may be off by this much either way on some machine, and no more. */
+const SCALE_LIMITS: [number, number] = [0.5, 4];
+
 /**
  * The pixelfx effects playing right now. Drawing pixel effects costs real CPU time (a big
  * explosion is about a millisecond a frame), so the pool keeps the summed cost of live effects
- * under a budget and each effect under its own cap. When something important arrives (a boss
+ * under a budget and each effect under its own cap.
+ *
+ * The library's costs were measured on one machine. The layer reports how long each frame's
+ * drawing really took (`measured`), and the pool learns the ratio, so the budget is real
+ * milliseconds on whatever machine runs the game: a slower laptop plays fewer effects at once. When something important arrives (a boss
  * dying) it pushes out less important effects; when something unimportant arrives (one more
  * skeleton dying) and there is no room, it is simply skipped.
  *
@@ -28,8 +37,10 @@ export class FxPool {
   private readonly at = { x: 0, y: 0 };
   private seed = 1;
   private spent = 0;
+  /** Real milliseconds per cost unit on this machine (learnt; 1 until measured). */
+  private msPerUnit = 1;
 
-  /** `budget` in the library's cost units (≈ milliseconds of drawing per frame). */
+  /** `budget`: milliseconds of drawing per frame that live effects may take together. */
   constructor(public budget = 2.5) {}
 
   /**
@@ -43,7 +54,7 @@ export class FxPool {
     let same = 0;
     for (const l of this.live) if (l.id === id) same++;
     if (same >= entry.cap && !this.evict(priority, id)) return false;
-    while (this.spent + entry.cost > this.budget) {
+    while ((this.spent + entry.cost) * this.msPerUnit > this.budget) {
       if (!this.evict(priority)) return false;
     }
     const fx = createFx(entry.mod, { seed: this.seed++, ...options });
@@ -69,6 +80,21 @@ export class FxPool {
       l.fx.options.y = this.at.y;
       l.fx.draw(frame);
     }
+  }
+
+  /**
+   * The last `draw` took `ms` of real time: nudge the machine-speed estimate toward what that says.
+   * Frames with almost nothing live say little, so they are ignored.
+   */
+  measured(ms: number): void {
+    if (this.spent < 0.1 || !Number.isFinite(ms)) return;
+    const ratio = Math.min(SCALE_LIMITS[1], Math.max(SCALE_LIMITS[0], ms / this.spent));
+    this.msPerUnit += (ratio - this.msPerUnit) * LEARN_RATE;
+  }
+
+  /** Real milliseconds per cost unit, as learnt so far. */
+  get scale(): number {
+    return this.msPerUnit;
   }
 
   get count(): number {

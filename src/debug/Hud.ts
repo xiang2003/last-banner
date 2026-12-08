@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { SECTIONS, type FrameProfile } from "./FrameProfile";
 
 export interface HudStats {
   enemies: number;
@@ -8,6 +9,8 @@ export interface HudStats {
   heroSource: string;
   enemySource: string;
   vatTexels: number;
+  /** CPU time per section; `roll()` is called at each HUD refresh. */
+  profile: FrameProfile;
 }
 
 /**
@@ -43,6 +46,7 @@ export class Hud {
     this.worstMs = Math.max(this.worstMs, cpuMs);
     this.elapsed += dt;
     if (this.elapsed < 0.5) return;
+    stats.profile.roll();
     this.fps = this.frames / this.elapsed;
     this.avgCpu = this.cpuMs / this.frames;
     this.worst = this.worstMs;
@@ -61,6 +65,7 @@ export class Hud {
     this.el.innerHTML =
       `<span${fpsClass}>FPS   ${this.fps.toFixed(0)}</span>\n` +
       `CPU   ${this.avgCpu.toFixed(2)} ms (worst ${this.worst.toFixed(1)})\n` +
+      `      ${SECTIONS.map((k) => `${k} ${stats.profile.average[k].toFixed(2)}`).join("  ")}\n` +
       `draws ${info.calls}   tris ${(info.triangles / 1000).toFixed(0)}k\n` +
       `enemy ${stats.enemies}\n` +
       `res   ${stats.width}×${stats.height} ×${stats.scale}\n` +

@@ -5,8 +5,15 @@ import { bakeVat } from "./vat";
 
 function bakedPosition(vat: ReturnType<typeof bakeVat>, frame: number, vertex: number): THREE.Vector3 {
   const o = (frame * vat.vertexCount + vertex) * 4;
-  const d = vat.positions.image.data as Float32Array;
-  return new THREE.Vector3(d[o], d[o + 1], d[o + 2]);
+  const d = vat.positions.image.data as Uint16Array;
+  const half = THREE.DataUtils.fromHalfFloat;
+  return new THREE.Vector3(half(d[o]), half(d[o + 1]), half(d[o + 2]));
+}
+
+function bakedNormal(vat: ReturnType<typeof bakeVat>, frame: number, vertex: number): THREE.Vector3 {
+  const o = (frame * vat.vertexCount + vertex) * 4;
+  const d = vat.normals.image.data as Uint8Array;
+  return new THREE.Vector3(d[o], d[o + 1], d[o + 2]).divideScalar(255).multiplyScalar(2).subScalar(1);
 }
 
 describe("bakeVat", () => {
@@ -40,7 +47,14 @@ describe("bakeVat", () => {
     unit.scene.updateMatrixWorld(true);
     for (const v of [0, 101, vat.vertexCount - 1]) {
       const expected = mesh.getVertexPosition(v, new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
-      expect(bakedPosition(vat, frame, v).distanceTo(expected)).toBeLessThan(1e-5);
+      // Half floats: under a millimetre off at this size.
+      expect(bakedPosition(vat, frame, v).distanceTo(expected)).toBeLessThan(1e-3);
+    }
+  });
+
+  it("stores unit normals as bytes", () => {
+    for (const v of [0, 101, vat.vertexCount - 1]) {
+      expect(bakedNormal(vat, 4, v).length()).toBeCloseTo(1, 1);
     }
   });
 
