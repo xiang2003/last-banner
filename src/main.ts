@@ -8,7 +8,7 @@ import { loadUnit } from "./assets/unitLoader";
 import { ARMY } from "./content/army";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { ENEMIES } from "./content/enemies";
-import { HERO_UNIT } from "./content/units";
+import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
 import { Hud } from "./debug/Hud";
 import { Feel } from "./feel/Feel";
 import { HitStop } from "./feel/HitStop";
@@ -34,6 +34,7 @@ import { PixelFxLayer } from "./render/PixelFxLayer";
 import { PixelView } from "./render/PixelView";
 import { CampScreen } from "./ui/CampScreen";
 import { GameUi } from "./ui/GameUi";
+import { HeroSelect } from "./ui/HeroSelect";
 import { PauseMenu } from "./ui/PauseMenu";
 import { Settings, type SettingsData } from "./ui/Settings";
 import { TitleScreen } from "./ui/TitleScreen";
@@ -120,11 +121,16 @@ async function main(): Promise<void> {
   window.addEventListener("keydown", unlockAudio);
   window.addEventListener("pointerdown", unlockAudio);
 
-  const [heroAsset, enemyAssets, soldierAssets] = await Promise.all([
-    loadUnit(HERO_UNIT, placeholderHero),
+  const [heroList, enemyAssets, soldierAssets] = await Promise.all([
+    Promise.all(HERO_IDS.map((id) => loadUnit(heroDef(id).unit, placeholderHero))),
     loadEnemySources(),
     loadSoldierSources(),
   ]);
+  const heroAssets = Object.fromEntries(HERO_IDS.map((id, k) => [id, heroList[k]])) as Record<
+    HeroId,
+    (typeof heroList)[number]
+  >;
+  let heroAsset = heroAssets[HERO_IDS[0]];
 
   const hero = new Hero(heroAsset, BALANCE.hero);
   scene.add(hero.object);
@@ -194,30 +200,41 @@ async function main(): Promise<void> {
   };
   applySettings(settings.data);
 
-  // Screens: the title and the camp freeze the world behind them; a run plays it.
-  let mode: "title" | "camp" | "run" = "title";
-  const startRun = () => {
+  /** Wear the hero's model (only when it changes: a swap rebuilds the skinned clone). */
+  const wearHero = (id: HeroId) => {
+    if (heroAssets[id] === heroAsset) return;
+    heroAsset = heroAssets[id];
+    hero.setModel(heroAsset);
+  };
+
+  // Screens: the menus freeze the world behind them; a run plays it.
+  let mode: "title" | "camp" | "heroes" | "run" = "title";
+  /** Where Esc on the hero select goes back to. */
+  let heroesFrom: "title" | "camp" = "title";
+  const startRun = (id: HeroId = session.heroId) => {
     mode = "run";
     title.hide();
     camp.hide();
-    session.restart(progress.boosts());
+    heroes.hide();
+    wearHero(id);
+    session.restart(progress.boosts(), id);
     ui.showOutcome(null);
     ui.visible = true;
     pause.enabled = true;
     hint.style.display = "";
   };
-  const showMenu = (next: "title" | "camp", notice = "") => {
+  const showMenu = (next: "title" | "camp" | "heroes", notice = "") => {
+    if (next === "heroes" && mode !== "heroes" && mode !== "run") heroesFrom = mode;
     mode = next;
     pause.enabled = false;
     ui.visible = false;
     hint.style.display = "none";
-    if (next === "title") {
-      camp.hide();
-      title.show();
-    } else {
-      title.hide();
-      camp.show(notice);
-    }
+    title.hide();
+    camp.hide();
+    heroes.hide();
+    if (next === "title") title.show();
+    else if (next === "camp") camp.show(notice);
+    else heroes.show();
   };
   session.onEnd = (report) => {
     const outcome = progress.recordRun(report);
@@ -225,14 +242,30 @@ async function main(): Promise<void> {
     else ui.showOutcome(outcome);
   };
 
-  const ui = new GameUi(app, session, { again: startRun, camp: () => showMenu("camp") }, sfx);
+  const ui = new GameUi(app, session, { again: () => startRun(), camp: () => showMenu("camp") }, sfx);
   const pause = new PauseMenu(app, session, settings, (data, changed) => {
     applySettings(data);
     if (changed === "pause" || changed === "volume") sfx.play("uiPause");
   });
   pause.onRetreat = () => session.retreat();
-  const title = new TitleScreen(app, progress, { start: startRun, camp: () => showMenu("camp") }, sfx);
-  const camp = new CampScreen(app, progress, { start: startRun, back: () => showMenu("title") }, sfx);
+  ui.onPause = () => pause.toggle();
+  const title = new TitleScreen(
+    app,
+    progress,
+    { start: () => showMenu("heroes"), camp: () => showMenu("camp") },
+    sfx,
+  );
+  const camp = new CampScreen(
+    app,
+    progress,
+    { start: () => showMenu("heroes"), back: () => showMenu("title") },
+    sfx,
+  );
+  const heroes = new HeroSelect(app, progress, { start: startRun, back: () => showMenu(heroesFrom) }, sfx);
+  heroes.onChoice = (id) => {
+    // Locked heroes are shown too, as a look at what the camp can unlock.
+    if (mode === "heroes") wearHero(id);
+  };
   const hud = new Hud(app, CONFIG.showHud);
   const hint = app.appendChild(document.createElement("div"));
   hint.className = "hint";

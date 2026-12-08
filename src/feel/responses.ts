@@ -36,6 +36,7 @@ const FIRE = ["#4a1712", "#c9281f", "#f2561d", "#ff8a2a", "#ffc23d", "#ffe26b", 
 const VIOLET = ["#140a26", "#2b1252", "#481c88", "#6b2cc0", "#9a48ec", "#c684ff", "#ecc8ff", "#ffffff"];
 const GOLD = ["#2a1405", "#5c3008", "#9a5a0e", "#d48e18", "#f5b92c", "#ffde5e", "#fff4bc", "#ffffff"];
 const NECRO = ["#040e10", "#0a2228", "#0f3d44", "#16615f", "#23907f", "#45c4a0", "#9af0c8", "#e8fff4"];
+const WIND = ["#06140e", "#0c2e22", "#14523c", "#24805c", "#46b486", "#7ce0b4", "#bdf8dc", "#ffffff"];
 const BLOOD = ["#1a0508", "#4a0b12", "#8c1420", "#d42a2e", "#ff5a4a", "#ff9a86", "#ffd8cc"];
 
 /**
@@ -53,6 +54,13 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   frostNova: { fx: { id: "frostNova", sizeOption: "reach", priority: 1 }, sound: "frostNova", shake: 0.1 },
   arcaneHit: { fx: { id: "hitSpark", palette: VIOLET }, sound: "arcaneHit" },
   holyStrike: { fx: { id: "smite", priority: 1 }, sound: "holyStrike", shake: 0.08 },
+  galeSlash: { fx: { id: "critHit", palette: WIND, every: 0.06 }, sound: "galeSlash" },
+  quake: {
+    fx: { id: "groundSlam", palette: GOLD, sizeOption: "reach", priority: 1 },
+    sound: "quake",
+    shake: 0.12,
+  },
+  aftershock: { sound: "aftershock", shake: 0.05 },
 
   bladeHit: { fx: { id: "hitSpark", every: 0.04 }, sound: "bladeHit" },
   meteor: {
@@ -103,6 +111,7 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
     sound: "fireballBlast",
     shake: 0.04,
   },
+  frenzy: { fx: { id: "manaBurst", palette: BLOOD, priority: 3 }, sound: "frenzy", shake: 0.15 },
   lastStand: {
     fx: { id: "smite", palette: GOLD, priority: 4 },
     sound: "lastStand",

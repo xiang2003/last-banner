@@ -14,6 +14,11 @@ export type CueName =
   | "frostNova"
   | "arcaneHit"
   | "holyStrike"
+  /** A 疾風連斬 slash; at the middle of its cone, size = its reach. */
+  | "galeSlash"
+  /** The 雷錘震地 hammer hits the ground, and its aftershock rolls out. */
+  | "quake"
+  | "aftershock"
   // Evolved weapon forms. size = area radius (m) where one applies.
   /** A blade or a sword wave of an evolved 旋風劍斬 hits. */
   | "bladeHit"
@@ -48,6 +53,8 @@ export type CueName =
   | "merge"
   | "heal"
   | "lastStand"
+  /** The blademaster's frenzy starts. */
+  | "frenzy"
   /** A soldier's empowered blow (★3 whirl, ground slam, shockwave); size = its radius. */
   | "soldierSlam"
   // Progress.

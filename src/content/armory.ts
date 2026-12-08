@@ -47,6 +47,8 @@ export const MERIT = {
 /** What a save knows, for unlock conditions. */
 export interface ProgressFacts {
   wins: number;
+  bestSeconds: number;
+  bestKills: number;
   unlocked: ReadonlySet<UnlockId>;
 }
 
@@ -115,11 +117,33 @@ interface UnlockDef {
   apply: (boosts: RunBoosts) => void;
 }
 
+const noBoost = () => {};
+
 /**
- * One-time purchases. New heroes, stages and modes join this list as they arrive; for now it
- * holds the draft tools.
+ * One-time purchases: the draft tools and the heroes. New stages and modes join this list as they
+ * arrive.
  */
 export const UNLOCKS = {
+  paladin: {
+    name: "英雄：聖騎士",
+    text: "起手聖光審判；身邊的兵種受到傷害 −20%，治療 +30%",
+    cost: 120,
+    apply: noBoost,
+  },
+  blademaster: {
+    name: "英雄：獸人劍聖",
+    text: "起手疾風連斬；生命低、出手快，每擊殺 100 名敵人狂暴",
+    cost: 200,
+    condition: { text: "需要：單局擊殺 2000", met: (f: ProgressFacts) => f.bestKills >= 2000 },
+    apply: noBoost,
+  },
+  thane: {
+    name: "英雄：雷霆領主",
+    text: "起手雷錘震地；走得慢、生命高，減速減半",
+    cost: 200,
+    condition: { text: "需要：單局存活 8 分鐘", met: (f: ProgressFacts) => f.bestSeconds >= 480 },
+    apply: noBoost,
+  },
   reroll: {
     name: "重抽令",
     text: "每局可重抽 2 次升級或招募卡",

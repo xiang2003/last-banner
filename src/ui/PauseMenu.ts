@@ -40,6 +40,13 @@ export class PauseMenu {
       this.change({ shake: !this.settings.data.shake }, "shake"),
     );
 
+    const resume = this.panel.appendChild(document.createElement("button"));
+    resume.className = "menu-button primary";
+    resume.textContent = "繼續";
+    resume.tabIndex = -1;
+    resume.addEventListener("mousedown", (e) => e.preventDefault());
+    resume.addEventListener("click", () => this.close());
+
     const retreat = this.panel.appendChild(document.createElement("button"));
     retreat.className = "menu-button danger";
     retreat.textContent = "撤退回營地（結算本局）";
@@ -52,7 +59,7 @@ export class PauseMenu {
 
     const hint = this.panel.appendChild(document.createElement("div"));
     hint.className = "ui-modal-hint";
-    hint.textContent = "按 Esc 繼續";
+    hint.textContent = "Esc 也可以繼續";
 
     window.addEventListener("keydown", (e) => {
       if (e.code === "Escape") this.toggle();

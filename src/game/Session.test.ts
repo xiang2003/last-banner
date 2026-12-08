@@ -4,6 +4,7 @@ import { NO_BOOSTS } from "../content/armory";
 import { BALANCE, xpToNext } from "../content/balance";
 import { ENEMIES, ENEMY_INDEX } from "../content/enemies";
 import { SOUL, formsOf } from "../content/evolutions";
+import { HERO_IDS, HEROES } from "../content/heroes";
 import { makeArmy, makeGems, makeHero, makeSwarm, place } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
 import type { MoveVector } from "./Input";
@@ -378,7 +379,8 @@ describe("camp boosts and draft tools", () => {
     expect(hero.maxHp).toBe(Math.round(BALANCE.hero.maxHp * 1.2));
     expect(hero.hp).toBe(hero.maxHp);
     expect(session.pickupRadius).toBeCloseTo(BALANCE.hero.pickupRadius * 1.3);
-    expect(session.loadout.recruitDraftSize).toBe(ARMY.recruitDraftSize + 1);
+    // The camp's herald and the commander's own trait each add one.
+    expect(session.loadout.recruitDraftSize).toBe(ARMY.recruitDraftSize + 2);
     expect([session.rerolls, session.banishes]).toEqual([2, 1]);
 
     session.rerolls = 0;
@@ -445,5 +447,74 @@ describe("camp boosts and draft tools", () => {
     expect(reports[0].enemies.length).toBeGreaterThan(0);
     session.retreat();
     expect(reports).toHaveLength(1);
+  });
+});
+
+describe("heroes", () => {
+  it("each hero starts with its own weapon, stats and emblem", () => {
+    const { session, hero } = makeSession();
+    for (const id of HERO_IDS) {
+      const def = HEROES[id];
+      session.restart(NO_BOOSTS, id);
+      expect([...session.weaponLevels()]).toEqual([[def.weapon, 1]]);
+      expect(hero.maxHp).toBe(def.maxHp);
+      expect(hero.speed).toBe(def.speed);
+      expect(session.army.synergyCount(def.emblem)).toBe(1);
+      expect(session.report().hero).toBe(id);
+    }
+  });
+
+  it("a hero's own weapon is never offered to another hero", () => {
+    const { session } = makeSession();
+    session.restart(NO_BOOSTS, "commander");
+    for (let k = 0; k < 30; k++) {
+      const ids = session.loadout.rollOffers(seededRng(k), "upgrade").map((o) => ("id" in o ? o.id : ""));
+      expect(ids).not.toContain("gale");
+      expect(ids).not.toContain("quake");
+    }
+    session.restart(NO_BOOSTS, "blademaster");
+    const offered = new Set<string>();
+    for (let k = 0; k < 30; k++) {
+      for (const o of session.loadout.rollOffers(seededRng(k), "upgrade")) if ("id" in o) offered.add(o.id);
+    }
+    expect(offered).toContain("gale");
+    expect(offered).not.toContain("quake");
+  });
+
+  it("only the commander gets the extra recruit choice", () => {
+    const { session } = makeSession();
+    session.restart(NO_BOOSTS, "commander");
+    expect(session.loadout.recruitDraftSize).toBe(ARMY.recruitDraftSize + 1);
+    session.restart(NO_BOOSTS, "paladin");
+    expect(session.loadout.recruitDraftSize).toBe(ARMY.recruitDraftSize);
+  });
+
+  it("the blademaster goes into a frenzy every so many kills", () => {
+    const { session, hero, swarm } = makeCuedSession();
+    session.restart(NO_BOOSTS, "blademaster");
+    const frenzy = HEROES.blademaster.frenzy;
+    for (let k = 0; k < frenzy.every; k++) swarm.damage(swarm.spawnAt(8, 0, 1, 0), 5, 0, 0);
+    session.update(1 / 60, STILL);
+    expect(session.frenzyLeft).toBeGreaterThan(frenzy.seconds - 0.1);
+    session.update(1 / 60, STILL);
+    expect(hero.speedMul).toBeCloseTo(frenzy.speedMul);
+  });
+
+  it("the thane shrugs off half of a slow and some of every hit", () => {
+    const { session, hero } = makeSession();
+    session.restart(NO_BOOSTS, "thane");
+    expect(hero.armor).toBe(HEROES.thane.steadfast.armor);
+    session.hazards.zone(session.time, 10, 0.5, { shape: "circle", x: 0, z: 0, radius: 3, color: 0 });
+    session.update(1 / 60, STILL);
+    session.update(1 / 60, STILL);
+    expect(hero.slowMul).toBeCloseTo(0.75);
+  });
+
+  it("the paladin's aura softens blows on soldiers near the hero only", () => {
+    const { session } = makeSession();
+    session.restart(NO_BOOSTS, "paladin");
+    expect(session.army.heroGuard).toEqual(HEROES.paladin.guard);
+    session.restart(NO_BOOSTS, "commander");
+    expect(session.army.heroGuard).toBeNull();
   });
 });

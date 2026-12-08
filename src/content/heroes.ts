@@ -1,0 +1,90 @@
+import type { FactionId } from "./army";
+import type { UnlockId } from "./armory";
+import type { UnitId } from "./units";
+import type { WeaponId } from "./upgrades";
+
+/**
+ * The heroes a run can start with. A hero differs by its starting weapon, one passive trait and the
+ * faction emblem it carries (it counts as one soldier of that faction for synergies). The design
+ * pillar holds: the player only moves, so no hero has an active skill.
+ * Shared values (radius, pickup radius, invulnerability) stay in `BALANCE.hero`.
+ */
+export interface HeroDef {
+  name: string;
+  /** One line on how it plays, for the hero select screen. */
+  role: string;
+  unit: UnitId;
+  emblem: FactionId;
+  weapon: WeaponId;
+  maxHp: number;
+  speed: number;
+  trait: { name: string; text: string };
+  /** Must be bought at the camp first. */
+  unlock?: UnlockId;
+  /** Extra soldiers on every recruit draft. */
+  recruitChoices?: number;
+  /** Soldiers near the hero take less damage, and all healing is stronger. */
+  guard?: { radius: number; damageTakenMul: number; healMul: number };
+  /** Every `every` kills, a short frenzy: faster weapons and feet. */
+  frenzy?: { every: number; seconds: number; cooldownMul: number; speedMul: number };
+  /** Slows hurt less; a little armour. */
+  steadfast?: { slowResist: number; armor: number };
+}
+
+export const HEROES = {
+  commander: {
+    name: "領主指揮官",
+    role: "均衡：招募選擇多，最好湊出強力軍隊",
+    unit: "lord-commander",
+    emblem: "kingdom",
+    weapon: "whirl",
+    maxHp: 150,
+    speed: 5,
+    trait: { name: "統帥", text: "招募關多 1 名兵種可選（4 選 1）" },
+    recruitChoices: 1,
+  },
+  paladin: {
+    name: "聖騎士",
+    role: "護兵：站在隊伍中間，讓兵種撐得更久",
+    unit: "paladin",
+    emblem: "kingdom",
+    weapon: "holy",
+    maxHp: 175,
+    speed: 4.7,
+    trait: { name: "聖盾光環", text: "身邊 4 公尺內的兵種受到傷害 −20%；所有治療效果 +30%" },
+    unlock: "paladin",
+    guard: { radius: 4, damageTakenMul: 0.8, healMul: 1.3 },
+  },
+  blademaster: {
+    name: "獸人劍聖",
+    role: "單打：生命低、出手快，越殺越狂",
+    unit: "orc-blademaster",
+    emblem: "horde",
+    weapon: "gale",
+    maxHp: 120,
+    speed: 5.4,
+    trait: { name: "劍舞狂熱", text: "每擊殺 100 名敵人狂暴 5 秒：武器冷卻 −40%、移動速度 +20%" },
+    unlock: "blademaster",
+    frenzy: { every: 100, seconds: 5, cooldownMul: 0.6, speedMul: 1.2 },
+  },
+  thane: {
+    name: "雷霆領主",
+    role: "坦克：走得慢、生命高，站穩了就不怕包圍",
+    unit: "dwarf-thane",
+    emblem: "dwarf",
+    weapon: "quake",
+    maxHp: 210,
+    speed: 4.3,
+    trait: { name: "山岳之軀", text: "受到的減速效果減半；每次受到的傷害 −2" },
+    unlock: "thane",
+    steadfast: { slowResist: 0.5, armor: 2 },
+  },
+} as const satisfies Record<string, HeroDef>;
+
+export type HeroId = keyof typeof HEROES;
+export const HERO_IDS = Object.keys(HEROES) as HeroId[];
+export const DEFAULT_HERO: HeroId = "commander";
+
+export function heroDef(id: HeroId): HeroDef {
+  return HEROES[id];
+}

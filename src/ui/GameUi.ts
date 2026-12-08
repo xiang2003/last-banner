@@ -52,6 +52,9 @@ export class GameUi {
   private readonly timer: HTMLSpanElement;
   private readonly kills: HTMLSpanElement;
   private readonly countdown: HTMLDivElement;
+  private readonly pauseButton: HTMLButtonElement;
+  /** The pause button was pressed (main opens the pause menu). */
+  onPause?: () => void;
   private readonly bossBar: HTMLDivElement;
   private readonly bossName: HTMLSpanElement;
   private readonly bossFill: HTMLDivElement;
@@ -104,7 +107,14 @@ export class GameUi {
     const row = el(top, "div", "ui-row");
     this.kills = el(row, "span", "ui-kills");
     this.timer = el(row, "span", "ui-timer");
-    el(row, "span", "ui-spacer");
+    // Touch screens have no Esc: the pause menu (and the retreat in it) needs a button.
+    const right = el(row, "span", "ui-row-right");
+    this.pauseButton = button(right, "ui-pause-button", "", () => this.onPause?.());
+    // Two bars drawn in CSS, so the icon does not depend on a font having the glyph.
+    el(this.pauseButton, "span", "ui-pause-bar");
+    el(this.pauseButton, "span", "ui-pause-bar");
+    this.pauseButton.title = "暫停（Esc）";
+    this.pauseButton.setAttribute("aria-label", "暫停");
     this.countdown = el(top, "div", "ui-countdown");
     this.bossBar = el(top, "div", "ui-bossbar");
     const bossHead = el(this.bossBar, "div", "ui-bossbar-head");
@@ -197,7 +207,11 @@ export class GameUi {
     const hero = s.hero;
     this.hpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
     this.updateFeedback();
-    this.set(this.hpText, "hp", `${Math.ceil(hero.hp)} / ${hero.maxHp}`);
+    // The blademaster's frenzy shows on the bar: its length is the one number worth reading.
+    const frenzy = s.frenzyLeft;
+    this.hpFill.classList.toggle("frenzy", frenzy > 0);
+    const hpLine = `${Math.ceil(hero.hp)} / ${hero.maxHp}`;
+    this.set(this.hpText, "hp", frenzy > 0 ? `${hpLine}　狂暴 ${Math.ceil(frenzy)}` : hpLine);
     const weapons = [...s.weaponLevels()]
       .map(([id, l]) => {
         const form = s.evolvedForm(id);
@@ -207,6 +221,7 @@ export class GameUi {
     this.set(this.weapons, "weapons", weapons);
 
     this.updateArmy();
+    this.pauseButton.style.visibility = s.state === "playing" ? "visible" : "hidden";
 
     this.levelUp.style.display = s.state === "levelup" ? "flex" : "none";
     if (s.state === "levelup" && this.shownOffers !== s.offers) this.renderCards();
@@ -314,7 +329,7 @@ export class GameUi {
       r.status.classList.toggle("fallen", soldier.fallen);
     }
 
-    this.synergies.update(army.synergies());
+    this.synergies.update(army.synergies(), army.heroEmblem);
     this.set(this.formation, "formation", `陣形：${FORMATIONS[army.formation].name}`);
     this.formation.classList.toggle("spread", army.formation === "spread");
   }

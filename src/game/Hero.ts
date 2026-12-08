@@ -20,9 +20,13 @@ export interface HeroStats {
   regen: number;
 }
 
-/** The player's unit: a regular skinned mesh with an AnimationMixer (there is only one). */
+/**
+ * The player's unit: a regular skinned mesh with an AnimationMixer (there is only one). The model
+ * sits inside a fixed group, so the hero can change (another model and stats) between runs while
+ * `position` stays the same object.
+ */
 export class Hero {
-  readonly object: THREE.Object3D;
+  readonly object = new THREE.Group();
   readonly position: THREE.Vector3;
   maxHp: number;
   hp: number;
@@ -48,37 +52,54 @@ export class Hero {
   cues?: Cues;
   private invulnerableUntil = 0;
   private hurtUntil = 0;
-  private readonly mixer: THREE.AnimationMixer;
-  private readonly idle: THREE.AnimationAction;
-  private readonly run: THREE.AnimationAction;
-  private readonly death: THREE.AnimationAction;
-  private readonly materials: THREE.MeshToonMaterial[] = [];
+  private model!: THREE.Object3D;
+  private mixer!: THREE.AnimationMixer;
+  private idle!: THREE.AnimationAction;
+  private run!: THREE.AnimationAction;
+  private death!: THREE.AnimationAction;
+  private materials: THREE.MeshToonMaterial[] = [];
   private active?: THREE.AnimationAction;
   private yaw = 0;
 
   constructor(
     asset: UnitSource,
-    private readonly stats: HeroStats,
+    private stats: HeroStats,
   ) {
-    this.object = cloneSkinned(asset.scene);
-    applyUnitMaterials(this.object);
-    this.object.traverse((o) => {
+    this.position = this.object.position;
+    this.maxHp = stats.maxHp;
+    this.hp = stats.maxHp;
+    this.speed = stats.speed;
+    this.setModel(asset);
+  }
+
+  /** Wear another unit's model (a different hero); takes effect at once. */
+  setModel(asset: UnitSource): void {
+    if (this.model) {
+      this.mixer.stopAllAction();
+      this.object.remove(this.model);
+    }
+    this.model = cloneSkinned(asset.scene);
+    applyUnitMaterials(this.model);
+    this.materials = [];
+    this.model.traverse((o) => {
       // The hero always stays on screen; skip per-frame culling of its skinned bounds.
       o.frustumCulled = false;
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) this.materials.push(mesh.material as THREE.MeshToonMaterial);
     });
-    this.position = this.object.position;
-    this.mixer = new THREE.AnimationMixer(this.object);
+    this.object.add(this.model);
+    this.mixer = new THREE.AnimationMixer(this.model);
     this.idle = this.mixer.clipAction(requireClip(asset, CLIPS.idle));
     this.run = this.mixer.clipAction(requireClip(asset, CLIPS.run));
     this.death = this.mixer.clipAction(requireClip(asset, CLIPS.death));
     this.death.setLoop(THREE.LoopOnce, 1);
     this.death.clampWhenFinished = true;
-    this.maxHp = stats.maxHp;
-    this.hp = stats.maxHp;
-    this.speed = stats.speed;
     this.reset();
+  }
+
+  /** Use another hero's base stats; the next reset applies them. */
+  setStats(stats: HeroStats): void {
+    this.stats = stats;
   }
 
   /** Max HP before passives. */

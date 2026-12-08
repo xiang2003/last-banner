@@ -545,7 +545,8 @@ export const ARMY = {
   /** Every this many levels (Lv 3, 6, 9 …) the level-up is a recruit draft instead of upgrades. */
   recruitEvery: 3,
   /** Cards in a recruit draft: the usual three, plus one for the Lord Commander's trait. */
-  recruitDraftSize: 4,
+  /** Soldiers on a recruit draft (the commander's trait adds one). */
+  recruitDraftSize: 3,
 } as const;
 
 export type FormationId = "wall" | "spread";

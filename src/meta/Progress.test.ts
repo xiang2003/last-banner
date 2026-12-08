@@ -16,6 +16,7 @@ function memoryStore(initial: Record<string, string> = {}): Store & { data: Reco
 
 function report(patch: Partial<RunReport> = {}): RunReport {
   return {
+    hero: "commander",
     won: false,
     retreated: false,
     seconds: 300,

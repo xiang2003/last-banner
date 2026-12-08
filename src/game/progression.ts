@@ -100,6 +100,7 @@ export class Loadout {
     const out: Offer[] = [];
     for (const id of Object.keys(WEAPONS) as WeaponId[]) {
       const level = this.weapons.get(id) ?? 0;
+      if (level === 0 && "exclusive" in WEAPONS[id]) continue;
       const canAdd = level > 0 || this.weapons.size < MAX_WEAPONS;
       if (canAdd && level < WEAPONS[id].levels.length && !this.banished.has(`weapon:${id}`)) {
         out.push({ kind: "weapon", id, level: level + 1 });

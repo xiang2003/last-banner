@@ -700,3 +700,25 @@ describe("class synergies", () => {
     expect(priestReachesHero(["priest", "druid"], beyond)).toBe(true);
   });
 });
+
+describe("hero guard (the paladin)", () => {
+  const GUARD = { radius: 4, damageTakenMul: 0.8, healMul: 1.3 };
+
+  it("soldiers near the hero take less damage; ones far away do not", () => {
+    const plain = footmanHit(["footman"]);
+    const near = battle(["footman"]);
+    near.army.heroGuard = GUARD;
+    near.step(2);
+    const s = near.army.list[0];
+    near.army.hurt(s, 40, near.time.value);
+    expect(s.maxHp - s.hp).toBeCloseTo(plain * GUARD.damageTakenMul);
+
+    const far = battle(["footman"]);
+    far.army.heroGuard = GUARD;
+    far.step(2);
+    const f = far.army.list[0];
+    f.position.x += 20;
+    far.army.hurt(f, 40, far.time.value);
+    expect(f.maxHp - f.hp).toBeCloseTo(plain);
+  });
+});

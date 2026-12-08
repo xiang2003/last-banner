@@ -4,7 +4,9 @@ import { ArcaneBeam, Singularity, SplittingMissiles } from "./arcane";
 import { BallLightning, Overload, Thunderstorm } from "./chain";
 import { ClusterBomb, Flamethrower, Meteor } from "./fireball";
 import { Blizzard, Permafrost, Shatter } from "./frost";
+import { Afterimage, FrenzyEdge, VacuumBlade } from "./gale";
 import { HolyCross, JudgmentHammer, Sanctuary } from "./holy";
+import { Avalanche, Fissure, ThunderGod } from "./quake";
 import { BladeStorm, BloodWhirl, RendingWave } from "./whirl";
 
 /** Create the behaviour of an evolved form. Its weapon id is implied by the form. */
@@ -46,5 +48,17 @@ export function createEvolved(form: FormId): Weapon {
       return new Sanctuary();
     case "hammer":
       return new JudgmentHammer();
+    case "afterimage":
+      return new Afterimage();
+    case "vacuumBlade":
+      return new VacuumBlade();
+    case "frenzyEdge":
+      return new FrenzyEdge();
+    case "fissure":
+      return new Fissure();
+    case "thunderGod":
+      return new ThunderGod();
+    case "avalanche":
+      return new Avalanche();
   }
 }
