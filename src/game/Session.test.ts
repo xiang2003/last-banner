@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ARMY } from "../content/army";
 import { NO_BOOSTS } from "../content/armory";
 import { BALANCE, enemyHpAt, xpToNext } from "../content/balance";
@@ -196,6 +196,35 @@ describe("Session", () => {
     session.update(1 / 60, STILL);
     session.update(1 / 60, STILL);
     expect(hero.slowMul).toBe(ENEMIES.mourner.deathFog.slow);
+  });
+
+  it("a censer bearer leaves burning ground that sets the hero on fire", () => {
+    const { session, swarm, hero } = makeSession();
+    const i = swarm.spawnAt(1, 0, 10, ENEMY_INDEX.censerBearer);
+    swarm.damage(i, 99, 0, 0);
+    session.update(1 / 60, STILL);
+    session.update(1 / 60, STILL);
+    expect(hero.burnStacks).toBeGreaterThan(0);
+    expect(hero.slowMul).toBe(1);
+  });
+
+  it("an imp's touch sets the hero on fire, but not again at once", () => {
+    const { session, swarm, hero } = makeSession();
+    const i = swarm.spawnAt(0.8, 0, 1e6, ENEMY_INDEX.imp);
+    swarm.root(i, 1e9);
+    play(session, 0.2);
+    expect(hero.burnStacks).toBe(1);
+    play(session, 0.6);
+    expect(hero.burnStacks).toBe(1);
+  });
+
+  it("a skeleton's touch hurts but never burns", () => {
+    const { session, swarm, hero } = makeSession();
+    const i = swarm.spawnAt(0.8, 0, 1e6, ENEMY_INDEX.skeleton);
+    swarm.root(i, 1e9);
+    play(session, 1);
+    expect(hero.hp).toBeLessThan(hero.maxHp);
+    expect(hero.burnStacks).toBe(0);
   });
 
   it("the stage's events arrive on time and the boss gets a health bar", () => {
@@ -421,6 +450,13 @@ describe("camp boosts and draft tools", () => {
     session.restart();
     expect(session.rerolls).toBe(2);
     expect(hero.maxHp).toBe(Math.round(BALANCE.hero.maxHp * 1.2));
+  });
+
+  it("the camp's forge and muster carry over to the soldiers", () => {
+    const { session } = makeSession();
+    const setUpgrades = vi.spyOn(session.army, "setUpgrades");
+    session.restart({ ...NO_BOOSTS, soldierHpMul: 1.4, soldierDamageMul: 1.3 });
+    expect(setUpgrades).toHaveBeenLastCalledWith({ hpMul: 1.4, damageMul: 1.3, respawnMul: 1 });
   });
 
   it("a reroll deals the draft again and spends one reroll", () => {

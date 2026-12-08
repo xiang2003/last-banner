@@ -93,6 +93,8 @@ export const EXECUTIONER = {
   slamWarn: 0.9,
   slamRadius: 3.8,
   slamDamage: 26,
+  /** Burn stacks the slam adds (a mini-boss: ordinary fire, it never burns the hero to death). */
+  slamBurn: 1,
   /** Every n-th pattern calls imps instead. */
   summonEvery: 3,
   summonCount: 8,
@@ -103,12 +105,15 @@ export const ASH_DUKE = {
   keepDistance: 5.5,
   /** Phase 2 (the lava surge) at this HP share, phase 3 (judgement) at the second. */
   surgeAt: 0.6,
+  /** …or the surge after this many seconds of phase 1 anyway: he cannot hang back forever. */
+  surgeAfter: 75,
   judgementAt: 0.3,
   boltEvery: 2.6,
   bolts: 3,
   boltSpread: 0.35,
   boltSpeed: 10,
   boltDamage: 11,
+  boltBurn: 1,
   /** Meteors: one on the hero, the rest scattered around it. */
   meteorEvery: 4.5,
   meteors: 4,
@@ -116,6 +121,9 @@ export const ASH_DUKE = {
   meteorRadius: 2.3,
   meteorScatter: 6,
   meteorDamage: 20,
+  /** Meteors burn (boss fire: it can kill); in phase 3 they leave burning ground. */
+  meteorBurn: 2,
+  meteorFireSeconds: 3,
   /** Phase 2: he walks at the hero, sets off every vent near it and bursts into flame around himself. */
   surgeImps: 6,
   lavaEvery: 4,
@@ -130,6 +138,7 @@ export const ASH_DUKE = {
   crossLength: 16,
   crossWidth: 1.1,
   crossDamage: 26,
+  crossBurn: 1,
   castTime: 1.0,
 } as const;
 
@@ -423,6 +432,7 @@ export class AbyssExecutionerBrain implements BossBrain {
           x: s.x[i],
           z: s.z[i],
           radius: EXECUTIONER.slamRadius,
+          burn: EXECUTIONER.slamBurn,
           color: FIRE,
         });
         s.act(i, ANIM.cast, EXECUTIONER.slamWarn + 0.3);
@@ -459,10 +469,10 @@ type DukePhase = 1 | 2 | 3;
 /**
  * 灰燼公爵, three phases:
  * 1. Keeps his distance, throws fireballs and calls meteors on and around the hero.
- * 2. At 60% HP, the lava surge: he walks at the hero, every vent near it erupts in turn and fire
- *    bursts around him; imps pour out as it begins.
+ * 2. At 60% HP (or 75 s into the fight, so he cannot hang back forever), the lava surge: he walks
+ *    at the hero, every vent near it erupts in turn and fire bursts around him; imps pour out.
  * 3. At 30% HP, judgement: he keeps his distance again and sends lines of fire out in a turning
- *    cross, with meteors between.
+ *    cross, with meteors between that leave pools of fire.
  */
 export class AshDukeBrain implements BossBrain {
   readonly enemy = "ashDuke" as const;
@@ -475,14 +485,21 @@ export class AshDukeBrain implements BossBrain {
   private crossTimer = 0;
   private crossTurn = 0;
   private castUntil = 0;
+  /** When phase 1 ends even if he is barely hurt (set on his first update). */
+  private surgeBy = -1;
+  /** Phase-3 meteors still falling: (time it lands, x, z) triples; each lights a pool on landing. */
+  private readonly pools: number[] = [];
 
   constructor(readonly uid: number) {}
 
   update(ctx: BossContext, i: number): void {
     const { swarm: s, dt, now, hx, hz } = ctx;
-    if (this.phase === 1 && s.hp[i] <= s.maxHp[i] * ASH_DUKE.surgeAt) this.surge(ctx, i);
+    if (this.surgeBy < 0) this.surgeBy = now + ASH_DUKE.surgeAfter;
+    if (this.phase === 1 && (s.hp[i] <= s.maxHp[i] * ASH_DUKE.surgeAt || now >= this.surgeBy))
+      this.surge(ctx, i);
     if (this.phase === 2 && s.hp[i] <= s.maxHp[i] * ASH_DUKE.judgementAt) this.judgement(ctx, i);
     this.move(ctx, i);
+    this.lightPools(ctx);
 
     this.boltTimer -= dt;
     if (this.boltTimer <= 0) {
@@ -548,6 +565,30 @@ export class AshDukeBrain implements BossBrain {
     if (s.anim[i] !== ANIM.walk) s.walk(i);
   }
 
+  /** Light the pools of the meteors that have landed. */
+  private lightPools(ctx: BossContext): void {
+    const pools = this.pools;
+    let kept = 0;
+    for (let k = 0; k < pools.length; k += 3) {
+      if (ctx.now < pools[k]) {
+        pools[kept++] = pools[k];
+        pools[kept++] = pools[k + 1];
+        pools[kept++] = pools[k + 2];
+        continue;
+      }
+      ctx.hazards.fire(ctx.now, ASH_DUKE.meteorFireSeconds, {
+        shape: "circle",
+        x: pools[k + 1],
+        z: pools[k + 2],
+        radius: ASH_DUKE.meteorRadius * 0.8,
+        burn: 1,
+        burnLethal: true,
+        color: EMBER,
+      });
+    }
+    pools.length = kept;
+  }
+
   private cast(ctx: BossContext, i: number): void {
     ctx.swarm.act(i, ANIM.cast, ASH_DUKE.castTime);
     this.castUntil = ctx.now + ASH_DUKE.castTime;
@@ -589,6 +630,7 @@ export class AshDukeBrain implements BossBrain {
         ASH_DUKE.boltDamage,
         18,
         FIRE,
+        ASH_DUKE.boltBurn,
       );
     }
   }
@@ -599,13 +641,19 @@ export class AshDukeBrain implements BossBrain {
     for (let k = 0; k < ASH_DUKE.meteors; k++) {
       const a = rng() * Math.PI * 2;
       const r = k === 0 ? 0 : 2 + rng() * (ASH_DUKE.meteorScatter - 2);
+      const x = hx + Math.cos(a) * r;
+      const z = hz + Math.sin(a) * r;
       hazards.strike(now, ASH_DUKE.meteorWarn, ASH_DUKE.meteorDamage, {
         shape: "circle",
-        x: hx + Math.cos(a) * r,
-        z: hz + Math.sin(a) * r,
+        x,
+        z,
         radius: ASH_DUKE.meteorRadius,
+        burn: ASH_DUKE.meteorBurn,
+        burnLethal: true,
         color: EMBER,
       });
+      // Judgement: where a meteor lands, the ground burns on (lit only once it has landed).
+      if (this.phase === 3) this.pools.push(now + ASH_DUKE.meteorWarn, x, z);
     }
   }
 
@@ -623,6 +671,8 @@ export class AshDukeBrain implements BossBrain {
         dirZ: Math.sin(a),
         length: ASH_DUKE.crossLength,
         width: ASH_DUKE.crossWidth,
+        burn: ASH_DUKE.crossBurn,
+        burnLethal: true,
         color: FIRE,
       });
     }

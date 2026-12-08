@@ -8,6 +8,25 @@ export interface PixelArt {
 
 const OUTLINE = 0x140d08;
 
+/** A flame: the demon legion's banner, and the burning status next to the hero's HP. */
+export const FLAME_ICON: PixelArt = {
+  rows: [
+    ".....k.....",
+    "....kok....",
+    "...koook...",
+    "..kooyook..",
+    ".kooyyyook.",
+    ".koyyyyyok.",
+    "koyyywyyyok",
+    "koyywwwyyok",
+    "koyywwwyyok",
+    ".koyywyyok.",
+    "..koooook..",
+    "...kkkkk...",
+  ],
+  palette: { k: OUTLINE, o: 0xd83a1a, y: 0xffa030, w: 0xffe680 },
+};
+
 /**
  * Synergy icons, 11 pixels wide, drawn crisp at an integer scale in the HUD and on recruit cards.
  * Factions use their banner colour; classes say what the soldier does.
@@ -66,23 +85,7 @@ export const SYNERGY_ICONS: Record<SynergyId, PixelArt> = {
     palette: { k: OUTLINE, h: 0xffcf86, o: 0xd8862e, w: 0x9a6a36 },
   },
   // A hellfire flame with a white-hot core.
-  demon: {
-    rows: [
-      ".....k.....",
-      "....kok....",
-      "...koook...",
-      "..kooyook..",
-      ".kooyyyook.",
-      ".koyyyyyok.",
-      "koyyywyyyok",
-      "koyywwwyyok",
-      "koyywwwyyok",
-      ".koyywyyok.",
-      "..koooook..",
-      "...kkkkk...",
-    ],
-    palette: { k: OUTLINE, o: 0xd83a1a, y: 0xffa030, w: 0xffe680 },
-  },
+  demon: FLAME_ICON,
   // A teal leaf with a pale vein.
   sylvan: {
     rows: [

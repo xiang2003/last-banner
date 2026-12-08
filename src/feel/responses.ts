@@ -100,6 +100,9 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
     hitStop: 0.05,
     minValue: 10,
   },
+  heroIgnite: { fx: { id: "hitSpark", palette: FIRE, priority: 2 }, sound: "ignite", shake: 0.1 },
+  // Embers rising off the hero each tick; no shake, the tick is a steady pressure, not a hit.
+  heroBurn: { fx: { id: "hitSpark", palette: FIRE, priority: 1, every: 0.45 }, sound: "burn" },
   heroDeath: { sound: "heroDeath", shake: 0.8, hitStop: 0.25 },
   soldierDown: { fx: { id: "poof", priority: 2 }, sound: "soldierDown", shake: 0.08 },
   soldierRevive: { fx: { id: "heal", priority: 2 }, sound: "soldierRevive" },

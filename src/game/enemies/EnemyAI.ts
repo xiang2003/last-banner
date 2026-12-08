@@ -1,4 +1,11 @@
-import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef, type EnemyId } from "../../content/enemies";
+import {
+  ENEMIES,
+  ENEMY_IDS,
+  ENEMY_INDEX,
+  FIRE_COLOR,
+  type EnemyDef,
+  type EnemyId,
+} from "../../content/enemies";
 import type { Effects } from "../../render/Effects";
 import { ANIM, MODE, type EnemySwarm } from "../EnemySwarm";
 import type { Hazards } from "../Hazards";
@@ -10,6 +17,8 @@ const CAST_TIME = 1.0;
 const FRESH_RAISES = 3;
 const AIM_COLOR = 0xff2a55;
 const CAST_COLOR = 0xa070ff;
+/** A thrust's telegraph: the line it will stab along. */
+const THRUST_COLOR = 0xff7a3a;
 
 // Behaviour steps, stored in swarm.phase.
 const APPROACH = 0;
@@ -48,8 +57,14 @@ export class EnemyAI {
         case "charger":
           this.charger(i, def, dt, now, hx, hz);
           break;
+        case "lancer":
+          this.lancer(i, def, dt, now, hx, hz);
+          break;
         case "summoner":
           this.summoner(i, def, dt, now, hx, hz, baseHp);
+          break;
+        case "chase":
+          if (def.pulse) this.pulser(i, def.pulse, dt, now, hx, hz);
           break;
       }
     }
@@ -72,15 +87,17 @@ export class EnemyAI {
         s.goalX[i] = dx / d;
         s.goalZ[i] = dz / d;
         s.act(i, ANIM.attack, windup + 0.2);
-        this.hazards.warning(now, windup, {
-          shape: "line",
-          x: s.x[i],
-          z: s.z[i],
-          dirX: dx,
-          dirZ: dz,
-          length: range * 1.4,
-          width: 0.12,
-          color: AIM_COLOR,
+        this.forEachShot(def, dx / d, dz / d, (dirX, dirZ) => {
+          this.hazards.warning(now, windup, {
+            shape: "line",
+            x: s.x[i],
+            z: s.z[i],
+            dirX,
+            dirZ,
+            length: range * 1.4,
+            width: 0.12,
+            color: AIM_COLOR,
+          });
         });
       } else {
         // Reloading in range: hold ground instead of walking into the hero's blade.
@@ -89,17 +106,103 @@ export class EnemyAI {
         if (wasHolding && s.mode[i] === MODE.chase) s.walk(i);
       }
     } else if (s.timer[i] <= 0) {
-      this.hazards.shoot(
-        s.x[i] + s.goalX[i] * 0.5,
-        s.z[i] + s.goalZ[i] * 0.5,
-        s.goalX[i],
-        s.goalZ[i],
-        def.shotSpeed ?? 10,
-        def.shotDamage ?? 6,
-        range * 1.6,
-      );
+      this.forEachShot(def, s.goalX[i], s.goalZ[i], (dirX, dirZ) => {
+        this.hazards.shoot(
+          s.x[i] + dirX * 0.5,
+          s.z[i] + dirZ * 0.5,
+          dirX,
+          dirZ,
+          def.shotSpeed ?? 10,
+          def.shotDamage ?? 6,
+          range * 1.6,
+        );
+      });
       s.phase[i] = APPROACH;
       s.timer[i] = (def.cooldown ?? 3) - windup;
+      s.walk(i);
+    }
+  }
+
+  /** The directions of one volley along (dirX, dirZ): one shot, or a fan spread evenly around it. */
+  private forEachShot(def: EnemyDef, dirX: number, dirZ: number, fire: (x: number, z: number) => void): void {
+    const count = def.fan?.count ?? 1;
+    if (count <= 1) {
+      fire(dirX, dirZ);
+      return;
+    }
+    const spread = def.fan!.spread;
+    for (let k = 0; k < count; k++) {
+      const a = -spread / 2 + (spread * k) / (count - 1);
+      const c = Math.cos(a);
+      const sn = Math.sin(a);
+      fire(dirX * c - dirZ * sn, dirX * sn + dirZ * c);
+    }
+  }
+
+  /**
+   * Walk at the hero; once close, plant the feet and thrust along a short line (the strike's own
+   * telegraph), then walk on. Side-stepping the line is the answer.
+   */
+  private lancer(i: number, def: EnemyDef, dt: number, now: number, hx: number, hz: number): void {
+    const s = this.swarm;
+    s.timer[i] -= dt;
+    if (s.phase[i] === APPROACH) {
+      const dx = hx - s.x[i];
+      const dz = hz - s.z[i];
+      const d = Math.hypot(dx, dz) || 1;
+      if (s.timer[i] > 0 || d > (def.thrustTrigger ?? 2.4)) return;
+      const windup = def.windup ?? 0.6;
+      s.phase[i] = AIM;
+      s.mode[i] = MODE.hold;
+      s.timer[i] = windup;
+      s.act(i, ANIM.attack, windup + 0.2);
+      this.hazards.strike(now, windup, def.thrustDamage ?? 8, {
+        shape: "line",
+        x: s.x[i],
+        z: s.z[i],
+        dirX: dx,
+        dirZ: dz,
+        length: def.thrustLength ?? 3,
+        width: def.thrustWidth ?? 0.45,
+        color: THRUST_COLOR,
+      });
+    } else if (s.timer[i] <= 0) {
+      s.phase[i] = APPROACH;
+      s.mode[i] = MODE.chase;
+      s.timer[i] = def.cooldown ?? 3.5;
+      s.walk(i);
+    }
+  }
+
+  /** A chaser that every few seconds, when close, stops and pulses fire around itself. */
+  private pulser(
+    i: number,
+    pulse: NonNullable<EnemyDef["pulse"]>,
+    dt: number,
+    now: number,
+    hx: number,
+    hz: number,
+  ): void {
+    const s = this.swarm;
+    s.timer[i] -= dt;
+    if (s.phase[i] === APPROACH) {
+      if (s.timer[i] > 0 || Math.hypot(hx - s.x[i], hz - s.z[i]) > pulse.trigger) return;
+      s.phase[i] = CAST;
+      s.mode[i] = MODE.hold;
+      s.timer[i] = pulse.windup;
+      s.act(i, ANIM.attack, pulse.windup + 0.2);
+      this.hazards.strike(now, pulse.windup, pulse.damage, {
+        shape: "circle",
+        x: s.x[i],
+        z: s.z[i],
+        radius: pulse.radius,
+        burn: pulse.burn,
+        color: FIRE_COLOR,
+      });
+    } else if (s.timer[i] <= 0) {
+      s.phase[i] = APPROACH;
+      s.mode[i] = MODE.chase;
+      s.timer[i] = pulse.every;
       s.walk(i);
     }
   }
@@ -152,6 +255,31 @@ export class EnemyAI {
       s.phase[i] = APPROACH;
       s.mode[i] = MODE.chase;
       s.timer[i] = def.cooldown ?? 4;
+      if (def.slamFire) {
+        const fire = def.slamFire;
+        this.hazards.fire(now, fire.seconds, {
+          shape: "circle",
+          x: s.x[i],
+          z: s.z[i],
+          radius: fire.radius,
+          burn: fire.burn,
+          color: fire.color,
+        });
+      }
+      if (def.trail) {
+        // Fire along the path it just ran (back from where it stopped).
+        this.hazards.fire(now, def.trail.seconds, {
+          shape: "line",
+          x: s.x[i] - s.goalX[i] * dashRange,
+          z: s.z[i] - s.goalZ[i] * dashRange,
+          dirX: s.goalX[i],
+          dirZ: s.goalZ[i],
+          length: dashRange,
+          width: def.trail.width,
+          burn: def.trail.burn,
+          color: FIRE_COLOR,
+        });
+      }
     }
   }
 
@@ -191,6 +319,16 @@ export class EnemyAI {
         radius: def.raiseRadius ?? 6,
         color: CAST_COLOR,
       });
+      if (def.hex) {
+        this.hazards.strike(now, def.hex.warn, def.hex.damage, {
+          shape: "circle",
+          x: hx,
+          z: hz,
+          radius: def.hex.radius,
+          burn: def.hex.burn,
+          color: FIRE_COLOR,
+        });
+      }
     } else if (s.timer[i] <= 0) {
       const max = def.raiseCount ?? 4;
       const x = s.x[i];

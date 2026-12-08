@@ -141,6 +141,8 @@ export class Session {
   /** Uids of elites and bosses, for the health bar. */
   private readonly tracked: number[] = [];
   private won = false;
+  /** When a burning body (an imp) may next set the hero on fire. */
+  private contactFireAt = 0;
   private retreated = false;
   private elites = 0;
   private bossKills = 0;
@@ -265,6 +267,7 @@ export class Session {
     this.bosses.length = 0;
     this.tracked.length = 0;
     this.won = false;
+    this.contactFireAt = 0;
     this.retreated = false;
     this.elites = 0;
     this.bossKills = 0;
@@ -309,10 +312,17 @@ export class Session {
     if (playing) {
       army.applyContacts(dt, now);
       if (contact > 0) hero.takeDamage(contact, now);
+      // A burning body sets the hero on fire even through invulnerability, at most once a while.
+      if (swarm.contactBurn > 0 && now >= this.contactFireAt) {
+        hero.ignite(swarm.contactBurn, now);
+        this.contactFireAt = now + BALANCE.burn.contactEvery;
+      }
     }
     this.hazards.update(dt, now, hero, army, playing, effects);
     if (playing) {
+      hero.updateBurn(now);
       if (!hero.alive) {
+        hero.extinguish();
         this.state = "dead";
         this.parts.cues?.emit("heroDeath", hx, hz);
         this.onEnd?.(this.report());
@@ -344,6 +354,7 @@ export class Session {
       }
       if (this.won) {
         this.state = "won";
+        hero.extinguish();
         this.parts.cues?.emit("victory", hx, hz);
         // The graveyard is cleansed: whatever still stands falls with its master.
         swarm.crumble(true);
@@ -578,6 +589,17 @@ export class Session {
         color: fog.color,
       });
     }
+    if (def.deathFire) {
+      const fire = def.deathFire;
+      this.hazards.fire(this.parts.time.value, fire.seconds, {
+        shape: "circle",
+        x,
+        z,
+        radius: fire.radius,
+        burn: fire.burn,
+        color: fire.color,
+      });
+    }
     if (kind === this.finalKind) {
       this.won = true;
       this.announce(this.stage.victory);
@@ -642,7 +664,7 @@ export class Session {
     army.sync(this.loadout.roster, hero.position.x, hero.position.z);
     army.setUpgrades({
       hpMul: stats.soldierHpMul * this.boosts.soldierHpMul,
-      damageMul: stats.soldierDamageMul,
+      damageMul: stats.soldierDamageMul * this.boosts.soldierDamageMul,
       respawnMul: stats.respawnMul * this.boosts.respawnMul,
     });
     this.baseSpeedMul = stats.moveSpeedMul;

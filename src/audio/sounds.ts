@@ -276,6 +276,13 @@ export const SOUNDS = {
     tone(v, { type: "square", freq: 300, to: 110, decay: 0.14, gain: 0.12, lowpass: 2200 });
     noise(v, { filter: "lowpass", freq: 1600, decay: 0.08, gain: 0.25 });
   }),
+  ignite: sfx(0.35, 1, 0.3, (v) => {
+    noise(v, { filter: "bandpass", freq: 700, to: 2600, q: 0.9, attack: 0.02, decay: 0.3, gain: 0.22 });
+    tone(v, { type: "sawtooth", freq: 140, to: 90, decay: 0.2, gain: 0.06, lowpass: 900 });
+  }),
+  burn: sfx(0.18, 1, 0.4, (v) => {
+    noise(v, { filter: "highpass", freq: 2400, decay: 0.12, gain: 0.07 });
+  }),
   heroDeath: sfx(1.4, 1, 1, (v) => {
     tone(v, { type: "sawtooth", freq: 330, to: 55, attack: 0.02, decay: 1.2, gain: 0.2, lowpass: 1200 });
     boom(v, 2, 0.6);

@@ -88,15 +88,21 @@ interface RunResult {
   end: string;
   /** Living enemies when the run ended. */
   alive: number;
-  /** Damage the hero took from enemy bodies vs telegraphed attacks and shots. */
-  taken: { contact: number; hazard: number };
+  /** Damage the hero took from enemy bodies, telegraphed attacks and shots, and burning. */
+  taken: { contact: number; hazard: number; burn: number };
 }
 
 /** Wrap the hero and hazards so every point of damage is booked to bodies or to hazards. */
 function trackDamage(session: Session): RunResult["taken"] {
-  const taken = { contact: 0, hazard: 0 };
-  let source: keyof typeof taken = "contact";
+  const taken = { contact: 0, hazard: 0, burn: 0 };
+  let source: "contact" | "hazard" = "contact";
   const hero = session.hero;
+  const updateBurn = hero.updateBurn.bind(hero);
+  hero.updateBurn = (now) => {
+    const before = hero.hp;
+    updateBurn(now);
+    taken.burn += before - hero.hp;
+  };
   const takeDamage = hero.takeDamage.bind(hero);
   hero.takeDamage = (amount, now) => {
     const before = hero.hp;
@@ -224,7 +230,7 @@ it("a kiting player with an army can finish the stage, and the army matters", { 
         armyKills += r.armyKills;
       }
       rows.push(
-        `${picks} seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  hurt ${Math.round(r.taken.contact)}/${Math.round(r.taken.hazard)}  alive ${r.alive}  [${r.weapons}] {${r.soldiers}}`,
+        `${picks} seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  hurt ${Math.round(r.taken.contact)}/${Math.round(r.taken.hazard)}/${Math.round(r.taken.burn)}  alive ${r.alive}  [${r.weapons}] {${r.soldiers}}`,
       );
       console.info(rows.at(-1));
     }
@@ -266,7 +272,7 @@ it("every other hero can finish the stage too, but not as a walkover", { timeout
       seconds.push(r.seconds);
       if (r.won) wins++;
       rows.push(
-        `${id} seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  hurt ${Math.round(r.taken.contact)}/${Math.round(r.taken.hazard)}  [${r.weapons}] {${r.soldiers}}`,
+        `${id} seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  hurt ${Math.round(r.taken.contact)}/${Math.round(r.taken.hazard)}/${Math.round(r.taken.burn)}  [${r.weapons}] {${r.soldiers}}`,
       );
       console.info(rows.at(-1));
     }
@@ -305,7 +311,7 @@ it(
         seconds[picks].push(r.seconds);
         if (r.won) wins[picks]++;
         rows.push(
-          `abyss ${picks} seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  hurt ${Math.round(r.taken.contact)}/${Math.round(r.taken.hazard)}  alive ${r.alive}  [${r.weapons}] {${r.soldiers}}`,
+          `abyss ${picks} seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  hurt ${Math.round(r.taken.contact)}/${Math.round(r.taken.hazard)}/${Math.round(r.taken.burn)}  alive ${r.alive}  [${r.weapons}] {${r.soldiers}}`,
         );
         console.info(rows.at(-1));
       }

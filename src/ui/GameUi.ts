@@ -1,5 +1,6 @@
 import { ARMY, FORMATIONS, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
 import { formInfo } from "../content/evolutions";
+import { FLAME_ICON } from "../content/icons";
 import { WEAPONS } from "../content/upgrades";
 import { tierFor } from "../game/army/Army";
 import type { Soldier } from "../game/army/Soldier";
@@ -8,6 +9,7 @@ import type { Session } from "../game/Session";
 import type { SoundSink } from "../feel/Feel";
 import { CONFIG } from "../config";
 import type { RunOutcome } from "../meta/Progress";
+import { drawPixelArt } from "../render/markers";
 import { button, clock, el } from "./dom";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 
@@ -65,6 +67,9 @@ export class GameUi {
   private readonly announce: HTMLDivElement;
   private readonly hpFill: HTMLDivElement;
   private readonly hpText: HTMLSpanElement;
+  /** The burning status beside the HP bar: a flame and the stack count. */
+  private readonly burn: HTMLDivElement;
+  private readonly burnCount: HTMLSpanElement;
   private readonly weapons: HTMLDivElement;
   private readonly armyList: HTMLDivElement;
   private readonly synergies: SynergyPanel;
@@ -129,6 +134,11 @@ export class GameUi {
     const hp = el(this.root, "div", "ui-hp");
     this.hpFill = el(hp, "div", "ui-hp-fill");
     this.hpText = el(hp, "span", "ui-hp-text");
+    this.burn = el(hp, "div", "ui-burn");
+    const flame = el(this.burn, "img", "ui-burn-icon");
+    flame.src = drawPixelArt(FLAME_ICON).toDataURL();
+    flame.alt = "燃燒";
+    this.burnCount = el(this.burn, "span", "ui-burn-count");
     this.weapons = el(this.root, "div", "ui-weapons");
 
     this.synergies = new SynergyPanel(this.root);
@@ -214,6 +224,10 @@ export class GameUi {
     this.hpFill.classList.toggle("frenzy", frenzy > 0);
     const hpLine = `${Math.ceil(hero.hp)} / ${hero.maxHp}`;
     this.set(this.hpText, "hp", frenzy > 0 ? `${hpLine}　狂暴 ${Math.ceil(frenzy)}` : hpLine);
+    const stacks = hero.burnStacks;
+    this.burn.style.display = stacks > 0 ? "flex" : "none";
+    this.hpFill.classList.toggle("burning", stacks > 0);
+    this.set(this.burnCount, "burn", `×${stacks}`);
     const weapons = [...s.weaponLevels()]
       .map(([id, l]) => {
         const form = s.evolvedForm(id);
