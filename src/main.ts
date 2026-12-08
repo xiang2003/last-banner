@@ -82,7 +82,14 @@ declare global {
        * drive `frames` fixed 60 Hz frames and time each part, CPU and GPU. Frames are driven here,
        * not by the display, so the numbers hold even when the page is in the background.
        */
-      bench(opts?: { at?: number; frames?: number; hero?: HeroId; keep?: boolean }): Promise<BenchResult>;
+      bench(opts?: {
+        at?: number;
+        frames?: number;
+        hero?: HeroId;
+        stage?: StageId;
+        endless?: boolean;
+        keep?: boolean;
+      }): Promise<BenchResult>;
       scene: THREE.Scene;
       /**
        * GPU cost of drawing the current scene once (ms): `n` renders into an offscreen target, then a
@@ -284,7 +291,11 @@ async function main(): Promise<void> {
   let heroesFrom: "title" | "camp" = "title";
   /** The hero picked on the hero select, waiting for a stage. */
   let chosenHero: HeroId = session.heroId;
-  const startRun = (id: HeroId = session.heroId, stageId: StageId = session.stageId) => {
+  const startRun = (
+    id: HeroId = session.heroId,
+    stageId: StageId = session.stageId,
+    endless: boolean = session.endless,
+  ) => {
     mode = "run";
     title.hide();
     camp.hide();
@@ -292,7 +303,7 @@ async function main(): Promise<void> {
     stages.hide();
     wearHero(id);
     dressStage(stageId);
-    session.restart(progress.boosts(), id, stageId);
+    session.restart(progress.boosts(), id, stageId, endless);
     ui.showOutcome(null);
     ui.visible = true;
     pause.enabled = true;
@@ -353,7 +364,7 @@ async function main(): Promise<void> {
   const stages = new StageSelect(
     app,
     progress,
-    { start: (id) => startRun(chosenHero, id), back: () => showMenu("heroes") },
+    { start: (id, endless) => startRun(chosenHero, id, endless), back: () => showMenu("heroes") },
     sfx,
   );
   heroes.onChoice = (id) => {
@@ -394,6 +405,7 @@ async function main(): Promise<void> {
       }
       bot.steer(session, swarm, gems, step);
       if (god) hero.hp = hero.maxHp;
+      hero.immortal = god;
       session.update(BOT_STEP, step);
     }
     sfx.setMuted(muted);
@@ -425,13 +437,21 @@ async function main(): Promise<void> {
     frames: count = 600,
     hero: heroId,
     stage: stageId,
+    endless,
     keep = false,
-  }: { at?: number; frames?: number; hero?: HeroId; stage?: StageId; keep?: boolean } = {}) => {
+  }: {
+    at?: number;
+    frames?: number;
+    hero?: HeroId;
+    stage?: StageId;
+    endless?: boolean;
+    keep?: boolean;
+  } = {}) => {
     // `keep`: measure the run as it is now (to compare settings on the same scene).
     autoplay = true;
     god = true;
     if (!keep || mode !== "run") {
-      startRun(heroId ?? session.heroId, stageId ?? session.stageId);
+      startRun(heroId ?? session.heroId, stageId ?? session.stageId, endless ?? session.endless);
       skip(at);
     }
     benching = true;
@@ -503,6 +523,7 @@ async function main(): Promise<void> {
       if (session.state === "levelup") session.choose(bot.pick(session));
       bot.steer(session, swarm, gems, move, simDt || BOT_STEP);
       if (god) hero.hp = hero.maxHp;
+      hero.immortal = god;
     }
     profile.begin();
     session.update(simDt, mode !== "run" ? STILL : autoplay ? move : input.read(move));

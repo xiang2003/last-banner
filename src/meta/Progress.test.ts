@@ -20,6 +20,7 @@ function report(patch: Partial<RunReport> = {}): RunReport {
   return {
     hero: "commander",
     stage: "graveyard",
+    endless: false,
     won: false,
     retreated: false,
     seconds: 300,
@@ -27,6 +28,7 @@ function report(patch: Partial<RunReport> = {}): RunReport {
     level: 15,
     elites: 2,
     bosses: 0,
+    curses: 0,
     enemies: ["skeleton", "boneGolem"],
     soldiers: ["footman"],
     forms: [],
@@ -47,6 +49,15 @@ describe("merit", () => {
     expect(won.map((l) => l.label)).not.toContain("首次通關");
     const first = meritFor(report({ won: true, seconds: 600 }), true);
     expect(first.find((l) => l.label === "首次通關")?.amount).toBe(MERIT.firstVictory);
+  });
+
+  it("each curse taken in endless mode adds a quarter of the run's merit", () => {
+    const plain = meritFor(report({ endless: true }), false);
+    const cursed = meritFor(report({ endless: true, curses: 2 }), false);
+    const line = cursed.find((l) => l.label === "腐化 ×2");
+    expect(line?.amount).toBe(Math.floor(total(plain) * 0.5));
+    expect(total(cursed)).toBe(total(plain) + line!.amount);
+    expect(plain.some((l) => l.label.startsWith("腐化"))).toBe(false);
   });
 
   it("a loss halfway through pays about half of a win", () => {
@@ -240,6 +251,46 @@ describe("readSave", () => {
     expect(save.records.runs).toBe(3);
     expect(save.records.wins).toBe(0);
     expect(save.codex).toEqual({ enemies: ["skeleton"], soldiers: [], forms: [ALL_FORMS[1]] });
+  });
+
+  it("endless mode opens on a stage once it is won, and the pick is remembered", () => {
+    const p = new Progress(memoryStore());
+    expect(p.endlessOpen("graveyard")).toBe(false);
+    p.recordRun(report({ won: true, seconds: 600 }));
+    expect(p.endlessOpen("graveyard")).toBe(true);
+    expect(p.endlessOpen("abyss")).toBe(false);
+    p.pickEndless(true);
+    expect(p.data.endless).toBe(true);
+    expect(p.boosts().cleared).toEqual(["graveyard"]);
+    expect(readSave({ version: 1, endless: true, cleared: ["graveyard"] })!.endless).toBe(true);
+    // Not kept for a stage that is not won.
+    expect(readSave({ version: 1, endless: true })!.endless).toBe(false);
+  });
+
+  it("endless runs keep their own best per hero and stage, apart from the normal records", () => {
+    const p = new Progress(memoryStore());
+    p.recordRun(report({ won: true, seconds: 600, kills: 3000 }));
+    const first = p.recordRun(report({ endless: true, seconds: 1300.7, kills: 9000 }));
+    expect(first.endless).toEqual({ seconds: 1300, kills: 9000, best: null });
+    expect(first.records).toEqual([]);
+    expect(p.data.records).toMatchObject({ runs: 2, bestSeconds: 600, bestKills: 3000 });
+    expect(p.data.endlessBest).toEqual({ "commander/graveyard": { seconds: 1300, kills: 9000 } });
+
+    const longer = p.recordRun(report({ endless: true, seconds: 1500, kills: 8000 }));
+    expect(longer.endless!.best).toEqual({ seconds: 1300, kills: 9000 });
+    expect(longer.records).toEqual(["無盡最長存活"]);
+    expect(p.data.endlessBest["commander/graveyard"]).toEqual({ seconds: 1500, kills: 9000 });
+    p.recordRun(report({ endless: true, hero: "paladin", seconds: 700 }));
+    expect(Object.keys(p.data.endlessBest)).toEqual(["commander/graveyard", "paladin/graveyard"]);
+
+    const read = readSave({
+      version: 1,
+      endlessBest: {
+        "commander/graveyard": { seconds: 90.5, kills: "x" },
+        "ghost/graveyard": { seconds: 5 },
+      },
+    })!;
+    expect(read.endlessBest).toEqual({ "commander/graveyard": { seconds: 90, kills: 0 } });
   });
 
   it("counts an old save's wins as graveyard clears, and never starts on a closed stage", () => {

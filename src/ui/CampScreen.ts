@@ -8,10 +8,13 @@ import {
   type UnlockId,
 } from "../content/armory";
 import { ENEMIES, ENEMY_IDS } from "../content/enemies";
+import { HERO_IDS, heroDef } from "../content/heroes";
+import { STAGE_IDS, stageDef } from "../content/stages";
 import { EVOLUTIONS, formInfo, formsOf } from "../content/evolutions";
 import { WEAPONS, type WeaponId } from "../content/upgrades";
 import type { SoundSink } from "../feel/Feel";
-import type { Progress } from "../meta/Progress";
+import { endlessKey, type Progress } from "../meta/Progress";
+import { shortNumber } from "../util/format";
 import { button, clock, el } from "./dom";
 
 type Tab = "armory" | "unlocks" | "codex";
@@ -222,6 +225,8 @@ export class CampScreen {
       el(row, "span", "camp-record-value", value);
     }
 
+    this.endlessRecords();
+
     const seenEnemies = new Set<string>(codex.enemies);
     this.codexList(
       "敵人",
@@ -240,6 +245,26 @@ export class CampScreen {
   }
 
   /** A codex section: names met so far, "？？？" for the rest. */
+  /** Endless mode's best run per hero × stage, for those played. */
+  private endlessRecords(): void {
+    const best = this.progress.data.endlessBest;
+    const rows = STAGE_IDS.flatMap((stage) =>
+      HERO_IDS.flatMap((hero) => {
+        const b = best[endlessKey(hero, stage)];
+        return b ? [{ hero, stage, ...b }] : [];
+      }),
+    );
+    if (rows.length === 0) return;
+    const section = el(this.body, "div", "camp-codex");
+    el(section, "div", "camp-codex-title", "無盡紀錄");
+    const list = el(section, "div", "camp-records endless");
+    for (const r of rows) {
+      const row = el(list, "div", "camp-record");
+      el(row, "span", "camp-record-label", `${heroDef(r.hero).name}・${stageDef(r.stage).name}`);
+      el(row, "span", "camp-record-value", `${clock(r.seconds)}　擊殺 ${shortNumber(r.kills)}`);
+    }
+  }
+
   private codexList(title: string, names: (string | null)[]): void {
     const found = names.filter((n) => n !== null).length;
     const section = el(this.body, "div", "camp-codex");

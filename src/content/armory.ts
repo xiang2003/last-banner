@@ -24,6 +24,8 @@ export interface RunBoosts {
   recruitChoices: number;
   /** Factions opened by stages won, whose soldiers join the recruit pool. */
   factions: readonly FactionId[];
+  /** Stages won: their bosses join endless mode's rotation. */
+  cleared: readonly StageId[];
 }
 
 export const NO_BOOSTS: RunBoosts = {
@@ -36,6 +38,7 @@ export const NO_BOOSTS: RunBoosts = {
   banishes: 0,
   recruitChoices: 0,
   factions: [],
+  cleared: [],
 };
 
 /** How a run earns merit. A loss still pays for the time and kills it got (about half a win). */
@@ -191,7 +194,7 @@ export function boostsFor(
   unlocked: ReadonlySet<UnlockId>,
   cleared: readonly StageId[] = [],
 ): RunBoosts {
-  const b: RunBoosts = { ...NO_BOOSTS, factions: openedFactions(cleared) };
+  const b: RunBoosts = { ...NO_BOOSTS, factions: openedFactions(cleared), cleared: [...cleared] };
   for (const id of UNLOCK_IDS) if (unlocked.has(id)) unlockDef(id).apply(b);
   for (const id of ARMORY_IDS) {
     const def = armoryDef(id);

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ARMY } from "../content/army";
 import { NO_BOOSTS } from "../content/armory";
 import { BALANCE, enemyHpAt, xpToNext } from "../content/balance";
+import { CORRUPTION, endlessHurtMul } from "../content/endless";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX } from "../content/enemies";
 import { SOUL, formsOf } from "../content/evolutions";
 import { HERO_IDS, HEROES } from "../content/heroes";
@@ -235,6 +236,82 @@ describe("Session", () => {
     const bar = session.bossBar();
     expect(bar?.name).toBe(ENEMIES[session.stage.events[0].enemy].name);
     expect(session.announcement).toBe(session.stage.events[0].announce);
+  });
+
+  it("in endless mode the Lich King's fall does not end the run, and the timer turns to the next boss", () => {
+    const { session, swarm } = makeSession();
+    session.restart(NO_BOOSTS, "commander", "graveyard", true);
+    expect(swarm.summonCap).toBe(BALANCE.spawn.maxAlive);
+    expect(session.countdownLabel).toBe(session.stage.countdown);
+    const i = swarm.spawnAt(6, 0, 10, ENEMY_INDEX.lichKing);
+    swarm.damage(i, 99, 0, 0);
+    session.update(1 / 60, STILL);
+    expect(session.state).toBe("playing");
+    expect(session.announcement).toContain(session.stage.victory);
+    session.elapsed = session.stage.bossAt + 1;
+    expect(session.countdownLabel).toBe("下一個首領");
+    expect(session.bossIn).toBeGreaterThan(0);
+    expect(session.report()).toMatchObject({ endless: true, won: false, bosses: 1 });
+    session.restart(NO_BOOSTS, "commander", "graveyard", false);
+    expect(session.endless).toBe(false);
+    expect(swarm.summonCap).toBe(Infinity);
+  });
+
+  it("in endless mode a corruption draft comes every ten minutes; curses taken count and act", () => {
+    const { session, swarm, hero } = makeSession();
+    const corrupt = (n: number) => {
+      session.elapsed = CORRUPTION.every * n - 0.001;
+      session.update(1 / 60, STILL);
+    };
+    session.restart(NO_BOOSTS, "commander", "graveyard", true);
+    corrupt(1);
+    expect(session.state).toBe("levelup");
+    expect(session.draft).toBe("corrupt");
+    expect(session.offers).toHaveLength(CORRUPTION.choices + 1);
+    expect(session.offers.at(-1)).toEqual({ kind: "refuse" });
+    expect(session.canReroll).toBe(false);
+    session.offers = [{ kind: "curse", id: "wither" }, { kind: "refuse" }];
+    session.choose(0);
+    expect(session.state).toBe("playing");
+    expect(session.announcement).toContain("枯竭詛咒");
+    expect(hero.healMul).toBe(0.5);
+    hero.hp = 50;
+    hero.heal(10);
+    expect(hero.hp).toBe(55);
+
+    corrupt(2);
+    session.offers = [{ kind: "curse", id: "frenzy" }, { kind: "refuse" }];
+    session.choose(0);
+    expect(swarm.speedMul).toBeCloseTo(1.12);
+    corrupt(3);
+    expect(session.offers.some((o) => o.kind === "curse" && session.curses.includes(o.id))).toBe(false);
+    session.choose(session.offers.length - 1);
+    expect(session.curses).toEqual(["wither", "frenzy"]);
+    expect(session.report().curses).toBe(2);
+
+    session.restart(NO_BOOSTS, "commander", "graveyard", true);
+    expect(session.curses).toEqual([]);
+    expect(swarm.speedMul).toBe(1);
+    expect(hero.healMul).toBe(1);
+    session.restart(NO_BOOSTS, "commander", "graveyard", false);
+    corrupt(1);
+    expect(session.state).toBe("playing");
+  });
+
+  it("in endless mode blows on the hero grow past ten minutes; a normal run never changes them", () => {
+    const { session, hero } = makeSession();
+    session.restart(NO_BOOSTS, "commander", "graveyard", true);
+    session.elapsed = 1200;
+    session.update(1 / 60, STILL);
+    expect(hero.hurtMul).toBeCloseTo(endlessHurtMul(session.elapsed));
+    const hp = hero.hp;
+    hero.takeDamage(10, 1e6);
+    expect(hp - hero.hp).toBeCloseTo(10 * hero.hurtMul - hero.armor, 0);
+
+    session.restart(NO_BOOSTS, "commander", "graveyard", false);
+    session.elapsed = 1200;
+    session.update(1 / 60, STILL);
+    expect(hero.hurtMul).toBe(1);
   });
 
   it("felling the Lich King wins the run and clears the field", () => {

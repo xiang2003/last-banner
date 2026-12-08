@@ -6,23 +6,26 @@ import { button, el } from "./dom";
 
 /**
  * Pick the battlefield, after the hero. Locked stages are shown with what opens them. ←/→ (or A/D,
- * or 1–9) move the choice, Enter sets out, Esc goes back to the heroes. The pick is remembered.
+ * or 1–9) move the choice, E toggles endless mode (on a stage already won), Enter sets out, Esc
+ * goes back to the heroes. The picks are remembered.
  */
 export class StageSelect {
   private readonly root: HTMLDivElement;
   private readonly grid: HTMLDivElement;
   private readonly startButton: HTMLButtonElement;
   private choice: StageId;
+  private endless: boolean;
   /** When the screen opened: the Enter that opened it must not also set out. */
   private openedAt = 0;
 
   constructor(
     parent: HTMLElement,
     private readonly progress: Progress,
-    private readonly actions: { start: (id: StageId) => void; back: () => void },
+    private readonly actions: { start: (id: StageId, endless: boolean) => void; back: () => void },
     private readonly sound?: SoundSink,
   ) {
     this.choice = progress.data.stage;
+    this.endless = progress.data.endless;
     this.root = el(parent, "div", "menu menu-stages");
     const panel = el(this.root, "div", "camp-panel stages-panel");
     const head = el(panel, "div", "camp-head");
@@ -31,12 +34,18 @@ export class StageSelect {
     button(head, "menu-button", "返回（Esc）", () => this.back());
     this.startButton = button(head, "menu-button primary", "出征（Enter）", () => this.start());
     this.grid = el(panel, "div", "stages-grid");
-    el(panel, "div", "ui-modal-hint", "←／→ 或數字鍵選擇　擊敗一個戰場的首領，開啟下一個");
+    el(
+      panel,
+      "div",
+      "ui-modal-hint",
+      "←／→ 或數字鍵選擇　E 切換無盡模式　擊敗一個戰場的首領，開啟下一個戰場與它的無盡模式",
+    );
 
     window.addEventListener("keydown", (e) => {
       if (!this.visible || e.timeStamp <= this.openedAt) return;
       if (e.code === "Enter") this.start();
       else if (e.code === "Escape") this.back();
+      else if (e.code === "KeyE") this.toggleEndless();
       else if (e.code === "ArrowLeft" || e.code === "KeyA") this.step(-1);
       else if (e.code === "ArrowRight" || e.code === "KeyD") this.step(1);
       else if (/^Digit[1-9]$/.test(e.code)) {
@@ -54,6 +63,7 @@ export class StageSelect {
   show(): void {
     const last = this.progress.data.stage;
     this.choice = this.progress.stageOpen(last) ? last : STAGE_IDS[0];
+    this.endless = this.progress.data.endless;
     this.root.style.display = "flex";
     this.openedAt = performance.now();
     this.render();
@@ -76,10 +86,23 @@ export class StageSelect {
     this.render();
   }
 
+  /** Endless mode is on for the chosen stage (picked, and open there). */
+  private get endlessOn(): boolean {
+    return this.endless && this.progress.endlessOpen(this.choice);
+  }
+
+  private toggleEndless(): void {
+    if (!this.progress.endlessOpen(this.choice)) return;
+    this.endless = !this.endlessOn;
+    this.sound?.play("uiMove");
+    this.progress.pickEndless(this.endless);
+    this.render();
+  }
+
   private start(): void {
     if (!this.progress.stageOpen(this.choice)) return;
     this.sound?.play("uiPick");
-    this.actions.start(this.choice);
+    this.actions.start(this.choice, this.endlessOn);
   }
 
   private back(): void {
@@ -116,6 +139,25 @@ export class StageSelect {
     stat("敵人生命", `×${def.hpMul}`);
     stat("戰功", `×${def.meritMul}`);
     stat("狀態", this.progress.data.cleared.includes(id) ? "已通關" : open ? "未通關" : "未開啟");
+
+    if (this.progress.endlessOpen(id)) {
+      const on = id === this.choice && this.endlessOn;
+      const toggle = el(card, "button", `menu-button stage-endless${on ? " on" : ""}`);
+      toggle.type = "button";
+      toggle.textContent = on ? "無盡模式：開（E）" : "無盡模式：關（E）";
+      toggle.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.pick(id);
+        this.toggleEndless();
+      });
+      if (on)
+        el(
+          card,
+          "div",
+          "camp-card-note stage-endless-note",
+          "沒有終點：首領倒下後敵潮繼續，每 5 分鐘一個首領，活越久戰功越多",
+        );
+    }
 
     if (!open && def.after) {
       const before = stageDef(def.after);

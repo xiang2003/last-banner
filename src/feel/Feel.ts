@@ -6,6 +6,7 @@ import type { FxId } from "../render/fxLibrary";
 import type { HitStop } from "./HitStop";
 import { RESPONSES, type CueResponse, type FxResponse } from "./responses";
 import type { Shake } from "./Shake";
+import { shortNumber } from "../util/format";
 
 /** Where pixel effects go (FxPool). */
 export interface FxSink {
@@ -81,7 +82,7 @@ export class Feel implements Cues {
     this.listenerZ = listenerZ;
     for (const [uid, t] of this.tallies) {
       if (this.time - t.since < NUMBER_WINDOW) continue;
-      this.parts.fx?.spawn("damageNumber", t.x, t.z, { text: `-${Math.round(t.sum)}` }, 1);
+      this.parts.fx?.spawn("damageNumber", t.x, t.z, { text: `-${shortNumber(t.sum)}` }, 1);
       this.tallies.delete(uid);
     }
   }

@@ -1,4 +1,5 @@
 import { ARMY, FORMATIONS, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
+import { CORRUPTION, CURSES } from "../content/endless";
 import { formInfo } from "../content/evolutions";
 import { FLAME_ICON } from "../content/icons";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
@@ -11,6 +12,7 @@ import type { SoundSink } from "../feel/Feel";
 import { CONFIG } from "../config";
 import type { RunOutcome } from "../meta/Progress";
 import { drawPixelArt } from "../render/markers";
+import { shortNumber } from "../util/format";
 import { button, clock, el } from "./dom";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 
@@ -206,6 +208,14 @@ export class GameUi {
       el(row, "span", "", `+${l.amount}`);
     }
     el(this.meritBox, "div", "ui-merit-total", `獲得戰功 ${outcome.merit}`);
+    const run = outcome.endless;
+    if (run) {
+      const now = `本局 ${clock(run.seconds)}・擊殺 ${shortNumber(run.kills)}`;
+      const best = run.best
+        ? `　最佳 ${clock(run.best.seconds)}・擊殺 ${shortNumber(run.best.kills)}`
+        : "　首次紀錄";
+      el(this.meritBox, "div", "ui-merit-endless", `無盡紀錄　${now}${best}`);
+    }
     const notes = [
       ...outcome.records.map((r) => `新紀錄：${r}`),
       ...(outcome.discovered > 0 ? [`圖鑑新增 ${outcome.discovered} 項`] : []),
@@ -240,6 +250,8 @@ export class GameUi {
         return form ? `✦${formInfo(id, form).name}` : `${WEAPONS[id].name} ${l}`;
       }),
       ...s.awakened().map((id) => `✧${PASSIVES[id].awakening.name}`),
+      ...(s.loadout.boostCount > 0 ? [`∞無盡強化 ×${s.loadout.boostCount}`] : []),
+      ...s.curses.map((id) => `☠${CURSES[id].name}`),
     ].join("　");
     this.set(this.weapons, "weapons", weapons);
 
@@ -258,7 +270,12 @@ export class GameUi {
       const won = s.state === "won";
       this.set(this.endTitle, "end", won ? "勝利！墓園已淨化" : "陣亡");
       this.gameOver.classList.toggle("won", won);
-      this.set(this.summary, "summary", `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}`);
+      const mode = s.endless ? "無盡　" : "";
+      this.set(
+        this.summary,
+        "summary",
+        `${mode}存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}`,
+      );
       if (!this.statsShown) this.renderStats();
     }
     this.statsShown = over;
@@ -317,7 +334,7 @@ export class GameUi {
     this.set(
       this.countdown,
       "countdown",
-      bossIn > 0 ? `${s.stage.countdown} ${clock(Math.ceil(bossIn))}` : "",
+      bossIn > 0 ? `${s.countdownLabel} ${clock(Math.ceil(bossIn))}` : "",
     );
 
     const bar = s.bossBar();
@@ -409,23 +426,31 @@ export class GameUi {
     const recruit = s.draft === "recruit";
     const chest = s.draft === "chest";
     const evolve = s.draft === "evolve" && s.evolving !== null;
-    this.levelUpTitle.textContent = recruit
-      ? "招募！選擇一名兵種"
-      : chest
-        ? "寶箱！選擇一項"
-        : evolve
-          ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
-          : "升級！選擇一項";
+    const corrupt = s.draft === "corrupt";
+    this.levelUpTitle.textContent = corrupt
+      ? `腐化！每接受一項詛咒，本局功勳 +${Math.round(CORRUPTION.merit * 100)}%`
+      : recruit
+        ? "招募！選擇一名兵種"
+        : chest
+          ? "寶箱！選擇一項"
+          : evolve
+            ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
+            : "升級！選擇一項";
     this.levelUp.classList.toggle("recruit", recruit);
     this.levelUp.classList.toggle("chest", chest);
     this.levelUp.classList.toggle("evolve", evolve);
+    this.levelUp.classList.toggle("corrupt", corrupt);
     const keys = s.offers.map((_, i) => i + 1).join(" / ");
     this.levelUpHint.textContent = `按 ${keys} 或點擊`;
     this.renderTools();
     this.cards.replaceChildren();
     s.offers.forEach((offer, i) => {
       const d = describeOffer(offer);
-      const card = el(this.cards, "button", d.awaken ? "ui-card awaken" : "ui-card");
+      const card = el(
+        this.cards,
+        "button",
+        d.awaken ? "ui-card awaken" : d.endless ? "ui-card endless" : d.curse ? cardClass(offer) : "ui-card",
+      );
       card.style.animationDelay = `${i * CARD_STAGGER}s`;
       card.addEventListener("mouseenter", () => this.sound?.play("uiMove"));
       el(card, "span", "ui-card-key", String(i + 1));
@@ -533,11 +558,16 @@ export class GameUi {
   }
 }
 
-/** A damage total, in 萬 once it is large. */
+/** A damage total: whole below a thousand, then 1.2K, 34K, 1.2M. */
 function damageText(d: number): string {
-  return d >= 10_000 ? `${(d / 10_000).toFixed(1)}萬` : `${Math.round(d)}`;
+  return shortNumber(d);
 }
 
 function dpsText(v: number): string {
-  return v >= 10 ? `${Math.round(v)}` : v.toFixed(1);
+  return v >= 10 ? shortNumber(v) : v.toFixed(1);
+}
+
+/** A corruption card: a curse, or the plainer card that refuses one. */
+function cardClass(offer: Offer): string {
+  return offer.kind === "refuse" ? "ui-card refuse" : "ui-card curse";
 }

@@ -330,7 +330,7 @@ export class EnemyAI {
         });
       }
     } else if (s.timer[i] <= 0) {
-      const max = def.raiseCount ?? 4;
+      const max = Math.min(def.raiseCount ?? 4, s.summonRoom);
       const x = s.x[i];
       const z = s.z[i];
       const raised = s.raise(x, z, def.raiseRadius ?? 6, max, baseHp);

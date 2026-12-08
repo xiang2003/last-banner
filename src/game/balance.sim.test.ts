@@ -8,6 +8,8 @@
  * grown can finish it, but not as a walkover. M10b's: once the abyss is cleared, the demon legion
  * joins the recruits ("demon": a maxed camp that builds around the demons); it is a new way to build
  * an army, not a must-pick: the graveyard stays in its band and neither stage gets much easier.
+ * M11's: endless mode ("endless": a maxed camp that has won both stages, on the graveyard) reports how
+ * long a run lasts; the goal is a median of 18–25 minutes, asserted once the mode is tuned.
  * Slow (minutes), so it is not part of `npm test`; run it with `npm run sim` after changing
  * anything in content/ (balance, enemies, stages, upgrades, army).
  */
@@ -25,7 +27,7 @@ import type { MoveVector } from "./Input";
 import { Bot, BOT_STEP } from "./Bot";
 import { Session } from "./Session";
 
-// Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss or SIM_ONLY=demon,
+// Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss, SIM_ONLY=demon or SIM_ONLY=endless,
 // SIM_HERO=paladin, SIM_SEEDS=1,2,3, SIM_FACTION=horde to build the "demon" runs around another
 // faction, SIM_TRACE=1 to log boss fights every 20 s); the sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
@@ -43,6 +45,13 @@ const MAXED_BOOSTS: RunBoosts = boostsFor(
 
 const DEMON_BOOSTS: RunBoosts = { ...MAXED_BOOSTS, factions: ["demon"] };
 
+/** A maxed camp that has won both stages: endless mode's rotation draws on all four bosses. */
+const ENDLESS_BOOSTS: RunBoosts = boostsFor(
+  Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
+  new Set(UNLOCK_IDS),
+  ["graveyard", "abyss"],
+);
+
 /** The faction a "demon" run builds around (SIM_FACTION=horde etc. to compare another one). */
 const BUILT_FACTION = process.env.SIM_FACTION ?? "demon";
 const BUILT_TYPES = new Set(
@@ -51,6 +60,8 @@ const BUILT_TYPES = new Set(
 
 const STEP = BOT_STEP;
 const GIVE_UP_AT = 900;
+/** Endless runs are cut off here (45 minutes). */
+const ENDLESS_GIVE_UP_AT = 2700;
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 /** Of the army runs, at least this share beat the Lich King… */
@@ -160,17 +171,25 @@ function play(
   seed: number,
   heroId: HeroId = DEFAULT_HERO,
   stageId: StageId = "graveyard",
+  endless = false,
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
   const gems = makeGems(BALANCE.xp.maxGems);
   const session = new Session({ hero, army: makeArmy(seed), swarm, gems, time, rng: seededRng(seed + 100) });
-  const boosts = picks === "maxed" ? MAXED_BOOSTS : picks === "demon" ? DEMON_BOOSTS : NO_BOOSTS;
-  session.restart(boosts, heroId, stageId);
+  const boosts = endless
+    ? ENDLESS_BOOSTS
+    : picks === "maxed"
+      ? MAXED_BOOSTS
+      : picks === "demon"
+        ? DEMON_BOOSTS
+        : NO_BOOSTS;
+  session.restart(boosts, heroId, stageId, endless);
+  const giveUpAt = endless ? ENDLESS_GIVE_UP_AT : GIVE_UP_AT;
   const taken = trackDamage(session);
   const move: MoveVector = { x: 0, z: 0 };
   const bot = new Bot(seed);
-  while ((session.state === "playing" || session.state === "levelup") && session.elapsed < GIVE_UP_AT) {
+  while ((session.state === "playing" || session.state === "levelup") && session.elapsed < giveUpAt) {
     if (session.state === "levelup") {
       // A demon run builds around the legion: it takes a demon whenever one is offered.
       const demon =
@@ -211,8 +230,9 @@ function median(values: number[]): number {
 }
 
 it("a kiting player with an army can finish the stage, and the army matters", { timeout: 1_800_000 }, () => {
-  const only = process.env.SIM_ONLY as Picks | "heroes" | "abyss" | undefined;
-  if (only === "heroes" || only === "abyss" || only === "demon" || process.env.SIM_HERO) return;
+  const only = process.env.SIM_ONLY as Picks | "heroes" | "abyss" | "endless" | undefined;
+  if (only === "heroes" || only === "abyss" || only === "demon" || only === "endless" || process.env.SIM_HERO)
+    return;
   const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SEEDS;
   const rows: string[] = [];
   const seconds: Record<Exclude<Picks, "demon">, number[]> = { solo: [], army: [], maxed: [] };
@@ -372,4 +392,28 @@ it("the demon legion is a new way to build an army, not a must-pick", { timeout:
   for (const stage of stages) {
     expect(wins[`${stage} demon`]).toBeLessThanOrEqual(wins[`${stage} maxed`] + DEMON_EXTRA_WINS);
   }
+});
+
+it("endless mode: how long a grown camp lasts", { timeout: 3_600_000 }, () => {
+  if (process.env.SIM_ONLY !== "endless") return;
+  const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SEEDS;
+  const seconds: number[] = [];
+  const rows: string[] = [];
+  let won = 0;
+  for (const seed of seeds) {
+    const r = play("maxed", seed, DEFAULT_HERO, "graveyard", true);
+    seconds.push(r.seconds);
+    if (r.won) won++;
+    rows.push(
+      `endless seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(4)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  hurt ${Math.round(r.taken.contact)}/${Math.round(r.taken.hazard)}/${Math.round(r.taken.burn)}  alive ${r.alive}  [${r.weapons}] {${r.soldiers}}`,
+    );
+    console.info(rows.at(-1));
+  }
+  const sorted = seconds.toSorted((a, b) => a - b).join(" ");
+  console.info(["", ...rows, `endless median ${median(seconds)}s (${sorted})`].join("\n"));
+  // The Lich King's fall does not end an endless run: only the hero's does (or the cut-off).
+  expect(won).toBe(0);
+  // The target: a grown camp lasts 18–25 minutes (the bot takes every curse offered).
+  expect(median(seconds)).toBeGreaterThanOrEqual(18 * 60);
+  expect(median(seconds)).toBeLessThanOrEqual(25 * 60);
 });

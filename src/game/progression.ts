@@ -8,6 +8,15 @@ import {
   type SoldierId,
 } from "../content/army";
 import { xpToNext } from "../content/balance";
+import {
+  CORRUPTION,
+  CURSES,
+  CURSE_IDS,
+  ENDLESS_BOOSTS,
+  ENDLESS_BOOST_IDS,
+  type CurseId,
+  type EndlessBoostId,
+} from "../content/endless";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import {
   NO_PASSIVES,
@@ -29,7 +38,7 @@ const UPGRADE_DRAFT_SIZE = 3;
  * A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. An
  * elite's chest offers upgrades too.
  */
-export type DraftKind = "upgrade" | "recruit" | "chest" | "evolve";
+export type DraftKind = "upgrade" | "recruit" | "chest" | "evolve" | "corrupt";
 
 /** Which kind of draft reaching `level` gives. */
 export function draftKindAt(level: number): "upgrade" | "recruit" {
@@ -44,7 +53,25 @@ export type Offer =
   | { kind: "recruit"; id: SoldierId; star: number; isNew: boolean }
   | { kind: "heal"; amount: number }
   /** Evolve a max-level weapon into one of its forms (a soul crystal's draft). */
-  | { kind: "evolve"; id: WeaponId; form: FormId };
+  | { kind: "evolve"; id: WeaponId; form: FormId }
+  /** Endless mode, everything maxed: a small boost that stacks; `stacks` is the count after taking it. */
+  | { kind: "endless"; id: EndlessBoostId; stacks: number }
+  /** Endless mode's corruption draft: take a curse for more merit, or refuse. */
+  | { kind: "curse"; id: CurseId }
+  | { kind: "refuse" };
+
+/**
+ * A corruption draft: up to `CORRUPTION.choices` curses not taken yet, then a refuse card; empty
+ * when every curse is taken.
+ */
+export function curseOffers(taken: readonly CurseId[], rng: Rng): Offer[] {
+  const left = CURSE_IDS.filter((id) => !taken.includes(id));
+  if (left.length === 0) return [];
+  const curses = shuffled(left, rng)
+    .slice(0, CORRUPTION.choices)
+    .map((id): Offer => ({ kind: "curse", id }));
+  return [...curses, { kind: "refuse" }];
+}
 
 /** Experience and level. Pure bookkeeping: the caller decides what a level-up does. */
 export class Experience {
@@ -95,12 +122,17 @@ export class Loadout {
   recruitDraftSize: number = ARMY.recruitDraftSize;
   /** Factions whose soldiers can be recruited (a faction opened by a stage joins after its win). */
   factions: ReadonlySet<FactionId> = new Set(BASE_FACTIONS);
+  /** Endless mode: when upgrades run short, the draft fills with endless boosts. */
+  endless = false;
+  /** Endless boosts taken, and how many times each. */
+  readonly boosts = new Map<EndlessBoostId, number>();
 
   reset(startingWeapon: WeaponId): void {
     this.weapons.clear();
     this.evolved.clear();
     this.passives.clear();
     this.banished.clear();
+    this.boosts.clear();
     this.roster.reset();
     this.weapons.set(startingWeapon, 1);
   }
@@ -125,6 +157,15 @@ export class Loadout {
       }
     }
     return out;
+  }
+
+  /** The endless boosts that could be offered (the soldiers' ones only with an army). */
+  endlessCandidates(): Offer[] {
+    return ENDLESS_BOOST_IDS.filter((id) => !ENDLESS_BOOSTS[id].army || this.roster.size > 0).map((id) => ({
+      kind: "endless",
+      id,
+      stacks: (this.boosts.get(id) ?? 0) + 1,
+    }));
   }
 
   /** Weapons at their max level that have not evolved yet, in the order they were first taken. */
@@ -155,7 +196,8 @@ export class Loadout {
   /**
    * The cards for one level-up. A recruit draft shows soldiers only and always includes a merge
    * when one is possible; if nobody can be recruited it falls back to upgrades. Upgrades fall back
-   * to a heal card when everything is maxed.
+   * to a heal card when everything is maxed; in endless mode, endless boosts fill whatever the
+   * upgrades leave of the draft instead.
    */
   rollOffers(rng: Rng, kind: DraftKind): Offer[] {
     if (kind === "recruit") {
@@ -168,6 +210,10 @@ export class Loadout {
       }
     }
     const pool = this.upgradeCandidates();
+    if (this.endless && pool.length < UPGRADE_DRAFT_SIZE) {
+      const boosts = shuffled(this.endlessCandidates(), rng);
+      return [...shuffled(pool, rng), ...boosts].slice(0, UPGRADE_DRAFT_SIZE);
+    }
     if (pool.length === 0) return [{ kind: "heal", amount: HEAL_OFFER_AMOUNT }];
     return shuffled(pool, rng).slice(0, UPGRADE_DRAFT_SIZE);
   }
@@ -177,6 +223,14 @@ export class Loadout {
     else if (offer.kind === "passive") this.passives.set(offer.id, offer.level);
     else if (offer.kind === "recruit") this.roster.recruit(offer.id);
     else if (offer.kind === "evolve") this.evolved.set(offer.id, offer.form);
+    else if (offer.kind === "endless") this.boosts.set(offer.id, offer.stacks);
+  }
+
+  /** Endless boosts taken so far, all kinds together. */
+  get boostCount(): number {
+    let n = 0;
+    for (const stacks of this.boosts.values()) n += stacks;
+    return n;
   }
 
   /** Whether passive `id` has reached its max level and awakened. */
@@ -189,16 +243,17 @@ export class Loadout {
     return [...this.passives.keys()].filter((id) => this.isAwakened(id));
   }
 
-  /** All passives combined: multipliers (`…Mul`) multiply, everything else adds. */
+  /** All passives (and endless boosts) combined: multipliers (`…Mul`) multiply, everything else adds. */
   passiveStats(): PassiveStats {
     const total: PassiveStats = { ...NO_PASSIVES };
-    for (const [id, level] of this.passives) {
-      const s: Partial<PassiveStats> = PASSIVES[id].levels[level - 1];
+    const add = (s: Partial<PassiveStats>, times: number) => {
       for (const key of Object.keys(s) as (keyof PassiveStats)[]) {
         const v = s[key]!;
-        total[key] = key.endsWith("Mul") ? total[key] * v : total[key] + v;
+        total[key] = key.endsWith("Mul") ? total[key] * v ** times : total[key] + v * times;
       }
-    }
+    };
+    for (const [id, level] of this.passives) add(PASSIVES[id].levels[level - 1], 1);
+    for (const [id, stacks] of this.boosts) add(ENDLESS_BOOSTS[id].stats, stacks);
     return total;
   }
 }
@@ -214,8 +269,24 @@ export function describeOffer(offer: Offer): {
   note?: string;
   /** The card awakens a passive (its last level). */
   awaken?: boolean;
+  /** An endless boost. */
+  endless?: boolean;
+  /** A corruption card (a curse, or refusing one). */
+  curse?: boolean;
 } {
+  if (offer.kind === "curse") {
+    const curse = CURSES[offer.id];
+    const merit = Math.round(CORRUPTION.merit * 100);
+    return { title: curse.name, tag: `腐化・功勳 +${merit}%`, text: curse.text, curse: true };
+  }
+  if (offer.kind === "refuse") {
+    return { title: "拒絕腐化", tag: "維持現狀", text: "不接受詛咒，功勳也不加成", curse: true };
+  }
   if (offer.kind === "heal") return { title: "急救", tag: "回復", text: `回復 ${offer.amount} 生命` };
+  if (offer.kind === "endless") {
+    const boost = ENDLESS_BOOSTS[offer.id];
+    return { title: boost.name, tag: `無盡強化 ×${offer.stacks}`, text: boost.text, endless: true };
+  }
   if (offer.kind === "evolve") {
     const form = formInfo(offer.id, offer.form);
     return { title: form.name, tag: `${WEAPONS[offer.id].name}・進化`, text: form.blurb };

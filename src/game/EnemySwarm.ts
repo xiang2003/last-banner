@@ -172,6 +172,15 @@ export class EnemySwarm {
   count = 0;
   /** Living enemies (can be hit, deal contact damage). */
   alive = 0;
+  /**
+   * Summons and raised corpses only fill the field up to this many living enemies (the director's
+   * cap), so a long endless run's necromancers cannot pile the crowd up past what the screen holds.
+   */
+  summonCap = Infinity;
+  /** Walking speed of every enemy (endless mode's corruption raises it; dashes are not touched). */
+  speedMul = 1;
+  /** Multiplies every hit while set (endless mode's might, around the hero's weapons). */
+  damageMul = 1;
   /** Called once when an enemy dies, at its position (index `i` is valid during the call). */
   onDeath?: (x: number, z: number, kind: number, i: number) => void;
   /** Called when an elite or boss (a kind that cannot be raised) takes damage. */
@@ -267,6 +276,11 @@ export class EnemySwarm {
     return this.opts.capacity;
   }
 
+  /** How many more enemies a summon may bring right now. */
+  get summonRoom(): number {
+    return Math.max(0, this.summonCap - this.alive);
+  }
+
   isAlive(i: number): boolean {
     return i < this.count && this.state[i] === ALIVE;
   }
@@ -333,6 +347,7 @@ export class EnemySwarm {
     const now = this.time.value;
     this.flashUntil[i] = now + this.opts.flashTime;
     if (this.invulnerable[i]) return false;
+    amount *= this.damageMul;
     if (this.exposeUntil[i] > now) amount *= EXPOSE_MUL;
     if (this.source && this.onDamage)
       this.onDamage(this.sourceKind, this.source, Math.min(amount, this.hp[i]));
@@ -589,7 +604,7 @@ export class EnemySwarm {
       dx /= dist;
       dz /= dist;
 
-      const slow = this.rootUntil[i] > now ? 0 : this.chillUntil[i] > now ? CHILL_SLOW : 1;
+      const slow = (this.rootUntil[i] > now ? 0 : this.chillUntil[i] > now ? CHILL_SLOW : 1) * this.speedMul;
       let wantX = 0;
       let wantZ = 0;
       let faceX = dx;

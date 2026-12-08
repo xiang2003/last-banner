@@ -4,6 +4,17 @@ import { NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef, type EnemyId } from "../content/enemies";
 import { SOUL, formsOf, type FormId } from "../content/evolutions";
+import {
+  CORRUPTION,
+  CURSES,
+  CURSE_IDS,
+  NO_CURSES,
+  curseEffects,
+  endlessHurtMul,
+  endlessPlan,
+  type CurseEffects,
+  type CurseId,
+} from "../content/endless";
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
 import { AWAKEN, PASSIVES, type PassiveId, type WeaponId } from "../content/upgrades";
@@ -23,7 +34,15 @@ import { Hazards } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
 import { SoulCrystals } from "./SoulCrystals";
-import { Experience, Loadout, draftKindAt, offerKey, type DraftKind, type Offer } from "./progression";
+import {
+  Experience,
+  Loadout,
+  curseOffers,
+  draftKindAt,
+  offerKey,
+  type DraftKind,
+  type Offer,
+} from "./progression";
 import { createWeapon, type CombatContext, type Weapon } from "./weapons";
 import { createEvolved } from "./weapons/evolved";
 
@@ -62,6 +81,8 @@ export interface BossBar {
 export interface RunReport {
   hero: HeroId;
   stage: StageId;
+  /** Endless mode: no victory, the run lasts as long as the hero does. */
+  endless: boolean;
   won: boolean;
   /** The player walked away from the pause menu. */
   retreated: boolean;
@@ -72,6 +93,8 @@ export interface RunReport {
   elites: number;
   /** Bosses slain (each stage's mini-boss and final boss). */
   bosses: number;
+  /** Endless mode: curses taken (each adds to the run's merit). */
+  curses: number;
   enemies: EnemyId[];
   soldiers: SoldierId[];
   forms: FormId[];
@@ -106,6 +129,8 @@ export class Session {
   announceUntil = 0;
   /** Where the run is fought; a restart applies it. */
   stageId: StageId = DEFAULT_STAGE;
+  /** Endless mode: the final boss's fall does not end the run, and the timeline goes on. */
+  endless = false;
   /** The stage's lava vents (idle on a stage without them). */
   readonly eruptions = new Eruptions();
   readonly xp = new Experience();
@@ -134,8 +159,16 @@ export class Session {
   /** Kills since the last soul crystal while a weapon could evolve (bad-luck protection). */
   private soulKills = 0;
   private readonly weapons = new Map<WeaponId, Weapon>();
+  /** The hero's weapon damage multiplier (endless mode's might). */
+  private weaponDamageMul = 1;
   /** Damage, and time in play, per weapon, awakening and soldier type this run. */
   readonly meter = new DamageMeter();
+  /** Endless mode: the curses taken this run, in order. */
+  readonly curses: CurseId[] = [];
+  /** What those curses do together. */
+  private curse: Readonly<CurseEffects> = NO_CURSES;
+  /** When the next corruption draft comes (endless mode). */
+  private nextCorrupt: number = CORRUPTION.every;
   private readonly soldierTypes = new Set<SoldierId>();
   private readonly director: Director;
   /** The kind whose death wins the run. */
@@ -218,19 +251,21 @@ export class Session {
   }
 
   /**
-   * Start a new run, with the camp's `boosts`, a hero and a stage (by default the ones the last run
-   * had). The hero's model and the stage's scenery are the caller's business; this sets the hero's
-   * stats, weapon, emblem and trait, and the stage's timeline and vents.
+   * Start a new run, with the camp's `boosts`, a hero, a stage and a mode (by default the ones the
+   * last run had). The hero's model and the stage's scenery are the caller's business; this sets the
+   * hero's stats, weapon, emblem and trait, and the stage's timeline and vents.
    */
   restart(
     boosts: RunBoosts = this.boosts,
     heroId: HeroId = this.heroId,
     stageId: StageId = this.stageId,
+    endless: boolean = this.endless,
   ): void {
     const { hero, army, swarm, gems, effects } = this.parts;
     this.boosts = boosts;
     this.heroId = heroId;
     this.stageId = stageId;
+    this.endless = endless;
     this.finalKind = ENEMY_INDEX[this.stage.finalBoss];
     this.eruptions.use(this.stage.eruptions);
     const def = this.heroDef;
@@ -262,9 +297,17 @@ export class Session {
     swarm.clear();
     gems.clear();
     hero.reset();
-    this.director.reset(this.stage);
+    this.director.reset(this.stage, endless ? endlessPlan(stageId, boosts.cleared) : null);
+    this.curses.length = 0;
+    this.nextCorrupt = CORRUPTION.every;
+    this.applyCurses();
+    // Endless runs go on long enough for necromancers to pile the crowd up past the screen: there,
+    // summons stop at the director's cap. (A normal run's ten minutes never get far past it, and its
+    // balance counts on them. The Lich King's ritual necromancers always come.)
+    swarm.summonCap = endless ? BALANCE.spawn.maxAlive : Infinity;
     this.xp.reset();
     this.loadout.reset(def.weapon);
+    this.loadout.endless = endless;
     this.syncLoadout();
     this.state = "playing";
     this.elapsed = 0;
@@ -300,6 +343,7 @@ export class Session {
     hero.slowMul = 1 - slow * (steadfast ? 1 - steadfast.slowResist : 1);
     const frenzy = this.heroDef.frenzy && now < this.frenzyUntil ? this.heroDef.frenzy : null;
     hero.speedMul = this.baseSpeedMul * (frenzy?.speedMul ?? 1);
+    hero.hurtMul = this.endless ? endlessHurtMul(this.elapsed) : 1;
     this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
     hero.update(dt, playing ? move : STILL, now);
     const hx = hero.position.x;
@@ -308,7 +352,7 @@ export class Session {
     if (playing) {
       this.elapsed += dt;
       this.director.update(dt, this.elapsed, swarm.alive, this.sink);
-      const baseHp = enemyHpAt(this.elapsed) * this.stage.hpMul;
+      const baseHp = enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
       this.ai.update(dt, now, hx, hz, baseHp);
       this.updateBosses(dt, now, hx, hz, baseHp);
       this.eruptions.update(dt, now, this.elapsed / this.stage.bossAt, hx, hz, this.hazards, this.rng);
@@ -321,7 +365,11 @@ export class Session {
 
     if (playing) {
       army.applyContacts(dt, now);
-      if (contact > 0 && hero.takeDamage(contact, now) && this.loadout.isAwakened("armor"))
+      if (
+        contact > 0 &&
+        hero.takeDamage(contact * this.curse.contactMul, now) &&
+        this.loadout.isAwakened("armor")
+      )
         this.thorns(hx, hz);
       // A burning body sets the hero on fire even through invulnerability, at most once a while.
       if (swarm.contactBurn > 0 && now >= this.contactFireAt) {
@@ -344,12 +392,14 @@ export class Session {
         // 餘波: the hero's weapons knock enemies back harder (soldiers' blows are not touched).
         swarm.extraKnockback = this.loadout.isAwakened("area") ? AWAKEN.area.knockback : 0;
         swarm.sourceKind = "weapon";
+        swarm.damageMul = this.weaponDamageMul;
         for (const [id, w] of this.weapons) {
           swarm.source = id;
           w.update(dt, this.ctx);
           this.meter.tick("weapon", id, dt);
         }
         swarm.source = "";
+        swarm.damageMul = 1;
         swarm.extraKnockback = 0;
         if (this.loadout.isAwakened("armor")) this.meter.tick("awaken", "armor", dt);
         // 引力場: every gem on the field comes in, at once on awakening and then on a timer.
@@ -375,6 +425,11 @@ export class Session {
       for (const weapon of souls) {
         this.evolveQueue.push(weapon);
         this.drafts.push("evolve");
+      }
+      // Endless mode's corruption: every ten minutes, before anything else waiting.
+      if (this.endless && this.elapsed >= this.nextCorrupt) {
+        this.nextCorrupt += CORRUPTION.every;
+        if (this.curses.length < CURSE_IDS.length) this.drafts.unshift("corrupt");
       }
       if (opened > 0) {
         gems.magnetAll();
@@ -405,6 +460,11 @@ export class Session {
       this.parts.cues?.emit("awaken", x, z);
     }
     if (offer.kind === "heal") this.parts.hero.heal(offer.amount);
+    if (offer.kind === "curse") {
+      this.curses.push(offer.id);
+      this.applyCurses();
+      this.announce(`腐化：${CURSES[offer.id].name}`);
+    }
     if (offer.kind === "evolve") {
       const { x, z } = this.parts.hero.position;
       this.parts.cues?.emit("evolve", x, z, 0, formsOf(offer.id).indexOf(offer.form));
@@ -422,6 +482,7 @@ export class Session {
     return (
       this.state === "levelup" &&
       this.draft !== "evolve" &&
+      this.draft !== "corrupt" &&
       this.rerolls > 0 &&
       this.offers[0]?.kind !== "heal"
     );
@@ -465,6 +526,7 @@ export class Session {
     return {
       hero: this.heroId,
       stage: this.stageId,
+      endless: this.endless,
       won: this.state === "won",
       retreated: this.retreated,
       seconds: this.elapsed,
@@ -472,6 +534,7 @@ export class Session {
       level: this.xp.level,
       elites: this.elites,
       bosses: this.bossKills,
+      curses: this.curses.length,
       enemies: [...this.seen],
       soldiers: [...this.recruited],
       forms: [...this.loadout.evolved.values()],
@@ -504,9 +567,16 @@ export class Session {
     return this.parts.army;
   }
 
-  /** Seconds until the stage's final boss (0 once it is here). */
+  /** Seconds until the stage's final boss (0 once it is here); in endless mode, then the next boss. */
   get bossIn(): number {
-    return Math.max(0, this.stage.bossAt - this.elapsed);
+    const at =
+      this.endless && this.elapsed >= this.stage.bossAt ? this.director.nextBossAt : this.stage.bossAt;
+    return Math.max(0, at - this.elapsed);
+  }
+
+  /** What the boss countdown is counting toward. */
+  get countdownLabel(): string {
+    return this.endless && this.elapsed >= this.stage.bossAt ? "下一個首領" : this.stage.countdown;
   }
 
   /** The most important elite or boss alive, for the health bar (bosses first, then toughest). */
@@ -566,7 +636,7 @@ export class Session {
       if ("boss" in def && def.boss)
         this.parts.cues?.emit("bossArrive", swarm.x[i], swarm.z[i], 0, swarm.kind[i]);
     }
-    this.announce(ev.announce);
+    if (ev.announce) this.announce(ev.announce);
   }
 
   /** 荊棘: a blow that lands strikes back at every enemy around the hero and shoves them off. */
@@ -597,6 +667,14 @@ export class Session {
   /** The passives that have awakened (max level), in the order they were taken. */
   awakened(): PassiveId[] {
     return this.loadout.awakened();
+  }
+
+  /** Put the curses taken so far into effect wherever they act. */
+  private applyCurses(): void {
+    this.curse = curseEffects(this.curses);
+    this.director.curse = this.curse;
+    this.parts.swarm.speedMul = this.curse.speedMul;
+    this.parts.hero.healMul = this.curse.healMul;
   }
 
   private announce(text: string): void {
@@ -664,8 +742,12 @@ export class Session {
       });
     }
     if (kind === this.finalKind) {
-      this.won = true;
-      this.announce(this.stage.victory);
+      // Endless mode: the stage's master falls, the tide does not stop (later ones count as bosses).
+      if (this.endless) this.announce(`${this.stage.victory}敵潮仍在湧來`);
+      else {
+        this.won = true;
+        this.announce(this.stage.victory);
+      }
     }
   }
 
@@ -686,6 +768,13 @@ export class Session {
 
   private openDraft(): void {
     const kind = this.drafts.shift()!;
+    if (kind === "corrupt") {
+      this.evolving = null;
+      this.offers = curseOffers(this.curses, this.rng);
+      this.draft = "corrupt";
+      this.state = "levelup";
+      return;
+    }
     if (kind === "evolve") {
       const weapon = this.evolveQueue.shift()!;
       this.evolving = weapon;
@@ -745,6 +834,7 @@ export class Session {
     hero.overflowShield = awake("regen") ? AWAKEN.regen.maxShield : 0;
     this.ctx.echoChance = awake("haste") ? AWAKEN.haste.chance : 0;
     this.ctx.areaMul = stats.areaMul;
+    this.weaponDamageMul = stats.damageMul;
     this.baseCooldownMul = stats.cooldownMul;
     this.ctx.cooldownMul = stats.cooldownMul;
     this.pickupRadius = BALANCE.hero.pickupRadius * stats.pickupRadiusMul * this.boosts.pickupMul;
