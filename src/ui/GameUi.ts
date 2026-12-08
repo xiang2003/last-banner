@@ -7,6 +7,8 @@ import { describeOffer, type Offer } from "../game/progression";
 import type { Session } from "../game/Session";
 import type { SoundSink } from "../feel/Feel";
 import { CONFIG } from "../config";
+import type { RunOutcome } from "../meta/Progress";
+import { button, clock, el } from "./dom";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 
 /** Seconds the death animation plays before the game-over panel appears. */
@@ -30,28 +32,18 @@ function replay(e: HTMLElement, className: string): void {
   e.classList.add(className);
 }
 
-function clock(seconds: number): string {
-  const s = Math.floor(seconds);
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  parent: HTMLElement,
-  tag: K,
-  className: string,
-  text = "",
-): HTMLElementTagNameMap[K] {
-  const e = parent.appendChild(document.createElement(tag));
-  e.className = className;
-  if (text) e.textContent = text;
-  return e;
+/** What the end panel's buttons do. */
+export interface EndActions {
+  again: () => void;
+  camp: () => void;
 }
 
 /**
  * The in-game overlay, drawn as DOM at full resolution over the pixel canvas so text stays sharp.
  * It reads the session every frame and only touches the DOM when a shown value changes.
- * Input: 1/2/3 or click picks a card; Enter, Space or click restarts after the run ends; the formation
- * button (or Space, handled by main) switches formation.
+ * Input: 1/2/3 or click picks a card; R rerolls the draft, B arms a banish (the next card picked
+ * is banished); after the run ends Enter plays again and C goes to the camp; the formation button
+ * (or Space, handled by main) switches formation.
  */
 export class GameUi {
   private readonly root: HTMLDivElement;
@@ -80,9 +72,15 @@ export class GameUi {
   private readonly cards: HTMLDivElement;
   private readonly levelUpTitle: HTMLDivElement;
   private readonly levelUpHint: HTMLDivElement;
+  private readonly tools: HTMLDivElement;
+  private readonly rerollButton: HTMLButtonElement;
+  private readonly banishButton: HTMLButtonElement;
+  /** The next card picked is banished instead of taken. */
+  private banishing = false;
   private readonly gameOver: HTMLDivElement;
   private readonly endTitle: HTMLDivElement;
   private readonly summary: HTMLDivElement;
+  private readonly meritBox: HTMLDivElement;
   private readonly vignette: HTMLDivElement;
   private readonly shown = new Map<string, string>();
   private shownOffers: readonly Offer[] | null = null;
@@ -93,6 +91,7 @@ export class GameUi {
   constructor(
     parent: HTMLElement,
     private readonly session: Session,
+    private readonly end: EndActions,
     private readonly sound?: SoundSink,
   ) {
     this.root = el(parent, "div", "ui");
@@ -134,22 +133,58 @@ export class GameUi {
     this.levelUp = el(this.root, "div", "ui-modal ui-levelup");
     this.levelUpTitle = el(this.levelUp, "div", "ui-modal-title");
     this.cards = el(this.levelUp, "div", "ui-cards");
+    this.tools = el(this.levelUp, "div", "ui-tools");
+    this.rerollButton = button(this.tools, "menu-button small", "", () => this.reroll());
+    this.banishButton = button(this.tools, "menu-button small", "", () => this.toggleBanish());
     this.levelUpHint = el(this.levelUp, "div", "ui-modal-hint");
 
     this.gameOver = el(this.root, "div", "ui-modal ui-gameover");
     this.endTitle = el(this.gameOver, "div", "ui-modal-title");
     this.summary = el(this.gameOver, "div", "ui-summary");
-    el(this.gameOver, "div", "ui-modal-hint", "按 Enter 或點擊重新開始");
-    this.gameOver.addEventListener("click", () => this.restart());
+    this.meritBox = el(this.gameOver, "div", "ui-merit");
+    const endButtons = el(this.gameOver, "div", "ui-end-buttons");
+    button(endButtons, "menu-button primary", "再戰（Enter）", () => this.again());
+    button(endButtons, "menu-button", "回營地（C）", () => this.toCamp());
 
     window.addEventListener("keydown", (e) => {
+      if (!this.visible) return;
       const digit = /^Digit([1-9])$/.exec(e.code);
-      if (this.session.state === "levelup" && digit) {
-        this.pick(Number(digit[1]) - 1);
-      } else if (this.ended && (e.code === "Enter" || e.code === "Space")) {
-        this.restart();
+      if (this.session.state === "levelup") {
+        if (digit) this.pick(Number(digit[1]) - 1);
+        else if (e.code === "KeyR") this.reroll();
+        else if (e.code === "KeyB") this.toggleBanish();
+      } else if (this.ended && e.code === "Enter") {
+        this.again();
+      } else if (this.ended && e.code === "KeyC") {
+        this.toCamp();
       }
     });
+  }
+
+  get visible(): boolean {
+    return this.root.style.display !== "none";
+  }
+
+  set visible(on: boolean) {
+    this.root.style.display = on ? "" : "none";
+  }
+
+  /** The merit and records the camp booked for the run that just ended. */
+  showOutcome(outcome: RunOutcome | null): void {
+    this.meritBox.replaceChildren();
+    if (!outcome) return;
+    const lines = el(this.meritBox, "div", "ui-merit-lines");
+    for (const l of outcome.lines) {
+      const row = el(lines, "div", "ui-merit-line");
+      el(row, "span", "", l.label);
+      el(row, "span", "", `+${l.amount}`);
+    }
+    el(this.meritBox, "div", "ui-merit-total", `獲得戰功 ${outcome.merit}`);
+    const notes = [
+      ...outcome.records.map((r) => `新紀錄：${r}`),
+      ...(outcome.discovered > 0 ? [`圖鑑新增 ${outcome.discovered} 項`] : []),
+    ];
+    if (notes.length > 0) el(this.meritBox, "div", "ui-merit-notes", notes.join("　"));
   }
 
   update(): void {
@@ -175,6 +210,7 @@ export class GameUi {
 
     this.levelUp.style.display = s.state === "levelup" ? "flex" : "none";
     if (s.state === "levelup" && this.shownOffers !== s.offers) this.renderCards();
+    if (s.state !== "levelup") this.banishing = false;
 
     this.updateStage();
 
@@ -301,6 +337,7 @@ export class GameUi {
     this.levelUp.classList.toggle("evolve", evolve);
     const keys = s.offers.map((_, i) => i + 1).join(" / ");
     this.levelUpHint.textContent = `按 ${keys} 或點擊`;
+    this.renderTools();
     this.cards.replaceChildren();
     s.offers.forEach((offer, i) => {
       const d = describeOffer(offer);
@@ -340,8 +377,44 @@ export class GameUi {
 
   private pick(index: number): void {
     if (this.session.state !== "levelup" || !this.session.offers[index]) return;
+    if (this.banishing) {
+      if (!this.session.banish(index)) return;
+      this.banishing = false;
+      this.sound?.play("uiPause");
+      return;
+    }
     this.sound?.play("uiPick");
     this.session.choose(index);
+  }
+
+  private reroll(): void {
+    if (!this.session.reroll()) return;
+    this.banishing = false;
+    this.sound?.play("uiMove");
+  }
+
+  private toggleBanish(): void {
+    const s = this.session;
+    if (!this.banishing && !s.offers.some((_, i) => s.canBanish(i))) return;
+    this.banishing = !this.banishing;
+    this.sound?.play("uiMove");
+    this.renderTools();
+  }
+
+  /** Reroll and banish buttons (only once the camp has unlocked them), and the banish mode. */
+  private renderTools(): void {
+    const s = this.session;
+    const { rerolls, banishes } = s.boosts;
+    this.tools.style.display = rerolls > 0 || banishes > 0 ? "flex" : "none";
+    this.rerollButton.style.display = rerolls > 0 ? "" : "none";
+    this.rerollButton.textContent = `重抽（R）×${s.rerolls}`;
+    this.rerollButton.disabled = !s.canReroll;
+    this.banishButton.style.display = banishes > 0 ? "" : "none";
+    this.banishButton.textContent = this.banishing ? "取消放逐（B）" : `放逐（B）×${s.banishes}`;
+    this.banishButton.disabled = !this.banishing && !s.offers.some((_, i) => s.canBanish(i));
+    this.banishButton.classList.toggle("danger", this.banishing);
+    this.levelUp.classList.toggle("banishing", this.banishing);
+    if (this.banishing) this.levelUpHint.textContent = "選擇要放逐的卡：本局不再出現";
   }
 
   /** Red flash when the hero is hurt, a pulse while HP is low, a pop every hundred kills. */
@@ -356,8 +429,16 @@ export class GameUi {
     this.lastKillPop = pop;
   }
 
-  private restart(): void {
-    if (this.ended) this.session.restart();
+  private again(): void {
+    if (!this.ended) return;
+    this.sound?.play("uiPick");
+    this.end.again();
+  }
+
+  private toCamp(): void {
+    if (!this.ended) return;
+    this.sound?.play("uiMove");
+    this.end.camp();
   }
 
   /** Write text only when it changed, to avoid needless layout work every frame. */

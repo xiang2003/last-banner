@@ -2,8 +2,8 @@ import type { Session } from "../game/Session";
 import type { Settings, SettingsData } from "./Settings";
 
 /**
- * Esc pauses a run in progress and shows the settings (volume, mute, camera shake); M mutes at any
- * time. The game loop reads `paused` and stops the world while it is true.
+ * Esc pauses a run in progress and shows the settings (volume, mute, camera shake) and a retreat to
+ * the camp; M mutes at any time. The game loop reads `paused` and stops the world while it is true.
  */
 export class PauseMenu {
   private readonly panel: HTMLDivElement;
@@ -11,6 +11,10 @@ export class PauseMenu {
   private readonly mute: HTMLButtonElement;
   private readonly shake: HTMLButtonElement;
   private open = false;
+  /** Only a run can be paused (not the title or the camp). */
+  enabled = false;
+  /** Leave the run for the camp (the run is booked as a loss). */
+  onRetreat?: () => void;
 
   constructor(
     parent: HTMLElement,
@@ -36,6 +40,16 @@ export class PauseMenu {
       this.change({ shake: !this.settings.data.shake }, "shake"),
     );
 
+    const retreat = this.panel.appendChild(document.createElement("button"));
+    retreat.className = "menu-button danger";
+    retreat.textContent = "撤退回營地（結算本局）";
+    retreat.tabIndex = -1;
+    retreat.addEventListener("mousedown", (e) => e.preventDefault());
+    retreat.addEventListener("click", () => {
+      this.close();
+      this.onRetreat?.();
+    });
+
     const hint = this.panel.appendChild(document.createElement("div"));
     hint.className = "ui-modal-hint";
     hint.textContent = "按 Esc 繼續";
@@ -54,10 +68,14 @@ export class PauseMenu {
 
   toggle(): void {
     // Only a run in progress pauses; drafts and the end screen already stop the world.
-    if (!this.open && this.session.state !== "playing") return;
+    if (!this.open && (!this.enabled || this.session.state !== "playing")) return;
     this.open = !this.open;
     this.panel.style.display = this.open ? "flex" : "none";
     this.apply(this.settings.data, "pause");
+  }
+
+  close(): void {
+    if (this.open) this.toggle();
   }
 
   private toggleMute(): void {

@@ -1,0 +1,277 @@
+import { SOLDIERS, type SoldierId } from "../content/army";
+import {
+  ARMORY_IDS,
+  MERIT,
+  UNLOCK_IDS,
+  armoryDef,
+  boostsFor,
+  unlockDef,
+  type ArmoryId,
+  type RunBoosts,
+  type UnlockId,
+} from "../content/armory";
+import { ENEMY_IDS, type EnemyId } from "../content/enemies";
+import { EVOLUTIONS, formsOf, type FormId } from "../content/evolutions";
+import type { WeaponId } from "../content/upgrades";
+import type { RunReport } from "../game/Session";
+
+export const SAVE_VERSION = 1;
+const KEY = "lastBanner.save";
+/** Export codes start with this, so a pasted settings string or random text is refused. */
+const CODE_PREFIX = "LB1.";
+
+export interface Records {
+  runs: number;
+  wins: number;
+  bestSeconds: number;
+  bestKills: number;
+  bestLevel: number;
+  totalKills: number;
+  meritEarned: number;
+}
+
+/** Everything kept between visits. Plain JSON: it is stored and exported as is. */
+export interface SaveData {
+  version: number;
+  merit: number;
+  armory: Partial<Record<ArmoryId, number>>;
+  unlocked: UnlockId[];
+  records: Records;
+  /** What the player has met: enemies fought, soldiers recruited, weapon forms evolved. */
+  codex: { enemies: EnemyId[]; soldiers: SoldierId[]; forms: FormId[] };
+}
+
+export const ALL_FORMS: readonly FormId[] = (Object.keys(EVOLUTIONS) as WeaponId[]).flatMap(formsOf);
+const SOLDIER_IDS = Object.keys(SOLDIERS) as SoldierId[];
+
+export function emptySave(): SaveData {
+  return {
+    version: SAVE_VERSION,
+    merit: 0,
+    armory: {},
+    unlocked: [],
+    records: { runs: 0, wins: 0, bestSeconds: 0, bestKills: 0, bestLevel: 0, totalKills: 0, meritEarned: 0 },
+    codex: { enemies: [], soldiers: [], forms: [] },
+  };
+}
+
+/**
+ * Upgrades a save written by an older version, one step at a time: `MIGRATIONS[n]` turns version
+ * n into n + 1. Empty while there is only version 1.
+ */
+const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
+
+const count = (v: unknown): number =>
+  typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+
+function known<T extends string>(v: unknown, ids: readonly T[]): T[] {
+  if (!Array.isArray(v)) return [];
+  return [...new Set(v.filter((x): x is T => ids.includes(x as T)))];
+}
+
+/**
+ * Reads any stored value into a valid save: migrates old versions, and drops whatever is missing,
+ * malformed or unknown (an id from content that was renamed), so a bad entry never breaks the game.
+ * Returns null for a save from a newer version, which must not be overwritten.
+ */
+export function readSave(raw: unknown): SaveData | null {
+  const save = emptySave();
+  if (typeof raw !== "object" || raw === null) return save;
+  let data = raw as Record<string, unknown>;
+  let version = count(data.version) || 1;
+  if (version > SAVE_VERSION) return null;
+  while (version < SAVE_VERSION) data = MIGRATIONS[version++](data);
+
+  save.merit = count(data.merit);
+  const armory = (typeof data.armory === "object" && data.armory) as Record<string, unknown> | false;
+  if (armory) {
+    for (const id of ARMORY_IDS) {
+      const level = Math.min(count(armory[id]), armoryDef(id).costs.length);
+      if (level > 0) save.armory[id] = level;
+    }
+  }
+  save.unlocked = known(data.unlocked, UNLOCK_IDS);
+  const records = (typeof data.records === "object" && data.records) as Record<string, unknown> | false;
+  if (records)
+    for (const key of Object.keys(save.records) as (keyof Records)[]) save.records[key] = count(records[key]);
+  const codex = (typeof data.codex === "object" && data.codex) as Record<string, unknown> | false;
+  if (codex) {
+    save.codex.enemies = known(codex.enemies, ENEMY_IDS);
+    save.codex.soldiers = known(codex.soldiers, SOLDIER_IDS);
+    save.codex.forms = known(codex.forms, ALL_FORMS);
+  }
+  return save;
+}
+
+/** One line of the merit a run earned, for the end screen. */
+export interface MeritLine {
+  label: string;
+  amount: number;
+}
+
+/** The merit a run earns, line by line. `firstWin`: no earlier run beat the stage. */
+export function meritFor(report: RunReport, firstWin: boolean): MeritLine[] {
+  const lines: MeritLine[] = [
+    { label: "存活", amount: Math.floor((report.seconds / 60) * MERIT.perMinute) },
+    { label: "擊殺", amount: Math.floor(report.kills / MERIT.killsPerMerit) },
+    { label: "精英", amount: report.elites * MERIT.elite },
+    { label: "首領", amount: report.bosses * MERIT.boss },
+  ];
+  if (report.won) lines.push({ label: "通關", amount: MERIT.victory });
+  if (report.won && firstWin) lines.push({ label: "首次通關", amount: MERIT.firstVictory });
+  return lines.filter((l) => l.amount > 0);
+}
+
+/** What `recordRun` reports back to the end screen. */
+export interface RunOutcome {
+  lines: MeritLine[];
+  merit: number;
+  /** Names of the records this run broke. */
+  records: string[];
+  /** Codex entries seen for the first time. */
+  discovered: number;
+}
+
+/** The part of `localStorage` used here, so tests can pass a plain object. */
+export interface Store {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/**
+ * The player's progress: merit, armory levels, unlocks, records and codex, saved to storage after
+ * every change. Storage that cannot be read or written leaves the game playable for this visit.
+ */
+export class Progress {
+  data: SaveData;
+  /**
+   * True when storage holds a save from a newer version: nothing is written over it until the
+   * player imports a code or resets on purpose.
+   */
+  readOnly: boolean;
+
+  constructor(private readonly store: Store | undefined) {
+    let loaded: SaveData | null = emptySave();
+    try {
+      const raw = store?.getItem(KEY);
+      if (raw) loaded = readSave(JSON.parse(raw));
+    } catch {
+      // Unreadable storage or bad JSON: start fresh.
+    }
+    this.readOnly = loaded === null;
+    this.data = loaded ?? emptySave();
+  }
+
+  get unlocked(): ReadonlySet<UnlockId> {
+    return new Set(this.data.unlocked);
+  }
+
+  /** The bonuses the next run starts with. */
+  boosts(): RunBoosts {
+    return boostsFor(this.data.armory, this.unlocked);
+  }
+
+  armoryLevel(id: ArmoryId): number {
+    return this.data.armory[id] ?? 0;
+  }
+
+  /** Merit for the next level, or null when maxed or still locked. */
+  armoryCost(id: ArmoryId): number | null {
+    const def = armoryDef(id);
+    if (def.needs && !this.unlocked.has(def.needs)) return null;
+    return def.costs[this.armoryLevel(id)] ?? null;
+  }
+
+  buyArmory(id: ArmoryId): boolean {
+    const cost = this.armoryCost(id);
+    if (cost === null || cost > this.data.merit) return false;
+    this.data.merit -= cost;
+    this.data.armory[id] = this.armoryLevel(id) + 1;
+    this.save();
+    return true;
+  }
+
+  /** Whether an unlock's condition is met (its merit aside). */
+  unlockOpen(id: UnlockId): boolean {
+    const condition = unlockDef(id).condition;
+    return !condition || condition.met({ wins: this.data.records.wins, unlocked: this.unlocked });
+  }
+
+  buyUnlock(id: UnlockId): boolean {
+    const cost = unlockDef(id).cost;
+    if (this.unlocked.has(id) || !this.unlockOpen(id) || cost > this.data.merit) return false;
+    this.data.merit -= cost;
+    this.data.unlocked.push(id);
+    this.save();
+    return true;
+  }
+
+  /** Book a finished run: merit, records and codex. */
+  recordRun(report: RunReport): RunOutcome {
+    const d = this.data;
+    const r = d.records;
+    const lines = meritFor(report, r.wins === 0);
+    const merit = lines.reduce((sum, l) => sum + l.amount, 0);
+    const records: string[] = [];
+    if (r.runs > 0 && report.seconds > r.bestSeconds) records.push("最長存活");
+    if (r.runs > 0 && report.kills > r.bestKills) records.push("最多擊殺");
+    r.runs++;
+    if (report.won) r.wins++;
+    r.bestSeconds = Math.max(r.bestSeconds, Math.floor(report.seconds));
+    r.bestKills = Math.max(r.bestKills, report.kills);
+    r.bestLevel = Math.max(r.bestLevel, report.level);
+    r.totalKills += report.kills;
+    r.meritEarned += merit;
+    d.merit += merit;
+    const before = d.codex.enemies.length + d.codex.soldiers.length + d.codex.forms.length;
+    d.codex.enemies = [...new Set([...d.codex.enemies, ...report.enemies])];
+    d.codex.soldiers = [...new Set([...d.codex.soldiers, ...report.soldiers])];
+    d.codex.forms = [...new Set([...d.codex.forms, ...report.forms])];
+    const after = d.codex.enemies.length + d.codex.soldiers.length + d.codex.forms.length;
+    this.save();
+    return { lines, merit, records, discovered: after - before };
+  }
+
+  /** The save as a text code, to carry it to another browser. */
+  exportCode(): string {
+    const bytes = new TextEncoder().encode(JSON.stringify(this.data));
+    let binary = "";
+    for (const b of bytes) binary += String.fromCharCode(b);
+    return CODE_PREFIX + btoa(binary);
+  }
+
+  /** Replace the save with an exported code. False (and nothing changed) if the code is not valid. */
+  importCode(code: string): boolean {
+    const text = code.trim();
+    if (!text.startsWith(CODE_PREFIX)) return false;
+    let save: SaveData | null;
+    try {
+      const binary = atob(text.slice(CODE_PREFIX.length));
+      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      save = readSave(JSON.parse(new TextDecoder().decode(bytes)));
+    } catch {
+      return false;
+    }
+    if (!save) return false;
+    this.data = save;
+    this.readOnly = false;
+    this.save();
+    return true;
+  }
+
+  /** Start over: no merit, no upgrades, no records. */
+  reset(): void {
+    this.data = emptySave();
+    this.readOnly = false;
+    this.save();
+  }
+
+  private save(): void {
+    if (this.readOnly) return;
+    try {
+      this.store?.setItem(KEY, JSON.stringify(this.data));
+    } catch {
+      // Storage full or blocked: progress still holds for this visit.
+    }
+  }
+}

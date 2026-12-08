@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { ARMY } from "../content/army";
+import { NO_BOOSTS } from "../content/armory";
 import { BALANCE, xpToNext } from "../content/balance";
 import { ENEMIES, ENEMY_INDEX } from "../content/enemies";
 import { SOUL, formsOf } from "../content/evolutions";
@@ -6,7 +8,8 @@ import { makeArmy, makeGems, makeHero, makeSwarm, place } from "../test-support/
 import { seededRng } from "../util/rng";
 import type { MoveVector } from "./Input";
 import { CueLog } from "./cues";
-import { Session } from "./Session";
+import { offerKey } from "./progression";
+import { Session, type RunReport } from "./Session";
 
 const STILL: MoveVector = { x: 0, z: 0 };
 
@@ -353,5 +356,94 @@ describe("weapon evolution", () => {
     session.restart();
     expect(session.crystals.count).toBe(0);
     expect(session.loadout.evolved.size).toBe(0);
+  });
+});
+
+describe("camp boosts and draft tools", () => {
+  const BOOSTS = { ...NO_BOOSTS, heroHpMul: 1.2, pickupMul: 1.3, rerolls: 2, banishes: 1, recruitChoices: 1 };
+
+  /** A session sitting on an open upgrade draft. */
+  function onDraft(boosts = BOOSTS) {
+    const made = makeSession();
+    made.session.restart(boosts);
+    for (let k = 0; k < xpToNext(1); k++) made.gems.drop(0.5, 0, 1);
+    made.session.update(1 / 60, STILL);
+    expect(made.session.state).toBe("levelup");
+    return made;
+  }
+
+  it("a restart applies the camp's boosts, and keeps them for the next restart", () => {
+    const { session, hero } = makeSession();
+    session.restart(BOOSTS);
+    expect(hero.maxHp).toBe(Math.round(BALANCE.hero.maxHp * 1.2));
+    expect(hero.hp).toBe(hero.maxHp);
+    expect(session.pickupRadius).toBeCloseTo(BALANCE.hero.pickupRadius * 1.3);
+    expect(session.loadout.recruitDraftSize).toBe(ARMY.recruitDraftSize + 1);
+    expect([session.rerolls, session.banishes]).toEqual([2, 1]);
+
+    session.rerolls = 0;
+    session.restart();
+    expect(session.rerolls).toBe(2);
+    expect(hero.maxHp).toBe(Math.round(BALANCE.hero.maxHp * 1.2));
+  });
+
+  it("a reroll deals the draft again and spends one reroll", () => {
+    const { session } = onDraft();
+    const before = session.offers;
+    expect(session.reroll()).toBe(true);
+    expect(session.offers).not.toBe(before);
+    expect(session.offers.length).toBe(before.length);
+    expect(session.rerolls).toBe(1);
+    session.reroll();
+    expect(session.canReroll).toBe(false);
+    expect(session.reroll()).toBe(false);
+  });
+
+  it("a banished card never comes back this run, and a restart forgets it", () => {
+    const { session } = onDraft({ ...BOOSTS, banishes: 1, rerolls: 50 });
+    const gone = offerKey(session.offers[0])!;
+    expect(session.banish(0)).toBe(true);
+    expect(session.banishes).toBe(0);
+    expect(session.canBanish(0)).toBe(false);
+    for (let k = 0; k < 50; k++) {
+      session.reroll();
+      expect(session.offers.map(offerKey)).not.toContain(gone);
+    }
+    session.restart();
+    expect(session.loadout.banished.size).toBe(0);
+  });
+
+  it("without tools there is nothing to reroll or banish", () => {
+    const { session } = onDraft(NO_BOOSTS);
+    expect(session.canReroll).toBe(false);
+    expect(session.canBanish(0)).toBe(false);
+  });
+
+  it("reports the run once when it ends, with what it met", () => {
+    const { session, swarm } = makeSession();
+    const reports: RunReport[] = [];
+    session.onEnd = (r) => reports.push(r);
+    swarm.damage(swarm.spawnAt(-3, 0, 5, ENEMY_INDEX.boneGolem), 10, 0, 0);
+    swarm.damage(swarm.spawnAt(0, 3, 5, ENEMY_INDEX.deathKnight), 10, 0, 0);
+    swarm.damage(swarm.spawnAt(6, 0, 10, ENEMY_INDEX.lichKing), 99, 0, 0);
+    session.update(1 / 60, STILL);
+    session.update(1 / 60, STILL);
+    expect(session.state).toBe("won");
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ won: true, retreated: false, elites: 1, bosses: 2, kills: 3 });
+  });
+
+  it("a retreat ends the run as a loss", () => {
+    const { session } = makeSession();
+    const reports: RunReport[] = [];
+    session.onEnd = (r) => reports.push(r);
+    play(session, 5);
+    session.retreat();
+    expect(session.state).toBe("dead");
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ won: false, retreated: true });
+    expect(reports[0].enemies.length).toBeGreaterThan(0);
+    session.retreat();
+    expect(reports).toHaveLength(1);
   });
 });

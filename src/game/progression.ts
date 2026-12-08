@@ -66,6 +66,14 @@ export class Experience {
   }
 }
 
+/** The card an offer stands for, across levels: what a banish takes out of the pool. */
+export function offerKey(offer: Offer): string | null {
+  if (offer.kind === "weapon" || offer.kind === "passive" || offer.kind === "recruit") {
+    return `${offer.kind}:${offer.id}`;
+  }
+  return null;
+}
+
 /** What the hero carries: weapon and passive levels, and who is in the army. */
 export class Loadout {
   readonly weapons = new Map<WeaponId, number>();
@@ -73,11 +81,16 @@ export class Loadout {
   /** Weapons that have evolved, and into which form. */
   readonly evolved = new Map<WeaponId, FormId>();
   readonly roster = new Roster();
+  /** Cards banished this run (`offerKey`): they are never offered again. */
+  readonly banished = new Set<string>();
+  /** Soldiers on a recruit draft (the camp's herald adds one). */
+  recruitDraftSize: number = ARMY.recruitDraftSize;
 
   reset(startingWeapon: WeaponId): void {
     this.weapons.clear();
     this.evolved.clear();
     this.passives.clear();
+    this.banished.clear();
     this.roster.reset();
     this.weapons.set(startingWeapon, 1);
   }
@@ -88,13 +101,17 @@ export class Loadout {
     for (const id of Object.keys(WEAPONS) as WeaponId[]) {
       const level = this.weapons.get(id) ?? 0;
       const canAdd = level > 0 || this.weapons.size < MAX_WEAPONS;
-      if (canAdd && level < WEAPONS[id].levels.length) out.push({ kind: "weapon", id, level: level + 1 });
+      if (canAdd && level < WEAPONS[id].levels.length && !this.banished.has(`weapon:${id}`)) {
+        out.push({ kind: "weapon", id, level: level + 1 });
+      }
     }
     for (const id of Object.keys(PASSIVES) as PassiveId[]) {
       if ("army" in PASSIVES[id] && this.roster.size === 0) continue;
       const level = this.passives.get(id) ?? 0;
       const canAdd = level > 0 || this.passives.size < MAX_PASSIVES;
-      if (canAdd && level < PASSIVES[id].levels.length) out.push({ kind: "passive", id, level: level + 1 });
+      if (canAdd && level < PASSIVES[id].levels.length && !this.banished.has(`passive:${id}`)) {
+        out.push({ kind: "passive", id, level: level + 1 });
+      }
     }
     return out;
   }
@@ -117,6 +134,7 @@ export class Loadout {
   recruitCandidates(): Offer[] {
     const out: Offer[] = [];
     for (const id of Object.keys(SOLDIERS) as SoldierId[]) {
+      if (this.banished.has(`recruit:${id}`)) continue;
       const preview = this.roster.preview(id);
       if (preview) out.push({ kind: "recruit", id, ...preview });
     }
@@ -132,7 +150,7 @@ export class Loadout {
     if (kind === "recruit") {
       const pool = shuffled(this.recruitCandidates(), rng);
       if (pool.length > 0) {
-        const draft = pool.slice(0, ARMY.recruitDraftSize);
+        const draft = pool.slice(0, this.recruitDraftSize);
         const merge = pool.find((o) => o.kind === "recruit" && o.star > 1);
         if (merge && !draft.includes(merge)) draft[draft.length - 1] = merge;
         return draft;

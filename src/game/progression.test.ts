@@ -3,7 +3,7 @@ import { ARMY, SOLDIERS, STAR_TRAITS, type SoldierId } from "../content/army";
 import { xpToNext } from "../content/balance";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { seededRng } from "../util/rng";
-import { Experience, Loadout, describeOffer, draftKindAt } from "./progression";
+import { Experience, Loadout, describeOffer, draftKindAt, offerKey } from "./progression";
 
 describe("Experience", () => {
   it("needs more XP for each level", () => {
@@ -61,6 +61,26 @@ describe("Loadout", () => {
       const draft = l.rollOffers(seededRng(seed), "recruit");
       expect(draft).toContainEqual({ kind: "recruit", id: "archer", star: 2, isNew: false });
     }
+  });
+
+  it("never offers a banished card, and a reset forgets the banishes", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    l.banished.add("weapon:fireball");
+    l.banished.add("passive:vigor");
+    l.banished.add("recruit:archer");
+    expect(l.upgradeCandidates().map(offerKey)).not.toContain("weapon:fireball");
+    expect(l.upgradeCandidates().map(offerKey)).not.toContain("passive:vigor");
+    expect(l.recruitCandidates().map(offerKey)).not.toContain("recruit:archer");
+    l.reset("whirl");
+    expect(l.banished.size).toBe(0);
+  });
+
+  it("a larger recruit draft shows more soldiers", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    l.recruitDraftSize = ARMY.recruitDraftSize + 1;
+    expect(l.rollOffers(seededRng(2), "recruit")).toHaveLength(ARMY.recruitDraftSize + 1);
   });
 
   it("never offers an item past its max level, and heals when all is maxed", () => {

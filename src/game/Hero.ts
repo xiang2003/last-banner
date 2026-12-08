@@ -33,6 +33,8 @@ export class Hero {
   slowMul = 1;
   /** Absorbs damage before HP does (army synergy). */
   shield = 0;
+  /** Multiplies the base max HP (the camp's armory); kept across resets. */
+  maxHpMul = 1;
   /** Subtracted from every hit, down to 1 (passive). */
   armor = 0;
   /** HP regained per second (base plus passives). */
@@ -79,13 +81,18 @@ export class Hero {
     this.reset();
   }
 
+  /** Max HP before passives. */
+  private get baseMaxHp(): number {
+    return Math.round(this.stats.maxHp * this.maxHpMul);
+  }
+
   get alive(): boolean {
     return this.hp > 0;
   }
 
   reset(): void {
-    this.maxHp = this.stats.maxHp;
-    this.hp = this.stats.maxHp;
+    this.maxHp = this.baseMaxHp;
+    this.hp = this.maxHp;
     this.speed = this.stats.speed;
     this.speedMul = 1;
     this.slowMul = 1;
@@ -127,7 +134,7 @@ export class Hero {
 
   /** Raise max HP by `bonus` over the base and heal by the increase. */
   setMaxHpBonus(bonus: number): void {
-    const next = this.stats.maxHp + bonus;
+    const next = this.baseMaxHp + bonus;
     const gained = next - this.maxHp;
     this.maxHp = next;
     if (gained > 0) this.heal(gained);

@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest";
+import { ARMORY, ARMORY_IDS, MERIT, NO_BOOSTS, UNLOCKS, boostsFor } from "../content/armory";
+import type { RunReport } from "../game/Session";
+import { ALL_FORMS, Progress, SAVE_VERSION, emptySave, meritFor, readSave, type Store } from "./Progress";
+
+function memoryStore(initial: Record<string, string> = {}): Store & { data: Record<string, string> } {
+  const data = { ...initial };
+  return {
+    data,
+    getItem: (k) => data[k] ?? null,
+    setItem: (k, v) => {
+      data[k] = v;
+    },
+  };
+}
+
+function report(patch: Partial<RunReport> = {}): RunReport {
+  return {
+    won: false,
+    retreated: false,
+    seconds: 300,
+    kills: 800,
+    level: 15,
+    elites: 2,
+    bosses: 0,
+    enemies: ["skeleton", "boneGolem"],
+    soldiers: ["footman"],
+    forms: [],
+    ...patch,
+  };
+}
+
+const total = (lines: { amount: number }[]) => lines.reduce((s, l) => s + l.amount, 0);
+
+describe("merit", () => {
+  it("pays for time, kills, elites and bosses, and more for a clear", () => {
+    const lost = meritFor(report(), false);
+    expect(total(lost)).toBe(
+      Math.floor(5 * MERIT.perMinute) + Math.floor(800 / MERIT.killsPerMerit) + 2 * MERIT.elite,
+    );
+    const won = meritFor(report({ won: true, seconds: 600, kills: 2400, elites: 6, bosses: 2 }), false);
+    expect(won.map((l) => l.label)).toContain("通關");
+    expect(won.map((l) => l.label)).not.toContain("首次通關");
+    const first = meritFor(report({ won: true, seconds: 600 }), true);
+    expect(first.find((l) => l.label === "首次通關")?.amount).toBe(MERIT.firstVictory);
+  });
+
+  it("a loss halfway through pays about half of a win", () => {
+    const won = total(
+      meritFor(report({ won: true, seconds: 600, kills: 2400, elites: 6, bosses: 2 }), false),
+    );
+    const lost = total(meritFor(report({ seconds: 300, kills: 900, elites: 2, bosses: 0 }), false));
+    expect(lost / won).toBeGreaterThan(0.25);
+    expect(lost / won).toBeLessThan(0.6);
+  });
+});
+
+describe("armory", () => {
+  it("no upgrades means no boosts", () => {
+    expect(boostsFor({}, new Set())).toEqual(NO_BOOSTS);
+  });
+
+  it("every bonus stays within +25%, even fully upgraded", () => {
+    const max = Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length]));
+    const b = boostsFor(max, new Set(Object.keys(UNLOCKS) as (keyof typeof UNLOCKS)[]));
+    for (const mul of [b.heroHpMul, b.pickupMul, b.soldierHpMul]) expect(mul).toBeLessThanOrEqual(1.31);
+    expect(b.heroHpMul).toBeLessThanOrEqual(1.25);
+    expect(b.soldierHpMul).toBeLessThanOrEqual(1.25);
+    expect(b.respawnMul).toBeGreaterThanOrEqual(0.75);
+    expect(b.rerolls).toBe(2 + 3);
+    expect(b.banishes).toBe(2);
+  });
+
+  it("a line that needs an unlock does nothing without it", () => {
+    expect(boostsFor({ supply: 3 }, new Set()).rerolls).toBe(0);
+    expect(boostsFor({ supply: 3 }, new Set(["reroll"])).rerolls).toBe(5);
+  });
+
+  it("costs rise level by level", () => {
+    for (const id of ARMORY_IDS) {
+      const costs = ARMORY[id].costs;
+      for (let k = 1; k < costs.length; k++) expect(costs[k]).toBeGreaterThan(costs[k - 1]);
+    }
+  });
+});
+
+describe("Progress", () => {
+  it("starts empty, books a run and keeps it in storage", () => {
+    const store = memoryStore();
+    const p = new Progress(store);
+    expect(p.data).toEqual(emptySave());
+    const out = p.recordRun(report());
+    expect(out.merit).toBe(total(out.lines));
+    expect(p.data.merit).toBe(out.merit);
+    expect(p.data.records).toMatchObject({
+      runs: 1,
+      wins: 0,
+      bestSeconds: 300,
+      bestKills: 800,
+      bestLevel: 15,
+    });
+    expect(out.discovered).toBe(3);
+
+    const again = new Progress(store);
+    expect(again.data).toEqual(p.data);
+  });
+
+  it("names broken records only after the first run, and the first clear pays once", () => {
+    const p = new Progress(memoryStore());
+    expect(p.recordRun(report()).records).toEqual([]);
+    expect(p.recordRun(report({ seconds: 400 })).records).toEqual(["最長存活"]);
+    const first = p.recordRun(report({ won: true, seconds: 600, kills: 2000 }));
+    expect(first.records).toEqual(["最長存活", "最多擊殺"]);
+    expect(first.lines.map((l) => l.label)).toContain("首次通關");
+    const second = p.recordRun(report({ won: true, seconds: 600 }));
+    expect(second.lines.map((l) => l.label)).not.toContain("首次通關");
+    expect(p.data.records.wins).toBe(2);
+  });
+
+  it("buys armory levels with merit, up to the max", () => {
+    const p = new Progress(memoryStore());
+    expect(p.buyArmory("vigor")).toBe(false);
+    p.data.merit = 10_000;
+    for (let k = 0; k < ARMORY.vigor.costs.length; k++) expect(p.buyArmory("vigor")).toBe(true);
+    expect(p.buyArmory("vigor")).toBe(false);
+    expect(p.armoryCost("vigor")).toBeNull();
+    const spent = ARMORY.vigor.costs.reduce((a, b) => a + b, 0);
+    expect(p.data.merit).toBe(10_000 - spent);
+    expect(p.boosts().heroHpMul).toBeCloseTo(1.2);
+  });
+
+  it("an unlock with a condition opens only once it is met", () => {
+    const p = new Progress(memoryStore());
+    p.data.merit = 1000;
+    expect(p.armoryCost("supply")).toBeNull();
+    expect(p.buyUnlock("reroll")).toBe(true);
+    expect(p.buyUnlock("reroll")).toBe(false);
+    expect(p.armoryCost("supply")).toBe(ARMORY.supply.costs[0]);
+    expect(p.unlockOpen("banish")).toBe(false);
+    expect(p.buyUnlock("banish")).toBe(false);
+    p.recordRun(report({ won: true }));
+    expect(p.buyUnlock("banish")).toBe(true);
+    expect(p.boosts()).toMatchObject({ rerolls: 2, banishes: 2 });
+  });
+
+  it("export and import carry the whole save; bad codes change nothing", () => {
+    const a = new Progress(memoryStore());
+    a.recordRun(report({ won: true, forms: [ALL_FORMS[0]] }));
+    a.data.merit = 500;
+    a.buyUnlock("reroll");
+    const code = a.exportCode();
+    expect(code.startsWith("LB1.")).toBe(true);
+
+    const b = new Progress(memoryStore());
+    expect(b.importCode("hello")).toBe(false);
+    expect(b.importCode("LB1.not base64!")).toBe(false);
+    expect(b.data).toEqual(emptySave());
+    expect(b.importCode(`  ${code}\n`)).toBe(true);
+    expect(b.data).toEqual(a.data);
+  });
+
+  it("reset starts over", () => {
+    const store = memoryStore();
+    const p = new Progress(store);
+    p.recordRun(report());
+    p.reset();
+    expect(new Progress(store).data).toEqual(emptySave());
+  });
+
+  it("never writes over a save from a newer version", () => {
+    const newer = JSON.stringify({ version: SAVE_VERSION + 1, merit: 99 });
+    const store = memoryStore({ "lastBanner.save": newer });
+    const p = new Progress(store);
+    expect(p.readOnly).toBe(true);
+    p.recordRun(report());
+    expect(store.data["lastBanner.save"]).toBe(newer);
+  });
+
+  it("survives storage that throws or holds garbage", () => {
+    const broken: Store = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+    };
+    const p = new Progress(broken);
+    expect(() => p.recordRun(report())).not.toThrow();
+    expect(new Progress(memoryStore({ "lastBanner.save": "{oops" })).data).toEqual(emptySave());
+  });
+});
+
+describe("readSave", () => {
+  it("drops unknown ids, bad numbers and levels past the max", () => {
+    const save = readSave({
+      version: 1,
+      merit: -5,
+      armory: { vigor: 99, lodestone: "2", nope: 3 },
+      unlocked: ["reroll", "reroll", "flying"],
+      records: { runs: 3.7, wins: Number.NaN },
+      codex: { enemies: ["skeleton", "dragon"], soldiers: "footman", forms: [ALL_FORMS[1]] },
+    })!;
+    expect(save.merit).toBe(0);
+    expect(save.armory).toEqual({ vigor: ARMORY.vigor.costs.length });
+    expect(save.unlocked).toEqual(["reroll"]);
+    expect(save.records.runs).toBe(3);
+    expect(save.records.wins).toBe(0);
+    expect(save.codex).toEqual({ enemies: ["skeleton"], soldiers: [], forms: [ALL_FORMS[1]] });
+  });
+
+  it("treats anything that is not an object as an empty save", () => {
+    expect(readSave(null)).toEqual(emptySave());
+    expect(readSave("text")).toEqual(emptySave());
+  });
+});
