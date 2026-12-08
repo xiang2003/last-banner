@@ -22,6 +22,8 @@ export interface EnemyKind {
   /** Clip speed at which the walk animation's stride matches 1 m/s of movement. */
   clipSpeed: number;
   contactDamage: number;
+  /** Burn stacks its body adds to the hero (0 or absent: none). */
+  contactBurn?: number;
   /** Multiplies knock-back (0 = immovable). */
   knockback: number;
   /** Its corpse can be raised by a necromancer. */
@@ -114,6 +116,8 @@ export class EnemySwarm {
   /** The crowd's meshes, one per VAT-drawn kind. */
   readonly group = new THREE.Group();
   readonly kinds: readonly EnemyKind[];
+  /** The most burn stacks of any enemy touching the hero in the last update (0 = none). */
+  contactBurn = 0;
   readonly x: Float32Array;
   readonly z: Float32Array;
   readonly hp: Float32Array;
@@ -537,6 +541,7 @@ export class EnemySwarm {
     const friction = Math.exp(-dt * CORPSE_FRICTION);
     const turn = 1 - Math.exp(-dt * TURN_RATE);
     let touchDamage = 0;
+    let touchBurn = 0;
     const nb = blockers?.count ?? 0;
     if (blockers) {
       blockers.touching.fill(0, 0, nb);
@@ -646,7 +651,10 @@ export class EnemySwarm {
         z[i] = hz + (hdz / hd) * keepOut;
       }
       const touch = keepOut + contactReach;
-      if (hd2 <= touch * touch && k.contactDamage > touchDamage) touchDamage = k.contactDamage;
+      if (hd2 <= touch * touch) {
+        if (k.contactDamage > touchDamage) touchDamage = k.contactDamage;
+        if ((k.contactBurn ?? 0) > touchBurn) touchBurn = k.contactBurn!;
+      }
       if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach, k.contactDamage);
 
       // Face the hero rather than the jittery velocity, so a jammed crowd still reads as "coming at you".
@@ -654,6 +662,7 @@ export class EnemySwarm {
     }
 
     this.writeInstances(now);
+    this.contactBurn = touchBurn;
     return touchDamage;
   }
 

@@ -14,6 +14,31 @@ export const BALANCE = {
     regen: 0.25,
   },
 
+  /**
+   * Burning (the abyss): fire hits add stacks; each stack burns the hero every tick, and one stack
+   * falls off every `decay` seconds away from fire. Ordinary fire never kills: it wears the hero
+   * down to half HP at most, so it pressures but never finishes; only bosses' fire can kill.
+   */
+  burn: {
+    maxStacks: 5,
+    /** Damage per second of one stack. */
+    dpsPerStack: 2,
+    /** Seconds between burn ticks. */
+    tick: 0.5,
+    /** Seconds for one stack to fall off (refreshed whenever fire adds a stack). */
+    decay: 1.5,
+    /** Regen multiplier while burning. */
+    regenMul: 0.5,
+    /** Ordinary fire never burns the hero below this share of max HP (lethal fire has no floor). */
+    floor: 0.5,
+    /** Burning ground: stacks it adds to the hero per second standing in it. */
+    groundStacksPerSecond: 1,
+    /** Burning ground: damage per second to a soldier standing in it (soldiers do not stack). */
+    groundSoldierDps: 3,
+    /** Seconds before a burning body (an imp) can set the hero on fire again. */
+    contactEvery: 2,
+  },
+
   enemy: {
     baseHp: 10,
     /** Enemy HP multiplies by this every minute survived. */

@@ -105,6 +105,94 @@ describe("EnemyAI", () => {
     expect(Math.hypot(swarm.x[i], swarm.z[i])).toBeGreaterThan(5);
   });
 
+  it("a legionary up close plants its feet and thrusts along a line", () => {
+    const { swarm, hazards, hero, step } = world();
+    const i = spawn(swarm, "legionary", 1.8, 0);
+    swarm.root(i, 1e9);
+    step(0.05);
+    const thrust = hazards.list.find((h) => h.role === "strike");
+    expect(thrust?.shape).toBe("line");
+    expect(thrust!.dirX).toBeCloseTo(-1);
+    expect(swarm.mode[i]).toBe(MODE.hold);
+    step(ENEMIES.legionary.windup);
+    expect(hero.maxHp - hero.hp).toBe(ENEMIES.legionary.thrustDamage);
+  });
+
+  it("a legionary's thrust misses a hero who stepped aside", () => {
+    const { swarm, hazards, hero, step } = world();
+    const i = spawn(swarm, "legionary", 1.8, 0);
+    swarm.root(i, 1e9);
+    step(0.05);
+    expect(hazards.list.some((h) => h.role === "strike")).toBe(true);
+    hero.position.set(0, 0, 1.5);
+    step(ENEMIES.legionary.windup);
+    expect(hero.hp).toBe(hero.maxHp);
+  });
+
+  it("a spine hurler throws a fan of three spines, each announced", () => {
+    const { swarm, hazards, step } = world();
+    spawn(swarm, "spineHurler", 6, 0);
+    step(0.1);
+    expect(hazards.list.filter((h) => h.role === "warning" && h.shape === "line")).toHaveLength(3);
+    step(ENEMIES.spineHurler.windup);
+    expect(hazards.shotCount).toBe(3);
+    // The widest angle between two of the spines is the fan's spread.
+    let widest = 0;
+    for (let a = 0; a < 3; a++) {
+      for (let b = a + 1; b < 3; b++) {
+        const dot = hazards.shotDx[a] * hazards.shotDx[b] + hazards.shotDz[a] * hazards.shotDz[b];
+        widest = Math.max(widest, Math.acos(Math.min(1, dot)));
+      }
+    }
+    expect(widest).toBeCloseTo(ENEMIES.spineHurler.fan.spread, 2);
+  });
+
+  it("a censer bearer up close pulses fire around itself after a warning", () => {
+    const { swarm, hazards, hero, step } = world();
+    const i = spawn(swarm, "censerBearer", 1.5, 0);
+    swarm.root(i, 1e9);
+    step(0.05);
+    const pulse = hazards.list.find((h) => h.role === "strike");
+    expect(pulse?.shape).toBe("circle");
+    expect(pulse!.burn).toBe(ENEMIES.censerBearer.pulse.burn);
+    expect(hero.burnStacks).toBe(0);
+    step(ENEMIES.censerBearer.pulse.windup);
+    expect(hero.burnStacks).toBe(ENEMIES.censerBearer.pulse.burn);
+  });
+
+  it("a nightmare rider's dash leaves a trail of fire behind it", () => {
+    const { swarm, hazards, step } = world();
+    spawn(swarm, "nightmareRider", 8, 0);
+    const def = ENEMIES.nightmareRider;
+    step(def.windup + def.dashRange / def.dashSpeed + 0.2);
+    const trail = hazards.list.find((h) => h.role === "zone" && h.burn > 0);
+    expect(trail?.shape).toBe("line");
+    expect(trail!.length).toBe(def.dashRange);
+  });
+
+  it("a magma colossus leaves burning ground where its dash ends", () => {
+    const { swarm, hazards, step } = world();
+    spawn(swarm, "magmaColossus", 8, 0);
+    const def = ENEMIES.magmaColossus;
+    step(def.windup + def.dashRange / def.dashSpeed + 0.2);
+    const fire = hazards.list.find((h) => h.role === "zone" && h.burn > 0);
+    expect(fire?.shape).toBe("circle");
+    expect(fire!.radius).toBe(def.slamFire.radius);
+  });
+
+  it("a cultist summoner's ritual also calls a hex of fire down on the hero", () => {
+    const { swarm, hazards, step } = world();
+    spawn(swarm, "cultistSummoner", 3, 0);
+    let hex: (typeof hazards.list)[number] | undefined;
+    for (let t = 0; t < 3 && !hex; t += 0.1) {
+      step(0.1);
+      hex = hazards.list.find((h) => h.role === "strike" && h.burn > 0);
+    }
+    expect(Math.hypot(hex!.x, hex!.z)).toBeLessThan(0.01);
+    expect(hex!.radius).toBe(ENEMIES.cultistSummoner.hex.radius);
+    expect(hex!.burnLethal).toBe(false);
+  });
+
   it("a cultist summoner calls imps from bare ground", () => {
     const { swarm, step } = world();
     spawn(swarm, "cultistSummoner", 3, 0);
@@ -179,6 +267,7 @@ describe("Bosses", () => {
     const brain = new AbyssExecutionerBrain(swarm.uid[i]);
     const seen = new Set<number>();
     const order: string[] = [];
+    let slamBurn = 0;
     const pattern = EXECUTIONER.every + EXECUTIONER.chopGap * EXECUTIONER.chops + 0.5;
     for (let t = 0; t < pattern; t += 0.1) {
       step(0.1, brain);
@@ -186,13 +275,25 @@ describe("Bosses", () => {
         if (h.role === "strike" && !seen.has(h.id)) {
           seen.add(h.id);
           order.push(h.shape);
+          if (h.shape === "circle") slamBurn = h.burn;
         }
       }
     }
     expect(order).toEqual(["line", "line", "circle"]);
+    expect(slamBurn).toBe(EXECUTIONER.slamBurn);
     expect(aliveOf(swarm, "imp")).toBe(0);
     for (let t = 0; t < EXECUTIONER.every * 2 + 3 && aliveOf(swarm, "imp") === 0; t += 0.1) step(0.1, brain);
     expect(aliveOf(swarm, "imp")).toBe(EXECUTIONER.summonCount);
+  });
+
+  it("the Ash Duke surges the lava after a while even unhurt, so he cannot hang back forever", () => {
+    const { swarm, step } = world();
+    const i = spawn(swarm, "ashDuke", 7, 0, 1000);
+    const brain = new AshDukeBrain(swarm.uid[i]);
+    step(ASH_DUKE.surgeAfter - 1, brain);
+    expect(brain.phase).toBe(1);
+    step(ASH_DUKE.castTime + 1.2, brain);
+    expect(brain.phase).toBe(2);
   });
 
   it("the Ash Duke rains meteors, then surges the lava, then judges with crosses of fire", () => {
@@ -201,8 +302,13 @@ describe("Bosses", () => {
     const brain = new AshDukeBrain(swarm.uid[i]);
     step(ASH_DUKE.meteorEvery * 0.6 + 0.2, brain);
     expect(brain.phase).toBe(1);
-    // One meteor always falls right on the hero.
-    expect(hazards.list.some((h) => h.shape === "circle" && Math.hypot(h.x, h.z) < 0.01)).toBe(true);
+    // One meteor always falls right on the hero, and its fire can kill.
+    const meteor = hazards.list.find((h) => h.shape === "circle" && Math.hypot(h.x, h.z) < 0.01);
+    expect(meteor?.burn).toBe(ASH_DUKE.meteorBurn);
+    expect(meteor!.burnLethal).toBe(true);
+    // Before the judgement, meteors leave no burning ground.
+    step(ASH_DUKE.meteorWarn + 0.2, brain);
+    expect(hazards.list.some((h) => h.role === "zone" && h.burn > 0)).toBe(false);
 
     swarm.damage(i, 1000 * (1 - ASH_DUKE.surgeAt) + 1, 0, 0);
     hazards.clear();
@@ -215,6 +321,13 @@ describe("Bosses", () => {
     hazards.clear();
     step(ASH_DUKE.castTime + 0.2, brain);
     expect(brain.phase).toBe(3);
-    expect(hazards.list.filter((h) => h.shape === "line" && h.role === "strike")).toHaveLength(4);
+    const crosses = hazards.list.filter((h) => h.shape === "line" && h.role === "strike");
+    expect(crosses).toHaveLength(4);
+    expect(crosses.every((h) => h.burn === ASH_DUKE.crossBurn && h.burnLethal)).toBe(true);
+    // In the judgement, every meteor that lands leaves a pool of lethal fire.
+    step(ASH_DUKE.meteorEvery * 0.8 + ASH_DUKE.meteorWarn + 0.3, brain);
+    const pools = hazards.list.filter((h) => h.role === "zone" && h.burn > 0);
+    expect(pools.length).toBe(ASH_DUKE.meteors);
+    expect(pools.every((h) => h.burnLethal)).toBe(true);
   });
 });

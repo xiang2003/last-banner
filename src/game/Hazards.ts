@@ -1,3 +1,4 @@
+import { BALANCE } from "../content/balance";
 import type { Effects } from "../render/Effects";
 import type { Army } from "./army/Army";
 import type { Cues } from "./cues";
@@ -18,7 +19,10 @@ import type { Hero } from "./Hero";
  */
 export type HazardShape = "circle" | "line" | "arc" | "ring" | "storm";
 
-/** strike: lands once after the warning. zone: slows while it lasts. warning: shown, never lands. */
+/**
+ * strike: lands once after the warning. zone: slows (and, with `burn`, sets fire) while it lasts.
+ * warning: shown, never lands.
+ */
 export type HazardRole = "strike" | "zone" | "warning";
 
 export interface Hazard {
@@ -44,6 +48,13 @@ export interface Hazard {
   damage: number;
   /** Zone: hero speed multiplier inside. */
   slow: number;
+  /**
+   * Fire. Strike: burn stacks it adds to the hero it hits. Zone: burning ground, adding this many
+   * stacks per BALANCE.burn.groundStacksPerSecond to a hero standing in it and burning soldiers.
+   */
+  burn: number;
+  /** Its fire may burn the hero to death (bosses). */
+  burnLethal: boolean;
   color: number;
 }
 
@@ -58,6 +69,7 @@ const MAX_SHOTS = 96;
 const SHOT_RADIUS = 0.3;
 const HERO_RADIUS = 0.5;
 const SOLDIER_RADIUS = 0.45;
+const BURN = BALANCE.burn;
 
 export class Hazards {
   /** Active hazards (read-only outside). */
@@ -74,10 +86,16 @@ export class Hazards {
   private readonly shotSpeed = new Float32Array(MAX_SHOTS);
   private readonly shotLeft = new Float32Array(MAX_SHOTS);
   private readonly shotDamage = new Float32Array(MAX_SHOTS);
+  private readonly shotBurn = new Uint8Array(MAX_SHOTS);
   readonly shotColor = new Uint32Array(MAX_SHOTS);
 
   /** Hero speed multiplier from zones this frame (1 = none). */
   heroSlow = 1;
+  /** Stacks per second of the hottest burning ground under the hero this frame (0 = none). */
+  heroFire = 0;
+  /** When burning ground may next add stacks to the hero, and next burn the soldiers in it. */
+  private heroFireAt = 0;
+  private soldierFireAt = 0;
   /** Where landed strikes and enemy shots are reported as moments to feel (set by the session). */
   cues?: Cues;
 
@@ -90,6 +108,13 @@ export class Hazards {
   zone(now: number, seconds: number, slow: number, spec: HazardSpec): Hazard {
     const h = this.add("zone", now, now + seconds, 0, spec);
     h.slow = slow;
+    return h;
+  }
+
+  /** Burning ground for `seconds`: sets the hero on fire and burns soldiers while they stand in it. */
+  fire(now: number, seconds: number, spec: HazardSpec): Hazard {
+    const h = this.add("zone", now, now + seconds, 0, spec);
+    h.burn = spec.burn ?? 1;
     return h;
   }
 
@@ -108,6 +133,7 @@ export class Hazards {
     damage: number,
     range: number,
     color = 0xff6a7a,
+    burn = 0,
   ): void {
     if (this.shotCount >= MAX_SHOTS) return;
     this.cues?.emit("enemyShot", x, z);
@@ -120,6 +146,7 @@ export class Hazards {
     this.shotSpeed[s] = speed;
     this.shotLeft[s] = range;
     this.shotDamage[s] = damage;
+    this.shotBurn[s] = burn;
     this.shotColor[s] = color;
   }
 
@@ -165,13 +192,28 @@ export class Hazards {
     const hx = hero.position.x;
     const hz = hero.position.z;
     let slow = 1;
+    let fire = 0;
+    let lethalFire = false;
+    const burnSoldiers = harmful && army !== undefined && now >= this.soldierFireAt;
+    if (burnSoldiers) this.soldierFireAt = now + BURN.tick;
     for (let k = this.list.length - 1; k >= 0; k--) {
       const h = this.list[k];
-      if (h.role === "zone" && harmful && Hazards.contains(h, hx, hz, 0)) slow = Math.min(slow, h.slow);
+      if (h.role === "zone" && harmful) {
+        if (Hazards.contains(h, hx, hz, 0)) {
+          slow = Math.min(slow, h.slow);
+          if (h.burn > fire) fire = h.burn;
+          lethalFire ||= h.burn > 0 && h.burnLethal;
+        }
+        if (h.burn > 0 && burnSoldiers) this.burnSoldiers(h, army, now);
+      }
       if (now < h.at) continue;
       if (h.role === "strike") {
         if (harmful) {
-          if (Hazards.contains(h, hx, hz, HERO_RADIUS)) hero.takeDamage(h.damage, now);
+          if (Hazards.contains(h, hx, hz, HERO_RADIUS)) {
+            // Invulnerability stops the blow, not the fire: being hit a moment ago is no shelter.
+            hero.takeDamage(h.damage, now);
+            hero.ignite(h.burn, now, h.burnLethal);
+          }
           if (army) {
             for (const s of army.list) {
               if (s.alive && Hazards.contains(h, s.position.x, s.position.z, SOLDIER_RADIUS)) {
@@ -186,13 +228,30 @@ export class Hazards {
       this.release(k);
     }
     this.heroSlow = slow;
+    this.heroFire = fire;
+    // Standing in fire adds stacks at once on stepping in, then once a second (per its rate).
+    if (fire > 0 && now >= this.heroFireAt) {
+      hero.ignite(fire, now, lethalFire);
+      this.heroFireAt = now + 1 / BURN.groundStacksPerSecond;
+    }
     this.updateShots(dt, now, hero, army, harmful);
+  }
+
+  /** One fire tick for the soldiers standing in burning ground `h`. */
+  private burnSoldiers(h: Hazard, army: Army, now: number): void {
+    const damage = BURN.groundSoldierDps * BURN.tick;
+    for (const s of army.list) {
+      if (s.alive && Hazards.contains(h, s.position.x, s.position.z, 0)) army.hurt(s, damage, now);
+    }
   }
 
   clear(): void {
     for (let k = this.list.length - 1; k >= 0; k--) this.release(k);
     this.shotCount = 0;
     this.heroSlow = 1;
+    this.heroFire = 0;
+    this.heroFireAt = 0;
+    this.soldierFireAt = 0;
   }
 
   private updateShots(dt: number, now: number, hero: Hero, army: Army | undefined, harmful: boolean): void {
@@ -209,7 +268,10 @@ export class Hazards {
       const z = this.shotZ[s];
       let hit = false;
       if ((x - hx) ** 2 + (z - hz) ** 2 <= heroReach) {
-        if (harmful) hero.takeDamage(this.shotDamage[s], now);
+        if (harmful) {
+          hero.takeDamage(this.shotDamage[s], now);
+          hero.ignite(this.shotBurn[s], now);
+        }
         hit = true;
       } else if (army) {
         for (const soldier of army.list) {
@@ -234,6 +296,7 @@ export class Hazards {
     this.shotSpeed[s] = this.shotSpeed[last];
     this.shotLeft[s] = this.shotLeft[last];
     this.shotDamage[s] = this.shotDamage[last];
+    this.shotBurn[s] = this.shotBurn[last];
     this.shotColor[s] = this.shotColor[last];
   }
 
@@ -296,6 +359,8 @@ export class Hazards {
     h.at = at;
     h.damage = damage;
     h.slow = 1;
+    h.burn = spec.burn ?? 0;
+    h.burnLethal = spec.burnLethal ?? false;
     h.color = spec.color ?? 0xff4a3a;
     this.list.push(h);
     return h;
@@ -336,6 +401,8 @@ function blank(): Hazard {
     at: 0,
     damage: 0,
     slow: 1,
+    burn: 0,
+    burnLethal: false,
     color: 0,
   };
 }

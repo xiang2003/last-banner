@@ -34,7 +34,7 @@ function flatMaterial(color: number): THREE.MeshBasicMaterial {
 
 /**
  * Draws hazards on the ground: the shape of every telegraphed strike (filling in as it is about
- * to land), slowing zones and harmless aim lines; plus enemy projectiles. Reads Hazards only.
+ * to land), slowing zones, burning ground (flickering) and harmless aim lines; plus enemy projectiles. Reads Hazards only.
  * Every shape has a pulsing hostile edge and every projectile a hostile halo: the fill may be ice
  * or shadow, but the edge says "enemy" (the hero's own effects never draw it).
  * A shape's geometry is built when its hazard appears (a few per second at most) and freed after.
@@ -79,7 +79,9 @@ export class HazardView {
         this.group.add(shape.object);
       }
       shape.seen = frame;
-      const opacity = opacityOf(h, now);
+      let opacity = opacityOf(h, now);
+      // Burning ground flickers, so it never reads as a still (slowing) fog.
+      if (h.role === "zone" && h.burn > 0) opacity *= 0.8 + 0.35 * Math.sin(now * 9 + h.id);
       for (const m of shape.fills) m.opacity = opacity;
       const edge = (h.role === "zone" ? 0.45 : 0.7) + 0.3 * Math.sin(now * 12);
       for (const m of shape.edges) m.opacity = Math.min(opacity * 3, edge);

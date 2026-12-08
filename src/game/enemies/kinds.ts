@@ -25,6 +25,7 @@ export function enemyKinds(vats: Partial<Record<EnemyId, VatData>>): EnemyKind[]
       scale: def.scale,
       clipSpeed: def.clipSpeed,
       contactDamage: def.contactDamage,
+      contactBurn: "burnOnContact" in def ? def.burnOnContact : 0,
       knockback: "knockback" in def ? def.knockback : 1,
       raisable: !elite && def.render === "vat",
     };

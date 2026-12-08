@@ -10,10 +10,20 @@ import type { UnitId } from "./units";
  * - chase: walk at the hero.
  * - shooter: stop at range, aim (a warning line), then fire a projectile at where the hero was.
  * - charger: walk, then wind up (a warning line) and dash in a straight line.
+ * - lancer: walk; up close, plant its feet and thrust along a short telegraphed line.
  * - summoner: keep its distance and periodically raise nearby corpses.
  * - scripted: moved by a boss controller (game/bosses), not by the swarm.
  */
-export type EnemyBehavior = "chase" | "shooter" | "charger" | "summoner" | "scripted";
+export type EnemyBehavior = "chase" | "shooter" | "charger" | "lancer" | "summoner" | "scripted";
+
+/** Fire on the ground (burning ground, see Hazards.fire). */
+export interface GroundFire {
+  radius: number;
+  seconds: number;
+  /** Stacks per second it adds to a hero standing in it. */
+  burn: number;
+  color: number;
+}
 
 export interface EnemyDef {
   name: string;
@@ -48,6 +58,8 @@ export interface EnemyDef {
   windup?: number;
   shotSpeed?: number;
   shotDamage?: number;
+  /** Shoot a fan of `count` shots spread over `spread` radians instead of one. */
+  fan?: { count: number; spread: number };
 
   // charger
   dashSpeed?: number;
@@ -57,6 +69,18 @@ export interface EnemyDef {
   /** Area hit where the dash ends (0 = none). */
   slamRadius?: number;
   slamDamage?: number;
+  /** Where the dash's slam lands, the ground burns on. */
+  slamFire?: GroundFire;
+  /** The dash leaves burning ground along its path for `seconds`. */
+  trail?: { seconds: number; width: number; burn: number };
+
+  // lancer (also uses windup and cooldown)
+  /** Thrusts once the hero is closer than this. */
+  thrustTrigger?: number;
+  thrustLength?: number;
+  /** Half-width of the thrust's line. */
+  thrustWidth?: number;
+  thrustDamage?: number;
 
   // summoner
   castEvery?: number;
@@ -64,10 +88,24 @@ export interface EnemyDef {
   raiseCount?: number;
   /** The enemy id it raises from bare ground when there are too few corpses (default skeleton). */
   summons?: string;
+  /** With each cast it also marks a circle under the hero that bursts into fire `warn` seconds later. */
+  hex?: { radius: number; warn: number; damage: number; burn: number };
 
   /** Leaves a slowing fog where it dies. */
   deathFog?: { radius: number; seconds: number; slow: number; color: number };
+  /** Leaves burning ground where it dies. */
+  deathFire?: GroundFire;
+  /** Burn stacks it adds to the hero when its body hits (contact damage that lands). */
+  burnOnContact?: number;
+  /**
+   * Every `every` seconds, once the hero is within `trigger`, it stops and pulses fire around itself
+   * after a `windup`-second warning: a circle of `radius` hitting for `damage` and `burn` stacks.
+   */
+  pulse?: { every: number; trigger: number; windup: number; radius: number; damage: number; burn: number };
 }
+
+/** Colour of enemy fire on the ground (the hostile edge is drawn around it anyway). */
+export const FIRE_COLOR = 0xff5a1a;
 
 export const ENEMIES = {
   skeleton: {
@@ -242,12 +280,13 @@ export const ENEMIES = {
     contactDamage: 3,
     xp: 1,
     clipSpeed: 1.8,
+    burnOnContact: 1,
   },
   legionary: {
     name: "惡魔軍團兵",
     unit: "demon-legionary",
     render: "vat",
-    behavior: "chase",
+    behavior: "lancer",
     hpMul: 1.2,
     speedMin: 1.5,
     speedMax: 2.3,
@@ -256,6 +295,12 @@ export const ENEMIES = {
     contactDamage: 4,
     xp: 1,
     clipSpeed: 1.8,
+    thrustTrigger: 2.4,
+    windup: 0.8,
+    cooldown: 6,
+    thrustLength: 3,
+    thrustWidth: 0.45,
+    thrustDamage: 3,
   },
   spineHurler: {
     name: "棘刺投手",
@@ -271,10 +316,11 @@ export const ENEMIES = {
     xp: 2,
     clipSpeed: 1.8,
     range: 8,
-    cooldown: 4.2,
+    cooldown: 5,
     windup: 0.75,
     shotSpeed: 11,
-    shotDamage: 7,
+    shotDamage: 3,
+    fan: { count: 3, spread: 0.52 },
   },
   censerBearer: {
     name: "提爐者",
@@ -289,7 +335,8 @@ export const ENEMIES = {
     contactDamage: 4,
     xp: 2,
     clipSpeed: 1.2,
-    deathFog: { radius: 2.4, seconds: 4.5, slow: 0.55, color: 0xc0582a },
+    pulse: { every: 7, trigger: 3.2, windup: 0.9, radius: 2.2, damage: 2, burn: 1 },
+    deathFire: { radius: 1.6, seconds: 2.5, burn: 1, color: 0xff5a1a },
   },
   nightmareRider: {
     name: "夢魘騎士",
@@ -310,6 +357,7 @@ export const ENEMIES = {
     dashSpeed: 12,
     dashRange: 11,
     dashTrigger: 9.5,
+    trail: { seconds: 3, width: 0.55, burn: 1 },
   },
   magmaColossus: {
     name: "熔岩巨像",
@@ -333,6 +381,7 @@ export const ENEMIES = {
     dashTrigger: 8,
     slamRadius: 3,
     slamDamage: 22,
+    slamFire: { radius: 2.4, seconds: 3, burn: 1, color: 0xff5a1a },
   },
   cultistSummoner: {
     name: "邪教召喚師",
@@ -353,6 +402,7 @@ export const ENEMIES = {
     raiseRadius: 7,
     raiseCount: 6,
     summons: "imp",
+    hex: { radius: 1.8, warn: 1.5, damage: 6, burn: 1 },
   },
   abyssExecutioner: {
     name: "深淵處刑者",

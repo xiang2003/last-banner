@@ -46,6 +46,10 @@ export type CueName =
   // Hero and army.
   /** value = damage taken. */
   | "heroHurt"
+  /** The hero catches fire (was not burning); value = stacks added. */
+  | "heroIgnite"
+  /** A burn tick; value = damage. */
+  | "heroBurn"
   | "heroDeath"
   | "soldierDown"
   | "soldierRevive"

@@ -64,13 +64,14 @@ describe("armory", () => {
     expect(boostsFor({}, new Set())).toEqual(NO_BOOSTS);
   });
 
-  it("every bonus stays within +25%, even fully upgraded", () => {
+  it("every bonus stays within +40%, even fully upgraded", () => {
     const max = Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length]));
     const b = boostsFor(max, new Set(Object.keys(UNLOCKS) as (keyof typeof UNLOCKS)[]));
-    for (const mul of [b.heroHpMul, b.pickupMul, b.soldierHpMul]) expect(mul).toBeLessThanOrEqual(1.31);
-    expect(b.heroHpMul).toBeLessThanOrEqual(1.25);
-    expect(b.soldierHpMul).toBeLessThanOrEqual(1.25);
-    expect(b.respawnMul).toBeGreaterThanOrEqual(0.75);
+    for (const mul of [b.heroHpMul, b.pickupMul, b.soldierHpMul, b.soldierDamageMul]) {
+      expect(mul).toBeGreaterThan(1);
+      expect(mul).toBeLessThanOrEqual(1.41);
+    }
+    expect(b.respawnMul).toBeGreaterThanOrEqual(0.6);
     expect(b.rerolls).toBe(2 + 3);
     expect(b.banishes).toBe(2);
   });
@@ -158,7 +159,7 @@ describe("Progress", () => {
     expect(p.armoryCost("vigor")).toBeNull();
     const spent = ARMORY.vigor.costs.reduce((a, b) => a + b, 0);
     expect(p.data.merit).toBe(10_000 - spent);
-    expect(p.boosts().heroHpMul).toBeCloseTo(1.2);
+    expect(p.boosts().heroHpMul).toBeCloseTo(1 + 0.05 * ARMORY.vigor.costs.length);
   });
 
   it("an unlock with a condition opens only once it is met", () => {

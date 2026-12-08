@@ -1,7 +1,8 @@
 /**
  * Meta progression between runs: war merit (戰功) buys permanent armory upgrades and one-time
- * unlocks at the camp. Every bonus is small and capped (about +20% on any stat) so the camp never
- * outweighs the choices made inside a run.
+ * unlocks at the camp. Every bonus is small per level; the caps (about +40% on any stat) are for a
+ * camp grown over many runs, which the abyss is tuned against, and still never outweigh the choices
+ * made inside a run.
  */
 
 import { FACTIONS, type FactionId } from "./army";
@@ -12,6 +13,7 @@ export interface RunBoosts {
   heroHpMul: number;
   pickupMul: number;
   soldierHpMul: number;
+  soldierDamageMul: number;
   /** Fallen soldiers' respawn time multiplier (lower is sooner). */
   respawnMul: number;
   /** Rerolls of a draft's cards per run. */
@@ -28,6 +30,7 @@ export const NO_BOOSTS: RunBoosts = {
   heroHpMul: 1,
   pickupMul: 1,
   soldierHpMul: 1,
+  soldierDamageMul: 1,
   respawnMul: 1,
   rerolls: 0,
   banishes: 0,
@@ -75,7 +78,7 @@ export const ARMORY = {
   vigor: {
     name: "體魄",
     describe: (l: number) => `英雄生命 +${pct(0.05 * l)}`,
-    costs: [40, 90, 150, 230],
+    costs: [40, 90, 150, 230, 320, 420, 540, 680],
     apply: (b: RunBoosts, l: number) => (b.heroHpMul *= 1 + 0.05 * l),
   },
   lodestone: {
@@ -87,13 +90,19 @@ export const ARMORY = {
   muster: {
     name: "軍容",
     describe: (l: number) => `兵種生命 +${pct(0.05 * l)}`,
-    costs: [40, 90, 150, 230],
+    costs: [40, 90, 150, 230, 320, 420, 540, 680],
     apply: (b: RunBoosts, l: number) => (b.soldierHpMul *= 1 + 0.05 * l),
+  },
+  forge: {
+    name: "兵器坊",
+    describe: (l: number) => `兵種傷害 +${pct(0.05 * l)}`,
+    costs: [60, 130, 210, 300, 420, 560],
+    apply: (b: RunBoosts, l: number) => (b.soldierDamageMul *= 1 + 0.05 * l),
   },
   medics: {
     name: "醫護營",
     describe: (l: number) => `兵種復活冷卻 −${pct(0.08 * l)}`,
-    costs: [50, 110, 180],
+    costs: [50, 110, 180, 260, 350],
     apply: (b: RunBoosts, l: number) => (b.respawnMul *= 1 - 0.08 * l),
   },
   supply: {

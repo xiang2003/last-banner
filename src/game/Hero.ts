@@ -5,12 +5,17 @@ import { applyUnitMaterials } from "../render/materials";
 import { turnToward, yawToward } from "./angles";
 import type { Cues } from "./cues";
 import type { MoveVector } from "./Input";
+import { BALANCE } from "../content/balance";
+
+const BURN = BALANCE.burn;
 
 const FADE = 0.15;
 const TURN_RATE = 14;
 const HURT_FLASH = 0.12;
 const HURT_COLOR = new THREE.Color(0.9, 0.15, 0.1);
 const NO_GLOW = new THREE.Color(0, 0, 0);
+const BURN_GLOW = new THREE.Color(0.55, 0.18, 0.02);
+const glow = new THREE.Color();
 
 export interface HeroStats {
   maxHp: number;
@@ -50,6 +55,12 @@ export class Hero {
   onLethal?: () => boolean;
   /** Where hits are reported as moments to feel (set by the session). */
   cues?: Cues;
+  /** Burn stacks (0 = not burning); see BALANCE.burn. */
+  burnStacks = 0;
+  /** True while a stack from lethal fire (a boss's) burns: then burning can kill. */
+  private burnLethal = false;
+  private burnTickAt = 0;
+  private burnDecayAt = 0;
   private invulnerableUntil = 0;
   private hurtUntil = 0;
   private model!: THREE.Object3D;
@@ -122,6 +133,7 @@ export class Hero {
     this.regen = this.stats.regen;
     this.invulnerableUntil = 0;
     this.hurtUntil = 0;
+    this.extinguish();
     this.position.set(0, 0, 0);
     this.mixer.stopAllAction();
     this.active = undefined;
@@ -144,6 +156,64 @@ export class Hero {
     return true;
   }
 
+  /**
+   * Set the hero on fire: add `stacks` (up to the max) and refresh the decay timer. `lethal` fire
+   * (bosses) may burn the hero to death; ordinary fire stops at BALANCE.burn.floor of max HP.
+   */
+  ignite(stacks: number, now: number, lethal = false): void {
+    if (!this.alive || stacks <= 0) return;
+    if (this.burnStacks === 0) {
+      this.burnTickAt = now + BURN.tick;
+      this.cues?.emit("heroIgnite", this.position.x, this.position.z, 0, stacks);
+    }
+    this.burnStacks = Math.min(BURN.maxStacks, this.burnStacks + stacks);
+    this.burnDecayAt = now + BURN.decay;
+    if (lethal) this.burnLethal = true;
+  }
+
+  /** Put out every stack at once. */
+  extinguish(): void {
+    this.burnStacks = 0;
+    this.burnLethal = false;
+  }
+
+  /**
+   * Burn ticks and stacks falling off; called by the session only while the run is on (fire does
+   * not burn through a level-up draft or after the run ends).
+   */
+  updateBurn(now: number): void {
+    while (this.burnStacks > 0 && this.alive) {
+      if (now >= this.burnDecayAt && this.burnDecayAt <= this.burnTickAt) {
+        this.burnStacks--;
+        this.burnDecayAt += BURN.decay;
+        if (this.burnStacks === 0) this.burnLethal = false;
+      } else if (now >= this.burnTickAt) {
+        this.burn(this.burnStacks * BURN.dpsPerStack * BURN.tick);
+        this.burnTickAt += BURN.tick;
+      } else {
+        break;
+      }
+    }
+  }
+
+  /** One burn tick: the shield soaks it, armor and invulnerability do not. */
+  private burn(amount: number): void {
+    const absorbed = Math.min(this.shield, amount);
+    this.shield -= absorbed;
+    // Ordinary fire wears the hero down to its floor, never past it (nor lower than blows left it).
+    const floor = this.burnLethal ? 0 : Math.min(this.hp, this.maxHp * BURN.floor);
+    const before = this.hp;
+    this.hp = Math.max(floor, this.hp - (amount - absorbed));
+    if (this.hp < before) this.cues?.emit("heroBurn", this.position.x, this.position.z, 0, before - this.hp);
+    if (this.hp <= 0) {
+      this.onLethal?.();
+      if (!this.alive) {
+        this.extinguish();
+        this.play(this.death, 0.1);
+      }
+    }
+  }
+
   /** Raise the shield to `amount` (shields do not stack). */
   addShield(amount: number): void {
     if (this.alive) this.shield = Math.max(this.shield, amount);
@@ -163,7 +233,8 @@ export class Hero {
 
   update(dt: number, move: MoveVector, now: number): void {
     if (this.alive) {
-      if (this.regen > 0) this.hp = Math.min(this.maxHp, this.hp + this.regen * dt);
+      const regen = this.burnStacks > 0 ? this.regen * BURN.regenMul : this.regen;
+      if (regen > 0) this.hp = Math.min(this.maxHp, this.hp + regen * dt);
       const moving = move.x !== 0 || move.z !== 0;
       if (moving) {
         const step = this.speed * this.speedMul * this.slowMul * dt;
@@ -175,8 +246,13 @@ export class Hero {
       }
       this.play(moving ? this.run : this.idle);
     }
-    const hurt = now < this.hurtUntil;
-    for (const m of this.materials) m.emissive.copy(hurt ? HURT_COLOR : NO_GLOW);
+    // A hit flashes red; burning flickers orange, brighter with more stacks.
+    if (now < this.hurtUntil) glow.copy(HURT_COLOR);
+    else if (this.burnStacks > 0) {
+      const flicker = 0.55 + 0.45 * Math.abs(Math.sin(now * 17)) * (0.6 + 0.4 * Math.sin(now * 5.3));
+      glow.copy(BURN_GLOW).multiplyScalar(flicker * (0.6 + (0.4 * this.burnStacks) / BURN.maxStacks));
+    } else glow.copy(NO_GLOW);
+    for (const m of this.materials) m.emissive.copy(glow);
     this.mixer.update(dt);
   }
 
