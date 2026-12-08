@@ -2,15 +2,18 @@
  * Balance simulation: plays whole runs headless with a simple bot and reports how they go.
  * Three runs per seed: one that keeps its recruits ("army"), one that disbands them at once
  * ("solo", same upgrades otherwise), and an army run with the camp's armory fully upgraded
- * ("maxed"; the bot never rerolls or banishes, so only the stat bonuses count). M4's goals: a decent player can finish the stage (beat the
- * Lich King at 10:00), it is not a walkover, and the army still clearly matters.
+ * ("maxed"; the bot never rerolls or banishes, so only the stat bonuses count). M4's goals: a decent
+ * player can finish the graveyard (beat the Lich King at 10:00), it is not a walkover, and the army
+ * still clearly matters. M10a's: the abyss is harder for a fresh camp, and a player whose camp has
+ * grown can finish it, but not as a walkover.
  * Slow (minutes), so it is not part of `npm test`; run it with `npm run sim` after changing
- * anything in content/ (balance, enemies, stage1, upgrades, army).
+ * anything in content/ (balance, enemies, stages, upgrades, army).
  */
 import { expect, it } from "vitest";
 import { ARMORY, ARMORY_IDS, UNLOCK_IDS, boostsFor, NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE } from "../content/balance";
 import { DEFAULT_HERO, HERO_IDS, HEROES, type HeroId } from "../content/heroes";
+import type { StageId } from "../content/stages";
 import { makeArmy, makeGameSwarm, makeGems, makeHero } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
 import type { EnemySwarm } from "./EnemySwarm";
@@ -19,8 +22,9 @@ import type { MoveVector } from "./Input";
 import { Bot, BOT_STEP } from "./Bot";
 import { Session } from "./Session";
 
-// Tuning switches from the environment (SIM_ONLY=army or SIM_ONLY=heroes, SIM_HERO=paladin,
-// SIM_SEEDS=1,2,3, SIM_TRACE=1 to log boss fights every 20 s); the sim runs under Node.
+// Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes or SIM_ONLY=abyss,
+// SIM_HERO=paladin, SIM_SEEDS=1,2,3, SIM_TRACE=1 to log boss fights every 20 s); the sim runs under
+// Node.
 declare const process: { env: Record<string, string | undefined> };
 
 /** Keep recruited soldiers (army), disband them as soon as they join (solo), or army with a maxed camp. */
@@ -41,6 +45,8 @@ const ARMY_WIN_RATE: [number, number] = [0.3, 0.9];
 const HERO_WIN_RATE: [number, number] = [0.3, 0.9];
 /** A fully upgraded camp helps but must not make the stage a walkover. */
 const MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
+/** On the abyss, a maxed camp's army run wins in this band (and a fresh camp less than on the graveyard). */
+const ABYSS_MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
 /** …and the median army run reaches the Death Knight's minute at least. */
 const ARMY_MEDIAN_MIN = 480;
 /** The army matters: recruiting buys this much more time (median) than going solo. */
@@ -121,12 +127,17 @@ function nearestEnemy(swarm: EnemySwarm, hero: Hero): string {
   return name;
 }
 
-function play(picks: Picks, seed: number, heroId: HeroId = DEFAULT_HERO): RunResult {
+function play(
+  picks: Picks,
+  seed: number,
+  heroId: HeroId = DEFAULT_HERO,
+  stageId: StageId = "graveyard",
+): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
   const gems = makeGems(BALANCE.xp.maxGems);
   const session = new Session({ hero, army: makeArmy(seed), swarm, gems, time, rng: seededRng(seed + 100) });
-  session.restart(picks === "maxed" ? MAXED_BOOSTS : NO_BOOSTS, heroId);
+  session.restart(picks === "maxed" ? MAXED_BOOSTS : NO_BOOSTS, heroId, stageId);
   const taken = trackDamage(session);
   const move: MoveVector = { x: 0, z: 0 };
   const bot = new Bot(seed);
@@ -166,8 +177,8 @@ function median(values: number[]): number {
 }
 
 it("a kiting player with an army can finish the stage, and the army matters", { timeout: 1_800_000 }, () => {
-  const only = process.env.SIM_ONLY as Picks | "heroes" | undefined;
-  if (only === "heroes" || process.env.SIM_HERO) return;
+  const only = process.env.SIM_ONLY as Picks | "heroes" | "abyss" | undefined;
+  if (only === "heroes" || only === "abyss" || process.env.SIM_HERO) return;
   const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SEEDS;
   const rows: string[] = [];
   const seconds: Record<Picks, number[]> = { solo: [], army: [], maxed: [] };
@@ -247,3 +258,43 @@ it("every other hero can finish the stage too, but not as a walkover", { timeout
     });
   }
 });
+
+it(
+  "the abyss is harder, and a grown camp can finish it but not as a walkover",
+  { timeout: 1_800_000 },
+  () => {
+    const only = process.env.SIM_ONLY;
+    if (only !== undefined && only !== "abyss") return;
+    const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SEEDS;
+    const wins: Record<"army" | "maxed", number> = { army: 0, maxed: 0 };
+    const seconds: Record<"army" | "maxed", number[]> = { army: [], maxed: [] };
+    const rows: string[] = [];
+    let graveyardWins = 0;
+    for (const seed of seeds) if (play("army", seed).won) graveyardWins++;
+    for (const picks of ["army", "maxed"] as const) {
+      for (const seed of seeds) {
+        const r = play(picks, seed, DEFAULT_HERO, "abyss");
+        seconds[picks].push(r.seconds);
+        if (r.won) wins[picks]++;
+        rows.push(
+          `abyss ${picks} seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  hurt ${Math.round(r.taken.contact)}/${Math.round(r.taken.hazard)}  alive ${r.alive}  [${r.weapons}] {${r.soldiers}}`,
+        );
+        console.info(rows.at(-1));
+      }
+    }
+    const n = seeds.length;
+    console.info(
+      [
+        "",
+        ...rows,
+        `abyss median: army ${median(seconds.army)}s, maxed ${median(seconds.maxed)}s; wins: army ${wins.army}/${n}, ` +
+          `maxed ${wins.maxed}/${n} (graveyard army ${graveyardWins}/${n})`,
+      ].join("\n"),
+    );
+    if (process.env.SIM_SEEDS) return;
+    const maxedRate = wins.maxed / n;
+    expect(maxedRate).toBeGreaterThanOrEqual(ABYSS_MAXED_WIN_RATE[0]);
+    expect(maxedRate).toBeLessThanOrEqual(ABYSS_MAXED_WIN_RATE[1]);
+    expect(wins.army).toBeLessThan(graveyardWins);
+  },
+);

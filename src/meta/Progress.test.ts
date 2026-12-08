@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ARMORY, ARMORY_IDS, MERIT, NO_BOOSTS, UNLOCKS, boostsFor } from "../content/armory";
+import { STAGES } from "../content/stages";
 import type { RunReport } from "../game/Session";
 import { ALL_FORMS, Progress, SAVE_VERSION, emptySave, meritFor, readSave, type Store } from "./Progress";
 
@@ -17,6 +18,7 @@ function memoryStore(initial: Record<string, string> = {}): Store & { data: Reco
 function report(patch: Partial<RunReport> = {}): RunReport {
   return {
     hero: "commander",
+    stage: "graveyard",
     won: false,
     retreated: false,
     seconds: 300,
@@ -118,6 +120,30 @@ describe("Progress", () => {
     expect(p.data.records.wins).toBe(2);
   });
 
+  it("winning the graveyard opens the abyss, whose first clear pays again, with its bonus", () => {
+    const p = new Progress(memoryStore());
+    expect(p.stageOpen("graveyard")).toBe(true);
+    expect(p.stageOpen("abyss")).toBe(false);
+    p.pickStage("abyss");
+    expect(p.data.stage).toBe("graveyard");
+
+    expect(p.recordRun(report({ won: false })).opened).toEqual([]);
+    const won = p.recordRun(report({ won: true, seconds: 600 }));
+    expect(won.opened).toEqual([STAGES.abyss.name]);
+    expect(p.data.cleared).toEqual(["graveyard"]);
+    expect(p.stageOpen("abyss")).toBe(true);
+    expect(p.recordRun(report({ won: true, seconds: 600 })).opened).toEqual([]);
+
+    p.pickStage("abyss");
+    expect(p.data.stage).toBe("abyss");
+    const abyss = p.recordRun(report({ stage: "abyss", won: true, seconds: 600 }));
+    expect(abyss.lines.map((l) => l.label)).toContain("首次通關");
+    const bonus = abyss.lines.find((l) => l.label === "戰場加成")!.amount;
+    const rest = total(abyss.lines) - bonus;
+    expect(bonus).toBe(Math.floor(rest * (STAGES.abyss.meritMul - 1)));
+    expect(p.data.cleared).toEqual(["graveyard", "abyss"]);
+  });
+
   it("buys armory levels with merit, up to the max", () => {
     const p = new Progress(memoryStore());
     expect(p.buyArmory("vigor")).toBe(false);
@@ -208,6 +234,16 @@ describe("readSave", () => {
     expect(save.records.runs).toBe(3);
     expect(save.records.wins).toBe(0);
     expect(save.codex).toEqual({ enemies: ["skeleton"], soldiers: [], forms: [ALL_FORMS[1]] });
+  });
+
+  it("counts an old save's wins as graveyard clears, and never starts on a closed stage", () => {
+    expect(readSave({ version: 1, records: { wins: 2 } })!.cleared).toEqual(["graveyard"]);
+    expect(readSave({ version: 1, records: { wins: 0 } })!.cleared).toEqual([]);
+    expect(readSave({ version: 1, cleared: ["abyss", "moon"], records: { wins: 3 } })!.cleared).toEqual([
+      "abyss",
+    ]);
+    expect(readSave({ version: 1, stage: "abyss" })!.stage).toBe("graveyard");
+    expect(readSave({ version: 1, stage: "abyss", cleared: ["graveyard"] })!.stage).toBe("abyss");
   });
 
   it("treats anything that is not an object as an empty save", () => {

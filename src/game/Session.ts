@@ -5,7 +5,7 @@ import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef, type EnemyId } from "../content/enemies";
 import { SOUL, formsOf, type FormId } from "../content/evolutions";
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
-import { STAGE1, type StageEvent } from "../content/stage1";
+import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
 import type { WeaponId } from "../content/upgrades";
 import type { Effects } from "../render/Effects";
 import { defaultRng, type Rng } from "../util/rng";
@@ -15,6 +15,7 @@ import type { Cues } from "./cues";
 import { Director, type DirectorSink } from "./Director";
 import { createBossBrain, type BossBrain, type BossContext } from "./enemies/bosses";
 import { EnemyAI } from "./enemies/EnemyAI";
+import { Eruptions } from "./Eruptions";
 import type { EnemySwarm } from "./EnemySwarm";
 import type { Gems } from "./Gems";
 import { Hazards } from "./Hazards";
@@ -59,6 +60,7 @@ export interface BossBar {
 /** How a run went, for the camp: merit, records and the codex. */
 export interface RunReport {
   hero: HeroId;
+  stage: StageId;
   won: boolean;
   /** The player walked away from the pause menu. */
   retreated: boolean;
@@ -67,7 +69,7 @@ export interface RunReport {
   level: number;
   /** Elites slain (bosses not included). */
   elites: number;
-  /** Bosses slain (the death knight and the lich king). */
+  /** Bosses slain (each stage's mini-boss and final boss). */
   bosses: number;
   enemies: EnemyId[];
   soldiers: SoldierId[];
@@ -76,7 +78,6 @@ export interface RunReport {
 
 const STILL: MoveVector = { x: 0, z: 0 };
 const DEFS: readonly EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id]);
-const LICH_KING = ENEMY_INDEX.lichKing;
 const ANNOUNCE_TIME = 3.5;
 
 /**
@@ -102,7 +103,10 @@ export class Session {
   /** Latest stage announcement and until when (shared clock) to show it. */
   announcement = "";
   announceUntil = 0;
-  readonly stage = STAGE1;
+  /** Where the run is fought; a restart applies it. */
+  stageId: StageId = DEFAULT_STAGE;
+  /** The stage's lava vents (idle on a stage without them). */
+  readonly eruptions = new Eruptions();
   readonly xp = new Experience();
   readonly loadout = new Loadout();
   readonly hazards: Hazards;
@@ -130,6 +134,8 @@ export class Session {
   private soulKills = 0;
   private readonly weapons = new Map<WeaponId, Weapon>();
   private readonly director: Director;
+  /** The kind whose death wins the run. */
+  private finalKind = 0;
   private readonly ai: EnemyAI;
   private readonly bosses: BossBrain[] = [];
   /** Uids of elites and bosses, for the health bar. */
@@ -192,6 +198,7 @@ export class Session {
       hx: 0,
       hz: 0,
       baseHp: 0,
+      eruptions: this.eruptions,
     };
     parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
     parts.swarm.onBigHit = (i, amount) =>
@@ -201,13 +208,21 @@ export class Session {
   }
 
   /**
-   * Start a new run, with the camp's `boosts` and a hero (by default the ones the last run had).
-   * The hero's model is the caller's business; this sets its stats, weapon, emblem and trait.
+   * Start a new run, with the camp's `boosts`, a hero and a stage (by default the ones the last run
+   * had). The hero's model and the stage's scenery are the caller's business; this sets the hero's
+   * stats, weapon, emblem and trait, and the stage's timeline and vents.
    */
-  restart(boosts: RunBoosts = this.boosts, heroId: HeroId = this.heroId): void {
+  restart(
+    boosts: RunBoosts = this.boosts,
+    heroId: HeroId = this.heroId,
+    stageId: StageId = this.stageId,
+  ): void {
     const { hero, army, swarm, gems, effects } = this.parts;
     this.boosts = boosts;
     this.heroId = heroId;
+    this.stageId = stageId;
+    this.finalKind = ENEMY_INDEX[this.stage.finalBoss];
+    this.eruptions.use(this.stage.eruptions);
     const def = this.heroDef;
     hero.setStats({
       maxHp: def.maxHp,
@@ -236,7 +251,7 @@ export class Session {
     swarm.clear();
     gems.clear();
     hero.reset();
-    this.director.reset();
+    this.director.reset(this.stage);
     this.xp.reset();
     this.loadout.reset(def.weapon);
     this.syncLoadout();
@@ -279,9 +294,10 @@ export class Session {
     if (playing) {
       this.elapsed += dt;
       this.director.update(dt, this.elapsed, swarm.alive, this.sink);
-      const baseHp = enemyHpAt(this.elapsed);
+      const baseHp = enemyHpAt(this.elapsed) * this.stage.hpMul;
       this.ai.update(dt, now, hx, hz, baseHp);
       this.updateBosses(dt, now, hx, hz, baseHp);
+      this.eruptions.update(dt, now, this.elapsed / this.stage.bossAt, hx, hz, this.hazards, this.rng);
     } else {
       this.deadFor += dt;
     }
@@ -403,6 +419,7 @@ export class Session {
   report(): RunReport {
     return {
       hero: this.heroId,
+      stage: this.stageId,
       won: this.state === "won",
       retreated: this.retreated,
       seconds: this.elapsed,
@@ -418,6 +435,10 @@ export class Session {
 
   get heroDef(): HeroDef {
     return HEROES[this.heroId];
+  }
+
+  get stage(): Stage {
+    return STAGES[this.stageId];
   }
 
   /** Seconds of frenzy left (0 when none). */
@@ -544,7 +565,7 @@ export class Session {
     }
     if (def.xp > 0) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
     const elite = "elite" in def && def.elite === true;
-    if (elite && kind !== LICH_KING) this.chests.drop(x, z);
+    if (elite && kind !== this.finalKind) this.chests.drop(x, z);
     this.maybeDropSoul(x, z, elite);
     if (def.deathFog) {
       const fog = def.deathFog;
@@ -553,12 +574,12 @@ export class Session {
         x,
         z,
         radius: fog.radius,
-        color: 0x8a7ab8,
+        color: fog.color,
       });
     }
-    if (kind === LICH_KING) {
+    if (kind === this.finalKind) {
       this.won = true;
-      this.announce("巫妖王倒下了！");
+      this.announce(this.stage.victory);
     }
   }
 

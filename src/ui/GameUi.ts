@@ -193,6 +193,7 @@ export class GameUi {
     const notes = [
       ...outcome.records.map((r) => `新紀錄：${r}`),
       ...(outcome.discovered > 0 ? [`圖鑑新增 ${outcome.discovered} 項`] : []),
+      ...outcome.opened.map((name) => `新戰場開啟：${name}`),
     ];
     if (notes.length > 0) el(this.meritBox, "div", "ui-merit-notes", notes.join("　"));
   }
@@ -249,7 +250,11 @@ export class GameUi {
   private updateStage(): void {
     const s = this.session;
     const bossIn = s.bossIn;
-    this.set(this.countdown, "countdown", bossIn > 0 ? `巫妖王甦醒 ${clock(Math.ceil(bossIn))}` : "");
+    this.set(
+      this.countdown,
+      "countdown",
+      bossIn > 0 ? `${s.stage.countdown} ${clock(Math.ceil(bossIn))}` : "",
+    );
 
     const bar = s.bossBar();
     this.bossBar.style.display = bar ? "block" : "none";

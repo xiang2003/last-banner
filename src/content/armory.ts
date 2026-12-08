@@ -36,7 +36,7 @@ export const MERIT = {
   killsPerMerit: 40,
   /** Each elite (bone golem, necromancer) slain. */
   elite: 4,
-  /** Each boss slain (death knight, lich king). */
+  /** Each boss slain (each stage's mini-boss and final boss). */
   boss: 20,
   /** Clearing the stage. */
   victory: 40,

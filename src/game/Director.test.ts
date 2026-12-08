@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE, enemyHpAt, spawnRateAt } from "../content/balance";
 import { ENEMIES, type EnemyId } from "../content/enemies";
-import { STAGE1 } from "../content/stage1";
+import { STAGES } from "../content/stages";
+
+const STAGE1 = STAGES.graveyard;
 import { seededRng } from "../util/rng";
 import { Director, type DirectorSink } from "./Director";
 

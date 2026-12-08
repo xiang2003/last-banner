@@ -9,6 +9,7 @@ import { ARMY } from "./content/army";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { ENEMIES } from "./content/enemies";
 import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
+import { DEFAULT_STAGE, STAGES, type StageId } from "./content/stages";
 import { FrameProfile, type ProfileSummary } from "./debug/FrameProfile";
 import { Hud } from "./debug/Hud";
 import { Feel } from "./feel/Feel";
@@ -34,15 +35,16 @@ import { FxPool } from "./render/FxPool";
 import { HazardView } from "./render/HazardView";
 import { PixelFxLayer } from "./render/PixelFxLayer";
 import { PixelView } from "./render/PixelView";
+import { VentView } from "./render/VentView";
 import { CampScreen } from "./ui/CampScreen";
 import { GameUi } from "./ui/GameUi";
 import { HeroSelect } from "./ui/HeroSelect";
 import { PauseMenu } from "./ui/PauseMenu";
 import { Settings, type SettingsData } from "./ui/Settings";
+import { StageSelect } from "./ui/StageSelect";
 import { TitleScreen } from "./ui/TitleScreen";
 import { createGround, SCATTER_EXTENT } from "./world/Ground";
 import { buildScenery, loadSceneryModels, planScenery } from "./world/Scenery";
-import { STAGE1_SCENERY } from "./content/scenery";
 import { seededRng } from "./util/rng";
 
 const STILL: MoveVector = { x: 0, z: 0 };
@@ -115,21 +117,44 @@ async function main(): Promise<void> {
   const renderer = view.renderer;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x1b1720);
-  scene.add(new THREE.HemisphereLight(0xc9c2ff, 0x2a2230, 1.4));
-  const sun = new THREE.DirectionalLight(0xffe0b8, 2.2);
+  const sky = new THREE.Color();
+  scene.background = sky;
+  const ambient = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.4);
+  scene.add(ambient);
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
   sun.position.set(-4, 10, 6);
   scene.add(sun);
-  const ground = createGround();
+  const ground = createGround(STAGES[DEFAULT_STAGE].look);
   scene.add(ground.object);
-  try {
-    const models = await loadSceneryModels(CONFIG.sceneryUrl);
-    const placements = planScenery(STAGE1_SCENERY, seededRng(2024), SCATTER_EXTENT);
-    scene.add(buildScenery(models, placements, STAGE1_SCENERY));
-  } catch (err) {
-    // Scenery is decoration: the battlefield still works on the bare floor and gravestones.
+  const sceneryModels = await loadSceneryModels(CONFIG.sceneryUrl).catch((err: unknown) => {
+    // Scenery is decoration: the battlefield still works on the bare floor and stones.
     console.warn(`[scenery] ${CONFIG.sceneryUrl} failed to load`, err);
-  }
+    return null;
+  });
+  /** Each stage's scenery, built the first time it is fought on. */
+  const sceneries = new Map<StageId, THREE.Object3D>();
+  let dressed: StageId | null = null;
+  /** Light, floor and scenery for a stage. */
+  const dressStage = (id: StageId) => {
+    if (id === dressed) return;
+    dressed = id;
+    const stage = STAGES[id];
+    sky.setHex(stage.look.sky);
+    ambient.color.setHex(stage.look.ambient[0]);
+    ambient.groundColor.setHex(stage.look.ambient[1]);
+    sun.color.setHex(stage.look.sun);
+    ground.use(stage.look);
+    for (const object of sceneries.values()) object.visible = false;
+    let scenery = sceneries.get(id);
+    if (!scenery && sceneryModels) {
+      const placements = planScenery(stage.scenery, seededRng(2024), SCATTER_EXTENT);
+      scenery = buildScenery(sceneryModels, placements, stage.scenery);
+      sceneries.set(id, scenery);
+      scene.add(scenery);
+    }
+    if (scenery) scenery.visible = true;
+  };
+  dressStage(DEFAULT_STAGE);
 
   const follow = new FollowCamera(
     CONFIG.viewHeightMeters,
@@ -222,6 +247,8 @@ async function main(): Promise<void> {
     time,
     cues: feel,
   });
+  const ventView = new VentView(session.eruptions);
+  scene.add(ventView.group);
   session.onRestart = () => {
     feel.clear();
     fxPool.clear();
@@ -252,23 +279,27 @@ async function main(): Promise<void> {
   };
 
   // Screens: the menus freeze the world behind them; a run plays it.
-  let mode: "title" | "camp" | "heroes" | "run" = "title";
+  let mode: "title" | "camp" | "heroes" | "stages" | "run" = "title";
   /** Where Esc on the hero select goes back to. */
   let heroesFrom: "title" | "camp" = "title";
-  const startRun = (id: HeroId = session.heroId) => {
+  /** The hero picked on the hero select, waiting for a stage. */
+  let chosenHero: HeroId = session.heroId;
+  const startRun = (id: HeroId = session.heroId, stageId: StageId = session.stageId) => {
     mode = "run";
     title.hide();
     camp.hide();
     heroes.hide();
+    stages.hide();
     wearHero(id);
-    session.restart(progress.boosts(), id);
+    dressStage(stageId);
+    session.restart(progress.boosts(), id, stageId);
     ui.showOutcome(null);
     ui.visible = true;
     pause.enabled = true;
     hint.style.display = "";
   };
-  const showMenu = (next: "title" | "camp" | "heroes", notice = "") => {
-    if (next === "heroes" && mode !== "heroes" && mode !== "run") heroesFrom = mode;
+  const showMenu = (next: "title" | "camp" | "heroes" | "stages", notice = "") => {
+    if (next === "heroes" && (mode === "title" || mode === "camp")) heroesFrom = mode;
     mode = next;
     pause.enabled = false;
     ui.visible = false;
@@ -276,9 +307,11 @@ async function main(): Promise<void> {
     title.hide();
     camp.hide();
     heroes.hide();
+    stages.hide();
     if (next === "title") title.show();
     else if (next === "camp") camp.show(notice);
-    else heroes.show();
+    else if (next === "heroes") heroes.show();
+    else stages.show();
   };
   session.onEnd = (report) => {
     const outcome = progress.recordRun(report);
@@ -305,7 +338,24 @@ async function main(): Promise<void> {
     { start: () => showMenu("heroes"), back: () => showMenu("title") },
     sfx,
   );
-  const heroes = new HeroSelect(app, progress, { start: startRun, back: () => showMenu(heroesFrom) }, sfx);
+  const heroes = new HeroSelect(
+    app,
+    progress,
+    {
+      start: (id) => {
+        chosenHero = id;
+        showMenu("stages");
+      },
+      back: () => showMenu(heroesFrom),
+    },
+    sfx,
+  );
+  const stages = new StageSelect(
+    app,
+    progress,
+    { start: (id) => startRun(chosenHero, id), back: () => showMenu("heroes") },
+    sfx,
+  );
   heroes.onChoice = (id) => {
     // Locked heroes are shown too, as a look at what the camp can unlock.
     if (mode === "heroes") wearHero(id);
@@ -374,13 +424,14 @@ async function main(): Promise<void> {
     at = 480,
     frames: count = 600,
     hero: heroId,
+    stage: stageId,
     keep = false,
-  }: { at?: number; frames?: number; hero?: HeroId; keep?: boolean } = {}) => {
+  }: { at?: number; frames?: number; hero?: HeroId; stage?: StageId; keep?: boolean } = {}) => {
     // `keep`: measure the run as it is now (to compare settings on the same scene).
     autoplay = true;
     god = true;
     if (!keep || mode !== "run") {
-      startRun(heroId ?? session.heroId);
+      startRun(heroId ?? session.heroId, stageId ?? session.stageId);
       skip(at);
     }
     benching = true;
@@ -461,6 +512,7 @@ async function main(): Promise<void> {
     profile.mark("feel");
     models.update(swarm, session.state === "levelup" ? 0 : simDt, time.value);
     hazardView.update(time.value);
+    ventView.update(hero.position.x, hero.position.z, time.value);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);

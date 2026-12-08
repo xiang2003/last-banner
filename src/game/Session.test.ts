@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ARMY } from "../content/army";
 import { NO_BOOSTS } from "../content/armory";
-import { BALANCE, xpToNext } from "../content/balance";
-import { ENEMIES, ENEMY_INDEX } from "../content/enemies";
+import { BALANCE, enemyHpAt, xpToNext } from "../content/balance";
+import { ENEMIES, ENEMY_IDS, ENEMY_INDEX } from "../content/enemies";
 import { SOUL, formsOf } from "../content/evolutions";
 import { HERO_IDS, HEROES } from "../content/heroes";
+import { STAGES } from "../content/stages";
 import { makeArmy, makeGems, makeHero, makeSwarm, place } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
 import type { MoveVector } from "./Input";
@@ -217,6 +218,39 @@ describe("Session", () => {
     expect(session.state).toBe("won");
     // Everything left standing falls with it.
     expect(swarm.alive).toBe(0);
+  });
+
+  it("plays the stage it is restarted on: its timeline, HP, lava and final boss", () => {
+    const { session, swarm } = makeSession();
+    expect(session.stage.name).toBe(STAGES.graveyard.name);
+    expect(session.eruptions.def).toBeNull();
+
+    session.restart(NO_BOOSTS, session.heroId, "abyss");
+    expect(session.stage.name).toBe(STAGES.abyss.name);
+    expect(session.eruptions.def).toBe(STAGES.abyss.eruptions);
+    play(session, 2);
+    let i = 0;
+    while (!swarm.isAlive(i)) i++;
+    const id = ENEMY_IDS[swarm.kind[i]];
+    expect(Object.keys(STAGES.abyss.waves[0].weights)).toContain(id);
+    expect(swarm.maxHp[i]).toBeCloseTo(
+      enemyHpAt(session.elapsed) * STAGES.abyss.hpMul * ENEMIES[id].hpMul,
+      0,
+    );
+
+    // The Lich King is no final boss here; the Ash Duke is.
+    swarm.damage(swarm.spawnAt(6, 0, 10, ENEMY_INDEX.lichKing), 99, 0, 0);
+    session.update(1 / 60, STILL);
+    expect(session.state).toBe("playing");
+    swarm.damage(swarm.spawnAt(6, 0, 10, ENEMY_INDEX.ashDuke), 99, 0, 0);
+    session.update(1 / 60, STILL);
+    expect(session.state).toBe("won");
+    expect(session.announcement).toBe(STAGES.abyss.victory);
+    expect(session.report().stage).toBe("abyss");
+
+    // A plain restart keeps the stage.
+    session.restart();
+    expect(session.stageId).toBe("abyss");
   });
 
   describe("cues", () => {

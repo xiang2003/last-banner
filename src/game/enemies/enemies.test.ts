@@ -4,7 +4,19 @@ import { makeHero, makeSwarm } from "../../test-support/fixtures";
 import { seededRng } from "../../util/rng";
 import { MODE, type EnemySwarm } from "../EnemySwarm";
 import { Hazards } from "../Hazards";
-import { DEATH_KNIGHT, DeathKnightBrain, LICH_KING, LichKingBrain, type BossContext } from "./bosses";
+import { STAGES } from "../../content/stages";
+import { Eruptions, LAVA_COLOR } from "../Eruptions";
+import {
+  ASH_DUKE,
+  AbyssExecutionerBrain,
+  AshDukeBrain,
+  DEATH_KNIGHT,
+  DeathKnightBrain,
+  EXECUTIONER,
+  LICH_KING,
+  LichKingBrain,
+  type BossContext,
+} from "./bosses";
 import { EnemyAI } from "./EnemyAI";
 
 const DT = 1 / 60;
@@ -15,8 +27,20 @@ function world() {
   const hazards = new Hazards();
   const ai = new EnemyAI(swarm, hazards);
   const hero = makeHero();
+  const eruptions = new Eruptions();
+  eruptions.use(STAGES.abyss.eruptions);
   const step = (seconds: number, brain?: { update(c: BossContext, i: number): void; uid: number }) => {
-    const ctx: BossContext = { swarm, hazards, rng: seededRng(4), dt: DT, now: 0, hx: 0, hz: 0, baseHp: 10 };
+    const ctx: BossContext = {
+      swarm,
+      hazards,
+      eruptions,
+      rng: seededRng(4),
+      dt: DT,
+      now: 0,
+      hx: 0,
+      hz: 0,
+      baseHp: 10,
+    };
     for (let t = 0; t < seconds; t += DT) {
       time.value += DT;
       ctx.now = time.value;
@@ -80,7 +104,21 @@ describe("EnemyAI", () => {
     const i = swarm.indexOf(swarm.uid[n]);
     expect(Math.hypot(swarm.x[i], swarm.z[i])).toBeGreaterThan(5);
   });
+
+  it("a cultist summoner calls imps from bare ground", () => {
+    const { swarm, step } = world();
+    spawn(swarm, "cultistSummoner", 3, 0);
+    step(1.5);
+    expect(aliveOf(swarm, "imp")).toBeGreaterThan(0);
+    expect(aliveOf(swarm, "skeleton")).toBe(0);
+  });
 });
+
+function aliveOf(swarm: EnemySwarm, id: keyof typeof ENEMY_INDEX): number {
+  let n = 0;
+  for (let j = 0; j < swarm.count; j++) if (swarm.isAlive(j) && swarm.kind[j] === ENEMY_INDEX[id]) n++;
+  return n;
+}
 
 describe("Bosses", () => {
   it("the Death Knight cleaves three times in a row when the hero is close", () => {
@@ -133,5 +171,50 @@ describe("Bosses", () => {
       storm = hazards.list.some((h) => h.shape === "storm");
     }
     expect(storm).toBe(true);
+  });
+
+  it("the Executioner chops twice along a line, then slams around itself; every third time calls imps", () => {
+    const { swarm, hazards, step } = world();
+    const i = spawn(swarm, "abyssExecutioner", 3, 0, 1e6);
+    const brain = new AbyssExecutionerBrain(swarm.uid[i]);
+    const seen = new Set<number>();
+    const order: string[] = [];
+    const pattern = EXECUTIONER.every + EXECUTIONER.chopGap * EXECUTIONER.chops + 0.5;
+    for (let t = 0; t < pattern; t += 0.1) {
+      step(0.1, brain);
+      for (const h of hazards.list) {
+        if (h.role === "strike" && !seen.has(h.id)) {
+          seen.add(h.id);
+          order.push(h.shape);
+        }
+      }
+    }
+    expect(order).toEqual(["line", "line", "circle"]);
+    expect(aliveOf(swarm, "imp")).toBe(0);
+    for (let t = 0; t < EXECUTIONER.every * 2 + 3 && aliveOf(swarm, "imp") === 0; t += 0.1) step(0.1, brain);
+    expect(aliveOf(swarm, "imp")).toBe(EXECUTIONER.summonCount);
+  });
+
+  it("the Ash Duke rains meteors, then surges the lava, then judges with crosses of fire", () => {
+    const { swarm, hazards, step } = world();
+    const i = spawn(swarm, "ashDuke", 7, 0, 1000);
+    const brain = new AshDukeBrain(swarm.uid[i]);
+    step(ASH_DUKE.meteorEvery * 0.6 + 0.2, brain);
+    expect(brain.phase).toBe(1);
+    // One meteor always falls right on the hero.
+    expect(hazards.list.some((h) => h.shape === "circle" && Math.hypot(h.x, h.z) < 0.01)).toBe(true);
+
+    swarm.damage(i, 1000 * (1 - ASH_DUKE.surgeAt) + 1, 0, 0);
+    hazards.clear();
+    step(ASH_DUKE.castTime + 0.2, brain);
+    expect(brain.phase).toBe(2);
+    expect(aliveOf(swarm, "imp")).toBe(ASH_DUKE.surgeImps);
+    expect(hazards.list.filter((h) => h.color === LAVA_COLOR).length).toBeGreaterThan(1);
+
+    swarm.damage(swarm.indexOf(brain.uid), 1000 * (ASH_DUKE.surgeAt - ASH_DUKE.judgementAt), 0, 0);
+    hazards.clear();
+    step(ASH_DUKE.castTime + 0.2, brain);
+    expect(brain.phase).toBe(3);
+    expect(hazards.list.filter((h) => h.shape === "line" && h.role === "strike")).toHaveLength(4);
   });
 });

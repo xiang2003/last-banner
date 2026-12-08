@@ -13,6 +13,15 @@ const LOOKS: Record<Exclude<EnemyId, "skeleton">, PlaceholderEnemyLook> = {
   necromancer: { body: 0xc9c2b0, cloth: 0x2a1f3d, eyes: 0x6aff9c },
   deathKnight: { body: 0x9aa0aa, cloth: 0x1c1f2a, eyes: 0x4ad2ff },
   lichKing: { body: 0xdde6f0, cloth: 0x274a7a, eyes: 0x8af0ff },
+  imp: { body: 0xc0502a, cloth: 0x3a1a14, eyes: 0xffd040 },
+  legionary: { body: 0x8a2a24, cloth: 0x2a1a1c, eyes: 0xffa040 },
+  spineHurler: { body: 0x9a4a3a, cloth: 0x3a2a24, eyes: 0xffe060 },
+  censerBearer: { body: 0x6a5a5a, cloth: 0x5a1a1a, eyes: 0xff8030 },
+  nightmareRider: { body: 0x2a2a30, cloth: 0x6a1a1a, eyes: 0xff4020 },
+  magmaColossus: { body: 0x4a3430, cloth: 0xff6a20, eyes: 0xffd040 },
+  cultistSummoner: { body: 0xb09a8a, cloth: 0x5a1020, eyes: 0xff6a3a },
+  abyssExecutioner: { body: 0x5a3a3a, cloth: 0x1a1010, eyes: 0xff3a1a },
+  ashDuke: { body: 0x3a3030, cloth: 0x8a2a10, eyes: 0xffb030 },
 };
 
 function placeholderFor(id: EnemyId): UnitSource {

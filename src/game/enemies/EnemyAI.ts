@@ -1,4 +1,4 @@
-import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef } from "../../content/enemies";
+import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef, type EnemyId } from "../../content/enemies";
 import type { Effects } from "../../render/Effects";
 import { ANIM, MODE, type EnemySwarm } from "../EnemySwarm";
 import type { Hazards } from "../Hazards";
@@ -6,7 +6,7 @@ import type { Hazards } from "../Hazards";
 /** Necromancers keep this far from the hero. */
 const SUMMONER_DISTANCE = 6.5;
 const CAST_TIME = 1.0;
-/** Skeletons a summoner raises from bare ground when there are not enough corpses. */
+/** Fresh enemies a summoner calls up from bare ground when there are not enough corpses. */
 const FRESH_RAISES = 3;
 const AIM_COLOR = 0xff2a55;
 const CAST_COLOR = 0xa070ff;
@@ -20,7 +20,8 @@ const CAST = 1;
 export const RITUAL = 3;
 
 const DEFS: readonly EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id]);
-const SKELETON = ENEMY_INDEX.skeleton;
+/** Per kind: what a summoner of that kind calls from bare ground (skeletons unless it says). */
+const SUMMONS: readonly number[] = DEFS.map((def) => ENEMY_INDEX[(def.summons ?? "skeleton") as EnemyId]);
 
 /**
  * Behaviour of the special enemies that live in the swarm (shooters, chargers, summoners). Plain
@@ -195,9 +196,11 @@ export class EnemyAI {
       const x = s.x[i];
       const z = s.z[i];
       const raised = s.raise(x, z, def.raiseRadius ?? 6, max, baseHp);
+      const fresh = SUMMONS[s.kind[i]];
+      const hp = baseHp * DEFS[fresh].hpMul;
       for (let k = raised; k < Math.min(max, raised + FRESH_RAISES); k++) {
         const a = (k / FRESH_RAISES) * Math.PI * 2 + now;
-        s.spawnAt(x + Math.cos(a) * 1.6, z + Math.sin(a) * 1.6, baseHp, SKELETON, hx, hz);
+        s.spawnAt(x + Math.cos(a) * 1.6, z + Math.sin(a) * 1.6, hp, fresh, hx, hz);
       }
       this.effects?.ring(x, z, def.raiseRadius ?? 6, CAST_COLOR, 0.5);
       this.hazards.cues?.emit("summon", x, z);
