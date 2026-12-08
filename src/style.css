@@ -140,6 +140,35 @@ body {
   flex: 1;
 }
 
+.ui-row-right {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ui-pause-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  background: var(--ui-panel);
+  border: 2px solid var(--ui-line);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ui-pause-bar {
+  width: 4px;
+  height: 14px;
+  background: #e8e2cf;
+}
+
+.ui-pause-button:hover {
+  border-color: var(--ui-gold);
+}
+
 .ui-timer {
   text-align: center;
   font-size: 22px;

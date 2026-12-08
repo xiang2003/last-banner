@@ -231,6 +231,7 @@ async function main(): Promise<void> {
     if (changed === "pause" || changed === "volume") sfx.play("uiPause");
   });
   pause.onRetreat = () => session.retreat();
+  ui.onPause = () => pause.toggle();
   const title = new TitleScreen(app, progress, { start: startRun, camp: () => showMenu("camp") }, sfx);
   const camp = new CampScreen(app, progress, { start: startRun, back: () => showMenu("title") }, sfx);
   const hud = new Hud(app, CONFIG.showHud);
