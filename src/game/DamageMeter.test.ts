@@ -87,3 +87,19 @@ describe("DamageMeter", () => {
     expect(session.meter.total).toBe(0);
   });
 });
+
+/** Damage the starting whirl does to a dummy in 3 s, with `stacks` of 無盡之力. */
+function whirlDamage(stacks: number): number {
+  const { session, swarm } = makeSession();
+  for (let k = 1; k <= stacks; k++) session.loadout.apply({ kind: "endless", id: "might", stacks: k });
+  session["syncLoadout"]();
+  dummy(swarm, 1, 0);
+  play(session, 3);
+  return session.meter.list("weapon")[0].damage;
+}
+
+describe("endless might", () => {
+  it("raises the hero's weapon damage by 5% a stack", () => {
+    expect(whirlDamage(5) / whirlDamage(0)).toBeCloseTo(1.05 ** 5, 2);
+  });
+});

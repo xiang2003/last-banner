@@ -11,6 +11,7 @@ import {
   type RunBoosts,
   type UnlockId,
 } from "../content/armory";
+import { CORRUPTION } from "../content/endless";
 import { ENEMY_IDS, type EnemyId } from "../content/enemies";
 import { EVOLUTIONS, formsOf, type FormId } from "../content/evolutions";
 import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes";
@@ -33,6 +34,19 @@ export interface Records {
   meritEarned: number;
 }
 
+/** An endless run's best, for one hero on one stage. */
+export interface EndlessBest {
+  seconds: number;
+  kills: number;
+}
+
+/** The key of a hero × stage endless record. */
+export type EndlessKey = `${HeroId}/${StageId}`;
+
+export function endlessKey(hero: HeroId, stage: StageId): EndlessKey {
+  return `${hero}/${stage}`;
+}
+
 /** Everything kept between visits. Plain JSON: it is stored and exported as is. */
 export interface SaveData {
   version: number;
@@ -41,11 +55,16 @@ export interface SaveData {
   hero: HeroId;
   /** The stage picked last time (the stage select screen starts on it). */
   stage: StageId;
+  /** Whether endless mode was picked last time (only kept for a stage that is won). */
+  endless: boolean;
   /** Stages won at least once (winning one opens the next). */
   cleared: StageId[];
   armory: Partial<Record<ArmoryId, number>>;
   unlocked: UnlockId[];
+  /** Records of normal runs (endless runs count in runs and totals only). */
   records: Records;
+  /** Endless mode: the longest run, and the most kills, per hero × stage. */
+  endlessBest: Partial<Record<EndlessKey, EndlessBest>>;
   /** What the player has met: enemies fought, soldiers recruited, weapon forms evolved. */
   codex: { enemies: EnemyId[]; soldiers: SoldierId[]; forms: FormId[] };
 }
@@ -59,10 +78,12 @@ export function emptySave(): SaveData {
     merit: 0,
     hero: DEFAULT_HERO,
     stage: DEFAULT_STAGE,
+    endless: false,
     cleared: [],
     armory: {},
     unlocked: [],
     records: { runs: 0, wins: 0, bestSeconds: 0, bestKills: 0, bestLevel: 0, totalKills: 0, meritEarned: 0 },
+    endlessBest: {},
     codex: { enemies: [], soldiers: [], forms: [] },
   };
 }
@@ -108,6 +129,18 @@ export function readSave(raw: unknown): SaveData | null {
   const records = (typeof data.records === "object" && data.records) as Record<string, unknown> | false;
   if (records)
     for (const key of Object.keys(save.records) as (keyof Records)[]) save.records[key] = count(records[key]);
+  const best = (typeof data.endlessBest === "object" && data.endlessBest) as Record<string, unknown> | false;
+  if (best) {
+    for (const hero of HERO_IDS) {
+      for (const stage of STAGE_IDS) {
+        const key = endlessKey(hero, stage);
+        const entry = (typeof best[key] === "object" && best[key]) as Record<string, unknown> | false;
+        if (entry && count(entry.seconds) > 0) {
+          save.endlessBest[key] = { seconds: count(entry.seconds), kills: count(entry.kills) };
+        }
+      }
+    }
+  }
   const codex = (typeof data.codex === "object" && data.codex) as Record<string, unknown> | false;
   if (codex) {
     save.codex.enemies = known(codex.enemies, ENEMY_IDS);
@@ -118,6 +151,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.cleared =
     "cleared" in data ? known(data.cleared, STAGE_IDS) : save.records.wins > 0 ? ["graveyard"] : [];
   if (!stageOpenIn(save, save.stage)) save.stage = DEFAULT_STAGE;
+  save.endless = data.endless === true && save.cleared.includes(save.stage);
   return save;
 }
 
@@ -146,6 +180,12 @@ export function meritFor(report: RunReport, firstWin: boolean): MeritLine[] {
   ];
   if (report.won) lines.push({ label: "通關", amount: MERIT.victory });
   if (report.won && firstWin) lines.push({ label: "首次通關", amount: MERIT.firstVictory });
+  // Endless mode's curses: each one taken adds a share of what the run earned.
+  if (report.curses > 0) {
+    const sum = lines.reduce((total, l) => total + l.amount, 0);
+    const amount = Math.floor(sum * CORRUPTION.merit * report.curses);
+    lines.push({ label: `腐化 ×${report.curses}`, amount });
+  }
   const mul = stageDef(report.stage).meritMul;
   if (mul !== 1) {
     const sum = lines.reduce((total, l) => total + l.amount, 0);
@@ -162,6 +202,8 @@ export interface RunOutcome {
   records: string[];
   /** Codex entries seen for the first time. */
   discovered: number;
+  /** An endless run: how it went next to the best before it (null on the first one). */
+  endless: { seconds: number; kills: number; best: EndlessBest | null } | null;
   /** Names of the stages this run's win opened. */
   opened: string[];
   /** Names of the factions this run's win brought into the recruit pool. */
@@ -224,6 +266,18 @@ export class Progress {
   pickStage(id: StageId): void {
     if (!this.stageOpen(id) || this.data.stage === id) return;
     this.data.stage = id;
+    this.save();
+  }
+
+  /** Whether stage `id` has endless mode open (it opens by winning the stage). */
+  endlessOpen(id: StageId): boolean {
+    return this.data.cleared.includes(id);
+  }
+
+  /** Remember whether endless mode is picked. */
+  pickEndless(on: boolean): void {
+    if (this.data.endless === on) return;
+    this.data.endless = on;
     this.save();
   }
 
@@ -290,13 +344,28 @@ export class Progress {
       .map((id) => FACTIONS[id].name);
     const merit = lines.reduce((sum, l) => sum + l.amount, 0);
     const records: string[] = [];
-    if (r.runs > 0 && report.seconds > r.bestSeconds) records.push("最長存活");
-    if (r.runs > 0 && report.kills > r.bestKills) records.push("最多擊殺");
+    let endless: RunOutcome["endless"] = null;
+    if (report.endless) {
+      // Endless runs keep their own records, per hero and stage: they would swamp the normal ones.
+      const key = endlessKey(report.hero, report.stage);
+      const best = d.endlessBest[key] ?? null;
+      const seconds = Math.floor(report.seconds);
+      endless = { seconds, kills: report.kills, best: best && { ...best } };
+      if (best && seconds > best.seconds) records.push("無盡最長存活");
+      if (best && report.kills > best.kills) records.push("無盡最多擊殺");
+      d.endlessBest[key] = {
+        seconds: Math.max(best?.seconds ?? 0, seconds),
+        kills: Math.max(best?.kills ?? 0, report.kills),
+      };
+    } else {
+      if (r.runs > 0 && report.seconds > r.bestSeconds) records.push("最長存活");
+      if (r.runs > 0 && report.kills > r.bestKills) records.push("最多擊殺");
+      r.bestSeconds = Math.max(r.bestSeconds, Math.floor(report.seconds));
+      r.bestKills = Math.max(r.bestKills, report.kills);
+      r.bestLevel = Math.max(r.bestLevel, report.level);
+    }
     r.runs++;
     if (report.won) r.wins++;
-    r.bestSeconds = Math.max(r.bestSeconds, Math.floor(report.seconds));
-    r.bestKills = Math.max(r.bestKills, report.kills);
-    r.bestLevel = Math.max(r.bestLevel, report.level);
     r.totalKills += report.kills;
     r.meritEarned += merit;
     d.merit += merit;
@@ -306,7 +375,7 @@ export class Progress {
     d.codex.forms = [...new Set([...d.codex.forms, ...report.forms])];
     const after = d.codex.enemies.length + d.codex.soldiers.length + d.codex.forms.length;
     this.save();
-    return { lines, merit, records, discovered: after - codexBefore, opened, joined };
+    return { lines, merit, records, discovered: after - codexBefore, endless, opened, joined };
   }
 
   /** The save as a text code, to carry it to another browser. */

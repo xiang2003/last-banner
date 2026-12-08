@@ -197,7 +197,8 @@ export class DeathKnightBrain implements BossBrain {
     this.patterns++;
     if (this.patterns % DEATH_KNIGHT.summonEvery === 0) {
       s.act(i, ANIM.cast, DEATH_KNIGHT.castTime);
-      for (let k = 0; k < DEATH_KNIGHT.summonCount; k++) {
+      const count = Math.min(DEATH_KNIGHT.summonCount, s.summonRoom);
+      for (let k = 0; k < count; k++) {
         const a = (k / DEATH_KNIGHT.summonCount) * Math.PI * 2;
         s.spawnAt(s.x[i] + Math.cos(a) * 1.8, s.z[i] + Math.sin(a) * 1.8, ctx.baseHp, SKELETON, hx, hz);
       }
@@ -381,7 +382,8 @@ export class LichKingBrain implements BossBrain {
 function summonRing(ctx: BossContext, i: number, kind: number, count: number, color: number): void {
   const { swarm: s, hx, hz } = ctx;
   const hp = ctx.baseHp * ENEMIES[ENEMY_IDS[kind]].hpMul;
-  for (let k = 0; k < count; k++) {
+  const room = Math.min(count, s.summonRoom);
+  for (let k = 0; k < room; k++) {
     const a = (k / count) * Math.PI * 2;
     s.spawnAt(s.x[i] + Math.cos(a) * 1.8, s.z[i] + Math.sin(a) * 1.8, hp, kind, hx, hz);
   }

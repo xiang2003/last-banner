@@ -76,6 +76,8 @@ export interface HolyStats {
 
 /** What passives change; per level only the fields a passive touches are listed. */
 export interface PassiveStats {
+  /** The hero's weapon damage multiplier (only endless mode's boosts raise it). */
+  damageMul: number;
   moveSpeedMul: number;
   maxHpBonus: number;
   pickupRadiusMul: number;
@@ -96,6 +98,7 @@ export interface PassiveStats {
 }
 
 export const NO_PASSIVES: PassiveStats = {
+  damageMul: 1,
   moveSpeedMul: 1,
   maxHpBonus: 0,
   pickupRadiusMul: 1,

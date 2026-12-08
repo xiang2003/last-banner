@@ -449,6 +449,32 @@ body {
   color: #bff8ff;
 }
 
+.ui-card.endless {
+  border-color: #c070ff;
+  box-shadow: 0 0 12px rgb(192 112 255 / 0.4);
+}
+
+.ui-card.endless .ui-card-tag {
+  color: #e2b8ff;
+}
+
+/* Endless mode's corruption: curses burn blood red; refusing is the quiet grey card. */
+.ui-card.curse {
+  border-color: #e0404a;
+  box-shadow:
+    inset 0 0 18px rgb(224 64 74 / 0.2),
+    0 0 12px rgb(224 64 74 / 0.35);
+}
+
+.ui-card.curse .ui-card-tag {
+  color: #ff9a9a;
+}
+
+.ui-card.refuse {
+  border-color: #8a8a8a;
+  opacity: 0.85;
+}
+
 .ui-card-text {
   font-size: 13px;
   line-height: 1.5;
@@ -736,6 +762,10 @@ body {
 
 .ui-levelup.recruit .ui-card {
   width: 170px;
+}
+
+.ui-levelup.corrupt .ui-modal-title {
+  color: #ff6a6a;
 }
 
 .ui-levelup.evolve .ui-modal-title {
@@ -1214,6 +1244,22 @@ body {
   box-shadow: 0 0 0 1px var(--ui-gold);
 }
 
+.stage-endless {
+  align-self: flex-start;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+.stage-endless.on {
+  border-color: #c070ff;
+  color: #e2b8ff;
+  box-shadow: 0 0 8px rgb(192 112 255 / 0.45);
+}
+
+.stage-endless-note {
+  color: #e2b8ff;
+}
+
 .stage-graveyard {
   background: linear-gradient(160deg, rgb(74 65 80 / 0.55), rgb(27 23 32 / 0.55));
 }
@@ -1275,6 +1321,11 @@ body {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 6px 14px;
+}
+
+/* Endless records name a hero and a stage: wider columns. */
+.camp-records.endless {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 }
 
 .camp-record {
@@ -1392,6 +1443,11 @@ body {
 .ui-merit-total {
   font-size: 18px;
   color: var(--ui-gold);
+}
+
+.ui-merit-endless {
+  font-size: 13px;
+  color: #e2b8ff;
 }
 
 .ui-merit-notes {

@@ -48,6 +48,12 @@ export class Hero {
   armor = 0;
   /** HP regained per second (base plus passives). */
   regen = 0;
+  /** Playtests and benchmarks only: a killing blow leaves the hero at full HP instead. */
+  immortal = false;
+  /** Multiplies every blow and burn tick (endless mode's late game); set by the session. */
+  hurtMul = 1;
+  /** Multiplies every heal and the regen (endless mode's corruption); set by the session. */
+  healMul = 1;
   /**
    * Asked when a hit would kill the hero; returning true means something took the blow (the
    * kingdom's last-stand synergy) and has set `hp` itself.
@@ -176,7 +182,7 @@ export class Hero {
       this.cues?.emit("heroDodge", this.position.x, this.position.z);
       return false;
     }
-    amount = Math.max(1, amount - this.armor);
+    amount = Math.max(1, amount * this.hurtMul - this.armor);
     const absorbed = Math.min(this.shield, amount);
     this.shield -= absorbed;
     this.hp = Math.max(0, this.hp - (amount - absorbed));
@@ -193,6 +199,10 @@ export class Hero {
    * back up once a run, else the hero dies.
    */
   private fall(now: number): void {
+    if (this.immortal) {
+      this.hp = this.maxHp;
+      return;
+    }
     this.onLethal?.();
     if (this.alive) return;
     if (this.rally && !this.rallied) {
@@ -249,6 +259,7 @@ export class Hero {
 
   /** One burn tick: the shield soaks it, armor and invulnerability do not. */
   private burn(amount: number, now: number): void {
+    amount *= this.hurtMul;
     const absorbed = Math.min(this.shield, amount);
     this.shield -= absorbed;
     // Ordinary fire wears the hero down to its floor, never past it (nor lower than blows left it).
@@ -265,7 +276,7 @@ export class Hero {
   }
 
   heal(amount: number): void {
-    if (this.alive) this.hp = Math.min(this.maxHp, this.hp + amount);
+    if (this.alive) this.hp = Math.min(this.maxHp, this.hp + amount * this.healMul);
   }
 
   /** Raise max HP by `bonus` over the base and heal by the increase. */
@@ -273,12 +284,13 @@ export class Hero {
     const next = this.baseMaxHp + bonus;
     const gained = next - this.maxHp;
     this.maxHp = next;
-    if (gained > 0) this.heal(gained);
+    // Not a heal: the new HP comes whole, whatever cuts healing.
+    if (gained > 0 && this.alive) this.hp = Math.min(this.maxHp, this.hp + gained);
   }
 
   update(dt: number, move: MoveVector, now: number): void {
     if (this.alive) {
-      const regen = this.burnStacks > 0 ? this.regen * BURN.regenMul : this.regen;
+      const regen = (this.burnStacks > 0 ? this.regen * BURN.regenMul : this.regen) * this.healMul;
       if (regen > 0) {
         const gain = regen * dt;
         const spill = gain - (this.maxHp - this.hp);

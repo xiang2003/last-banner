@@ -105,6 +105,17 @@ describe("EnemyAI", () => {
     expect(Math.hypot(swarm.x[i], swarm.z[i])).toBeGreaterThan(5);
   });
 
+  it("a necromancer raises nobody while the field is at the summon cap", () => {
+    const { swarm, step } = world();
+    spawn(swarm, "necromancer", 3, 0);
+    const corpse = spawn(swarm, "skeleton", 4, 1, 5);
+    swarm.damage(corpse, 99, 0, 0);
+    swarm.summonCap = swarm.alive;
+    const before = swarm.alive;
+    step(1.5);
+    expect(swarm.alive).toBe(before);
+  });
+
   it("a legionary up close plants its feet and thrusts along a line", () => {
     const { swarm, hazards, hero, step } = world();
     const i = spawn(swarm, "legionary", 1.8, 0);
