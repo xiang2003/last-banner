@@ -119,6 +119,12 @@ interface UpgradeBase<S> {
   exclusive?: true;
 }
 
+/** What a passive turns into at its max level: a new way to play, not a bigger number. */
+export interface Awakening {
+  name: string;
+  text: string;
+}
+
 export const WEAPONS = {
   whirl: {
     name: "旋風劍斬",
@@ -232,58 +238,83 @@ const LEVELS_5 = [1, 2, 3, 4, 5];
 export const PASSIVES = {
   swift: {
     name: "疾行",
+    awakening: { name: "疾風步", text: "連續移動 2 秒後，下一次受到的傷害完全閃避（6 秒冷卻）" },
     describe: () => "移動速度 +10%",
     levels: LEVELS_5.map((l) => ({ moveSpeedMul: 1 + 0.1 * l })),
   },
   vigor: {
     name: "堅韌",
+    awakening: { name: "不屈", text: "每局一次：生命歸零時以 30% 生命站起，2 秒無敵" },
     describe: () => "最大生命 +20，並回復 20",
     levels: LEVELS_5.map((l) => ({ maxHpBonus: 20 * l })),
   },
   magnet: {
     name: "磁石",
+    awakening: { name: "引力場", text: "每 20 秒把全場的經驗寶石吸過來" },
     describe: () => "拾取範圍 +30%",
     levels: [1, 2, 3].map((l) => ({ pickupRadiusMul: 1 + 0.3 * l })),
   },
   area: {
     name: "擴散",
+    awakening: { name: "餘波", text: "英雄的武器打中敵人時，擊退加倍（精英與頭目不受影響）" },
     describe: () => "武器範圍 +10%",
     levels: LEVELS_5.map((l) => ({ areaMul: 1 + 0.1 * l })),
   },
   haste: {
     name: "急速",
+    awakening: { name: "連發", text: "武器每次發動，有 10% 機率立刻再發動一次" },
     describe: () => "武器冷卻 -8%",
     levels: LEVELS_5.map((l) => ({ cooldownMul: 1 - 0.08 * l })),
   },
   armor: {
     name: "鐵甲",
+    awakening: { name: "荊棘", text: "被近身打中時，對身邊敵人反擊一次並擊退；燃燒最多 3 層" },
     describe: () => "每次受到的傷害 -1",
     levels: LEVELS_5.map((l) => ({ armor: l })),
   },
   regen: {
     name: "再生",
+    awakening: { name: "生命湧泉", text: "生命全滿時，多出來的回復轉成護盾（上限 30）" },
     describe: () => "每秒回復 0.4 生命",
     levels: LEVELS_5.map((l) => ({ regen: 0.4 * l })),
   },
   armory: {
     name: "軍需鎧甲",
+    awakening: { name: "鋼鐵方陣", text: "兵種生命低於 30% 時，3 秒內受傷減半（每名兵種 20 秒一次）" },
     describe: () => "兵種最大生命 +15%",
     army: true,
     levels: LEVELS_5.map((l) => ({ soldierHpMul: 1 + 0.15 * l })),
   },
   drill: {
     name: "操練",
+    awakening: { name: "協同打擊", text: "兵種每第 5 擊造成 2 倍傷害" },
     describe: () => "兵種傷害 +12%",
     army: true,
     levels: LEVELS_5.map((l) => ({ soldierDamageMul: 1 + 0.12 * l })),
   },
   medic: {
     name: "戰地醫官",
+    awakening: { name: "戰地急救", text: "兵種復活後 3 秒不受傷害；有兵種倒下時，身邊的兵種回復 15% 生命" },
     describe: () => "兵種復活冷卻 −12%",
     army: true,
     levels: LEVELS_5.map((l) => ({ respawnMul: 1 - 0.12 * l })),
   },
-} as const satisfies Record<string, UpgradeBase<Partial<PassiveStats>>>;
+} as const satisfies Record<string, UpgradeBase<Partial<PassiveStats>> & { awakening: Awakening }>;
+
+/** The numbers behind the awakenings (their texts above say the same). */
+export const AWAKEN = {
+  swift: { moveFor: 2, cooldown: 6 },
+  vigor: { hpShare: 0.3, invulnerable: 2 },
+  magnet: { every: 20 },
+  /** Added to the swarm's base knock-back (4) on the hero's hits: twice the push. */
+  area: { knockback: 4 },
+  haste: { chance: 0.1 },
+  armor: { damage: 20, radius: 2.2, knockback: 6, maxBurnStacks: 3 },
+  regen: { maxShield: 30 },
+  armory: { below: 0.3, seconds: 3, damageMul: 0.5, every: 20 },
+  drill: { every: 5, damageMul: 2 },
+  medic: { guardFor: 3, healShare: 0.15, healRadius: 4 },
+} as const satisfies Record<PassiveId, object>;
 
 export type WeaponId = keyof typeof WEAPONS;
 export type PassiveId = keyof typeof PASSIVES;

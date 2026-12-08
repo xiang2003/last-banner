@@ -1,5 +1,5 @@
 import { WEAPONS } from "../../content/upgrades";
-import type { CombatContext, Weapon } from "./Weapon";
+import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
 
 const COLOR = 0x9ad8ff;
 const MAX_HITS = 16;
@@ -23,7 +23,7 @@ export class ChainLightning implements Weapon {
       this.timer = RETRY;
       return;
     }
-    this.timer += stats.cooldown * ctx.cooldownMul;
+    this.timer += nextCooldown(ctx, stats.cooldown);
     let px = heroX;
     let pz = heroZ;
     let target = this.near[0];

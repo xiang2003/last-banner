@@ -1,5 +1,5 @@
 import { EVOLUTIONS } from "../../../content/evolutions";
-import type { CombatContext, Weapon } from "../Weapon";
+import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
 import { densest } from "./targeting";
 
 const ICE = 0x8ae0ff;
@@ -68,7 +68,7 @@ export class Shatter implements Weapon {
     const s = EVOLUTIONS.frost.shatter.stats;
     this.timer -= dt;
     if (this.timer > 0) return;
-    this.timer += s.cooldown * ctx.cooldownMul;
+    this.timer += nextCooldown(ctx, s.cooldown);
     const { swarm, heroX, heroZ, now } = ctx;
     const radius = s.radius * ctx.areaMul;
     const until = now + s.chill;
@@ -145,7 +145,7 @@ export class Blizzard implements Weapon {
       const t = this.storms < s.maxStorms ? densest(swarm, heroX, heroZ, s.range) : -1;
       if (t < 0) this.timer = RETRY;
       else {
-        this.timer += s.cooldown * ctx.cooldownMul;
+        this.timer += nextCooldown(ctx, s.cooldown);
         const k = this.storms++;
         this.sx[k] = swarm.x[t];
         this.sz[k] = swarm.z[t];

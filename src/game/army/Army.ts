@@ -17,6 +17,7 @@ import {
 } from "../../content/army";
 import type { Effects } from "../../render/Effects";
 import type { Cues } from "../cues";
+import { AWAKEN } from "../../content/upgrades";
 import { defaultRng, type Rng } from "../../util/rng";
 import type { Blockers, EnemySwarm } from "../EnemySwarm";
 import type { Hero } from "../Hero";
@@ -35,14 +36,22 @@ export interface ArmyOptions {
   heroEmblem?: FactionId;
 }
 
-/** What the hero's passives do to the army (multipliers; 1 = unchanged). */
+/** What the hero's passives do to the army (multipliers; 1 = unchanged), and their awakenings. */
 export interface ArmyUpgrades {
   hpMul: number;
   damageMul: number;
   respawnMul: number;
+  /** 鋼鐵方陣 (軍需鎧甲): a badly hurt soldier braces, taking half damage for a while. */
+  brace?: boolean;
+  /** 協同打擊 (操練): every few attacks hit twice as hard. */
+  drill?: boolean;
+  /** 戰地急救 (戰地醫官): a soldier back on its feet is untouchable for a moment; a fall heals those near. */
+  medic?: boolean;
 }
 
 const NO_UPGRADES: ArmyUpgrades = { hpMul: 1, damageMul: 1, respawnMul: 1 };
+
+const BRACE_COLOR = 0xc8d4e8;
 
 /** A hero's aura over the army (the paladin's): soldiers near the hero take less, heals do more. */
 export interface HeroGuard {
@@ -203,9 +212,12 @@ export class Army {
     const b = this.zoneB;
     const swarm = this.swarm!;
     if (this.zSlow[b]) swarm.chill(i, this.now + TICK + 0.2);
-    if (swarm.damage(i, this.zDamage[b], this.zx[b], this.zz[b])) {
-      this.credit(this.zOwner[b]!, swarm.x[i], swarm.z[i]);
-    }
+    const owner = this.zOwner[b]!;
+    swarm.sourceKind = "soldier";
+    swarm.source = owner.type;
+    const killed = swarm.damage(i, this.zDamage[b], this.zx[b], this.zz[b]);
+    swarm.source = "";
+    if (killed) this.credit(owner, swarm.x[i], swarm.z[i]);
   };
   private readonly shotHooks: ShotHooks = {
     hit: (owner, i, damage, fromX, fromZ, big) => {
@@ -375,13 +387,29 @@ export class Army {
       // Past the attacker cap, the average enemy's share of the pressure counts.
       const pressure = b.pressure[k] * Math.min(1, ARMY.maxAttackers / n);
       const s = this.blockerOwner[k];
-      if (s.takeDamage(pressure * rate * this.damageTakenMul(s), now)) this.fell(s, now);
+      this.wound(s, pressure * rate * this.damageTakenMul(s), now);
     }
   }
 
   /** Hit soldier `s` with an enemy attack (formation and armour apply). */
   hurt(s: Soldier, amount: number, now: number): void {
-    if (s.takeDamage(amount * this.damageTakenMul(s), now)) this.fell(s, now);
+    this.wound(s, amount * this.damageTakenMul(s), now);
+  }
+
+  /** Damage that got past formation and armour, through the awakenings (戰地急救, 鋼鐵方陣). */
+  private wound(s: Soldier, amount: number, now: number): void {
+    if (now < s.guardUntil) return;
+    const brace = AWAKEN.armory;
+    if (now < s.braceUntil) amount *= brace.damageMul;
+    if (s.takeDamage(amount, now)) {
+      this.fell(s, now);
+      return;
+    }
+    if (this.upgrades.brace && s.hp < s.maxHp * brace.below && now >= s.braceReadyAt) {
+      s.braceUntil = now + brace.seconds;
+      s.braceReadyAt = now + brace.every;
+      this.opts.effects?.ring(s.position.x, s.position.z, 0.9, BRACE_COLOR, brace.seconds);
+    }
   }
 
   /** Where the army reports moments to feel (set by the session). */
@@ -392,7 +420,20 @@ export class Army {
   private fell(s: Soldier, now: number): void {
     s.respawnAt = now + this.respawnTime;
     this.opts.cues?.emit("soldierDown", s.position.x, s.position.z);
+    if (this.upgrades.medic) this.firstAid(s);
     if (this.tier.dwarf >= 3 && this.swarm) this.blast(s, this.swarm);
+  }
+
+  /** 戰地急救: when a soldier falls, those standing near it are patched up. */
+  private firstAid(s: Soldier): void {
+    const aid = AWAKEN.medic;
+    for (const o of this.soldiers) {
+      if (o === s || o.fallen) continue;
+      if (Math.hypot(o.position.x - s.position.x, o.position.z - s.position.z) > aid.healRadius) continue;
+      o.hp = Math.min(o.maxHp, o.hp + o.maxHp * aid.healShare);
+    }
+    this.opts.effects?.ring(s.position.x, s.position.z, aid.healRadius, HEAL_COLOR, 0.5);
+    this.opts.cues?.emit("heal", s.position.x, s.position.z);
   }
 
   /** Dwarven powder keg: a fallen soldier takes the enemies around it down with it. */
@@ -523,7 +564,8 @@ export class Army {
       s.swing(now, def.cooldown / attackSpeed);
       s.attacks++;
       const caster = s.def.class === "caster" && this.classAt(s, 1) ? SYNERGY.casterDamage : 1;
-      const damage = s.damage * this.auraBonus(s, "damage") * caster * this.factionDamage();
+      const drill = this.upgrades.drill && s.attacks % AWAKEN.drill.every === 0 ? AWAKEN.drill.damageMul : 1;
+      const damage = s.damage * this.auraBonus(s, "damage") * caster * this.factionDamage() * drill;
       if (melee) this.strike(s, t, damage, swarm);
       else if (def.chainJumps) this.chain(s, t, def.chainJumps, damage, swarm);
       else this.volley(s, t, damage, reach, swarm);
@@ -554,7 +596,11 @@ export class Army {
     if (root > 0) swarm.root(i, this.now + root);
     if (fx.expose) swarm.expose(i, this.now + fx.expose);
     if (shove > 0) swarm.shove(i, fromX, fromZ, shove);
-    if (swarm.damage(i, amount, fromX, fromZ)) this.credit(s, swarm.x[i], swarm.z[i]);
+    swarm.sourceKind = "soldier";
+    swarm.source = s.type;
+    const killed = swarm.damage(i, amount, fromX, fromZ);
+    swarm.source = "";
+    if (killed) this.credit(s, swarm.x[i], swarm.z[i]);
     return amount;
   }
 
@@ -1091,12 +1137,14 @@ export class Army {
       const d = Math.hypot(s.position.x - hero.position.x, s.position.z - hero.position.z);
       if (d <= ARMY.bannerPickupRadius && now - s.fallenAt >= ARMY.bannerArmDelay) {
         s.revive(ARMY.reviveHp);
+        if (this.upgrades.medic) s.guardUntil = now + AWAKEN.medic.guardFor;
         this.opts.effects?.ring(s.position.x, s.position.z, 1.2, 0xffd060, 0.4);
         this.opts.cues?.emit("soldierRevive", s.position.x, s.position.z);
       } else if (now >= s.respawnAt) {
         const a = this.rng() * Math.PI * 2;
         s.position.set(hero.position.x + Math.cos(a) * 1.5, 0, hero.position.z + Math.sin(a) * 1.5);
         s.revive(ARMY.respawnHp);
+        if (this.upgrades.medic) s.guardUntil = now + AWAKEN.medic.guardFor;
         this.opts.effects?.ring(s.position.x, s.position.z, 1.2, RESPAWN_COLOR, 0.5);
         this.opts.cues?.emit("soldierRevive", s.position.x, s.position.z);
       }

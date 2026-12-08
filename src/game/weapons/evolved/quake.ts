@@ -1,6 +1,6 @@
 import { EVOLUTIONS } from "../../../content/evolutions";
 import { QUAKE_COLOR, slam } from "../HammerQuake";
-import type { CombatContext, Weapon } from "../Weapon";
+import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
 
 const BOLT = 0x9ad8ff;
 const BRIGHT = 0xeef8ff;
@@ -41,7 +41,7 @@ export class Fissure implements Weapon {
     const { swarm, heroX, heroZ, now } = ctx;
     this.timer -= dt;
     if (this.timer <= 0) {
-      this.timer += s.cooldown * ctx.cooldownMul;
+      this.timer += nextCooldown(ctx, s.cooldown);
       const radius = s.radius * ctx.areaMul;
       slam(swarm, heroX, heroZ, radius, s.damage, now + s.root);
       ctx.effects?.blast(heroX, heroZ, radius, QUAKE_COLOR, 0.3);
@@ -131,7 +131,7 @@ export class ThunderGod implements Weapon {
     const { swarm, heroX, heroZ, now } = ctx;
     this.timer -= dt;
     if (this.timer > 0) return;
-    this.timer += s.cooldown * ctx.cooldownMul;
+    this.timer += nextCooldown(ctx, s.cooldown);
     const radius = s.radius * ctx.areaMul;
     slam(swarm, heroX, heroZ, radius, s.damage, now + s.root);
     ctx.effects?.blast(heroX, heroZ, radius, QUAKE_COLOR, 0.3);
@@ -170,7 +170,7 @@ export class Avalanche implements Weapon {
     const { swarm, heroX, heroZ, now } = ctx;
     this.timer -= dt;
     if (this.timer > 0) return;
-    this.timer += s.cooldown * ctx.cooldownMul;
+    this.timer += nextCooldown(ctx, s.cooldown);
     const radius = s.radius * ctx.areaMul;
     slam(swarm, heroX, heroZ, radius, s.damage, now + s.root, (i) => swarm.expose(i, now + s.exposeFor));
     ctx.effects?.blast(heroX, heroZ, radius, QUAKE_COLOR, 0.4);

@@ -1,5 +1,5 @@
 import { WEAPONS } from "../../content/upgrades";
-import type { CombatContext, Weapon } from "./Weapon";
+import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
 
 const COLOR = 0x8ae0ff;
 
@@ -13,7 +13,7 @@ export class FrostNova implements Weapon {
     const stats = WEAPONS.frost.levels[this.level - 1];
     this.timer -= dt;
     if (this.timer > 0) return;
-    this.timer += stats.cooldown * ctx.cooldownMul;
+    this.timer += nextCooldown(ctx, stats.cooldown);
     const { swarm, heroX, heroZ } = ctx;
     const radius = stats.radius * ctx.areaMul;
     const until = ctx.now + stats.chill;

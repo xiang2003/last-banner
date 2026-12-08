@@ -1,5 +1,5 @@
 import { EVOLUTIONS } from "../../../content/evolutions";
-import type { CombatContext, Weapon } from "../Weapon";
+import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
 import { toughest } from "./targeting";
 
 const GOLD = 0xffe08a;
@@ -34,7 +34,7 @@ export class HolyCross implements Weapon {
     const arm = s.arm * ctx.areaMul;
     this.timer -= dt;
     if (this.timer <= 0) {
-      this.timer += s.cooldown * ctx.cooldownMul;
+      this.timer += nextCooldown(ctx, s.cooldown);
       const found = swarm.nearestAlive(heroX, heroZ, s.count, RANGE, this.targets);
       for (let k = 0; k < found && this.marks < MAX_MARKS; k++) {
         const m = this.marks++;
@@ -105,7 +105,7 @@ export class Sanctuary implements Weapon {
     const radius = s.radius * ctx.areaMul;
     this.timer -= dt;
     if (this.timer <= 0) {
-      this.timer += s.cooldown * ctx.cooldownMul;
+      this.timer += nextCooldown(ctx, s.cooldown);
       // Full: the oldest ground fades and the new one takes its place.
       const k = this.zones < s.maxZones ? this.zones++ : this.oldest();
       this.zx[k] = heroX;
@@ -175,7 +175,7 @@ export class JudgmentHammer implements Weapon {
       const t = toughest(swarm, heroX, heroZ, s.range);
       if (t < 0) this.timer = RETRY;
       else {
-        this.timer += s.cooldown * ctx.cooldownMul;
+        this.timer += nextCooldown(ctx, s.cooldown);
         this.target = swarm.uid[t];
         this.landAt = now + s.delay;
         ctx.effects?.ring(swarm.x[t], swarm.z[t], 1.3, GOLD, s.delay);

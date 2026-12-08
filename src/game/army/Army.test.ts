@@ -11,6 +11,7 @@ import {
   type SoldierId,
 } from "../../content/army";
 import { BALANCE } from "../../content/balance";
+import { AWAKEN } from "../../content/upgrades";
 import { ENEMIES, ENEMY_IDS, type EnemyId } from "../../content/enemies";
 import { makeArmy, makeHero, makeSwarm, place } from "../../test-support/fixtures";
 import { formationSlots, type Army } from "./Army";
@@ -804,5 +805,89 @@ describe("melee ground traits", () => {
     dummy(swarm, s.x + 1.2, s.z);
     step(1.5);
     expect(army.zoneCount).toBeGreaterThan(0);
+  });
+});
+
+const PLAIN = { hpMul: 1, damageMul: 1, respawnMul: 1 };
+
+/** HP a footman loses to a hit of 10% max HP, `after` seconds after a scratch at 25% HP. */
+function secondHit(brace: boolean, after: number): number {
+  const { army } = battle(["footman"]);
+  army.setUpgrades({ ...PLAIN, brace });
+  const s = army.list[0];
+  s.hp = s.maxHp * 0.25;
+  army.hurt(s, 1, 1);
+  const before = s.hp;
+  army.hurt(s, s.maxHp * 0.1, 1 + after);
+  return before - s.hp;
+}
+
+/** Damage one archer does to a dummy in 20 s, with or without 協同打擊. */
+function drillDamage(drill: boolean): number {
+  const { army, swarm, step } = battle(["archer"]);
+  army.setUpgrades({ ...PLAIN, drill });
+  step(1);
+  const s = army.list[0].position;
+  const i = dummy(swarm, s.x + 3, s.z);
+  step(20);
+  return swarm.maxHp[i] - swarm.hp[i];
+}
+
+describe("soldier awakenings", () => {
+  it("鋼鐵方陣: a badly hurt soldier braces and takes half damage for a while", () => {
+    const plain = secondHit(false, 1);
+    expect(secondHit(true, 1)).toBeCloseTo(plain * AWAKEN.armory.damageMul, 3);
+    expect(secondHit(true, AWAKEN.armory.seconds + 0.1)).toBeCloseTo(plain, 3);
+  });
+
+  it("鋼鐵方陣 braces once per cooldown", () => {
+    const { army } = battle(["footman"]);
+    army.setUpgrades({ ...PLAIN, brace: true });
+    const s = army.list[0];
+    s.hp = s.maxHp * 0.2;
+    army.hurt(s, 1, 1);
+    expect(s.braceUntil).toBeCloseTo(1 + AWAKEN.armory.seconds);
+    army.hurt(s, 1, 10);
+    expect(s.braceUntil).toBeCloseTo(1 + AWAKEN.armory.seconds);
+    army.hurt(s, 1, 1 + AWAKEN.armory.every);
+    expect(s.braceUntil).toBeCloseTo(1 + AWAKEN.armory.every + AWAKEN.armory.seconds);
+  });
+
+  it("協同打擊: every few attacks hit twice as hard", () => {
+    const ratio = drillDamage(true) / drillDamage(false);
+    expect(ratio).toBeGreaterThan(1.1);
+    expect(ratio).toBeLessThan(1.3);
+  });
+
+  it("戰地急救: a fall heals the soldiers near it", () => {
+    const { army, step } = battle(["footman", "footman", "footman", "footman"]);
+    army.setUpgrades({ ...PLAIN, medic: true });
+    step(2);
+    const [fallen, ...rest] = army.list;
+    for (const s of rest) s.hp = s.maxHp * 0.5;
+    const near = rest.filter(
+      (s) =>
+        Math.hypot(s.position.x - fallen.position.x, s.position.z - fallen.position.z) <=
+        AWAKEN.medic.healRadius,
+    );
+    expect(near.length).toBeGreaterThan(0);
+    army.hurt(fallen, 1e9, 3);
+    expect(fallen.fallen).toBe(true);
+    for (const s of near) expect(s.hp).toBeCloseTo(s.maxHp * (0.5 + AWAKEN.medic.healShare));
+  });
+
+  it("戰地急救: a soldier back on its feet takes no damage for a moment", () => {
+    const { army, step, time } = battle(["footman"]);
+    army.setUpgrades({ ...PLAIN, medic: true });
+    step(1);
+    const s = army.list[0];
+    army.hurt(s, 1e9, time.value);
+    step(army.respawnTime + 0.5);
+    expect(s.fallen).toBe(false);
+    const hp = s.hp;
+    army.hurt(s, s.maxHp * 0.2, time.value);
+    expect(s.hp).toBe(hp);
+    army.hurt(s, s.maxHp * 0.2, time.value + AWAKEN.medic.guardFor);
+    expect(s.hp).toBeLessThan(hp);
   });
 });

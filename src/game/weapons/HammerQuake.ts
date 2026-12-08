@@ -1,6 +1,6 @@
 import { WEAPONS } from "../../content/upgrades";
 import type { EnemySwarm } from "../EnemySwarm";
-import type { CombatContext, Weapon } from "./Weapon";
+import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
 
 export const QUAKE_COLOR = 0xffc85a;
 /** Seconds between the slam and its aftershock. */
@@ -47,7 +47,7 @@ export class HammerQuake implements Weapon {
     const { swarm, heroX, heroZ, now } = ctx;
     this.timer -= dt;
     if (this.timer <= 0) {
-      this.timer += stats.cooldown * ctx.cooldownMul;
+      this.timer += nextCooldown(ctx, stats.cooldown);
       const radius = stats.radius * ctx.areaMul;
       slam(swarm, heroX, heroZ, radius, stats.damage, now + stats.root);
       ctx.effects?.blast(heroX, heroZ, radius, QUAKE_COLOR, 0.3);

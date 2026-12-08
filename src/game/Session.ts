@@ -6,11 +6,12 @@ import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef, type EnemyId } from "..
 import { SOUL, formsOf, type FormId } from "../content/evolutions";
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
-import type { WeaponId } from "../content/upgrades";
+import { AWAKEN, PASSIVES, type PassiveId, type WeaponId } from "../content/upgrades";
 import type { Effects } from "../render/Effects";
 import { defaultRng, type Rng } from "../util/rng";
 import type { Army } from "./army/Army";
 import { Chests } from "./Chests";
+import { DamageMeter } from "./DamageMeter";
 import type { Cues } from "./cues";
 import { Director, type DirectorSink } from "./Director";
 import { createBossBrain, type BossBrain, type BossContext } from "./enemies/bosses";
@@ -133,6 +134,9 @@ export class Session {
   /** Kills since the last soul crystal while a weapon could evolve (bad-luck protection). */
   private soulKills = 0;
   private readonly weapons = new Map<WeaponId, Weapon>();
+  /** Damage, and time in play, per weapon, awakening and soldier type this run. */
+  readonly meter = new DamageMeter();
+  private readonly soldierTypes = new Set<SoldierId>();
   private readonly director: Director;
   /** The kind whose death wins the run. */
   private finalKind = 0;
@@ -143,6 +147,8 @@ export class Session {
   private won = false;
   /** When a burning body (an imp) may next set the hero on fire. */
   private contactFireAt = 0;
+  /** When 引力場 next pulls every gem in. */
+  private gravityAt = 0;
   private retreated = false;
   private elites = 0;
   private bossKills = 0;
@@ -189,6 +195,7 @@ export class Session {
       now: 0,
       areaMul: 1,
       cooldownMul: 1,
+      rng: this.rng,
     };
     this.bossCtx = {
       swarm: parts.swarm,
@@ -205,6 +212,7 @@ export class Session {
     parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
     parts.swarm.onBigHit = (i, amount) =>
       parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
+    parts.swarm.onDamage = (kind, id, amount) => this.meter.hit(kind, id, amount);
     parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value);
     this.restart();
   }
@@ -262,12 +270,14 @@ export class Session {
     this.elapsed = 0;
     this.deadFor = 0;
     this.kills = 0;
+    this.meter.clear();
     this.offers = [];
     this.drafts.length = 0;
     this.bosses.length = 0;
     this.tracked.length = 0;
     this.won = false;
     this.contactFireAt = 0;
+    this.gravityAt = 0;
     this.retreated = false;
     this.elites = 0;
     this.bossKills = 0;
@@ -311,7 +321,8 @@ export class Session {
 
     if (playing) {
       army.applyContacts(dt, now);
-      if (contact > 0) hero.takeDamage(contact, now);
+      if (contact > 0 && hero.takeDamage(contact, now) && this.loadout.isAwakened("armor"))
+        this.thorns(hx, hz);
       // A burning body sets the hero on fire even through invulnerability, at most once a while.
       if (swarm.contactBurn > 0 && now >= this.contactFireAt) {
         hero.ignite(swarm.contactBurn, now);
@@ -330,10 +341,27 @@ export class Session {
         this.ctx.heroX = hx;
         this.ctx.heroZ = hz;
         this.ctx.now = now;
-        for (const w of this.weapons.values()) w.update(dt, this.ctx);
+        // 餘波: the hero's weapons knock enemies back harder (soldiers' blows are not touched).
+        swarm.extraKnockback = this.loadout.isAwakened("area") ? AWAKEN.area.knockback : 0;
+        swarm.sourceKind = "weapon";
+        for (const [id, w] of this.weapons) {
+          swarm.source = id;
+          w.update(dt, this.ctx);
+          this.meter.tick("weapon", id, dt);
+        }
+        swarm.source = "";
+        swarm.extraKnockback = 0;
+        if (this.loadout.isAwakened("armor")) this.meter.tick("awaken", "armor", dt);
+        // 引力場: every gem on the field comes in, at once on awakening and then on a timer.
+        if (this.loadout.isAwakened("magnet") && now >= this.gravityAt) {
+          gems.magnetAll();
+          this.parts.cues?.emit("gravity", hx, hz);
+          this.gravityAt = now + AWAKEN.magnet.every;
+        }
       }
     }
     army.update(dt, now, swarm, hero, this.state === "playing");
+    if (this.state === "playing") this.tickSoldiers(dt);
 
     const gained = gems.update(dt, now, hx, hz, this.pickupRadius);
     const opened = this.chests.update(now, hx, hz);
@@ -371,6 +399,11 @@ export class Session {
     if (!offer) return;
     this.loadout.apply(offer);
     if (offer.kind === "recruit") this.recruited.add(offer.id);
+    if (offer.kind === "passive" && this.loadout.isAwakened(offer.id)) {
+      const { x, z } = this.parts.hero.position;
+      this.announce(`覺醒：${PASSIVES[offer.id].awakening.name}`);
+      this.parts.cues?.emit("awaken", x, z);
+    }
     if (offer.kind === "heal") this.parts.hero.heal(offer.amount);
     if (offer.kind === "evolve") {
       const { x, z } = this.parts.hero.position;
@@ -536,6 +569,36 @@ export class Session {
     this.announce(ev.announce);
   }
 
+  /** 荊棘: a blow that lands strikes back at every enemy around the hero and shoves them off. */
+  private thorns(hx: number, hz: number): void {
+    const swarm = this.parts.swarm;
+    const t = AWAKEN.armor;
+    swarm.sourceKind = "awaken";
+    swarm.source = "armor";
+    swarm.forEachAliveInRadius(hx, hz, t.radius, (i) => {
+      swarm.damage(i, t.damage, hx, hz);
+      swarm.shove(i, hx, hz, t.knockback);
+    });
+    swarm.source = "";
+    this.parts.cues?.emit("thorns", hx, hz, t.radius);
+  }
+
+  /** Count `dt` seconds for every soldier type in the army (once per type, fallen ones too). */
+  private tickSoldiers(dt: number): void {
+    const seen = this.soldierTypes;
+    seen.clear();
+    for (const s of this.parts.army.list) {
+      if (seen.has(s.type)) continue;
+      seen.add(s.type);
+      this.meter.tick("soldier", s.type, dt);
+    }
+  }
+
+  /** The passives that have awakened (max level), in the order they were taken. */
+  awakened(): PassiveId[] {
+    return this.loadout.awakened();
+  }
+
   private announce(text: string): void {
     this.announcement = text;
     this.announceUntil = this.parts.time.value + ANNOUNCE_TIME;
@@ -666,12 +729,21 @@ export class Session {
       hpMul: stats.soldierHpMul * this.boosts.soldierHpMul,
       damageMul: stats.soldierDamageMul * this.boosts.soldierDamageMul,
       respawnMul: stats.respawnMul * this.boosts.respawnMul,
+      brace: this.loadout.isAwakened("armory"),
+      drill: this.loadout.isAwakened("drill"),
+      medic: this.loadout.isAwakened("medic"),
     });
     this.baseSpeedMul = stats.moveSpeedMul;
     hero.speedMul = stats.moveSpeedMul;
     hero.setMaxHpBonus(stats.maxHpBonus);
     hero.armor = stats.armor + (this.heroDef.steadfast?.armor ?? 0);
     hero.regen = BALANCE.hero.regen + stats.regen;
+    const awake = (id: PassiveId) => this.loadout.isAwakened(id);
+    hero.dodge = awake("swift") ? AWAKEN.swift : null;
+    hero.rally = awake("vigor") ? AWAKEN.vigor : null;
+    hero.burnCap = awake("armor") ? AWAKEN.armor.maxBurnStacks : BALANCE.burn.maxStacks;
+    hero.overflowShield = awake("regen") ? AWAKEN.regen.maxShield : 0;
+    this.ctx.echoChance = awake("haste") ? AWAKEN.haste.chance : 0;
     this.ctx.areaMul = stats.areaMul;
     this.baseCooldownMul = stats.cooldownMul;
     this.ctx.cooldownMul = stats.cooldownMul;

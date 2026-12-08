@@ -1,8 +1,9 @@
 import { ARMY, FORMATIONS, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
 import { formInfo } from "../content/evolutions";
 import { FLAME_ICON } from "../content/icons";
-import { WEAPONS } from "../content/upgrades";
+import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { tierFor } from "../game/army/Army";
+import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Soldier } from "../game/army/Soldier";
 import { describeOffer, type Offer } from "../game/progression";
 import type { Session } from "../game/Session";
@@ -89,6 +90,9 @@ export class GameUi {
   private readonly endTitle: HTMLDivElement;
   private readonly summary: HTMLDivElement;
   private readonly meritBox: HTMLDivElement;
+  private readonly statsBox: HTMLDivElement;
+  /** The damage table is filled once per ended run. */
+  private statsShown = false;
   private readonly vignette: HTMLDivElement;
   private readonly shown = new Map<string, string>();
   private shownOffers: readonly Offer[] | null = null;
@@ -161,7 +165,9 @@ export class GameUi {
     this.gameOver = el(this.root, "div", "ui-modal ui-gameover");
     this.endTitle = el(this.gameOver, "div", "ui-modal-title");
     this.summary = el(this.gameOver, "div", "ui-summary");
-    this.meritBox = el(this.gameOver, "div", "ui-merit");
+    const endBody = el(this.gameOver, "div", "ui-end-body");
+    this.statsBox = el(endBody, "div", "ui-stats");
+    this.meritBox = el(endBody, "div", "ui-merit");
     const endButtons = el(this.gameOver, "div", "ui-end-buttons");
     button(endButtons, "menu-button primary", "再戰（Enter）", () => this.again());
     button(endButtons, "menu-button", "回營地（C）", () => this.toCamp());
@@ -228,12 +234,13 @@ export class GameUi {
     this.burn.style.display = stacks > 0 ? "flex" : "none";
     this.hpFill.classList.toggle("burning", stacks > 0);
     this.set(this.burnCount, "burn", `×${stacks}`);
-    const weapons = [...s.weaponLevels()]
-      .map(([id, l]) => {
+    const weapons = [
+      ...[...s.weaponLevels()].map(([id, l]) => {
         const form = s.evolvedForm(id);
         return form ? `✦${formInfo(id, form).name}` : `${WEAPONS[id].name} ${l}`;
-      })
-      .join("　");
+      }),
+      ...s.awakened().map((id) => `✧${PASSIVES[id].awakening.name}`),
+    ].join("　");
     this.set(this.weapons, "weapons", weapons);
 
     this.updateArmy();
@@ -252,7 +259,49 @@ export class GameUi {
       this.set(this.endTitle, "end", won ? "勝利！墓園已淨化" : "陣亡");
       this.gameOver.classList.toggle("won", won);
       this.set(this.summary, "summary", `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}`);
+      if (!this.statsShown) this.renderStats();
     }
+    this.statsShown = over;
+  }
+
+  /** The end-of-run damage table: every weapon, awakening and soldier type, with time in play and DPS. */
+  private renderStats(): void {
+    const s = this.session;
+    const meter = s.meter;
+    const total = meter.total;
+    this.statsBox.replaceChildren();
+    if (total <= 0) return;
+    const table = el(this.statsBox, "table", "ui-stats-table");
+    const head = el(el(table, "thead", ""), "tr", "");
+    for (const label of ["來源", "作用時間", "總傷害", "DPS"]) el(head, "th", "", label);
+    const body = el(table, "tbody", "");
+    const section = (title: string, rows: readonly MeterRow[], name: (r: MeterRow) => string) => {
+      if (rows.length === 0) return;
+      const sum = rows.reduce((a, r) => a + r.damage, 0);
+      const tr = el(body, "tr", "ui-stats-section");
+      el(tr, "td", "", title);
+      el(tr, "td", "", "");
+      el(tr, "td", "", damageText(sum));
+      el(tr, "td", "", `${Math.round((sum / total) * 100)}%`);
+      for (const r of rows) {
+        const row = el(body, "tr", "ui-stats-row");
+        row.style.setProperty("--share", `${(r.damage / total) * 100}%`);
+        el(row, "td", "ui-stats-name", name(r));
+        el(row, "td", "", clock(r.time));
+        el(row, "td", "", damageText(r.damage));
+        el(row, "td", "", dpsText(dps(r)));
+      }
+    };
+    const heroRows = [...meter.list("weapon"), ...meter.list("awaken")].toSorted(
+      (a, b) => b.damage - a.damage,
+    );
+    section("英雄", heroRows, (r) => {
+      if (r.kind === "awaken") return `✧${PASSIVES[r.id as keyof typeof PASSIVES].awakening.name}`;
+      const id = r.id as keyof typeof WEAPONS;
+      const form = s.evolvedForm(id);
+      return form ? `✦${formInfo(id, form).name}` : WEAPONS[id].name;
+    });
+    section("兵種", meter.list("soldier"), (r) => SOLDIERS[r.id as SoldierId].name);
   }
 
   /** The run is over and the end panel is up (after the death animation had time to play). */
@@ -376,7 +425,7 @@ export class GameUi {
     this.cards.replaceChildren();
     s.offers.forEach((offer, i) => {
       const d = describeOffer(offer);
-      const card = el(this.cards, "button", "ui-card");
+      const card = el(this.cards, "button", d.awaken ? "ui-card awaken" : "ui-card");
       card.style.animationDelay = `${i * CARD_STAGGER}s`;
       card.addEventListener("mouseenter", () => this.sound?.play("uiMove"));
       el(card, "span", "ui-card-key", String(i + 1));
@@ -482,4 +531,13 @@ export class GameUi {
     this.shown.set(key, text);
     target.textContent = text;
   }
+}
+
+/** A damage total, in 萬 once it is large. */
+function damageText(d: number): string {
+  return d >= 10_000 ? `${(d / 10_000).toFixed(1)}萬` : `${Math.round(d)}`;
+}
+
+function dpsText(v: number): string {
+  return v >= 10 ? `${Math.round(v)}` : v.toFixed(1);
 }

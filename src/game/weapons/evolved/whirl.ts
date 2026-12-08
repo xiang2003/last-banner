@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { EVOLUTIONS } from "../../../content/evolutions";
-import type { CombatContext, Weapon } from "../Weapon";
+import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
 
 const BLADE_COLOR = 0xdfe8ff;
 const BLADE_HEIGHT = 0.8;
@@ -97,7 +97,7 @@ export class RendingWave implements Weapon {
     const s = EVOLUTIONS.whirl.rendingWave.stats;
     this.timer -= dt;
     if (this.timer <= 0) {
-      this.timer += s.cooldown * ctx.cooldownMul;
+      this.timer += nextCooldown(ctx, s.cooldown);
       this.swing(ctx);
     }
     this.fly(dt, ctx);
@@ -195,7 +195,7 @@ export class BloodWhirl implements Weapon {
     const s = EVOLUTIONS.whirl.bloodWhirl.stats;
     this.timer -= dt;
     if (this.timer > 0) return;
-    this.timer += s.cooldown * ctx.cooldownMul;
+    this.timer += nextCooldown(ctx, s.cooldown);
     const { swarm, heroX, heroZ } = ctx;
     const radius = s.radius * ctx.areaMul;
     const damage = s.damage * (1 + this.stacks * s.stackBonus);
