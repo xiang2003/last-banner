@@ -67,6 +67,25 @@ export type CueName =
   | "frenzy"
   /** A soldier's empowered blow (★3 whirl, ground slam, shockwave); size = its radius. */
   | "soldierSlam"
+  /** A soldier's melee blow lands; size = its splash radius (0 for a single target). */
+  | "soldierHit"
+  /** A soldier's arrow, axe or bullet hits an enemy. */
+  | "shotHit"
+  /** A soldier's exploding shot (or one of its cluster bombs) goes off; size = its radius. */
+  | "soldierBlast"
+  /** Support auras pulse; size = the radius: war drums, runes, the whisper's curse. */
+  | "warDrum"
+  | "runePulse"
+  | "curse"
+  /** The whisper's dread holds every enemy in it in place; size = the radius. */
+  | "dread"
+  /** A soldier lays burning (or thorny, slowing) ground; size = its radius. */
+  | "burningGround"
+  | "thornGround"
+  /** The demon legion's hellfire bursts where an enemy fell. */
+  | "hellfire"
+  /** The kingdom's shield comes up on the hero and the army. */
+  | "shieldUp"
   // Progress.
   /** value = XP of the gem. */
   | "gemPickup"

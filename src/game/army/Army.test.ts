@@ -14,6 +14,7 @@ import { BALANCE } from "../../content/balance";
 import { AWAKEN } from "../../content/upgrades";
 import { ENEMIES, ENEMY_IDS, type EnemyId } from "../../content/enemies";
 import { makeArmy, makeHero, makeSwarm, place } from "../../test-support/fixtures";
+import { CueLog } from "../cues";
 import { formationSlots, type Army } from "./Army";
 import { Roster } from "./Roster";
 
@@ -113,6 +114,21 @@ describe("Army", () => {
     step(4);
     expect(swarm.alive).toBe(0);
     expect(army.kills).toBe(1);
+  });
+
+  it("soldiers' blows, shots, blasts and auras are cued for the feel layer", () => {
+    const { army, swarm, step } = battle(["footman", "archer", "mage", "drummer"]);
+    const log = new CueLog();
+    army.setCues(log);
+    step(1);
+    for (let k = 0; k < 12; k++) {
+      const i = swarm.spawn(0, 0, 400);
+      place(swarm, i, 3 + (k % 4), (k % 3) - 1);
+    }
+    step(6);
+    const cues = ["soldierHit", "shotHit", "soldierBlast", "warDrum"] as const;
+    const heard = Object.fromEntries(cues.map((cue) => [cue, log.count(cue) > 0]));
+    expect(heard).toEqual({ soldierHit: true, shotHit: true, soldierBlast: true, warDrum: true });
   });
 
   it("archers shoot enemies at range", () => {

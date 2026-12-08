@@ -3,19 +3,27 @@ import * as levelUp from "pixelfx/fx/ui/level-up";
 import * as damageNumber from "pixelfx/fx/ui/damage-number";
 import * as manaBurst from "pixelfx/fx/arcane/mana-burst";
 import * as bigExplosion from "pixelfx/fx/explosions/big-explosion";
+import * as plasmaExplosion from "pixelfx/fx/explosions/plasma-explosion";
+import * as fireRing from "pixelfx/fx/fire/fire-ring";
 import * as heal from "pixelfx/fx/holy/heal";
 import * as smite from "pixelfx/fx/holy/smite";
 import * as frostNova from "pixelfx/fx/ice/frost-nova";
 import * as snowflakeBurst from "pixelfx/fx/ice/snowflake-burst";
 import * as bluntHit from "pixelfx/fx/impacts/blunt-hit";
+import * as bulletImpact from "pixelfx/fx/impacts/bullet-impact";
 import * as critHit from "pixelfx/fx/impacts/crit-hit";
 import * as groundSlam from "pixelfx/fx/impacts/ground-slam";
+import * as heavyLanding from "pixelfx/fx/impacts/heavy-landing";
 import * as hitSpark from "pixelfx/fx/impacts/hit-spark";
+import * as shieldBlock from "pixelfx/fx/impacts/shield-block";
 import * as zapHit from "pixelfx/fx/lightning/zap-hit";
 import * as spinSlash from "pixelfx/fx/melee/spin-slash";
+import * as swordSlash from "pixelfx/fx/melee/sword-slash";
+import * as rootSnare from "pixelfx/fx/nature/root-snare";
 import * as chestOpen from "pixelfx/fx/pickups/chest-open";
 import * as collectBurst from "pixelfx/fx/pickups/collect-burst";
 import * as darkExplosion from "pixelfx/fx/shadow/dark-explosion";
+import * as graspingHands from "pixelfx/fx/shadow/grasping-hands";
 import * as poof from "pixelfx/fx/spawn/poof";
 
 /**
@@ -51,6 +59,15 @@ export const FX_LIBRARY = {
   levelUp: { mod: levelUp, cost: 0.25, cap: 1 },
   chestOpen: { mod: chestOpen, cost: 0.37, cap: 2 },
   damageNumber: { mod: damageNumber, cost: 0.06, cap: 6 },
+  // Soldiers' skills.
+  swordSlash: { mod: swordSlash, cost: 0.22, cap: 3 },
+  bulletImpact: { mod: bulletImpact, cost: 0.02, cap: 8 },
+  plasmaExplosion: { mod: plasmaExplosion, cost: 0.48, cap: 2 },
+  heavyLanding: { mod: heavyLanding, cost: 0.33, cap: 2 },
+  graspingHands: { mod: graspingHands, cost: 0.44, cap: 1 },
+  fireRing: { mod: fireRing, cost: 0.51, cap: 2 },
+  rootSnare: { mod: rootSnare, cost: 0.33, cap: 2 },
+  shieldBlock: { mod: shieldBlock, cost: 0.23, cap: 2 },
 } as const satisfies Record<string, FxEntry>;
 
 export type FxId = keyof typeof FX_LIBRARY;

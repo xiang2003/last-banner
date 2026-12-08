@@ -182,6 +182,29 @@ describe("Feel", () => {
     expect(hitStop.step(0.016)).toBe(0);
   });
 
+  it("every soldier skill plays a pixel effect", () => {
+    const cues = [
+      "soldierHit",
+      "shotHit",
+      "soldierBlast",
+      "warDrum",
+      "runePulse",
+      "curse",
+      "dread",
+      "burningGround",
+      "thornGround",
+      "hellfire",
+      "shieldUp",
+    ] as const;
+    const { feel, fx } = feelWithFakes();
+    for (const cue of cues) feel.emit(cue, 0, 0, 2);
+    expect(fx.spawned).toHaveLength(cues.length);
+    // Melee blows: a spark on one target, a slash across a splash.
+    feel.update(1, 0, 0);
+    feel.emit("soldierHit", 0, 0, 0);
+    expect(fx.spawned.at(-1)!.id).toBe("hitSpark");
+  });
+
   it("sizes effects from the cue's size in game pixels", () => {
     const { feel, fx } = feelWithFakes();
     feel.emit("frostNova", 0, 0, 3);

@@ -222,6 +222,8 @@ export class Army {
   private readonly shotHooks: ShotHooks = {
     hit: (owner, i, damage, fromX, fromZ, big) => {
       const root = big ? (owner.fx.every?.root ?? 0) : 0;
+      const swarm = this.swarm;
+      if (swarm) this.opts.cues?.emit("shotHit", swarm.x[i], swarm.z[i]);
       this.lifesteal(owner, this.hitEnemy(owner, i, damage, fromX, fromZ, root, 0));
     },
     landed: (owner, x, z, last, bounce) => this.landed(owner, x, z, last, bounce),
@@ -675,6 +677,7 @@ export class Army {
     const swarm = this.swarm;
     if (!swarm) return;
     const fx = s.fx;
+    if (s.def.splash > 0) this.opts.cues?.emit("soldierBlast", x, z, s.def.splash);
     if (fx.zone) this.addZone(s, x, z);
     if (fx.cluster && s.def.splash > 0) {
       const c = fx.cluster;
@@ -685,6 +688,7 @@ export class Army {
         const pz = z + Math.sin(a) * s.def.splash;
         this.lifesteal(s, this.splashAt(s, px, pz, c.radius, s.damage * c.damageMul, 0, 0));
         this.opts.effects?.blast(px, pz, c.radius, BLAST_COLOR, 0.3);
+        this.opts.cues?.emit("soldierBlast", px, pz, c.radius);
       }
     }
     if (bounce > 0) {
@@ -737,9 +741,11 @@ export class Army {
       const dealt = this.splashAt(s, x, z, s.def.splash, damage, 0, shove, s.position.x, s.position.z);
       this.lifesteal(s, dealt);
       this.opts.effects?.ring(x, z, s.def.splash, MELEE_HIT_COLOR, 0.18);
+      this.opts.cues?.emit("soldierHit", x, z, s.def.splash);
     } else {
       this.lifesteal(s, this.hitEnemy(s, t, damage, s.position.x, s.position.z, 0, shove));
       this.opts.effects?.ring(x, z, 0.5, MELEE_HIT_COLOR, 0.12);
+      this.opts.cues?.emit("soldierHit", x, z, 0);
     }
   }
 
@@ -758,6 +764,7 @@ export class Army {
     const zone = s.fx.zone!;
     if (this.now < s.zoneReadyAt) return;
     s.zoneReadyAt = this.now + (zone.every ?? 0);
+    this.opts.cues?.emit(zone.slow ? "thornGround" : "burningGround", x, z, zone.radius);
     let b = this.zones;
     if (b >= MAX_ZONES) {
       // Full: the oldest patch goes out first.
@@ -814,6 +821,7 @@ export class Army {
       const tx = swarm.x[t];
       const tz = swarm.z[t];
       this.opts.effects?.zap(px, pz, tx, tz, CHAIN_COLOR);
+      this.opts.cues?.emit("chainHit", tx, tz);
       this.hitEnemy(s, t, damage, px, pz, 0, 0);
       this.chainHits[n++] = t;
       px = tx;
@@ -911,6 +919,7 @@ export class Army {
     const radius = this.supportRange(s, aura.radius);
     const color = s.def.curse ? CURSE_COLOR : aura.damageTaken ? RUNE_COLOR : DRUM_COLOR;
     this.opts.effects?.ring(x, z, radius, color, 0.5);
+    this.opts.cues?.emit(s.def.curse ? "curse" : aura.damageTaken ? "runePulse" : "warDrum", x, z, radius);
     const swarm = this.swarm;
     if (s.def.curse && swarm) {
       // The whisper: everything in it takes more damage for a while.
@@ -933,6 +942,7 @@ export class Army {
       const until = now + every.root;
       swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.root(i, until));
       this.opts.effects?.blast(x, z, radius, CURSE_COLOR, 0.35);
+      this.opts.cues?.emit("dread", x, z, radius);
     }
     if (fx.pulseShield) {
       for (const o of this.soldiers) {
@@ -1069,6 +1079,7 @@ export class Army {
       const z = this.bz[b];
       this.lifesteal(s, this.splashAt(s, x, z, SYNERGY.demonBurstRadius, this.bDamage[b], 0, 0));
       this.opts.effects?.blast(x, z, SYNERGY.demonBurstRadius, HELLFIRE_COLOR, 0.3);
+      this.opts.cues?.emit("hellfire", x, z, SYNERGY.demonBurstRadius);
       this.bOwner[b] = null;
     }
     this.bursts = 0;
@@ -1120,6 +1131,7 @@ export class Army {
     this.shieldTimer -= SYNERGY.kingdomShieldEvery;
     hero.addShield(hero.maxHp * SYNERGY.kingdomShield);
     this.opts.effects?.ring(hero.position.x, hero.position.z, 1.2, SHIELD_COLOR, 0.5);
+    this.opts.cues?.emit("shieldUp", hero.position.x, hero.position.z);
     for (const s of this.soldiers) {
       if (!s.alive) continue;
       s.addShield(s.maxHp * SYNERGY.kingdomShield);

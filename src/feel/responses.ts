@@ -37,6 +37,8 @@ const VIOLET = ["#140a26", "#2b1252", "#481c88", "#6b2cc0", "#9a48ec", "#c684ff"
 const GOLD = ["#2a1405", "#5c3008", "#9a5a0e", "#d48e18", "#f5b92c", "#ffde5e", "#fff4bc", "#ffffff"];
 const NECRO = ["#040e10", "#0a2228", "#0f3d44", "#16615f", "#23907f", "#45c4a0", "#9af0c8", "#e8fff4"];
 const WIND = ["#06140e", "#0c2e22", "#14523c", "#24805c", "#46b486", "#7ce0b4", "#bdf8dc", "#ffffff"];
+const RUNE = ["#041420", "#0a2c40", "#125070", "#1c7aa0", "#34a8cc", "#68d4ec", "#b4f2ff", "#ffffff"];
+const DRUM = ["#1e1408", "#3a2812", "#5c4220", "#86642e", "#b08c48", "#d4b878", "#f2e4b8"];
 const BLOOD = ["#1a0508", "#4a0b12", "#8c1420", "#d42a2e", "#ff5a4a", "#ff9a86", "#ffd8cc"];
 
 /**
@@ -116,6 +118,28 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
     sound: "hammer",
     shake: 0.06,
   },
+  // Soldiers' skills: frequent, so cheap effects with a minimum gap, and no sound of their own.
+  soldierHit: {
+    fx: [
+      { id: "hitSpark", every: 0.05 },
+      { id: "swordSlash", minSize: 0.75, every: 0.12 },
+    ],
+  },
+  shotHit: { fx: { id: "bulletImpact", every: 0.04 } },
+  soldierBlast: {
+    fx: [
+      { id: "bluntHit", palette: FIRE, every: 0.1 },
+      { id: "plasmaExplosion", palette: FIRE, minSize: 1.8, every: 0.25 },
+    ],
+  },
+  warDrum: { fx: { id: "heavyLanding", palette: DRUM, priority: 1, every: 0.8 } },
+  runePulse: { fx: { id: "manaBurst", palette: RUNE, priority: 1, every: 0.8 } },
+  curse: { fx: { id: "manaBurst", palette: VIOLET, priority: 1, every: 0.8 } },
+  dread: { fx: { id: "graspingHands", priority: 2, every: 1 } },
+  burningGround: { fx: { id: "fireRing", sizeOption: "reach", priority: 1, every: 0.6 } },
+  thornGround: { fx: { id: "rootSnare", priority: 1, every: 0.6 } },
+  hellfire: { fx: { id: "critHit", palette: BLOOD, every: 0.12 } },
+  shieldUp: { fx: { id: "shieldBlock", palette: GOLD, priority: 2, every: 2 } },
   soldierDown: { fx: { id: "poof", priority: 2 }, sound: "soldierDown", shake: 0.08 },
   soldierRevive: { fx: { id: "heal", priority: 2 }, sound: "soldierRevive" },
   recruit: { fx: { id: "collectBurst", palette: GOLD, priority: 2 }, sound: "recruit" },
