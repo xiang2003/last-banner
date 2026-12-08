@@ -1,3 +1,4 @@
+import type { StageId } from "./stages";
 import type { UnitId } from "./units";
 
 /**
@@ -5,7 +6,7 @@ import type { UnitId } from "./units";
  * balance.ts, every number a designer might tune lives here. Units: metres, seconds, hit points.
  */
 
-export type FactionId = "kingdom" | "horde" | "dwarf" | "sylvan";
+export type FactionId = "kingdom" | "horde" | "dwarf" | "sylvan" | "demon";
 /** The second synergy axis: what a soldier does in the fight, whatever its faction. */
 export type ClassId = "guardian" | "marksman" | "caster" | "brawler" | "mystic";
 /** Any synergy: a faction (origin) or a class. */
@@ -46,6 +47,9 @@ export interface SoldierDef {
   damageTaken?: number;
   /** Seconds the enemies it hits stay slowed. */
   slow?: number;
+  /** Support with an `aura` radius: each pulse curses the enemies in it for this many seconds
+   * (they take more damage from every source, like the brawlers' exposure). */
+  curse?: number;
 }
 
 export const SOLDIERS = {
@@ -270,6 +274,61 @@ export const SOLDIERS = {
     splash: 0,
     healAll: 6,
   },
+  legionary: {
+    name: "惡魔軍團兵",
+    unit: "demon-legionary",
+    faction: "demon",
+    class: "guardian",
+    role: "melee",
+    blurb: "持盾的惡魔步兵，血厚，順劈身前敵人",
+    maxHp: 170,
+    damage: 15,
+    cooldown: 0.85,
+    range: 0.7,
+    splash: 0.8,
+  },
+  imp: {
+    name: "添火小鬼",
+    unit: "imp-stoker",
+    faction: "demon",
+    class: "brawler",
+    role: "melee",
+    blurb: "血薄手快的小鬼，用火鉗連戳",
+    maxHp: 90,
+    damage: 11,
+    cooldown: 0.5,
+    range: 0.7,
+    splash: 0.6,
+  },
+  spineHurler: {
+    name: "棘刺投手",
+    unit: "spine-hurler",
+    faction: "demon",
+    class: "marksman",
+    role: "ranged",
+    blurb: "連續擲出骨刺，射程中等",
+    maxHp: 80,
+    damage: 15,
+    cooldown: 0.8,
+    range: 8.5,
+    projectileSpeed: 22,
+    splash: 0,
+  },
+  whisperMatron: {
+    name: "低語魔女",
+    unit: "whisper-matron",
+    faction: "demon",
+    class: "mystic",
+    role: "support",
+    blurb: "不攻擊；低語詛咒周圍的敵人，3 秒內受到所有傷害 +25%",
+    maxHp: 100,
+    damage: 0,
+    cooldown: 2.6,
+    range: 0,
+    splash: 0,
+    aura: { radius: 5 },
+    curse: 3,
+  },
 } as const satisfies Record<string, SoldierDef>;
 
 export type SoldierId = keyof typeof SOLDIERS;
@@ -362,6 +421,7 @@ export interface StarTrait {
 
 const FIRE = 0xff8030;
 const THORN = 0x6fcf4f;
+const HELLFIRE = 0xff4a1a;
 
 /** ★2 and ★3 traits: stars change how a soldier fights, not only its numbers. */
 export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
@@ -468,6 +528,42 @@ export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
   druid: [
     { name: "纏繞綻放", text: "綻放時範圍內敵人減速 2 秒", fx: { bloomSlow: 2 } },
     { name: "重生之種", text: "綻放讓範圍內倒下的兵種復活時間縮短 3 秒", fx: { bloomRespawn: 3 } },
+  ],
+  legionary: [
+    {
+      name: "熔鐵矛",
+      text: "攻擊處燒起獄火 2 秒，灼傷踏入的敵人",
+      fx: { zone: { radius: 1.4, dpsMul: 0.5, seconds: 2, every: 2, color: HELLFIRE } },
+    },
+    {
+      name: "獄火之牆",
+      text: "每第 4 次攻擊揮出火環，砍中 2.4 公尺內所有敵人並擊退",
+      fx: { every: { n: 4, radius: 2.4, damageMul: 1.4, shove: 5 } },
+    },
+  ],
+  imp: [
+    {
+      name: "火種",
+      text: "戳中的地方留下小火堆，灼傷踏入的敵人",
+      fx: { zone: { radius: 1.1, dpsMul: 0.5, seconds: 2, every: 1.2, color: HELLFIRE } },
+    },
+    {
+      name: "爆燃",
+      text: "每第 4 擊引爆火焰，炸傷 2 公尺內所有敵人",
+      fx: { every: { n: 4, radius: 2, damageMul: 1.6 } },
+    },
+  ],
+  spineHurler: [
+    { name: "倒刺", text: "骨刺貫穿 1 名敵人，打中的敵人減速 1.5 秒", fx: { pierce: 1, slow: 1.5 } },
+    { name: "彈射骨刺", text: "骨刺命中後再彈向附近的敵人 2 次", fx: { bounce: 2 } },
+  ],
+  whisperMatron: [
+    { name: "汲魂", text: "詛咒同時灼傷並減速範圍內的敵人", fx: { pulseDamage: 12 } },
+    {
+      name: "恐懼低語",
+      text: "每第 3 次低語讓範圍內敵人恐懼，定身 1.2 秒",
+      fx: { every: { n: 3, root: 1.2 } },
+    },
   ],
 };
 
@@ -596,6 +692,8 @@ export interface SynergyTier {
 export interface FactionDef {
   name: string;
   tiers: readonly SynergyTier[];
+  /** Its soldiers can only be recruited once this stage has been won (none: from the start). */
+  opensAfter?: StageId;
 }
 
 /** A class synergy has the same shape as a faction's. */
@@ -632,6 +730,15 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
       { count: 2, text: "遠程兵種射程 +15%" },
       { count: 4, text: "遠程兵種攻擊時 25% 機率多射一發" },
       { count: 6, text: "兵種戰鬥中也會回復生命，英雄每秒回復 1 生命" },
+    ],
+  },
+  demon: {
+    name: "惡魔軍團",
+    opensAfter: "abyss",
+    tiers: [
+      { count: 2, text: "全隊傷害 +12%" },
+      { count: 4, text: "惡魔兵種擊殺時，敵人爆出獄火，炸傷周圍敵人" },
+      { count: 6, text: "惡魔契約：英雄生命低於一半時，全隊攻速與傷害 +30%" },
     ],
   },
 };
@@ -730,4 +837,17 @@ export const SYNERGY = {
   brawlerExpose: 2,
   mysticRange: 1.2,
   mysticHaste: 1.25,
+  demonDamage: 1.12,
+  /** Hellfire burst where a demon soldier's kill falls: radius, and damage as a share of its hit. */
+  demonBurstRadius: 1.8,
+  demonBurstDamage: 0.6,
+  /** The pact: below this share of the hero's HP, the army attacks faster and hits harder. */
+  demonPactBelow: 0.5,
+  demonPactSpeed: 1.3,
+  demonPactDamage: 1.3,
 } as const;
+
+/** Factions whose soldiers can be recruited from the start. */
+export const BASE_FACTIONS: readonly FactionId[] = (Object.keys(FACTIONS) as FactionId[]).filter(
+  (id) => !FACTIONS[id].opensAfter,
+);

@@ -250,6 +250,7 @@ describe("Army", () => {
       { id: "horde", count: 0, tier: 0 },
       { id: "dwarf", count: 0, tier: 0 },
       { id: "sylvan", count: 0, tier: 0 },
+      { id: "demon", count: 0, tier: 0 },
       { id: "guardian", count: 2, tier: 1 },
       { id: "marksman", count: 2, tier: 1 },
       { id: "caster", count: 0, tier: 0 },
@@ -720,5 +721,88 @@ describe("hero guard (the paladin)", () => {
     f.position.x += 20;
     far.army.hurt(f, 40, far.time.value);
     expect(f.maxHp - f.hp).toBeCloseTo(plain);
+  });
+});
+
+/**
+ * How many times its damage the first spine a spine hurler throws deals, beside `rest`,
+ * who all go quiet first so nobody else hits (nor curses) the target.
+ */
+function spineHit(rest: SoldierId[], heroHp = 1): number {
+  const { army, hero, swarm, step } = battle(["spineHurler", ...rest]);
+  step(4);
+  for (const s of army.list) if (s.type !== "spineHurler") s.cooldown = 1e9;
+  hero.hp = hero.maxHp * heroHp;
+  const s = army.list.find((o) => o.type === "spineHurler")!;
+  const i = dummy(swarm, s.position.x + 5, s.position.z);
+  s.cooldown = 0;
+  step(0.4);
+  return (swarm.maxHp[i] - swarm.hp[i]) / s.damage;
+}
+
+/** Whether an enemy beside one a spine hurler kills gets hurt, beside `rest` (kept quiet). */
+function burstReaches(rest: SoldierId[]): boolean {
+  const { army, swarm, step } = battle(["spineHurler", ...rest]);
+  step(4);
+  for (const s of army.list) if (s.type !== "spineHurler") s.cooldown = 1e9;
+  const s = army.list.find((o) => o.type === "spineHurler")!;
+  dummy(swarm, s.position.x + 4, s.position.z, 1);
+  const beside = dummy(swarm, s.position.x + 4.3, s.position.z + 1.2);
+  s.cooldown = 0;
+  step(0.5);
+  return swarm.hp[beside] < swarm.maxHp[beside];
+}
+
+describe("demon soldiers", () => {
+  it("a whisper matron's pulse curses the enemies around her to take more damage", () => {
+    const { army, swarm, step } = battle(["whisperMatron"]);
+    step(1);
+    const s = army.list[0];
+    const i = swarm.spawn(0, 0, 1e6);
+    place(swarm, i, s.position.x + 2, s.position.z);
+    s.cooldown = 0;
+    step(0.05);
+    expect(swarm.isExposed(i)).toBe(true);
+    expect(swarm.isRooted(i)).toBe(false);
+  });
+
+  it("a ★3 whisper matron's every third pulse roots the enemies around her", () => {
+    const { army, swarm, step } = battle(starred("whisperMatron", 3));
+    step(1);
+    const s = army.list[0];
+    s.attacks = 2;
+    const i = swarm.spawn(0, 0, 1e6);
+    place(swarm, i, s.position.x + 2, s.position.z);
+    s.cooldown = 0;
+    step(0.05);
+    expect(swarm.isRooted(i)).toBe(true);
+  });
+
+  it("demon: two make the whole army hit harder", () => {
+    expect(spineHit(["priest"])).toBeCloseTo(1, 2);
+    expect(spineHit(["whisperMatron"])).toBeCloseTo(SYNERGY.demonDamage, 2);
+  });
+
+  it("demon: from four, a demon's kill bursts into hellfire around it", () => {
+    expect(burstReaches(["whisperMatron", "imp", "priest"])).toBe(false);
+    expect(burstReaches(["whisperMatron", "imp", "imp"])).toBe(true);
+  });
+
+  it("demon: six seal the pact, harder hits while the hero is below half", () => {
+    // No three of a kind: they would merge into one ★2.
+    const six: SoldierId[] = ["whisperMatron", "whisperMatron", "imp", "imp", "legionary"];
+    expect(spineHit(six)).toBeCloseTo(SYNERGY.demonDamage, 2);
+    expect(spineHit(six, 0.4)).toBeCloseTo(SYNERGY.demonDamage * SYNERGY.demonPactDamage, 2);
+  });
+});
+
+describe("melee ground traits", () => {
+  it("a ★3 grove warden's blows leave thorns on the ground", () => {
+    const { army, swarm, step } = battle(starred("warden", 3), 0);
+    step(1);
+    const s = army.list[0].position;
+    dummy(swarm, s.x + 1.2, s.z);
+    step(1.5);
+    expect(army.zoneCount).toBeGreaterThan(0);
   });
 });

@@ -4,6 +4,9 @@
  * outweighs the choices made inside a run.
  */
 
+import { FACTIONS, type FactionId } from "./army";
+import type { StageId } from "./stages";
+
 /** What the camp hands to the next run. Multipliers (`…Mul`) start at 1, counts at 0. */
 export interface RunBoosts {
   heroHpMul: number;
@@ -17,6 +20,8 @@ export interface RunBoosts {
   banishes: number;
   /** Extra soldiers on every recruit draft. */
   recruitChoices: number;
+  /** Factions opened by stages won, whose soldiers join the recruit pool. */
+  factions: readonly FactionId[];
 }
 
 export const NO_BOOSTS: RunBoosts = {
@@ -27,6 +32,7 @@ export const NO_BOOSTS: RunBoosts = {
   rerolls: 0,
   banishes: 0,
   recruitChoices: 0,
+  factions: [],
 };
 
 /** How a run earns merit. A loss still pays for the time and kills it got (about half a win). */
@@ -174,8 +180,9 @@ export function unlockDef(id: UnlockId): UnlockDef {
 export function boostsFor(
   armory: Readonly<Partial<Record<ArmoryId, number>>>,
   unlocked: ReadonlySet<UnlockId>,
+  cleared: readonly StageId[] = [],
 ): RunBoosts {
-  const b: RunBoosts = { ...NO_BOOSTS };
+  const b: RunBoosts = { ...NO_BOOSTS, factions: openedFactions(cleared) };
   for (const id of UNLOCK_IDS) if (unlocked.has(id)) unlockDef(id).apply(b);
   for (const id of ARMORY_IDS) {
     const def = armoryDef(id);
@@ -184,4 +191,12 @@ export function boostsFor(
     if (level > 0) def.apply(b, level);
   }
   return b;
+}
+
+/** The factions that stages won have opened for recruiting. */
+export function openedFactions(cleared: readonly StageId[]): FactionId[] {
+  return (Object.keys(FACTIONS) as FactionId[]).filter((id) => {
+    const after = FACTIONS[id].opensAfter;
+    return after !== undefined && cleared.includes(after);
+  });
 }

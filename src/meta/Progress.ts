@@ -1,10 +1,11 @@
-import { SOLDIERS, type SoldierId } from "../content/army";
+import { FACTIONS, SOLDIERS, type SoldierId } from "../content/army";
 import {
   ARMORY_IDS,
   MERIT,
   UNLOCK_IDS,
   armoryDef,
   boostsFor,
+  openedFactions,
   unlockDef,
   type ArmoryId,
   type RunBoosts,
@@ -163,6 +164,8 @@ export interface RunOutcome {
   discovered: number;
   /** Names of the stages this run's win opened. */
   opened: string[];
+  /** Names of the factions this run's win brought into the recruit pool. */
+  joined: string[];
 }
 
 /** The part of `localStorage` used here, so tests can pass a plain object. */
@@ -224,9 +227,9 @@ export class Progress {
     this.save();
   }
 
-  /** The bonuses the next run starts with. */
+  /** The bonuses the next run starts with (factions opened by stages won included). */
   boosts(): RunBoosts {
-    return boostsFor(this.data.armory, this.unlocked);
+    return boostsFor(this.data.armory, this.unlocked, this.data.cleared);
   }
 
   armoryLevel(id: ArmoryId): number {
@@ -279,8 +282,12 @@ export class Progress {
     const r = d.records;
     const lines = meritFor(report, !d.cleared.includes(report.stage));
     const closed = STAGE_IDS.filter((id) => !this.stageOpen(id));
+    const before = openedFactions(d.cleared);
     if (report.won && !d.cleared.includes(report.stage)) d.cleared.push(report.stage);
     const opened = closed.filter((id) => this.stageOpen(id)).map((id) => stageDef(id).name);
+    const joined = openedFactions(d.cleared)
+      .filter((id) => !before.includes(id))
+      .map((id) => FACTIONS[id].name);
     const merit = lines.reduce((sum, l) => sum + l.amount, 0);
     const records: string[] = [];
     if (r.runs > 0 && report.seconds > r.bestSeconds) records.push("最長存活");
@@ -293,13 +300,13 @@ export class Progress {
     r.totalKills += report.kills;
     r.meritEarned += merit;
     d.merit += merit;
-    const before = d.codex.enemies.length + d.codex.soldiers.length + d.codex.forms.length;
+    const codexBefore = d.codex.enemies.length + d.codex.soldiers.length + d.codex.forms.length;
     d.codex.enemies = [...new Set([...d.codex.enemies, ...report.enemies])];
     d.codex.soldiers = [...new Set([...d.codex.soldiers, ...report.soldiers])];
     d.codex.forms = [...new Set([...d.codex.forms, ...report.forms])];
     const after = d.codex.enemies.length + d.codex.soldiers.length + d.codex.forms.length;
     this.save();
-    return { lines, merit, records, discovered: after - before, opened };
+    return { lines, merit, records, discovered: after - codexBefore, opened, joined };
   }
 
   /** The save as a text code, to carry it to another browser. */

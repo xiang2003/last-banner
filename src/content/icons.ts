@@ -65,6 +65,24 @@ export const SYNERGY_ICONS: Record<SynergyId, PixelArt> = {
     ],
     palette: { k: OUTLINE, h: 0xffcf86, o: 0xd8862e, w: 0x9a6a36 },
   },
+  // A hellfire flame with a white-hot core.
+  demon: {
+    rows: [
+      ".....k.....",
+      "....kok....",
+      "...koook...",
+      "..kooyook..",
+      ".kooyyyook.",
+      ".koyyyyyok.",
+      "koyyywyyyok",
+      "koyywwwyyok",
+      "koyywwwyyok",
+      ".koyywyyok.",
+      "..koooook..",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, o: 0xd83a1a, y: 0xffa030, w: 0xffe680 },
+  },
   // A teal leaf with a pale vein.
   sylvan: {
     rows: [

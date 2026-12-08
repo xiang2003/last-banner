@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ARMORY, ARMORY_IDS, MERIT, NO_BOOSTS, UNLOCKS, boostsFor } from "../content/armory";
+import { FACTIONS } from "../content/army";
 import { STAGES } from "../content/stages";
 import type { RunReport } from "../game/Session";
 import { ALL_FORMS, Progress, SAVE_VERSION, emptySave, meritFor, readSave, type Store } from "./Progress";
@@ -130,6 +131,7 @@ describe("Progress", () => {
     expect(p.recordRun(report({ won: false })).opened).toEqual([]);
     const won = p.recordRun(report({ won: true, seconds: 600 }));
     expect(won.opened).toEqual([STAGES.abyss.name]);
+    expect(won.joined).toEqual([]);
     expect(p.data.cleared).toEqual(["graveyard"]);
     expect(p.stageOpen("abyss")).toBe(true);
     expect(p.recordRun(report({ won: true, seconds: 600 })).opened).toEqual([]);
@@ -142,6 +144,9 @@ describe("Progress", () => {
     const rest = total(abyss.lines) - bonus;
     expect(bonus).toBe(Math.floor(rest * (STAGES.abyss.meritMul - 1)));
     expect(p.data.cleared).toEqual(["graveyard", "abyss"]);
+    expect(abyss.joined).toEqual([FACTIONS.demon.name]);
+    expect(p.boosts().factions).toEqual(["demon"]);
+    expect(p.recordRun(report({ stage: "abyss", won: true, seconds: 600 })).joined).toEqual([]);
   });
 
   it("buys armory levels with merit, up to the max", () => {

@@ -58,7 +58,13 @@ export interface SynergyState {
   tier: number;
 }
 
-const SHOT_COLORS = { kingdom: 0xf2e6c8, horde: 0xb7c0c8, dwarf: 0xffb060, sylvan: 0xb8ff9a } as const;
+const SHOT_COLORS = {
+  kingdom: 0xf2e6c8,
+  horde: 0xb7c0c8,
+  dwarf: 0xffb060,
+  sylvan: 0xb8ff9a,
+  demon: 0xe8d8c0,
+} as const;
 const MELEE_HIT_COLOR = 0xfff0c0;
 const SHIELD_COLOR = 0x7fc8ff;
 const BERSERK_COLOR = 0xffa030;
@@ -72,6 +78,10 @@ const BLAST_COLOR = 0xff9040;
 const RESPAWN_COLOR = 0xffe08a;
 const EMPOWER_COLOR = 0xffd27a;
 const PULSE_SHIELD_COLOR = 0x9ac8ff;
+const CURSE_COLOR = 0xb05aff;
+const HELLFIRE_COLOR = 0xff4a1a;
+/** Hellfire bursts waiting for the end of the frame (more in one frame are dropped). */
+const MAX_BURSTS = 16;
 /** How far a shaman's lightning jumps between enemies. */
 const CHAIN_JUMP = 3.5;
 /** How far a bouncing axe looks for its next enemy. */
@@ -179,11 +189,23 @@ export class Army {
   private readonly zColor = new Uint32Array(MAX_ZONES);
   private readonly zOwner: (Soldier | null)[] = Array.from({ length: MAX_ZONES }, () => null);
   private zoneB = 0;
+  // Demon hellfire bursts queued by kills, resolved after the attacks (a burst's own kills do not
+  // burst again).
+  private bursts = 0;
+  private bursting = false;
+  private readonly bx = new Float32Array(MAX_BURSTS);
+  private readonly bz = new Float32Array(MAX_BURSTS);
+  private readonly bDamage = new Float32Array(MAX_BURSTS);
+  private readonly bOwner: (Soldier | null)[] = Array.from({ length: MAX_BURSTS }, () => null);
+  /** The demon pact is on: the hero is below half HP with six demons. */
+  private pact = false;
   private readonly zoneOne = (i: number): void => {
     const b = this.zoneB;
     const swarm = this.swarm!;
     if (this.zSlow[b]) swarm.chill(i, this.now + TICK + 0.2);
-    if (swarm.damage(i, this.zDamage[b], this.zx[b], this.zz[b])) this.credit(this.zOwner[b]!);
+    if (swarm.damage(i, this.zDamage[b], this.zx[b], this.zz[b])) {
+      this.credit(this.zOwner[b]!, swarm.x[i], swarm.z[i]);
+    }
   };
   private readonly shotHooks: ShotHooks = {
     hit: (owner, i, damage, fromX, fromZ, big) => {
@@ -337,6 +359,9 @@ export class Army {
     this.nextSacrifice = 0;
     this.zones = 0;
     this.zOwner.fill(null);
+    this.bursts = 0;
+    this.bOwner.fill(null);
+    this.pact = false;
     for (const id of SYNERGY_IDS) this.tier[id] = 0;
   }
 
@@ -409,6 +434,7 @@ export class Army {
       this.layoutSlots();
       const speed = hero.speed * hero.speedMul * ARMY.speedOverHero;
       const grove = this.tier.sylvan >= 3;
+      this.pact = this.tier.demon >= 3 && hero.alive && hero.hp < hero.maxHp * SYNERGY.demonPactBelow;
       if (grove && hero.alive) hero.heal(SYNERGY.sylvanHeroRegen * dt);
       for (const s of this.soldiers) {
         if (!s.alive) continue;
@@ -420,6 +446,7 @@ export class Army {
       }
       this.projectiles.update(dt, swarm, this.shotHooks);
       this.updateZones(now, swarm);
+      this.updateBursts();
     }
     for (const s of this.soldiers) if (s.fallen || !playing) s.animate(dt, now, false);
     this.writeBlockers();
@@ -496,7 +523,7 @@ export class Army {
       s.swing(now, def.cooldown / attackSpeed);
       s.attacks++;
       const caster = s.def.class === "caster" && this.classAt(s, 1) ? SYNERGY.casterDamage : 1;
-      const damage = s.damage * this.auraBonus(s, "damage") * caster;
+      const damage = s.damage * this.auraBonus(s, "damage") * caster * this.factionDamage();
       if (melee) this.strike(s, t, damage, swarm);
       else if (def.chainJumps) this.chain(s, t, def.chainJumps, damage, swarm);
       else this.volley(s, t, damage, reach, swarm);
@@ -527,7 +554,7 @@ export class Army {
     if (root > 0) swarm.root(i, this.now + root);
     if (fx.expose) swarm.expose(i, this.now + fx.expose);
     if (shove > 0) swarm.shove(i, fromX, fromZ, shove);
-    if (swarm.damage(i, amount, fromX, fromZ)) this.credit(s);
+    if (swarm.damage(i, amount, fromX, fromZ)) this.credit(s, swarm.x[i], swarm.z[i]);
     return amount;
   }
 
@@ -659,6 +686,7 @@ export class Army {
       return;
     }
     const shove = fx.shove ?? 0;
+    if (fx.zone) this.addZone(s, x, z);
     if (s.def.splash > 0) {
       const dealt = this.splashAt(s, x, z, s.def.splash, damage, 0, shove, s.position.x, s.position.z);
       this.lifesteal(s, dealt);
@@ -835,7 +863,14 @@ export class Army {
     const fx = s.fx;
     s.attacks++;
     const radius = this.supportRange(s, aura.radius);
-    this.opts.effects?.ring(x, z, radius, aura.damageTaken ? RUNE_COLOR : DRUM_COLOR, 0.5);
+    const color = s.def.curse ? CURSE_COLOR : aura.damageTaken ? RUNE_COLOR : DRUM_COLOR;
+    this.opts.effects?.ring(x, z, radius, color, 0.5);
+    const swarm = this.swarm;
+    if (s.def.curse && swarm) {
+      // The whisper: everything in it takes more damage for a while.
+      const until = now + s.def.curse;
+      swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.expose(i, until));
+    }
     const near = (o: Soldier) => o.alive && Math.hypot(o.position.x - x, o.position.z - z) <= radius;
     const every = fx.every;
     if (every?.berserk && s.attacks % every.n === 0) {
@@ -846,6 +881,12 @@ export class Army {
         this.opts.effects?.ring(o.position.x, o.position.z, 1.0, BERSERK_COLOR, 0.35);
       }
       this.opts.cues?.emit("soldierSlam", x, z, radius);
+    }
+    if (every?.root && swarm && s.attacks % every.n === 0) {
+      // Dread: every n-th whisper holds the enemies in it in place.
+      const until = now + every.root;
+      swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.root(i, until));
+      this.opts.effects?.blast(x, z, radius, CURSE_COLOR, 0.35);
     }
     if (fx.pulseShield) {
       for (const o of this.soldiers) {
@@ -955,8 +996,16 @@ export class Army {
     return true;
   }
 
-  private credit(s: Soldier): void {
+  /** A kill by soldier `s`; (x, z) is where the enemy fell. */
+  private credit(s: Soldier, x: number, z: number): void {
     this.kills++;
+    if (this.tier.demon >= 2 && s.def.faction === "demon" && !this.bursting && this.bursts < MAX_BURSTS) {
+      const b = this.bursts++;
+      this.bx[b] = x;
+      this.bz[b] = z;
+      this.bDamage[b] = s.damage * SYNERGY.demonBurstDamage;
+      this.bOwner[b] = s;
+    }
     const heal = s.fx.killHeal;
     if (heal && s.alive) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * heal);
     if (this.tier.horde >= 2 && s.def.faction === "horde" && this.rng() < SYNERGY.hordeBerserkChance) {
@@ -965,8 +1014,31 @@ export class Army {
     }
   }
 
+  /** Demon hellfire: the kills queued this frame burst, hurting the enemies around them. */
+  private updateBursts(): void {
+    this.bursting = true;
+    for (let b = 0; b < this.bursts; b++) {
+      const s = this.bOwner[b]!;
+      const x = this.bx[b];
+      const z = this.bz[b];
+      this.lifesteal(s, this.splashAt(s, x, z, SYNERGY.demonBurstRadius, this.bDamage[b], 0, 0));
+      this.opts.effects?.blast(x, z, SYNERGY.demonBurstRadius, HELLFIRE_COLOR, 0.3);
+      this.bOwner[b] = null;
+    }
+    this.bursts = 0;
+    this.bursting = false;
+  }
+
+  /** Damage multiplier from faction synergies on every soldier's attacks. */
+  private factionDamage(): number {
+    let mul = this.tier.demon >= 1 ? SYNERGY.demonDamage : 1;
+    if (this.pact) mul *= SYNERGY.demonPactDamage;
+    return mul;
+  }
+
   private attackSpeed(s: Soldier, now: number): number {
     let mul = FORMATIONS[this.formation].attackSpeedMul;
+    if (this.pact) mul *= SYNERGY.demonPactSpeed;
     if (this.tier.horde >= 1) mul *= SYNERGY.hordeAttackSpeed;
     if (now < s.berserkUntil) mul *= SYNERGY.hordeBerserkSpeed;
     if (s.def.class === "marksman" && this.classAt(s, 1)) mul *= SYNERGY.marksmanAttackSpeed;
