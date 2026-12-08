@@ -5,11 +5,14 @@
  * ("maxed"; the bot never rerolls or banishes, so only the stat bonuses count). M4's goals: a decent
  * player can finish the graveyard (beat the Lich King at 10:00), it is not a walkover, and the army
  * still clearly matters. M10a's: the abyss is harder for a fresh camp, and a player whose camp has
- * grown can finish it, but not as a walkover.
+ * grown can finish it, but not as a walkover. M10b's: once the abyss is cleared, the demon legion
+ * joins the recruits ("demon": a maxed camp that builds around the demons); it is a new way to build
+ * an army, not a must-pick: the graveyard stays in its band and neither stage gets much easier.
  * Slow (minutes), so it is not part of `npm test`; run it with `npm run sim` after changing
  * anything in content/ (balance, enemies, stages, upgrades, army).
  */
 import { expect, it } from "vitest";
+import { SOLDIERS } from "../content/army";
 import { ARMORY, ARMORY_IDS, UNLOCK_IDS, boostsFor, NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE } from "../content/balance";
 import { DEFAULT_HERO, HERO_IDS, HEROES, type HeroId } from "../content/heroes";
@@ -22,17 +25,28 @@ import type { MoveVector } from "./Input";
 import { Bot, BOT_STEP } from "./Bot";
 import { Session } from "./Session";
 
-// Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes or SIM_ONLY=abyss,
-// SIM_HERO=paladin, SIM_SEEDS=1,2,3, SIM_TRACE=1 to log boss fights every 20 s); the sim runs under
-// Node.
+// Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss or SIM_ONLY=demon,
+// SIM_HERO=paladin, SIM_SEEDS=1,2,3, SIM_FACTION=horde to build the "demon" runs around another
+// faction, SIM_TRACE=1 to log boss fights every 20 s); the sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
 
-/** Keep recruited soldiers (army), disband them as soon as they join (solo), or army with a maxed camp. */
-type Picks = "solo" | "army" | "maxed";
+/**
+ * Keep recruited soldiers (army), disband them as soon as they join (solo), army with a maxed camp,
+ * or a maxed camp that has cleared the abyss and builds around the demons it can now recruit (demon).
+ */
+type Picks = "solo" | "army" | "maxed" | "demon";
 
 const MAXED_BOOSTS: RunBoosts = boostsFor(
   Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
   new Set(UNLOCK_IDS),
+);
+
+const DEMON_BOOSTS: RunBoosts = { ...MAXED_BOOSTS, factions: ["demon"] };
+
+/** The faction a "demon" run builds around (SIM_FACTION=horde etc. to compare another one). */
+const BUILT_FACTION = process.env.SIM_FACTION ?? "demon";
+const BUILT_TYPES = new Set(
+  Object.keys(SOLDIERS).filter((id) => SOLDIERS[id as keyof typeof SOLDIERS].faction === BUILT_FACTION),
 );
 
 const STEP = BOT_STEP;
@@ -47,6 +61,14 @@ const HERO_WIN_RATE: [number, number] = [0.3, 0.9];
 const MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
 /** On the abyss, a maxed camp's army run wins in this band (and a fresh camp less than on the graveyard). */
 const ABYSS_MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
+/**
+ * Built around demons, a maxed camp wins the graveyard in this band… (The abyss is hard for any build
+ * that skips the commander's own kingdom: over 20 seeds the bot built around horde won 2, dwarf 0,
+ * sylvan 7 and demon 2, against 8 for its free picks; so the abyss gets no floor.)
+ */
+const DEMON_WIN_RATE: [number, number] = [0.3, 0.9];
+/** …and on neither stage wins far more often than the bot's free picks (seeds out of ten). */
+const DEMON_EXTRA_WINS = 3;
 /** …and the median army run reaches the Death Knight's minute at least. */
 const ARMY_MEDIAN_MIN = 480;
 /** The army matters: recruiting buys this much more time (median) than going solo. */
@@ -137,13 +159,19 @@ function play(
   const hero = makeHero();
   const gems = makeGems(BALANCE.xp.maxGems);
   const session = new Session({ hero, army: makeArmy(seed), swarm, gems, time, rng: seededRng(seed + 100) });
-  session.restart(picks === "maxed" ? MAXED_BOOSTS : NO_BOOSTS, heroId, stageId);
+  const boosts = picks === "maxed" ? MAXED_BOOSTS : picks === "demon" ? DEMON_BOOSTS : NO_BOOSTS;
+  session.restart(boosts, heroId, stageId);
   const taken = trackDamage(session);
   const move: MoveVector = { x: 0, z: 0 };
   const bot = new Bot(seed);
   while ((session.state === "playing" || session.state === "levelup") && session.elapsed < GIVE_UP_AT) {
     if (session.state === "levelup") {
-      session.choose(bot.pick(session));
+      // A demon run builds around the legion: it takes a demon whenever one is offered.
+      const demon =
+        picks === "demon"
+          ? session.offers.findIndex((o) => o.kind === "recruit" && BUILT_TYPES.has(o.id))
+          : -1;
+      session.choose(demon >= 0 ? demon : bot.pick(session));
       if (picks === "solo" && session.loadout.roster.size > 0) {
         session.loadout.roster.reset();
         session.army.sync(session.loadout.roster, hero.position.x, hero.position.z);
@@ -178,11 +206,11 @@ function median(values: number[]): number {
 
 it("a kiting player with an army can finish the stage, and the army matters", { timeout: 1_800_000 }, () => {
   const only = process.env.SIM_ONLY as Picks | "heroes" | "abyss" | undefined;
-  if (only === "heroes" || only === "abyss" || process.env.SIM_HERO) return;
+  if (only === "heroes" || only === "abyss" || only === "demon" || process.env.SIM_HERO) return;
   const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SEEDS;
   const rows: string[] = [];
-  const seconds: Record<Picks, number[]> = { solo: [], army: [], maxed: [] };
-  const wins: Record<Picks, number> = { solo: 0, army: 0, maxed: 0 };
+  const seconds: Record<Exclude<Picks, "demon">, number[]> = { solo: [], army: [], maxed: [] };
+  const wins: Record<Exclude<Picks, "demon">, number> = { solo: 0, army: 0, maxed: 0 };
   let kills = 0;
   let armyKills = 0;
   for (const picks of ["army", "solo", "maxed"] as const) {
@@ -298,3 +326,44 @@ it(
     expect(wins.army).toBeLessThan(graveyardWins);
   },
 );
+
+it("the demon legion is a new way to build an army, not a must-pick", { timeout: 1_800_000 }, () => {
+  const only = process.env.SIM_ONLY;
+  if (only !== undefined && only !== "demon") return;
+  const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SEEDS;
+  const stages: StageId[] = ["graveyard", "abyss"];
+  const wins: Record<string, number> = {};
+  const seconds: Record<string, number[]> = {};
+  const demons: number[] = [];
+  const rows: string[] = [];
+  for (const stage of stages) {
+    for (const picks of ["maxed", "demon"] as const) {
+      const key = `${stage} ${picks}`;
+      wins[key] = 0;
+      seconds[key] = [];
+      for (const seed of seeds) {
+        const r = play(picks, seed, DEFAULT_HERO, stage);
+        seconds[key].push(r.seconds);
+        if (r.won) wins[key]++;
+        if (picks === "demon")
+          demons.push(r.soldiers.split(" ").filter((t) => BUILT_TYPES.has(t.slice(0, -1))).length);
+        rows.push(
+          `${key} seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  alive ${r.alive}  [${r.weapons}] {${r.soldiers}}`,
+        );
+        console.info(rows.at(-1));
+      }
+    }
+  }
+  const n = seeds.length;
+  const summary = Object.keys(wins).map((k) => `${k}: ${wins[k]}/${n} wins, median ${median(seconds[k])}s`);
+  console.info(["", ...rows, ...summary, `demon soldiers at the end: ${demons.join(" ")}`].join("\n"));
+  if (process.env.SIM_SEEDS) return;
+  // The demon runs must actually field demons for this to mean anything.
+  expect(demons.filter((d) => d >= 2).length).toBeGreaterThanOrEqual(n / 2);
+  const rate = wins["graveyard demon"] / n;
+  expect(rate).toBeGreaterThanOrEqual(DEMON_WIN_RATE[0]);
+  expect(rate).toBeLessThanOrEqual(DEMON_WIN_RATE[1]);
+  for (const stage of stages) {
+    expect(wins[`${stage} demon`]).toBeLessThanOrEqual(wins[`${stage} maxed`] + DEMON_EXTRA_WINS);
+  }
+});

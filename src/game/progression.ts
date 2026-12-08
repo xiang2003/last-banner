@@ -1,4 +1,12 @@
-import { ARMY, FACTIONS, SOLDIERS, STAR_TRAITS, type SoldierId } from "../content/army";
+import {
+  ARMY,
+  BASE_FACTIONS,
+  FACTIONS,
+  SOLDIERS,
+  STAR_TRAITS,
+  type FactionId,
+  type SoldierId,
+} from "../content/army";
 import { xpToNext } from "../content/balance";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import {
@@ -85,6 +93,8 @@ export class Loadout {
   readonly banished = new Set<string>();
   /** Soldiers on a recruit draft (the camp's herald adds one). */
   recruitDraftSize: number = ARMY.recruitDraftSize;
+  /** Factions whose soldiers can be recruited (a faction opened by a stage joins after its win). */
+  factions: ReadonlySet<FactionId> = new Set(BASE_FACTIONS);
 
   reset(startingWeapon: WeaponId): void {
     this.weapons.clear();
@@ -135,7 +145,7 @@ export class Loadout {
   recruitCandidates(): Offer[] {
     const out: Offer[] = [];
     for (const id of Object.keys(SOLDIERS) as SoldierId[]) {
-      if (this.banished.has(`recruit:${id}`)) continue;
+      if (this.banished.has(`recruit:${id}`) || !this.factions.has(SOLDIERS[id].faction)) continue;
       const preview = this.roster.preview(id);
       if (preview) out.push({ kind: "recruit", id, ...preview });
     }

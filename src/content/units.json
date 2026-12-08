@@ -36,5 +36,6 @@
   "grove-warden": { "file": "rts-units-grove-warden.glb", "role": "ally" },
   "ranger": { "file": "rts-units-ranger.glb", "role": "ally" },
   "treant": { "file": "rts-units-treant.glb", "role": "ally" },
-  "elf-druid": { "file": "rts-units-elf-druid.glb", "role": "ally" }
+  "elf-druid": { "file": "rts-units-elf-druid.glb", "role": "ally" },
+  "whisper-matron": { "file": "rts-units-whisper-matron.glb", "role": "ally" }
 }

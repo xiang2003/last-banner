@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARMY, SOLDIERS, STAR_TRAITS, type SoldierId } from "../content/army";
+import { ARMY, BASE_FACTIONS, SOLDIERS, STAR_TRAITS, type SoldierId } from "../content/army";
 import { xpToNext } from "../content/balance";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { seededRng } from "../util/rng";
@@ -74,6 +74,17 @@ describe("Loadout", () => {
     expect(l.recruitCandidates().map(offerKey)).not.toContain("recruit:archer");
     l.reset("whirl");
     expect(l.banished.size).toBe(0);
+  });
+
+  it("offers a faction's soldiers only once it has joined", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    const demons = (Object.keys(SOLDIERS) as SoldierId[]).filter((id) => SOLDIERS[id].faction === "demon");
+    expect(demons).toHaveLength(4);
+    const offered = () => l.recruitCandidates().map(offerKey);
+    for (const id of demons) expect(offered()).not.toContain(`recruit:${id}`);
+    l.factions = new Set([...BASE_FACTIONS, "demon"]);
+    for (const id of demons) expect(offered()).toContain(`recruit:${id}`);
   });
 
   it("a larger recruit draft shows more soldiers", () => {

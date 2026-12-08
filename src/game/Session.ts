@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { ARMY, type SoldierId } from "../content/army";
+import { ARMY, BASE_FACTIONS, type SoldierId } from "../content/army";
 import { NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef, type EnemyId } from "../content/enemies";
@@ -236,6 +236,7 @@ export class Session {
     this.frenzyUntil = 0;
     this.frenzyKills = 0;
     this.loadout.recruitDraftSize = ARMY.recruitDraftSize + boosts.recruitChoices + (def.recruitChoices ?? 0);
+    this.loadout.factions = new Set([...BASE_FACTIONS, ...boosts.factions]);
     this.rerolls = boosts.rerolls;
     this.banishes = boosts.banishes;
     for (const w of this.weapons.values()) w.clear(this.ctx);

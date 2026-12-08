@@ -194,6 +194,7 @@ export class GameUi {
       ...outcome.records.map((r) => `新紀錄：${r}`),
       ...(outcome.discovered > 0 ? [`圖鑑新增 ${outcome.discovered} 項`] : []),
       ...outcome.opened.map((name) => `新戰場開啟：${name}`),
+      ...outcome.joined.map((name) => `新陣營加入招募：${name}`),
     ];
     if (notes.length > 0) el(this.meritBox, "div", "ui-merit-notes", notes.join("　"));
   }

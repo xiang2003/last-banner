@@ -26,6 +26,10 @@ const PLACEHOLDER_LOOKS: Record<SoldierId, PlaceholderSoldierLook> = {
   ranger: { body: 0x4a8a3a, skin: 0xf0d0b0, weapon: "bow" },
   treant: { body: 0x6a4a2a, skin: 0x5a8a3a, weapon: "blade" },
   druid: { body: 0x7aa05a, skin: 0xf0d0b0, weapon: "bow" },
+  legionary: { body: 0x8a2a24, skin: 0xc0583a, weapon: "blade" },
+  imp: { body: 0x5a2a1a, skin: 0xd06a3a, weapon: "blade" },
+  spineHurler: { body: 0x6a3a2a, skin: 0xc0583a, weapon: "bow" },
+  whisperMatron: { body: 0x3a1a3a, skin: 0xc0a0b0, weapon: "bow" },
 };
 
 const SOLDIER_IDS = Object.keys(SOLDIERS) as SoldierId[];

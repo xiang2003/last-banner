@@ -1,5 +1,13 @@
 import * as THREE from "three";
-import { ARMY, SOLDIERS, traitsAt, type SoldierDef, type SoldierId, type TraitFx } from "../../content/army";
+import {
+  ARMY,
+  SOLDIERS,
+  traitsAt,
+  type FactionId,
+  type SoldierDef,
+  type SoldierId,
+  type TraitFx,
+} from "../../content/army";
 import { turnToward, yawToward } from "../angles";
 
 export interface SoldierClips {
@@ -21,7 +29,13 @@ const TURN_RATE = 12;
 /** Stars make a soldier a little bigger, on top of the colour change. */
 const STAR_SCALE = 0.1;
 const HURT_FLASH = 0.1;
-const BANNER_COLORS = { kingdom: 0x2f5fb3, horde: 0x4f8a2b, dwarf: 0xc0782a, sylvan: 0x6fd6c0 } as const;
+const BANNER_COLORS = {
+  kingdom: 0x2f5fb3,
+  horde: 0x4f8a2b,
+  dwarf: 0xc0782a,
+  sylvan: 0x6fd6c0,
+  demon: 0xb02a1a,
+} as const;
 /** Health bar over the head: size in metres and height above the ground (× the star scale). */
 const BAR_WIDTH = 0.9;
 const BAR_HEIGHT = 0.1;
@@ -45,6 +59,32 @@ function makeHealthBar(): { bar: THREE.Group; fill: THREE.Sprite } {
   bar.add(back, fill);
   bar.visible = false;
   return { bar, fill };
+}
+
+/**
+ * Factions that march in the enemy's own models (the demon legion wears the abyss demons' bodies,
+ * and most of them carry almost no team trim to recolour). A ring on the ground in the player's
+ * colour marks them as ours.
+ */
+const RINGED = new Set<FactionId>(["demon"]);
+const RING_COLOR = 0x3f6cff;
+
+let ringParts: { geometry: THREE.RingGeometry; material: THREE.MeshBasicMaterial } | undefined;
+
+function makeAllyRing(): THREE.Mesh {
+  ringParts ??= {
+    geometry: new THREE.RingGeometry(0.42, 0.56, 24).rotateX(-Math.PI / 2),
+    material: new THREE.MeshBasicMaterial({
+      color: RING_COLOR,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+    }),
+  };
+  const ring = new THREE.Mesh(ringParts.geometry, ringParts.material);
+  ring.position.y = 0.03;
+  ring.renderOrder = 1;
+  return ring;
 }
 
 let bannerParts: { pole: THREE.BoxGeometry; cloth: THREE.BoxGeometry; wood: THREE.Material } | undefined;
@@ -100,6 +140,8 @@ export class Soldier {
   slot = 0;
   private readonly body: THREE.Object3D;
   private readonly banner: THREE.Object3D;
+  /** The ally ring under a soldier in an enemy's model (see RINGED), if it has one. */
+  private readonly ring?: THREE.Mesh;
   private readonly bar: THREE.Group;
   private readonly barFill: THREE.Sprite;
   private readonly mixer: THREE.AnimationMixer;
@@ -140,6 +182,11 @@ export class Soldier {
     ({ bar: this.bar, fill: this.barFill } = makeHealthBar());
     this.bar.position.y = BAR_Y * (1 + STAR_SCALE * (star - 1));
     this.object.add(this.body, this.banner, this.bar);
+    if (RINGED.has(this.def.faction)) {
+      this.ring = makeAllyRing();
+      this.ring.scale.setScalar(1 + STAR_SCALE * (star - 1));
+      this.object.add(this.ring);
+    }
     this.position = this.object.position;
 
     const clips = kit.clips(type);
@@ -175,6 +222,7 @@ export class Soldier {
     this.shield = 0;
     this.berserkUntil = 0;
     this.banner.visible = true;
+    if (this.ring) this.ring.visible = false;
     this.play(this.death, 0.1);
     return true;
   }
@@ -195,6 +243,7 @@ export class Soldier {
     this.fallen = false;
     this.hp = this.maxHp * hpShare;
     this.banner.visible = false;
+    if (this.ring) this.ring.visible = true;
     this.cooldown = 0.5;
     this.play(this.idle, 0.2);
   }
