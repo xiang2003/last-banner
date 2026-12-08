@@ -90,6 +90,45 @@ public/units/              ← `npm run sync-units` 產生，只含遊戲用到�
 - 改了清單之後要重跑 `npm run build-scenery` 並提交新的 `nature.glb`；`Scenery.test.ts` 會檢查兩者一致。
 - 各戰場放哪些模型、多密、多高、怎麼調色，寫在 `src/content/scenery.ts`（目前只有第一戰場）。積雪、秋季、仙人掌、棕櫚等版本留給之後的戰場。
 
+## 00GameDevs VFX Library
+
+- 來源：https://00gamedevs.com/zh-TW/ （作者 @00vchannel；介紹與授權在 https://github.com/00vchannel/00GameDevs-VFX-Library ）
+- 內容：給 Three.js 網頁遊戲的特效程式，不是模型或圖片。約 91 種特效（投射物、光束、範圍、爆炸、漩渦、煙霧、護盾、傳送門、畫面特效），另有 Shader 與 3D 物件分頁。每個特效是一個 ES module（`.js`），網站上可以預覽、調顏色／大小／速度，再複製程式或下載；不需要帳號。
+- 需要 `three@0.187.0`，與本專案相同。
+- 授權：匯出的原創程式採 **MIT**（全文在該 repo 的 `ASSET-LICENSE.md`）。
+
+### 授權重點
+
+| 可以                                       | 要做到                                                         |
+| ------------------------------------------ | -------------------------------------------------------------- |
+| 個人與商業遊戲使用、修改                   | 複製或隨遊戲發布時保留版權與授權文字（可放在附帶的授權檔）     |
+| 分享、再散布（可以放進這個公開 repo）      | 特效內含的第三方程式（Three.js addons 等）保留各自的授權與來源 |
+| 不需公開遊戲原始碼，工作人員名單署名非必要 | 不可把第三方程式改署 00GameDevs                                |
+
+不在授權範圍內：網站介面程式、品牌、作者頭像、宣傳圖與 GIF，這些不要放進遊戲或 repo。
+
+### 用法（還沒有特效接進遊戲）
+
+比照 pixelfx：用到的特效才放進 repo，不整包複製。
+
+```
+third_party/00gamedevs/
+  LICENSE              ← ASSET-LICENSE.md 的 MIT 全文與版權行
+  SOURCE.md            ← 每個特效的 id、網址、下載日期、sha256
+  effects/<id>.js      ← 下載的原檔，不改內容；調整寫在包裝它的程式裡
+```
+
+1. 在網站選好特效並調整參數，下載 `.js`（網站的固定網址會跟著最新版變動，所以下載後就以 repo 中的檔案為準）。
+2. 讀過整個檔案再提交：只應有 Three.js 運算，不應有網路請求（fetch、`sendBeacon`、回報用量的 API）、`eval` 或動態載入外部網址；有的話刪掉或不採用。
+3. 放進 `third_party/00gamedevs/effects/`，在 `SOURCE.md` 記錄來源與 sha256，並在下面的安全檢查紀錄加一列。
+4. 在 `src/render/` 寫一層包裝接到遊戲的更新與回收流程（例如 `FxPool` 的預算），從 `feel/responses.ts` 的 cue 觸發。
+
+### 和本遊戲的搭配
+
+- 遊戲以低解析度渲染再整數放大（`PixelView`），3D 特效畫進場景後也會變成像素塊，風格大致一致；但半透明漸層與細線在 270 px 高的畫面中可能糊掉，先在遊戲裡實測。
+- 我方特效不使用深紅、敵方特效一律帶深紅邊框（ADR 22），選色時要配合。
+- 網站標示的負載等級（輕量／標準／較高）可以當作 `fxBudget` 成本的起點，最後仍以實測為準。
+
 ## 安全檢查紀錄
 
 | 日期       | 對象                     | 結果                                                                                              |
@@ -98,4 +137,5 @@ public/units/              ← `npm run sync-units` 產生，只含遊戲用到�
 | 2026-12-04 | pixelfx 0.3.1            | 執行時無相依；工具只呼叫本機 ffmpeg；略過其 `curl \| sh` 發佈步驟                                 |
 | 2026-12-07 | pixelfx 0.3.1（5294518） | 複製進 third_party 的檔案只有純運算的 JS（不連網、不碰 DOM、無 eval）；不含 gallery 字型          |
 | 2026-12-08 | 自然場景素材包（CC0）    | 只有 OBJ／MTL 純文字（195 個模型），沒有貼圖、腳本或其他檔案；MTL 不引用外部檔案                  |
+| 2026-12-08 | 00GameDevs VFX Library   | 讀過 repo 的 ASSET-LICENSE.md（MIT，可再散布）；repo 只有說明文件與展示 GIF，尚未下載任何特效程式 |
 | 2026-12-04 | ohmygame（評估後未採用） | Skill 本身無害但需安裝其桌面 App；App 安裝檔未簽章、預設開啟使用分析、內建 agent 預設跳過權限確認 |
