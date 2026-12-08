@@ -174,7 +174,7 @@ export class CampScreen {
   private renderUnlocks(): void {
     const grid = el(this.body, "div", "camp-grid");
     for (const id of UNLOCK_IDS) this.unlockCard(grid, id);
-    el(this.body, "div", "camp-later", "新英雄、新戰場與無盡模式完成後，會在這裡解鎖。");
+    el(this.body, "div", "camp-later", "新戰場與無盡模式完成後，會在這裡解鎖。");
   }
 
   private unlockCard(grid: HTMLElement, id: UnlockId): void {

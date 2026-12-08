@@ -9,8 +9,10 @@ import { ArcaneBeam, Singularity, SplittingMissiles } from "./arcane";
 import { BallLightning, Overload, Thunderstorm } from "./chain";
 import { ClusterBomb, Flamethrower, Meteor } from "./fireball";
 import { Blizzard, Permafrost, Shatter } from "./frost";
+import { Afterimage, FrenzyEdge, VacuumBlade } from "./gale";
 import { HolyCross, JudgmentHammer, Sanctuary } from "./holy";
 import { createEvolved } from "./index";
+import { Avalanche, Fissure, ThunderGod } from "./quake";
 import { BladeStorm, BloodWhirl, RendingWave } from "./whirl";
 
 /** A swarm with still enemies at fixed spots (crowd kind unless given), its query grid built. */
@@ -68,7 +70,7 @@ describe("evolution data", () => {
         seen.add(w.constructor.name);
       }
     }
-    expect(seen.size).toBe(18);
+    expect(seen.size).toBe(3 * Object.keys(WEAPONS).length);
   });
 });
 
@@ -323,5 +325,84 @@ describe("聖光審判 forms", () => {
     run(new JudgmentHammer(), swarm, 0.8 + s.delay + 0.05);
     expect(lost(swarm, elite, 5000)).toBe(s.damage);
     expect(lost(swarm, 0)).toBe(0);
+  });
+});
+
+describe("疾風連斬 forms", () => {
+  it("殘影連斬 cuts the same cone again with its afterimages", () => {
+    const s = EVOLUTIONS.gale.afterimage.stats;
+    const swarm = arena([[1.5, 0]]);
+    const w = new Afterimage();
+    run(w, swarm, 0.32);
+    expect(lost(swarm, 0)).toBeCloseTo(s.damage);
+    expect(w.pending).toBe(s.echoes);
+    run(w, swarm, s.echoDelay * s.echoes + 0.02, { now: 0.32, healed: 0 });
+    expect(lost(swarm, 0)).toBeCloseTo(s.damage * (1 + s.echoes * s.echoDamage));
+  });
+
+  it("真空刃 throws a blade that cuts a whole line far past the slash", () => {
+    const s = EVOLUTIONS.gale.vacuumBlade.stats;
+    const swarm = arena([
+      [1.5, 0],
+      [6, 0],
+      [8.5, 0],
+      [6, 4],
+    ]);
+    const w = new VacuumBlade();
+    run(w, swarm, 0.32);
+    expect(w.inFlight).toBeGreaterThan(0);
+    run(w, swarm, 1, { now: 0.32, healed: 0 });
+    expect(lost(swarm, 1)).toBeGreaterThanOrEqual(s.bladeDamage);
+    expect(lost(swarm, 2)).toBeGreaterThanOrEqual(s.bladeDamage);
+    expect(lost(swarm, 3)).toBe(0);
+  });
+
+  it("狂刃亂舞 stacks while it keeps cutting, and the stacks fade when it stops", () => {
+    const s = EVOLUTIONS.gale.frenzyEdge.stats;
+    const swarm = arena([[1.5, 0]], 1e9);
+    const w = new FrenzyEdge();
+    const state = run(w, swarm, 3);
+    expect(w.stacks).toBeGreaterThan(5);
+    swarm.crumble();
+    settle(swarm);
+    run(w, swarm, s.keep + 0.5, state);
+    expect(w.stacks).toBe(0);
+  });
+});
+
+describe("雷錘震地 forms", () => {
+  it("地裂 opens fissures that hurt far beyond the slam, along their lines only", () => {
+    const s = EVOLUTIONS.quake.fissure.stats;
+    const swarm = arena([
+      [1, 0],
+      [6, 0],
+      [6 * Math.cos(Math.PI / 6), 6 * Math.sin(Math.PI / 6)],
+    ]);
+    const w = new Fissure();
+    run(w, swarm, 1.3);
+    expect(lost(swarm, 0)).toBeGreaterThanOrEqual(s.damage);
+    expect(lost(swarm, 1)).toBe(s.lineDamage);
+    expect(lost(swarm, 2)).toBe(0);
+  });
+
+  it("雷神之錘 calls lightning on the enemies around the slam", () => {
+    const s = EVOLUTIONS.quake.thunderGod.stats;
+    const swarm = arena([
+      [1, 0],
+      [5, 0],
+      [0, -6],
+    ]);
+    run(new ThunderGod(), swarm, 0.85);
+    expect(lost(swarm, 0)).toBe(s.damage + s.boltDamage);
+    expect(lost(swarm, 1)).toBe(s.boltDamage);
+    expect(lost(swarm, 2)).toBe(s.boltDamage);
+  });
+
+  it("山崩 reaches much further and leaves its targets exposed", () => {
+    const s = EVOLUTIONS.quake.avalanche.stats;
+    const swarm = arena([[4, 0]]);
+    run(new Avalanche(), swarm, 0.85);
+    expect(lost(swarm, 0)).toBe(s.damage);
+    expect(swarm.isExposed(0) || swarm.isRooted(0)).toBe(true);
   });
 });

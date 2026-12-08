@@ -44,6 +44,13 @@ export interface ArmyUpgrades {
 
 const NO_UPGRADES: ArmyUpgrades = { hpMul: 1, damageMul: 1, respawnMul: 1 };
 
+/** A hero's aura over the army (the paladin's): soldiers near the hero take less, heals do more. */
+export interface HeroGuard {
+  radius: number;
+  damageTakenMul: number;
+  healMul: number;
+}
+
 /** A faction's synergy right now: soldiers counted and the highest tier reached (0 = none). */
 export interface SynergyState {
   id: SynergyId;
@@ -125,6 +132,11 @@ export class Army {
   private readonly rng: Rng;
   private shieldTimer = 0;
   private now = 0;
+  /** The hero's aura over the army, if its hero has one (set by the session). */
+  heroGuard: HeroGuard | null = null;
+  /** Where the hero stood last frame (for the guard aura). */
+  private heroX = 0;
+  private heroZ = 0;
   private nextSacrifice = 0;
   private readonly chainHits = new Int32Array(8);
   private readonly near = new Int32Array(9);
@@ -212,11 +224,20 @@ export class Army {
     });
   }
 
+  /** The faction the hero counts as (it changes with the hero). */
+  setHeroEmblem(faction: FactionId): void {
+    this.opts.heroEmblem = faction;
+  }
+
+  get heroEmblem(): FactionId {
+    return this.opts.heroEmblem ?? HERO_EMBLEM;
+  }
+
   /** Soldiers counting toward synergy `id`; the hero's emblem counts as one of its faction. */
   synergyCount(id: SynergyId): number {
     const roster = this.roster;
     if (!isFaction(id)) return roster?.classCount(id) ?? 0;
-    const emblem = (this.opts.heroEmblem ?? HERO_EMBLEM) === id ? 1 : 0;
+    const emblem = this.heroEmblem === id ? 1 : 0;
     return (roster?.factionCount(id) ?? 0) + emblem;
   }
 
@@ -369,6 +390,10 @@ export class Army {
     let mul = FORMATIONS[this.formation].damageTakenMul * (s.def.damageTaken ?? 1);
     if (this.tier.kingdom >= 1) mul *= SYNERGY.kingdomArmor;
     if (s.def.class === "guardian" && this.classAt(s, 1)) mul *= SYNERGY.guardianArmor;
+    const guard = this.heroGuard;
+    if (guard && Math.hypot(s.position.x - this.heroX, s.position.z - this.heroZ) <= guard.radius) {
+      mul *= guard.damageTakenMul;
+    }
     return mul * this.auraBonus(s, "damageTaken");
   }
 
@@ -376,6 +401,8 @@ export class Army {
   update(dt: number, now: number, swarm: EnemySwarm, hero: Hero, playing: boolean): void {
     this.now = now;
     this.swarm = swarm;
+    this.heroX = hero.position.x;
+    this.heroZ = hero.position.z;
     if (playing) {
       this.updateShield(dt, hero);
       this.updateBanners(now, hero);
@@ -840,6 +867,7 @@ export class Army {
    * included. ★3 priests also shield whoever they heal.
    */
   private healMostHurt(s: Soldier, amount: number, hero: Hero): boolean {
+    amount *= this.heroGuard?.healMul ?? 1;
     const range = this.supportRange(s, s.def.range);
     let worst = 0.999;
     let pick: Soldier | Hero | undefined;
@@ -884,6 +912,7 @@ export class Army {
    * in it; ★3 hurries the fallen soldiers in it back to their feet.
    */
   private healAround(s: Soldier, amount: number, hero: Hero, now: number): void {
+    amount *= this.heroGuard?.healMul ?? 1;
     const range = this.supportRange(s, s.def.range);
     const x = s.position.x;
     const z = s.position.z;

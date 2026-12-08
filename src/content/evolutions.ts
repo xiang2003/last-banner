@@ -17,6 +17,76 @@ export const SOUL = {
 } as const;
 
 export const EVOLUTIONS = {
+  gale: {
+    afterimage: {
+      name: "殘影連斬",
+      blurb: "每一斬都留下兩道殘影，稍後在同一處再斬一次",
+      stats: {
+        damage: 24,
+        reach: 3.4,
+        cooldown: 0.4,
+        slashes: 3,
+        echoes: 2,
+        echoDelay: 0.12,
+        echoDamage: 0.6,
+      },
+    },
+    vacuumBlade: {
+      name: "真空刃",
+      blurb: "斬擊同時射出貫穿的風刃，一路切開整排敵人",
+      stats: {
+        damage: 22,
+        reach: 3.0,
+        cooldown: 0.45,
+        slashes: 2,
+        bladeDamage: 22,
+        speed: 13,
+        range: 9,
+        width: 0.8,
+      },
+    },
+    frenzyEdge: {
+      name: "狂刃亂舞",
+      blurb: "每次斬中都疊一層狂刃：傷害與攻速越來越高，2 秒沒砍到就散去",
+      stats: {
+        damage: 26,
+        reach: 3.4,
+        cooldown: 0.42,
+        slashes: 2,
+        stackDamage: 0.08,
+        stackHaste: 0.04,
+        maxStacks: 15,
+        keep: 2,
+      },
+    },
+  },
+  quake: {
+    fissure: {
+      name: "地裂",
+      blurb: "重錘砸下時大地裂開，6 道裂縫向外延伸，沿線的敵人都受傷",
+      stats: {
+        damage: 55,
+        radius: 3.2,
+        cooldown: 1.6,
+        root: 1.0,
+        lines: 6,
+        lineLength: 7,
+        lineDamage: 35,
+        lineWidth: 0.9,
+        lineSpeed: 18,
+      },
+    },
+    thunderGod: {
+      name: "雷神之錘",
+      blurb: "砸地後召下落雷，劈向周圍被震住的敵人",
+      stats: { damage: 55, radius: 3.2, cooldown: 1.6, root: 1.0, bolts: 8, boltDamage: 42, boltRange: 7 },
+    },
+    avalanche: {
+      name: "山崩",
+      blurb: "震波範圍大幅擴大、定身更久，被震到的敵人 3 秒內受到的傷害 +25%",
+      stats: { damage: 70, radius: 4.6, cooldown: 1.9, root: 1.6, exposeFor: 3 },
+    },
+  },
   whirl: {
     bladeStorm: {
       name: "劍刃風暴",
@@ -205,6 +275,8 @@ export function formInfo(weapon: WeaponId, form: FormId): { name: string; blurb:
 
 /** Each weapon's theme colour: its crystal, and its evolved effects. */
 export const WEAPON_COLORS: Record<WeaponId, number> = {
+  gale: 0xa8ffd8,
+  quake: 0xffc85a,
   whirl: 0xdfe8ff,
   fireball: 0xff7a2a,
   chain: 0x9ad8ff,

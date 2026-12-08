@@ -12,6 +12,7 @@ import { SOLDIERS } from "../content/army";
 import { ARMORY, ARMORY_IDS, UNLOCK_IDS, boostsFor, NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE } from "../content/balance";
 import { ENEMIES } from "../content/enemies";
+import { DEFAULT_HERO, HERO_IDS, HEROES, type HeroId } from "../content/heroes";
 import { makeArmy, makeGameSwarm, makeGems, makeHero } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
 import type { EnemySwarm } from "./EnemySwarm";
@@ -22,8 +23,8 @@ import type { MoveVector } from "./Input";
 import type { Offer } from "./progression";
 import { Session } from "./Session";
 
-// Tuning switches from the environment (SIM_ONLY=army, SIM_SEEDS=1,2,3, SIM_TRACE=1 to log boss
-// fights every 20 s); the sim runs under Node.
+// Tuning switches from the environment (SIM_ONLY=army or SIM_ONLY=heroes, SIM_HERO=paladin,
+// SIM_SEEDS=1,2,3, SIM_TRACE=1 to log boss fights every 20 s); the sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
 
 /** Keep recruited soldiers (army), disband them as soon as they join (solo), or army with a maxed camp. */
@@ -46,6 +47,8 @@ const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 /** Of the army runs, at least this share beat the Lich King… */
 const ARMY_WIN_RATE: [number, number] = [0.3, 0.9];
+/** Every other hero (army picks, no camp) lands in the same band as the commander. */
+const HERO_WIN_RATE: [number, number] = [0.3, 0.9];
 /** A fully upgraded camp helps but must not make the stage a walkover. */
 const MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
 /** …and the median army run reaches the Death Knight's minute at least. */
@@ -300,12 +303,12 @@ function nearestEnemy(swarm: EnemySwarm, hero: Hero): string {
   return name;
 }
 
-function play(picks: Picks, seed: number): RunResult {
+function play(picks: Picks, seed: number, heroId: HeroId = DEFAULT_HERO): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
   const gems = makeGems(BALANCE.xp.maxGems);
   const session = new Session({ hero, army: makeArmy(seed), swarm, gems, time, rng: seededRng(seed + 100) });
-  session.restart(picks === "maxed" ? MAXED_BOOSTS : NO_BOOSTS);
+  session.restart(picks === "maxed" ? MAXED_BOOSTS : NO_BOOSTS, heroId);
   const taken = trackDamage(session);
   const move: MoveVector = { x: 0, z: 0 };
   let wander = seed;
@@ -346,7 +349,8 @@ function median(values: number[]): number {
 }
 
 it("a kiting player with an army can finish the stage, and the army matters", { timeout: 1_800_000 }, () => {
-  const only = process.env.SIM_ONLY as Picks | undefined;
+  const only = process.env.SIM_ONLY as Picks | "heroes" | undefined;
+  if (only === "heroes" || process.env.SIM_HERO) return;
   const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SEEDS;
   const rows: string[] = [];
   const seconds: Record<Picks, number[]> = { solo: [], army: [], maxed: [] };
@@ -387,4 +391,42 @@ it("a kiting player with an army can finish the stage, and the army matters", { 
   expect(share).toBeGreaterThanOrEqual(ARMY_KILL_SHARE);
   expect(maxedRate).toBeGreaterThanOrEqual(MAXED_WIN_RATE[0]);
   expect(maxedRate).toBeLessThanOrEqual(MAXED_WIN_RATE[1]);
+});
+
+it("every other hero can finish the stage too, but not as a walkover", { timeout: 1_800_000 }, () => {
+  const only = process.env.SIM_ONLY;
+  if (only && only !== "heroes") return;
+  const heroes = process.env.SIM_HERO
+    ? [process.env.SIM_HERO as HeroId]
+    : HERO_IDS.filter((id) => id !== DEFAULT_HERO);
+  const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SEEDS;
+  const rates: [HeroId, number][] = [];
+  for (const id of heroes) {
+    const rows: string[] = [];
+    const seconds: number[] = [];
+    let wins = 0;
+    for (const seed of seeds) {
+      const r = play("army", seed, id);
+      seconds.push(r.seconds);
+      if (r.won) wins++;
+      rows.push(
+        `${id} seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  hurt ${Math.round(r.taken.contact)}/${Math.round(r.taken.hazard)}  [${r.weapons}] {${r.soldiers}}`,
+      );
+      console.info(rows.at(-1));
+    }
+    rates.push([id, wins / seeds.length]);
+    console.info(
+      ["", ...rows, `${HEROES[id].name}: median ${median(seconds)}s, wins ${wins}/${seeds.length}`].join(
+        "\n",
+      ),
+    );
+  }
+  if (process.env.SIM_SEEDS) return;
+  for (const [id, rate] of rates) {
+    // The hero's id rides along so a failure names it.
+    expect({ id, inBand: rate >= HERO_WIN_RATE[0] && rate <= HERO_WIN_RATE[1] }).toEqual({
+      id,
+      inBand: true,
+    });
+  }
 });

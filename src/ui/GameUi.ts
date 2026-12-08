@@ -207,7 +207,11 @@ export class GameUi {
     const hero = s.hero;
     this.hpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
     this.updateFeedback();
-    this.set(this.hpText, "hp", `${Math.ceil(hero.hp)} / ${hero.maxHp}`);
+    // The blademaster's frenzy shows on the bar: its length is the one number worth reading.
+    const frenzy = s.frenzyLeft;
+    this.hpFill.classList.toggle("frenzy", frenzy > 0);
+    const hpLine = `${Math.ceil(hero.hp)} / ${hero.maxHp}`;
+    this.set(this.hpText, "hp", frenzy > 0 ? `${hpLine}　狂暴 ${Math.ceil(frenzy)}` : hpLine);
     const weapons = [...s.weaponLevels()]
       .map(([id, l]) => {
         const form = s.evolvedForm(id);
@@ -325,7 +329,7 @@ export class GameUi {
       r.status.classList.toggle("fallen", soldier.fallen);
     }
 
-    this.synergies.update(army.synergies());
+    this.synergies.update(army.synergies(), army.heroEmblem);
     this.set(this.formation, "formation", `陣形：${FORMATIONS[army.formation].name}`);
     this.formation.classList.toggle("spread", army.formation === "spread");
   }

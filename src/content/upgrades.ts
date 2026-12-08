@@ -44,6 +44,26 @@ export interface ArcaneStats {
   speed: number;
 }
 
+export interface GaleStats {
+  damage: number;
+  /** Length of each slash's cone (m). */
+  reach: number;
+  cooldown: number;
+  /** Slashes per swing, each at a different nearby enemy. */
+  slashes: number;
+}
+
+export interface QuakeStats {
+  damage: number;
+  radius: number;
+  cooldown: number;
+  /** Seconds the crowd hit by the slam stands rooted. */
+  root: number;
+  /** Outer edge of the aftershock ring (m) and its damage. */
+  aftershock: number;
+  shockDamage: number;
+}
+
 export interface HolyStats {
   damage: number;
   /** Pillars per cast, each on a different enemy. */
@@ -95,6 +115,8 @@ interface UpgradeBase<S> {
   levels: readonly S[];
   /** Only offered once the hero has soldiers (it does nothing without them). */
   army?: true;
+  /** A hero's own weapon: never offered as a new weapon, only levelled by the hero who starts with it. */
+  exclusive?: true;
 }
 
 export const WEAPONS = {
@@ -167,8 +189,36 @@ export const WEAPONS = {
       { damage: 55, count: 4, radius: 2.2, cooldown: 2.0, delay: 0.35 },
     ],
   },
+  gale: {
+    name: "疾風連斬",
+    exclusive: true,
+    describe: (l: number) =>
+      l === 1 ? "快速朝最近的敵人揮出扇形斬擊" : l % 2 === 1 ? "每次多斬一個方向" : "傷害與距離提升、更快",
+    levels: [
+      { damage: 9, reach: 2.6, cooldown: 0.55, slashes: 1 },
+      { damage: 12, reach: 2.7, cooldown: 0.5, slashes: 1 },
+      { damage: 14, reach: 2.9, cooldown: 0.5, slashes: 2 },
+      { damage: 18, reach: 3.0, cooldown: 0.45, slashes: 2 },
+      { damage: 22, reach: 3.3, cooldown: 0.4, slashes: 3 },
+    ],
+  },
+  quake: {
+    name: "雷錘震地",
+    exclusive: true,
+    describe: (l: number) =>
+      l === 1 ? "重錘砸地：周圍的敵人受傷並定身，餘震再傷外圈" : "傷害、範圍與定身時間提升",
+    levels: [
+      { damage: 18, radius: 2.4, cooldown: 2.2, root: 0.6, aftershock: 3.6, shockDamage: 10 },
+      { damage: 24, radius: 2.5, cooldown: 2.1, root: 0.7, aftershock: 3.8, shockDamage: 13 },
+      { damage: 30, radius: 2.7, cooldown: 2.0, root: 0.8, aftershock: 4.0, shockDamage: 17 },
+      { damage: 38, radius: 2.9, cooldown: 1.8, root: 0.9, aftershock: 4.3, shockDamage: 22 },
+      { damage: 50, radius: 3.2, cooldown: 1.6, root: 1.0, aftershock: 4.8, shockDamage: 30 },
+    ],
+  },
 } as const satisfies Record<
   string,
+  | UpgradeBase<GaleStats>
+  | UpgradeBase<QuakeStats>
   | UpgradeBase<WhirlStats>
   | UpgradeBase<FireballStats>
   | UpgradeBase<ChainStats>

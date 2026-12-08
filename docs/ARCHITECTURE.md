@@ -26,6 +26,7 @@ src/
     upgrades.ts        武器與被動的每級數值、升級卡片文字
     army.ts            兵種、星級、陣形、陣營羈絆的數值
     armory.ts          局外成長：戰功計算的數值、軍備（永久加成）、解鎖、RunBoosts
+    heroes.ts          英雄：模型、陣營標記、起手武器、生命與速度、被動特性
   assets/              模型載入、替代單位、兵種外觀（soldierKit：依星級換色）、
                        敵人模型與 VAT 烘焙（enemyKit）
   game/                遊戲邏輯（不碰 DOM）
@@ -40,7 +41,7 @@ src/
     Hero.ts            英雄：移動、生命、受傷無敵時間
     Gems.ts            經驗寶石：掉落、吸附、拾取
     progression.ts     等級、裝備欄、升級選項（純邏輯）
-    weapons/           每把武器一個檔案，實作 Weapon 介面；evolved/ 是 18 種進化型態（每把武器一個檔案）
+    weapons/           每把武器一個檔案，實作 Weapon 介面；evolved/ 是 24 種進化型態（每把武器一個檔案）
     SoulCrystals.ts    魂晶：綁定一把滿級武器的掉落物，撿到開啟進化抽卡
     army/              軍隊：Roster（誰在隊上，純邏輯）、Army（陣形、戰鬥、殘旗、羈絆）、
                        Soldier（單一兵種的模型與動畫）、Projectiles（箭與飛斧）
@@ -53,7 +54,8 @@ src/
   meta/                局外成長：Progress（存檔的讀寫、版本遷移、戰功、軍備與解鎖的購買、
                        紀錄與圖鑑、匯出／匯入），純邏輯，Node 可測
   ui/                  DOM 介面：血條、經驗條、升級卡片（含重抽／放逐）、結算畫面（含戰功）、
-                       暫停選單、設定（localStorage）、標題畫面（TitleScreen）、營地（CampScreen）
+                       暫停選單、設定（localStorage）、標題畫面（TitleScreen）、營地（CampScreen）、
+                       英雄選擇（HeroSelect）
   world/               場景：Ground（地面與墓碑）、Scenery（自然裝飾的擺放、調色，合成一個 BatchedMesh）
   util/                與遊戲無關的小工具（可指定種子的亂數）
   debug/               效能面板
@@ -70,8 +72,9 @@ docs/                  文件
 
 **相依方向**：`main` → `ui` → `meta` → `game` → `render` / `assets` → `content`、`config`、`util`；`main` → `feel` → `render`、`audio`。
 
-- `game` 不知道存檔存在：`Session.restart(boosts)` 接收營地給的 `RunBoosts`，一局結束時呼叫 `onEnd(RunReport)`。`main` 把報告交給 `meta/Progress` 記帳，再把結果（戰功明細、新紀錄）交給結算畫面。
-- 畫面模式在 `main`：`title`／`camp` 時世界凍結（`simDt = 0`、不讀輸入、不能暫停），`run` 時才正常推進。
+- `game` 不知道存檔存在：`Session.restart(boosts, heroId)` 接收營地給的 `RunBoosts` 與選的英雄，一局結束時呼叫 `onEnd(RunReport)`。`main` 把報告交給 `meta/Progress` 記帳，再把結果（戰功明細、新紀錄）交給結算畫面。
+- 英雄由 `HEROES` 表決定：`restart` 依英雄設定生命、速度、起手武器、陣營標記（`Army.setHeroEmblem`）與特性；聖騎士的光環是 `Army.heroGuard`，狂暴與山岳之軀在 `Session.update` 套到移速、冷卻與減速上。四個英雄模型開場一起載入，`Hero.setModel` 換模型。
+- 畫面模式在 `main`：`title`／`camp`／`heroes` 時世界凍結（`simDt = 0`、不讀輸入、不能暫停），`run` 時才正常推進。
 
 - `game` 不知道 `feel` 存在：它只對 `Cues` 介面（`game/cues.ts`）呼叫 `emit(名稱, x, z, 大小, 數值)`，由 `main` 把 `Feel` 接上。測試可以接 `CueLog` 記錄發出了哪些 cue，或什麼都不接。
 

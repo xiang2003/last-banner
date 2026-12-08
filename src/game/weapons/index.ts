@@ -3,6 +3,8 @@ import { ArcaneMissiles } from "./ArcaneMissiles";
 import { ChainLightning } from "./ChainLightning";
 import { Fireball } from "./Fireball";
 import { FrostNova } from "./FrostNova";
+import { GaleSlash } from "./GaleSlash";
+import { HammerQuake } from "./HammerQuake";
 import { HolyJudgment } from "./HolyJudgment";
 import type { Weapon } from "./Weapon";
 import { WhirlSlash } from "./WhirlSlash";
@@ -24,5 +26,9 @@ export function createWeapon(id: WeaponId): Weapon {
       return new ArcaneMissiles();
     case "holy":
       return new HolyJudgment();
+    case "gale":
+      return new GaleSlash();
+    case "quake":
+      return new HammerQuake();
   }
 }

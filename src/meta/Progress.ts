@@ -12,6 +12,7 @@ import {
 } from "../content/armory";
 import { ENEMY_IDS, type EnemyId } from "../content/enemies";
 import { EVOLUTIONS, formsOf, type FormId } from "../content/evolutions";
+import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes";
 import type { WeaponId } from "../content/upgrades";
 import type { RunReport } from "../game/Session";
 
@@ -34,6 +35,8 @@ export interface Records {
 export interface SaveData {
   version: number;
   merit: number;
+  /** The hero picked last time (the hero select screen starts on it). */
+  hero: HeroId;
   armory: Partial<Record<ArmoryId, number>>;
   unlocked: UnlockId[];
   records: Records;
@@ -48,6 +51,7 @@ export function emptySave(): SaveData {
   return {
     version: SAVE_VERSION,
     merit: 0,
+    hero: DEFAULT_HERO,
     armory: {},
     unlocked: [],
     records: { runs: 0, wins: 0, bestSeconds: 0, bestKills: 0, bestLevel: 0, totalKills: 0, meritEarned: 0 },
@@ -83,6 +87,7 @@ export function readSave(raw: unknown): SaveData | null {
   while (version < SAVE_VERSION) data = MIGRATIONS[version++](data);
 
   save.merit = count(data.merit);
+  if (HERO_IDS.includes(data.hero as HeroId)) save.hero = data.hero as HeroId;
   const armory = (typeof data.armory === "object" && data.armory) as Record<string, unknown> | false;
   if (armory) {
     for (const id of ARMORY_IDS) {
@@ -166,6 +171,19 @@ export class Progress {
     return new Set(this.data.unlocked);
   }
 
+  /** Whether hero `id` can lead a run (it needs no unlock, or it has been bought). */
+  heroOpen(id: HeroId): boolean {
+    const unlock = heroDef(id).unlock;
+    return !unlock || this.unlocked.has(unlock);
+  }
+
+  /** Remember the hero picked for the next visit. */
+  pickHero(id: HeroId): void {
+    if (!this.heroOpen(id) || this.data.hero === id) return;
+    this.data.hero = id;
+    this.save();
+  }
+
   /** The bonuses the next run starts with. */
   boosts(): RunBoosts {
     return boostsFor(this.data.armory, this.unlocked);
@@ -194,7 +212,16 @@ export class Progress {
   /** Whether an unlock's condition is met (its merit aside). */
   unlockOpen(id: UnlockId): boolean {
     const condition = unlockDef(id).condition;
-    return !condition || condition.met({ wins: this.data.records.wins, unlocked: this.unlocked });
+    const r = this.data.records;
+    return (
+      !condition ||
+      condition.met({
+        wins: r.wins,
+        bestSeconds: r.bestSeconds,
+        bestKills: r.bestKills,
+        unlocked: this.unlocked,
+      })
+    );
   }
 
   buyUnlock(id: UnlockId): boolean {

@@ -14,5 +14,4 @@ export interface UnitEntry {
 
 export const UNITS: Record<UnitId, UnitEntry> = registry as Record<UnitId, UnitEntry>;
 
-export const HERO_UNIT: UnitId = "lord-commander";
 export const STAGE1_ENEMY: UnitId = "skeleton-warrior";

@@ -5,6 +5,8 @@ import { ArcaneMissiles } from "./ArcaneMissiles";
 import { ChainLightning } from "./ChainLightning";
 import { Fireball } from "./Fireball";
 import { FrostNova } from "./FrostNova";
+import { GaleSlash } from "./GaleSlash";
+import { HammerQuake } from "./HammerQuake";
 import { HolyJudgment } from "./HolyJudgment";
 import { WhirlSlash } from "./WhirlSlash";
 
@@ -193,5 +195,62 @@ describe("passive multipliers", () => {
       w.update(1 / 60, { swarm, heroX: 0, heroZ: 0, now, areaMul: 1.2, cooldownMul: 1 });
     }
     expect(swarm.hp[0]).toBe(100 - stats.damage);
+  });
+});
+
+describe("GaleSlash", () => {
+  const stats = WEAPONS.gale.levels[0];
+
+  it("cuts the cone toward the nearest enemy and spares what is behind", () => {
+    const swarm = arena([
+      [1.5, 0],
+      [2.2, 0.6],
+      [-1.5, 0],
+    ]);
+    const w = new GaleSlash();
+    tick(w, swarm, 0.35);
+    expect(swarm.hp[0]).toBe(100 - stats.damage);
+    expect(swarm.hp[1]).toBe(100 - stats.damage);
+    expect(swarm.hp[2]).toBe(100);
+  });
+
+  it("waits with nobody near, and strikes as soon as someone steps in", () => {
+    const swarm = arena([[20, 0]]);
+    const w = new GaleSlash();
+    tick(w, swarm, 2);
+    expect(swarm.hp[0]).toBe(100);
+    place(swarm, 0, 1, 0);
+    swarm.update(0, 0, 30, 0.5, 0.25);
+    tick(w, swarm, 1 / 30);
+    expect(swarm.hp[0]).toBe(100 - stats.damage);
+  });
+
+  it("swings far more often than the whirl", () => {
+    const swarm = arena([[1, 0]], 10_000);
+    const w = new GaleSlash();
+    tick(w, swarm, 3);
+    expect((10_000 - swarm.hp[0]) / stats.damage).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe("HammerQuake", () => {
+  const stats = WEAPONS.quake.levels[0];
+
+  it("slams and roots the crowd close by, then the aftershock hits the ring beyond", () => {
+    const swarm = arena([
+      [1, 0],
+      [stats.radius + 0.6, 0],
+      [stats.aftershock + 1, 0],
+    ]);
+    const w = new HammerQuake();
+    tick(w, swarm, 0.85);
+    expect(swarm.hp[0]).toBe(100 - stats.damage);
+    expect(swarm.hp[1]).toBe(100);
+    expect(swarm.isRooted(0)).toBe(true);
+    expect(w.pending).toBe(1);
+    tick(w, swarm, 0.4);
+    expect(swarm.hp[0]).toBe(100 - stats.damage);
+    expect(swarm.hp[1]).toBe(100 - stats.shockDamage);
+    expect(swarm.hp[2]).toBe(100);
   });
 });

@@ -4,8 +4,9 @@ import { NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef, type EnemyId } from "../content/enemies";
 import { SOUL, formsOf, type FormId } from "../content/evolutions";
+import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
 import { STAGE1, type StageEvent } from "../content/stage1";
-import { STARTING_WEAPON, type WeaponId } from "../content/upgrades";
+import type { WeaponId } from "../content/upgrades";
 import type { Effects } from "../render/Effects";
 import { defaultRng, type Rng } from "../util/rng";
 import type { Army } from "./army/Army";
@@ -57,6 +58,7 @@ export interface BossBar {
 
 /** How a run went, for the camp: merit, records and the codex. */
 export interface RunReport {
+  hero: HeroId;
   won: boolean;
   /** The player walked away from the pause menu. */
   retreated: boolean;
@@ -108,6 +110,12 @@ export class Session {
   readonly crystals: SoulCrystals;
   /** Bonuses from the camp; a restart applies them. */
   boosts: RunBoosts = NO_BOOSTS;
+  /** Who leads the run; a restart applies it. */
+  heroId: HeroId = DEFAULT_HERO;
+  /** Until when (shared clock) the blademaster's frenzy lasts. */
+  frenzyUntil = 0;
+  /** Kills toward the next frenzy. */
+  private frenzyKills = 0;
   /** Draft rerolls and banishes left this run. */
   rerolls = 0;
   banishes = 0;
@@ -132,6 +140,9 @@ export class Session {
   private bossKills = 0;
   private readonly seen = new Set<EnemyId>();
   private readonly recruited = new Set<SoldierId>();
+  /** Weapon cooldown and move speed multipliers from passives, before the frenzy. */
+  private baseCooldownMul = 1;
+  private baseSpeedMul = 1;
   /** The kind the open draft was rolled as (a reroll rolls it again). */
   private rolled: DraftKind = "upgrade";
   /** Called after every restart (the feel layer drops what was playing). */
@@ -189,12 +200,27 @@ export class Session {
     this.restart();
   }
 
-  /** Start a new run, with the camp's `boosts` (by default the ones the last run had). */
-  restart(boosts: RunBoosts = this.boosts): void {
+  /**
+   * Start a new run, with the camp's `boosts` and a hero (by default the ones the last run had).
+   * The hero's model is the caller's business; this sets its stats, weapon, emblem and trait.
+   */
+  restart(boosts: RunBoosts = this.boosts, heroId: HeroId = this.heroId): void {
     const { hero, army, swarm, gems, effects } = this.parts;
     this.boosts = boosts;
+    this.heroId = heroId;
+    const def = this.heroDef;
+    hero.setStats({
+      maxHp: def.maxHp,
+      speed: def.speed,
+      invulnerableFor: BALANCE.hero.invulnerableFor,
+      regen: BALANCE.hero.regen,
+    });
     hero.maxHpMul = boosts.heroHpMul;
-    this.loadout.recruitDraftSize = ARMY.recruitDraftSize + boosts.recruitChoices;
+    army.setHeroEmblem(def.emblem);
+    army.heroGuard = def.guard ?? null;
+    this.frenzyUntil = 0;
+    this.frenzyKills = 0;
+    this.loadout.recruitDraftSize = ARMY.recruitDraftSize + boosts.recruitChoices + (def.recruitChoices ?? 0);
     this.rerolls = boosts.rerolls;
     this.banishes = boosts.banishes;
     for (const w of this.weapons.values()) w.clear(this.ctx);
@@ -212,7 +238,7 @@ export class Session {
     hero.reset();
     this.director.reset();
     this.xp.reset();
-    this.loadout.reset(STARTING_WEAPON);
+    this.loadout.reset(def.weapon);
     this.syncLoadout();
     this.state = "playing";
     this.elapsed = 0;
@@ -240,7 +266,12 @@ export class Session {
     const now = time.value;
     const playing = this.state === "playing";
 
-    hero.slowMul = this.hazards.heroSlow;
+    const steadfast = this.heroDef.steadfast;
+    const slow = 1 - this.hazards.heroSlow;
+    hero.slowMul = 1 - slow * (steadfast ? 1 - steadfast.slowResist : 1);
+    const frenzy = this.heroDef.frenzy && now < this.frenzyUntil ? this.heroDef.frenzy : null;
+    hero.speedMul = this.baseSpeedMul * (frenzy?.speedMul ?? 1);
+    this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
     hero.update(dt, playing ? move : STILL, now);
     const hx = hero.position.x;
     const hz = hero.position.z;
@@ -371,6 +402,7 @@ export class Session {
   /** How the run has gone so far. */
   report(): RunReport {
     return {
+      hero: this.heroId,
       won: this.state === "won",
       retreated: this.retreated,
       seconds: this.elapsed,
@@ -382,6 +414,15 @@ export class Session {
       soldiers: [...this.recruited],
       forms: [...this.loadout.evolved.values()],
     };
+  }
+
+  get heroDef(): HeroDef {
+    return HEROES[this.heroId];
+  }
+
+  /** Seconds of frenzy left (0 when none). */
+  get frenzyLeft(): number {
+    return Math.max(0, this.frenzyUntil - this.parts.time.value);
   }
 
   get hero(): Hero {
@@ -490,6 +531,17 @@ export class Session {
     this.parts.cues?.emit(cue, x, z, 0, kind);
     if (cue === "bossDeath") this.bossKills++;
     else if (cue === "eliteDeath") this.elites++;
+    const frenzy = this.heroDef.frenzy;
+    // A counter, not `kills % every`: kills landing during a level-up still count.
+    if (frenzy && ++this.frenzyKills >= frenzy.every) {
+      this.frenzyKills = 0;
+      const now = this.parts.time.value;
+      if (now >= this.frenzyUntil) {
+        const { x: hx, z: hz } = this.parts.hero.position;
+        this.parts.cues?.emit("frenzy", hx, hz);
+      }
+      this.frenzyUntil = now + frenzy.seconds;
+    }
     if (def.xp > 0) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
     const elite = "elite" in def && def.elite === true;
     if (elite && kind !== LICH_KING) this.chests.drop(x, z);
@@ -571,11 +623,13 @@ export class Session {
       damageMul: stats.soldierDamageMul,
       respawnMul: stats.respawnMul * this.boosts.respawnMul,
     });
+    this.baseSpeedMul = stats.moveSpeedMul;
     hero.speedMul = stats.moveSpeedMul;
     hero.setMaxHpBonus(stats.maxHpBonus);
-    hero.armor = stats.armor;
+    hero.armor = stats.armor + (this.heroDef.steadfast?.armor ?? 0);
     hero.regen = BALANCE.hero.regen + stats.regen;
     this.ctx.areaMul = stats.areaMul;
+    this.baseCooldownMul = stats.cooldownMul;
     this.ctx.cooldownMul = stats.cooldownMul;
     this.pickupRadius = BALANCE.hero.pickupRadius * stats.pickupRadiusMul * this.boosts.pickupMul;
   }

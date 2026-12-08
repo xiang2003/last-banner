@@ -191,6 +191,11 @@ body {
   background: linear-gradient(#ff6a5a, #b8282c);
 }
 
+.ui-hp-fill.frenzy {
+  background: linear-gradient(#ff9a5a, #d8402c);
+  box-shadow: 0 0 6px #ff7a4a;
+}
+
 .ui-hp-text {
   position: absolute;
   inset: 0;
@@ -1113,6 +1118,78 @@ body {
 .camp-card .buy {
   margin-top: auto;
   font-size: 13px;
+  color: var(--ui-gold);
+}
+
+/* Hero select: the panel sits low so the chosen hero stays visible above it. */
+.menu-heroes {
+  justify-content: flex-end;
+  padding-bottom: 3vh;
+  box-sizing: border-box;
+  background: linear-gradient(to bottom, transparent 30%, rgb(10 8 14 / 0.55));
+}
+
+.heroes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.hero-card {
+  cursor: pointer;
+}
+
+.hero-card.on {
+  border-color: var(--ui-gold);
+  box-shadow: 0 0 0 1px var(--ui-gold);
+}
+
+.hero-card.locked.on {
+  opacity: 0.85;
+}
+
+.hero-role {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.hero-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 10px;
+}
+
+.hero-stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.hero-stat-label {
+  opacity: 0.7;
+}
+
+.hero-stat-value {
+  white-space: nowrap;
+}
+
+.hero-trait {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.hero-trait-name {
+  font-size: 13px;
+  color: #7af0ff;
+}
+
+.hero-lock {
+  margin-top: auto;
   color: var(--ui-gold);
 }
 

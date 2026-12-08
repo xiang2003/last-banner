@@ -164,6 +164,22 @@ export const SOUNDS = {
     noise(v, { filter: "lowpass", freq: 900, to: 120, decay: 0.2, gain: 0.25 });
   }),
 
+  galeSlash: sfx(
+    0.12,
+    3,
+    0.05,
+    (v) =>
+      noise(v, { filter: "bandpass", freq: 1800, to: 5200, q: 2.2, attack: 0.01, decay: 0.09, gain: 0.2 }),
+    0.12,
+  ),
+  quake: sfx(0.7, 2, 0.15, (v) => {
+    boom(v, 1.6, 0.9);
+    noise(v, { filter: "lowpass", freq: 400, to: 60, attack: 0.02, decay: 0.45, gain: 0.3 });
+  }),
+  aftershock: sfx(0.5, 2, 0.15, (v) => {
+    noise(v, { filter: "lowpass", freq: 260, to: 50, attack: 0.04, decay: 0.35, gain: 0.25 });
+  }),
+
   // Evolved weapon forms.
   bladeHit: sfx(
     0.08,
@@ -279,6 +295,10 @@ export const SOUNDS = {
   }),
   heal: sfx(0.4, 2, 0.35, (v) => {
     tone(v, { type: "sine", freq: 660, to: 990, attack: 0.05, decay: 0.3, gain: 0.07 });
+  }),
+  frenzy: sfx(0.7, 1, 0.5, (v) => {
+    tone(v, { type: "sawtooth", freq: 110, to: 220, attack: 0.05, decay: 0.5, gain: 0.12, lowpass: 1200 });
+    noise(v, { filter: "bandpass", freq: 900, to: 2400, q: 1.2, attack: 0.05, decay: 0.4, gain: 0.15 });
   }),
   lastStand: sfx(1.2, 1, 1, (v) => {
     for (const f of [220, 277.2, 329.6]) {
