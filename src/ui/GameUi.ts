@@ -68,6 +68,8 @@ export class GameUi {
   private readonly bossFill: HTMLDivElement;
   private readonly bossStatus: HTMLSpanElement;
   private readonly bossPointer: HTMLDivElement;
+  /** An empty box covering the screen inside the UI's edge margins. */
+  private readonly safe: HTMLDivElement;
   private readonly bossArrow: HTMLDivElement;
   private readonly bossLabel: HTMLDivElement;
   private readonly announce: HTMLDivElement;
@@ -137,6 +139,7 @@ export class GameUi {
     this.bossName = el(bossHead, "span", "ui-bossbar-name");
     this.bossStatus = el(bossHead, "span", "ui-bossbar-status");
     this.bossFill = el(el(this.bossBar, "div", "ui-bossbar-track"), "div", "ui-bossbar-fill");
+    this.safe = el(this.root, "div", "ui-safe");
     this.bossPointer = el(this.root, "div", "ui-boss-pointer");
     this.bossArrow = el(this.bossPointer, "div", "ui-boss-pointer-arrow", "▲");
     this.bossLabel = el(this.bossPointer, "div", "ui-boss-pointer-label");
@@ -381,10 +384,11 @@ export class GameUi {
     const show = bar !== null && playing && off;
     this.bossPointer.style.display = show ? "flex" : "none";
     if (!show) return;
-    const t = Math.min(
-      (halfW - POINTER_MARGIN) / Math.abs(dx || 1e-6),
-      (halfH - POINTER_MARGIN) / Math.abs(dy || 1e-6),
-    );
+    // Stop at the UI's edge margins (wider on phones), measured from the screen centre.
+    const box = this.safe.getBoundingClientRect();
+    const roomX = (dx > 0 ? box.right - halfW : halfW - box.left) - POINTER_MARGIN;
+    const roomY = (dy > 0 ? box.bottom - halfH : halfH - box.top) - POINTER_MARGIN;
+    const t = Math.min(Math.max(roomX, 0) / Math.abs(dx || 1e-6), Math.max(roomY, 0) / Math.abs(dy || 1e-6));
     this.bossPointer.style.transform = `translate(${halfW + dx * t}px, ${halfH + dy * t}px)`;
     this.bossArrow.style.transform = `rotate(${Math.atan2(dx, -dy)}rad)`;
     this.bossPointer.classList.toggle("boss", bar.boss);
