@@ -72,8 +72,8 @@ src/
 scripts/               建置前工具（同步素材包、同步 pixelfx、轉換自然場景模型）
 third_party/pixelfx/   pixelfx 用到的部分（核心 + 用到的特效 + 授權），MIT，進版控
 vendor/rts-units/      完整素材包（不進版控）
-vendor/pixelfx/        pixelfx 完整 clone（不進版控，sync-pixelfx 的來源）
-vendor/nature/         CC0 自然素材包原始 OBJ（不進版控，build-scenery 的來源）
+vendor/pixelfx/        pixelfx（git submodule，指向上游 repo，sync-pixelfx 的來源）
+vendor/nature/         CC0 自然素材包原始 OBJ（進版控，build-scenery 的來源）
 public/scenery/        build-scenery 產生的 nature.glb（進版控）
 public/units/          同步後實際提供給遊戲的模型（不進版控）
 docs/                  文件

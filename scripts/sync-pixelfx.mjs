@@ -1,4 +1,4 @@
-// Copies the parts of pixelfx the game uses from vendor/pixelfx (a clone of
+// Copies the parts of pixelfx the game uses from vendor/pixelfx (a submodule, a clone of
 // https://github.com/patch-gg/pixelfx) into third_party/pixelfx, which is committed: pixelfx is MIT,
 // so shipping it with its licence is allowed. Copied: LICENSE, NOTICE.md, src/core, and each effect
 // imported in src/render/fxLibrary.ts with the category helpers it needs. Never gallery/ (its font
@@ -11,9 +11,10 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { effectIds, planCopy } from "./lib/sync-pixelfx.mjs";
 
@@ -23,15 +24,25 @@ const out = join(root, "third_party/pixelfx");
 
 if (!existsSync(join(repo, "src/core/index.js"))) {
   console.error(
-    "sync-pixelfx: vendor/pixelfx not found. Clone it first:\n" +
-      "  git clone --depth 1 https://github.com/patch-gg/pixelfx.git vendor/pixelfx",
+    "sync-pixelfx: vendor/pixelfx is empty. Fetch the submodule first:\n" +
+      "  git submodule update --init vendor/pixelfx",
   );
   process.exit(1);
 }
 
-/** The clone's commit, from .git (no git binary needed). */
+/**
+ * The clone's commit, from .git (no git binary needed). In a fresh clone of this repo the
+ * submodule's .git is a file naming its git directory under the outer repo's .git/modules.
+ */
 function headCommit() {
-  const git = join(repo, ".git");
+  let git = join(repo, ".git");
+  if (statSync(git).isFile())
+    git = resolve(
+      repo,
+      readFileSync(git, "utf8")
+        .replace(/^gitdir:\s*/, "")
+        .trim(),
+    );
   const head = readFileSync(join(git, "HEAD"), "utf8").trim();
   if (!head.startsWith("ref: ")) return head;
   const ref = head.slice(5);

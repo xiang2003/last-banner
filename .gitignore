@@ -4,8 +4,12 @@ coverage/
 .vite/
 
 # RTS Units pack (3d-asset.com). Its licence forbids redistributing the files,
-# so neither the pack nor the copies served to the game are committed.
-vendor/
+# so neither the pack nor the copies served to the game are committed. Only the
+# open packs under vendor/ are: nature (CC0, committed) and pixelfx (MIT, a
+# submodule pointing at its upstream repo).
+vendor/*
+!vendor/nature/
+!vendor/pixelfx/
 public/units/
 
 # Local, per-developer Claude Code settings
