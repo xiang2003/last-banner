@@ -54,6 +54,15 @@ export const BALANCE = {
     color: 0x5ac83a,
   },
 
+  /** Wards: holy shields on the heavenly host (lit pillars, the lightbearer, the Archangel). */
+  ward: {
+    /** A ward fades this long after it was last topped up (whatever is left of it). */
+    seconds: 4,
+    /** Seconds between a lit pillar's top-ups. */
+    tick: 0.5,
+    color: 0xffd870,
+  },
+
   enemy: {
     baseHp: 10,
     /** Enemy HP multiplies by this every minute survived. */

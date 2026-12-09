@@ -4,6 +4,7 @@ import type { Effects } from "../../render/Effects";
 import type { Rng } from "../../util/rng";
 import { ANIM, MODE, type EnemySwarm } from "../EnemySwarm";
 import type { Eruptions } from "../Eruptions";
+import type { Pillars } from "../Pillars";
 import type { Pools } from "../Pools";
 import type { Hazards } from "../Hazards";
 import { RITUAL } from "./EnemyAI";
@@ -24,6 +25,8 @@ export interface BossContext {
   eruptions?: Eruptions;
   /** The stage's poison pools (the Sun Priestess makes them rise). */
   pools?: Pools;
+  /** The stage's pillars of light (the Archangel calls judgement down through them). */
+  pillars?: Pillars;
 }
 
 /** Drives one boss in the swarm, found each frame by its uid. */
@@ -197,6 +200,64 @@ export const SUN_PRIESTESS = {
   castTime: 1.0,
 } as const;
 
+export const AVENGER = {
+  /** Seconds between attack patterns; patterns cycle whirl, leap, storm of blades. */
+  every: 3,
+  /** Below this HP share, vengeance: every pattern comes this much sooner and he runs faster. */
+  vengeanceAt: 0.5,
+  vengeanceEvery: 0.65,
+  vengeanceHaste: 1.25,
+  /** Starts a whirl or leap when the hero is this close. */
+  reach: 11,
+  /** Whirl: he spins down a wide line at the hero. */
+  whirlWarn: 0.9,
+  whirlLength: 10,
+  whirlWidth: 2.2,
+  whirlDamage: 20,
+  /** Leap: he lands where the hero stood, hitting all around. */
+  leapWarn: 1.1,
+  leapRadius: 3,
+  leapDamage: 22,
+  /** Storm of blades: a ring of blades around himself, then a wider ring a beat later. */
+  stormWarn: 1,
+  stormRadius: 3.5,
+  stormOuter: 6.5,
+  stormDelay: 0.7,
+  stormDamage: 22,
+} as const;
+
+export const ARCHANGEL = {
+  keepDistance: 5,
+  /** Holy swords: a fan of lines from her at the hero. */
+  swordEvery: 4.5,
+  swords: 5,
+  swordSpread: 0.32,
+  swordWarn: 1,
+  swordLength: 15,
+  swordWidth: 0.8,
+  swordDamage: 22,
+  /** Judgement: every pillar near the hero lights up and its light strikes down. */
+  judgementEvery: 9,
+  judgementWarn: 1.6,
+  judgementSeconds: 5,
+  judgementDamage: 28,
+  /** Calls pegasus knights and apprentices around herself, by turns. */
+  summonEvery: 15,
+  summonKnights: 2,
+  summonApprentices: 3,
+  /** At this HP share she spreads her wings: a ward of this share of her max HP (once, held this long), and she radiates blades. */
+  wingsAt: 0.5,
+  wingsWard: 0.12,
+  wingsWardSeconds: 15,
+  radianceEvery: 3.2,
+  radianceShots: 10,
+  radianceSpeed: 8,
+  radianceDamage: 14,
+  /** Judgement comes this much sooner with her wings spread. */
+  wingsJudgement: 0.7,
+  castTime: 1.0,
+} as const;
+
 const ICE = 0x7fd8ff;
 const SHADOW = 0x9a5aff;
 const SLASH = 0xff2a55;
@@ -209,6 +270,9 @@ const SCALE_WARRIOR = ENEMY_INDEX.scaleWarrior;
 const BLOWGUN = ENEMY_INDEX.blowgunHunter;
 const SUN = 0xffd04a;
 const WAR = 0xff8a3a;
+const HOLY = 0xffd870;
+const PEGASUS = ENEMY_INDEX.pegasusKnight;
+const APPRENTICE = ENEMY_INDEX.angelApprentice;
 /** Kinds the Chief's war cry rouses: the lizardfolk. */
 const LIZARDFOLK = new Set(
   (
@@ -992,6 +1056,309 @@ export class SunPriestessBrain implements BossBrain {
   }
 }
 
+type AvengerMove = "whirl" | "leap" | "storm";
+const AVENGER_CYCLE: readonly AvengerMove[] = ["whirl", "leap", "storm"];
+
+/**
+ * 復仇者: runs the hero down and cycles three moves: a whirl down a wide line at the hero, a leap
+ * onto where the hero stood, and a storm of blades in two rings around himself (step out, then
+ * back in). Below half HP, vengeance: the moves come sooner and he runs faster.
+ */
+export class AvengerBrain implements BossBrain {
+  readonly enemy = "avenger" as const;
+  status = "";
+  vengeful = false;
+  private timer: number = AVENGER.every;
+  private moves = 0;
+  private castUntil = 0;
+  /** A leap or whirl under way: when it lands and where. */
+  private landAt = -1;
+  private landX = 0;
+  private landZ = 0;
+  /** The storm's second, wider ring: when it is called (−1: none). */
+  private outerAt = -1;
+
+  constructor(readonly uid: number) {}
+
+  update(ctx: BossContext, i: number): void {
+    const { swarm: s, dt, now, hx, hz } = ctx;
+    if (!this.vengeful && s.hp[i] <= s.maxHp[i] * AVENGER.vengeanceAt) this.vengeance(ctx, i);
+    this.timer -= dt;
+    if (this.outerAt >= 0 && now >= this.outerAt) this.outerRing(ctx, i);
+    if (this.landAt >= 0) {
+      if (now < this.landAt) return;
+      this.land(ctx, i);
+    }
+    if (now < this.castUntil) {
+      s.mode[i] = MODE.hold;
+      return;
+    }
+    if (s.mode[i] !== MODE.chase) {
+      s.mode[i] = MODE.chase;
+      s.walk(i);
+      this.status = this.vengeful ? "復仇" : "";
+    }
+    if (this.timer > 0) return;
+    const move = AVENGER_CYCLE[this.moves % AVENGER_CYCLE.length];
+    if (move !== "storm" && Math.hypot(hx - s.x[i], hz - s.z[i]) > AVENGER.reach) {
+      this.timer = 0.3;
+      return;
+    }
+    this.moves++;
+    this.timer = AVENGER.every * (this.vengeful ? AVENGER.vengeanceEvery : 1);
+    if (move === "whirl") this.whirl(ctx, i);
+    else if (move === "leap") this.leap(ctx, i);
+    else this.storm(ctx, i);
+  }
+
+  private vengeance(ctx: BossContext, i: number): void {
+    const s = ctx.swarm;
+    this.vengeful = true;
+    this.status = "復仇";
+    s.hasten(i, AVENGER.vengeanceHaste);
+    ctx.effects?.blast(s.x[i], s.z[i], 3, SLASH);
+    ctx.hazards.cues?.emit("bossPhase", s.x[i], s.z[i], 0, 2);
+  }
+
+  /** Dash down a line toward the hero, spinning: the line is the warning. */
+  private whirl(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, now, hx, hz } = ctx;
+    this.status = "旋風斬";
+    const dx = hx - s.x[i];
+    const dz = hz - s.z[i];
+    const d = Math.hypot(dx, dz) || 1;
+    hazards.strike(now, AVENGER.whirlWarn, AVENGER.whirlDamage, {
+      shape: "line",
+      x: s.x[i],
+      z: s.z[i],
+      dirX: dx / d,
+      dirZ: dz / d,
+      length: AVENGER.whirlLength,
+      width: AVENGER.whirlWidth,
+      color: SLASH,
+    });
+    s.act(i, ANIM.cast, AVENGER.whirlWarn);
+    s.mode[i] = MODE.hold;
+    this.landAt = now + AVENGER.whirlWarn;
+    this.landX = s.x[i] + (dx / d) * AVENGER.whirlLength;
+    this.landZ = s.z[i] + (dz / d) * AVENGER.whirlLength;
+  }
+
+  /** Jump at where the hero stands now: a warning circle there, and he arrives as it lands. */
+  private leap(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, now, hx, hz } = ctx;
+    this.status = "躍擊";
+    const dx = hx - s.x[i];
+    const dz = hz - s.z[i];
+    const d = Math.hypot(dx, dz) || 1;
+    hazards.strike(now, AVENGER.leapWarn, AVENGER.leapDamage, {
+      shape: "circle",
+      x: hx,
+      z: hz,
+      radius: AVENGER.leapRadius,
+      color: SLASH,
+    });
+    s.act(i, ANIM.attack, AVENGER.leapWarn);
+    s.mode[i] = MODE.dash;
+    s.goalX[i] = dx / d;
+    s.goalZ[i] = dz / d;
+    s.goalSpeed[i] = d / AVENGER.leapWarn;
+    this.landAt = now + AVENGER.leapWarn;
+    this.landX = hx;
+    this.landZ = hz;
+  }
+
+  private land(ctx: BossContext, i: number): void {
+    const s = ctx.swarm;
+    this.landAt = -1;
+    s.moveTo(i, this.landX, this.landZ);
+    s.mode[i] = MODE.hold;
+    this.castUntil = ctx.now + 0.4;
+  }
+
+  /** A ring of blades around himself; a wider ring follows (rooted until it is called). */
+  private storm(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, now } = ctx;
+    this.status = "劍刃風暴";
+    hazards.strike(now, AVENGER.stormWarn, AVENGER.stormDamage, {
+      shape: "circle",
+      x: s.x[i],
+      z: s.z[i],
+      radius: AVENGER.stormRadius,
+      color: SLASH,
+    });
+    s.act(i, ANIM.cast, AVENGER.stormWarn + AVENGER.stormDelay);
+    this.castUntil = now + AVENGER.stormWarn + AVENGER.stormDelay;
+    this.outerAt = now + AVENGER.stormDelay;
+  }
+
+  private outerRing(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, now } = ctx;
+    this.outerAt = -1;
+    hazards.strike(now, AVENGER.stormWarn, AVENGER.stormDamage, {
+      shape: "ring",
+      x: s.x[i],
+      z: s.z[i],
+      radius: AVENGER.stormOuter,
+      inner: AVENGER.stormRadius,
+      // A full ring: no safe gap.
+      dirX: 1,
+      dirZ: 0,
+      halfAngle: 0,
+      color: SLASH,
+    });
+  }
+}
+
+/**
+ * 大天使: keeps her distance, throws fans of holy swords, calls judgement down through every
+ * pillar near the hero (they light up and strike), and calls pegasus knights or apprentices. At half HP she
+ * spreads her wings: she wards herself once, radiates rings of blades, and judges sooner.
+ */
+export class ArchangelBrain implements BossBrain {
+  readonly enemy = "archangel" as const;
+  status = "";
+  winged = false;
+  private swordTimer: number = ARCHANGEL.swordEvery * 0.5;
+  private judgementTimer: number = ARCHANGEL.judgementEvery * 0.6;
+  private summonTimer: number = ARCHANGEL.summonEvery * 0.5;
+  private radianceTimer = 0;
+  private summons = 0;
+  private castUntil = 0;
+  /** Scratch: the pillar sites a judgement strikes (x, z pairs). */
+  private readonly sites: number[] = [];
+
+  constructor(readonly uid: number) {}
+
+  update(ctx: BossContext, i: number): void {
+    const { swarm: s, dt } = ctx;
+    if (!this.winged && s.hp[i] <= s.maxHp[i] * ARCHANGEL.wingsAt) this.wings(ctx, i);
+    this.move(ctx, i);
+    this.swordTimer -= dt;
+    if (this.swordTimer <= 0) {
+      this.swordTimer = ARCHANGEL.swordEvery;
+      this.swords(ctx, i);
+    }
+    this.judgementTimer -= dt;
+    if (this.judgementTimer <= 0) {
+      this.judgementTimer = ARCHANGEL.judgementEvery * (this.winged ? ARCHANGEL.wingsJudgement : 1);
+      this.judgement(ctx, i);
+    }
+    this.summonTimer -= dt;
+    if (this.summonTimer <= 0) {
+      this.summonTimer = ARCHANGEL.summonEvery;
+      this.cast(ctx, i);
+      if (this.summons++ % 2 === 0) summonRing(ctx, i, PEGASUS, ARCHANGEL.summonKnights, HOLY);
+      else summonRing(ctx, i, APPRENTICE, ARCHANGEL.summonApprentices, HOLY);
+    }
+    if (!this.winged) {
+      if (ctx.now >= this.castUntil) this.status = "";
+      return;
+    }
+    this.radianceTimer -= dt;
+    if (this.radianceTimer <= 0) {
+      this.radianceTimer = ARCHANGEL.radianceEvery;
+      this.radiance(ctx, i);
+    }
+    this.status = s.isWarded(i) ? "聖翼護盾" : "展翼";
+  }
+
+  private move(ctx: BossContext, i: number): void {
+    const { swarm: s, now, hx, hz } = ctx;
+    if (now < this.castUntil) {
+      s.mode[i] = MODE.hold;
+      return;
+    }
+    const dx = s.x[i] - hx;
+    const dz = s.z[i] - hz;
+    const d = Math.hypot(dx, dz) || 1;
+    s.mode[i] = MODE.goal;
+    s.goalSpeed[i] = 0;
+    s.goalX[i] = hx + (dx / d) * ARCHANGEL.keepDistance;
+    s.goalZ[i] = hz + (dz / d) * ARCHANGEL.keepDistance;
+    if (s.anim[i] !== ANIM.walk) s.walk(i);
+  }
+
+  private cast(ctx: BossContext, i: number): void {
+    ctx.swarm.act(i, ANIM.cast, ARCHANGEL.castTime);
+    this.castUntil = ctx.now + ARCHANGEL.castTime;
+  }
+
+  private wings(ctx: BossContext, i: number): void {
+    const s = ctx.swarm;
+    this.winged = true;
+    this.status = "展翼";
+    this.cast(ctx, i);
+    this.radianceTimer = ARCHANGEL.castTime;
+    s.ward(i, s.maxHp[i] * ARCHANGEL.wingsWard, ctx.now + ARCHANGEL.wingsWardSeconds);
+    ctx.hazards.cues?.emit("ward", s.x[i], s.z[i], 2.2);
+    ctx.effects?.blast(s.x[i], s.z[i], 3.5, HOLY);
+    ctx.hazards.cues?.emit("bossPhase", s.x[i], s.z[i], 0, 2);
+  }
+
+  private swords(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, now, hx, hz } = ctx;
+    this.cast(ctx, i);
+    const base = Math.atan2(hz - s.z[i], hx - s.x[i]);
+    const n = ARCHANGEL.swords;
+    for (let k = 0; k < n; k++) {
+      const a = base + (k - (n - 1) / 2) * ARCHANGEL.swordSpread;
+      hazards.strike(now, ARCHANGEL.swordWarn, ARCHANGEL.swordDamage, {
+        shape: "line",
+        x: s.x[i],
+        z: s.z[i],
+        dirX: Math.cos(a),
+        dirZ: Math.sin(a),
+        length: ARCHANGEL.swordLength,
+        width: ARCHANGEL.swordWidth,
+        color: HOLY,
+      });
+    }
+  }
+
+  /** Every pillar near the hero lights up (warding the crowd in it) and its light strikes down. */
+  private judgement(ctx: BossContext, i: number): void {
+    const { hazards, now, hx, hz, pillars } = ctx;
+    const def = pillars?.def;
+    if (!pillars || !def) return;
+    this.cast(ctx, i);
+    this.status = "審判";
+    const sites = this.sites;
+    sites.length = 0;
+    pillars.forEachPillar(hx, hz, def.reach, (x, z) => sites.push(x, z));
+    pillars.light(now, hx, hz, Infinity, ctx.rng, hazards.cues, ARCHANGEL.judgementSeconds);
+    for (let k = 0; k < sites.length; k += 2) {
+      hazards.strike(now, ARCHANGEL.judgementWarn, ARCHANGEL.judgementDamage, {
+        shape: "circle",
+        x: sites[k],
+        z: sites[k + 1],
+        radius: def.radius,
+        color: HOLY,
+      });
+    }
+  }
+
+  /** A ring of blades flying out from her. */
+  private radiance(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, now } = ctx;
+    const n = ARCHANGEL.radianceShots;
+    const turn = (now * 0.7) % (Math.PI * 2);
+    for (let k = 0; k < n; k++) {
+      const a = turn + (k / n) * Math.PI * 2;
+      hazards.shoot(
+        s.x[i],
+        s.z[i],
+        Math.cos(a),
+        Math.sin(a),
+        ARCHANGEL.radianceSpeed,
+        ARCHANGEL.radianceDamage,
+        18,
+        HOLY,
+      );
+    }
+  }
+}
+
 /** The controller for a scripted boss, or undefined for enemies that need none. */
 export function createBossBrain(enemy: EnemyId, uid: number): BossBrain | undefined {
   if (enemy === "deathKnight") return new DeathKnightBrain(uid);
@@ -1000,5 +1367,7 @@ export function createBossBrain(enemy: EnemyId, uid: number): BossBrain | undefi
   if (enemy === "ashDuke") return new AshDukeBrain(uid);
   if (enemy === "featheredChief") return new FeatheredChiefBrain(uid);
   if (enemy === "sunPriestess") return new SunPriestessBrain(uid);
+  if (enemy === "avenger") return new AvengerBrain(uid);
+  if (enemy === "archangel") return new ArchangelBrain(uid);
   return undefined;
 }

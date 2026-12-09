@@ -32,6 +32,16 @@ const LOOKS: Record<Exclude<EnemyId, "skeleton">, PlaceholderEnemyLook> = {
   totemKeeper: { body: 0x5a6a4a, cloth: 0x8a5a2a, eyes: 0x60ffa0 },
   featheredChief: { body: 0x4a8a5a, cloth: 0xc04a2a, eyes: 0xffe040 },
   sunPriestess: { body: 0x6a9a6a, cloth: 0xe0b030, eyes: 0xfff0a0 },
+  angelApprentice: { body: 0xe8e4d8, cloth: 0xd8b860, eyes: 0x8ad8ff },
+  gateWarden: { body: 0xd0ccc0, cloth: 0x4a6aa0, eyes: 0x8ad8ff },
+  ringThrower: { body: 0xe0dcd0, cloth: 0xc0a040, eyes: 0xfff0a0 },
+  heraldTrumpeter: { body: 0xe8e0c8, cloth: 0xc04a4a, eyes: 0xfff0a0 },
+  scaleOracle: { body: 0xd8d4e0, cloth: 0x6a5aa0, eyes: 0xc0a0ff },
+  pegasusKnight: { body: 0xf0f0f0, cloth: 0x4a7ac0, eyes: 0x8ad8ff },
+  marbleColossus: { body: 0xe0dcd4, cloth: 0xa09a8a, eyes: 0xffd060 },
+  lightbearer: { body: 0xf0e8d0, cloth: 0xf0c040, eyes: 0xffffff },
+  avenger: { body: 0xc8c0b0, cloth: 0x8a2a2a, eyes: 0xff6040 },
+  archangel: { body: 0xf8f4e8, cloth: 0xf0c850, eyes: 0xffffff },
 };
 
 function placeholderFor(id: EnemyId): UnitSource {

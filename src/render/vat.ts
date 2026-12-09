@@ -145,7 +145,10 @@ function dataTexture(
  * w = playback speed. A looping clip can start "in the middle" by moving t0 into the past.
  */
 export const VAT_ANIM_ATTRIBUTE = "aAnim";
-/** Per-instance effects: x = 1 to loop the clip, 0 to hold its last frame; y = flash until (s). */
+/**
+ * Per-instance effects: x = 1 to loop the clip, 0 to hold its last frame, plus 2 × a tint (1 =
+ * warded, gold; 2 = poisoned, green); y = flash until (s).
+ */
 export const VAT_FX_ATTRIBUTE = "aFx";
 
 /**
@@ -178,6 +181,7 @@ uniform float uTime;
 attribute vec4 ${VAT_ANIM_ATTRIBUTE};
 attribute vec2 ${VAT_FX_ATTRIBUTE};
 varying float vVatFlash;
+varying float vVatTint;
 ivec2 vatCoord(int frame) {
   int i = frame * uVatVertexCount + gl_VertexID;
   return ivec2(i % uVatWidth, i / uVatWidth);
@@ -185,7 +189,7 @@ ivec2 vatCoord(int frame) {
 int vatFrame() {
   float local = max(0.0, floor((uTime - ${VAT_ANIM_ATTRIBUTE}.z) * ${VAT_ANIM_ATTRIBUTE}.w * uVatFps));
   float count = max(${VAT_ANIM_ATTRIBUTE}.y, 1.0);
-  float f = ${VAT_FX_ATTRIBUTE}.x > 0.5 ? mod(local, count) : min(local, count - 1.0);
+  float f = mod(${VAT_FX_ATTRIBUTE}.x, 2.0) > 0.5 ? mod(local, count) : min(local, count - 1.0);
   return int(${VAT_ANIM_ATTRIBUTE}.x + f);
 }`,
       )
@@ -193,7 +197,8 @@ int vatFrame() {
         "#include <beginnormal_vertex>",
         /* glsl */ `ivec2 vatTexel = vatCoord(vatFrame());
 vec3 objectNormal = texelFetch(uVatNrm, vatTexel, 0).xyz * 2.0 - 1.0;
-vVatFlash = step(uTime, ${VAT_FX_ATTRIBUTE}.y);`,
+vVatFlash = step(uTime, ${VAT_FX_ATTRIBUTE}.y);
+vVatTint = floor(${VAT_FX_ATTRIBUTE}.x / 2.0 + 0.01);`,
       )
       .replace(
         "#include <begin_vertex>",
@@ -203,12 +208,14 @@ vVatFlash = step(uTime, ${VAT_FX_ATTRIBUTE}.y);`,
       .replace(
         "#include <common>",
         /* glsl */ `#include <common>
-varying float vVatFlash;`,
+varying float vVatFlash;
+varying float vVatTint;`,
       )
       .replace(
         "#include <emissivemap_fragment>",
         /* glsl */ `#include <emissivemap_fragment>
-totalEmissiveRadiance += vec3(0.85) * vVatFlash;`,
+totalEmissiveRadiance += vec3(0.85) * vVatFlash;
+totalEmissiveRadiance += vVatTint > 1.5 ? vec3(0.08, 0.35, 0.04) : vVatTint > 0.5 ? vec3(0.45, 0.34, 0.08) : vec3(0.0);`,
       );
   };
   material.customProgramCacheKey = () => "vat-toon-fx";

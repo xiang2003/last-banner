@@ -124,6 +124,42 @@ export const SWAMP_SCENERY: ScenerySet = {
   clearRadius: 4,
 };
 
+/**
+ * The fourth battlefield, the gate of heaven: pale stone everywhere, white dead birches like
+ * marble columns, a little dry grass between the slabs.
+ */
+export const HEAVEN_SCENERY: ScenerySet = {
+  kinds: [
+    {
+      models: [...range("DeadBirch", 10), ...range("BirchTree_Dead", 5)],
+      density: 2.5,
+      height: [3, 4.4],
+      spacing: 5,
+      clump: { size: [1, 3], radius: 5 },
+      tint: [1.4, 1.35, 1.25],
+    },
+    {
+      models: range("Rock", 7),
+      density: 16,
+      height: [0.4, 1.2],
+      spacing: 1.3,
+      tilt: 0.15,
+      clump: { size: [2, 5], radius: 3 },
+      tint: [1.6, 1.55, 1.5],
+    },
+    {
+      models: ["Grass_Short", "Grass"],
+      density: 18,
+      height: [0.2, 0.45],
+      spacing: 0,
+      tint: [2.2, 2.0, 1.3],
+      clump: { size: [3, 6], radius: 1.6 },
+    },
+  ],
+  grade: { desaturate: 0.8, tint: [1.05, 1.0, 0.92] },
+  clearRadius: 4,
+};
+
 /** The second battlefield, a scorched abyss: charred trees, slag rocks, nothing green. */
 export const ABYSS_SCENERY: ScenerySet = {
   kinds: [

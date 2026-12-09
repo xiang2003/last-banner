@@ -28,6 +28,7 @@ import { Director, type DirectorSink } from "./Director";
 import { createBossBrain, type BossBrain, type BossContext } from "./enemies/bosses";
 import { EnemyAI } from "./enemies/EnemyAI";
 import { Eruptions } from "./Eruptions";
+import { Pillars } from "./Pillars";
 import { Pools } from "./Pools";
 import type { EnemySwarm } from "./EnemySwarm";
 import type { Gems } from "./Gems";
@@ -136,6 +137,8 @@ export class Session {
   readonly eruptions = new Eruptions();
   /** The stage's poison pools (none on a stage without them). */
   readonly pools = new Pools();
+  /** The stage's pillars of light (none on a stage without them). */
+  readonly pillars = new Pillars();
   readonly xp = new Experience();
   readonly loadout = new Loadout();
   readonly hazards: Hazards;
@@ -245,6 +248,7 @@ export class Session {
       hz: 0,
       baseHp: 0,
       eruptions: this.eruptions,
+      pillars: this.pillars,
       pools: this.pools,
     };
     parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
@@ -274,6 +278,7 @@ export class Session {
     this.finalKind = ENEMY_INDEX[this.stage.finalBoss];
     this.eruptions.use(this.stage.eruptions);
     this.pools.use(this.stage.pools);
+    this.pillars.use(this.stage.pillars);
     const def = this.heroDef;
     hero.setStats({
       maxHp: def.maxHp,
@@ -362,6 +367,16 @@ export class Session {
       this.ai.update(dt, now, hx, hz, baseHp);
       this.updateBosses(dt, now, hx, hz, baseHp);
       this.eruptions.update(dt, now, this.elapsed / this.stage.bossAt, hx, hz, this.hazards, this.rng);
+      this.pillars.update(
+        dt,
+        now,
+        this.elapsed / this.stage.bossAt,
+        hx,
+        hz,
+        swarm,
+        this.rng,
+        this.hazards.cues,
+      );
     } else {
       this.deadFor += dt;
     }

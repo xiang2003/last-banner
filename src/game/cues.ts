@@ -86,6 +86,12 @@ export type CueName =
   | "thornGround"
   /** The demon legion's hellfire bursts where an enemy fell. */
   | "hellfire"
+  /** A pillar of light starts to glow (it lights up after its warning); size = its radius. */
+  | "pillarLight"
+  /** A herald's rally hastens the enemies around it; size = the radius. */
+  | "rally"
+  /** A lightbearer (or the Archangel) wards the enemies around it; size = the radius. */
+  | "ward"
   /** A chameleon shaman's miasma poisons the enemies around it; size = the radius. */
   | "miasma"
   /** Venom ticks on a poisoned enemy (a few per tick are shown). */

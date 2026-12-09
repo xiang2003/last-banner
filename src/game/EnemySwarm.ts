@@ -161,6 +161,11 @@ export class EnemySwarm {
   readonly venomUntil: Float32Array;
   readonly venomDps: Float32Array;
   readonly venomBy: Uint8Array;
+  /** Ward (a holy shield): what is left of it and until when it holds. */
+  readonly wardHp: Float32Array;
+  readonly wardUntil: Float32Array;
+  /** Heard a herald's rally already (it hastens each enemy once). */
+  readonly rallied: Uint8Array;
   readonly animSpeed: Float32Array;
   private readonly animLoop: Uint8Array;
   private readonly grid: SpatialHash;
@@ -242,6 +247,9 @@ export class EnemySwarm {
     this.venomUntil = f32();
     this.venomDps = f32();
     this.venomBy = u8();
+    this.wardHp = f32();
+    this.wardUntil = f32();
+    this.rallied = u8();
     this.animSpeed = f32();
     this.animLoop = u8();
     this.hits = new Int32Array(cap);
@@ -279,6 +287,9 @@ export class EnemySwarm {
       this.venomUntil,
       this.venomDps,
       this.venomBy,
+      this.wardHp,
+      this.wardUntil,
+      this.rallied,
       this.animSpeed,
       this.animLoop,
     ];
@@ -343,6 +354,9 @@ export class EnemySwarm {
     this.exposeUntil[i] = 0;
     this.venomUntil[i] = 0;
     this.venomDps[i] = 0;
+    this.wardHp[i] = 0;
+    this.wardUntil[i] = 0;
+    this.rallied[i] = 0;
     this.flashUntil[i] = 0;
     // Start the walk cycle at a random point so the crowd does not march in lockstep.
     this.walk(i, this.rng());
@@ -368,6 +382,13 @@ export class EnemySwarm {
     if (this.invulnerable[i]) return false;
     amount *= this.damageMul;
     if (this.exposeUntil[i] > now) amount *= EXPOSE_MUL;
+    if (this.wardUntil[i] > now && this.wardHp[i] > 0) {
+      // The ward takes the blow first.
+      const held = Math.min(amount, this.wardHp[i]);
+      this.wardHp[i] -= held;
+      amount -= held;
+      if (amount <= 0) return false;
+    }
     if (this.source && this.onDamage)
       this.onDamage(this.sourceKind, this.source, Math.min(amount, this.hp[i]));
     this.hp[i] -= amount;
@@ -449,6 +470,18 @@ export class EnemySwarm {
 
   isEnvenomed(i: number): boolean {
     return this.venomUntil[i] > this.time.value;
+  }
+
+  /** Ward enemy `i` with a shield of `amount` until `until` (a fresher, bigger ward tops it up). */
+  ward(i: number, amount: number, until: number): void {
+    if (!this.isAlive(i)) return;
+    const held = this.wardUntil[i] > this.time.value ? this.wardHp[i] : 0;
+    this.wardHp[i] = Math.max(held, amount);
+    if (this.wardUntil[i] < until) this.wardUntil[i] = until;
+  }
+
+  isWarded(i: number): boolean {
+    return this.wardUntil[i] > this.time.value && this.wardHp[i] > 0;
   }
 
   expose(i: number, until: number): void {
@@ -890,7 +923,9 @@ export class EnemySwarm {
       a[slot * 4 + 2] = this.animT0[i];
       a[slot * 4 + 3] = this.animSpeed[i];
       const f = mesh.geometry.attributes[VAT_FX_ATTRIBUTE].array as Float32Array;
-      f[slot * 2] = this.animLoop[i];
+      // Loop flag plus a tint: 2 = warded (gold), 4 = poisoned (green).
+      const tint = this.wardUntil[i] > now && this.wardHp[i] > 0 ? 2 : this.venomUntil[i] > now ? 4 : 0;
+      f[slot * 2] = this.animLoop[i] + tint;
       f[slot * 2 + 1] = this.flashUntil[i];
     }
     for (let k = 0; k < this.meshes.length; k++) {

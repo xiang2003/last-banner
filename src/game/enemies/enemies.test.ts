@@ -6,8 +6,13 @@ import { MODE, type EnemySwarm } from "../EnemySwarm";
 import { Hazards } from "../Hazards";
 import { STAGES } from "../../content/stages";
 import { Eruptions, LAVA_COLOR } from "../Eruptions";
+import { Pillars } from "../Pillars";
 import { Pools } from "../Pools";
 import {
+  ARCHANGEL,
+  AVENGER,
+  ArchangelBrain,
+  AvengerBrain,
   ASH_DUKE,
   AbyssExecutionerBrain,
   FEATHERED_CHIEF,
@@ -36,12 +41,15 @@ function world() {
   eruptions.use(STAGES.abyss.eruptions);
   const pools = new Pools();
   pools.use(STAGES.swamp.pools);
+  const pillars = new Pillars();
+  pillars.use(STAGES.heaven.pillars);
   const step = (seconds: number, brain?: { update(c: BossContext, i: number): void; uid: number }) => {
     const ctx: BossContext = {
       swarm,
       hazards,
       eruptions,
       pools,
+      pillars,
       rng: seededRng(4),
       dt: DT,
       now: 0,
@@ -61,7 +69,7 @@ function world() {
       hazards.update(DT, time.value, hero, undefined, true);
     }
   };
-  return { swarm, hazards, hero, step, time, pools };
+  return { swarm, hazards, hero, step, time, pools, pillars };
 }
 
 function spawn(swarm: EnemySwarm, id: keyof typeof ENEMY_INDEX, x: number, z: number, hp = 1000): number {
@@ -301,6 +309,104 @@ describe("The swamp", () => {
     // The swarm sizes its grid cells by the widest kind; a wider newcomer reorders every stage's
     // crowd and changes the earlier stages' simulations.
     expect(Math.max(...Object.values(ENEMIES).map((d) => d.radius))).toBe(0.95);
+  });
+});
+
+describe("The gate of heaven", () => {
+  it("a herald's rally hastens the enemies around it, each only once", () => {
+    const { swarm, step } = world();
+    const h = spawn(swarm, "heraldTrumpeter", 8, 0);
+    const near = spawn(swarm, "gateWarden", 10, 2);
+    const far = spawn(swarm, "gateWarden", 30, 0);
+    const walk = swarm.speedOf(near);
+    const rally = ENEMIES.heraldTrumpeter.rally;
+    step(0.9);
+    expect(swarm.speedOf(near)).toBeCloseTo(walk * rally.haste);
+    expect(swarm.rallied[far]).toBe(0);
+    expect(swarm.rallied[h]).toBe(0);
+    step(rally.every + 1);
+    expect(swarm.speedOf(near)).toBeCloseTo(walk * rally.haste);
+  });
+
+  it("a lightbearer's cast calls apprentices and wards the crowd around it, not itself", () => {
+    const { swarm, step } = world();
+    const l = spawn(swarm, "lightbearer", 8, 0);
+    const w = spawn(swarm, "gateWarden", 10, 1);
+    // It casts as soon as it arrives; the ward comes with the summons.
+    step(1.2);
+    expect(aliveOf(swarm, "angelApprentice")).toBeGreaterThan(0);
+    expect(swarm.isWarded(w)).toBe(true);
+    expect(swarm.wardHp[w]).toBeCloseTo(swarm.maxHp[w] * ENEMIES.lightbearer.ward);
+    expect(swarm.isWarded(l)).toBe(false);
+  });
+
+  it("a scale oracle calls judgement under the hero and summons nothing", () => {
+    const { swarm, hazards, step } = world();
+    spawn(swarm, "scaleOracle", 8, 0);
+    step(0.2);
+    const hex = hazards.list.find((h) => h.role === "strike" && h.shape === "circle");
+    expect(hex && Math.hypot(hex.x, hex.z)).toBeLessThan(0.5);
+    step(1.5);
+    expect(swarm.alive).toBe(1);
+  });
+
+  it("a ring thrower throws a ring of blades, one of them at the hero", () => {
+    const { swarm, hazards, step } = world();
+    spawn(swarm, "ringThrower", 6, 0);
+    step(ENEMIES.ringThrower.windup + 0.2);
+    expect(hazards.shotCount).toBe(ENEMIES.ringThrower.fan.count);
+  });
+
+  it("the Avenger whirls, leaps, then storms in two rings; at half HP vengeance makes him quicker", () => {
+    const { swarm, hazards, step } = world();
+    const i = spawn(swarm, "avenger", 6, 0, 1000);
+    const brain = new AvengerBrain(swarm.uid[i]);
+    const run = swarm.speedOf(i);
+    step(AVENGER.every + 0.1, brain);
+    expect(brain.status).toBe("旋風斬");
+    const whirl = hazards.list.find((h) => h.role === "strike" && h.shape === "line");
+    expect(whirl?.width).toBe(AVENGER.whirlWidth);
+    step(AVENGER.whirlWarn + 0.1, brain);
+    const a = swarm.indexOf(brain.uid);
+    expect(swarm.x[a]).toBeLessThan(0);
+    step(AVENGER.every - AVENGER.whirlWarn, brain);
+    expect(brain.status).toBe("躍擊");
+    step(AVENGER.leapWarn + AVENGER.every, brain);
+    expect(brain.status).toBe("劍刃風暴");
+    expect(hazards.list.some((h) => h.role === "strike" && h.shape === "ring")).toBe(true);
+    swarm.damage(swarm.indexOf(brain.uid), 1000 * AVENGER.vengeanceAt + 1, 0, 0);
+    step(0.1, brain);
+    expect(brain.vengeful).toBe(true);
+    expect(swarm.speedOf(swarm.indexOf(brain.uid))).toBeCloseTo(run * AVENGER.vengeanceHaste);
+  });
+
+  it("the Archangel throws swords, judges through the pillars, calls knights, and spreads her wings at half HP", () => {
+    const { swarm, hazards, step, pillars } = world();
+    const i = spawn(swarm, "archangel", 7, 0, 1000);
+    const brain = new ArchangelBrain(swarm.uid[i]);
+    step(ARCHANGEL.swordEvery * 0.5 + 0.1, brain);
+    const swords = hazards.list.filter((h) => h.role === "strike" && h.shape === "line");
+    expect(swords).toHaveLength(ARCHANGEL.swords);
+    hazards.clear();
+    step(ARCHANGEL.judgementEvery * 0.6 - ARCHANGEL.swordEvery * 0.5, brain);
+    const def = STAGES.heaven.pillars!;
+    let near = 0;
+    pillars.forEachPillar(0, 0, def.reach, () => near++);
+    expect(near).toBeGreaterThan(0);
+    const judged = hazards.list.filter((h) => h.role === "strike" && h.shape === "circle");
+    expect(judged).toHaveLength(near);
+    expect(pillars.lit.length / 4).toBe(near);
+    step(ARCHANGEL.summonEvery * 0.5 - ARCHANGEL.judgementEvery * 0.6 + 0.2, brain);
+    expect(aliveOf(swarm, "pegasusKnight")).toBe(ARCHANGEL.summonKnights);
+
+    swarm.damage(swarm.indexOf(brain.uid), 1000 * ARCHANGEL.wingsAt + 1, 0, 0);
+    step(0.1, brain);
+    expect(brain.winged).toBe(true);
+    const a = swarm.indexOf(brain.uid);
+    expect(swarm.isWarded(a)).toBe(true);
+    const before = swarm.hp[a];
+    swarm.damage(a, 10, 0, 0);
+    expect(swarm.hp[a]).toBe(before);
   });
 });
 

@@ -35,6 +35,7 @@ import { FxPool } from "./render/FxPool";
 import { HazardView } from "./render/HazardView";
 import { PixelFxLayer } from "./render/PixelFxLayer";
 import { PixelView } from "./render/PixelView";
+import { PillarView } from "./render/PillarView";
 import { PoolView } from "./render/PoolView";
 import { VentView } from "./render/VentView";
 import { CampScreen } from "./ui/CampScreen";
@@ -259,6 +260,8 @@ async function main(): Promise<void> {
   scene.add(ventView.group);
   const poolView = new PoolView(session.pools);
   scene.add(poolView.group);
+  const pillarView = new PillarView(session.pillars);
+  scene.add(pillarView.group);
   session.onRestart = () => {
     feel.clear();
     fxPool.clear();
@@ -538,6 +541,7 @@ async function main(): Promise<void> {
     hazardView.update(time.value);
     ventView.update(hero.position.x, hero.position.z, time.value);
     poolView.update(hero.position.x, hero.position.z, time.value);
+    pillarView.update(hero.position.x, hero.position.z, time.value);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);

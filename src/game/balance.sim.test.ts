@@ -39,7 +39,7 @@ declare const process: { env: Record<string, string | undefined> };
  * a maxed camp that has cleared the abyss and builds around the demons it can now recruit (demon),
  * or a maxed camp that has won both earlier stages and picks freely (veteran: the swamp's camp).
  */
-type Picks = "solo" | "army" | "maxed" | "demon" | "veteran" | "lizard";
+type Picks = "solo" | "army" | "maxed" | "demon" | "veteran" | "lizard" | "conqueror";
 
 const MAXED_BOOSTS: RunBoosts = boostsFor(
   Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
@@ -101,6 +101,11 @@ const ABYSS_MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
  * Over 20 seeds: ten are too few to tell two stages this close apart.
  */
 const SWAMP_WIN_RATE: [number, number] = [0.3, 0.9];
+/**
+ * On the gate of heaven, a camp that has won the first three stages ("conqueror", free picks) wins
+ * in this band over 20 seeds, and no more often than the same camp on the swamp.
+ */
+const HEAVEN_WIN_RATE: [number, number] = [0.3, 0.9];
 /**
  * Built around demons, a maxed camp wins the graveyard in this band… (The abyss is hard for any build
  * that skips the commander's own kingdom: over 20 seeds the bot built around horde won 2, dwarf 0,
@@ -218,7 +223,7 @@ function play(
         ? MAXED_BOOSTS
         : picks === "demon"
           ? DEMON_BOOSTS
-          : picks === "lizard"
+          : picks === "lizard" || picks === "conqueror"
             ? SWAMP_CLEARED_BOOSTS
             : NO_BOOSTS;
   session.restart(boosts, heroId, stageId, endless);
@@ -267,13 +272,15 @@ function median(values: number[]): number {
 }
 
 it("a kiting player with an army can finish the stage, and the army matters", { timeout: 1_800_000 }, () => {
-  const only = process.env.SIM_ONLY as Picks | "heroes" | "abyss" | "swamp" | "endless" | undefined;
+  const only = process.env.SIM_ONLY as
+    Picks | "heroes" | "abyss" | "swamp" | "heaven" | "endless" | undefined;
   if (
     only === "heroes" ||
     only === "abyss" ||
     only === "swamp" ||
     only === "demon" ||
     only === "lizard" ||
+    only === "heaven" ||
     only === "veteran" ||
     only === "endless" ||
     process.env.SIM_HERO
@@ -431,6 +438,41 @@ it(
     expect(wins / n).toBeGreaterThanOrEqual(SWAMP_WIN_RATE[0]);
     expect(wins / n).toBeLessThanOrEqual(SWAMP_WIN_RATE[1]);
     expect(wins).toBeLessThanOrEqual(abyssWins);
+  },
+);
+
+it(
+  "the gate of heaven is the hardest, and a camp that won the first three can finish it",
+  { timeout: 3_600_000 },
+  () => {
+    const only = process.env.SIM_ONLY;
+    if (only !== undefined && only !== "heaven") return;
+    const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SWAMP_SEEDS;
+    const rows: string[] = [];
+    const seconds: number[] = [];
+    let wins = 0;
+    let swampWins = 0;
+    if (!process.env.SIM_SEEDS)
+      for (const seed of seeds) if (play("conqueror", seed, DEFAULT_HERO, "swamp").won) swampWins++;
+    for (const seed of seeds) {
+      const r = play("conqueror", seed, DEFAULT_HERO, "heaven");
+      seconds.push(r.seconds);
+      if (r.won) wins++;
+      rows.push(
+        `heaven conqueror seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  hurt ${Math.round(r.taken.contact)}/${Math.round(r.taken.hazard)}/${Math.round(r.taken.burn)}  alive ${r.alive}  [${r.weapons}] {${r.soldiers}}`,
+      );
+      console.info(rows.at(-1));
+    }
+    const n = seeds.length;
+    console.info(
+      ["", ...rows, `heaven median ${median(seconds)}s; wins ${wins}/${n} (swamp ${swampWins}/${n})`].join(
+        "\n",
+      ),
+    );
+    if (process.env.SIM_SEEDS) return;
+    expect(wins / n).toBeGreaterThanOrEqual(HEAVEN_WIN_RATE[0]);
+    expect(wins / n).toBeLessThanOrEqual(HEAVEN_WIN_RATE[1]);
+    expect(wins).toBeLessThanOrEqual(swampWins);
   },
 );
 
