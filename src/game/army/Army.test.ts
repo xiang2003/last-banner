@@ -268,6 +268,7 @@ describe("Army", () => {
       { id: "dwarf", count: 0, tier: 0 },
       { id: "sylvan", count: 0, tier: 0 },
       { id: "demon", count: 0, tier: 0 },
+      { id: "lizard", count: 0, tier: 0 },
       { id: "guardian", count: 2, tier: 1 },
       { id: "marksman", count: 2, tier: 1 },
       { id: "caster", count: 0, tier: 0 },
@@ -810,6 +811,78 @@ describe("demon soldiers", () => {
     const six: SoldierId[] = ["whisperMatron", "whisperMatron", "imp", "imp", "legionary"];
     expect(spineHit(six)).toBeCloseTo(SYNERGY.demonDamage, 2);
     expect(spineHit(six, 0.4)).toBeCloseTo(SYNERGY.demonDamage * SYNERGY.demonPactDamage, 2);
+  });
+});
+
+/** A spine hurler's hit on a dummy beside `rest` (kept quiet): the dummy and the battle. */
+function poisonedBy(rest: SoldierId[], shooter: SoldierId = "spineHurler") {
+  const b = battle([shooter, ...rest]);
+  b.step(4);
+  for (const s of b.army.list) if (s.type !== shooter) s.cooldown = 1e9;
+  const s = b.army.list.find((o) => o.type === shooter)!;
+  const i = dummy(b.swarm, s.position.x + 5, s.position.z);
+  s.cooldown = 0;
+  b.step(0.4);
+  s.cooldown = 1e9;
+  return { ...b, i, s };
+}
+
+/** Whether a poisoned enemy that a shaman's miasma kills passes the poison on, beside `rest`. */
+function plague(rest: SoldierId[]): boolean {
+  const { army, swarm, step } = battle(["chameleonShaman", ...rest]);
+  step(4);
+  for (const o of army.list) o.cooldown = 1e9;
+  const s = army.list.find((o) => o.type === "chameleonShaman")!;
+  // The miasma (5 m) poisons the weak one, not the far one; its venom kills the weak one.
+  const weak = dummy(swarm, s.position.x + 4.5, s.position.z, 1);
+  const far = dummy(swarm, s.position.x + 4.5 + SYNERGY.lizardPlagueRadius - 0.5, s.position.z);
+  s.cooldown = 0;
+  step(0.05);
+  s.cooldown = 1e9;
+  expect(swarm.isEnvenomed(far)).toBe(false);
+  step(1);
+  return !swarm.isAlive(weak) && swarm.isEnvenomed(far);
+}
+
+describe("lizardfolk soldiers", () => {
+  it("lizard: from two, a lizard's hit poisons; other soldiers' only from four", () => {
+    const one = poisonedBy(["priest"], "dartThrower");
+    expect(one.swarm.isEnvenomed(one.i)).toBe(false);
+    const two = poisonedBy(["scaleWarrior"], "dartThrower");
+    expect(two.swarm.isEnvenomed(two.i)).toBe(true);
+    const other = poisonedBy(["scaleWarrior"]);
+    expect(other.swarm.isEnvenomed(other.i)).toBe(false);
+    const four = poisonedBy(["scaleWarrior", "scaleWarrior", "runnerRider", "dartThrower"]);
+    expect(four.swarm.isEnvenomed(four.i)).toBe(true);
+  });
+
+  it("venom deals the share of the hit it promised over its seconds, credited to the soldier", () => {
+    const { swarm, step, i, s } = poisonedBy(["scaleWarrior"], "dartThrower");
+    const hit = swarm.maxHp[i] - swarm.hp[i];
+    step(SYNERGY.lizardVenomSeconds + 1);
+    const venom = swarm.maxHp[i] - swarm.hp[i] - hit;
+    expect(venom).toBeCloseTo(hit * SYNERGY.lizardVenomShare, 0);
+    expect(swarm.isEnvenomed(i)).toBe(false);
+    expect(s.type).toBe("dartThrower");
+  });
+
+  it("a chameleon shaman's miasma poisons the enemies around it", () => {
+    const { army, swarm, step } = battle(["chameleonShaman"]);
+    step(1);
+    const s = army.list[0];
+    const i = dummy(swarm, s.position.x + 2, s.position.z);
+    s.cooldown = 0;
+    step(0.05);
+    expect(swarm.isEnvenomed(i)).toBe(true);
+    const before = swarm.hp[i];
+    step(1.1);
+    expect(swarm.hp[i]).toBeLessThan(before);
+  });
+
+  it("lizard: six spread the plague, a poisoned enemy that falls poisons those around it", () => {
+    // No three of a kind: they would merge into one ★2.
+    expect(plague(["scaleWarrior", "scaleWarrior", "runnerRider", "dartThrower"])).toBe(false);
+    expect(plague(["scaleWarrior", "scaleWarrior", "runnerRider", "runnerRider", "dartThrower"])).toBe(true);
   });
 });
 

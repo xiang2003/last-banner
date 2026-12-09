@@ -159,6 +159,10 @@ describe("Progress", () => {
     expect(abyss.joined).toEqual([FACTIONS.demon.name]);
     expect(p.boosts().factions).toEqual(["demon"]);
     expect(p.recordRun(report({ stage: "abyss", won: true, seconds: 600 })).joined).toEqual([]);
+    p.pickStage("swamp");
+    const swamp = p.recordRun(report({ stage: "swamp", won: true, seconds: 600 }));
+    expect(swamp.joined).toEqual([FACTIONS.lizard.name]);
+    expect(p.boosts().factions).toEqual(["demon", "lizard"]);
   });
 
   it("buys armory levels with merit, up to the max", () => {

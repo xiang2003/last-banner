@@ -121,6 +121,8 @@ export class EnemySwarm {
   readonly kinds: readonly EnemyKind[];
   /** The most burn stacks of any enemy touching the hero in the last update (0 = none). */
   contactBurn = 0;
+  /** A poisoned enemy fell at (x, z): its dose per second and who applied it (the plague spreads it). */
+  onVenomDeath?: (x: number, z: number, dps: number, by: number) => void;
   /** Where the hero was at the last update (stealthy enemies show only near it). */
   private heroX = 0;
   private heroZ = 0;
@@ -155,6 +157,10 @@ export class EnemySwarm {
   private readonly chillUntil: Float32Array;
   private readonly rootUntil: Float32Array;
   private readonly exposeUntil: Float32Array;
+  /** Poison (the lizardfolk's venom): until when, damage per second, and who applied it. */
+  readonly venomUntil: Float32Array;
+  readonly venomDps: Float32Array;
+  readonly venomBy: Uint8Array;
   readonly animSpeed: Float32Array;
   private readonly animLoop: Uint8Array;
   private readonly grid: SpatialHash;
@@ -233,6 +239,9 @@ export class EnemySwarm {
     this.chillUntil = f32();
     this.rootUntil = f32();
     this.exposeUntil = f32();
+    this.venomUntil = f32();
+    this.venomDps = f32();
+    this.venomBy = u8();
     this.animSpeed = f32();
     this.animLoop = u8();
     this.hits = new Int32Array(cap);
@@ -267,6 +276,9 @@ export class EnemySwarm {
       this.chillUntil,
       this.rootUntil,
       this.exposeUntil,
+      this.venomUntil,
+      this.venomDps,
+      this.venomBy,
       this.animSpeed,
       this.animLoop,
     ];
@@ -329,6 +341,8 @@ export class EnemySwarm {
     this.chillUntil[i] = 0;
     this.rootUntil[i] = 0;
     this.exposeUntil[i] = 0;
+    this.venomUntil[i] = 0;
+    this.venomDps[i] = 0;
     this.flashUntil[i] = 0;
     // Start the walk cycle at a random point so the crowd does not march in lockstep.
     this.walk(i, this.rng());
@@ -374,6 +388,8 @@ export class EnemySwarm {
     this.alive--;
     this.play(i, ANIM.death, this.opts.deathClipSpeed);
     this.onDeath?.(this.x[i], this.z[i], this.kind[i], i);
+    if (this.venomUntil[i] > now)
+      this.onVenomDeath?.(this.x[i], this.z[i], this.venomDps[i], this.venomBy[i]);
     return true;
   }
 
@@ -417,6 +433,24 @@ export class EnemySwarm {
   }
 
   /** Enemy `i` takes `EXPOSE_MUL` damage from every source until `until`. */
+  /**
+   * Poison enemy `i` for `dps` until `until`, on behalf of source `by` (a number the caller maps).
+   * A weaker dose only refreshes the time; a stronger one replaces the dose.
+   */
+  envenom(i: number, dps: number, until: number, by: number): void {
+    if (!this.isAlive(i)) return;
+    const now = this.time.value;
+    if (this.venomUntil[i] <= now || dps >= this.venomDps[i]) {
+      this.venomDps[i] = dps;
+      this.venomBy[i] = by;
+    }
+    if (this.venomUntil[i] < until) this.venomUntil[i] = until;
+  }
+
+  isEnvenomed(i: number): boolean {
+    return this.venomUntil[i] > this.time.value;
+  }
+
   expose(i: number, until: number): void {
     if (this.exposeUntil[i] < until) this.exposeUntil[i] = until;
   }

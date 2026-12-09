@@ -35,6 +35,7 @@ const BANNER_COLORS = {
   dwarf: 0xc0782a,
   sylvan: 0x6fd6c0,
   demon: 0xb02a1a,
+  lizard: 0x5aa83a,
 } as const;
 /** Health bar over the head: size in metres and height above the ground (× the star scale). */
 const BAR_WIDTH = 0.9;
@@ -63,10 +64,10 @@ function makeHealthBar(): { bar: THREE.Group; fill: THREE.Sprite } {
 
 /**
  * Factions that march in the enemy's own models (the demon legion wears the abyss demons' bodies,
- * and most of them carry almost no team trim to recolour). A ring on the ground in the player's
+ * the lizardfolk the swamp's, and most of them carry almost no team trim to recolour). A ring on the ground in the player's
  * colour marks them as ours.
  */
-const RINGED = new Set<FactionId>(["demon"]);
+const RINGED = new Set<FactionId>(["demon", "lizard"]);
 const RING_COLOR = 0x3f6cff;
 
 let ringParts: { geometry: THREE.RingGeometry; material: THREE.MeshBasicMaterial } | undefined;
