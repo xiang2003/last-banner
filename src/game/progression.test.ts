@@ -3,7 +3,7 @@ import { ARMY, BASE_FACTIONS, SOLDIERS, STAR_TRAITS, type SoldierId } from "../c
 import { xpToNext } from "../content/balance";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { seededRng } from "../util/rng";
-import { Experience, Loadout, describeOffer, draftKindAt, offerKey } from "./progression";
+import { Experience, Loadout, OWNED_OFFER_WEIGHT, describeOffer, draftKindAt, offerKey } from "./progression";
 
 describe("Experience", () => {
   it("needs more XP for each level", () => {
@@ -164,5 +164,43 @@ describe("Loadout", () => {
     const merge = describeOffer({ kind: "recruit", id: "footman", star: 3, isNew: false });
     expect(merge.tag).toBe("合成 ★3");
     expect(merge.note).toContain(three.text);
+  });
+});
+
+/** How often (0–1) a draft of `kind` holds a card `match` accepts, over many seeds. */
+function rate(l: Loadout, kind: "upgrade" | "recruit", match: (id: string) => boolean): number {
+  let hits = 0;
+  const runs = 4000;
+  for (let seed = 1; seed <= runs; seed++) {
+    if (l.rollOffers(seededRng(seed), kind).some((o) => "id" in o && match(o.id))) hits++;
+  }
+  return hits / runs;
+}
+
+describe("drafts favour what was already taken", () => {
+  it("weighs a held weapon's or passive's next level above a new card", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    l.passives.set("swift", 1);
+    expect(l.offerWeight({ kind: "weapon", id: "whirl", level: 2 })).toBe(OWNED_OFFER_WEIGHT);
+    expect(l.offerWeight({ kind: "passive", id: "swift", level: 2 })).toBe(OWNED_OFFER_WEIGHT);
+    expect(l.offerWeight({ kind: "passive", id: "armor", level: 1 })).toBe(1);
+    // A held card turns up clearly more often than a new one of the same draft, but not always.
+    const held = rate(l, "upgrade", (id) => id === "whirl");
+    const fresh = rate(l, "upgrade", (id) => id === "armor");
+    expect(held).toBeGreaterThan(fresh * 1.1);
+    expect(held).toBeLessThan(0.6);
+  });
+
+  it("weighs a soldier already in the army above a new one", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    l.roster.recruit("footman");
+    expect(
+      l.offerWeight({ kind: "recruit", id: "footman", star: 1, factionCount: 0, classCount: 0 } as never),
+    ).toBe(OWNED_OFFER_WEIGHT);
+    const held = rate(l, "recruit", (id) => id === "footman");
+    const fresh = rate(l, "recruit", (id) => id === "archer");
+    expect(held).toBeGreaterThan(fresh * 1.1);
   });
 });
