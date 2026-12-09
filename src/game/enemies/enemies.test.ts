@@ -592,3 +592,63 @@ describe("Bosses", () => {
     expect(pools.every((h) => h.burnLethal)).toBe(true);
   });
 });
+
+describe("Ultimates", () => {
+  it("the Lich King's soul harvest spares only the ground at his feet, where he stands until it lands", () => {
+    const { swarm, hazards, step, announced } = world();
+    const i = spawn(swarm, "lichKing", 7, 0, 1000);
+    const brain = new LichKingBrain(swarm.uid[i]);
+    step(ULTIMATE.first + 0.1, brain);
+    const harvest = hazards.list.find((h) => h.ultimate);
+    expect(harvest?.shape).toBe("storm");
+    expect(harvest?.share).toBe(ULTIMATE.share);
+    expect(harvest?.safeRadius).toBe(LICH_KING.harvestSafeRadius);
+    const a = swarm.indexOf(brain.uid);
+    const [x, z] = [swarm.x[a], swarm.z[a]];
+    expect(Math.hypot(harvest!.safe[0] - x, harvest!.safe[1] - z)).toBeLessThan(0.3);
+    expect(announced).toContain("靈魂收割！");
+    expect(brain.status).toBe("靈魂收割");
+    step(ULTIMATE.warn - 0.5, brain);
+    expect(Math.hypot(swarm.x[a] - x, swarm.z[a] - z)).toBeLessThan(0.3);
+    step(0.6, brain);
+    expect(brain.status).toBe("");
+  });
+
+  it("the Ash Duke's doom meteor falls on the hero and leaves a field of fire", () => {
+    const { swarm, hazards, step, announced } = world();
+    const i = spawn(swarm, "ashDuke", 7, 0, 1e6);
+    const brain = new AshDukeBrain(swarm.uid[i]);
+    step(ULTIMATE.first + 0.1, brain);
+    const doom = hazards.list.find((h) => h.ultimate);
+    expect(doom?.shape).toBe("circle");
+    expect(doom?.radius).toBe(ASH_DUKE.doomRadius);
+    expect(Math.hypot(doom!.x, doom!.z)).toBeLessThan(0.01);
+    expect(announced).toContain("末日隕石！");
+    expect(brain.status).toBe("末日隕石");
+    step(ULTIMATE.warn, brain);
+    const fire = hazards.list.find((h) => h.role === "zone" && h.radius === ASH_DUKE.doomFireRadius);
+    expect(fire?.burn).toBeGreaterThan(0);
+    expect(fire!.at - fire!.born).toBeCloseTo(ASH_DUKE.doomFireSeconds);
+    expect(brain.status).toBe("");
+  });
+
+  it("the Sun Priestess's eclipse spares only the poison pools nearest the hero", () => {
+    const { swarm, hazards, step, announced, pools } = world();
+    const i = spawn(swarm, "sunPriestess", 7, 0, 1e6);
+    const brain = new SunPriestessBrain(swarm.uid[i]);
+    step(ULTIMATE.first + 0.1, brain);
+    const eclipse = hazards.list.find((h) => h.ultimate);
+    expect(eclipse?.shape).toBe("storm");
+    const near: number[][] = [];
+    pools.forEachPool(0, 0, SUN_PRIESTESS.eclipseReach, (x, z, r) => {
+      const d = Math.hypot(x, z);
+      if (d >= SUN_PRIESTESS.eclipseMinDistance) near.push([d, x, z, r]);
+    });
+    expect(near.length).toBeGreaterThan(0);
+    const expected = near.toSorted((a, b) => a[0] - b[0]).slice(0, SUN_PRIESTESS.eclipsePools);
+    expect(eclipse?.safe).toEqual(expected.flatMap(([, x, z]) => [x, z]));
+    expect(eclipse?.safeRadius).toBe(Math.min(...expected.map(([, , , r]) => r)));
+    expect(announced).toContain("日蝕！");
+    expect(brain.status).toBe("日蝕");
+  });
+});

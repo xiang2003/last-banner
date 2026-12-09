@@ -826,9 +826,9 @@ export const ENEMIES = {
     knockback: 0,
     elite: true,
     boss: true,
-    // With her revival (half her HP again) she holds about 255: a little less than the 270 she had
-    // before she rose again, since her ultimate and auras make the fight longer (decision 43).
-    hpMul: 170,
+    // With her revival (half her HP again) she holds about 240: less than the 270 she had before she
+    // rose again, since her ultimate and auras make the fight longer (decisions 43 and 44).
+    hpMul: 160,
     // Quicker than the earlier stages' casters: she comes to the hero through her own host.
     speedMin: 2.2,
     speedMax: 2.2,
