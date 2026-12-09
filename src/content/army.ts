@@ -43,6 +43,8 @@ export interface SoldierDef {
    * this share of damage (−0.05 per extra star). Auras of one kind do not stack.
    */
   aura?: { radius: number; attackSpeed?: number; damageTaken?: number };
+  /** Its hits are spells (magic damage); without it, physical. */
+  magic?: true;
   /** Share of damage this soldier takes (its own armour; 1 = none). */
   damageTaken?: number;
   /** Seconds the enemies it hits stay slowed. */
@@ -119,6 +121,7 @@ export const SOLDIERS = {
     unit: "priest",
     faction: "kingdom",
     class: "mystic",
+    magic: true,
     role: "support",
     blurb: "不攻擊；定時治療傷勢最重的兵種或英雄",
     maxHp: 90,
@@ -133,6 +136,7 @@ export const SOLDIERS = {
     unit: "mage",
     faction: "kingdom",
     class: "caster",
+    magic: true,
     role: "ranged",
     blurb: "緩慢施放大範圍爆炸法球",
     maxHp: 70,
@@ -147,6 +151,7 @@ export const SOLDIERS = {
     unit: "orc-shaman",
     faction: "horde",
     class: "caster",
+    magic: true,
     role: "ranged",
     blurb: "召喚閃電，在敵人之間跳躍三次",
     maxHp: 100,
@@ -217,6 +222,7 @@ export const SOLDIERS = {
     unit: "rune-priest",
     faction: "dwarf",
     class: "mystic",
+    magic: true,
     role: "support",
     blurb: "不攻擊；符文讓附近兵種受到的傷害 −25%",
     maxHp: 120,
@@ -272,6 +278,7 @@ export const SOLDIERS = {
     unit: "elf-druid",
     faction: "sylvan",
     class: "mystic",
+    magic: true,
     role: "support",
     blurb: "不攻擊；定時回復範圍內所有兵種與英雄",
     maxHp: 90,
@@ -326,6 +333,7 @@ export const SOLDIERS = {
     unit: "whisper-matron",
     faction: "demon",
     class: "mystic",
+    magic: true,
     role: "support",
     blurb: "不攻擊；低語詛咒周圍的敵人，3 秒內受到所有傷害 +25%",
     maxHp: 100,
@@ -382,6 +390,7 @@ export const SOLDIERS = {
     unit: "chameleon-shaman",
     faction: "lizard",
     class: "mystic",
+    magic: true,
     role: "support",
     blurb: "不攻擊；毒霧脈動讓周圍的敵人中毒 3 秒",
     maxHp: 95,
@@ -438,6 +447,7 @@ export const SOLDIERS = {
     unit: "lightbearer",
     faction: "heaven",
     class: "mystic",
+    magic: true,
     role: "support",
     blurb: "不攻擊；聖光脈動給周圍兵種 6% 最大生命的護盾",
     maxHp: 100,

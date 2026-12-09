@@ -83,6 +83,7 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   bigHit: { sound: "bigHit" },
   bossArrive: { fx: { id: "manaBurst", palette: VIOLET, priority: 4 }, sound: "bossArrive", shake: 0.35 },
   bossPhase: { fx: { id: "darkExplosion", priority: 4 }, sound: "bossPhase", shake: 0.6, hitStop: 0.15 },
+  ultimate: { fx: { id: "manaBurst", palette: GOLD, priority: 4 }, sound: "bossPhase", shake: 0.3 },
   summon: { fx: { id: "manaBurst", palette: NECRO, priority: 2 }, sound: "summon" },
   strike: {
     fx: [

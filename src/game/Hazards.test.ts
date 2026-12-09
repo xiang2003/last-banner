@@ -80,6 +80,21 @@ describe("Hazards", () => {
     expect(s.hp).toBe(before);
   });
 
+  it("a strike with a share takes that share of max HP from the hero and every soldier it catches", () => {
+    const h = new Hazards();
+    const hero = makeHero();
+    const army = makeArmy();
+    const roster = new Roster();
+    roster.recruit("footman");
+    army.sync(roster, 0, 0);
+    const s = army.list[0];
+    s.position.set(1, 0, 0);
+    h.strike(0, 0.1, 0, { shape: "circle", x: 0, z: 0, radius: 3, share: 0.5, ultimate: true });
+    h.update(0.2, 0.2, hero, army, true);
+    expect(hero.hp).toBeCloseTo(hero.maxHp * 0.5);
+    expect(s.hp).toBeLessThan(s.maxHp * 0.75);
+  });
+
   it("slows the hero inside a zone until it ends", () => {
     const h = new Hazards();
     const hero = makeHero();

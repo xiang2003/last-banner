@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ENEMIES, ENEMY_INDEX } from "../../content/enemies";
 import { makeHero, makeSwarm } from "../../test-support/fixtures";
 import { seededRng } from "../../util/rng";
-import { MODE, type EnemySwarm } from "../EnemySwarm";
+import { MODE, RESIST_MUL, type EnemySwarm } from "../EnemySwarm";
 import { Hazards } from "../Hazards";
 import { STAGES } from "../../content/stages";
 import { Eruptions, LAVA_COLOR } from "../Eruptions";
@@ -25,6 +25,7 @@ import {
   EXECUTIONER,
   LICH_KING,
   LichKingBrain,
+  ULTIMATE,
   type BossContext,
 } from "./bosses";
 import { EnemyAI } from "./EnemyAI";
@@ -43,6 +44,7 @@ function world() {
   pools.use(STAGES.swamp.pools);
   const pillars = new Pillars();
   pillars.use(STAGES.heaven.pillars);
+  const announced: string[] = [];
   const step = (seconds: number, brain?: { update(c: BossContext, i: number): void; uid: number }) => {
     const ctx: BossContext = {
       swarm,
@@ -56,6 +58,7 @@ function world() {
       hx: 0,
       hz: 0,
       baseHp: 10,
+      announce: (text) => announced.push(text),
     };
     for (let t = 0; t < seconds; t += DT) {
       time.value += DT;
@@ -69,7 +72,7 @@ function world() {
       hazards.update(DT, time.value, hero, undefined, true);
     }
   };
-  return { swarm, hazards, hero, step, time, pools, pillars };
+  return { swarm, hazards, hero, step, time, pools, pillars, announced };
 }
 
 function spawn(swarm: EnemySwarm, id: keyof typeof ENEMY_INDEX, x: number, z: number, hp = 1000): number {
@@ -380,7 +383,7 @@ describe("The gate of heaven", () => {
     expect(swarm.speedOf(swarm.indexOf(brain.uid))).toBeCloseTo(run * AVENGER.vengeanceHaste);
   });
 
-  it("the Archangel throws swords, judges through the pillars, calls knights, and spreads her wings at half HP", () => {
+  it("the Archangel throws swords, judges through the pillars and calls knights", () => {
     const { swarm, hazards, step, pillars } = world();
     const i = spawn(swarm, "archangel", 7, 0, 1000);
     const brain = new ArchangelBrain(swarm.uid[i]);
@@ -398,15 +401,65 @@ describe("The gate of heaven", () => {
     expect(pillars.lit.length / 4).toBe(near);
     step(ARCHANGEL.summonEvery * 0.5 - ARCHANGEL.judgementEvery * 0.6 + 0.2, brain);
     expect(aliveOf(swarm, "pegasusKnight")).toBe(ARCHANGEL.summonKnights);
+  });
 
-    swarm.damage(swarm.indexOf(brain.uid), 1000 * ARCHANGEL.wingsAt + 1, 0, 0);
+  it("the Archangel names her final judgement, which spares only one pillar a short run away", () => {
+    const { swarm, hazards, step, announced } = world();
+    const i = spawn(swarm, "archangel", 7, 0, 1000);
+    const brain = new ArchangelBrain(swarm.uid[i]);
+    step(ARCHANGEL.finalFirst + 0.1, brain);
+    const final = hazards.list.find((h) => h.ultimate);
+    expect(final?.shape).toBe("storm");
+    expect(final?.share).toBe(ULTIMATE.share);
+    expect(final!.at - final!.born).toBeCloseTo(ULTIMATE.warn);
+    expect(final?.safe).toHaveLength(2);
+    const off = Math.hypot(final!.safe[0], final!.safe[1]);
+    expect(off).toBeGreaterThan(2);
+    expect(off).toBeLessThan(ARCHANGEL.finalReach);
+    expect(final?.safeRadius).toBe(STAGES.heaven.pillars!.radius);
+    expect(announced).toContain("最終審判！");
+    expect(brain.status).toBe("最終審判");
+    // Her other judgement does not land on top of it.
+    expect(hazards.list.some((h) => h.role === "strike" && h.shape === "circle")).toBe(false);
+  });
+
+  it("the Archangel falls once, rises with half her HP, then wards herself against blades and spells by turns", () => {
+    const { swarm, step, announced } = world();
+    const i = spawn(swarm, "archangel", 7, 0, 1000);
+    const brain = new ArchangelBrain(swarm.uid[i]);
     step(0.1, brain);
-    expect(brain.winged).toBe(true);
+    swarm.damage(i, 5000, 0, 0);
+    expect(swarm.isAlive(i)).toBe(true);
+    step(0.1, brain);
     const a = swarm.indexOf(brain.uid);
-    expect(swarm.isWarded(a)).toBe(true);
-    const before = swarm.hp[a];
-    swarm.damage(a, 10, 0, 0);
-    expect(swarm.hp[a]).toBe(before);
+    expect(brain.status).toBe("復活中");
+    expect(swarm.invulnerable[a]).toBe(1);
+    step(ARCHANGEL.reviveSeconds, brain);
+    expect(brain.risen).toBe(true);
+    expect(swarm.invulnerable[a]).toBe(0);
+    expect(swarm.hp[a]).toBeCloseTo(1000 * ARCHANGEL.reviveHp);
+    expect(announced).toContain("大天使展翼再臨！");
+
+    step(ARCHANGEL.auraFirst, brain);
+    expect(swarm.resisting(a)).toBe("physical");
+    expect(brain.status).toBe("聖盾：物理減傷");
+    let hp = swarm.hp[a];
+    swarm.damage(a, 100, 0, 0);
+    expect(hp - swarm.hp[a]).toBeCloseTo(100 * RESIST_MUL);
+    hp = swarm.hp[a];
+    swarm.damageType = "magic";
+    swarm.damage(a, 100, 0, 0);
+    swarm.damageType = "physical";
+    expect(hp - swarm.hp[a]).toBeCloseTo(100);
+
+    step(ARCHANGEL.auraSeconds, brain);
+    expect(swarm.resisting(a)).toBe(null);
+    step(ARCHANGEL.auraEvery - ARCHANGEL.auraSeconds, brain);
+    expect(swarm.resisting(a)).toBe("magic");
+
+    // Risen, she falls for good.
+    swarm.damage(a, 5000, 0, 0);
+    expect(swarm.isAlive(a)).toBe(false);
   });
 });
 

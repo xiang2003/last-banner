@@ -13,6 +13,7 @@ import {
   type ClassId,
   type FactionId,
   type FormationId,
+  type SoldierDef,
   type SoldierId,
   type SynergyId,
   type TraitFx,
@@ -248,8 +249,10 @@ export class Army {
     const owner = this.zOwner[b]!;
     swarm.sourceKind = "soldier";
     swarm.source = owner.type;
+    swarm.damageType = owner.def.magic ? "magic" : "physical";
     const killed = swarm.damage(i, this.zDamage[b], this.zx[b], this.zz[b]);
     swarm.source = "";
+    swarm.damageType = "physical";
     if (killed) this.credit(owner, swarm.x[i], swarm.z[i]);
   };
   private readonly shotHooks: ShotHooks = {
@@ -650,8 +653,10 @@ export class Army {
     if (shove > 0) swarm.shove(i, fromX, fromZ, shove);
     swarm.sourceKind = "soldier";
     swarm.source = s.type;
+    swarm.damageType = s.def.magic ? "magic" : "physical";
     const killed = swarm.damage(i, amount, fromX, fromZ);
     swarm.source = "";
+    swarm.damageType = "physical";
     if (killed) this.credit(s, swarm.x[i], swarm.z[i]);
     else if (this.envenoms(s)) {
       const seconds = SYNERGY.lizardVenomSeconds;
@@ -703,10 +708,13 @@ export class Army {
         puffs++;
         this.opts.cues?.emit("venom", x, z);
       }
-      swarm.source = SOLDIER_TYPES[swarm.venomBy[i]] ?? "";
+      const by = SOLDIER_TYPES[swarm.venomBy[i]];
+      swarm.source = by ?? "";
+      swarm.damageType = by && (SOLDIERS[by] as SoldierDef).magic ? "magic" : "physical";
       if (swarm.damage(i, swarm.venomDps[i] * TICK, x, z)) this.kills++;
     }
     swarm.source = "";
+    swarm.damageType = "physical";
   }
 
   /** Splash `damage` over `radius` around (x, z) for soldier `s`. Returns the damage dealt. */
