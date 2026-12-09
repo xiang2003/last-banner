@@ -8,6 +8,8 @@
  * grown can finish it, but not as a walkover. M10b's: once the abyss is cleared, the demon legion
  * joins the recruits ("demon": a maxed camp that builds around the demons); it is a new way to build
  * an army, not a must-pick: the graveyard stays in its band and neither stage gets much easier.
+ * M12b's: the same for the lizardfolk once the swamp is cleared ("lizard", against the "veteran"
+ * camp's free picks on the graveyard and the swamp).
  * M11's: endless mode ("endless": a maxed camp that has won both stages, on the graveyard) reports how
  * long a run lasts; the goal is a median of 18–25 minutes, asserted once the mode is tuned.
  * Slow (minutes), so it is not part of `npm test`; run it with `npm run sim` after changing
@@ -27,7 +29,7 @@ import type { MoveVector } from "./Input";
 import { Bot, BOT_STEP } from "./Bot";
 import { Session } from "./Session";
 
-// Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss, SIM_ONLY=demon or SIM_ONLY=endless,
+// Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss, SIM_ONLY=demon, SIM_ONLY=lizard or SIM_ONLY=endless,
 // SIM_HERO=paladin, SIM_SEEDS=1,2,3, SIM_FACTION=horde to build the "demon" runs around another
 // faction, SIM_TRACE=1 to log boss fights every 20 s); the sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
@@ -37,7 +39,7 @@ declare const process: { env: Record<string, string | undefined> };
  * a maxed camp that has cleared the abyss and builds around the demons it can now recruit (demon),
  * or a maxed camp that has won both earlier stages and picks freely (veteran: the swamp's camp).
  */
-type Picks = "solo" | "army" | "maxed" | "demon" | "veteran";
+type Picks = "solo" | "army" | "maxed" | "demon" | "veteran" | "lizard";
 
 const MAXED_BOOSTS: RunBoosts = boostsFor(
   Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
@@ -56,11 +58,28 @@ const VETERAN_BOOSTS: RunBoosts = boostsFor(
   ["graveyard", "abyss"],
 );
 
-/** The faction a "demon" run builds around (SIM_FACTION=horde etc. to compare another one). */
-const BUILT_FACTION = process.env.SIM_FACTION ?? "demon";
-const BUILT_TYPES = new Set(
-  Object.keys(SOLDIERS).filter((id) => SOLDIERS[id as keyof typeof SOLDIERS].faction === BUILT_FACTION),
+/** A veteran camp that has won the swamp too: the lizardfolk join its recruits (M12b's "lizard" runs). */
+const SWAMP_CLEARED_BOOSTS: RunBoosts = boostsFor(
+  Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
+  new Set(UNLOCK_IDS),
+  ["graveyard", "abyss", "swamp"],
 );
+
+/** Soldier types of a faction. */
+function typesOf(faction: string): Set<string> {
+  return new Set(
+    Object.keys(SOLDIERS).filter((id) => SOLDIERS[id as keyof typeof SOLDIERS].faction === faction),
+  );
+}
+
+/**
+ * The faction a "demon" or "lizard" run builds around: its own, or SIM_FACTION=horde etc. to
+ * compare another one.
+ */
+const BUILT_TYPES = {
+  demon: typesOf(process.env.SIM_FACTION ?? "demon"),
+  lizard: typesOf(process.env.SIM_FACTION ?? "lizard"),
+};
 
 const STEP = BOT_STEP;
 const GIVE_UP_AT = 900;
@@ -90,6 +109,10 @@ const SWAMP_WIN_RATE: [number, number] = [0.3, 0.9];
 const DEMON_WIN_RATE: [number, number] = [0.3, 0.9];
 /** …and on neither stage wins far more often than the bot's free picks (seeds out of ten). */
 const DEMON_EXTRA_WINS = 3;
+/** Built around the lizardfolk, a camp that cleared the swamp wins the graveyard in this band… */
+const LIZARD_WIN_RATE: [number, number] = [0.3, 0.9];
+/** …and on neither stage wins far more often than the veteran camp's free picks (seeds out of ten). */
+const LIZARD_EXTRA_WINS = 3;
 /** …and the median army run reaches the Death Knight's minute at least. */
 const ARMY_MEDIAN_MIN = 480;
 /** The army matters: recruiting buys this much more time (median) than going solo. */
@@ -195,7 +218,9 @@ function play(
         ? MAXED_BOOSTS
         : picks === "demon"
           ? DEMON_BOOSTS
-          : NO_BOOSTS;
+          : picks === "lizard"
+            ? SWAMP_CLEARED_BOOSTS
+            : NO_BOOSTS;
   session.restart(boosts, heroId, stageId, endless);
   const giveUpAt = endless ? ENDLESS_GIVE_UP_AT : GIVE_UP_AT;
   const taken = trackDamage(session);
@@ -203,12 +228,12 @@ function play(
   const bot = new Bot(seed);
   while ((session.state === "playing" || session.state === "levelup") && session.elapsed < giveUpAt) {
     if (session.state === "levelup") {
-      // A demon run builds around the legion: it takes a demon whenever one is offered.
-      const demon =
-        picks === "demon"
-          ? session.offers.findIndex((o) => o.kind === "recruit" && BUILT_TYPES.has(o.id))
+      // A demon (or lizard) run builds around that faction: it takes one whenever one is offered.
+      const built =
+        picks === "demon" || picks === "lizard"
+          ? session.offers.findIndex((o) => o.kind === "recruit" && BUILT_TYPES[picks].has(o.id))
           : -1;
-      session.choose(demon >= 0 ? demon : bot.pick(session));
+      session.choose(built >= 0 ? built : bot.pick(session));
       if (picks === "solo" && session.loadout.roster.size > 0) {
         session.loadout.roster.reset();
         session.army.sync(session.loadout.roster, hero.position.x, hero.position.z);
@@ -248,6 +273,7 @@ it("a kiting player with an army can finish the stage, and the army matters", { 
     only === "abyss" ||
     only === "swamp" ||
     only === "demon" ||
+    only === "lizard" ||
     only === "veteran" ||
     only === "endless" ||
     process.env.SIM_HERO
@@ -427,7 +453,7 @@ it("the demon legion is a new way to build an army, not a must-pick", { timeout:
         seconds[key].push(r.seconds);
         if (r.won) wins[key]++;
         if (picks === "demon")
-          demons.push(r.soldiers.split(" ").filter((t) => BUILT_TYPES.has(t.slice(0, -1))).length);
+          demons.push(r.soldiers.split(" ").filter((t) => BUILT_TYPES.demon.has(t.slice(0, -1))).length);
         rows.push(
           `${key} seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  alive ${r.alive}  [${r.weapons}] {${r.soldiers}}`,
         );
@@ -446,6 +472,46 @@ it("the demon legion is a new way to build an army, not a must-pick", { timeout:
   expect(rate).toBeLessThanOrEqual(DEMON_WIN_RATE[1]);
   for (const stage of stages) {
     expect(wins[`${stage} demon`]).toBeLessThanOrEqual(wins[`${stage} maxed`] + DEMON_EXTRA_WINS);
+  }
+});
+
+it("the lizardfolk are a new way to build an army, not a must-pick", { timeout: 1_800_000 }, () => {
+  const only = process.env.SIM_ONLY;
+  if (only !== undefined && only !== "lizard") return;
+  const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SEEDS;
+  const stages: StageId[] = ["graveyard", "swamp"];
+  const wins: Record<string, number> = {};
+  const seconds: Record<string, number[]> = {};
+  const lizards: number[] = [];
+  const rows: string[] = [];
+  for (const stage of stages) {
+    for (const picks of ["veteran", "lizard"] as const) {
+      const key = `${stage} ${picks}`;
+      wins[key] = 0;
+      seconds[key] = [];
+      for (const seed of seeds) {
+        const r = play(picks, seed, DEFAULT_HERO, stage);
+        seconds[key].push(r.seconds);
+        if (r.won) wins[key]++;
+        if (picks === "lizard")
+          lizards.push(r.soldiers.split(" ").filter((t) => BUILT_TYPES.lizard.has(t.slice(0, -1))).length);
+        rows.push(
+          `${key} seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  alive ${r.alive}  [${r.weapons}] {${r.soldiers}}`,
+        );
+        console.info(rows.at(-1));
+      }
+    }
+  }
+  const n = seeds.length;
+  const summary = Object.keys(wins).map((k) => `${k}: ${wins[k]}/${n} wins, median ${median(seconds[k])}s`);
+  console.info(["", ...rows, ...summary, `lizard soldiers at the end: ${lizards.join(" ")}`].join("\n"));
+  if (process.env.SIM_SEEDS) return;
+  expect(lizards.filter((d) => d >= 2).length).toBeGreaterThanOrEqual(n / 2);
+  const rate = wins["graveyard lizard"] / n;
+  expect(rate).toBeGreaterThanOrEqual(LIZARD_WIN_RATE[0]);
+  expect(rate).toBeLessThanOrEqual(LIZARD_WIN_RATE[1]);
+  for (const stage of stages) {
+    expect(wins[`${stage} lizard`]).toBeLessThanOrEqual(wins[`${stage} veteran`] + LIZARD_EXTRA_WINS);
   }
 });
 

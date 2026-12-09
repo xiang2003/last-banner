@@ -86,6 +86,24 @@ export const SYNERGY_ICONS: Record<SynergyId, PixelArt> = {
   },
   // A hellfire flame with a white-hot core.
   demon: FLAME_ICON,
+  // A green venom drop with a pale glint.
+  lizard: {
+    rows: [
+      ".....k.....",
+      "....kgk....",
+      "....kgk....",
+      "...kgggk...",
+      "..kgggggk..",
+      ".kgwggggdk.",
+      ".kgwggggdk.",
+      "kggwgggggdk",
+      "kgggggggddk",
+      ".kgggggddk.",
+      "..kkdddkk..",
+      "....kkk....",
+    ],
+    palette: { k: OUTLINE, g: 0x6ac83a, w: 0xd8ffb0, d: 0x3a8a24 },
+  },
   // A teal leaf with a pale vein.
   sylvan: {
     rows: [

@@ -6,7 +6,7 @@ import type { UnitId } from "./units";
  * balance.ts, every number a designer might tune lives here. Units: metres, seconds, hit points.
  */
 
-export type FactionId = "kingdom" | "horde" | "dwarf" | "sylvan" | "demon";
+export type FactionId = "kingdom" | "horde" | "dwarf" | "sylvan" | "demon" | "lizard";
 /** The second synergy axis: what a soldier does in the fight, whatever its faction. */
 export type ClassId = "guardian" | "marksman" | "caster" | "brawler" | "mystic";
 /** Any synergy: a faction (origin) or a class. */
@@ -50,6 +50,11 @@ export interface SoldierDef {
   /** Support with an `aura` radius: each pulse curses the enemies in it for this many seconds
    * (they take more damage from every source, like the brawlers' exposure). */
   curse?: number;
+  /**
+   * Support with an `aura` radius: each pulse poisons the enemies in it, `dps` (× star) for
+   * `seconds` (see SYNERGY's venom: poison keeps the stronger dose and refreshes).
+   */
+  venom?: { dps: number; seconds: number };
 }
 
 export const SOLDIERS = {
@@ -329,6 +334,62 @@ export const SOLDIERS = {
     aura: { radius: 5 },
     curse: 3,
   },
+  scaleWarrior: {
+    name: "鱗甲戰士",
+    unit: "scale-warrior",
+    faction: "lizard",
+    class: "guardian",
+    role: "melee",
+    blurb: "鱗甲厚重的蜥蜴戰士，受到傷害 −10%，順劈身前敵人",
+    maxHp: 165,
+    damage: 14,
+    cooldown: 0.85,
+    range: 0.7,
+    splash: 0.8,
+    damageTaken: 0.9,
+  },
+  runnerRider: {
+    name: "迅蜥騎手",
+    unit: "runner-rider",
+    faction: "lizard",
+    class: "brawler",
+    role: "melee",
+    blurb: "騎迅蜥的突擊兵，出手快、攻擊距離長",
+    maxHp: 125,
+    damage: 17,
+    cooldown: 0.7,
+    range: 1.0,
+    splash: 0.9,
+  },
+  dartThrower: {
+    name: "飛鏢手",
+    unit: "dart-thrower",
+    faction: "lizard",
+    class: "caster",
+    role: "ranged",
+    blurb: "擲出毒鏢，落點小範圍傷害",
+    maxHp: 85,
+    damage: 15,
+    cooldown: 0.9,
+    range: 7,
+    projectileSpeed: 18,
+    splash: 0.9,
+  },
+  chameleonShaman: {
+    name: "變色龍薩滿",
+    unit: "chameleon-shaman",
+    faction: "lizard",
+    class: "mystic",
+    role: "support",
+    blurb: "不攻擊；毒霧脈動讓周圍的敵人中毒 3 秒",
+    maxHp: 95,
+    damage: 0,
+    cooldown: 2.6,
+    range: 0,
+    splash: 0,
+    aura: { radius: 5 },
+    venom: { dps: 6, seconds: 3 },
+  },
 } as const satisfies Record<string, SoldierDef>;
 
 export type SoldierId = keyof typeof SOLDIERS;
@@ -422,6 +483,7 @@ export interface StarTrait {
 const FIRE = 0xff8030;
 const THORN = 0x6fcf4f;
 const HELLFIRE = 0xff4a1a;
+const VENOM = 0x6ac83a;
 
 /** ★2 and ★3 traits: stars change how a soldier fights, not only its numbers. */
 export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
@@ -564,6 +626,34 @@ export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
       text: "每第 3 次低語讓範圍內敵人恐懼，定身 1.2 秒",
       fx: { every: { n: 3, root: 1.2 } },
     },
+  ],
+  scaleWarrior: [
+    { name: "毒鱗", text: "貼身的敵人持續受到反傷", fx: { thorns: 0.5 } },
+    {
+      name: "盾擊",
+      text: "每第 4 次攻擊用盾猛擊，砍中 1.8 公尺內所有敵人並定身 1 秒",
+      fx: { every: { n: 4, radius: 1.8, damageMul: 1.2, root: 1 } },
+    },
+  ],
+  runnerRider: [
+    { name: "踐踏", text: "打中的敵人被撞退，每擊殺回復 4% 最大生命", fx: { shove: 3, killHeal: 0.04 } },
+    {
+      name: "奔襲",
+      text: "每第 3 擊衝撞，撞傷 2 公尺內所有敵人並擊退",
+      fx: { every: { n: 3, radius: 2, damageMul: 1.5, shove: 4 } },
+    },
+  ],
+  dartThrower: [
+    { name: "連鏢", text: "每次多擲一支飛鏢，射向另一名敵人", fx: { extraShots: 1 } },
+    {
+      name: "毒沼",
+      text: "飛鏢落點留下毒池 3 秒，毒傷並減速踏入的敵人",
+      fx: { zone: { radius: 1.3, dpsMul: 0.5, seconds: 3, slow: true, every: 1.5, color: VENOM } },
+    },
+  ],
+  chameleonShaman: [
+    { name: "蛻皮祝福", text: "每次脈動給範圍內的兵種 10% 最大生命的護盾", fx: { pulseShield: 0.1 } },
+    { name: "瘴氣", text: "毒霧同時灼傷並減速範圍內的敵人", fx: { pulseDamage: 10 } },
   ],
 };
 
@@ -741,6 +831,15 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
       { count: 6, text: "惡魔契約：英雄生命低於一半時，全隊攻速與傷害 +30%" },
     ],
   },
+  lizard: {
+    name: "蜥蜴部族",
+    opensAfter: "swamp",
+    tiers: [
+      { count: 2, text: "蜥蜴兵種打中的敵人中毒：3 秒內再受到這一擊 40% 的傷害" },
+      { count: 4, text: "全隊兵種的攻擊都會讓敵人中毒" },
+      { count: 6, text: "瘟疫：中毒的敵人倒下時，毒傳給 2.5 公尺內的敵人" },
+    ],
+  },
 };
 
 /** Synergy numbers, kept next to the tier texts above. */
@@ -845,6 +944,11 @@ export const SYNERGY = {
   demonPactBelow: 0.5,
   demonPactSpeed: 1.3,
   demonPactDamage: 1.3,
+  /** Venom: an envenoming hit poisons for this share of its damage, spread over `lizardVenomSeconds`. */
+  lizardVenomShare: 0.4,
+  lizardVenomSeconds: 3,
+  /** The plague: a poisoned enemy that falls passes its poison to the enemies within this radius. */
+  lizardPlagueRadius: 2.5,
 } as const;
 
 /** Factions whose soldiers can be recruited from the start. */

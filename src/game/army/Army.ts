@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {
   ARMY,
   FORMATIONS,
+  SOLDIERS,
   HERO_EMBLEM,
   STARTING_FORMATION,
   SYNERGY,
@@ -12,6 +13,7 @@ import {
   type ClassId,
   type FactionId,
   type FormationId,
+  type SoldierId,
   type SynergyId,
   type TraitFx,
 } from "../../content/army";
@@ -73,6 +75,7 @@ const SHOT_COLORS = {
   dwarf: 0xffb060,
   sylvan: 0xb8ff9a,
   demon: 0xe8d8c0,
+  lizard: 0xb8e870,
 } as const;
 const MELEE_HIT_COLOR = 0xfff0c0;
 const SHIELD_COLOR = 0x7fc8ff;
@@ -88,9 +91,16 @@ const RESPAWN_COLOR = 0xffe08a;
 const EMPOWER_COLOR = 0xffd27a;
 const PULSE_SHIELD_COLOR = 0x9ac8ff;
 const CURSE_COLOR = 0xb05aff;
+const VENOM_COLOR = 0x6ac83a;
 const HELLFIRE_COLOR = 0xff4a1a;
 /** Hellfire bursts waiting for the end of the frame (more in one frame are dropped). */
 const MAX_BURSTS = 16;
+/** Plague spreads (poisoned enemies that fell) resolved per frame; more are dropped. */
+const MAX_PLAGUES = 16;
+/** Soldier types by number, so the swarm can remember who poisoned an enemy in a byte. */
+const SOLDIER_TYPES = Object.keys(SOLDIERS) as SoldierId[];
+/** Poisoned enemies whose tick shows a venom puff, per tick (the rest only take the damage). */
+const VENOM_PUFFS = 4;
 /** How far a shaman's lightning jumps between enemies. */
 const CHAIN_JUMP = 3.5;
 /** How far a bouncing axe looks for its next enemy. */
@@ -208,6 +218,24 @@ export class Army {
   private readonly bOwner: (Soldier | null)[] = Array.from({ length: MAX_BURSTS }, () => null);
   /** The demon pact is on: the hero is below half HP with six demons. */
   private pact = false;
+  // Lizardfolk venom: when it next ticks, and until when anything may still be poisoned (no ticks
+  // are walked while nothing is).
+  private venomNext = 0;
+  private venomLive = 0;
+  // Plague spreads queued by poisoned enemies falling, resolved after the attacks.
+  private plagues = 0;
+  private readonly px = new Float32Array(MAX_PLAGUES);
+  private readonly pz = new Float32Array(MAX_PLAGUES);
+  private readonly pDps = new Float32Array(MAX_PLAGUES);
+  private readonly pBy = new Uint8Array(MAX_PLAGUES);
+  private readonly plagueHook = (x: number, z: number, dps: number, by: number): void => {
+    if (this.plagues >= MAX_PLAGUES) return;
+    const p = this.plagues++;
+    this.px[p] = x;
+    this.pz[p] = z;
+    this.pDps[p] = dps;
+    this.pBy[p] = by;
+  };
   private readonly zoneOne = (i: number): void => {
     const b = this.zoneB;
     const swarm = this.swarm!;
@@ -376,6 +404,9 @@ export class Army {
     this.bursts = 0;
     this.bOwner.fill(null);
     this.pact = false;
+    this.venomNext = 0;
+    this.venomLive = 0;
+    this.plagues = 0;
     for (const id of SYNERGY_IDS) this.tier[id] = 0;
   }
 
@@ -478,6 +509,7 @@ export class Army {
       const speed = hero.speed * hero.speedMul * ARMY.speedOverHero;
       const grove = this.tier.sylvan >= 3;
       this.pact = this.tier.demon >= 3 && hero.alive && hero.hp < hero.maxHp * SYNERGY.demonPactBelow;
+      swarm.onVenomDeath = this.tier.lizard >= 3 ? this.plagueHook : undefined;
       if (grove && hero.alive) hero.heal(SYNERGY.sylvanHeroRegen * dt);
       for (const s of this.soldiers) {
         if (!s.alive) continue;
@@ -490,6 +522,7 @@ export class Army {
       this.projectiles.update(dt, swarm, this.shotHooks);
       this.updateZones(now, swarm);
       this.updateBursts();
+      this.updateVenom(now, swarm);
     }
     for (const s of this.soldiers) if (s.fallen || !playing) s.animate(dt, now, false);
     this.writeBlockers();
@@ -603,7 +636,60 @@ export class Army {
     const killed = swarm.damage(i, amount, fromX, fromZ);
     swarm.source = "";
     if (killed) this.credit(s, swarm.x[i], swarm.z[i]);
+    else if (this.envenoms(s)) {
+      const seconds = SYNERGY.lizardVenomSeconds;
+      this.poison(i, (amount * SYNERGY.lizardVenomShare) / seconds, seconds, s);
+    }
     return amount;
+  }
+
+  /** Whether soldier `s`'s hits poison: lizardfolk from two, everyone from four. */
+  private envenoms(s: Soldier): boolean {
+    const tier = this.tier.lizard;
+    return tier >= 2 || (tier >= 1 && s.def.faction === "lizard");
+  }
+
+  /** Poison enemy `i` for `dps` over `seconds` on behalf of soldier `s`. */
+  private poison(i: number, dps: number, seconds: number, s: Soldier): void {
+    const until = this.now + seconds;
+    this.swarm!.envenom(i, dps, until, SOLDIER_TYPES.indexOf(s.type));
+    if (this.venomLive < until) this.venomLive = until;
+  }
+
+  /**
+   * Venom ticks on every poisoned enemy, then the plague: poisoned enemies that fell this frame
+   * pass their dose on to the enemies around them.
+   */
+  private updateVenom(now: number, swarm: EnemySwarm): void {
+    for (let p = 0; p < this.plagues; p++) {
+      const x = this.px[p];
+      const z = this.pz[p];
+      const dps = this.pDps[p];
+      const by = this.pBy[p];
+      const until = now + SYNERGY.lizardVenomSeconds;
+      swarm.forEachAliveInRadius(x, z, SYNERGY.lizardPlagueRadius, (i) => swarm.envenom(i, dps, until, by));
+      if (this.venomLive < until) this.venomLive = until;
+      this.opts.effects?.ring(x, z, SYNERGY.lizardPlagueRadius, VENOM_COLOR, 0.35);
+      this.opts.cues?.emit("plague", x, z, SYNERGY.lizardPlagueRadius);
+    }
+    this.plagues = 0;
+    if (now < this.venomNext) return;
+    this.venomNext = now + TICK;
+    if (now > this.venomLive) return;
+    let puffs = 0;
+    swarm.sourceKind = "soldier";
+    for (let i = 0; i < swarm.count; i++) {
+      if (!swarm.isAlive(i) || swarm.venomUntil[i] <= now) continue;
+      const x = swarm.x[i];
+      const z = swarm.z[i];
+      if (puffs < VENOM_PUFFS) {
+        puffs++;
+        this.opts.cues?.emit("venom", x, z);
+      }
+      swarm.source = SOLDIER_TYPES[swarm.venomBy[i]] ?? "";
+      if (swarm.damage(i, swarm.venomDps[i] * TICK, x, z)) this.kills++;
+    }
+    swarm.source = "";
   }
 
   /** Splash `damage` over `radius` around (x, z) for soldier `s`. Returns the damage dealt. */
@@ -917,10 +1003,23 @@ export class Army {
     const fx = s.fx;
     s.attacks++;
     const radius = this.supportRange(s, aura.radius);
-    const color = s.def.curse ? CURSE_COLOR : aura.damageTaken ? RUNE_COLOR : DRUM_COLOR;
+    const venom = s.def.venom;
+    const color = s.def.curse
+      ? CURSE_COLOR
+      : venom
+        ? VENOM_COLOR
+        : aura.damageTaken
+          ? RUNE_COLOR
+          : DRUM_COLOR;
     this.opts.effects?.ring(x, z, radius, color, 0.5);
-    this.opts.cues?.emit(s.def.curse ? "curse" : aura.damageTaken ? "runePulse" : "warDrum", x, z, radius);
+    const cue = s.def.curse ? "curse" : venom ? "miasma" : aura.damageTaken ? "runePulse" : "warDrum";
+    this.opts.cues?.emit(cue, x, z, radius);
     const swarm = this.swarm;
+    if (venom && swarm) {
+      // The miasma: everything in it is poisoned.
+      const dps = venom.dps * ARMY.starMul[s.star - 1] * this.upgrades.damageMul;
+      swarm.forEachAliveInRadius(x, z, radius, (i) => this.poison(i, dps, venom.seconds, s));
+    }
     if (s.def.curse && swarm) {
       // The whisper: everything in it takes more damage for a while.
       const until = now + s.def.curse;

@@ -86,6 +86,12 @@ export type CueName =
   | "thornGround"
   /** The demon legion's hellfire bursts where an enemy fell. */
   | "hellfire"
+  /** A chameleon shaman's miasma poisons the enemies around it; size = the radius. */
+  | "miasma"
+  /** Venom ticks on a poisoned enemy (a few per tick are shown). */
+  | "venom"
+  /** The lizardfolk plague: a poisoned enemy fell and passed its poison on; size = the radius. */
+  | "plague"
   /** The kingdom's shield comes up on the hero and the army. */
   | "shieldUp"
   // Progress.
