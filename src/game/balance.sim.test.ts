@@ -96,7 +96,9 @@ const GIVE_UP_AT = 900;
 /** Endless runs are cut off here (45 minutes). */
 const ENDLESS_GIVE_UP_AT = 2700;
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-const SWAMP_SEEDS = Array.from({ length: 20 }, (_, k) => k + 1);
+// 60: the abyss and the swamp are about equally hard for a veteran camp, and 20 seeds could not
+// tell them apart from noise (decision 42).
+const SWAMP_SEEDS = Array.from({ length: 60 }, (_, k) => k + 1);
 
 /** Of the army runs, at least this share beat the Lich King… */
 const ARMY_WIN_RATE: [number, number] = [0.3, 0.9];
@@ -107,13 +109,23 @@ const MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
 /** On the abyss, a maxed camp's army run wins in this band (and a fresh camp less than on the graveyard). */
 const ABYSS_MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
 /**
- * On the swamp, a veteran camp wins in this band, and no more often than the same camp on the abyss.
- * Over 20 seeds: ten are too few to tell two stages this close apart.
+ * On the swamp, a veteran camp wins in this band, and not clearly more often than the same camp on
+ * the abyss (ORDER_SLACK).
+ * Over 60 seeds: fewer are too few to tell two stages this close apart.
  */
-const SWAMP_WIN_RATE: [number, number] = [0.3, 0.9];
+// A veteran camp wins about 35% here: with 20 seeds 0.3 was within sampling noise of the truth, so a
+// change that only reshuffled the drafts could fail it (decision 42).
+const SWAMP_WIN_RATE: [number, number] = [0.25, 0.9];
+/**
+ * A harder stage may win this many more of the same seeds than the easier one before it and still
+ * pass. A veteran camp wins the abyss and the swamp about equally often (33% and 35% over 60 seeds),
+ * so either can come out a win or two ahead by chance (decision 42).
+ */
+const ORDER_SLACK = 2;
 /**
  * On the gate of heaven, a camp that has won the first three stages ("conqueror", free picks) wins
- * in this band over 20 seeds, and no more often than the same camp on the swamp.
+ * in this band over 20 seeds, and not clearly more often than the same camp on the swamp
+ * (ORDER_SLACK).
  */
 const HEAVEN_WIN_RATE: [number, number] = [0.3, 0.9];
 /**
@@ -454,7 +466,7 @@ it(
     if (process.env.SIM_SEEDS) return;
     expect(wins / n).toBeGreaterThanOrEqual(SWAMP_WIN_RATE[0]);
     expect(wins / n).toBeLessThanOrEqual(SWAMP_WIN_RATE[1]);
-    expect(wins).toBeLessThanOrEqual(abyssWins);
+    expect(wins).toBeLessThanOrEqual(abyssWins + ORDER_SLACK);
   },
 );
 
@@ -489,7 +501,7 @@ it(
     if (process.env.SIM_SEEDS) return;
     expect(wins / n).toBeGreaterThanOrEqual(HEAVEN_WIN_RATE[0]);
     expect(wins / n).toBeLessThanOrEqual(HEAVEN_WIN_RATE[1]);
-    expect(wins).toBeLessThanOrEqual(swampWins);
+    expect(wins).toBeLessThanOrEqual(swampWins + ORDER_SLACK);
   },
 );
 

@@ -26,13 +26,19 @@ import {
   type PassiveStats,
   type WeaponId,
 } from "../content/upgrades";
-import { shuffled, type Rng } from "../util/rng";
+import { shuffled, weightedOrder, type Rng } from "../util/rng";
 import { Roster } from "./army/Roster";
 
 export const MAX_WEAPONS = 6;
 export const MAX_PASSIVES = 6;
 export const HEAL_OFFER_AMOUNT = 30;
 const UPGRADE_DRAFT_SIZE = 3;
+/**
+ * How much likelier a card is to be drafted when it builds on something already taken: a weapon or
+ * passive the hero has (its next level), a soldier already in the army (another of the same kind,
+ * toward a merge). Everything else weighs 1.
+ */
+export const OWNED_OFFER_WEIGHT = 1.25;
 
 /**
  * A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. An
@@ -201,7 +207,7 @@ export class Loadout {
    */
   rollOffers(rng: Rng, kind: DraftKind): Offer[] {
     if (kind === "recruit") {
-      const pool = shuffled(this.recruitCandidates(), rng);
+      const pool = weightedOrder(this.recruitCandidates(), (o) => this.offerWeight(o), rng);
       if (pool.length > 0) {
         const draft = pool.slice(0, this.recruitDraftSize);
         const merge = pool.find((o) => o.kind === "recruit" && o.star > 1);
@@ -212,10 +218,27 @@ export class Loadout {
     const pool = this.upgradeCandidates();
     if (this.endless && pool.length < UPGRADE_DRAFT_SIZE) {
       const boosts = shuffled(this.endlessCandidates(), rng);
-      return [...shuffled(pool, rng), ...boosts].slice(0, UPGRADE_DRAFT_SIZE);
+      return [...this.weighted(pool, rng), ...boosts].slice(0, UPGRADE_DRAFT_SIZE);
     }
     if (pool.length === 0) return [{ kind: "heal", amount: HEAL_OFFER_AMOUNT }];
-    return shuffled(pool, rng).slice(0, UPGRADE_DRAFT_SIZE);
+    return this.weighted(pool, rng).slice(0, UPGRADE_DRAFT_SIZE);
+  }
+
+  /** How likely `offer` is to be drafted, against other cards (OWNED_OFFER_WEIGHT or 1). */
+  offerWeight(offer: Offer): number {
+    switch (offer.kind) {
+      case "weapon":
+      case "passive":
+        return offer.level > 1 ? OWNED_OFFER_WEIGHT : 1;
+      case "recruit":
+        return this.roster.list().some((e) => e.type === offer.id) ? OWNED_OFFER_WEIGHT : 1;
+      default:
+        return 1;
+    }
+  }
+
+  private weighted(pool: Offer[], rng: Rng): Offer[] {
+    return weightedOrder(pool, (o) => this.offerWeight(o), rng);
   }
 
   apply(offer: Offer): void {
