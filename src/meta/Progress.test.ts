@@ -163,6 +163,8 @@ describe("Progress", () => {
     const swamp = p.recordRun(report({ stage: "swamp", won: true, seconds: 600 }));
     expect(swamp.joined).toEqual([FACTIONS.lizard.name]);
     expect(p.boosts().factions).toEqual(["demon", "lizard"]);
+    expect(swamp.opened).toEqual([STAGES.heaven.name]);
+    expect(p.stageOpen("heaven")).toBe(true);
   });
 
   it("buys armory levels with merit, up to the max", () => {

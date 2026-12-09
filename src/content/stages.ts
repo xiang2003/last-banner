@@ -1,5 +1,5 @@
 import type { EnemyId } from "./enemies";
-import { ABYSS_SCENERY, STAGE1_SCENERY, SWAMP_SCENERY, type ScenerySet } from "./scenery";
+import { ABYSS_SCENERY, HEAVEN_SCENERY, STAGE1_SCENERY, SWAMP_SCENERY, type ScenerySet } from "./scenery";
 
 /**
  * The battlefields. Each is ten minutes of its faction, then a final boss whose fall wins the run.
@@ -67,6 +67,27 @@ export interface PoolDef {
   radius: readonly [number, number];
 }
 
+/**
+ * Pillars of light: fixed spots on the ground (a jittered grid, the same every run). Every `every`
+ * seconds some of the ones near the hero light up after a `warn`-second glow and shine for
+ * `seconds`; enemies standing in a lit pillar are warded (a shield of `shield` × their max HP,
+ * topped up while they stay in it). Ranges given as [start, end] grow from the run's start to the
+ * final boss.
+ */
+export interface PillarDef {
+  /** Grid cell size in metres; each cell holds a pillar with probability `density`. */
+  cell: number;
+  density: number;
+  radius: number;
+  /** Only pillars this close to the hero light up. */
+  reach: number;
+  every: readonly [number, number];
+  count: readonly [number, number];
+  warn: number;
+  seconds: number;
+  shield: number;
+}
+
 export interface Stage {
   name: string;
   /** One line for the stage select screen. */
@@ -91,6 +112,7 @@ export interface Stage {
   scenery: ScenerySet;
   eruptions?: EruptionDef;
   pools?: PoolDef;
+  pillars?: PillarDef;
 }
 
 const GRAVEYARD: Stage = {
@@ -290,9 +312,110 @@ const SWAMP: Stage = {
   pools: { cell: 9, density: 0.42, radius: [1.5, 2.6] },
 };
 
-export type StageId = "graveyard" | "abyss" | "swamp";
+const HEAVEN: Stage = {
+  name: "天穹之門",
+  blurb: "天界的大理石門前。光柱輪流照下，站在光裡的敵人得到護盾，大天使守著最後的門。",
+  bossAt: 600,
+  finalBoss: "archangel",
+  victory: "大天使折翼，天穹之門開了！",
+  countdown: "大天使降臨",
+  hpMul: 1.35,
+  meritMul: 2.5,
+  after: "swamp",
+  waves: [
+    { from: 0, rateMul: 1, weights: { angelApprentice: 3, gateWarden: 1 } },
+    { from: 60, rateMul: 1, weights: { angelApprentice: 2, gateWarden: 3 } },
+    { from: 120, rateMul: 1, weights: { angelApprentice: 2, gateWarden: 4, ringThrower: 1 } },
+    {
+      from: 180,
+      rateMul: 1,
+      weights: { angelApprentice: 1, gateWarden: 4, ringThrower: 1, heraldTrumpeter: 1 },
+    },
+    {
+      from: 240,
+      rateMul: 1,
+      weights: { gateWarden: 4, ringThrower: 1, heraldTrumpeter: 1, scaleOracle: 1, pegasusKnight: 1 },
+    },
+    {
+      from: 300,
+      rateMul: 1,
+      weights: {
+        angelApprentice: 2,
+        gateWarden: 4,
+        ringThrower: 2,
+        heraldTrumpeter: 1,
+        scaleOracle: 1,
+        pegasusKnight: 1,
+      },
+    },
+    {
+      from: 360,
+      rateMul: 1,
+      weights: { gateWarden: 3, ringThrower: 2, heraldTrumpeter: 2, scaleOracle: 1, pegasusKnight: 2 },
+    },
+    {
+      from: 420,
+      rateMul: 1,
+      weights: {
+        angelApprentice: 2,
+        gateWarden: 3,
+        ringThrower: 2,
+        heraldTrumpeter: 2,
+        scaleOracle: 2,
+        pegasusKnight: 2,
+      },
+    },
+    // The Avenger's minute: fewer, so the duel reads.
+    { from: 480, rateMul: 0.6, weights: { angelApprentice: 2, gateWarden: 4, ringThrower: 1 } },
+    {
+      from: 540,
+      rateMul: 1,
+      weights: { gateWarden: 3, ringThrower: 2, heraldTrumpeter: 2, scaleOracle: 2, pegasusKnight: 3 },
+    },
+    // The Archangel: a thin crowd to keep the hero moving.
+    { from: 600, rateMul: 0.1, weights: { angelApprentice: 3, gateWarden: 2 } },
+  ],
+  events: [
+    { at: 120, enemy: "marbleColossus", count: 1, announce: "大理石巨像甦醒！擊倒可得寶箱" },
+    { at: 180, enemy: "lightbearer", count: 1, announce: "聖光使者帶來了護佑！" },
+    { at: 240, enemy: "marbleColossus", count: 1, announce: "大理石巨像出現！" },
+    { at: 300, enemy: "lightbearer", count: 1, announce: "聖光使者出現！" },
+    { at: 360, enemy: "marbleColossus", count: 2, announce: "兩尊大理石巨像！" },
+    { at: 420, enemy: "lightbearer", count: 2, announce: "聖光使者集結！" },
+    { at: 480, enemy: "avenger", count: 1, announce: "復仇者拔劍" },
+    { at: 540, enemy: "marbleColossus", count: 2, announce: "大理石巨像來襲！" },
+    { at: 600, enemy: "archangel", count: 1, announce: "大天使降臨，天穹之門大開", clearsField: true },
+  ],
+  look: {
+    sky: 0x1a1c2a,
+    ambient: [0xfff0d0, 0x2a2c3a],
+    sun: 0xfff4d8,
+    floor: ["#6a6a72", "#72727a", "#7a7880", "#62626a", "#807a70"],
+    specks: ["#c8b070", "#9a9aa8"],
+    stones: { color: 0xc8c4bc, shape: "slab" },
+  },
+  scenery: HEAVEN_SCENERY,
+  pillars: {
+    cell: 10,
+    density: 0.45,
+    radius: 2.6,
+    reach: 15,
+    every: [7, 4.5],
+    count: [1, 3],
+    warn: 1.2,
+    seconds: 6,
+    shield: 0.2,
+  },
+};
+
+export type StageId = "graveyard" | "abyss" | "swamp" | "heaven";
 /** In stage select order. */
-export const STAGES: Readonly<Record<StageId, Stage>> = { graveyard: GRAVEYARD, abyss: ABYSS, swamp: SWAMP };
+export const STAGES: Readonly<Record<StageId, Stage>> = {
+  graveyard: GRAVEYARD,
+  abyss: ABYSS,
+  swamp: SWAMP,
+  heaven: HEAVEN,
+};
 export const STAGE_IDS = Object.keys(STAGES) as StageId[];
 export const DEFAULT_STAGE: StageId = "graveyard";
 

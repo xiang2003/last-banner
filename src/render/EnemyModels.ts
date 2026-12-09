@@ -11,6 +11,7 @@ const FLASH = new THREE.Color(0.9, 0.15, 0.1);
 const WARD = new THREE.Color(0.15, 0.35, 0.9);
 const NONE = new THREE.Color(0, 0, 0);
 const VENOM = new THREE.Color(0.1, 0.45, 0.05);
+const SHIELD = new THREE.Color(0.55, 0.42, 0.1);
 const FADE = 0.12;
 const ENEMY_SCALE = ENEMY_IDS.map((id) => ENEMIES[id].scale);
 const IS_BOSS = ENEMY_IDS.map((id) => "boss" in ENEMIES[id] && ENEMIES[id].boss === true);
@@ -99,9 +100,11 @@ export class EnemyModels {
           ? FLASH
           : swarm.invulnerable[i]
             ? WARD
-            : swarm.venomUntil[i] > now
-              ? VENOM
-              : NONE;
+            : swarm.isWarded(i)
+              ? SHIELD
+              : swarm.venomUntil[i] > now
+                ? VENOM
+                : NONE;
       for (const m of view.materials) m.emissive.copy(glow);
       // Dead ones keep no marker; live ones bob (on the shared clock, so pause stills them).
       view.marker.visible = swarm.isAlive(i);

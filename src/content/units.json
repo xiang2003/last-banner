@@ -47,5 +47,15 @@
   "swamp-bulwark": { "file": "rts-units-swamp-bulwark.glb", "role": "enemy" },
   "totem-keeper": { "file": "rts-units-totem-keeper.glb", "role": "enemy" },
   "feathered-chief": { "file": "rts-units-feathered-chief.glb", "role": "enemy" },
-  "sun-priestess": { "file": "rts-units-sun-priestess.glb", "role": "enemy" }
+  "sun-priestess": { "file": "rts-units-sun-priestess.glb", "role": "enemy" },
+  "angel-apprentice": { "file": "rts-units-angel-apprentice.glb", "role": "enemy" },
+  "gate-warden": { "file": "rts-units-gate-warden.glb", "role": "enemy" },
+  "ring-thrower": { "file": "rts-units-ring-thrower.glb", "role": "enemy" },
+  "lightbearer": { "file": "rts-units-lightbearer.glb", "role": "enemy" },
+  "herald-trumpeter": { "file": "rts-units-herald-trumpeter.glb", "role": "enemy" },
+  "marble-colossus": { "file": "rts-units-marble-colossus.glb", "role": "enemy" },
+  "pegasus-knight": { "file": "rts-units-pegasus-knight.glb", "role": "enemy" },
+  "archangel": { "file": "rts-units-archangel.glb", "role": "enemy" },
+  "scale-oracle": { "file": "rts-units-scale-oracle.glb", "role": "enemy" },
+  "avenger": { "file": "rts-units-avenger.glb", "role": "enemy" }
 }

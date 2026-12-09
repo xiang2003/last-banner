@@ -37,9 +37,11 @@ src/
     Director.ts        照戰場時間表生成敵人與觸發事件
     EnemySwarm.ts      敵群（多種敵人）：移動模式、受傷、死亡、復活、範圍查詢
     enemies/           kinds（敵人資料 → 敵群種類）、EnemyAI（射手、衝鋒、召喚）、
-                       bosses（死亡騎士、巫妖王、深淵處刑者、灰燼公爵、羽冠酋長、太陽女祭司的腳本）
+                       bosses（死亡騎士、巫妖王、深淵處刑者、灰燼公爵、羽冠酋長、太陽女祭司、
+                       復仇者、大天使的腳本）
     Eruptions.ts       熔岩裂口：固定位置（每局相同的抖動網格），定時讓英雄附近的裂口預告後噴發
     Pools.ts           毒池：固定位置（同一種抖動網格），Hazards 用它減速並讓站在裡面的英雄與兵種中毒
+    Pillars.ts         光柱：固定位置（同一種抖動網格），定時點亮英雄附近幾根，光裡的小兵得到護盾（ward）
     Hazards.ts         預告後才生效的攻擊區域、持續區域、敵方彈道（純模擬）
     Chests.ts          寶箱：掉落、開啟
     Hero.ts            英雄：移動、生命、受傷無敵時間
@@ -52,7 +54,7 @@ src/
                        Soldier（單一兵種的模型與動畫）、Projectiles（箭與飛斧）
   render/              渲染：像素視窗、鏡頭、材質、VAT、隊伍顏色、陰影、特效、
                        精英與 Boss 的骨骼模型（EnemyModels）、危險區域外觀（HazardView）、
-                       熔岩裂口（VentView）、毒池（PoolView）、
+                       熔岩裂口（VentView）、毒池（PoolView）、光柱（PillarView）、
                        像素特效（fxLibrary 清單、FxPool 預算、PixelFxLayer 疊加層）
   feel/                手感：Feel 把 cue 轉成特效、音效、震動、停頓；responses.ts 是對照表；
                        Shake（創傷值震動）、HitStop（停頓）

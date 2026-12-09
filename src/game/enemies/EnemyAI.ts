@@ -18,6 +18,9 @@ const CAST_TIME = 1.0;
 const FRESH_RAISES = 3;
 const AIM_COLOR = 0xff2a55;
 const CAST_COLOR = 0xa070ff;
+/** A herald stands still this long to sound its rally. */
+const RALLY_TIME = 0.8;
+const RALLY_COLOR = 0xffb050;
 /** A thrust's telegraph: the line it will stab along. */
 const THRUST_COLOR = 0xff7a3a;
 
@@ -66,6 +69,7 @@ export class EnemyAI {
           break;
         case "chase":
           if (def.pulse) this.pulser(i, def.pulse, dt, now, hx, hz);
+          else if (def.rally) this.rallier(i, def.rally, dt, hx, hz);
           break;
       }
     }
@@ -88,6 +92,9 @@ export class EnemyAI {
         s.goalX[i] = dx / d;
         s.goalZ[i] = dz / d;
         s.act(i, ANIM.attack, windup + 0.2);
+        // A wide ring of shots warns with short spokes: full-length lines all around would cover the
+        // screen once a few throwers gather.
+        const aim = (def.fan?.count ?? 1) > 3 ? range * 0.45 : range * 1.4;
         this.forEachShot(def, dx / d, dz / d, (dirX, dirZ) => {
           this.hazards.warning(now, windup, {
             shape: "line",
@@ -95,7 +102,7 @@ export class EnemyAI {
             z: s.z[i],
             dirX,
             dirZ,
-            length: range * 1.4,
+            length: aim,
             width: 0.12,
             color: AIM_COLOR,
           });
@@ -207,6 +214,42 @@ export class EnemyAI {
       s.phase[i] = APPROACH;
       s.mode[i] = MODE.chase;
       s.timer[i] = pulse.every;
+      s.walk(i);
+    }
+  }
+
+  /**
+   * A chaser that every few seconds, when the hero is near, stops to sound a rally: the enemies
+   * around it that have not heard one yet walk faster from then on.
+   */
+  private rallier(
+    i: number,
+    rally: NonNullable<EnemyDef["rally"]>,
+    dt: number,
+    hx: number,
+    hz: number,
+  ): void {
+    const s = this.swarm;
+    s.timer[i] -= dt;
+    if (s.phase[i] === APPROACH) {
+      if (s.timer[i] > 0 || Math.hypot(hx - s.x[i], hz - s.z[i]) > rally.trigger) return;
+      s.phase[i] = CAST;
+      s.mode[i] = MODE.hold;
+      s.timer[i] = RALLY_TIME;
+      s.act(i, ANIM.attack, RALLY_TIME);
+    } else if (s.timer[i] <= 0) {
+      const x = s.x[i];
+      const z = s.z[i];
+      s.forEachAliveInRadius(x, z, rally.radius, (j) => {
+        if (j === i || s.rallied[j]) return;
+        s.rallied[j] = 1;
+        s.hasten(j, rally.haste);
+      });
+      this.effects?.ring(x, z, rally.radius, RALLY_COLOR, 0.5);
+      this.hazards.cues?.emit("rally", x, z, rally.radius);
+      s.phase[i] = APPROACH;
+      s.mode[i] = MODE.chase;
+      s.timer[i] = rally.every;
       s.walk(i);
     }
   }
@@ -353,8 +396,20 @@ export class EnemyAI {
         const a = (k / FRESH_RAISES) * Math.PI * 2 + now;
         s.spawnAt(x + Math.cos(a) * 1.6, z + Math.sin(a) * 1.6, hp, fresh, hx, hz);
       }
-      this.effects?.ring(x, z, def.raiseRadius ?? 6, CAST_COLOR, 0.5);
-      this.hazards.cues?.emit("summon", x, z);
+      if (max > 0) {
+        this.effects?.ring(x, z, def.raiseRadius ?? 6, CAST_COLOR, 0.5);
+        this.hazards.cues?.emit("summon", x, z);
+      }
+      if (def.ward) {
+        // The lightbearer's blessing: the crowd around it is warded (not itself, nor other elites).
+        const share = def.ward;
+        const until = now + BALANCE.ward.seconds;
+        s.forEachAliveInRadius(x, z, def.raiseRadius ?? 6, (j) => {
+          if (s.kinds[s.kind[j]].raisable) s.ward(j, s.maxHp[j] * share, until);
+        });
+        this.effects?.ring(x, z, def.raiseRadius ?? 6, BALANCE.ward.color, 0.5);
+        this.hazards.cues?.emit("ward", x, z, def.raiseRadius ?? 6);
+      }
       s.phase[i] = APPROACH;
       s.timer[i] = def.castEvery ?? 6;
       s.walk(i);

@@ -1272,6 +1272,10 @@ body {
   background: linear-gradient(160deg, rgb(58 110 40 / 0.5), rgb(14 24 14 / 0.6));
 }
 
+.stage-heaven {
+  background: linear-gradient(160deg, rgb(200 170 90 / 0.45), rgb(30 32 48 / 0.6));
+}
+
 .hero-role {
   font-size: 12px;
   opacity: 0.8;
