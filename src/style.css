@@ -1,3 +1,30 @@
+/* How far the UI keeps from each screen edge. The game picture fills the whole screen (under a
+   notch too); the UI stays inside the device's safe area, and on touch screens further in, where
+   the status bar, the browser's bars, rounded corners and the holding hand do not cover it. */
+:root {
+  --edge-top: env(safe-area-inset-top, 0px);
+  --edge-right: env(safe-area-inset-right, 0px);
+  --edge-bottom: env(safe-area-inset-bottom, 0px);
+  --edge-left: env(safe-area-inset-left, 0px);
+}
+
+html.touch {
+  --edge-top: calc(env(safe-area-inset-top, 0px) + 20px);
+  --edge-right: calc(env(safe-area-inset-right, 0px) + 6px);
+  --edge-bottom: calc(env(safe-area-inset-bottom, 0px) + 40px);
+  --edge-left: calc(env(safe-area-inset-left, 0px) + 6px);
+}
+
+/* A phone held sideways has little height to spare but its sides sit under the thumbs. */
+@media (max-height: 520px) {
+  html.touch {
+    --edge-top: calc(env(safe-area-inset-top, 0px) + 6px);
+    --edge-right: calc(env(safe-area-inset-right, 0px) + 20px);
+    --edge-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    --edge-left: calc(env(safe-area-inset-left, 0px) + 20px);
+  }
+}
+
 html,
 body {
   margin: 0;
@@ -31,7 +58,7 @@ body {
 
 .hud {
   position: absolute;
-  left: 8px;
+  left: calc(var(--edge-left) + 8px);
   top: 8px;
   padding: 6px 8px;
   background: rgb(10 8 14 / 0.72);
@@ -49,7 +76,7 @@ body {
 .hint {
   position: absolute;
   left: 50%;
-  bottom: 10px;
+  bottom: calc(var(--edge-bottom) + 10px);
   transform: translateX(-50%);
   font-size: 12px;
   opacity: 0.7;
@@ -98,9 +125,19 @@ body {
 
 .ui-top {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
+  left: var(--edge-left);
+  right: var(--edge-right);
+  top: var(--edge-top);
+}
+
+/* The area inside the edges (GameUi keeps the boss pointer in it). */
+.ui-safe {
+  position: absolute;
+  top: var(--edge-top);
+  right: var(--edge-right);
+  bottom: var(--edge-bottom);
+  left: var(--edge-left);
+  visibility: hidden;
 }
 
 .ui-xp {
@@ -177,8 +214,8 @@ body {
 
 .ui-hp {
   position: absolute;
-  left: 12px;
-  bottom: 40px;
+  left: calc(var(--edge-left) + 12px);
+  bottom: calc(var(--edge-bottom) + 40px);
   width: min(260px, 40vw);
   height: 16px;
   background: rgb(10 8 14 / 0.8);
@@ -238,8 +275,10 @@ body {
 
 .ui-weapons {
   position: absolute;
-  left: 12px;
-  bottom: 62px;
+  left: calc(var(--edge-left) + 12px);
+  bottom: calc(var(--edge-bottom) + 62px);
+  /* Wraps upward before it reaches the formation button. */
+  max-width: calc(100vw - var(--edge-left) - var(--edge-right) - 150px);
   font-size: 12px;
   opacity: 0.85;
   text-shadow: 0 1px 0 #000;
@@ -248,6 +287,8 @@ body {
 .ui-modal {
   position: absolute;
   inset: 0;
+  box-sizing: border-box;
+  padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
   display: none;
   flex-direction: column;
   align-items: center;
@@ -490,7 +531,7 @@ body {
 
 /* The debug overlay moves below the top bar now that the game has its own UI. */
 .hud {
-  top: 56px;
+  top: calc(var(--edge-top) + 56px);
 }
 
 /* ---------- Army ---------- */
@@ -502,8 +543,8 @@ body {
   --tier-silver: #c9d2dc;
   --tier-gold: #f2c84a;
   position: absolute;
-  left: 10px;
-  top: 64px;
+  left: calc(var(--edge-left) + 10px);
+  top: calc(var(--edge-top) + 64px);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -678,8 +719,8 @@ body {
 
 .ui-army {
   position: absolute;
-  right: 12px;
-  top: 64px;
+  right: calc(var(--edge-right) + 12px);
+  top: calc(var(--edge-top) + 64px);
   width: 168px;
   display: flex;
   flex-direction: column;
@@ -736,8 +777,8 @@ body {
 
 .ui-formation {
   position: absolute;
-  right: 12px;
-  bottom: 40px;
+  right: calc(var(--edge-right) + 12px);
+  bottom: calc(var(--edge-bottom) + 40px);
   padding: 8px 14px;
   font: inherit;
   font-size: 13px;
@@ -953,6 +994,8 @@ body {
 .menu {
   position: absolute;
   inset: 0;
+  box-sizing: border-box;
+  padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1021,7 +1064,7 @@ body {
 /* The name sits above the hero and the buttons below, leaving the hero in view. */
 .menu-title {
   justify-content: flex-start;
-  padding: 12vh 0 10vh;
+  padding: calc(var(--edge-top) + 12vh) 0 calc(var(--edge-bottom) + 10vh);
   box-sizing: border-box;
 }
 
@@ -1042,7 +1085,7 @@ body {
   flex-direction: column;
   gap: 12px;
   width: min(880px, calc(100vw - 24px));
-  max-height: calc(100vh - 24px);
+  max-height: calc(100vh - var(--edge-top) - var(--edge-bottom) - 24px);
   padding: 16px 18px;
   background: var(--ui-panel);
   border: 2px solid var(--ui-line);
@@ -1197,7 +1240,7 @@ body {
 /* Hero select: the panel sits low so the chosen hero stays visible above it. */
 .menu-heroes {
   justify-content: flex-end;
-  padding-bottom: 3vh;
+  padding-bottom: calc(var(--edge-bottom) + 3vh);
   box-sizing: border-box;
   background: linear-gradient(to bottom, transparent 30%, rgb(10 8 14 / 0.55));
 }
@@ -1587,9 +1630,9 @@ html {
    button. */
 @media (max-height: 520px) {
   .ui-traits {
-    top: 56px;
+    top: calc(var(--edge-top) + 56px);
     flex-wrap: wrap;
-    max-height: calc(100vh - 56px - 92px);
+    max-height: calc(100vh - var(--edge-top) - var(--edge-bottom) - 56px - 92px);
     align-content: flex-start;
   }
 
@@ -1607,11 +1650,11 @@ html {
   }
 
   .ui-army {
-    top: 56px;
+    top: calc(var(--edge-top) + 56px);
     width: 140px;
     gap: 2px;
     font-size: 10px;
-    max-height: calc(100vh - 56px - 92px);
+    max-height: calc(100vh - var(--edge-top) - var(--edge-bottom) - 56px - 92px);
     overflow: hidden;
   }
 
@@ -1621,5 +1664,18 @@ html {
 
   .ui-soldier-trait {
     display: none;
+  }
+}
+
+/* Narrow screens (a phone held upright): the synergy column shows icons only, and both columns
+   start below the boss bar instead of running into it. */
+@media (max-width: 600px) {
+  .ui-trait-body {
+    display: none;
+  }
+
+  .ui-traits,
+  .ui-army {
+    top: calc(var(--edge-top) + 112px);
   }
 }
