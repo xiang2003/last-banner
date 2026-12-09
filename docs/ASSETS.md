@@ -67,7 +67,7 @@ public/units/              ← `npm run sync-units` 產生，只含遊戲用到�
 ## pixelfx
 
 - 來源：https://github.com/patch-gg/pixelfx ，MIT 授權（部分改作自 Sprite Fusion 與 Hollow Crown，皆 MIT）。
-- 完整 clone 放在 `vendor/pixelfx`（不進版控）。遊戲只用到一部分，由 `npm run sync-pixelfx` 複製到 `third_party/pixelfx`（進版控）：`src/core/`、`src/fx/` 中用到的特效與其同目錄的 `_lib.js`、`LICENSE`、`NOTICE.md`，並寫下來源版本與 commit 的 `SOURCE.md`。
+- 完整 repo 是 git submodule `vendor/pixelfx`：主 repo 只記錄它在上游的 commit，不複製檔案（`gallery/fonts` 的字型不是 MIT，不能放進這個 repo）。clone 本專案後用 `git submodule update --init vendor/pixelfx` 取得。遊戲只用到一部分，由 `npm run sync-pixelfx` 複製到 `third_party/pixelfx`（進版控）：`src/core/`、`src/fx/` 中用到的特效與其同目錄的 `_lib.js`、`LICENSE`、`NOTICE.md`，並寫下來源版本與 commit 的 `SOURCE.md`。
 - 用哪些特效由 `src/render/fxLibrary.ts` 的 `import … from "pixelfx/fx/<分類>/<名稱>"` 決定；Vite 的 alias 把 `pixelfx` 指到 `third_party/pixelfx`。
 - 新增特效：在 `fxLibrary.ts` 加 import 與成本、上限 → `npm run sync-pixelfx` → 在 `feel/responses.ts` 接到 cue。成本可以用 Node 量一次繪製時間估算。
 - 發佈時需保留其 MIT 授權聲明（`third_party/pixelfx/LICENSE`、`NOTICE.md` 已包含）。
@@ -77,7 +77,7 @@ public/units/              ← `npm run sync-units` 產生，只含遊戲用到�
 ## 自然場景素材包（CC0）
 
 - 來源：Quaternius 的低多邊形自然素材（樹、岩石、樹樁、草、灌木，OBJ＋MTL，只用材質顏色、沒有貼圖）。兩包都是 **CC0**，可以自由使用、修改與轉散布，不需署名。
-- 原始檔放在 `vendor/nature/`（不進版控）：
+- 原始檔放在 `vendor/nature/`（**進版控**，約 13 MB，授權說明在 `vendor/nature/LICENSE.md`）：
   ```
   vendor/nature/
     nature-pack/   ← 150 個模型：四季與積雪版的樹、岩石、樹樁、原木、草、灌木、仙人掌…

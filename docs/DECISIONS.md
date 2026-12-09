@@ -184,7 +184,7 @@
 
 **決定**：
 
-- 完整 clone 放在不進版控的 `vendor/pixelfx`；`npm run sync-pixelfx` 依 `fxLibrary.ts` 的 import 只複製核心、用到的特效、授權檔到 `third_party/pixelfx`（進版控），並記下來源 commit。
+- 完整 clone 放在 `vendor/pixelfx`（原本不進版控，後來改成指向上游的 git submodule）；`npm run sync-pixelfx` 依 `fxLibrary.ts` 的 import 只複製核心、用到的特效、授權檔到 `third_party/pixelfx`（進版控），並記下來源 commit。
 - 特效畫在疊在 WebGL 上的 2D canvas，而不是轉成貼圖放進 three.js 場景：保留 pixelfx 原本的像素合成方式，和遊戲的低解析度放大一致。
 - `fxLibrary.ts` 為每種特效標成本與同時上限，`FxPool` 讓總成本不超過預算（預設 3 ms，`?fx=` 可調）。優先度高的特效擠掉低的，低的沒空間就略過。
 
@@ -575,3 +575,24 @@
 - 平衡模擬不受影響：視野只是畫面，模擬沒有鏡頭。
 - 16:10 與 4:3 的桌機玩家視野變大一點（4:3 上下約 14 公尺），算是順帶的好處，不影響敵人從畫面外出現。
 - **補充（實機回報）**：在真的手機上，貼著上下邊緣的介面容易被狀態列、瀏覽器工具列或手指蓋住。改成 `viewport-fit=cover`：遊戲畫面鋪滿整個螢幕，介面依 `--edge-*` 變數離開邊緣。這些變數是裝置安全區域（`env(safe-area-inset-*)`），觸控時再加固定距離。所有貼邊的介面都用這組變數；首領指示箭頭也停在這個範圍內。桌機的變數是 0，位置不變。
+
+## 40. 可公開的素材原始檔進版控，RTS Units 仍不進
+
+**日期**：2026-12-09 **狀態**：採用
+
+**背景**：素材原始檔原本全部只留在本機（`vendor/` 整個在 `.gitignore`），換一台電腦就無法重建場景模型或重新同步特效。三包素材的授權不同：
+
+- RTS Units：禁止轉散布，散布即終止授權。
+- Quaternius 自然素材：CC0。
+- pixelfx：MIT，但 `gallery/fonts` 的字型不在 MIT 範圍內。
+
+**決定**：
+
+- `vendor/nature/` 直接進版控（OBJ＋MTL，約 13 MB），附 `LICENSE.md` 寫明來源與 CC0。
+- `vendor/pixelfx/` 改成 git submodule，指向 https://github.com/patch-gg/pixelfx 的固定 commit。主 repo 不含它的任何檔案，所以字型不會被一起散布；`sync-pixelfx` 也能讀 submodule 的 `.git` 檔案找到 commit。
+- `vendor/rts-units/` 與 `public/units/` 維持不進版控。`.gitignore` 改成 `vendor/*` 加兩個例外。
+
+**後果**：
+
+- 新電腦 clone 後就能跑 `npm run build-scenery`；跑 `sync-pixelfx` 前要先 `git submodule update --init vendor/pixelfx`。
+- 兵種模型仍要自己從 3d-asset.com 下載素材包並 `npm run sync-units`；沒有素材包時遊戲用程式產生的替代單位。
