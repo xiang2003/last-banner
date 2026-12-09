@@ -98,6 +98,10 @@ export type CueName =
   | "venom"
   /** The lizardfolk plague: a poisoned enemy fell and passed its poison on; size = the radius. */
   | "plague"
+  /** The heavenly host's smite: light falls on an enemy near the hero; size = the radius. */
+  | "smite"
+  /** The heavenly host's rebirth: a fallen soldier will rise again at once. */
+  | "rebirth"
   /** The kingdom's shield comes up on the hero and the army. */
   | "shieldUp"
   // Progress.

@@ -104,6 +104,24 @@ export const SYNERGY_ICONS: Record<SynergyId, PixelArt> = {
     ],
     palette: { k: OUTLINE, g: 0x6ac83a, w: 0xd8ffb0, d: 0x3a8a24 },
   },
+  // A golden halo over a white wing.
+  heaven: {
+    rows: [
+      "..kkkkkkk..",
+      ".kyyyyyyyk.",
+      "kyk.....kyk",
+      ".kyyyyyyyk.",
+      "..kkkkkkk..",
+      "...........",
+      "....kwk....",
+      "...kwwwk...",
+      "..kwwwwwk..",
+      ".kwwwgwwwk.",
+      "kwwwgggwwwk",
+      ".kkkkkkkkk.",
+    ],
+    palette: { k: OUTLINE, y: 0xffd040, w: 0xfff8e8, g: 0xd8c8a0 },
+  },
   // A teal leaf with a pale vein.
   sylvan: {
     rows: [

@@ -269,6 +269,7 @@ describe("Army", () => {
       { id: "sylvan", count: 0, tier: 0 },
       { id: "demon", count: 0, tier: 0 },
       { id: "lizard", count: 0, tier: 0 },
+      { id: "heaven", count: 0, tier: 0 },
       { id: "guardian", count: 2, tier: 1 },
       { id: "marksman", count: 2, tier: 1 },
       { id: "caster", count: 0, tier: 0 },
@@ -883,6 +884,77 @@ describe("lizardfolk soldiers", () => {
     // No three of a kind: they would merge into one ★2.
     expect(plague(["scaleWarrior", "scaleWarrior", "runnerRider", "dartThrower"])).toBe(false);
     expect(plague(["scaleWarrior", "scaleWarrior", "runnerRider", "runnerRider", "dartThrower"])).toBe(true);
+  });
+});
+
+/** HP a pegasus knight's first blow takes off an elite beside it (elites shrug off roots), beside `rest`. */
+function holyHit(rest: SoldierId[]): number {
+  const b = battle(["pegasusKnight", ...rest]);
+  b.step(4);
+  for (const o of b.army.list) o.cooldown = 1e9;
+  const s = b.army.list.find((o) => o.type === "pegasusKnight")!;
+  const i = b.swarm.spawn(0, 0, 1e6, kindIndex("marbleColossus"));
+  place(b.swarm, i, s.position.x + 1, s.position.z);
+  s.cooldown = 0;
+  b.step(0.1);
+  return b.swarm.maxHp[i] - b.swarm.hp[i];
+}
+
+/** Whether light smites a tough enemy 7.8 m from the hero within one smite period, beside `rest`. */
+function smitten(rest: SoldierId[]): boolean {
+  const { army, swarm, step, hero } = battle(rest);
+  step(1);
+  for (const o of army.list) o.cooldown = 1e9;
+  const i = dummy(swarm, hero.position.x + 6, hero.position.z + 5);
+  for (let t = 0; t < SYNERGY.heavenSmiteEvery + 0.5; t += 0.1) {
+    for (const o of army.list) o.cooldown = 1e9;
+    step(0.1);
+  }
+  return swarm.hp[i] < swarm.maxHp[i];
+}
+
+describe("the heavenly host", () => {
+  it("heaven: from two, heavenly soldiers hit elites and bosses harder", () => {
+    const one = holyHit(["priest"]);
+    const two = holyHit(["gateWarden"]);
+    expect(one).toBeGreaterThan(0);
+    expect(two).toBeCloseTo(one * SYNERGY.heavenBigDamage, 0);
+  });
+
+  it("heaven: from four, light smites an enemy near the hero every few seconds", () => {
+    expect(smitten(["gateWarden", "gateWarden", "pegasusKnight"])).toBe(false);
+    expect(smitten(["gateWarden", "gateWarden", "pegasusKnight", "ringThrower"])).toBe(true);
+  });
+
+  it("heaven: six bring a fallen soldier back at once, then not again for a while", () => {
+    // No three of a kind: they would merge into one ★2.
+    const host: SoldierId[] = [
+      "gateWarden",
+      "gateWarden",
+      "pegasusKnight",
+      "pegasusKnight",
+      "ringThrower",
+      "ringThrower",
+    ];
+    const { army, step, time } = battle(host);
+    step(0.5);
+    const [a, b] = army.list;
+    army.hurt(a, 1e9, time.value);
+    step(0.1);
+    expect(a.fallen).toBe(false);
+    army.hurt(b, 1e9, time.value);
+    step(0.1);
+    expect(b.fallen).toBe(true);
+  });
+
+  it("a lightbearer's pulse shields the soldiers around it", () => {
+    const { army, step } = battle(["lightbearer", "gateWarden"]);
+    step(1);
+    const s = army.list.find((o) => o.type === "lightbearer")!;
+    const w = army.list.find((o) => o.type === "gateWarden")!;
+    s.cooldown = 0;
+    step(0.05);
+    expect(w.shield).toBeCloseTo(w.maxHp * SOLDIERS.lightbearer.ward, 0);
   });
 });
 

@@ -76,6 +76,7 @@ const SHOT_COLORS = {
   sylvan: 0xb8ff9a,
   demon: 0xe8d8c0,
   lizard: 0xb8e870,
+  heaven: 0xfff0b0,
 } as const;
 const MELEE_HIT_COLOR = 0xfff0c0;
 const SHIELD_COLOR = 0x7fc8ff;
@@ -93,6 +94,7 @@ const PULSE_SHIELD_COLOR = 0x9ac8ff;
 const CURSE_COLOR = 0xb05aff;
 const VENOM_COLOR = 0x6ac83a;
 const HELLFIRE_COLOR = 0xff4a1a;
+const HOLY_COLOR = 0xffd870;
 /** Hellfire bursts waiting for the end of the frame (more in one frame are dropped). */
 const MAX_BURSTS = 16;
 /** Plague spreads (poisoned enemies that fell) resolved per frame; more are dropped. */
@@ -160,6 +162,9 @@ export class Army {
   private readonly projectiles: Projectiles;
   private readonly rng: Rng;
   private shieldTimer = 0;
+  /** The heavenly smite's clock, and when the next rebirth is ready. */
+  private smiteTimer = 0;
+  private rebirthReadyAt = 0;
   private now = 0;
   /** The hero's aura over the army, if its hero has one (set by the session). */
   heroGuard: HeroGuard | null = null;
@@ -398,6 +403,8 @@ export class Army {
     this.formation = STARTING_FORMATION;
     this.kills = 0;
     this.shieldTimer = 0;
+    this.smiteTimer = 0;
+    this.rebirthReadyAt = 0;
     this.nextSacrifice = 0;
     this.zones = 0;
     this.zOwner.fill(null);
@@ -452,6 +459,12 @@ export class Army {
 
   private fell(s: Soldier, now: number): void {
     s.respawnAt = now + this.respawnTime;
+    if (this.tier.heaven >= 3 && now >= this.rebirthReadyAt) {
+      // Rebirth: rises again by the hero on the next frame.
+      s.respawnAt = now;
+      this.rebirthReadyAt = now + SYNERGY.heavenRebirthEvery;
+      this.opts.cues?.emit("rebirth", s.position.x, s.position.z);
+    }
     this.opts.cues?.emit("soldierDown", s.position.x, s.position.z);
     if (this.upgrades.medic) this.firstAid(s);
     if (this.tier.dwarf >= 3 && this.swarm) this.blast(s, this.swarm);
@@ -523,6 +536,7 @@ export class Army {
       this.updateZones(now, swarm);
       this.updateBursts();
       this.updateVenom(now, swarm);
+      this.updateSmite(dt, swarm, hero);
     }
     for (const s of this.soldiers) if (s.fallen || !playing) s.animate(dt, now, false);
     this.writeBlockers();
@@ -624,7 +638,10 @@ export class Army {
     const swarm = this.swarm!;
     if (!swarm.isAlive(i)) return 0;
     const fx = s.fx;
-    if (fx.bigDamage && !swarm.kinds[swarm.kind[i]].raisable) amount *= fx.bigDamage;
+    if (!swarm.kinds[swarm.kind[i]].raisable) {
+      if (fx.bigDamage) amount *= fx.bigDamage;
+      if (this.tier.heaven >= 1 && s.def.faction === "heaven") amount *= SYNERGY.heavenBigDamage;
+    }
     const slow = Math.max(s.def.slow ?? 0, fx.slow ?? 0);
     if (slow > 0) swarm.chill(i, this.now + slow);
     const root = Math.max(fx.root ?? 0, extraRoot);
@@ -1004,15 +1021,26 @@ export class Army {
     s.attacks++;
     const radius = this.supportRange(s, aura.radius);
     const venom = s.def.venom;
+    const ward = s.def.ward ?? 0;
     const color = s.def.curse
       ? CURSE_COLOR
       : venom
         ? VENOM_COLOR
-        : aura.damageTaken
-          ? RUNE_COLOR
-          : DRUM_COLOR;
+        : ward
+          ? HOLY_COLOR
+          : aura.damageTaken
+            ? RUNE_COLOR
+            : DRUM_COLOR;
     this.opts.effects?.ring(x, z, radius, color, 0.5);
-    const cue = s.def.curse ? "curse" : venom ? "miasma" : aura.damageTaken ? "runePulse" : "warDrum";
+    const cue = s.def.curse
+      ? "curse"
+      : venom
+        ? "miasma"
+        : ward
+          ? "ward"
+          : aura.damageTaken
+            ? "runePulse"
+            : "warDrum";
     this.opts.cues?.emit(cue, x, z, radius);
     const swarm = this.swarm;
     if (venom && swarm) {
@@ -1026,6 +1054,10 @@ export class Army {
       swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.expose(i, until));
     }
     const near = (o: Soldier) => o.alive && Math.hypot(o.position.x - x, o.position.z - z) <= radius;
+    if (ward > 0) {
+      // Holy light: the soldiers around (itself included) are shielded.
+      for (const o of this.soldiers) if (near(o)) o.addShield(o.maxHp * ward);
+    }
     const every = fx.every;
     if (every?.berserk && s.attacks % every.n === 0) {
       // War cry: the drums send everyone around berserk.
@@ -1183,6 +1215,45 @@ export class Army {
     }
     this.bursts = 0;
     this.bursting = false;
+  }
+
+  /**
+   * The heavenly smite (four of the host): every few seconds light falls on an enemy near the hero,
+   * an elite or boss first, for a multiple of the strongest heavenly soldier's damage around it.
+   */
+  private updateSmite(dt: number, swarm: EnemySwarm, hero: Hero): void {
+    if (this.tier.heaven < 2 || !hero.alive) {
+      this.smiteTimer = 0;
+      return;
+    }
+    this.smiteTimer += dt;
+    if (this.smiteTimer < SYNERGY.heavenSmiteEvery) return;
+    let by: Soldier | undefined;
+    for (const s of this.soldiers)
+      if (s.alive && s.def.faction === "heaven" && (!by || s.damage > by.damage)) by = s;
+    if (!by || by.damage <= 0) return;
+    const hx = hero.position.x;
+    const hz = hero.position.z;
+    const reach = SYNERGY.heavenSmiteReach;
+    let pick = -1;
+    let best = Infinity;
+    swarm.forEachAliveInRadius(hx, hz, reach, (i) => {
+      // Elites and bosses count as nearer, so the light seeks them out.
+      const d =
+        Math.hypot(swarm.x[i] - hx, swarm.z[i] - hz) - (swarm.kinds[swarm.kind[i]].raisable ? 0 : reach);
+      if (d < best) {
+        best = d;
+        pick = i;
+      }
+    });
+    if (pick < 0) return;
+    this.smiteTimer = 0;
+    const x = swarm.x[pick];
+    const z = swarm.z[pick];
+    const radius = SYNERGY.heavenSmiteRadius;
+    this.splashAt(by, x, z, radius, by.damage * SYNERGY.heavenSmiteDamage * this.factionDamage(), 0, 0);
+    this.opts.effects?.blast(x, z, radius, HOLY_COLOR, 0.35);
+    this.opts.cues?.emit("smite", x, z, radius);
   }
 
   /** Damage multiplier from faction synergies on every soldier's attacks. */

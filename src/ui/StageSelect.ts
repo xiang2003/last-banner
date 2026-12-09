@@ -160,13 +160,10 @@ export class StageSelect {
     }
 
     if (!open && def.after) {
-      const before = stageDef(def.after);
-      el(
-        card,
-        "div",
-        "camp-card-note hero-lock",
-        `需要：在${before.name}擊敗${ENEMIES[before.finalBoss].name}`,
-      );
+      const missing = def.after
+        .filter((before) => !this.progress.data.cleared.includes(before))
+        .map((before) => `在${stageDef(before).name}擊敗${ENEMIES[stageDef(before).finalBoss].name}`);
+      el(card, "div", "camp-card-note hero-lock", `需要：${missing.join("、")}`);
     }
   }
 }

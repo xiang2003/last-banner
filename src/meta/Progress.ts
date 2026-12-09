@@ -155,10 +155,9 @@ export function readSave(raw: unknown): SaveData | null {
   return save;
 }
 
-/** Whether a save may fight on stage `id` (it needs no earlier stage, or has won it). */
+/** Whether a save may fight on stage `id` (it needs no earlier stage, or has won them all). */
 function stageOpenIn(save: SaveData, id: StageId): boolean {
-  const after = stageDef(id).after;
-  return !after || save.cleared.includes(after);
+  return (stageDef(id).after ?? []).every((before) => save.cleared.includes(before));
 }
 
 /** One line of the merit a run earned, for the end screen. */

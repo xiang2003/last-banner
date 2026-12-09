@@ -6,7 +6,7 @@ import type { UnitId } from "./units";
  * balance.ts, every number a designer might tune lives here. Units: metres, seconds, hit points.
  */
 
-export type FactionId = "kingdom" | "horde" | "dwarf" | "sylvan" | "demon" | "lizard";
+export type FactionId = "kingdom" | "horde" | "dwarf" | "sylvan" | "demon" | "lizard" | "heaven";
 /** The second synergy axis: what a soldier does in the fight, whatever its faction. */
 export type ClassId = "guardian" | "marksman" | "caster" | "brawler" | "mystic";
 /** Any synergy: a faction (origin) or a class. */
@@ -55,6 +55,8 @@ export interface SoldierDef {
    * `seconds` (see SYNERGY's venom: poison keeps the stronger dose and refreshes).
    */
   venom?: { dps: number; seconds: number };
+  /** Support with an `aura` radius: each pulse shields the soldiers in it for this share of their max HP. */
+  ward?: number;
 }
 
 export const SOLDIERS = {
@@ -390,6 +392,62 @@ export const SOLDIERS = {
     aura: { radius: 5 },
     venom: { dps: 6, seconds: 3 },
   },
+  gateWarden: {
+    name: "守門衛士",
+    unit: "gate-warden",
+    faction: "heaven",
+    class: "guardian",
+    role: "melee",
+    blurb: "持長矛的天界守衛，攻擊距離長，受到傷害 −10%",
+    maxHp: 160,
+    damage: 13,
+    cooldown: 0.85,
+    range: 1.1,
+    splash: 0.6,
+    damageTaken: 0.9,
+  },
+  pegasusKnight: {
+    name: "天馬騎士",
+    unit: "pegasus-knight",
+    faction: "heaven",
+    class: "brawler",
+    role: "melee",
+    blurb: "騎天馬的突擊騎士，出手重、順劈身前敵人",
+    maxHp: 130,
+    damage: 19,
+    cooldown: 0.8,
+    range: 0.9,
+    splash: 1.0,
+  },
+  ringThrower: {
+    name: "光環投手",
+    unit: "ring-thrower",
+    faction: "heaven",
+    class: "marksman",
+    role: "ranged",
+    blurb: "擲出光環，遠距離打擊單一目標",
+    maxHp: 80,
+    damage: 14,
+    cooldown: 0.75,
+    range: 8.5,
+    projectileSpeed: 20,
+    splash: 0,
+  },
+  lightbearer: {
+    name: "聖光使者",
+    unit: "lightbearer",
+    faction: "heaven",
+    class: "mystic",
+    role: "support",
+    blurb: "不攻擊；聖光脈動給周圍兵種 6% 最大生命的護盾",
+    maxHp: 100,
+    damage: 0,
+    cooldown: 3,
+    range: 0,
+    splash: 0,
+    aura: { radius: 5 },
+    ward: 0.06,
+  },
 } as const satisfies Record<string, SoldierDef>;
 
 export type SoldierId = keyof typeof SOLDIERS;
@@ -484,6 +542,7 @@ const FIRE = 0xff8030;
 const THORN = 0x6fcf4f;
 const HELLFIRE = 0xff4a1a;
 const VENOM = 0x6ac83a;
+const HOLY = 0xffd870;
 
 /** ★2 and ★3 traits: stars change how a soldier fights, not only its numbers. */
 export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
@@ -654,6 +713,34 @@ export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
   chameleonShaman: [
     { name: "蛻皮祝福", text: "每次脈動給範圍內的兵種 10% 最大生命的護盾", fx: { pulseShield: 0.1 } },
     { name: "瘴氣", text: "毒霧同時灼傷並減速範圍內的敵人", fx: { pulseDamage: 10 } },
+  ],
+  gateWarden: [
+    { name: "守門", text: "對精英與首領的傷害 +40%", fx: { bigDamage: 1.4 } },
+    {
+      name: "審判之矛",
+      text: "每第 4 次攻擊橫掃長矛，打中 2.2 公尺內所有敵人並定身 1 秒",
+      fx: { every: { n: 4, radius: 2.2, damageMul: 1.4, root: 1 } },
+    },
+  ],
+  pegasusKnight: [
+    { name: "俯衝", text: "打中的敵人被撞退，每擊殺回復 4% 最大生命", fx: { shove: 4, killHeal: 0.04 } },
+    {
+      name: "天馬衝鋒",
+      text: "每第 3 擊衝撞，撞傷 2.2 公尺內所有敵人並擊退",
+      fx: { every: { n: 3, radius: 2.2, damageMul: 1.5, shove: 5 } },
+    },
+  ],
+  ringThrower: [
+    { name: "迴旋光環", text: "光環打中後彈向另外 2 名敵人", fx: { bounce: 2 } },
+    {
+      name: "聖光地帶",
+      text: "光環落點留下聖光 3 秒，灼傷並減速踏入的敵人",
+      fx: { zone: { radius: 1.3, dpsMul: 0.5, seconds: 3, slow: true, every: 1.5, color: HOLY } },
+    },
+  ],
+  lightbearer: [
+    { name: "聖光灼燒", text: "每次脈動灼傷並減速範圍內的敵人", fx: { pulseDamage: 12 } },
+    { name: "聖域", text: "每次脈動再給範圍內兵種 6% 最大生命的護盾", fx: { pulseShield: 0.06 } },
   ],
 };
 
@@ -840,6 +927,15 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
       { count: 6, text: "瘟疫：中毒的敵人倒下時，毒傳給 2.5 公尺內的敵人" },
     ],
   },
+  heaven: {
+    name: "天界",
+    opensAfter: "heaven",
+    tiers: [
+      { count: 2, text: "天界兵種對精英與首領的傷害 +30%" },
+      { count: 4, text: "天罰：每 6 秒一道光柱落在英雄附近的敵人身上，重創 2.5 公尺內的敵人" },
+      { count: 6, text: "復生：兵種倒下時立刻在英雄身邊重生（每 30 秒一次）" },
+    ],
+  },
 };
 
 /** Synergy numbers, kept next to the tier texts above. */
@@ -949,6 +1045,16 @@ export const SYNERGY = {
   lizardVenomSeconds: 3,
   /** The plague: a poisoned enemy that falls passes its poison to the enemies within this radius. */
   lizardPlagueRadius: 2.5,
+  /** Holy: heavenly soldiers' damage against elites and bosses. */
+  heavenBigDamage: 1.3,
+  /** Smite: every this many seconds, light falls on an enemy within `heavenSmiteReach` of the hero. */
+  heavenSmiteEvery: 6,
+  heavenSmiteReach: 9,
+  heavenSmiteRadius: 2.5,
+  /** The smite hits for this many times the strongest heavenly soldier's damage. */
+  heavenSmiteDamage: 4,
+  /** Rebirth: a soldier that falls rises at once by the hero, once every this many seconds. */
+  heavenRebirthEvery: 30,
 } as const;
 
 /** Factions whose soldiers can be recruited from the start. */

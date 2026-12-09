@@ -104,8 +104,8 @@ export interface Stage {
   hpMul: number;
   /** Multiplies the merit a run here earns. */
   meritMul: number;
-  /** Winning this stage opens it (none: open from the start). */
-  after?: StageId;
+  /** Winning every one of these stages opens it (none: open from the start). */
+  after?: readonly StageId[];
   waves: readonly Wave[];
   events: readonly StageEvent[];
   look: StageLook;
@@ -170,7 +170,7 @@ const ABYSS: Stage = {
   countdown: "灰燼公爵駕臨",
   hpMul: 1.15,
   meritMul: 1.5,
-  after: "graveyard",
+  after: ["graveyard"],
   waves: [
     { from: 0, rateMul: 1, weights: { imp: 3, legionary: 1 } },
     { from: 60, rateMul: 1, weights: { imp: 2, legionary: 3 } },
@@ -235,7 +235,7 @@ const SWAMP: Stage = {
   countdown: "太陽女祭司降臨",
   hpMul: 1.25,
   meritMul: 2,
-  after: "abyss",
+  after: ["abyss"],
   waves: [
     { from: 0, rateMul: 1, weights: { reedGatherer: 3, scaleWarrior: 1 } },
     { from: 60, rateMul: 1, weights: { reedGatherer: 2, scaleWarrior: 3 } },
@@ -321,7 +321,8 @@ const HEAVEN: Stage = {
   countdown: "大天使降臨",
   hpMul: 1.35,
   meritMul: 2.5,
-  after: "swamp",
+  // The last gate: every earlier battlefield won.
+  after: ["graveyard", "abyss", "swamp"],
   waves: [
     { from: 0, rateMul: 1, weights: { angelApprentice: 3, gateWarden: 1 } },
     { from: 60, rateMul: 1, weights: { angelApprentice: 2, gateWarden: 3 } },

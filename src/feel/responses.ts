@@ -148,6 +148,8 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   venom: { fx: { id: "hitSpark", palette: VENOM, every: 0.15 } },
   plague: { fx: { id: "poof", palette: VENOM, every: 0.2 } },
   shieldUp: { fx: { id: "shieldBlock", palette: GOLD, priority: 2, every: 2 } },
+  smite: { fx: { id: "smite", palette: GOLD, priority: 2 }, sound: "holyStrike", shake: 0.06 },
+  rebirth: { fx: { id: "heal", palette: GOLD, priority: 2 } },
   soldierDown: { fx: { id: "poof", priority: 2 }, sound: "soldierDown", shake: 0.08 },
   soldierRevive: { fx: { id: "heal", priority: 2 }, sound: "soldierRevive" },
   recruit: { fx: { id: "collectBurst", palette: GOLD, priority: 2 }, sound: "recruit" },

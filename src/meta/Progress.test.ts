@@ -165,6 +165,20 @@ describe("Progress", () => {
     expect(p.boosts().factions).toEqual(["demon", "lizard"]);
     expect(swamp.opened).toEqual([STAGES.heaven.name]);
     expect(p.stageOpen("heaven")).toBe(true);
+    p.pickStage("heaven");
+    const heaven = p.recordRun(report({ stage: "heaven", won: true, seconds: 600 }));
+    expect(heaven.joined).toEqual([FACTIONS.heaven.name]);
+    expect(heaven.opened).toEqual([]);
+    expect(p.boosts().factions).toEqual(["demon", "lizard", "heaven"]);
+  });
+
+  it("opens the gate of heaven only once every earlier battlefield is won", () => {
+    const p = new Progress(memoryStore());
+    p.data.cleared.push("graveyard", "swamp");
+    expect(p.stageOpen("swamp")).toBe(false);
+    expect(p.stageOpen("heaven")).toBe(false);
+    p.data.cleared.push("abyss");
+    expect(p.stageOpen("heaven")).toBe(true);
   });
 
   it("buys armory levels with merit, up to the max", () => {
