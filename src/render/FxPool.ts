@@ -16,8 +16,11 @@ interface Live {
 
 /** How fast the pool's idea of this machine's speed follows the measured draw times. */
 const LEARN_RATE = 0.05;
-/** The library's costs may be off by this much either way on some machine, and no more. */
-const SCALE_LIMITS: [number, number] = [0.5, 4];
+/**
+ * The library's costs may be off by this much either way on some machine, and no more. A slow
+ * phone can draw eight times slower than the laptop the costs were measured on.
+ */
+const SCALE_LIMITS: [number, number] = [0.5, 8];
 
 /**
  * The pixelfx effects playing right now. Drawing pixel effects costs real CPU time (a big

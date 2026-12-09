@@ -142,9 +142,10 @@ describe("FxPool", () => {
     pool.clear();
     for (let k = 0; k < 10; k++) pool.spawn("poof", k, 0);
     expect(pool.cost * pool.scale).toBeLessThanOrEqual(1);
-    // A wild reading (a GC pause) moves the estimate only a little, and never past the limits.
+    // A wild reading (a GC pause) moves the estimate only a little: it counts as the upper limit
+    // (8), learnt at 5%.
     pool.measured(1000);
-    expect(pool.scale).toBeLessThan(2.2);
+    expect(pool.scale).toBeLessThan(2.35);
   });
 
   it("draws effects where the projection puts them", () => {
