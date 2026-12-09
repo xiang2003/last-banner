@@ -39,6 +39,8 @@ export type CueName =
   | "bigHit"
   | "bossArrive"
   | "bossPhase"
+  /** A boss announces its ultimate (it lands after a long warning). */
+  | "ultimate"
   | "summon"
   /** A telegraphed attack landed; size = its radius or length (m), value = damage. */
   | "strike"

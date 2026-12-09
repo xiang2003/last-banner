@@ -5,8 +5,10 @@ import { HOSTILE_FX } from "./teamColor";
 const GROUND_Y = 0.03;
 const MAX_SHOTS = 96;
 const SHOT_HEIGHT = 0.9;
-/** Width (m) of the hostile edge round every enemy shape. */
+/** Width (m) of the hostile edge round every enemy shape… */
 const EDGE = 0.14;
+/** …and round a boss's ultimate, heavy enough to read apart from everything else on the ground. */
+const ULTIMATE_EDGE = 0.5;
 /** Enemy projectiles: a core in their own colour inside a darker hostile halo this much bigger. */
 const HALO_SCALE = 2;
 const HALO_COLOR = new THREE.Color(HOSTILE_FX).multiplyScalar(0.75);
@@ -232,7 +234,8 @@ function opacityOf(h: Hazard, now: number): number {
   switch (h.role) {
     case "strike": {
       const blink = h.at - now < 0.2 && Math.floor(now * 20) % 2 === 0 ? 0.15 : 0;
-      return 0.18 + 0.32 * t + blink;
+      // An ultimate often covers the whole screen, edge out of sight: its fill has to carry it.
+      return (h.ultimate ? 0.32 : 0.18) + 0.32 * t + blink;
     }
     case "zone":
       return 0.32 * Math.min(1, (h.at - now) / 0.6);
@@ -247,6 +250,7 @@ function opacityOf(h: Hazard, now: number): number {
  */
 export function build(h: Hazard): Part[] {
   const parts: Part[] = [];
+  const rim = h.ultimate ? ULTIMATE_EDGE : EDGE;
   const color = new THREE.Color();
   const add = (geometry: THREE.BufferGeometry, hex: number, layer: Layer = FILL_LAYER): void => {
     geometry.rotateX(-Math.PI / 2).translate(h.x, GROUND_Y, h.z);
@@ -271,7 +275,7 @@ export function build(h: Hazard): Part[] {
   switch (h.shape) {
     case "circle":
       add(new THREE.CircleGeometry(h.radius, 40), h.color);
-      edge(new THREE.RingGeometry(Math.max(0, h.radius - EDGE), h.radius, 40));
+      edge(new THREE.RingGeometry(Math.max(0, h.radius - rim), h.radius, 40));
       break;
     case "line": {
       const w = h.width * 2;
@@ -281,8 +285,8 @@ export function build(h: Hazard): Part[] {
       add(g, h.color);
       // The two long sides; a thin aim line is all edge.
       for (const side of [-1, 1]) {
-        const e = new THREE.PlaneGeometry(h.length, Math.min(EDGE, w / 2));
-        e.translate(h.length / 2, side * (w / 2 - Math.min(EDGE, w / 2) / 2), 0);
+        const e = new THREE.PlaneGeometry(h.length, Math.min(rim, w / 2));
+        e.translate(h.length / 2, side * (w / 2 - Math.min(rim, w / 2) / 2), 0);
         e.rotateZ(heading);
         edge(e);
       }
@@ -291,20 +295,20 @@ export function build(h: Hazard): Part[] {
     case "arc": {
       const start = heading - h.halfAngle;
       add(new THREE.RingGeometry(0.05, h.radius, 32, 1, start, h.halfAngle * 2), h.color);
-      edge(new THREE.RingGeometry(Math.max(0, h.radius - EDGE), h.radius, 32, 1, start, h.halfAngle * 2));
+      edge(new THREE.RingGeometry(Math.max(0, h.radius - rim), h.radius, 32, 1, start, h.halfAngle * 2));
       break;
     }
     case "ring": {
       const start = heading + h.halfAngle;
       const span = Math.PI * 2 - h.halfAngle * 2;
       add(new THREE.RingGeometry(h.inner, h.radius, 64, 1, start, span), h.color);
-      edge(new THREE.RingGeometry(Math.max(0, h.radius - EDGE), h.radius, 64, 1, start, span));
-      edge(new THREE.RingGeometry(h.inner, h.inner + EDGE, 64, 1, start, span));
+      edge(new THREE.RingGeometry(Math.max(0, h.radius - rim), h.radius, 64, 1, start, span));
+      edge(new THREE.RingGeometry(h.inner, h.inner + rim, 64, 1, start, span));
       break;
     }
     case "storm": {
       add(new THREE.CircleGeometry(h.radius, 48), h.color);
-      edge(new THREE.RingGeometry(Math.max(0, h.radius - EDGE), h.radius, 48));
+      edge(new THREE.RingGeometry(Math.max(0, h.radius - rim), h.radius, 48));
       for (let k = 0; k < h.safe.length; k += 2) {
         const dx = h.safe[k] - h.x;
         const dz = -(h.safe[k + 1] - h.z);

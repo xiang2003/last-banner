@@ -101,6 +101,14 @@ const MAX_NEAREST = 64;
 const CHILL_SLOW = 0.5;
 /** Damage multiplier on an exposed enemy (soldiers' armour-breaking hits). */
 export const EXPOSE_MUL = 1.25;
+/**
+ * What a hit is made of: blades, arrows and fists, or spells. A boss's resistance aura (the
+ * Archangel's) turns away most of one kind.
+ */
+export type DamageType = "physical" | "magic";
+/** Share of a hit that gets through a resistance against its type. */
+export const RESIST_MUL = 0.25;
+const RESIST_CODE: Record<DamageType, number> = { physical: 0, magic: 1 };
 const ARRIVE = 0.3;
 
 const ALIVE = 0;
@@ -166,6 +174,11 @@ export class EnemySwarm {
   readonly wardUntil: Float32Array;
   /** Heard a herald's rally already (it hastens each enemy once). */
   readonly rallied: Uint8Array;
+  /** Resistance (a boss's aura): until when, and against which type (RESIST_CODE). */
+  readonly resistUntil: Float32Array;
+  readonly resistType: Uint8Array;
+  /** A killing blow leaves it at 1 HP instead (a boss that rises again decides what happens next). */
+  readonly undying: Uint8Array;
   readonly animSpeed: Float32Array;
   private readonly animLoop: Uint8Array;
   private readonly grid: SpatialHash;
@@ -197,6 +210,8 @@ export class EnemySwarm {
   speedMul = 1;
   /** Multiplies every hit while set (endless mode's might, around the hero's weapons). */
   damageMul = 1;
+  /** What the hits right now are made of; set around each source's hits like `source`. */
+  damageType: DamageType = "physical";
   /** Called once when an enemy dies, at its position (index `i` is valid during the call). */
   onDeath?: (x: number, z: number, kind: number, i: number) => void;
   /** Called when an elite or boss (a kind that cannot be raised) takes damage. */
@@ -250,6 +265,9 @@ export class EnemySwarm {
     this.wardHp = f32();
     this.wardUntil = f32();
     this.rallied = u8();
+    this.resistUntil = f32();
+    this.resistType = u8();
+    this.undying = u8();
     this.animSpeed = f32();
     this.animLoop = u8();
     this.hits = new Int32Array(cap);
@@ -290,6 +308,9 @@ export class EnemySwarm {
       this.wardHp,
       this.wardUntil,
       this.rallied,
+      this.resistUntil,
+      this.resistType,
+      this.undying,
       this.animSpeed,
       this.animLoop,
     ];
@@ -357,6 +378,8 @@ export class EnemySwarm {
     this.wardHp[i] = 0;
     this.wardUntil[i] = 0;
     this.rallied[i] = 0;
+    this.resistUntil[i] = 0;
+    this.undying[i] = 0;
     this.flashUntil[i] = 0;
     // Start the walk cycle at a random point so the crowd does not march in lockstep.
     this.walk(i, this.rng());
@@ -382,6 +405,8 @@ export class EnemySwarm {
     if (this.invulnerable[i]) return false;
     amount *= this.damageMul;
     if (this.exposeUntil[i] > now) amount *= EXPOSE_MUL;
+    if (this.resistUntil[i] > now && this.resistType[i] === RESIST_CODE[this.damageType])
+      amount *= RESIST_MUL;
     if (this.wardUntil[i] > now && this.wardHp[i] > 0) {
       // The ward takes the blow first.
       const held = Math.min(amount, this.wardHp[i]);
@@ -392,6 +417,10 @@ export class EnemySwarm {
     if (this.source && this.onDamage)
       this.onDamage(this.sourceKind, this.source, Math.min(amount, this.hp[i]));
     this.hp[i] -= amount;
+    if (this.hp[i] <= 0 && this.undying[i]) {
+      this.hp[i] = Math.min(1, this.maxHp[i]);
+      return false;
+    }
     // Elites and bosses (not raisable) report their hits, for damage numbers; the crowd does not.
     if (this.onBigHit && !this.kinds[this.kind[i]].raisable) this.onBigHit(i, amount);
 
@@ -478,6 +507,19 @@ export class EnemySwarm {
     const held = this.wardUntil[i] > this.time.value ? this.wardHp[i] : 0;
     this.wardHp[i] = Math.max(held, amount);
     if (this.wardUntil[i] < until) this.wardUntil[i] = until;
+  }
+
+  /** Enemy `i` turns away most of every hit of `type` until `until` (replacing any resistance it had). */
+  resist(i: number, type: DamageType, until: number): void {
+    if (!this.isAlive(i)) return;
+    this.resistType[i] = RESIST_CODE[type];
+    this.resistUntil[i] = until;
+  }
+
+  /** The type enemy `i` resists right now, or null. */
+  resisting(i: number): DamageType | null {
+    if (this.resistUntil[i] <= this.time.value) return null;
+    return this.resistType[i] === RESIST_CODE.magic ? "magic" : "physical";
   }
 
   isWarded(i: number): boolean {

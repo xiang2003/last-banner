@@ -17,7 +17,7 @@ import {
 } from "../content/endless";
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
-import { AWAKEN, PASSIVES, type PassiveId, type WeaponId } from "../content/upgrades";
+import { AWAKEN, MAGIC_WEAPONS, PASSIVES, type PassiveId, type WeaponId } from "../content/upgrades";
 import type { Effects } from "../render/Effects";
 import { defaultRng, type Rng } from "../util/rng";
 import type { Army } from "./army/Army";
@@ -250,6 +250,7 @@ export class Session {
       eruptions: this.eruptions,
       pillars: this.pillars,
       pools: this.pools,
+      announce: (text) => this.announce(text),
     };
     parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
     parts.swarm.onBigHit = (i, amount) =>
@@ -416,10 +417,12 @@ export class Session {
         swarm.damageMul = this.weaponDamageMul;
         for (const [id, w] of this.weapons) {
           swarm.source = id;
+          swarm.damageType = MAGIC_WEAPONS.has(id) ? "magic" : "physical";
           w.update(dt, this.ctx);
           this.meter.tick("weapon", id, dt);
         }
         swarm.source = "";
+        swarm.damageType = "physical";
         swarm.damageMul = 1;
         swarm.extraKnockback = 0;
         if (this.loadout.isAwakened("armor")) this.meter.tick("awaken", "armor", dt);

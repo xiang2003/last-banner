@@ -6,7 +6,7 @@ import { ANIM, MODE, type EnemySwarm } from "../EnemySwarm";
 import type { Eruptions } from "../Eruptions";
 import type { Pillars } from "../Pillars";
 import type { Pools } from "../Pools";
-import type { Hazards } from "../Hazards";
+import type { HazardSpec, Hazards } from "../Hazards";
 import { RITUAL } from "./EnemyAI";
 
 /** What a boss controller may read and act on each frame. */
@@ -27,6 +27,32 @@ export interface BossContext {
   pools?: Pools;
   /** The stage's pillars of light (the Archangel calls judgement down through them). */
   pillars?: Pillars;
+  /** Show a line across the middle of the screen (a boss names its ultimate). */
+  announce?: (text: string) => void;
+}
+
+/**
+ * A final boss's ultimate: named on screen, warned three times as long as its other attacks and
+ * drawn with a heavy edge, it takes half the max HP of the hero and of every soldier it catches.
+ * Late in a run the hero's weapons tear through a boss; this is what still has to be respected.
+ */
+export const ULTIMATE = {
+  warn: 3,
+  share: 0.5,
+  color: 0xffb020,
+} as const;
+
+/** Announce `name` and lay down an ultimate of shape `spec` (it lands after ULTIMATE.warn). */
+function ultimate(ctx: BossContext, i: number, name: string, spec: HazardSpec): void {
+  const { swarm: s, hazards, now } = ctx;
+  ctx.announce?.(`${name}！`);
+  hazards.cues?.emit("ultimate", s.x[i], s.z[i]);
+  hazards.strike(now, ULTIMATE.warn, 0, {
+    color: ULTIMATE.color,
+    ...spec,
+    share: ULTIMATE.share,
+    ultimate: true,
+  });
 }
 
 /** Drives one boss in the swarm, found each frame by its uid. */
@@ -245,16 +271,38 @@ export const ARCHANGEL = {
   summonEvery: 15,
   summonKnights: 2,
   summonApprentices: 3,
-  /** At this HP share she spreads her wings: a ward of this share of her max HP (once, held this long), and she radiates blades. */
-  wingsAt: 0.5,
-  wingsWard: 0.12,
-  wingsWardSeconds: 15,
+  /**
+   * Final judgement (her ultimate): light falls on everything around the hero but one pillar about
+   * `finalSafeAt` metres away, on her side. First this long after she arrives, then every `finalEvery`.
+   */
+  finalFirst: 12,
+  finalEvery: 20,
+  finalRadius: 15,
+  finalSafeAt: 6,
+  finalReach: 12,
+  /**
+   * How much a pillar's distance from her counts against it, next to its distance from `finalSafeAt`:
+   * the shelter tends to lie on her side, so dodging brings the hero back into the fight.
+   */
+  finalTowardHer: 0.5,
+  /** The first time she falls she lies for `reviveSeconds` (untouchable), then rises with this share of her max HP. */
+  reviveSeconds: 3,
+  reviveHp: 0.5,
+  /**
+   * Risen, she takes turns warding herself against blades (physical) and spells (magic): each
+   * aura lasts `auraSeconds` and the next comes `auraEvery` after it began, the first `auraFirst`
+   * after she rises.
+   */
+  auraFirst: 2,
+  auraEvery: 12,
+  auraSeconds: 6,
+  /** Risen, she radiates blades. */
   radianceEvery: 3.2,
   radianceShots: 10,
   radianceSpeed: 8,
   radianceDamage: 14,
-  /** Judgement comes this much sooner with her wings spread. */
-  wingsJudgement: 0.7,
+  /** Judgement comes this much sooner once she has risen. */
+  risenJudgement: 0.7,
   castTime: 1.0,
 } as const;
 
@@ -271,6 +319,10 @@ const BLOWGUN = ENEMY_INDEX.blowgunHunter;
 const SUN = 0xffd04a;
 const WAR = 0xff8a3a;
 const HOLY = 0xffd870;
+/** The Archangel's aura against spells (her aura against blades is HOLY). */
+const SPELL_WARD = 0x7fb8ff;
+/** The safe circle of her final judgement where no pillars stand (they always do in heaven). */
+const FINAL_SAFE_RADIUS = 2.6;
 const PEGASUS = ENEMY_INDEX.pegasusKnight;
 const APPRENTICE = ENEMY_INDEX.angelApprentice;
 /** Kinds the Chief's war cry rouses: the lizardfolk. */
@@ -1218,30 +1270,53 @@ export class AvengerBrain implements BossBrain {
 export class ArchangelBrain implements BossBrain {
   readonly enemy = "archangel" as const;
   status = "";
-  winged = false;
+  /** She has fallen once and risen again (phase 2). */
+  risen = false;
+  /** Until when she lies fallen (0 = standing). */
+  private fallenUntil = 0;
   private swordTimer: number = ARCHANGEL.swordEvery * 0.5;
   private judgementTimer: number = ARCHANGEL.judgementEvery * 0.6;
   private summonTimer: number = ARCHANGEL.summonEvery * 0.5;
+  private finalTimer: number = ARCHANGEL.finalFirst;
   private radianceTimer = 0;
+  private auraTimer = 0;
+  private auras = 0;
   private summons = 0;
   private castUntil = 0;
+  private judgingUntil = 0;
+  private finalUntil = 0;
+  private glowAt = 0;
   /** Scratch: the pillar sites a judgement strikes (x, z pairs). */
   private readonly sites: number[] = [];
 
   constructor(readonly uid: number) {}
 
   update(ctx: BossContext, i: number): void {
-    const { swarm: s, dt } = ctx;
-    if (!this.winged && s.hp[i] <= s.maxHp[i] * ARCHANGEL.wingsAt) this.wings(ctx, i);
+    const { swarm: s, dt, now } = ctx;
+    if (this.fallenUntil > 0) {
+      if (now >= this.fallenUntil) this.rise(ctx, i);
+      return;
+    }
+    // Until she has risen, a killing blow only brings her down.
+    s.undying[i] = this.risen ? 0 : 1;
+    if (!this.risen && s.hp[i] <= 1) {
+      this.fall(ctx, i);
+      return;
+    }
     this.move(ctx, i);
     this.swordTimer -= dt;
     if (this.swordTimer <= 0) {
       this.swordTimer = ARCHANGEL.swordEvery;
       this.swords(ctx, i);
     }
+    this.finalTimer -= dt;
+    if (this.finalTimer <= 0) {
+      this.finalTimer = ARCHANGEL.finalEvery;
+      this.finalJudgement(ctx, i);
+    }
     this.judgementTimer -= dt;
     if (this.judgementTimer <= 0) {
-      this.judgementTimer = ARCHANGEL.judgementEvery * (this.winged ? ARCHANGEL.wingsJudgement : 1);
+      this.judgementTimer = ARCHANGEL.judgementEvery * (this.risen ? ARCHANGEL.risenJudgement : 1);
       this.judgement(ctx, i);
     }
     this.summonTimer -= dt;
@@ -1251,16 +1326,36 @@ export class ArchangelBrain implements BossBrain {
       if (this.summons++ % 2 === 0) summonRing(ctx, i, PEGASUS, ARCHANGEL.summonKnights, HOLY);
       else summonRing(ctx, i, APPRENTICE, ARCHANGEL.summonApprentices, HOLY);
     }
-    if (!this.winged) {
-      if (ctx.now >= this.castUntil) this.status = "";
-      return;
+    if (this.risen) {
+      this.radianceTimer -= dt;
+      if (this.radianceTimer <= 0) {
+        this.radianceTimer = ARCHANGEL.radianceEvery;
+        this.radiance(ctx, i);
+      }
+      this.auraTimer -= dt;
+      if (this.auraTimer <= 0) {
+        this.auraTimer = ARCHANGEL.auraEvery;
+        this.aura(ctx, i);
+      }
     }
-    this.radianceTimer -= dt;
-    if (this.radianceTimer <= 0) {
-      this.radianceTimer = ARCHANGEL.radianceEvery;
-      this.radiance(ctx, i);
+    const resist = s.resisting(i);
+    // A faint ring in the aura's colour keeps it visible on her while it holds.
+    if (resist && now >= this.glowAt) {
+      this.glowAt = now + 0.5;
+      ctx.effects?.ring(s.x[i], s.z[i], 1.6, resist === "magic" ? SPELL_WARD : HOLY, 0.5);
     }
-    this.status = s.isWarded(i) ? "聖翼護盾" : "展翼";
+    this.status =
+      now < this.finalUntil
+        ? "最終審判"
+        : resist === "physical"
+          ? "聖盾：物理減傷"
+          : resist === "magic"
+            ? "靈光：法術減傷"
+            : now < this.judgingUntil
+              ? "審判"
+              : this.risen
+                ? "展翼"
+                : "";
   }
 
   private move(ctx: BossContext, i: number): void {
@@ -1284,16 +1379,42 @@ export class ArchangelBrain implements BossBrain {
     this.castUntil = ctx.now + ARCHANGEL.castTime;
   }
 
-  private wings(ctx: BossContext, i: number): void {
+  /** The blow that would have killed her: she falls, untouchable, and gathers light to rise. */
+  private fall(ctx: BossContext, i: number): void {
     const s = ctx.swarm;
-    this.winged = true;
+    this.fallenUntil = ctx.now + ARCHANGEL.reviveSeconds;
+    this.status = "復活中";
+    s.invulnerable[i] = 1;
+    s.mode[i] = MODE.hold;
+    s.act(i, ANIM.death, ARCHANGEL.reviveSeconds * 0.5);
+    ctx.effects?.blast(s.x[i], s.z[i], 2.5, HOLY);
+    ctx.hazards.cues?.emit("bossPhase", s.x[i], s.z[i], 0, 1);
+  }
+
+  private rise(ctx: BossContext, i: number): void {
+    const s = ctx.swarm;
+    this.fallenUntil = 0;
+    this.risen = true;
     this.status = "展翼";
+    s.invulnerable[i] = 0;
+    s.undying[i] = 0;
+    s.hp[i] = s.maxHp[i] * ARCHANGEL.reviveHp;
     this.cast(ctx, i);
     this.radianceTimer = ARCHANGEL.castTime;
-    s.ward(i, s.maxHp[i] * ARCHANGEL.wingsWard, ctx.now + ARCHANGEL.wingsWardSeconds);
+    this.auraTimer = ARCHANGEL.auraFirst;
+    ctx.announce?.("大天使展翼再臨！");
     ctx.hazards.cues?.emit("ward", s.x[i], s.z[i], 2.2);
     ctx.effects?.blast(s.x[i], s.z[i], 3.5, HOLY);
     ctx.hazards.cues?.emit("bossPhase", s.x[i], s.z[i], 0, 2);
+  }
+
+  /** Blades and spells by turns: most of one kind glances off her for a while. */
+  private aura(ctx: BossContext, i: number): void {
+    const s = ctx.swarm;
+    const type = this.auras++ % 2 === 0 ? "physical" : "magic";
+    s.resist(i, type, ctx.now + ARCHANGEL.auraSeconds);
+    this.glowAt = ctx.now;
+    ctx.hazards.cues?.emit("ward", s.x[i], s.z[i], 2.2);
   }
 
   private swords(ctx: BossContext, i: number): void {
@@ -1322,7 +1443,7 @@ export class ArchangelBrain implements BossBrain {
     const def = pillars?.def;
     if (!pillars || !def) return;
     this.cast(ctx, i);
-    this.status = "審判";
+    this.judgingUntil = now + ARCHANGEL.castTime;
     const sites = this.sites;
     sites.length = 0;
     pillars.forEachPillar(hx, hz, def.reach, (x, z) => sites.push(x, z));
@@ -1336,6 +1457,43 @@ export class ArchangelBrain implements BossBrain {
         color: HOLY,
       });
     }
+  }
+
+  /** Her ultimate: light over everything around the hero but one pillar a short run away. */
+  private finalJudgement(ctx: BossContext, i: number): void {
+    const { swarm: s, now, hx, hz, pillars, rng } = ctx;
+    const bx = s.x[i];
+    const bz = s.z[i];
+    let sx = 0;
+    let sz = 0;
+    let best = Infinity;
+    pillars?.forEachPillar(hx, hz, ARCHANGEL.finalReach, (px, pz) => {
+      const off =
+        Math.abs(Math.hypot(px - hx, pz - hz) - ARCHANGEL.finalSafeAt) +
+        ARCHANGEL.finalTowardHer * Math.hypot(px - bx, pz - bz);
+      if (off < best) {
+        best = off;
+        sx = px;
+        sz = pz;
+      }
+    });
+    if (best === Infinity) {
+      const a = rng() * Math.PI * 2;
+      sx = hx + Math.cos(a) * ARCHANGEL.finalSafeAt;
+      sz = hz + Math.sin(a) * ARCHANGEL.finalSafeAt;
+    }
+    this.cast(ctx, i);
+    this.finalUntil = now + ULTIMATE.warn;
+    // Her other judgement waits until this one has landed, so the safe pillar is the only question.
+    this.judgementTimer = Math.max(this.judgementTimer, ULTIMATE.warn + 0.5);
+    ultimate(ctx, i, "最終審判", {
+      shape: "storm",
+      x: hx,
+      z: hz,
+      radius: ARCHANGEL.finalRadius,
+      safe: [sx, sz],
+      safeRadius: pillars?.def?.radius ?? FINAL_SAFE_RADIUS,
+    });
   }
 
   /** A ring of blades flying out from her. */

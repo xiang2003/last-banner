@@ -28,6 +28,8 @@ function hazard(over: Partial<Hazard>): Hazard {
     burnLethal: false,
     poison: 0,
     pool: 0,
+    share: 0,
+    ultimate: false,
     color: 0xff2a55,
     ...over,
   };
@@ -100,5 +102,27 @@ describe("HazardView", () => {
     v.update(1);
     expect(drawn(batches[1])).toBeGreaterThan(0);
     expect(drawn(batches[2])).toBeGreaterThan(0);
+  });
+});
+
+/** Ground area covered by a hazard's hostile edge. */
+function edgeArea(h: Hazard): number {
+  let area = 0;
+  for (const p of build(h)) {
+    if (p.layer !== 3) continue;
+    const v = p.positions;
+    for (let k = 0; k < p.index.length; k += 3) {
+      const [a, b, c] = [p.index[k] * 3, p.index[k + 1] * 3, p.index[k + 2] * 3];
+      area += Math.abs((v[b] - v[a]) * (v[c + 2] - v[a + 2]) - (v[c] - v[a]) * (v[b + 2] - v[a + 2])) / 2;
+    }
+  }
+  return area;
+}
+
+describe("build", () => {
+  it("gives a boss's ultimate a much heavier edge than any other strike", () => {
+    const plain = edgeArea(hazard({ radius: 4 }));
+    const ultimate = edgeArea(hazard({ radius: 4, ultimate: true }));
+    expect(ultimate).toBeGreaterThan(plain * 3);
   });
 });

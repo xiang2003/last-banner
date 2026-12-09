@@ -320,6 +320,18 @@ export const AWAKEN = {
 } as const satisfies Record<PassiveId, object>;
 
 export type WeaponId = keyof typeof WEAPONS;
+
+/**
+ * Weapons whose hits are spells (magic damage); the rest are blades and hammers (physical). An
+ * evolved weapon keeps its base weapon's type.
+ */
+export const MAGIC_WEAPONS: ReadonlySet<WeaponId> = new Set<WeaponId>([
+  "fireball",
+  "chain",
+  "frost",
+  "arcane",
+  "holy",
+]);
 export type PassiveId = keyof typeof PASSIVES;
 
 export const STARTING_WEAPON: WeaponId = "whirl";

@@ -72,7 +72,27 @@ function escape(hazards: Hazards, hero: Hero, now: number): [number, number] | n
   const hz = hero.position.z;
   if (!inDanger(hazards, hx, hz, now)) return null;
   for (const [ox, oz] of ESCAPES) if (!inDanger(hazards, hx + ox, hz + oz, now)) return [ox, oz];
-  return null;
+  return ultimateShelter(hazards, hx, hz);
+}
+
+/**
+ * A boss's ultimate covers more ground than any nearby escape point: run for the nearest of its
+ * safe circles, as a player reads the screen. (Only ultimates, so earlier strikes play as before.)
+ */
+function ultimateShelter(hazards: Hazards, hx: number, hz: number): [number, number] | null {
+  let best: [number, number] | null = null;
+  let bestD = Infinity;
+  for (const h of hazards.list) {
+    if (!h.ultimate || h.role !== "strike") continue;
+    for (let k = 0; k < h.safe.length; k += 2) {
+      const d = Math.hypot(h.safe[k] - hx, h.safe[k + 1] - hz);
+      if (d < bestD) {
+        bestD = d;
+        best = [h.safe[k] - hx, h.safe[k + 1] - hz];
+      }
+    }
+  }
+  return best;
 }
 
 function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector, wander: number): void {

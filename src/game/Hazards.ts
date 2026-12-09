@@ -60,6 +60,13 @@ export interface Hazard {
   poison: number;
   /** Strike: leaves a poison pool of its radius for this many seconds where it lands (0 = none). */
   pool: number;
+  /**
+   * Strike: instead of `damage`, it takes this share of the max HP of each one it hits (0 = use
+   * `damage`). A boss's ultimate: as dangerous at the end of a run as at its start.
+   */
+  share: number;
+  /** A boss's ultimate: drawn with a heavy edge so it stands out from everything else. */
+  ultimate: boolean;
   color: number;
 }
 
@@ -241,13 +248,13 @@ export class Hazards {
         if (harmful) {
           if (Hazards.contains(h, hx, hz, HERO_RADIUS)) {
             // Invulnerability stops the blow, not the fire: being hit a moment ago is no shelter.
-            hero.takeDamage(h.damage, now);
+            hero.takeDamage(h.share > 0 ? hero.maxHp * h.share : h.damage, now);
             hero.ignite(h.burn, now, h.burnLethal);
           }
           if (army) {
             for (const s of army.list) {
               if (s.alive && Hazards.contains(h, s.position.x, s.position.z, SOLDIER_RADIUS)) {
-                army.hurt(s, h.damage, now);
+                army.hurt(s, h.share > 0 ? s.maxHp * h.share : h.damage, now);
               }
             }
           }
@@ -430,6 +437,8 @@ export class Hazards {
     h.burnLethal = spec.burnLethal ?? false;
     h.poison = spec.poison ?? 0;
     h.pool = spec.pool ?? 0;
+    h.share = spec.share ?? 0;
+    h.ultimate = spec.ultimate ?? false;
     h.color = spec.color ?? 0xff4a3a;
     this.list.push(h);
     return h;
@@ -474,6 +483,8 @@ function blank(): Hazard {
     burnLethal: false,
     poison: 0,
     pool: 0,
+    share: 0,
+    ultimate: false,
     color: 0,
   };
 }
