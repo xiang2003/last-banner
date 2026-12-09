@@ -12,8 +12,8 @@ export interface MoveVector {
 }
 
 /**
- * Keyboard (WASD / arrows) and a floating virtual stick for touch or mouse drag on the left of
- * the screen. Produces one movement vector with length ≤ 1.
+ * Keyboard (WASD / arrows) and a floating virtual stick: a finger can start it anywhere on the
+ * picture, a mouse on the left of the screen. Produces one movement vector with length ≤ 1.
  */
 export class Input {
   private readonly keys = new Set<string>();
@@ -40,8 +40,14 @@ export class Input {
     });
 
     surface.addEventListener("pointerdown", (e) => {
-      if (this.stick.id !== -1 || e.clientX > window.innerWidth * 0.6) return;
-      surface.setPointerCapture(e.pointerId);
+      if (this.stick.id !== -1) return;
+      if (e.pointerType === "mouse" && e.clientX > window.innerWidth * 0.6) return;
+      // Capture keeps the drag when the finger slides off the canvas; without it the stick still works.
+      try {
+        surface.setPointerCapture(e.pointerId);
+      } catch {
+        // A pointer the browser no longer tracks (it was lifted at once, or was synthesised).
+      }
       Object.assign(this.stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 });
       this.drawStick();
     });

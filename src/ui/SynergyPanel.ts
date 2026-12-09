@@ -47,7 +47,8 @@ function el<K extends keyof HTMLElementTagNameMap>(
 /**
  * The synergy column on the left of the screen, in the manner of auto-battlers: one row per
  * synergy the army has, active ones first. Each row is the icon in a tier-coloured frame, the count
- * toward the next tier and the tier steps; hovering a row shows every tier's effect.
+ * toward the next tier and the tier steps; hovering a row (or tapping it, on a touch screen) shows
+ * every tier's effect.
  */
 export class SynergyPanel {
   private readonly root: HTMLDivElement;
@@ -55,6 +56,23 @@ export class SynergyPanel {
 
   constructor(parent: HTMLElement) {
     this.root = el(parent, "div", "ui-traits");
+    // Touch: a tap opens a row's effects and closes the others; a tap anywhere else closes them.
+    this.root.addEventListener("click", (e) => {
+      const row = (e.target as HTMLElement).closest<HTMLElement>(".ui-trait");
+      for (const r of this.root.querySelectorAll(".ui-trait.open")) if (r !== row) r.classList.remove("open");
+      row?.classList.toggle("open");
+    });
+    window.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (!this.root.contains(e.target as Node)) this.closeTips();
+      },
+      { capture: true },
+    );
+  }
+
+  private closeTips(): void {
+    for (const r of this.root.querySelectorAll(".ui-trait.open")) r.classList.remove("open");
   }
 
   update(states: readonly SynergyState[], emblem = HERO_EMBLEM): void {

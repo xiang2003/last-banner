@@ -8,9 +8,12 @@ function numberParam(name: string, fallback: number, min: number, max: number): 
 }
 
 export const CONFIG = {
-  /** Internal render height in game pixels; the width follows the window's aspect ratio. */
+  /**
+   * Internal render height in game pixels for a 16:9 window; other shapes keep the same pixels per
+   * metre (see render/viewFit.ts).
+   */
   pixelHeight: numberParam("px", 270, 135, 540),
-  /** World metres visible from the top to the bottom of the screen. */
+  /** Screen metres visible from the top to the bottom of a 16:9 window (other shapes: viewFit.ts). */
   viewHeightMeters: 12,
   cameraPitchDeg: 55,
   cameraDistance: 40,

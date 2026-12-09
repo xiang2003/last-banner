@@ -39,6 +39,7 @@ import { PillarView } from "./render/PillarView";
 import { PoolView } from "./render/PoolView";
 import { VentView } from "./render/VentView";
 import { CampScreen } from "./ui/CampScreen";
+import { watchTouch } from "./ui/dom";
 import { GameUi } from "./ui/GameUi";
 import { HeroSelect } from "./ui/HeroSelect";
 import { PauseMenu } from "./ui/PauseMenu";
@@ -378,9 +379,19 @@ async function main(): Promise<void> {
     if (mode === "heroes") wearHero(id);
   };
   const hud = new Hud(app, CONFIG.showHud);
+  watchTouch();
   const hint = app.appendChild(document.createElement("div"));
   hint.className = "hint";
-  hint.textContent = "WASD／方向鍵／左側拖曳 移動　空白鍵 切換陣形　Esc 暫停　M 靜音";
+  const keysHint = hint.appendChild(document.createElement("span"));
+  keysHint.className = "key";
+  keysHint.textContent = "WASD／方向鍵／拖曳 移動　空白鍵 切換陣形　Esc 暫停　M 靜音";
+  const touchHint = hint.appendChild(document.createElement("span"));
+  touchHint.className = "touch-only";
+  touchHint.textContent = "按住畫面拖曳移動　點羈絆圖示看效果";
+  // A phone switching apps (or a call coming in) leaves the run paused, not running unseen.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && mode === "run") pause.suspend();
+  });
   showMenu("title");
 
   const input = new Input(renderer.domElement, app);

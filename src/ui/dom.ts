@@ -11,14 +11,39 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
+/**
+ * Set `target`'s text to `text` followed by its keyboard shortcut, e.g. 出征（Enter）. The shortcut
+ * sits in a `key` span, which touch screens hide (see the `touch` class in watchTouch).
+ */
+export function keyLabel(target: HTMLElement, text: string, key?: string): void {
+  target.textContent = text;
+  if (key) el(target as HTMLElement, "span", "key", `（${key}）`);
+}
+
+/**
+ * Mark the page as played by touch (the `touch` class on <html>) while the last pointer used was a
+ * finger, or the device has no fine pointer at all: keyboard hints hide and touch hints show.
+ */
+export function watchTouch(): void {
+  const root = document.documentElement;
+  root.classList.toggle("touch", matchMedia("(pointer: coarse)").matches);
+  window.addEventListener(
+    "pointerdown",
+    (e) => root.classList.toggle("touch", e.pointerType === "touch" || e.pointerType === "pen"),
+    { capture: true },
+  );
+}
+
 /** A button that never takes focus (Space and Enter are game keys) and runs `onClick`. */
 export function button(
   parent: HTMLElement,
   className: string,
   text: string,
   onClick: () => void,
+  key?: string,
 ): HTMLButtonElement {
-  const b = el(parent, "button", className, text);
+  const b = el(parent, "button", className);
+  keyLabel(b, text, key);
   b.tabIndex = -1;
   b.addEventListener("mousedown", (e) => e.preventDefault());
   b.addEventListener("click", onClick);

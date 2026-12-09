@@ -9,11 +9,12 @@ import type { Soldier } from "../game/army/Soldier";
 import { describeOffer, type Offer } from "../game/progression";
 import type { Session } from "../game/Session";
 import type { SoundSink } from "../feel/Feel";
+import { viewHeightFor } from "../render/viewFit";
 import { CONFIG } from "../config";
 import type { RunOutcome } from "../meta/Progress";
 import { drawPixelArt } from "../render/markers";
 import { shortNumber } from "../util/format";
-import { button, clock, el } from "./dom";
+import { button, clock, el, keyLabel } from "./dom";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 
 /** Seconds the death animation plays before the game-over panel appears. */
@@ -24,6 +25,8 @@ const LOW_HP = 0.3;
 const KILL_POP = 100;
 /** Seconds between card entrances. */
 const CARD_STAGGER = 0.06;
+/** Card taps this soon (ms) after a draft opens are ignored. */
+const TAP_GUARD_MS = 350;
 /** The boss pointer keeps this many CSS pixels from the screen edge… */
 const POINTER_MARGIN = 46;
 /** …and shows only when the boss is further out than this share of the half-screen. */
@@ -88,6 +91,8 @@ export class GameUi {
   private readonly banishButton: HTMLButtonElement;
   /** The next card picked is banished instead of taken. */
   private banishing = false;
+  /** When the current draft's cards appeared (taps right after are ignored). */
+  private draftShownAt = 0;
   private readonly gameOver: HTMLDivElement;
   private readonly endTitle: HTMLDivElement;
   private readonly summary: HTMLDivElement;
@@ -124,7 +129,7 @@ export class GameUi {
     // Two bars drawn in CSS, so the icon does not depend on a font having the glyph.
     el(this.pauseButton, "span", "ui-pause-bar");
     el(this.pauseButton, "span", "ui-pause-bar");
-    this.pauseButton.title = "暫停（Esc）";
+    this.pauseButton.title = "暫停";
     this.pauseButton.setAttribute("aria-label", "暫停");
     this.countdown = el(top, "div", "ui-countdown");
     this.bossBar = el(top, "div", "ui-bossbar");
@@ -171,8 +176,8 @@ export class GameUi {
     this.statsBox = el(endBody, "div", "ui-stats");
     this.meritBox = el(endBody, "div", "ui-merit");
     const endButtons = el(this.gameOver, "div", "ui-end-buttons");
-    button(endButtons, "menu-button primary", "再戰（Enter）", () => this.again());
-    button(endButtons, "menu-button", "回營地（C）", () => this.toCamp());
+    button(endButtons, "menu-button primary", "再戰", () => this.again(), "Enter");
+    button(endButtons, "menu-button", "回營地", () => this.toCamp(), "C");
 
     window.addEventListener("keydown", (e) => {
       if (!this.visible) return;
@@ -365,7 +370,9 @@ export class GameUi {
   private updateBossPointer(bar: ReturnType<Session["bossBar"]>): void {
     const hero = this.session.hero.position;
     const playing = this.session.state === "playing";
-    const pxPerMeter = window.innerHeight / CONFIG.viewHeightMeters;
+    const aspect = window.innerWidth / window.innerHeight;
+    const metres = viewHeightFor(aspect, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
+    const pxPerMeter = window.innerHeight / metres;
     const dx = bar ? (bar.x - hero.x) * pxPerMeter : 0;
     const dy = bar ? (bar.z - hero.z) * SIN_PITCH * pxPerMeter : 0;
     const halfW = window.innerWidth / 2;
@@ -440,8 +447,7 @@ export class GameUi {
     this.levelUp.classList.toggle("chest", chest);
     this.levelUp.classList.toggle("evolve", evolve);
     this.levelUp.classList.toggle("corrupt", corrupt);
-    const keys = s.offers.map((_, i) => i + 1).join(" / ");
-    this.levelUpHint.textContent = `按 ${keys} 或點擊`;
+    this.draftShownAt = performance.now();
     this.renderTools();
     this.cards.replaceChildren();
     s.offers.forEach((offer, i) => {
@@ -453,13 +459,17 @@ export class GameUi {
       );
       card.style.animationDelay = `${i * CARD_STAGGER}s`;
       card.addEventListener("mouseenter", () => this.sound?.play("uiMove"));
-      el(card, "span", "ui-card-key", String(i + 1));
+      el(card, "span", "ui-card-key key", String(i + 1));
       el(card, "span", "ui-card-title", d.title);
       el(card, "span", "ui-card-tag", d.tag);
       if (offer.kind === "recruit") this.recruitBadges(card, offer.id, offer.star);
       el(card, "span", "ui-card-text", d.text);
       if (d.note) el(card, "span", "ui-card-note", d.note);
-      card.addEventListener("click", () => this.pick(i));
+      card.addEventListener("click", () => {
+        // A finger still on the screen from steering must not pick a card that just appeared under it.
+        if (performance.now() - this.draftShownAt < TAP_GUARD_MS) return;
+        this.pick(i);
+      });
     });
   }
 
@@ -516,14 +526,17 @@ export class GameUi {
     const { rerolls, banishes } = s.boosts;
     this.tools.style.display = rerolls > 0 || banishes > 0 ? "flex" : "none";
     this.rerollButton.style.display = rerolls > 0 ? "" : "none";
-    this.rerollButton.textContent = `重抽（R）×${s.rerolls}`;
+    keyLabel(this.rerollButton, `重抽 ×${s.rerolls}`, "R");
     this.rerollButton.disabled = !s.canReroll;
     this.banishButton.style.display = banishes > 0 ? "" : "none";
-    this.banishButton.textContent = this.banishing ? "取消放逐（B）" : `放逐（B）×${s.banishes}`;
+    keyLabel(this.banishButton, this.banishing ? "取消放逐" : `放逐 ×${s.banishes}`, "B");
     this.banishButton.disabled = !this.banishing && !s.offers.some((_, i) => s.canBanish(i));
     this.banishButton.classList.toggle("danger", this.banishing);
     this.levelUp.classList.toggle("banishing", this.banishing);
-    if (this.banishing) this.levelUpHint.textContent = "選擇要放逐的卡：本局不再出現";
+    // The hint: which keys pick (hidden on touch screens), or what banishing does.
+    const keys = s.offers.map((_, i) => i + 1).join(" / ");
+    this.levelUpHint.textContent = this.banishing ? "選擇要放逐的卡：本局不再出現" : `按 ${keys} 或點擊`;
+    this.levelUpHint.classList.toggle("key", !this.banishing);
   }
 
   /** Red flash when the hero is hurt, a pulse while HP is low, a pop every hundred kills. */

@@ -1551,3 +1551,75 @@ body {
     flex-wrap: wrap;
   }
 }
+
+/* ---------- Touch screens ---------- */
+
+/* Keyboard shortcuts and hints hide where the last pointer was a finger (ui/dom.ts watchTouch);
+   touch-only hints show instead. */
+.touch .key {
+  display: none !important;
+}
+
+.touch-only {
+  display: none;
+}
+
+.touch .touch-only {
+  display: inline;
+}
+
+/* Tap a synergy for its effects (the mouse hovers instead). */
+.touch .ui-trait {
+  pointer-events: auto;
+}
+
+.ui-trait.open .ui-trait-tip {
+  display: block;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+/* Short screens (a phone held sideways): the synergy column shows icons only and wraps into a
+   second column above the health bar; the soldier list gets denser and stops above the formation
+   button. */
+@media (max-height: 520px) {
+  .ui-traits {
+    top: 56px;
+    flex-wrap: wrap;
+    max-height: calc(100vh - 56px - 92px);
+    align-content: flex-start;
+  }
+
+  .ui-trait-body {
+    display: none;
+  }
+
+  .ui-trait-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .ui-trait-img {
+    width: 17px;
+  }
+
+  .ui-army {
+    top: 56px;
+    width: 140px;
+    gap: 2px;
+    font-size: 10px;
+    max-height: calc(100vh - 56px - 92px);
+    overflow: hidden;
+  }
+
+  .ui-army-list {
+    gap: 1px;
+  }
+
+  .ui-soldier-trait {
+    display: none;
+  }
+}
