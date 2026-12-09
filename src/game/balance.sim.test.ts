@@ -9,7 +9,9 @@
  * joins the recruits ("demon": a maxed camp that builds around the demons); it is a new way to build
  * an army, not a must-pick: the graveyard stays in its band and neither stage gets much easier.
  * M12b's: the same for the lizardfolk once the swamp is cleared ("lizard", against the "veteran"
- * camp's free picks on the graveyard and the swamp).
+ * camp's free picks on the graveyard and the swamp). M12d's: the same for the heavenly host once the
+ * gate of heaven is cleared ("celestial", against the "conqueror" camp's free picks on the graveyard
+ * and the gate).
  * M11's: endless mode ("endless": a maxed camp that has won both stages, on the graveyard) reports how
  * long a run lasts; the goal is a median of 18–25 minutes, asserted once the mode is tuned.
  * Slow (minutes), so it is not part of `npm test`; run it with `npm run sim` after changing
@@ -29,7 +31,7 @@ import type { MoveVector } from "./Input";
 import { Bot, BOT_STEP } from "./Bot";
 import { Session } from "./Session";
 
-// Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss, SIM_ONLY=demon, SIM_ONLY=lizard or SIM_ONLY=endless,
+// Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss, SIM_ONLY=demon, SIM_ONLY=lizard, SIM_ONLY=celestial or SIM_ONLY=endless,
 // SIM_HERO=paladin, SIM_SEEDS=1,2,3, SIM_FACTION=horde to build the "demon" runs around another
 // faction, SIM_TRACE=1 to log boss fights every 20 s); the sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
@@ -39,7 +41,7 @@ declare const process: { env: Record<string, string | undefined> };
  * a maxed camp that has cleared the abyss and builds around the demons it can now recruit (demon),
  * or a maxed camp that has won both earlier stages and picks freely (veteran: the swamp's camp).
  */
-type Picks = "solo" | "army" | "maxed" | "demon" | "veteran" | "lizard" | "conqueror";
+type Picks = "solo" | "army" | "maxed" | "demon" | "veteran" | "lizard" | "conqueror" | "celestial";
 
 const MAXED_BOOSTS: RunBoosts = boostsFor(
   Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
@@ -65,6 +67,13 @@ const SWAMP_CLEARED_BOOSTS: RunBoosts = boostsFor(
   ["graveyard", "abyss", "swamp"],
 );
 
+/** A camp that has won every stage: the heavenly host joins its recruits (M12d's "celestial" runs). */
+const HEAVEN_CLEARED_BOOSTS: RunBoosts = boostsFor(
+  Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
+  new Set(UNLOCK_IDS),
+  ["graveyard", "abyss", "swamp", "heaven"],
+);
+
 /** Soldier types of a faction. */
 function typesOf(faction: string): Set<string> {
   return new Set(
@@ -73,12 +82,13 @@ function typesOf(faction: string): Set<string> {
 }
 
 /**
- * The faction a "demon" or "lizard" run builds around: its own, or SIM_FACTION=horde etc. to
+ * The faction a "demon", "lizard" or "celestial" run builds around: its own, or SIM_FACTION=horde etc. to
  * compare another one.
  */
 const BUILT_TYPES = {
   demon: typesOf(process.env.SIM_FACTION ?? "demon"),
   lizard: typesOf(process.env.SIM_FACTION ?? "lizard"),
+  celestial: typesOf(process.env.SIM_FACTION ?? "heaven"),
 };
 
 const STEP = BOT_STEP;
@@ -118,6 +128,10 @@ const DEMON_EXTRA_WINS = 3;
 const LIZARD_WIN_RATE: [number, number] = [0.3, 0.9];
 /** …and on neither stage wins far more often than the veteran camp's free picks (seeds out of ten). */
 const LIZARD_EXTRA_WINS = 3;
+/** Built around the heavenly host, a camp that won every stage wins the graveyard in this band… */
+const CELESTIAL_WIN_RATE: [number, number] = [0.3, 0.9];
+/** …and on neither stage wins far more often than the conqueror camp's free picks (seeds out of ten). */
+const CELESTIAL_EXTRA_WINS = 3;
 /** …and the median army run reaches the Death Knight's minute at least. */
 const ARMY_MEDIAN_MIN = 480;
 /** The army matters: recruiting buys this much more time (median) than going solo. */
@@ -225,7 +239,9 @@ function play(
           ? DEMON_BOOSTS
           : picks === "lizard" || picks === "conqueror"
             ? SWAMP_CLEARED_BOOSTS
-            : NO_BOOSTS;
+            : picks === "celestial"
+              ? HEAVEN_CLEARED_BOOSTS
+              : NO_BOOSTS;
   session.restart(boosts, heroId, stageId, endless);
   const giveUpAt = endless ? ENDLESS_GIVE_UP_AT : GIVE_UP_AT;
   const taken = trackDamage(session);
@@ -233,9 +249,9 @@ function play(
   const bot = new Bot(seed);
   while ((session.state === "playing" || session.state === "levelup") && session.elapsed < giveUpAt) {
     if (session.state === "levelup") {
-      // A demon (or lizard) run builds around that faction: it takes one whenever one is offered.
+      // A demon (lizard, celestial) run builds around that faction: it takes one whenever one is offered.
       const built =
-        picks === "demon" || picks === "lizard"
+        picks === "demon" || picks === "lizard" || picks === "celestial"
           ? session.offers.findIndex((o) => o.kind === "recruit" && BUILT_TYPES[picks].has(o.id))
           : -1;
       session.choose(built >= 0 ? built : bot.pick(session));
@@ -280,6 +296,7 @@ it("a kiting player with an army can finish the stage, and the army matters", { 
     only === "swamp" ||
     only === "demon" ||
     only === "lizard" ||
+    only === "celestial" ||
     only === "heaven" ||
     only === "veteran" ||
     only === "endless" ||
@@ -554,6 +571,46 @@ it("the lizardfolk are a new way to build an army, not a must-pick", { timeout: 
   expect(rate).toBeLessThanOrEqual(LIZARD_WIN_RATE[1]);
   for (const stage of stages) {
     expect(wins[`${stage} lizard`]).toBeLessThanOrEqual(wins[`${stage} veteran`] + LIZARD_EXTRA_WINS);
+  }
+});
+
+it("the heavenly host is a new way to build an army, not a must-pick", { timeout: 1_800_000 }, () => {
+  const only = process.env.SIM_ONLY;
+  if (only !== undefined && only !== "celestial") return;
+  const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SEEDS;
+  const stages: StageId[] = ["graveyard", "heaven"];
+  const wins: Record<string, number> = {};
+  const seconds: Record<string, number[]> = {};
+  const host: number[] = [];
+  const rows: string[] = [];
+  for (const stage of stages) {
+    for (const picks of ["conqueror", "celestial"] as const) {
+      const key = `${stage} ${picks}`;
+      wins[key] = 0;
+      seconds[key] = [];
+      for (const seed of seeds) {
+        const r = play(picks, seed, DEFAULT_HERO, stage);
+        seconds[key].push(r.seconds);
+        if (r.won) wins[key]++;
+        if (picks === "celestial")
+          host.push(r.soldiers.split(" ").filter((t) => BUILT_TYPES.celestial.has(t.slice(0, -1))).length);
+        rows.push(
+          `${key} seed ${String(seed).padStart(2)}: ${String(r.seconds).padStart(3)}s ${r.end.padEnd(5)} Lv ${r.level}  kills ${r.kills} (army ${r.armyKills})  alive ${r.alive}  [${r.weapons}] {${r.soldiers}}`,
+        );
+        console.info(rows.at(-1));
+      }
+    }
+  }
+  const n = seeds.length;
+  const summary = Object.keys(wins).map((k) => `${k}: ${wins[k]}/${n} wins, median ${median(seconds[k])}s`);
+  console.info(["", ...rows, ...summary, `heavenly soldiers at the end: ${host.join(" ")}`].join("\n"));
+  if (process.env.SIM_SEEDS) return;
+  expect(host.filter((d) => d >= 2).length).toBeGreaterThanOrEqual(n / 2);
+  const rate = wins["graveyard celestial"] / n;
+  expect(rate).toBeGreaterThanOrEqual(CELESTIAL_WIN_RATE[0]);
+  expect(rate).toBeLessThanOrEqual(CELESTIAL_WIN_RATE[1]);
+  for (const stage of stages) {
+    expect(wins[`${stage} celestial`]).toBeLessThanOrEqual(wins[`${stage} conqueror`] + CELESTIAL_EXTRA_WINS);
   }
 });
 

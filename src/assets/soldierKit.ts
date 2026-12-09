@@ -34,6 +34,10 @@ const PLACEHOLDER_LOOKS: Record<SoldierId, PlaceholderSoldierLook> = {
   runnerRider: { body: 0x7a6a3a, skin: 0x6aa04a, weapon: "blade" },
   dartThrower: { body: 0x4a5a2a, skin: 0x6aa04a, weapon: "bow" },
   chameleonShaman: { body: 0x2a7a6a, skin: 0x8ac05a, weapon: "bow" },
+  gateWarden: { body: 0xd8d0b8, skin: 0xf0d8b0, weapon: "blade" },
+  pegasusKnight: { body: 0xe8e0d0, skin: 0xf0d8b0, weapon: "blade" },
+  ringThrower: { body: 0xc8b870, skin: 0xf0d8b0, weapon: "bow" },
+  lightbearer: { body: 0xf0e8c8, skin: 0xf0d8b0, weapon: "bow" },
 };
 
 const SOLDIER_IDS = Object.keys(SOLDIERS) as SoldierId[];
