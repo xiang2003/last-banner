@@ -39,6 +39,9 @@ export interface BossContext {
 export const ULTIMATE = {
   warn: 3,
   share: 0.5,
+  /** The Lich King, the Ash Duke and the Sun Priestess: first this long after arriving, then every `every`. */
+  first: 12,
+  every: 20,
   color: 0xffb020,
 } as const;
 
@@ -107,6 +110,12 @@ export const LICH_KING = {
   stormSafe: 3,
   stormSafeRadius: 1.8,
   stormDamage: 32,
+  /**
+   * Soul harvest (his ultimate): frost over everything around the hero but a circle of this radius
+   * at his feet. He stands and channels it the whole warning, so the circle stays where he is.
+   */
+  harvestRadius: 15,
+  harvestSafeRadius: 3,
   castTime: 1.0,
 } as const;
 
@@ -172,6 +181,14 @@ export const ASH_DUKE = {
   crossWidth: 1.1,
   crossDamage: 26,
   crossBurn: 1,
+  /**
+   * Doom meteor (his ultimate): one huge meteor on where the hero stands, and burning ground where
+   * it lands for `doomFireSeconds` (a little smaller than the blast). The blow itself sets no fire:
+   * half the hero's HP is enough.
+   */
+  doomRadius: 6,
+  doomFireRadius: 4.5,
+  doomFireSeconds: 6,
   castTime: 1.0,
 } as const;
 
@@ -223,6 +240,21 @@ export const SUN_PRIESTESS = {
   /** At this HP share the swamp rises: every pool grows by `grow`. */
   riseAt: 0.5,
   grow: 1.5,
+  /**
+   * Eclipse (her ultimate): burning light over everything around the hero but the poison pools,
+   * up to `eclipsePools` of those nearest it within `eclipseReach` but at least `eclipseMinDistance`
+   * away (shelter that poisons and slows).
+   */
+  eclipseRadius: 15,
+  eclipsePools: 3,
+  eclipseReach: 12,
+  /** Pools closer than this to the hero give no shelter: it has to run for one. */
+  eclipseMinDistance: 4,
+  /** Where no pool is near: one safe circle this far away, this big. */
+  eclipseFallback: 6,
+  eclipseFallbackRadius: 2.2,
+  /** Seconds kept clear between an eclipse landing and the next corona. */
+  eclipseGap: 0.5,
   castTime: 1.0,
 } as const;
 
@@ -307,6 +339,14 @@ export const ARCHANGEL = {
 } as const;
 
 const ICE = 0x7fd8ff;
+/** Ultimates' names, shown on screen and on the health bar while they are coming. */
+const HARVEST = "靈魂收割";
+const DOOM = "末日隕石";
+const ECLIPSE = "日蝕";
+/** The eclipse's darkened light: sunlight yellow would vanish on the swamp's ground. */
+const ECLIPSE_SHADOW = 0x8a3cff;
+/** The Ash Duke's status in each phase (what the bar says when no ultimate is coming). */
+const DUKE_PHASE: Record<DukePhase, string> = { 1: "", 2: "熔岩湧動", 3: "灰燼審判" };
 const SHADOW = 0x9a5aff;
 const SLASH = 0xff2a55;
 const SKELETON = ENEMY_INDEX.skeleton;
@@ -420,6 +460,8 @@ export class LichKingBrain implements BossBrain {
   private ringTimer: number = LICH_KING.ringEvery * 0.6;
   private boltTimer: number = LICH_KING.boltEvery;
   private stormTimer: number = LICH_KING.stormEvery * 0.5;
+  private harvestTimer: number = ULTIMATE.first;
+  private harvestUntil = 0;
   private castUntil = 0;
   private readonly adds: number[] = [];
 
@@ -476,11 +518,37 @@ export class LichKingBrain implements BossBrain {
         this.storm(ctx, i);
       }
     }
+    this.harvestTimer -= dt;
+    if (this.harvestTimer <= 0) {
+      this.harvestTimer = ULTIMATE.every;
+      this.harvest(ctx, i);
+    }
+    if (now < this.harvestUntil) this.status = HARVEST;
+    else if (this.status === HARVEST) this.status = "";
   }
 
-  private cast(ctx: BossContext, i: number): void {
-    ctx.swarm.act(i, ANIM.cast, LICH_KING.castTime);
-    this.castUntil = ctx.now + LICH_KING.castTime;
+  private cast(ctx: BossContext, i: number, seconds: number = LICH_KING.castTime): void {
+    ctx.swarm.act(i, ANIM.cast, seconds);
+    this.castUntil = ctx.now + seconds;
+  }
+
+  /** His ultimate: frost over everything but the ground at his feet, where he stands channelling it. */
+  private harvest(ctx: BossContext, i: number): void {
+    const { swarm: s, now, hx, hz } = ctx;
+    this.cast(ctx, i, ULTIMATE.warn);
+    this.harvestUntil = now + ULTIMATE.warn;
+    // His other frost waits until this has landed.
+    this.ringTimer = Math.max(this.ringTimer, ULTIMATE.warn + 0.5);
+    this.stormTimer = Math.max(this.stormTimer, ULTIMATE.warn + 0.5);
+    ultimate(ctx, i, HARVEST, {
+      shape: "storm",
+      x: hx,
+      z: hz,
+      radius: LICH_KING.harvestRadius,
+      safe: [s.x[i], s.z[i]],
+      safeRadius: LICH_KING.harvestSafeRadius,
+      color: ICE,
+    });
   }
 
   private frostBolts(ctx: BossContext, i: number): void {
@@ -677,7 +745,12 @@ export class AshDukeBrain implements BossBrain {
   private castUntil = 0;
   /** When phase 1 ends even if he is barely hurt (set on his first update). */
   private surgeBy = -1;
-  /** Phase-3 meteors still falling: (time it lands, x, z) triples; each lights a pool on landing. */
+  private doomTimer: number = ULTIMATE.first;
+  private doomUntil = 0;
+  /**
+   * Meteors still falling that leave fire: (time it lands, x, z, fire radius, seconds) quintuples;
+   * each lights burning ground on landing (phase-3 meteors and the doom meteor).
+   */
   private readonly pools: number[] = [];
 
   constructor(readonly uid: number) {}
@@ -729,6 +802,29 @@ export class AshDukeBrain implements BossBrain {
         this.cross(ctx, i);
       }
     }
+    this.doomTimer -= dt;
+    if (this.doomTimer <= 0) {
+      this.doomTimer = ULTIMATE.every;
+      this.doom(ctx, i);
+    }
+    if (now < this.doomUntil) this.status = DOOM;
+    else if (this.status === DOOM) this.status = DUKE_PHASE[this.phase];
+  }
+
+  /** His ultimate: one huge meteor on the hero, and a field of fire where it lands. */
+  private doom(ctx: BossContext, i: number): void {
+    const { now, hx, hz } = ctx;
+    this.cast(ctx, i);
+    this.doomUntil = now + ULTIMATE.warn;
+    this.meteorTimer = Math.max(this.meteorTimer, ULTIMATE.warn + 0.5);
+    ultimate(ctx, i, DOOM, {
+      shape: "circle",
+      x: hx,
+      z: hz,
+      radius: ASH_DUKE.doomRadius,
+      color: FIRE,
+    });
+    this.pools.push(now + ULTIMATE.warn, hx, hz, ASH_DUKE.doomFireRadius, ASH_DUKE.doomFireSeconds);
   }
 
   /** Phase 2 walks at the hero; the others hover at a distance. Casting roots him. */
@@ -759,18 +855,16 @@ export class AshDukeBrain implements BossBrain {
   private lightPools(ctx: BossContext): void {
     const pools = this.pools;
     let kept = 0;
-    for (let k = 0; k < pools.length; k += 3) {
+    for (let k = 0; k < pools.length; k += 5) {
       if (ctx.now < pools[k]) {
-        pools[kept++] = pools[k];
-        pools[kept++] = pools[k + 1];
-        pools[kept++] = pools[k + 2];
+        for (let m = 0; m < 5; m++) pools[kept++] = pools[k + m];
         continue;
       }
-      ctx.hazards.fire(ctx.now, ASH_DUKE.meteorFireSeconds, {
+      ctx.hazards.fire(ctx.now, pools[k + 4], {
         shape: "circle",
         x: pools[k + 1],
         z: pools[k + 2],
-        radius: ASH_DUKE.meteorRadius * 0.8,
+        radius: pools[k + 3],
         burn: 1,
         burnLethal: true,
         color: EMBER,
@@ -787,7 +881,7 @@ export class AshDukeBrain implements BossBrain {
   private surge(ctx: BossContext, i: number): void {
     const s = ctx.swarm;
     this.phase = 2;
-    this.status = "熔岩湧動";
+    this.status = DUKE_PHASE[2];
     this.cast(ctx, i);
     this.lavaTimer = ASH_DUKE.castTime;
     this.novaTimer = ASH_DUKE.novaEvery * 0.5;
@@ -799,7 +893,7 @@ export class AshDukeBrain implements BossBrain {
   private judgement(ctx: BossContext, i: number): void {
     const s = ctx.swarm;
     this.phase = 3;
-    this.status = "灰燼審判";
+    this.status = DUKE_PHASE[3];
     this.crossTimer = ASH_DUKE.castTime;
     ctx.effects?.blast(s.x[i], s.z[i], 3, EMBER);
     ctx.hazards.cues?.emit("bossPhase", s.x[i], s.z[i], 0, 3);
@@ -843,7 +937,14 @@ export class AshDukeBrain implements BossBrain {
         color: EMBER,
       });
       // Judgement: where a meteor lands, the ground burns on (lit only once it has landed).
-      if (this.phase === 3) this.pools.push(now + ASH_DUKE.meteorWarn, x, z);
+      if (this.phase === 3)
+        this.pools.push(
+          now + ASH_DUKE.meteorWarn,
+          x,
+          z,
+          ASH_DUKE.meteorRadius * 0.8,
+          ASH_DUKE.meteorFireSeconds,
+        );
     }
   }
 
@@ -1008,11 +1109,17 @@ export class SunPriestessBrain implements BossBrain {
   private summonTimer: number = SUN_PRIESTESS.summonEvery * 0.5;
   private beamTurn = 0;
   private castUntil = 0;
+  private eclipseTimer: number = ULTIMATE.first;
+  private eclipseUntil = 0;
+  /** When the last corona lands. */
+  private coronaLands = 0;
+  /** Scratch: the pools an eclipse spares (x, z pairs) and the smallest one's radius. */
+  private readonly shelter: number[] = [];
 
   constructor(readonly uid: number) {}
 
   update(ctx: BossContext, i: number): void {
-    const { swarm: s, dt } = ctx;
+    const { swarm: s, dt, now } = ctx;
     if (!this.risen && s.hp[i] <= s.maxHp[i] * SUN_PRIESTESS.riseAt) this.rise(ctx, i);
     this.move(ctx, i);
     this.beamTimer -= dt;
@@ -1031,6 +1138,54 @@ export class SunPriestessBrain implements BossBrain {
       this.cast(ctx, i);
       summonRing(ctx, i, BLOWGUN, SUN_PRIESTESS.summonCount, SUN);
     }
+    this.eclipseTimer -= dt;
+    // The eclipse waits for a gap between coronas (whose safe circles are elsewhere), so the two
+    // never overlap and the coronas keep their pace: at most about three seconds.
+    const clear = now >= this.coronaLands && this.coronaTimer > ULTIMATE.warn + SUN_PRIESTESS.eclipseGap;
+    if (this.eclipseTimer <= 0 && clear) {
+      this.eclipseTimer = ULTIMATE.every;
+      this.eclipse(ctx, i);
+    }
+    if (now < this.eclipseUntil) this.status = ECLIPSE;
+    else if (this.status === ECLIPSE) this.status = this.risen ? "沼澤沸騰" : "";
+  }
+
+  /** Her ultimate: burning light over everything but the poison pools near the hero. */
+  private eclipse(ctx: BossContext, i: number): void {
+    const { now, hx, hz, pools, rng } = ctx;
+    const shelter = this.shelter;
+    shelter.length = 0;
+    // The nearest few pools: keep (distance, x, z, radius) and sort.
+    const found: number[][] = [];
+    pools?.forEachPool(hx, hz, SUN_PRIESTESS.eclipseReach, (px, pz, r) => {
+      const d = Math.hypot(px - hx, pz - hz);
+      if (d >= SUN_PRIESTESS.eclipseMinDistance) found.push([d, px, pz, r]);
+    });
+    const nearest = found.toSorted((a, b) => a[0] - b[0]).slice(0, SUN_PRIESTESS.eclipsePools);
+    let radius = Infinity;
+    for (const [, px, pz, r] of nearest) {
+      shelter.push(px, pz);
+      radius = Math.min(radius, r);
+    }
+    if (shelter.length === 0) {
+      const a = rng() * Math.PI * 2;
+      shelter.push(
+        hx + Math.cos(a) * SUN_PRIESTESS.eclipseFallback,
+        hz + Math.sin(a) * SUN_PRIESTESS.eclipseFallback,
+      );
+      radius = SUN_PRIESTESS.eclipseFallbackRadius;
+    }
+    this.cast(ctx, i);
+    this.eclipseUntil = now + ULTIMATE.warn;
+    ultimate(ctx, i, ECLIPSE, {
+      shape: "storm",
+      x: hx,
+      z: hz,
+      radius: SUN_PRIESTESS.eclipseRadius,
+      safe: shelter,
+      safeRadius: radius,
+      color: ECLIPSE_SHADOW,
+    });
   }
 
   private move(ctx: BossContext, i: number): void {
@@ -1095,6 +1250,7 @@ export class SunPriestessBrain implements BossBrain {
       const r = 2.5 + rng() * 3;
       safe.push(hx + Math.cos(a) * r, hz + Math.sin(a) * r);
     }
+    this.coronaLands = now + SUN_PRIESTESS.coronaWarn;
     hazards.strike(now, SUN_PRIESTESS.coronaWarn, SUN_PRIESTESS.coronaDamage, {
       shape: "storm",
       x: hx,

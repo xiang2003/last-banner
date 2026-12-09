@@ -57,7 +57,8 @@ function inDanger(hazards: Hazards, x: number, z: number, now: number): boolean 
     // and poison (slowing fog is only walked through).
     const soon =
       h.role === "strike"
-        ? h.at - now <= DODGE_WITHIN
+        ? // A boss's ultimate is named on screen: a player moves at once, not in its last seconds.
+          h.ultimate || h.at - now <= DODGE_WITHIN
         : h.role === "warning"
           ? h.shape === "line"
           : h.burn > 0 || h.poison > 0;
