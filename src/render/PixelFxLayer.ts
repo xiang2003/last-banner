@@ -12,6 +12,7 @@ export class PixelFxLayer {
   private readonly ctx: CanvasRenderingContext2D;
   private frame: Frame = createFrame(1, 1);
   private image = new ImageData(1, 1);
+  private words = new Uint32Array(this.image.data.buffer);
   private readonly v = new THREE.Vector3();
   /** Whether the canvas holds pixels that must be wiped when the pool empties. */
   private dirty = false;
@@ -40,6 +41,7 @@ export class PixelFxLayer {
     this.canvas.style.height = cssHeight;
     this.frame = createFrame(width, height);
     this.image = new ImageData(width, height);
+    this.words = new Uint32Array(this.image.data.buffer);
     this.dirty = true;
   }
 
@@ -55,8 +57,66 @@ export class PixelFxLayer {
     const t0 = performance.now();
     this.pool.draw(this.frame, this.project);
     this.pool.measured(performance.now() - t0);
-    composite(this.frame, this.image.data, null);
+    compositeOver(this.frame, this.words, this.image.data);
     this.ctx.putImageData(this.image, 0, 0);
     this.dirty = true;
   }
+}
+
+/**
+ * pixelfx's `composite(frame, out, null)`, the same pixels, faster. Most of the frame is empty or
+ * unlit, and there a frame's colour word is already the canvas's RGBA word on a little-endian
+ * machine (red in the low byte), so the colour plane is copied whole; only lit pixels take the
+ * library's path.
+ * Compositing the whole frame was about a millisecond a frame on a laptop, more than many effects.
+ */
+export function compositeOver(frame: Frame, words: Uint32Array, bytes: Uint8ClampedArray): void {
+  const color = frame.color;
+  const light = frame.light;
+  const n = frame.w * frame.h;
+  if (!LITTLE_ENDIAN) {
+    composite(frame, bytes, null);
+    return;
+  }
+  // Copy every colour word at once, then redo the few lit pixels.
+  words.set(color.subarray(0, n));
+  for (let i = 0; i < n; i++) {
+    const l = light[i];
+    if (l !== 0 && (l & 0xffffff) !== 0) litPixel(color[i], l, bytes, i * 4);
+  }
+}
+
+const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+
+/** One lit pixel, as pixelfx's composite does it with no background and lightK = 1. */
+function litPixel(c: number, light: number, out: Uint8ClampedArray, j: number): void {
+  let r = c & 255;
+  let g = (c >>> 8) & 255;
+  let b = (c >>> 16) & 255;
+  let a = c >>> 24;
+  const lr = light & 255;
+  const lg = (light >>> 8) & 255;
+  const lb = (light >>> 16) & 255;
+  if (a < 255) {
+    // Over transparency: premultiply what is there, add the light, divide by the new alpha.
+    const pa = a / 255;
+    const pr = r * pa + lr;
+    const pg = g * pa + lg;
+    const pb = b * pa + lb;
+    const na = Math.min(1, Math.max(pa, Math.max(lr, lg, lb) / 255));
+    if (na > 0) {
+      r = Math.min(255, pr / na);
+      g = Math.min(255, pg / na);
+      b = Math.min(255, pb / na);
+      a = na * 255;
+    }
+  } else {
+    r = Math.min(255, r + lr);
+    g = Math.min(255, g + lg);
+    b = Math.min(255, b + lb);
+  }
+  out[j] = r;
+  out[j + 1] = g;
+  out[j + 2] = b;
+  out[j + 3] = a;
 }

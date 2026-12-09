@@ -11,6 +11,7 @@ export class PauseMenu {
   private readonly volume: HTMLSpanElement;
   private readonly mute: HTMLButtonElement;
   private readonly shake: HTMLButtonElement;
+  private readonly saver: HTMLButtonElement;
   private open = false;
   /** Only a run can be paused (not the title or the camp). */
   enabled = false;
@@ -39,6 +40,9 @@ export class PauseMenu {
     this.mute = this.button(this.row(rows, "音效", "M"), "", () => this.toggleMute());
     this.shake = this.button(this.row(rows, "鏡頭震動"), "", () =>
       this.change({ shake: !this.settings.data.shake }, "shake"),
+    );
+    this.saver = this.button(this.row(rows, "省電模式"), "", () =>
+      this.change({ saver: !this.settings.data.saver }, "saver"),
     );
 
     const resume = this.panel.appendChild(document.createElement("button"));
@@ -108,6 +112,8 @@ export class PauseMenu {
     this.mute.classList.toggle("off", d.muted);
     this.shake.textContent = d.shake ? "開" : "關";
     this.shake.classList.toggle("off", !d.shake);
+    this.saver.textContent = d.saver ? "開" : "關";
+    this.saver.classList.toggle("off", !d.saver);
   }
 
   private row(parent: HTMLElement, label: string, key?: string): HTMLDivElement {

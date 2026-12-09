@@ -32,6 +32,7 @@ import { Effects } from "./render/Effects";
 import { EnemyModels } from "./render/EnemyModels";
 import { FollowCamera } from "./render/FollowCamera";
 import { FxPool } from "./render/FxPool";
+import { FramePacer } from "./render/framePacer";
 import { HazardView } from "./render/HazardView";
 import { PixelFxLayer } from "./render/PixelFxLayer";
 import { PixelView } from "./render/PixelView";
@@ -51,6 +52,9 @@ import { buildScenery, loadSceneryModels, planScenery } from "./world/Scenery";
 import { seededRng } from "./util/rng";
 
 const STILL: MoveVector = { x: 0, z: 0 };
+/** Power saver: the most frames drawn a second, and the share of the pixel-effect budget kept. */
+const SAVER_FPS = 60;
+const SAVER_FX = 0.5;
 
 interface BenchResult extends ProfileSummary {
   at: number;
@@ -276,12 +280,18 @@ async function main(): Promise<void> {
   spawn(CONFIG.stressEnemies);
 
   const storage = typeof localStorage === "undefined" ? undefined : localStorage;
-  const settings = new Settings(storage);
+  // Phones start in power-saver mode; the pause menu turns it off.
+  const phone = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  const settings = new Settings(storage, { saver: phone });
+  /** Power saver: draws at most SAVER_FPS frames a second. */
+  const pacer = new FramePacer();
   const progress = new Progress(storage);
   const applySettings = (data: SettingsData) => {
     sfx.setVolume(data.volume);
     sfx.setMuted(data.muted);
     shake.enabled = data.shake;
+    fxPool.budget = CONFIG.fxBudget * (data.saver ? SAVER_FX : 1);
+    pacer.minFrameMs = data.saver ? 1000 / SAVER_FPS : 0;
   };
   applySettings(settings.data);
 
@@ -598,6 +608,8 @@ async function main(): Promise<void> {
     });
   };
   renderer.setAnimationLoop((timestamp) => {
+    // Power saver: a 90 or 120 Hz screen would run the whole game twice as often for little gain.
+    if (!pacer.due(timestamp)) return;
     timer.update(timestamp);
     if (!benching) tick(timer.getDelta());
   });

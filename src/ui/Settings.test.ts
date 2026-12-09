@@ -20,7 +20,14 @@ describe("Settings", () => {
   it("saves changes and loads them next time", () => {
     const store = memoryStore();
     new Settings(store).update({ volume: 0.3, muted: true, shake: false });
-    expect(new Settings(store).data).toEqual({ volume: 0.3, muted: true, shake: false });
+    expect(new Settings(store).data).toEqual({ volume: 0.3, muted: true, shake: false, saver: false });
+  });
+
+  it("takes the device's defaults (power saver on phones) unless the player chose", () => {
+    const store = memoryStore();
+    expect(new Settings(store, { saver: true }).data.saver).toBe(true);
+    new Settings(store, { saver: true }).update({ saver: false });
+    expect(new Settings(store, { saver: true }).data.saver).toBe(false);
   });
 
   it("clamps the volume to 0–1 in tenths", () => {
