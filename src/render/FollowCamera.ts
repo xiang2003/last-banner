@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { viewHeightFor } from "./viewFit";
 
 /**
  * Fixed-angle orthographic camera that eases toward a target. The camera itself is snapped to the
@@ -14,23 +15,27 @@ export class FollowCamera {
   private readonly offset: THREE.Vector3;
   private readonly sinPitch: number;
   private unitsPerPixel = 0.05;
+  /** Screen metres from top to bottom for the current viewport's shape. */
+  private viewHeight: number;
   private shakeX = 0;
   private shakeY = 0;
   /** Game pixels (right, down) to move the rendered picture by to put the camera back on its focus. */
   readonly subPixel = { x: 0, y: 0 };
 
   constructor(
-    private readonly viewHeight: number,
-    pitchDeg: number,
+    private readonly baseHeight: number,
+    private readonly pitchDeg: number,
     distance: number,
     private readonly followRate: number,
   ) {
     const pitch = THREE.MathUtils.degToRad(pitchDeg);
     this.sinPitch = Math.sin(pitch);
     this.offset = new THREE.Vector3(0, Math.sin(pitch) * distance, Math.cos(pitch) * distance);
+    this.viewHeight = baseHeight;
   }
 
   setViewport(width: number, height: number): void {
+    this.viewHeight = viewHeightFor(width / height, this.baseHeight, this.pitchDeg);
     const halfH = this.viewHeight / 2;
     const halfW = (halfH * width) / height;
     this.camera.left = -halfW;

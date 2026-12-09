@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { CONFIG } from "../config";
+import { viewHeightFor } from "./viewFit";
 
 /** Spare game pixels rendered past each edge of the window. */
 const MARGIN = 1;
@@ -6,7 +8,9 @@ const MARGIN = 1;
 /**
  * Renders the 3D scene at a low internal resolution and lets CSS scale the canvas up by a whole
  * number with nearest-neighbour filtering, so every game pixel is a crisp N×N block. The width
- * follows the window's aspect ratio; the height stays near `targetHeight`. One spare game pixel
+ * follows the window's aspect ratio; the height stays near `targetHeight` on a 16:9 window and
+ * grows with the metres a taller window shows (viewFit), so a metre is the same size in game
+ * pixels on every screen. One spare game pixel
  * on every side lets `shift` slide the picture by a fraction of a pixel without showing an edge.
  */
 export class PixelView {
@@ -39,7 +43,9 @@ export class PixelView {
     const dpr = window.devicePixelRatio || 1;
     const deviceW = window.innerWidth * dpr;
     const deviceH = window.innerHeight * dpr;
-    this.scale = Math.max(1, Math.round(deviceH / this.targetHeight));
+    const metres = viewHeightFor(deviceW / deviceH, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
+    const target = (this.targetHeight * metres) / CONFIG.viewHeightMeters;
+    this.scale = Math.max(1, Math.round(deviceH / target));
     this.width = Math.ceil(deviceW / this.scale) + 2 * MARGIN;
     this.height = Math.ceil(deviceH / this.scale) + 2 * MARGIN;
     this.renderer.setSize(this.width, this.height, false);

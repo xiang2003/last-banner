@@ -20,7 +20,7 @@ export class TitleScreen {
     button(buttons, "menu-button primary big", "出征", () => this.start());
     button(buttons, "menu-button big", "營地", () => this.camp());
     this.merit = el(this.root, "div", "title-merit");
-    el(this.root, "div", "ui-modal-hint", "Enter 出征　C 營地");
+    el(this.root, "div", "ui-modal-hint key", "Enter 出征　C 營地");
 
     window.addEventListener("keydown", (e) => {
       if (!this.visible) return;

@@ -2,7 +2,7 @@ import { ENEMIES } from "../content/enemies";
 import { STAGE_IDS, stageDef, type StageId } from "../content/stages";
 import type { SoundSink } from "../feel/Feel";
 import type { Progress } from "../meta/Progress";
-import { button, el } from "./dom";
+import { button, el, keyLabel } from "./dom";
 
 /**
  * Pick the battlefield, after the hero. Locked stages are shown with what opens them. ←/→ (or A/D,
@@ -31,15 +31,12 @@ export class StageSelect {
     const head = el(panel, "div", "camp-head");
     el(head, "div", "camp-title", "選擇戰場");
     el(head, "span", "ui-spacer");
-    button(head, "menu-button", "返回（Esc）", () => this.back());
-    this.startButton = button(head, "menu-button primary", "出征（Enter）", () => this.start());
+    button(head, "menu-button", "返回", () => this.back(), "Esc");
+    this.startButton = button(head, "menu-button primary", "出征", () => this.start(), "Enter");
     this.grid = el(panel, "div", "stages-grid");
-    el(
-      panel,
-      "div",
-      "ui-modal-hint",
-      "←／→ 或數字鍵選擇　E 切換無盡模式　擊敗一個戰場的首領，開啟下一個戰場與它的無盡模式",
-    );
+    const hint = el(panel, "div", "ui-modal-hint");
+    el(hint, "span", "key", "←／→ 或數字鍵選擇　E 切換無盡模式　");
+    el(hint, "span", "", "擊敗一個戰場的首領，開啟下一個戰場與它的無盡模式");
 
     window.addEventListener("keydown", (e) => {
       if (!this.visible || e.timeStamp <= this.openedAt) return;
@@ -144,7 +141,7 @@ export class StageSelect {
       const on = id === this.choice && this.endlessOn;
       const toggle = el(card, "button", `menu-button stage-endless${on ? " on" : ""}`);
       toggle.type = "button";
-      toggle.textContent = on ? "無盡模式：開（E）" : "無盡模式：關（E）";
+      keyLabel(toggle, on ? "無盡模式：開" : "無盡模式：關", "E");
       toggle.addEventListener("click", (e) => {
         e.stopPropagation();
         this.pick(id);

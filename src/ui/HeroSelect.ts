@@ -32,10 +32,12 @@ export class HeroSelect {
     const head = el(panel, "div", "camp-head");
     el(head, "div", "camp-title", "選擇英雄");
     el(head, "span", "ui-spacer");
-    button(head, "menu-button", "返回（Esc）", () => this.back());
-    this.startButton = button(head, "menu-button primary", "出征（Enter）", () => this.start());
+    button(head, "menu-button", "返回", () => this.back(), "Esc");
+    this.startButton = button(head, "menu-button primary", "出征", () => this.start(), "Enter");
     this.grid = el(panel, "div", "heroes-grid");
-    el(panel, "div", "ui-modal-hint", "←／→ 或 1–4 選擇　英雄只移動，武器與特性自動發動");
+    const hint = el(panel, "div", "ui-modal-hint");
+    el(hint, "span", "key", "←／→ 或 1–4 選擇　");
+    el(hint, "span", "", "英雄只移動，武器與特性自動發動");
 
     window.addEventListener("keydown", (e) => {
       if (!this.visible || e.timeStamp <= this.openedAt) return;

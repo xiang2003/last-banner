@@ -63,7 +63,8 @@ src/
                        紀錄與圖鑑、匯出／匯入），純邏輯，Node 可測
   ui/                  DOM 介面：血條、經驗條、升級卡片（含重抽／放逐）、結算畫面（含戰功）、
                        暫停選單、設定（localStorage）、標題畫面（TitleScreen）、營地（CampScreen）、
-                       英雄選擇（HeroSelect）、戰場選擇（StageSelect）
+                       英雄選擇（HeroSelect）、戰場選擇（StageSelect）；dom.ts 的 watchTouch 在觸控時
+                       給 <html> 加 `touch`，按鍵提示（`key` 類別）隱藏、觸控提示（`touch-only`）顯示
   world/               場景：Ground（依戰場換色的地面與石頭）、Scenery（自然裝飾的擺放、調色，合成一個 BatchedMesh）
   util/                與遊戲無關的小工具（可指定種子的亂數）
   debug/               效能面板（Hud）、每幀分段計時（FrameProfile）
@@ -134,8 +135,8 @@ renderer.setAnimationLoop
 
 ## 渲染管線
 
-1. **像素視窗**（`render/PixelView.ts`）：canvas 以約 270px 高的內部解析度渲染，CSS 以整數倍、`image-rendering: pixelated` 放大。寬度隨視窗比例變化。
-2. **鏡頭**（`render/FollowCamera.ts`）：正交投影、俯角 55°、垂直可視 12 公尺。鏡頭位置對齊像素格，捲動時靜態場景不閃爍。對齊時捨去的零頭（`subPixel`）交給 `PixelView.shift`，把放大後的畫面（連同像素特效層）以裝置像素平移；畫面四周多畫 1 個遊戲像素當邊界。沒有這一步時，畫面一次跳一整個遊戲像素，斜走時左右與上下（後者是速度 × sin 55°）跳的節奏不同，看起來一頓一頓。
+1. **像素視窗**（`render/PixelView.ts`）：canvas 以約 270px 高（16:9 時）的內部解析度渲染，CSS 以整數倍、`image-rendering: pixelated` 放大。寬度隨視窗比例變化；比 16:9 窄的視窗高度跟著可視公尺數變大，每公尺的遊戲像素數不變。
+2. **鏡頭**（`render/FollowCamera.ts`）：正交投影、俯角 55°、垂直可視公尺數由 `render/viewFit.ts` 依螢幕形狀決定：16:9 與更寬是 12 公尺；其他形狀看得到和 16:9 一樣遠的角落（生成圈 13.5 公尺之內），但上下至少 12 公尺，所以直拿手機不會只剩一條窄縫。鏡頭位置對齊像素格，捲動時靜態場景不閃爍。對齊時捨去的零頭（`subPixel`）交給 `PixelView.shift`，把放大後的畫面（連同像素特效層）以裝置像素平移；畫面四周多畫 1 個遊戲像素當邊界。沒有這一步時，畫面一次跳一整個遊戲像素，斜走時左右與上下（後者是速度 × sin 55°）跳的節奏不同，看起來一頓一頓。
 3. **材質**（`render/materials.ts`）：所有兵種換成三階 toon 材質，貼圖一律最近鄰取樣，保留素材包的像素圖集。
 4. **隊伍顏色**（`render/teamColor.ts`）：素材包把隊伍色畫在圖集裡（飽和藍，色相約 205°–260°）。載入時把這些像素換成其他色相、保留明度，敵人顯示為深紅。
 5. **敵群：頂點動畫貼圖 VAT**（`render/vat.ts`）：

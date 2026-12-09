@@ -1,4 +1,5 @@
 import type { Session } from "../game/Session";
+import { keyLabel } from "./dom";
 import type { Settings, SettingsData } from "./Settings";
 
 /**
@@ -35,7 +36,7 @@ export class PauseMenu {
     this.volume = volumeRow.appendChild(document.createElement("span"));
     this.volume.className = "ui-settings-value";
     this.button(volumeRow, "+", () => this.change({ volume: this.settings.data.volume + 0.1 }, "volume"));
-    this.mute = this.button(this.row(rows, "音效（M）"), "", () => this.toggleMute());
+    this.mute = this.button(this.row(rows, "音效", "M"), "", () => this.toggleMute());
     this.shake = this.button(this.row(rows, "鏡頭震動"), "", () =>
       this.change({ shake: !this.settings.data.shake }, "shake"),
     );
@@ -58,7 +59,7 @@ export class PauseMenu {
     });
 
     const hint = this.panel.appendChild(document.createElement("div"));
-    hint.className = "ui-modal-hint";
+    hint.className = "ui-modal-hint key";
     hint.textContent = "Esc 也可以繼續";
 
     window.addEventListener("keydown", (e) => {
@@ -85,6 +86,11 @@ export class PauseMenu {
     if (this.open) this.toggle();
   }
 
+  /** Pause a run in progress if it is not paused already (the page went to the background). */
+  suspend(): void {
+    if (!this.open) this.toggle();
+  }
+
   private toggleMute(): void {
     this.change({ muted: !this.settings.data.muted }, "muted");
   }
@@ -104,12 +110,12 @@ export class PauseMenu {
     this.shake.classList.toggle("off", !d.shake);
   }
 
-  private row(parent: HTMLElement, label: string): HTMLDivElement {
+  private row(parent: HTMLElement, label: string, key?: string): HTMLDivElement {
     const row = parent.appendChild(document.createElement("div"));
     row.className = "ui-settings-row";
     const name = row.appendChild(document.createElement("span"));
     name.className = "ui-settings-label";
-    name.textContent = label;
+    keyLabel(name, label, key);
     return row;
   }
 

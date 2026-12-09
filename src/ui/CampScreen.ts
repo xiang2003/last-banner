@@ -60,8 +60,8 @@ export class CampScreen {
     el(merit, "span", "camp-merit-label", "戰功");
     this.merit = el(merit, "span", "camp-merit-value");
     el(head, "span", "ui-spacer");
-    button(head, "menu-button", "返回（Esc）", () => this.back());
-    button(head, "menu-button primary", "出征（Enter）", () => this.start());
+    button(head, "menu-button", "返回", () => this.back(), "Esc");
+    button(head, "menu-button primary", "出征", () => this.start(), "Enter");
 
     this.notice = el(panel, "div", "camp-notice");
 
