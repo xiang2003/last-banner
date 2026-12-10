@@ -33,12 +33,11 @@ afterAll(() => pool.close());
 
 /** Seeds 1…n. */
 const firstSeeds = (n: number) => Array.from({ length: n }, (_, k) => k + 1);
-const SEEDS = firstSeeds(10);
-// 60: the abyss and the swamp are about equally hard for a veteran camp, and 20 seeds could not
-// tell them apart from noise (decision 42).
-const SWAMP_SEEDS = firstSeeds(60);
-/** The abyss runs: ten seeds swung its maxed camp between 1 and 4 wins on noise alone. */
-const ABYSS_SEEDS = firstSeeds(30);
+// Many seeds per comparison, now that the games run on every core: with few, a change that only
+// reshuffles the drafts could swing a result past its band (decisions 42 and 50).
+const SEEDS = firstSeeds(20);
+const SWAMP_SEEDS = firstSeeds(120);
+const ABYSS_SEEDS = firstSeeds(60);
 
 /** Of the army runs, at least this share beat the Lich King… */
 const ARMY_WIN_RATE: [number, number] = [0.3, 0.9];
@@ -249,7 +248,10 @@ it.concurrent(
       process.env.SIM_SEEDS ? Promise.resolve([]) : pool.playAll(grid(["veteran"], seeds, "abyss")),
       pool.playAll(grid(["veteran"], seeds, "swamp")),
     ]);
-    const rows = swamp.map((r, k) => row("swamp veteran", seeds[k], r));
+    const rows = [
+      ...abyss.map((r, k) => row("abyss veteran", seeds[k], r)),
+      ...swamp.map((r, k) => row("swamp veteran", seeds[k], r)),
+    ];
     console.info(
       [
         "",
@@ -276,7 +278,10 @@ it.concurrent(
       process.env.SIM_SEEDS ? Promise.resolve([]) : pool.playAll(grid(["conqueror"], seeds, "swamp")),
       pool.playAll(grid(["conqueror"], seeds, "heaven")),
     ]);
-    const rows = heaven.map((r, k) => row("heaven conqueror", seeds[k], r));
+    const rows = [
+      ...swamp.map((r, k) => row("swamp conqueror", seeds[k], r)),
+      ...heaven.map((r, k) => row("heaven conqueror", seeds[k], r)),
+    ];
     console.info(
       [
         "",
