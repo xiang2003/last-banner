@@ -1,6 +1,7 @@
 import type { FormId } from "../../../content/evolutions";
 import type { Weapon } from "../Weapon";
 import { ArcaneBeam, Singularity, SplittingMissiles } from "./arcane";
+import { AxeStorm, GreatAxe, TwinAxes } from "./axe";
 import { BallLightning, Overload, Thunderstorm } from "./chain";
 import { ClusterBomb, Flamethrower, Meteor } from "./fireball";
 import { Blizzard, Permafrost, Shatter } from "./frost";
@@ -8,6 +9,7 @@ import { Afterimage, FrenzyEdge, VacuumBlade } from "./gale";
 import { HolyCross, JudgmentHammer, Sanctuary } from "./holy";
 import { Corrosion, Miasma, Plague } from "./poison";
 import { Avalanche, Fissure, ThunderGod } from "./quake";
+import { HolyRing, ShieldBurst, SpikedShield } from "./shield";
 import { Firestorm, MeteorStep, Scorched } from "./trail";
 import { BladeStorm, BloodWhirl, RendingWave } from "./whirl";
 
@@ -74,5 +76,17 @@ export function createEvolved(form: FormId): Weapon {
       return new Scorched();
     case "meteorStep":
       return new MeteorStep();
+    case "twinAxes":
+      return new TwinAxes();
+    case "greatAxe":
+      return new GreatAxe();
+    case "axeStorm":
+      return new AxeStorm();
+    case "holyRing":
+      return new HolyRing();
+    case "spikedShield":
+      return new SpikedShield();
+    case "shieldBurst":
+      return new ShieldBurst();
   }
 }

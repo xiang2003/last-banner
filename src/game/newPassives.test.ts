@@ -98,3 +98,48 @@ describe("學識", () => {
     expect(l.rollOffers(seededRng(1), "upgrade")).toHaveLength(AWAKEN.learning.draftSize);
   });
 });
+
+/** The damage the hero's weapons deal in `seconds` to eight tough enemies, with 利刃 at `level`. */
+function dealtWithKeen(level: number, seconds: number): { dealt: number; crits: number } {
+  const { session, swarm, cues } = makeSession();
+  if (level > 0) take(session, "keen", level);
+  let dealt = 0;
+  const ring: number[] = [];
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    ring.push(swarm.spawnAt(Math.cos(a) * 1.2, Math.sin(a) * 1.2, 1e7, ENEMY_INDEX.skeleton));
+  }
+  run(session, seconds);
+  for (const i of ring) dealt += 1e7 - swarm.hp[i];
+  return { dealt, crits: cues.count("crit") };
+}
+
+describe("利刃", () => {
+  it("makes some of the hero's hits critical, for more damage overall", () => {
+    const plain = dealtWithKeen(0, 40);
+    const keen = dealtWithKeen(PASSIVES.keen.levels.length - 1, 40);
+    expect(plain.crits).toBe(0);
+    expect(keen.crits).toBeGreaterThan(0);
+    // 20% at level 4, doubling: about 1.2 times the damage.
+    expect(keen.dealt / plain.dealt).toBeGreaterThan(1.08);
+    expect(keen.dealt / plain.dealt).toBeLessThan(1.4);
+  });
+
+  it("致命一擊 makes critical hits triple instead of double", () => {
+    const four = dealtWithKeen(PASSIVES.keen.levels.length - 1, 40);
+    const awake = dealtWithKeen(PASSIVES.keen.levels.length, 40);
+    // 20% doubling against 25% tripling: about 1.2 against 1.5 times the plain damage.
+    expect(awake.dealt).toBeGreaterThan(four.dealt * 1.12);
+  });
+
+  it("only the hero's weapons crit: soldiers and other damage never do", () => {
+    const { swarm } = makeSwarm({ knockback: 0 });
+    const i = swarm.spawnAt(0, 0, 1000, ENEMY_INDEX.skeleton);
+    swarm.damage(i, 10, 0, 0);
+    expect(swarm.hp[i]).toBe(990);
+    swarm.critChance = 1;
+    swarm.critMul = AWAKEN.keen.critMul;
+    swarm.damage(i, 10, 0, 0);
+    expect(swarm.hp[i]).toBe(960);
+  });
+});

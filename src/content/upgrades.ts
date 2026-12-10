@@ -98,6 +98,34 @@ export interface TrailStats {
   tick: number;
 }
 
+export interface AxeStats {
+  damage: number;
+  /** Axes per throw, fanned out around the aim. */
+  count: number;
+  /** How far an axe flies before it turns back (m). */
+  range: number;
+  speed: number;
+  cooldown: number;
+  /** How close an enemy must be to the axe to be cut (m). */
+  size: number;
+}
+
+export interface ShieldStats {
+  /** Damage each time a shield strikes an enemy. */
+  damage: number;
+  shields: number;
+  /** Distance of the shields from the hero (m). */
+  orbit: number;
+  /** Turns per second, in radians. */
+  spin: number;
+  /** How close an enemy must be to a shield to be struck (m). */
+  reach: number;
+  /** Seconds between two strikes of the shields. */
+  tick: number;
+  /** Extra shove on each strike (added to the usual knock-back). */
+  push: number;
+}
+
 /** What passives change; per level only the fields a passive touches are listed. */
 export interface PassiveStats {
   /** The hero's weapon damage multiplier (only endless mode's boosts raise it). */
@@ -123,6 +151,8 @@ export interface PassiveStats {
   lifesteal: number;
   /** Experience gained multiplier. */
   xpMul: number;
+  /** Chance that a hit of the hero's weapons is a critical one (CRIT.mul times the damage). */
+  critChance: number;
 }
 
 export const NO_PASSIVES: PassiveStats = {
@@ -139,7 +169,11 @@ export const NO_PASSIVES: PassiveStats = {
   respawnMul: 1,
   lifesteal: 0,
   xpMul: 1,
+  critChance: 0,
 };
+
+/** 利刃: a critical hit's damage multiplier (致命一擊 raises it: AWAKEN.keen). */
+export const CRIT = { mul: 2 } as const;
 
 /** 嗜血: the most it heals in one second, however hard the weapons hit. */
 export const LIFESTEAL = { perSecond: 4 } as const;
@@ -255,6 +289,30 @@ export const WEAPONS = {
       { damage: 14, radius: 1.5, duration: 3.6, tick: 0.4 },
     ],
   },
+  axe: {
+    name: "迴旋飛斧",
+    describe: (l: number) =>
+      l === 1 ? "朝敵人丟出飛斧，飛出去再飛回來，來回都會穿透" : l % 2 === 1 ? "飛斧數 +1" : "傷害與距離提升",
+    levels: [
+      { damage: 14, count: 1, range: 7, speed: 11, cooldown: 1.9, size: 0.75 },
+      { damage: 19, count: 1, range: 7.5, speed: 11, cooldown: 1.8, size: 0.8 },
+      { damage: 19, count: 2, range: 7.5, speed: 12, cooldown: 1.7, size: 0.8 },
+      { damage: 25, count: 2, range: 8, speed: 12, cooldown: 1.6, size: 0.85 },
+      { damage: 31, count: 3, range: 8.5, speed: 13, cooldown: 1.5, size: 0.9 },
+    ],
+  },
+  shield: {
+    name: "守護飛盾",
+    describe: (l: number) =>
+      l === 1 ? "盾牌繞著英雄轉，撞到的敵人受傷並被推開" : l % 2 === 1 ? "盾牌數 +1" : "傷害與轉速提升",
+    levels: [
+      { damage: 12, shields: 2, orbit: 1.9, spin: 2.6, reach: 0.8, tick: 0.2, push: 2 },
+      { damage: 16, shields: 2, orbit: 1.9, spin: 2.9, reach: 0.85, tick: 0.2, push: 2 },
+      { damage: 16, shields: 3, orbit: 2.0, spin: 2.9, reach: 0.85, tick: 0.2, push: 3 },
+      { damage: 21, shields: 3, orbit: 2.1, spin: 3.2, reach: 0.9, tick: 0.2, push: 3 },
+      { damage: 27, shields: 4, orbit: 2.2, spin: 3.4, reach: 0.95, tick: 0.2, push: 3 },
+    ],
+  },
   gale: {
     name: "疾風連斬",
     exclusive: true,
@@ -293,6 +351,8 @@ export const WEAPONS = {
   | UpgradeBase<HolyStats>
   | UpgradeBase<PoisonStats>
   | UpgradeBase<TrailStats>
+  | UpgradeBase<AxeStats>
+  | UpgradeBase<ShieldStats>
 >;
 
 const LEVELS_5 = [1, 2, 3, 4, 5];
@@ -373,6 +433,12 @@ export const PASSIVES = {
     describe: () => "獲得的經驗 +8%",
     levels: LEVELS_5.map((l) => ({ xpMul: 1 + 0.08 * l })),
   },
+  keen: {
+    name: "利刃",
+    awakening: { name: "致命一擊", text: "暴擊傷害從 2 倍變成 3 倍" },
+    describe: () => "英雄武器的暴擊率 +5%（暴擊造成 2 倍傷害）",
+    levels: LEVELS_5.map((l) => ({ critChance: 0.05 * l })),
+  },
 } as const satisfies Record<string, UpgradeBase<Partial<PassiveStats>> & { awakening: Awakening }>;
 
 /** The numbers behind the awakenings (their texts above say the same). */
@@ -391,6 +457,8 @@ export const AWAKEN = {
   lifesteal: { kills: 100, healShare: 0.1 },
   /** Cards in an upgrade draft once awakened (three before). */
   learning: { draftSize: 4 },
+  /** A critical hit's multiplier once awakened (CRIT.mul before). */
+  keen: { critMul: 3 },
 } as const satisfies Record<PassiveId, object>;
 
 export type WeaponId = keyof typeof WEAPONS;

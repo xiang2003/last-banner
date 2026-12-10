@@ -3,11 +3,13 @@ import { ArcaneMissiles } from "./ArcaneMissiles";
 import { ChainLightning } from "./ChainLightning";
 import { Fireball } from "./Fireball";
 import { FrostNova } from "./FrostNova";
+import { GuardShield } from "./GuardShield";
 import { GaleSlash } from "./GaleSlash";
 import { HammerQuake } from "./HammerQuake";
 import { FlameTrail } from "./FlameTrail";
 import { HolyJudgment } from "./HolyJudgment";
 import { PoisonFlask } from "./PoisonFlask";
+import { ReturningAxe } from "./ReturningAxe";
 import type { Weapon } from "./Weapon";
 import { WhirlSlash } from "./WhirlSlash";
 
@@ -32,6 +34,10 @@ export function createWeapon(id: WeaponId): Weapon {
       return new PoisonFlask();
     case "trail":
       return new FlameTrail();
+    case "axe":
+      return new ReturningAxe();
+    case "shield":
+      return new GuardShield();
     case "gale":
       return new GaleSlash();
     case "quake":
