@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GroundPatches } from "./GroundPatches";
 
 /**
  * Simple pooled combat visuals: expanding rings, blasts, glowing orbs, projectiles and lightning. They stand in for the
@@ -22,12 +23,8 @@ const BOLTS = 64;
 const ZAPS = 48;
 /** Lasting ground patches: poison clouds, fire trails. */
 const PATCHES = 96;
-/** Seconds a patch takes to appear, and the share of its life spent fading out. */
-const PATCH_FADE_IN = 0.15;
-const PATCH_FADE_OUT = 0.3;
 const ZAP_HEIGHT = 0.9;
 const GROUND_Y = 0.05;
-const PATCH_Y = 0.03;
 
 export class Effects {
   readonly group = new THREE.Group();
@@ -42,13 +39,7 @@ export class Effects {
     age: number;
     duration: number;
   }[] = [];
-  private readonly patches: {
-    mesh: THREE.Mesh;
-    material: THREE.MeshBasicMaterial;
-    age: number;
-    duration: number;
-    opacity: number;
-  }[] = [];
+  private readonly patches = new GroundPatches(PATCHES);
 
   constructor() {
     const ring = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2);
@@ -66,17 +57,7 @@ export class Effects {
       this.bursts.push({ mesh, material, age: 0, duration: 0, from: 0, to: 0, opacity: 0 });
     }
 
-    // Patches lie under everything else on the ground (bursts, and the enemies' danger markings,
-    // which must stay readable) and blend normally: a stain on the ground, not a flash.
-    const patchDisc = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
-    for (let i = 0; i < PATCHES; i++) {
-      const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
-      const mesh = new THREE.Mesh(patchDisc, material);
-      mesh.visible = false;
-      mesh.renderOrder = 0;
-      this.group.add(mesh);
-      this.patches.push({ mesh, material, age: 0, duration: 0, opacity: 0 });
-    }
+    this.group.add(this.patches.mesh);
 
     const orbGeometry = new THREE.IcosahedronGeometry(0.22, 0);
     for (let i = 0; i < ORBS; i++) {
@@ -149,29 +130,12 @@ export class Effects {
    * out. When all are in use, the one nearest its end makes room.
    */
   patch(x: number, z: number, radius: number, color: number, duration: number, opacity = 0.32): void {
-    let pick = this.patches[0];
-    for (const p of this.patches) {
-      if (!p.mesh.visible) {
-        pick = p;
-        break;
-      }
-      if (p.age / p.duration > pick.age / pick.duration) pick = p;
-    }
-    pick.mesh.position.set(x, PATCH_Y, z);
-    pick.mesh.scale.set(radius, 1, radius);
-    pick.material.color.setHex(color);
-    pick.material.opacity = 0;
-    pick.age = 0;
-    pick.duration = duration;
-    pick.opacity = opacity;
-    pick.mesh.visible = true;
+    this.patches.add(x, z, radius, color, duration, opacity);
   }
 
   /** Patches showing right now (for tests). */
   get patchesShown(): number {
-    let n = 0;
-    for (const p of this.patches) if (p.mesh.visible) n++;
-    return n;
+    return this.patches.shown;
   }
 
   /** Take a glowing orb from the pool (null if all are in flight). */
@@ -231,23 +195,13 @@ export class Effects {
       if (z.age >= z.duration) z.mesh.visible = false;
       else z.material.opacity = 1 - z.age / z.duration;
     }
-    for (const p of this.patches) {
-      if (!p.mesh.visible) continue;
-      p.age += dt;
-      if (p.age >= p.duration) {
-        p.mesh.visible = false;
-        continue;
-      }
-      const fadeIn = Math.min(1, p.age / PATCH_FADE_IN);
-      const fadeOut = Math.min(1, (p.duration - p.age) / (p.duration * PATCH_FADE_OUT));
-      p.material.opacity = p.opacity * Math.min(fadeIn, fadeOut);
-    }
+    this.patches.update(dt);
   }
 
   clear(): void {
     for (const b of this.bursts) b.mesh.visible = false;
     for (const z of this.zaps) z.mesh.visible = false;
-    for (const p of this.patches) p.mesh.visible = false;
+    this.patches.clear();
     this.freeOrbs.length = 0;
     for (const orb of this.orbs) {
       orb.visible = false;
