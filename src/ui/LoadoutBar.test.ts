@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FormId } from "../content/evolutions";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
-import { loadoutView, type LoadoutInput } from "./LoadoutBar";
+import { loadoutView, offerIcon, type LoadoutInput } from "./LoadoutBar";
 
 function input(over: Partial<LoadoutInput>): LoadoutInput {
   return {
@@ -46,7 +46,7 @@ describe("loadoutView", () => {
       }),
     );
     expect(view.weapons[0]).toMatchObject({ icon: "w:chain", badge: "MAX", state: "max" });
-    expect(view.weapons[1]).toMatchObject({ icon: "f:blizzard", badge: "✦", state: "evolved" });
+    expect(view.weapons[1]).toMatchObject({ icon: "f:frost:blizzard", badge: "✦", state: "evolved" });
     expect(view.weapons[1].title).toContain("冰霜新星進化");
   });
 
@@ -63,5 +63,24 @@ describe("loadoutView", () => {
     expect(view.passives[0].title).toContain(PASSIVES.armor.awakening.name);
     expect(view.extras[0]).toBe("∞無盡強化 ×2");
     expect(view.extras).toHaveLength(2);
+  });
+});
+
+describe("offerIcon", () => {
+  it("gives weapon, passive and evolve cards the icon they will have in the bar", () => {
+    expect(offerIcon({ kind: "weapon", id: "chain", level: 1 })).toEqual({
+      icon: "w:chain",
+      state: "normal",
+    });
+    expect(offerIcon({ kind: "weapon", id: "chain", level: WEAPONS.chain.levels.length })?.state).toBe("max");
+    expect(offerIcon({ kind: "passive", id: "regen", level: PASSIVES.regen.levels.length })).toEqual({
+      icon: "p:regen",
+      state: "awakened",
+    });
+    expect(offerIcon({ kind: "evolve", id: "whirl", form: "bloodWhirl" })).toEqual({
+      icon: "f:whirl:bloodWhirl",
+      state: "evolved",
+    });
+    expect(offerIcon({ kind: "heal", amount: 30 })).toBeNull();
   });
 });
