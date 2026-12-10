@@ -613,7 +613,9 @@ describe("heroes", () => {
       expect([...session.weaponLevels()]).toEqual([[def.weapon, 1]]);
       expect(hero.maxHp).toBe(def.maxHp);
       expect(hero.speed).toBe(def.speed);
-      expect(session.army.synergyCount(def.emblem)).toBe(1);
+      // The emblem counts as one soldier, plus the soldier a hero may start with.
+      const start = "startSoldier" in def ? session.loadout.roster.factionCount(def.emblem) : 0;
+      expect(session.army.synergyCount(def.emblem)).toBe(1 + start);
       expect(session.report().hero).toBe(id);
     }
   });

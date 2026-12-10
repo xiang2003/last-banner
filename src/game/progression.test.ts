@@ -131,7 +131,7 @@ describe("Loadout", () => {
   });
 
   it("makes every third level a recruit draft", () => {
-    expect([2, 3, 4, 5, 6, 9, 10].map(draftKindAt)).toEqual([
+    expect([2, 3, 4, 5, 6, 9, 10].map((l) => draftKindAt(l))).toEqual([
       "upgrade",
       "recruit",
       "upgrade",

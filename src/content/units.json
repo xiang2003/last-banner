@@ -3,6 +3,7 @@
   "paladin": { "file": "rts-units-paladin.glb", "role": "hero" },
   "orc-blademaster": { "file": "rts-units-orc-blademaster.glb", "role": "hero" },
   "dwarf-thane": { "file": "rts-units-dwarf-thane.glb", "role": "hero" },
+  "banner-bearer": { "file": "rts-units-banner-bearer.glb", "role": "hero" },
   "skeleton-warrior": { "file": "rts-units-skeleton-warrior.glb", "role": "enemy" },
   "gravedigger": { "file": "rts-units-gravedigger.glb", "role": "enemy" },
   "bone-archer": { "file": "rts-units-bone-archer.glb", "role": "enemy" },

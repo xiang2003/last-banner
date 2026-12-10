@@ -743,6 +743,29 @@ describe("hero guard (the paladin)", () => {
   });
 });
 
+/** Arrows an archer looses at a rooted dummy in range within 3 s, under `banner` (or none). */
+function archerShots(banner: Army["heroBanner"]): number {
+  const { army, swarm, step } = battle(["archer"]);
+  army.heroBanner = banner;
+  step(1);
+  const s = army.list[0];
+  const i = swarm.spawn(0, 0, 1e9);
+  place(swarm, i, s.position.x + SOLDIERS.archer.range * 0.5, s.position.z);
+  swarm.root(i, 1e9);
+  const before = s.attacks;
+  step(3);
+  return s.attacks - before;
+}
+
+describe("hero banner (the banner bearer)", () => {
+  it("soldiers near the hero attack faster; out of its reach they do not", () => {
+    const plain = archerShots(null);
+    expect(plain).toBeGreaterThanOrEqual(2);
+    expect(archerShots({ radius: 5, attackSpeedMul: 2 })).toBeGreaterThanOrEqual(plain * 2 - 1);
+    expect(archerShots({ radius: 0.01, attackSpeedMul: 2 })).toBe(plain);
+  });
+});
+
 /**
  * How many times its damage the first spine a spine hurler throws deals, beside `rest`,
  * who all go quiet first so nobody else hits (nor curses) the target.

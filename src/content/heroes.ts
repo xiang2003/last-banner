@@ -1,4 +1,4 @@
-import type { FactionId } from "./army";
+import type { FactionId, SoldierId } from "./army";
 import type { UnlockId } from "./armory";
 import type { UnitId } from "./units";
 import type { WeaponId } from "./upgrades";
@@ -29,6 +29,15 @@ export interface HeroDef {
   frenzy?: { every: number; seconds: number; cooldownMul: number; speedMul: number };
   /** Slows hurt less; a little armour. */
   steadfast?: { slowResist: number; armor: number };
+  /** Recruit drafts come every this many levels (instead of `ARMY.recruitEvery`). */
+  recruitEvery?: number;
+  /** The run starts with this soldier (★1) already in the army. */
+  startSoldier?: SoldierId;
+  /**
+   * The hero's own weapons hit softer and its soldiers harder; soldiers within `radius` of the hero
+   * also attack faster.
+   */
+  banner?: { weaponDamageMul: number; soldierDamageMul: number; radius: number; attackSpeedMul: number };
 }
 
 export const HEROES = {
@@ -78,6 +87,23 @@ export const HEROES = {
     trait: { name: "山岳之軀", text: "受到的減速效果減半；每次受到的傷害 −2" },
     unlock: "thane",
     steadfast: { slowResist: 0.5, armor: 2 },
+  },
+  banner: {
+    name: "掌旗官",
+    role: "統兵：自己打得弱，兵種打得狠，招募更頻繁",
+    unit: "banner-bearer",
+    emblem: "kingdom",
+    weapon: "frost",
+    maxHp: 140,
+    speed: 4.9,
+    trait: {
+      name: "戰旗",
+      text: "每 2 級一次招募關；開局帶 1 名步兵；兵種傷害 +25%，身邊 5 公尺內的兵種攻擊速度 +15%；自己的武器傷害 −35%",
+    },
+    unlock: "banner",
+    recruitEvery: 2,
+    startSoldier: "footman",
+    banner: { weaponDamageMul: 0.65, soldierDamageMul: 1.25, radius: 5, attackSpeedMul: 1.15 },
   },
 } as const satisfies Record<string, HeroDef>;
 
