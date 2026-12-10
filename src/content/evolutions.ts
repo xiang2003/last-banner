@@ -255,6 +255,68 @@ export const EVOLUTIONS = {
       stats: { damage: 340, splash: 1.3, splashDamage: 45, cooldown: 2.4, delay: 0.35, range: 12 },
     },
   },
+  poison: {
+    plague: {
+      name: "瘟疫",
+      blurb: "死在毒霧裡的敵人會原地冒出一團新的毒霧，一路傳染下去",
+      stats: {
+        damage: 20,
+        count: 3,
+        radius: 2.6,
+        duration: 4.5,
+        cooldown: 2.0,
+        tick: 0.5,
+        spreadRadius: 1.8,
+        spreadDuration: 2.5,
+        maxClouds: 24,
+      },
+    },
+    corrosion: {
+      name: "腐蝕",
+      blurb: "毒霧裡的敵人受到的所有傷害 +25%（兵種的攻擊也算）",
+      stats: { damage: 18, count: 3, radius: 2.8, duration: 4.5, cooldown: 2.0, tick: 0.5, exposeFor: 1.5 },
+    },
+    miasma: {
+      name: "毒沼",
+      blurb: "毒霧變成大片毒沼，停留 8 秒，裡面的敵人被減速",
+      stats: { damage: 18, count: 2, radius: 4.0, duration: 8, cooldown: 3.0, tick: 0.5, chill: 1 },
+    },
+  },
+  trail: {
+    firestorm: {
+      name: "火龍捲",
+      blurb: "火痕上不時捲起火柱，重創附近的敵人",
+      stats: {
+        damage: 20,
+        radius: 1.6,
+        duration: 3.6,
+        tick: 0.4,
+        pillarEvery: 1.0,
+        pillarDamage: 70,
+        pillarRadius: 2.0,
+      },
+    },
+    scorched: {
+      name: "焦土",
+      blurb: "火痕更寬、燒 6 秒，燒得更快",
+      stats: { damage: 26, radius: 2.1, duration: 6, tick: 0.3 },
+    },
+    meteorStep: {
+      name: "流星步",
+      blurb: "每跑 8 公尺，一顆流星砸向附近的敵人",
+      stats: {
+        damage: 20,
+        radius: 1.6,
+        duration: 3.6,
+        tick: 0.4,
+        every: 8,
+        meteorDamage: 150,
+        meteorRadius: 2.6,
+        delay: 0.5,
+        range: 10,
+      },
+    },
+  },
 } as const satisfies Record<
   WeaponId,
   Record<string, { name: string; blurb: string; stats: Record<string, number> }>
@@ -283,4 +345,6 @@ export const WEAPON_COLORS: Record<WeaponId, number> = {
   frost: 0x8ae0ff,
   arcane: 0xc07aff,
   holy: 0xffe08a,
+  poison: 0x8ae04a,
+  trail: 0xff8a3a,
 };

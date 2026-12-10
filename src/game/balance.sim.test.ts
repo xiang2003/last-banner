@@ -99,6 +99,8 @@ const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 // 60: the abyss and the swamp are about equally hard for a veteran camp, and 20 seeds could not
 // tell them apart from noise (decision 42).
 const SWAMP_SEEDS = Array.from({ length: 60 }, (_, k) => k + 1);
+/** The abyss runs: ten seeds swung its maxed camp between 1 and 4 wins on noise alone. */
+const ABYSS_SEEDS = Array.from({ length: 30 }, (_, k) => k + 1);
 
 /** Of the army runs, at least this share beat the Lich King… */
 const ARMY_WIN_RATE: [number, number] = [0.3, 0.9];
@@ -401,7 +403,7 @@ it(
   () => {
     const only = process.env.SIM_ONLY;
     if (only !== undefined && only !== "abyss") return;
-    const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : SEEDS;
+    const seeds = process.env.SIM_SEEDS ? process.env.SIM_SEEDS.split(",").map(Number) : ABYSS_SEEDS;
     const wins: Record<"army" | "maxed", number> = { army: 0, maxed: 0 };
     const seconds: Record<"army" | "maxed", number[]> = { army: [], maxed: [] };
     const rows: string[] = [];

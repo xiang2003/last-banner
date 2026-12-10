@@ -53,6 +53,7 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
     sound: "fireballBlast",
     shake: 0.06,
   },
+  flask: { fx: { id: "hitSpark", palette: VENOM, priority: 1 }, sound: "flask" },
   chainHit: { fx: { id: "zapHit", every: 0.04 }, sound: "chainHit" },
   frostNova: { fx: { id: "frostNova", sizeOption: "reach", priority: 1 }, sound: "frostNova", shake: 0.1 },
   arcaneHit: { fx: { id: "hitSpark", palette: VIOLET }, sound: "arcaneHit" },

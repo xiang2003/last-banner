@@ -19,6 +19,7 @@ import {
 } from "../content/endless";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import {
+  AWAKEN,
   NO_PASSIVES,
   PASSIVES,
   WEAPONS,
@@ -34,11 +35,16 @@ export const MAX_PASSIVES = 6;
 export const HEAL_OFFER_AMOUNT = 30;
 const UPGRADE_DRAFT_SIZE = 3;
 /**
- * How much likelier a card is to be drafted when it builds on something already taken: a weapon or
- * passive the hero has (its next level), a soldier already in the army (another of the same kind,
- * toward a merge). Everything else weighs 1.
+ * How much likelier a recruit card is to be drafted when the soldier is already in the army
+ * (another of the same kind, toward a merge). Everything else weighs 1.
  */
 export const OWNED_OFFER_WEIGHT = 1.25;
+/**
+ * The same for the next level of a weapon or passive the hero has. Heavier than for soldiers: with
+ * eight weapons and twelve passives to draw from, a lighter weight spreads a run over too many
+ * half-levelled things (docs/DECISIONS.md, 46).
+ */
+export const OWNED_UPGRADE_WEIGHT = 1.7;
 
 /**
  * A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. An
@@ -216,20 +222,26 @@ export class Loadout {
       }
     }
     const pool = this.upgradeCandidates();
-    if (this.endless && pool.length < UPGRADE_DRAFT_SIZE) {
+    const size = this.upgradeDraftSize;
+    if (this.endless && pool.length < size) {
       const boosts = shuffled(this.endlessCandidates(), rng);
-      return [...this.weighted(pool, rng), ...boosts].slice(0, UPGRADE_DRAFT_SIZE);
+      return [...this.weighted(pool, rng), ...boosts].slice(0, size);
     }
     if (pool.length === 0) return [{ kind: "heal", amount: HEAL_OFFER_AMOUNT }];
-    return this.weighted(pool, rng).slice(0, UPGRADE_DRAFT_SIZE);
+    return this.weighted(pool, rng).slice(0, size);
   }
 
-  /** How likely `offer` is to be drafted, against other cards (OWNED_OFFER_WEIGHT or 1). */
+  /** Cards in an upgrade draft: one more once 學識 has awakened (博學). */
+  get upgradeDraftSize(): number {
+    return this.isAwakened("learning") ? AWAKEN.learning.draftSize : UPGRADE_DRAFT_SIZE;
+  }
+
+  /** How likely `offer` is to be drafted, against other cards (an owned weight or 1). */
   offerWeight(offer: Offer): number {
     switch (offer.kind) {
       case "weapon":
       case "passive":
-        return offer.level > 1 ? OWNED_OFFER_WEIGHT : 1;
+        return offer.level > 1 ? OWNED_UPGRADE_WEIGHT : 1;
       case "recruit":
         return this.roster.list().some((e) => e.type === offer.id) ? OWNED_OFFER_WEIGHT : 1;
       default:

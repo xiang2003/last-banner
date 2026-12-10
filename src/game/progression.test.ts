@@ -3,7 +3,15 @@ import { ARMY, BASE_FACTIONS, SOLDIERS, STAR_TRAITS, type SoldierId } from "../c
 import { xpToNext } from "../content/balance";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { seededRng } from "../util/rng";
-import { Experience, Loadout, OWNED_OFFER_WEIGHT, describeOffer, draftKindAt, offerKey } from "./progression";
+import {
+  Experience,
+  Loadout,
+  OWNED_OFFER_WEIGHT,
+  OWNED_UPGRADE_WEIGHT,
+  describeOffer,
+  draftKindAt,
+  offerKey,
+} from "./progression";
 
 describe("Experience", () => {
   it("needs more XP for each level", () => {
@@ -182,8 +190,8 @@ describe("drafts favour what was already taken", () => {
     const l = new Loadout();
     l.reset("whirl");
     l.passives.set("swift", 1);
-    expect(l.offerWeight({ kind: "weapon", id: "whirl", level: 2 })).toBe(OWNED_OFFER_WEIGHT);
-    expect(l.offerWeight({ kind: "passive", id: "swift", level: 2 })).toBe(OWNED_OFFER_WEIGHT);
+    expect(l.offerWeight({ kind: "weapon", id: "whirl", level: 2 })).toBe(OWNED_UPGRADE_WEIGHT);
+    expect(l.offerWeight({ kind: "passive", id: "swift", level: 2 })).toBe(OWNED_UPGRADE_WEIGHT);
     expect(l.offerWeight({ kind: "passive", id: "armor", level: 1 })).toBe(1);
     // A held card turns up clearly more often than a new one of the same draft, but not always.
     const held = rate(l, "upgrade", (id) => id === "whirl");

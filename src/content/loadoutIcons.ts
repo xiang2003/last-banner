@@ -147,6 +147,48 @@ export const WEAPON_ICONS: Record<WeaponId, PixelArt> = {
     ],
     palette: { k: OUTLINE, h: 0xd0d8e0, m: 0x8a96a4, w: 0x9a6a36, y: 0xffd040 },
   },
+  // A corked flask of bubbling green.
+  poison: {
+    rows: [
+      "......b.b..",
+      "....kkk....",
+      "....kck....",
+      "....kgk....",
+      "...kgwgk...",
+      "..kgggggk..",
+      ".kvvvvvvvk.",
+      ".kllbllllk.",
+      ".klllllblk.",
+      "..klllllk..",
+      "...kkkkk...",
+    ],
+    palette: {
+      k: OUTLINE,
+      c: 0x9a6a36,
+      g: 0xb8d0d8,
+      w: 0xffffff,
+      v: 0xb0f060,
+      l: 0x5ab82a,
+      b: 0xd8ffb0,
+    },
+  },
+  // A flame over two burning footprints.
+  trail: {
+    rows: [
+      ".....k.....",
+      "....kok....",
+      "...koyok...",
+      "..koyyyok..",
+      "..koywyok..",
+      "..kooyook..",
+      "...kkkkk...",
+      "...........",
+      ".kk....kk..",
+      "keek..keek.",
+      ".kk....kk..",
+    ],
+    palette: { k: OUTLINE, o: 0xd83a1a, y: 0xffa030, w: 0xffe680, e: 0xff6a1a },
+  },
 };
 
 /** Each evolved form's colours over its weapon's icon (keys of that weapon's palette). */
@@ -175,6 +217,12 @@ export const FORM_PALETTES: Record<FormId, Readonly<Record<string, number>>> = {
   fissure: { y: 0xff6a1a, m: 0x6a5048 },
   thunderGod: { y: 0x7af0ff, m: 0x5a7aff, h: 0xc8d8ff },
   avalanche: { y: 0xe8f4ff, m: 0xb0c8e0, h: 0xffffff },
+  plague: { l: 0x8a9a2a, v: 0xd8e060, b: 0xf0f0a0 },
+  corrosion: { l: 0x2ab8a0, v: 0x7af0d0, b: 0xc8fff0 },
+  miasma: { l: 0x6a3a8a, v: 0xa86ad8, b: 0xe0c0ff },
+  firestorm: { o: 0xff5a00, y: 0xffd040, w: 0xffffff, e: 0xffb040 },
+  scorched: { o: 0x5a2a1a, y: 0xc84a1a, w: 0xff8a3a, e: 0x3a2a22 },
+  meteorStep: { o: 0x3a5ad8, y: 0x8ab4ff, w: 0xffffff },
 };
 
 /** An evolved weapon's icon: its weapon's shape in the form's colours. */
@@ -353,5 +401,39 @@ export const PASSIVE_ICONS: Record<PassiveId, PixelArt> = {
       "...........",
     ],
     palette: { k: OUTLINE, w: 0xeef0f2, r: 0xd83a3a },
+  },
+  // 嗜血: a drop of blood.
+  lifesteal: {
+    rows: [
+      ".....k.....",
+      "....krk....",
+      "....krk....",
+      "...krrrk...",
+      "..krrrrrk..",
+      ".krrwrrrrk.",
+      ".krwrrrrrk.",
+      ".krrrrrrdk.",
+      ".krrrrrddk.",
+      "..krrdddk..",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, r: 0xd42a2e, w: 0xffb0a8, d: 0x8c1420 },
+  },
+  // 學識: an open book.
+  learning: {
+    rows: [
+      "...........",
+      ".kkk...kkk.",
+      "kwwwk.kwwwk",
+      "kwbbwkwbbwk",
+      "kwwwwkwwwwk",
+      "kwbbwkwbbwk",
+      "kwwwwkwwwwk",
+      "kwbbwkwbbwk",
+      "kwwwwkwwwwk",
+      "kccccccccck",
+      ".kkkkkkkkk.",
+    ],
+    palette: { k: OUTLINE, w: 0xf2ead8, b: 0x8a96a4, c: 0x3a6ad8 },
   },
 };

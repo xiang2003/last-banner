@@ -17,7 +17,14 @@ import {
 } from "../content/endless";
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
-import { AWAKEN, MAGIC_WEAPONS, PASSIVES, type PassiveId, type WeaponId } from "../content/upgrades";
+import {
+  AWAKEN,
+  LIFESTEAL,
+  MAGIC_WEAPONS,
+  PASSIVES,
+  type PassiveId,
+  type WeaponId,
+} from "../content/upgrades";
 import type { Effects } from "../render/Effects";
 import { defaultRng, type Rng } from "../util/rng";
 import type { Army } from "./army/Army";
@@ -188,6 +195,15 @@ export class Session {
   private contactFireAt = 0;
   /** When 引力場 next pulls every gem in. */
   private gravityAt = 0;
+  /** 嗜血: share of weapon damage that heals, the weapon damage dealt this frame, and what is left
+   *  of this second's healing (it refills at LIFESTEAL.perSecond). */
+  private lifesteal = 0;
+  private stolen = 0;
+  private stealBudget = 0;
+  /** 血祭: kills toward the next heal. */
+  private bloodKills = 0;
+  /** 學識: experience multiplier. */
+  private xpMul = 1;
   private retreated = false;
   private elites = 0;
   private bossKills = 0;
@@ -255,7 +271,10 @@ export class Session {
     parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
     parts.swarm.onBigHit = (i, amount) =>
       parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
-    parts.swarm.onDamage = (kind, id, amount) => this.meter.hit(kind, id, amount);
+    parts.swarm.onDamage = (kind, id, amount) => {
+      this.meter.hit(kind, id, amount);
+      if (kind === "weapon") this.stolen += amount;
+    };
     parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value);
     this.restart();
   }
@@ -333,6 +352,9 @@ export class Session {
     this.won = false;
     this.contactFireAt = 0;
     this.gravityAt = 0;
+    this.stolen = 0;
+    this.stealBudget = 0;
+    this.bloodKills = 0;
     this.retreated = false;
     this.elites = 0;
     this.bossKills = 0;
@@ -425,6 +447,7 @@ export class Session {
         swarm.damageType = "physical";
         swarm.damageMul = 1;
         swarm.extraKnockback = 0;
+        this.drainLife(dt);
         if (this.loadout.isAwakened("armor")) this.meter.tick("awaken", "armor", dt);
         // 引力場: every gem on the field comes in, at once on awakening and then on a timer.
         if (this.loadout.isAwakened("magnet") && now >= this.gravityAt) {
@@ -441,7 +464,7 @@ export class Session {
     const opened = this.chests.update(now, hx, hz);
     const souls = this.crystals.update(dt, now, hx, hz, this.pickupRadius);
     if (this.state === "playing") {
-      const levels = gained > 0 ? this.xp.add(gained) : 0;
+      const levels = gained > 0 ? this.xp.add(gained * this.xpMul) : 0;
       if (gained > 0) this.parts.cues?.emit("gemPickup", hx, hz, 0, gained);
       if (levels > 0) this.parts.cues?.emit("levelUp", hx, hz, 0, this.xp.level);
       for (let l = this.xp.level - levels + 1; l <= this.xp.level; l++) this.drafts.push(draftKindAt(l));
@@ -721,8 +744,27 @@ export class Session {
     }
   }
 
+  /** 嗜血: heal a share of the weapon damage dealt this frame, within this second's budget. */
+  private drainLife(dt: number): void {
+    const stolen = this.stolen;
+    this.stolen = 0;
+    if (this.lifesteal <= 0) return;
+    this.stealBudget = Math.min(LIFESTEAL.perSecond, this.stealBudget + LIFESTEAL.perSecond * dt);
+    const heal = Math.min(stolen * this.lifesteal, this.stealBudget);
+    if (heal <= 0) return;
+    this.stealBudget -= heal;
+    this.parts.hero.heal(heal);
+  }
+
   private onEnemyDeath(x: number, z: number, kind: number): void {
     this.kills++;
+    // 血祭: every so many kills heal a share of the hero's life.
+    if (this.loadout.isAwakened("lifesteal") && ++this.bloodKills >= AWAKEN.lifesteal.kills) {
+      this.bloodKills = 0;
+      const hero = this.parts.hero;
+      hero.heal(hero.maxHp * AWAKEN.lifesteal.healShare);
+      this.parts.cues?.emit("heal", hero.position.x, hero.position.z);
+    }
     const def = DEFS[kind];
     const cue =
       "boss" in def && def.boss ? "bossDeath" : "elite" in def && def.elite ? "eliteDeath" : "enemyDeath";
@@ -857,6 +899,8 @@ export class Session {
     hero.burnCap = awake("armor") ? AWAKEN.armor.maxBurnStacks : BALANCE.burn.maxStacks;
     hero.overflowShield = awake("regen") ? AWAKEN.regen.maxShield : 0;
     this.ctx.echoChance = awake("haste") ? AWAKEN.haste.chance : 0;
+    this.lifesteal = stats.lifesteal;
+    this.xpMul = stats.xpMul;
     this.ctx.areaMul = stats.areaMul;
     this.weaponDamageMul = stats.damageMul;
     this.baseCooldownMul = stats.cooldownMul;

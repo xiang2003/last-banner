@@ -146,6 +146,21 @@ export const SOUNDS = {
     noise(v, { filter: "bandpass", freq: 500, to: 2600, q: 1.4, attack: 0.03, decay: 0.17, gain: 0.32 });
   }),
   fireballBlast: sfx(0.4, 3, 0.05, (v) => boom(v, 1, 0.8)),
+  // Glass breaking, then a wet hiss as the cloud spills out.
+  flask: sfx(0.45, 3, 0.06, (v) => {
+    for (const f of [1760, 2349]) tone(v, { type: "triangle", freq: f, decay: 0.06, gain: 0.05 });
+    noise(v, { filter: "highpass", freq: 4000, decay: 0.05, gain: 0.1 });
+    noise(v, {
+      filter: "bandpass",
+      freq: 700,
+      to: 300,
+      q: 0.8,
+      at: 0.04,
+      attack: 0.05,
+      decay: 0.3,
+      gain: 0.16,
+    });
+  }),
   chainHit: sfx(0.1, 4, 0.03, (v) => {
     tone(v, { type: "sawtooth", freq: 1600, to: 320, decay: 0.07, gain: 0.12, lowpass: 5000 });
     noise(v, { filter: "highpass", freq: 3000, decay: 0.05, gain: 0.12 });
