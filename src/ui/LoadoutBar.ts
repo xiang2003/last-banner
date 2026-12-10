@@ -3,6 +3,7 @@ import { formInfo, type FormId } from "../content/evolutions";
 import type { PixelArt } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS, formIcon } from "../content/loadoutIcons";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
+import type { Offer } from "../game/progression";
 import { drawPixelArt } from "../render/markers";
 import { el } from "./dom";
 
@@ -15,7 +16,7 @@ export type SlotState = "normal" | "max" | "evolved" | "awakened";
 
 /** One tile of the bar. */
 export interface Slot {
-  /** Which icon: "w:<weapon>", "f:<form>" or "p:<passive>". */
+  /** Which icon: "w:<weapon>", "f:<weapon>:<form>" or "p:<passive>". */
   icon: string;
   /** Corner badge: the level, MAX, ✦ (evolved) or ✧ (awakened). */
   badge: string;
@@ -48,7 +49,7 @@ export function loadoutView(input: LoadoutInput): LoadoutView {
     if (form) {
       const info = formInfo(id, form);
       return {
-        icon: `f:${form}`,
+        icon: `f:${id}:${form}`,
         badge: "✦",
         state: "evolved",
         title: `${info.name}（${def.name}進化）\n${info.blurb}`,
@@ -94,12 +95,52 @@ export function loadoutView(input: LoadoutInput): LoadoutView {
   return { weapons, passives, extras };
 }
 
+/**
+ * The icon on a draft card, as the bar would show it once taken: a weapon (MAX at its last level),
+ * a passive (awakened at its last level), or an evolved form. Other cards have none.
+ */
+export function offerIcon(offer: Offer): { icon: string; state: SlotState } | null {
+  switch (offer.kind) {
+    case "weapon":
+      return {
+        icon: `w:${offer.id}`,
+        state: offer.level >= WEAPONS[offer.id].levels.length ? "max" : "normal",
+      };
+    case "passive":
+      return {
+        icon: `p:${offer.id}`,
+        state: offer.level >= PASSIVES[offer.id].levels.length ? "awakened" : "normal",
+      };
+    case "evolve":
+      return { icon: `f:${offer.id}:${offer.form}`, state: "evolved" };
+    default:
+      return null;
+  }
+}
+
 /** The pixel art behind an icon key. */
-function artOf(icon: string, weapons: ReadonlyMap<string, WeaponId>): PixelArt {
-  const [kind, id] = icon.split(":") as [string, string];
+function artOf(icon: string): PixelArt {
+  const [kind, id, form] = icon.split(":") as [string, string, string | undefined];
   if (kind === "w") return WEAPON_ICONS[id as WeaponId];
   if (kind === "p") return PASSIVE_ICONS[id as PassiveId];
-  return formIcon(weapons.get(id)!, id as FormId);
+  return formIcon(id as WeaponId, form as FormId);
+}
+
+/** Icons drawn once per key, as image URLs (shared by the bar and the draft cards). */
+const urls = new Map<string, string>();
+
+/** A crisp pixel-art <img> for an icon key ("w:<weapon>", "f:<weapon>:<form>" or "p:<passive>"). */
+export function iconImage(icon: string, className: string, alt: string): HTMLImageElement {
+  let url = urls.get(icon);
+  if (!url) {
+    url = drawPixelArt(artOf(icon)).toDataURL();
+    urls.set(icon, url);
+  }
+  const img = document.createElement("img");
+  img.className = className;
+  img.src = url;
+  img.alt = alt;
+  return img;
 }
 
 /**
@@ -109,8 +150,6 @@ function artOf(icon: string, weapons: ReadonlyMap<string, WeaponId>): PixelArt {
 export class LoadoutBar {
   readonly root: HTMLDivElement;
   private shown = "";
-  /** Icons drawn once per key, as image URLs. */
-  private readonly urls = new Map<string, string>();
 
   constructor(parent: HTMLElement) {
     this.root = el(parent, "div", "ui-loadout");
@@ -121,41 +160,20 @@ export class LoadoutBar {
     const key = JSON.stringify(view);
     if (key === this.shown) return;
     this.shown = key;
-    // Which weapon each form belongs to, to find its base icon.
-    const forms = new Map<string, WeaponId>();
-    for (const id of input.weapons.keys()) {
-      const form = input.evolved(id);
-      if (form) forms.set(form, id);
-    }
     this.root.replaceChildren();
-    this.row(view.weapons, forms, "ui-loadout-weapons");
-    const passives = this.row(view.passives, forms, "ui-loadout-passives");
+    this.row(view.weapons, "ui-loadout-weapons");
+    const passives = this.row(view.passives, "ui-loadout-passives");
     for (const text of view.extras) el(passives, "span", "ui-loadout-extra", text);
   }
 
-  private row(
-    slots: readonly Slot[],
-    forms: ReadonlyMap<string, WeaponId>,
-    className: string,
-  ): HTMLDivElement {
+  private row(slots: readonly Slot[], className: string): HTMLDivElement {
     const row = el(this.root, "div", `ui-loadout-row ${className}`);
     for (const slot of slots) {
       const tile = el(row, "div", `ui-slot ui-slot-${slot.state}`);
       tile.title = slot.title;
-      const img = el(tile, "img", "ui-slot-icon");
-      img.src = this.url(slot.icon, forms);
-      img.alt = slot.title.split("\n")[0];
+      tile.append(iconImage(slot.icon, "ui-slot-icon", slot.title.split("\n")[0]));
       el(tile, "span", "ui-slot-badge", slot.badge);
     }
     return row;
-  }
-
-  private url(icon: string, forms: ReadonlyMap<string, WeaponId>): string {
-    let url = this.urls.get(icon);
-    if (!url) {
-      url = drawPixelArt(artOf(icon, forms)).toDataURL();
-      this.urls.set(icon, url);
-    }
-    return url;
   }
 }

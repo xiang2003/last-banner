@@ -554,6 +554,26 @@ body {
   color: var(--ui-gold);
 }
 
+/* A weapon, passive or evolution card: its loadout icon beside the name. */
+.ui-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 14px;
+}
+
+.ui-card-slot {
+  flex: none;
+  width: 42px;
+  height: 42px;
+}
+
+.ui-card-icon {
+  width: 33px;
+  height: 33px;
+  image-rendering: pixelated;
+}
+
 .ui-card-tag {
   font-size: 11px;
   color: #7af0ff;

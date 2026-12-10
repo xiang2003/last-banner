@@ -15,7 +15,7 @@ import type { RunOutcome } from "../meta/Progress";
 import { drawPixelArt } from "../render/markers";
 import { shortNumber } from "../util/format";
 import { button, clock, el, keyLabel } from "./dom";
-import { LoadoutBar } from "./LoadoutBar";
+import { LoadoutBar, iconImage, offerIcon } from "./LoadoutBar";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 
 /** Seconds the death animation plays before the game-over panel appears. */
@@ -463,7 +463,16 @@ export class GameUi {
       card.style.animationDelay = `${i * CARD_STAGGER}s`;
       card.addEventListener("mouseenter", () => this.sound?.play("uiMove"));
       el(card, "span", "ui-card-key key", String(i + 1));
-      el(card, "span", "ui-card-title", d.title);
+      const icon = offerIcon(offer);
+      if (icon) {
+        // The icon it will have in the loadout bar, beside its name.
+        const head = el(card, "div", "ui-card-head");
+        const tile = el(head, "div", `ui-slot ui-card-slot ui-slot-${icon.state}`);
+        tile.append(iconImage(icon.icon, "ui-card-icon", d.title));
+        el(head, "span", "ui-card-title", d.title);
+      } else {
+        el(card, "span", "ui-card-title", d.title);
+      }
       el(card, "span", "ui-card-tag", d.tag);
       if (offer.kind === "recruit") this.recruitBadges(card, offer.id, offer.star);
       el(card, "span", "ui-card-text", d.text);
