@@ -89,7 +89,7 @@ npm run dev
 
 需要 DOM、WebGL 或 Web Audio 的部分（canvas 重新上色、實際渲染、UI、特效疊加層、音效）在瀏覽器手動驗證。音效可用 `OfflineAudioContext` 離線渲染，檢查沒有錯誤、峰值不破音、長度不超過宣告的時間。
 
-**平衡模擬**（`*.sim.test.ts`）不在 `npm test` 裡，用 `npm run sim` 執行（10 個種子 × 保留兵種／解散兩種玩法，約 15 秒）。斷言保留兵種的機器人勝率在 30%～90%、存活中位數 ≥ 8 分鐘、比解散的長、兵種擊殺佔 12% 以上；每位英雄的勝率也在帶內；熔岩深淵在軍備全滿時勝率在帶內、沒有軍備時比墓園低；專挑惡魔軍團的打法在墓園勝率在帶內、兩個戰場都不比自由選兵多贏 3 局以上。數值改壞會失敗。
+**平衡模擬**（`*.sim.test.ts`）不在 `npm test` 裡，用 `npm run sim` 執行。各組約 500 局，分給每個 CPU 核心各一個執行緒同時跑（`src/game/sim/pool.ts`），16 核心的電腦約 1 分 45 秒（原本單執行緒約 12 分鐘）。斷言保留兵種的機器人勝率在 30%～90%、存活中位數 ≥ 8 分鐘、比解散的長、兵種擊殺佔 12% 以上；每位英雄的勝率也在帶內；熔岩深淵在軍備全滿時勝率在帶內、沒有軍備時比墓園低；專挑惡魔軍團的打法在墓園勝率在帶內、兩個戰場都不比自由選兵多贏 3 局以上。數值改壞會失敗。
 
 調數值時可用環境變數只跑一部分（只回報、不斷言）：
 
@@ -97,10 +97,11 @@ npm run dev
 $env:SIM_ONLY = "army"; $env:SIM_SEEDS = "1,2,3"; $env:SIM_TRACE = "1"; npm run sim -- --silent=false
 ```
 
-- `SIM_ONLY=army|solo|maxed|heroes|abyss|demon`：只跑一種玩法、只跑英雄、只跑熔岩深淵，或只跑惡魔軍團那組。
+- `SIM_ONLY=army|solo|maxed|heroes|abyss|swamp|heaven|demon|lizard|celestial|endless`：只跑一種玩法、只跑英雄、只跑某個戰場，或只跑某個陣營那組。
 - `SIM_FACTION=horde`：「惡魔」那組改成專挑這個陣營，用來和其他陣營比較。
 - `SIM_SEEDS=1,2,3`：只跑這些種子。
-- `SIM_TRACE=1`：Boss 在場時每 20 秒印出 Boss 血量、無敵狀態、與英雄的距離、場上敵人數。
+- `SIM_TRACE=1`：Boss 在場時每 20 秒印出 Boss 血量、無敵狀態、與英雄的距離、場上敵人數。搭配 `SIM_WORKERS=0` 比較好讀，不然好幾局的輸出會交錯。
+- `SIM_WORKERS=n`：用幾個執行緒（預設核心數 − 1）；`0` 表示全部在測試自己的執行緒裡跑。
 
 ## Git 慣例
 

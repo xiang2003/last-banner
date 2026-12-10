@@ -1,0 +1,223 @@
+/**
+ * One balance-sim game: a headless run with the bot, from a camp (`Picks`) on a stage. Shared by
+ * the sim tests and the worker threads that play games for them in parallel (./pool.ts).
+ */
+import { SOLDIERS } from "../../content/army";
+import { ARMORY, ARMORY_IDS, UNLOCK_IDS, boostsFor, NO_BOOSTS, type RunBoosts } from "../../content/armory";
+import { BALANCE } from "../../content/balance";
+import { DEFAULT_HERO, type HeroId } from "../../content/heroes";
+import type { StageId } from "../../content/stages";
+import { makeArmy, makeGameSwarm, makeGems, makeHero } from "../../test-support/fixtures";
+import { seededRng } from "../../util/rng";
+import type { EnemySwarm } from "../EnemySwarm";
+import type { Hero } from "../Hero";
+import type { MoveVector } from "../Input";
+import { Bot, BOT_STEP } from "../Bot";
+import { Session } from "../Session";
+
+// SIM_FACTION=horde builds the "demon" runs around another faction; SIM_TRACE=1 logs boss fights
+// every 20 s. The sim runs under Node.
+declare const process: { env: Record<string, string | undefined> };
+
+/**
+ * Keep recruited soldiers (army), disband them as soon as they join (solo), army with a maxed camp,
+ * a maxed camp that has cleared the abyss and builds around the demons it can now recruit (demon),
+ * or a maxed camp that has won both earlier stages and picks freely (veteran: the swamp's camp).
+ */
+export type Picks = "solo" | "army" | "maxed" | "demon" | "veteran" | "lizard" | "conqueror" | "celestial";
+
+const MAXED_BOOSTS: RunBoosts = boostsFor(
+  Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
+  new Set(UNLOCK_IDS),
+);
+
+const DEMON_BOOSTS: RunBoosts = { ...MAXED_BOOSTS, factions: ["demon"] };
+
+/**
+ * A maxed camp that has won the graveyard and the abyss: the camp that reaches the swamp, and
+ * endless mode's (its rotation draws on those stages' four bosses).
+ */
+const VETERAN_BOOSTS: RunBoosts = boostsFor(
+  Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
+  new Set(UNLOCK_IDS),
+  ["graveyard", "abyss"],
+);
+
+/** A veteran camp that has won the swamp too: the lizardfolk join its recruits (M12b's "lizard" runs). */
+const SWAMP_CLEARED_BOOSTS: RunBoosts = boostsFor(
+  Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
+  new Set(UNLOCK_IDS),
+  ["graveyard", "abyss", "swamp"],
+);
+
+/** A camp that has won every stage: the heavenly host joins its recruits (M12d's "celestial" runs). */
+const HEAVEN_CLEARED_BOOSTS: RunBoosts = boostsFor(
+  Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
+  new Set(UNLOCK_IDS),
+  ["graveyard", "abyss", "swamp", "heaven"],
+);
+
+/** Soldier types of a faction. */
+function typesOf(faction: string): Set<string> {
+  return new Set(
+    Object.keys(SOLDIERS).filter((id) => SOLDIERS[id as keyof typeof SOLDIERS].faction === faction),
+  );
+}
+
+/**
+ * The faction a "demon", "lizard" or "celestial" run builds around: its own, or SIM_FACTION=horde etc. to
+ * compare another one.
+ */
+export const BUILT_TYPES = {
+  demon: typesOf(process.env.SIM_FACTION ?? "demon"),
+  lizard: typesOf(process.env.SIM_FACTION ?? "lizard"),
+  celestial: typesOf(process.env.SIM_FACTION ?? "heaven"),
+};
+
+const STEP = BOT_STEP;
+const GIVE_UP_AT = 900;
+/** Endless runs are cut off here (45 minutes). */
+const ENDLESS_GIVE_UP_AT = 2700;
+
+export interface RunResult {
+  seconds: number;
+  won: boolean;
+  level: number;
+  kills: number;
+  armyKills: number;
+  soldiers: string;
+  weapons: string;
+  /** What ended it: "won", "time" or the kind of enemy nearest at death. */
+  end: string;
+  /** Living enemies when the run ended. */
+  alive: number;
+  /** Damage the hero took from enemy bodies, telegraphed attacks and shots, and burning. */
+  taken: { contact: number; hazard: number; burn: number };
+}
+
+/** Wrap the hero and hazards so every point of damage is booked to bodies or to hazards. */
+function trackDamage(session: Session): RunResult["taken"] {
+  const taken = { contact: 0, hazard: 0, burn: 0 };
+  let source: "contact" | "hazard" = "contact";
+  const hero = session.hero;
+  const updateBurn = hero.updateBurn.bind(hero);
+  hero.updateBurn = (now) => {
+    const before = hero.hp;
+    updateBurn(now);
+    taken.burn += before - hero.hp;
+  };
+  const takeDamage = hero.takeDamage.bind(hero);
+  hero.takeDamage = (amount, now) => {
+    const before = hero.hp;
+    const landed = takeDamage(amount, now);
+    taken[source] += before - hero.hp;
+    return landed;
+  };
+  const hazards = session.hazards;
+  const update = hazards.update.bind(hazards);
+  hazards.update = (...args) => {
+    source = "hazard";
+    update(...args);
+    source = "contact";
+  };
+  return taken;
+}
+
+/** True on the step where `elapsed` passes a multiple of `every` seconds. */
+function crossed(elapsed: number, every: number): boolean {
+  return Math.floor(elapsed / every) !== Math.floor((elapsed - STEP) / every);
+}
+
+/** One line on the boss fight in progress: boss HP and ward, distance to the hero, crowd size. */
+function traceBoss(session: Session, swarm: EnemySwarm, hero: Hero): void {
+  const bar = session.bossBar();
+  if (!bar?.boss) return;
+  let d = -1;
+  for (let i = 0; i < swarm.count; i++) {
+    if (swarm.isAlive(i) && swarm.kinds[swarm.kind[i]].name === bar.name) {
+      d = Math.hypot(swarm.x[i] - hero.position.x, swarm.z[i] - hero.position.z);
+    }
+  }
+  console.info(
+    `  ${Math.round(session.elapsed)}s hero ${Math.round(hero.hp)} | ${bar.name} ${Math.round(bar.hp)}/${Math.round(bar.maxHp)}` +
+      ` ${bar.invulnerable ? "warded " : ""}${bar.status} | ${d.toFixed(1)} m | alive ${swarm.alive}`,
+  );
+}
+
+function nearestEnemy(swarm: EnemySwarm, hero: Hero): string {
+  let best = Infinity;
+  let name = "?";
+  for (let i = 0; i < swarm.count; i++) {
+    if (!swarm.isAlive(i)) continue;
+    const d = Math.hypot(swarm.x[i] - hero.position.x, swarm.z[i] - hero.position.z);
+    if (d < best) {
+      best = d;
+      name = swarm.kinds[swarm.kind[i]].name;
+    }
+  }
+  return name;
+}
+
+export function play(
+  picks: Picks,
+  seed: number,
+  heroId: HeroId = DEFAULT_HERO,
+  stageId: StageId = "graveyard",
+  endless = false,
+): RunResult {
+  const { swarm, time } = makeGameSwarm(seededRng(seed));
+  const hero = makeHero();
+  const gems = makeGems(BALANCE.xp.maxGems);
+  const session = new Session({ hero, army: makeArmy(seed), swarm, gems, time, rng: seededRng(seed + 100) });
+  const boosts = endless
+    ? VETERAN_BOOSTS
+    : picks === "veteran"
+      ? VETERAN_BOOSTS
+      : picks === "maxed"
+        ? MAXED_BOOSTS
+        : picks === "demon"
+          ? DEMON_BOOSTS
+          : picks === "lizard" || picks === "conqueror"
+            ? SWAMP_CLEARED_BOOSTS
+            : picks === "celestial"
+              ? HEAVEN_CLEARED_BOOSTS
+              : NO_BOOSTS;
+  session.restart(boosts, heroId, stageId, endless);
+  const giveUpAt = endless ? ENDLESS_GIVE_UP_AT : GIVE_UP_AT;
+  const taken = trackDamage(session);
+  const move: MoveVector = { x: 0, z: 0 };
+  const bot = new Bot(seed);
+  while ((session.state === "playing" || session.state === "levelup") && session.elapsed < giveUpAt) {
+    if (session.state === "levelup") {
+      // A demon (lizard, celestial) run builds around that faction: it takes one whenever one is offered.
+      const built =
+        picks === "demon" || picks === "lizard" || picks === "celestial"
+          ? session.offers.findIndex((o) => o.kind === "recruit" && BUILT_TYPES[picks].has(o.id))
+          : -1;
+      session.choose(built >= 0 ? built : bot.pick(session));
+      if (picks === "solo" && session.loadout.roster.size > 0) {
+        session.loadout.roster.reset();
+        session.army.sync(session.loadout.roster, hero.position.x, hero.position.z);
+      }
+      continue;
+    }
+    bot.steer(session, swarm, gems, move);
+    session.update(STEP, move);
+    if (process.env.SIM_TRACE && crossed(session.elapsed, 20)) traceBoss(session, swarm, hero);
+  }
+  const won = session.state === "won";
+  return {
+    seconds: Math.round(session.elapsed),
+    won,
+    level: session.xp.level,
+    kills: session.kills,
+    armyKills: session.army.kills,
+    soldiers: session.army.list.map((s) => `${s.type}${s.star}`).join(" "),
+    weapons: [...session.weaponLevels()]
+      .map(([id, l]) => `${session.evolvedForm(id) ?? `${id} ${l}`}`)
+      .join(", "),
+    end: won ? "won" : session.state === "dead" ? nearestEnemy(swarm, hero) : "time",
+    taken,
+    alive: swarm.alive,
+  };
+}

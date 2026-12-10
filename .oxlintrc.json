@@ -18,7 +18,21 @@
       {
         "allow": ["__game"]
       }
+    ],
+    "vitest/expect-expect": [
+      "error",
+      {
+        "assertFunctionNames": ["expect", "expectFactionBuild"]
+      }
     ]
   },
+  "overrides": [
+    {
+      "files": ["src/game/sim/**"],
+      "rules": {
+        "unicorn/require-post-message-target-origin": "off"
+      }
+    }
+  ],
   "ignorePatterns": ["dist/**", "vendor/**", "third_party/**", "public/units/**", "coverage/**"]
 }
