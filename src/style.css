@@ -273,13 +273,94 @@ body {
   text-shadow: 0 1px 0 #000;
 }
 
-.ui-weapons {
+/* The loadout: weapon tiles over passive tiles, above the health bar. Each row wraps upward
+   before it reaches the formation button. */
+.ui-loadout {
   position: absolute;
   left: calc(var(--edge-left) + 12px);
   bottom: calc(var(--edge-bottom) + 62px);
-  /* Wraps upward before it reaches the formation button. */
   max-width: calc(100vw - var(--edge-left) - var(--edge-right) - 150px);
-  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ui-loadout-row {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  gap: 4px;
+}
+
+.ui-slot {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(10 8 14 / 0.78);
+  border: 1px solid var(--ui-line);
+}
+
+/* Passives are the smaller row: weapons are what the eye looks for first. */
+.ui-loadout-passives .ui-slot {
+  width: 26px;
+  height: 26px;
+}
+
+.ui-slot-icon {
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated;
+}
+
+.ui-loadout-passives .ui-slot-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.ui-slot-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -4px;
+  min-width: 10px;
+  padding: 0 2px;
+  font-size: 9px;
+  line-height: 11px;
+  font-weight: bold;
+  text-align: center;
+  color: #f4efe2;
+  background: rgb(10 8 14 / 0.9);
+  border: 1px solid var(--ui-line);
+}
+
+/* At its last level, waiting for a soul crystal: the badge glows. */
+.ui-slot-max .ui-slot-badge {
+  color: #ffe27a;
+  border-color: #c89a3a;
+}
+
+/* Evolved weapons and awakened passives: a gold frame and glow, the badge a gold star. */
+.ui-slot-evolved,
+.ui-slot-awakened {
+  border: 1px solid #f2c84a;
+  box-shadow:
+    0 0 0 1px rgb(242 200 74 / 0.35),
+    0 0 6px rgb(255 200 80 / 0.55);
+  background: radial-gradient(rgb(90 60 20 / 0.9), rgb(20 12 6 / 0.9));
+}
+
+.ui-slot-evolved .ui-slot-badge,
+.ui-slot-awakened .ui-slot-badge {
+  color: #1a1206;
+  background: #f2c84a;
+  border-color: #fff0b0;
+}
+
+.ui-loadout-extra {
+  font-size: 11px;
   opacity: 0.85;
   text-shadow: 0 1px 0 #000;
 }
@@ -1626,13 +1707,14 @@ html {
 }
 
 /* Short screens (a phone held sideways): the synergy column shows icons only and wraps into a
-   second column above the health bar; the soldier list gets denser and stops above the formation
+   second column above the loadout bar; the soldier list gets denser and stops above the formation
    button. */
 @media (max-height: 520px) {
   .ui-traits {
     top: calc(var(--edge-top) + 56px);
     flex-wrap: wrap;
-    max-height: calc(100vh - var(--edge-top) - var(--edge-bottom) - 56px - 92px);
+    /* Stops above the loadout bar (two rows of tiles over the health bar). */
+    max-height: calc(100vh - var(--edge-top) - var(--edge-bottom) - 56px - 140px);
     align-content: flex-start;
   }
 

@@ -1,5 +1,5 @@
 import { ARMY, FORMATIONS, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
-import { CORRUPTION, CURSES } from "../content/endless";
+import { CORRUPTION } from "../content/endless";
 import { formInfo } from "../content/evolutions";
 import { FLAME_ICON } from "../content/icons";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
@@ -15,6 +15,7 @@ import type { RunOutcome } from "../meta/Progress";
 import { drawPixelArt } from "../render/markers";
 import { shortNumber } from "../util/format";
 import { button, clock, el, keyLabel } from "./dom";
+import { LoadoutBar } from "./LoadoutBar";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 
 /** Seconds the death animation plays before the game-over panel appears. */
@@ -78,7 +79,7 @@ export class GameUi {
   /** The burning status beside the HP bar: a flame and the stack count. */
   private readonly burn: HTMLDivElement;
   private readonly burnCount: HTMLSpanElement;
-  private readonly weapons: HTMLDivElement;
+  private readonly loadout: LoadoutBar;
   private readonly armyList: HTMLDivElement;
   private readonly synergies: SynergyPanel;
   private readonly formation: HTMLButtonElement;
@@ -153,7 +154,7 @@ export class GameUi {
     flame.src = drawPixelArt(FLAME_ICON).toDataURL();
     flame.alt = "燃燒";
     this.burnCount = el(this.burn, "span", "ui-burn-count");
-    this.weapons = el(this.root, "div", "ui-weapons");
+    this.loadout = new LoadoutBar(this.root);
 
     this.synergies = new SynergyPanel(this.root);
     const army = el(this.root, "div", "ui-army");
@@ -252,16 +253,14 @@ export class GameUi {
     this.burn.style.display = stacks > 0 ? "flex" : "none";
     this.hpFill.classList.toggle("burning", stacks > 0);
     this.set(this.burnCount, "burn", `×${stacks}`);
-    const weapons = [
-      ...[...s.weaponLevels()].map(([id, l]) => {
-        const form = s.evolvedForm(id);
-        return form ? `✦${formInfo(id, form).name}` : `${WEAPONS[id].name} ${l}`;
-      }),
-      ...s.awakened().map((id) => `✧${PASSIVES[id].awakening.name}`),
-      ...(s.loadout.boostCount > 0 ? [`∞無盡強化 ×${s.loadout.boostCount}`] : []),
-      ...s.curses.map((id) => `☠${CURSES[id].name}`),
-    ].join("　");
-    this.set(this.weapons, "weapons", weapons);
+    this.loadout.update({
+      weapons: s.weaponLevels(),
+      passives: s.loadout.passives,
+      evolved: (id) => s.evolvedForm(id),
+      awakened: (id) => s.loadout.isAwakened(id),
+      boosts: s.loadout.boostCount,
+      curses: s.curses,
+    });
 
     this.updateArmy();
     this.pauseButton.style.visibility = s.state === "playing" ? "visible" : "hidden";
