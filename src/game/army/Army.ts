@@ -63,6 +63,12 @@ export interface HeroGuard {
   healMul: number;
 }
 
+/** The banner hero's aura: soldiers within `radius` of the hero attack faster. */
+export interface HeroBanner {
+  radius: number;
+  attackSpeedMul: number;
+}
+
 /** A faction's synergy right now: soldiers counted and the highest tier reached (0 = none). */
 export interface SynergyState {
   id: SynergyId;
@@ -169,7 +175,9 @@ export class Army {
   private now = 0;
   /** The hero's aura over the army, if its hero has one (set by the session). */
   heroGuard: HeroGuard | null = null;
-  /** Where the hero stood last frame (for the guard aura). */
+  /** The banner hero's aura, if its hero has one (set by the session). */
+  heroBanner: HeroBanner | null = null;
+  /** Where the hero stood last frame (for the guard and banner auras). */
   private heroX = 0;
   private heroZ = 0;
   private nextSacrifice = 0;
@@ -1277,6 +1285,10 @@ export class Army {
     if (this.tier.horde >= 1) mul *= SYNERGY.hordeAttackSpeed;
     if (now < s.berserkUntil) mul *= SYNERGY.hordeBerserkSpeed;
     if (s.def.class === "marksman" && this.classAt(s, 1)) mul *= SYNERGY.marksmanAttackSpeed;
+    const banner = this.heroBanner;
+    if (banner && Math.hypot(s.position.x - this.heroX, s.position.z - this.heroZ) <= banner.radius) {
+      mul *= banner.attackSpeedMul;
+    }
     return mul * this.auraBonus(s, "attackSpeed");
   }
 

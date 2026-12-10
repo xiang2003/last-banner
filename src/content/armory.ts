@@ -162,6 +162,13 @@ export const UNLOCKS = {
     condition: { text: "需要：單局存活 8 分鐘", met: (f: ProgressFacts) => f.bestSeconds >= 480 },
     apply: noBoost,
   },
+  banner: {
+    name: "英雄：掌旗官",
+    text: "起手冰霜新星；每 2 級一次招募關，兵種更強，自己的武器較弱",
+    cost: 200,
+    condition: { text: "需要：擊敗巫妖王一次", met: (f: ProgressFacts) => f.wins > 0 },
+    apply: noBoost,
+  },
   reroll: {
     name: "重抽令",
     text: "每局可重抽 2 次升級或招募卡",

@@ -309,6 +309,7 @@ export class Session {
     hero.maxHpMul = boosts.heroHpMul;
     army.setHeroEmblem(def.emblem);
     army.heroGuard = def.guard ?? null;
+    army.heroBanner = def.banner ?? null;
     this.frenzyUntil = 0;
     this.frenzyKills = 0;
     this.loadout.recruitDraftSize = ARMY.recruitDraftSize + boosts.recruitChoices + (def.recruitChoices ?? 0);
@@ -338,6 +339,7 @@ export class Session {
     swarm.summonCap = endless ? BALANCE.spawn.maxAlive : Infinity;
     this.xp.reset();
     this.loadout.reset(def.weapon);
+    if (def.startSoldier) this.loadout.roster.recruit(def.startSoldier);
     this.loadout.endless = endless;
     this.syncLoadout();
     this.state = "playing";
@@ -467,7 +469,8 @@ export class Session {
       const levels = gained > 0 ? this.xp.add(gained * this.xpMul) : 0;
       if (gained > 0) this.parts.cues?.emit("gemPickup", hx, hz, 0, gained);
       if (levels > 0) this.parts.cues?.emit("levelUp", hx, hz, 0, this.xp.level);
-      for (let l = this.xp.level - levels + 1; l <= this.xp.level; l++) this.drafts.push(draftKindAt(l));
+      for (let l = this.xp.level - levels + 1; l <= this.xp.level; l++)
+        this.drafts.push(draftKindAt(l, this.heroDef.recruitEvery));
       for (let k = 0; k < opened; k++) this.drafts.push("chest");
       for (const weapon of souls) {
         this.evolveQueue.push(weapon);
@@ -882,7 +885,8 @@ export class Session {
     army.sync(this.loadout.roster, hero.position.x, hero.position.z);
     army.setUpgrades({
       hpMul: stats.soldierHpMul * this.boosts.soldierHpMul,
-      damageMul: stats.soldierDamageMul * this.boosts.soldierDamageMul,
+      damageMul:
+        stats.soldierDamageMul * this.boosts.soldierDamageMul * (this.heroDef.banner?.soldierDamageMul ?? 1),
       respawnMul: stats.respawnMul * this.boosts.respawnMul,
       brace: this.loadout.isAwakened("armory"),
       drill: this.loadout.isAwakened("drill"),
@@ -902,7 +906,7 @@ export class Session {
     this.lifesteal = stats.lifesteal;
     this.xpMul = stats.xpMul;
     this.ctx.areaMul = stats.areaMul;
-    this.weaponDamageMul = stats.damageMul;
+    this.weaponDamageMul = stats.damageMul * (this.heroDef.banner?.weaponDamageMul ?? 1);
     this.baseCooldownMul = stats.cooldownMul;
     this.ctx.cooldownMul = stats.cooldownMul;
     this.pickupRadius = BALANCE.hero.pickupRadius * stats.pickupRadiusMul * this.boosts.pickupMul;

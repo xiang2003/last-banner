@@ -52,9 +52,9 @@ export const OWNED_UPGRADE_WEIGHT = 1.7;
  */
 export type DraftKind = "upgrade" | "recruit" | "chest" | "evolve" | "corrupt";
 
-/** Which kind of draft reaching `level` gives. */
-export function draftKindAt(level: number): "upgrade" | "recruit" {
-  return level % ARMY.recruitEvery === 0 ? "recruit" : "upgrade";
+/** Which kind of draft reaching `level` gives, with a recruit draft every `every` levels. */
+export function draftKindAt(level: number, every: number = ARMY.recruitEvery): "upgrade" | "recruit" {
+  return level % every === 0 ? "recruit" : "upgrade";
 }
 
 /** One level-up card. `level` is the level the item reaches if the card is taken. */

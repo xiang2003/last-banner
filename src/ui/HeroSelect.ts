@@ -8,7 +8,7 @@ import { button, el } from "./dom";
 
 /**
  * Pick the hero for the next run. Locked heroes are shown with what unlocks them. ←/→ (or A/D, or
- * 1–4) move the choice, Enter sets out, Esc goes back. The pick is remembered in the save.
+ * 1–5) move the choice, Enter sets out, Esc goes back. The pick is remembered in the save.
  */
 export class HeroSelect {
   private readonly root: HTMLDivElement;
@@ -36,7 +36,7 @@ export class HeroSelect {
     this.startButton = button(head, "menu-button primary", "出征", () => this.start(), "Enter");
     this.grid = el(panel, "div", "heroes-grid");
     const hint = el(panel, "div", "ui-modal-hint");
-    el(hint, "span", "key", "←／→ 或 1–4 選擇　");
+    el(hint, "span", "key", `←／→ 或 1–${HERO_IDS.length} 選擇　`);
     el(hint, "span", "", "英雄只移動，武器與特性自動發動");
 
     window.addEventListener("keydown", (e) => {
