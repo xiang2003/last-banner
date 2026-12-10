@@ -764,6 +764,22 @@ describe("hero banner (the banner bearer)", () => {
     expect(archerShots({ radius: 5, attackSpeedMul: 2 })).toBeGreaterThanOrEqual(plain * 2 - 1);
     expect(archerShots({ radius: 0.01, attackSpeedMul: 2 })).toBe(plain);
   });
+
+  it("draws its reach around the hero and marks the soldiers inside it", () => {
+    const { army, step } = battle(["footman", "archer"]);
+    step(1);
+    expect(army.aura.ringShown).toBe(false);
+    army.heroBanner = { radius: 5, attackSpeedMul: 1.15 };
+    step(0.1);
+    expect(army.aura.ringShown).toBe(true);
+    expect(army.aura.marked).toBe(2);
+    army.heroBanner = { radius: 0.01, attackSpeedMul: 1.15 };
+    step(0.1);
+    expect(army.aura.marked).toBe(0);
+    army.heroBanner = null;
+    step(0.1);
+    expect(army.aura.ringShown).toBe(false);
+  });
 });
 
 /**

@@ -24,6 +24,7 @@ import { AWAKEN } from "../../content/upgrades";
 import { defaultRng, type Rng } from "../../util/rng";
 import type { Blockers, EnemySwarm } from "../EnemySwarm";
 import type { Hero } from "../Hero";
+import { BannerAura } from "./BannerAura";
 import { Projectiles, type ShotHooks } from "./Projectiles";
 import type { Roster } from "./Roster";
 import { Soldier, type SoldierKit } from "./Soldier";
@@ -177,6 +178,8 @@ export class Army {
   heroGuard: HeroGuard | null = null;
   /** The banner hero's aura, if its hero has one (set by the session). */
   heroBanner: HeroBanner | null = null;
+  /** The banner aura, drawn (the ring around the hero and the marks under soldiers it reaches). */
+  readonly aura = new BannerAura();
   /** Where the hero stood last frame (for the guard and banner auras). */
   private heroX = 0;
   private heroZ = 0;
@@ -279,6 +282,7 @@ export class Army {
   ) {
     this.rng = opts.rng ?? defaultRng;
     this.projectiles = new Projectiles(opts.effects);
+    this.group.add(this.aura.group);
   }
 
   /** Soldiers in roster order, fallen ones included (for the UI and shadows). */
@@ -409,6 +413,7 @@ export class Army {
   clear(): void {
     for (const s of this.soldiers) this.group.remove(s.object);
     this.soldiers = [];
+    this.aura.clear();
     this.projectiles.clear();
     this.blockers.count = 0;
     this.formation = STARTING_FORMATION;
@@ -551,7 +556,17 @@ export class Army {
     }
     for (const s of this.soldiers) if (s.fallen || !playing) s.animate(dt, now, false);
     this.writeBlockers();
+    const banner = hero.alive ? this.heroBanner : null;
+    this.aura.update(banner?.radius ?? null, this.heroX, this.heroZ, this.soldiers, this.bannered, now);
   }
+
+  /** Whether the banner hero's aura reaches soldier `s` (a living soldier within its radius). */
+  private readonly bannered = (s: { alive: boolean; position: { x: number; z: number } }): boolean => {
+    const banner = this.heroBanner;
+    return (
+      !!banner && s.alive && Math.hypot(s.position.x - this.heroX, s.position.z - this.heroZ) <= banner.radius
+    );
+  };
 
   private updateSoldier(
     s: Soldier,
@@ -1285,10 +1300,7 @@ export class Army {
     if (this.tier.horde >= 1) mul *= SYNERGY.hordeAttackSpeed;
     if (now < s.berserkUntil) mul *= SYNERGY.hordeBerserkSpeed;
     if (s.def.class === "marksman" && this.classAt(s, 1)) mul *= SYNERGY.marksmanAttackSpeed;
-    const banner = this.heroBanner;
-    if (banner && Math.hypot(s.position.x - this.heroX, s.position.z - this.heroZ) <= banner.radius) {
-      mul *= banner.attackSpeedMul;
-    }
+    if (this.bannered(s)) mul *= this.heroBanner!.attackSpeedMul;
     return mul * this.auraBonus(s, "attackSpeed");
   }
 
