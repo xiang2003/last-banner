@@ -5,7 +5,9 @@ import { Fireball } from "./Fireball";
 import { FrostNova } from "./FrostNova";
 import { GaleSlash } from "./GaleSlash";
 import { HammerQuake } from "./HammerQuake";
+import { FlameTrail } from "./FlameTrail";
 import { HolyJudgment } from "./HolyJudgment";
+import { PoisonFlask } from "./PoisonFlask";
 import type { Weapon } from "./Weapon";
 import { WhirlSlash } from "./WhirlSlash";
 
@@ -26,6 +28,10 @@ export function createWeapon(id: WeaponId): Weapon {
       return new ArcaneMissiles();
     case "holy":
       return new HolyJudgment();
+    case "poison":
+      return new PoisonFlask();
+    case "trail":
+      return new FlameTrail();
     case "gale":
       return new GaleSlash();
     case "quake":

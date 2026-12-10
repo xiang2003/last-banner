@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import { ENEMY_INDEX } from "../content/enemies";
+import { AWAKEN, LIFESTEAL, PASSIVES, type PassiveId } from "../content/upgrades";
+import { makeArmy, makeGems, makeHero, makeSwarm } from "../test-support/fixtures";
+import { seededRng } from "../util/rng";
+import { CueLog } from "./cues";
+import { Loadout } from "./progression";
+import { Session } from "./Session";
+
+const STILL = { x: 0, z: 0 };
+
+function makeSession() {
+  const { swarm, time } = makeSwarm({ capacity: 400, knockback: 0 });
+  const hero = makeHero();
+  const cues = new CueLog();
+  const gems = makeGems();
+  const session = new Session({ hero, army: makeArmy(), swarm, gems, time, cues, rng: seededRng(3) });
+  return { session, hero, swarm, gems, cues };
+}
+
+function take(session: Session, id: PassiveId, level: number): void {
+  session.state = "levelup";
+  session.offers = [{ kind: "passive", id, level }];
+  session.choose(0);
+}
+
+/** Play standing still; any level-up the kills bring is waved through with an empty heal. */
+function run(session: Session, seconds: number): void {
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    if (session.state === "levelup") {
+      session.offers = [{ kind: "heal", amount: 0 }];
+      session.choose(0);
+    }
+    session.update(1 / 60, STILL);
+  }
+}
+
+/** The hero's life after `seconds` beside a tough enemy, starting at 60, with 嗜血 at `level`. */
+function lifeAfter(level: number, seconds: number, enemies = 1, hp = 1e6): number {
+  const { session, hero, swarm } = makeSession();
+  if (level > 0) take(session, "lifesteal", level);
+  for (let k = 0; k < enemies; k++) {
+    const a = (k / enemies) * Math.PI * 2;
+    swarm.spawnAt(Math.cos(a) * 1.5, Math.sin(a) * 1.5, hp, ENEMY_INDEX.skeleton);
+  }
+  hero.hp = 60;
+  run(session, seconds);
+  return hero.hp;
+}
+
+/** What the hero heals (from 60) when `kills` enemies die at once, with 嗜血 at `level`. */
+function killAll(level: number, kills: number): number {
+  const { session, hero, swarm } = makeSession();
+  take(session, "lifesteal", level);
+  hero.hp = 60;
+  for (let k = 0; k < kills; k++)
+    swarm.damage(swarm.spawnAt(40, k * 0.5, 1, ENEMY_INDEX.skeleton), 10, 40, 0);
+  return hero.hp - 60;
+}
+
+/** Experience from one gem, with 學識 at level `taken` (0: without it). */
+function xpFromGem(taken: number): number {
+  const { session, gems } = makeSession();
+  if (taken > 0) take(session, "learning", taken);
+  gems.drop(0, 0, 1);
+  run(session, 0.2);
+  return session.xp.xp;
+}
+
+describe("嗜血", () => {
+  it("heals from the hero's weapon damage, never more than its cap per second", () => {
+    const without = lifeAfter(0, 2);
+    const healed = lifeAfter(PASSIVES.lifesteal.levels.length - 1, 2) - without;
+    expect(healed).toBeGreaterThan(0);
+    expect(healed).toBeLessThanOrEqual(LIFESTEAL.perSecond * 2 + 0.01);
+  });
+
+  it("血祭 (awakened): every 100 kills heal a tenth of the hero's life", () => {
+    const max = makeHero().maxHp;
+    expect(killAll(PASSIVES.lifesteal.levels.length, AWAKEN.lifesteal.kills - 1)).toBe(0);
+    expect(killAll(PASSIVES.lifesteal.levels.length, AWAKEN.lifesteal.kills)).toBeCloseTo(
+      max * AWAKEN.lifesteal.healShare,
+    );
+    expect(killAll(PASSIVES.lifesteal.levels.length - 1, AWAKEN.lifesteal.kills)).toBe(0);
+  });
+});
+
+describe("學識", () => {
+  it("adds experience from every gem", () => {
+    expect(xpFromGem(5) / xpFromGem(0)).toBeCloseTo(1 + 0.08 * 5);
+  });
+
+  it("博學 (awakened): upgrade drafts show four cards", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    expect(l.rollOffers(seededRng(1), "upgrade")).toHaveLength(3);
+    l.passives.set("learning", PASSIVES.learning.levels.length);
+    expect(l.rollOffers(seededRng(1), "upgrade")).toHaveLength(AWAKEN.learning.draftSize);
+  });
+});

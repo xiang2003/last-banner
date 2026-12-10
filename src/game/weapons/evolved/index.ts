@@ -6,7 +6,9 @@ import { ClusterBomb, Flamethrower, Meteor } from "./fireball";
 import { Blizzard, Permafrost, Shatter } from "./frost";
 import { Afterimage, FrenzyEdge, VacuumBlade } from "./gale";
 import { HolyCross, JudgmentHammer, Sanctuary } from "./holy";
+import { Corrosion, Miasma, Plague } from "./poison";
 import { Avalanche, Fissure, ThunderGod } from "./quake";
+import { Firestorm, MeteorStep, Scorched } from "./trail";
 import { BladeStorm, BloodWhirl, RendingWave } from "./whirl";
 
 /** Create the behaviour of an evolved form. Its weapon id is implied by the form. */
@@ -60,5 +62,17 @@ export function createEvolved(form: FormId): Weapon {
       return new ThunderGod();
     case "avalanche":
       return new Avalanche();
+    case "plague":
+      return new Plague();
+    case "corrosion":
+      return new Corrosion();
+    case "miasma":
+      return new Miasma();
+    case "firestorm":
+      return new Firestorm();
+    case "scorched":
+      return new Scorched();
+    case "meteorStep":
+      return new MeteorStep();
   }
 }

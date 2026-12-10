@@ -222,7 +222,9 @@ const ABYSS: Stage = {
     vents: [1, 3],
     warn: 1.4,
     radius: 2.1,
-    damage: [12, 22],
+    // Was [12, 22]; softened with the new weapons so the abyss stays easier than the swamp
+    // (docs/DECISIONS.md, 46).
+    damage: [10, 19],
   },
 };
 

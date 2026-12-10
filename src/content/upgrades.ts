@@ -74,6 +74,30 @@ export interface HolyStats {
   delay: number;
 }
 
+export interface PoisonStats {
+  /** Damage per tick to each enemy inside a cloud. */
+  damage: number;
+  /** Flasks per throw, each at a different nearby enemy. */
+  count: number;
+  radius: number;
+  /** Seconds a cloud lingers. */
+  duration: number;
+  cooldown: number;
+  /** Seconds between two ticks of the clouds. */
+  tick: number;
+}
+
+export interface TrailStats {
+  /** Damage per tick to each enemy standing in the fire. */
+  damage: number;
+  /** Radius of each patch of fire. */
+  radius: number;
+  /** Seconds a patch burns. */
+  duration: number;
+  /** Seconds between two ticks of the fire. */
+  tick: number;
+}
+
 /** What passives change; per level only the fields a passive touches are listed. */
 export interface PassiveStats {
   /** The hero's weapon damage multiplier (only endless mode's boosts raise it). */
@@ -95,6 +119,10 @@ export interface PassiveStats {
   soldierDamageMul: number;
   /** Fallen soldiers' respawn time multiplier (lower is sooner). */
   respawnMul: number;
+  /** Share of the hero's weapon damage that heals the hero (capped per second: LIFESTEAL.perSecond). */
+  lifesteal: number;
+  /** Experience gained multiplier. */
+  xpMul: number;
 }
 
 export const NO_PASSIVES: PassiveStats = {
@@ -109,7 +137,12 @@ export const NO_PASSIVES: PassiveStats = {
   soldierHpMul: 1,
   soldierDamageMul: 1,
   respawnMul: 1,
+  lifesteal: 0,
+  xpMul: 1,
 };
+
+/** 嗜血: the most it heals in one second, however hard the weapons hit. */
+export const LIFESTEAL = { perSecond: 4 } as const;
 
 interface UpgradeBase<S> {
   name: string;
@@ -198,6 +231,30 @@ export const WEAPONS = {
       { damage: 55, count: 4, radius: 2.2, cooldown: 2.0, delay: 0.35 },
     ],
   },
+  poison: {
+    name: "毒霧瓶",
+    describe: (l: number) =>
+      l === 1 ? "朝敵人丟出毒瓶，留下持續傷害的毒霧" : l % 2 === 0 ? "毒瓶數 +1" : "傷害、範圍與毒霧時間提升",
+    levels: [
+      { damage: 6, count: 1, radius: 1.8, duration: 3, cooldown: 2.6, tick: 0.5 },
+      { damage: 6, count: 2, radius: 1.8, duration: 3, cooldown: 2.6, tick: 0.5 },
+      { damage: 9, count: 2, radius: 2.1, duration: 3.5, cooldown: 2.4, tick: 0.5 },
+      { damage: 9, count: 3, radius: 2.1, duration: 3.5, cooldown: 2.4, tick: 0.5 },
+      { damage: 13, count: 3, radius: 2.5, duration: 4, cooldown: 2.2, tick: 0.5 },
+    ],
+  },
+  trail: {
+    name: "烈焰足跡",
+    describe: (l: number) =>
+      l === 1 ? "走過的地方留下火痕，踩到的敵人持續受傷" : "傷害、火痕範圍與持續時間提升",
+    levels: [
+      { damage: 5, radius: 1.0, duration: 2.0, tick: 0.4 },
+      { damage: 7, radius: 1.1, duration: 2.4, tick: 0.4 },
+      { damage: 9, radius: 1.2, duration: 2.8, tick: 0.4 },
+      { damage: 11, radius: 1.3, duration: 3.2, tick: 0.4 },
+      { damage: 14, radius: 1.5, duration: 3.6, tick: 0.4 },
+    ],
+  },
   gale: {
     name: "疾風連斬",
     exclusive: true,
@@ -234,6 +291,8 @@ export const WEAPONS = {
   | UpgradeBase<FrostStats>
   | UpgradeBase<ArcaneStats>
   | UpgradeBase<HolyStats>
+  | UpgradeBase<PoisonStats>
+  | UpgradeBase<TrailStats>
 >;
 
 const LEVELS_5 = [1, 2, 3, 4, 5];
@@ -302,6 +361,18 @@ export const PASSIVES = {
     army: true,
     levels: LEVELS_5.map((l) => ({ respawnMul: 1 - 0.12 * l })),
   },
+  lifesteal: {
+    name: "嗜血",
+    awakening: { name: "血祭", text: "每擊殺 100 名敵人，回復 10% 生命" },
+    describe: () => `英雄武器傷害的 0.4% 轉為生命（每秒最多 ${LIFESTEAL.perSecond}）`,
+    levels: LEVELS_5.map((l) => ({ lifesteal: 0.004 * l })),
+  },
+  learning: {
+    name: "學識",
+    awakening: { name: "博學", text: "升級時多一張卡可選（三選一變四選一）" },
+    describe: () => "獲得的經驗 +8%",
+    levels: LEVELS_5.map((l) => ({ xpMul: 1 + 0.08 * l })),
+  },
 } as const satisfies Record<string, UpgradeBase<Partial<PassiveStats>> & { awakening: Awakening }>;
 
 /** The numbers behind the awakenings (their texts above say the same). */
@@ -317,6 +388,9 @@ export const AWAKEN = {
   armory: { below: 0.3, seconds: 3, damageMul: 0.5, every: 20 },
   drill: { every: 5, damageMul: 2 },
   medic: { guardFor: 3, healShare: 0.15, healRadius: 4 },
+  lifesteal: { kills: 100, healShare: 0.1 },
+  /** Cards in an upgrade draft once awakened (three before). */
+  learning: { draftSize: 4 },
 } as const satisfies Record<PassiveId, object>;
 
 export type WeaponId = keyof typeof WEAPONS;
@@ -331,6 +405,8 @@ export const MAGIC_WEAPONS: ReadonlySet<WeaponId> = new Set<WeaponId>([
   "frost",
   "arcane",
   "holy",
+  "poison",
+  "trail",
 ]);
 export type PassiveId = keyof typeof PASSIVES;
 

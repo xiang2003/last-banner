@@ -10,6 +10,8 @@ export type CueName =
   // Hero weapons. size = area radius (m) where one applies.
   | "whirl"
   | "fireballBlast"
+  /** A poison flask bursting into a cloud. */
+  | "flask"
   | "chainHit"
   | "frostNova"
   | "arcaneHit"

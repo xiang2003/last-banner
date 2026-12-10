@@ -29,11 +29,10 @@ export function densest(swarm: EnemySwarm, x: number, z: number, range: number):
 }
 
 /**
- * The enemy most worth a heavy single hit within `range` of (x, z): an elite or boss (one that
- * cannot be raised) if any is near, the one with the most health first; otherwise the healthiest
- * of the nearest few. Returns -1 if nobody is in range.
+ * The elite or boss (an enemy that cannot be raised) with the most health within `range` of
+ * (x, z), or -1 if none is near.
  */
-export function toughest(swarm: EnemySwarm, x: number, z: number, range: number): number {
+export function biggest(swarm: EnemySwarm, x: number, z: number, range: number): number {
   let best = -1;
   let bestHp = -1;
   for (let i = 0; i < swarm.count; i++) {
@@ -44,7 +43,18 @@ export function toughest(swarm: EnemySwarm, x: number, z: number, range: number)
       best = i;
     }
   }
+  return best;
+}
+
+/**
+ * The enemy most worth a heavy single hit within `range` of (x, z): an elite or boss (one that
+ * cannot be raised) if any is near, the one with the most health first; otherwise the healthiest
+ * of the nearest few. Returns -1 if nobody is in range.
+ */
+export function toughest(swarm: EnemySwarm, x: number, z: number, range: number): number {
+  let best = biggest(swarm, x, z, range);
   if (best >= 0) return best;
+  let bestHp = -1;
   const found = swarm.nearestAlive(x, z, CANDIDATES, range, near);
   for (let k = 0; k < found; k++) {
     const i = near[k];
