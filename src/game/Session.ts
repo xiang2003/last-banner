@@ -19,6 +19,7 @@ import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/hero
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
 import {
   AWAKEN,
+  CRIT,
   LIFESTEAL,
   MAGIC_WEAPONS,
   PASSIVES,
@@ -198,6 +199,9 @@ export class Session {
   /** 嗜血: share of weapon damage that heals, the weapon damage dealt this frame, and what is left
    *  of this second's healing (it refills at LIFESTEAL.perSecond). */
   private lifesteal = 0;
+  /** 利刃: the hero's weapons' chance of a critical hit, and its multiplier. */
+  private critChance = 0;
+  private critMul: number = CRIT.mul;
   private stolen = 0;
   private stealBudget = 0;
   /** 血祭: kills toward the next heal. */
@@ -271,6 +275,7 @@ export class Session {
     parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
     parts.swarm.onBigHit = (i, amount) =>
       parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
+    parts.swarm.onCrit = (i) => parts.cues?.emit("crit", parts.swarm.x[i], parts.swarm.z[i]);
     parts.swarm.onDamage = (kind, id, amount) => {
       this.meter.hit(kind, id, amount);
       if (kind === "weapon") this.stolen += amount;
@@ -439,6 +444,8 @@ export class Session {
         swarm.extraKnockback = this.loadout.isAwakened("area") ? AWAKEN.area.knockback : 0;
         swarm.sourceKind = "weapon";
         swarm.damageMul = this.weaponDamageMul;
+        swarm.critChance = this.critChance;
+        swarm.critMul = this.critMul;
         for (const [id, w] of this.weapons) {
           swarm.source = id;
           swarm.damageType = MAGIC_WEAPONS.has(id) ? "magic" : "physical";
@@ -448,6 +455,7 @@ export class Session {
         swarm.source = "";
         swarm.damageType = "physical";
         swarm.damageMul = 1;
+        swarm.critChance = 0;
         swarm.extraKnockback = 0;
         this.drainLife(dt);
         if (this.loadout.isAwakened("armor")) this.meter.tick("awaken", "armor", dt);
@@ -904,6 +912,8 @@ export class Session {
     hero.overflowShield = awake("regen") ? AWAKEN.regen.maxShield : 0;
     this.ctx.echoChance = awake("haste") ? AWAKEN.haste.chance : 0;
     this.lifesteal = stats.lifesteal;
+    this.critChance = stats.critChance;
+    this.critMul = awake("keen") ? AWAKEN.keen.critMul : CRIT.mul;
     this.xpMul = stats.xpMul;
     this.ctx.areaMul = stats.areaMul;
     this.weaponDamageMul = stats.damageMul * (this.heroDef.banner?.weaponDamageMul ?? 1);

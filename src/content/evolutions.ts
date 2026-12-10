@@ -317,6 +317,63 @@ export const EVOLUTIONS = {
       },
     },
   },
+  axe: {
+    twinAxes: {
+      name: "雙刃迴旋",
+      blurb: "每次朝四個方向各丟一把飛斧，每次轉 45°，四面八方都切得到",
+      stats: { damage: 30, count: 4, range: 8, speed: 13, cooldown: 1.4, size: 0.9, cross: 1 },
+    },
+    greatAxe: {
+      name: "巨斧",
+      blurb: "只丟一把巨大的飛斧：飛得慢，但傷害極高、範圍大，把敵人整排撞開",
+      stats: { damage: 85, count: 1, range: 9, speed: 8, cooldown: 1.6, size: 1.7, push: 9 },
+    },
+    axeStorm: {
+      name: "斧刃風暴",
+      blurb: "飛斧飛回來後不落地，繞著英雄轉 3 秒，碰到就砍",
+      stats: {
+        damage: 28,
+        count: 3,
+        range: 8,
+        speed: 13,
+        cooldown: 1.6,
+        size: 0.9,
+        circle: 3,
+        circleRadius: 2.4,
+        circleSpin: 5,
+      },
+    },
+  },
+  shield: {
+    holyRing: {
+      name: "聖盾環",
+      blurb: "盾牌加倍成 8 面，圍成一圈更大的盾牆",
+      stats: { damage: 15, shields: 8, orbit: 2.5, spin: 2.6, reach: 1.0, tick: 0.2, push: 8 },
+    },
+    spikedShield: {
+      name: "尖刺盾",
+      blurb: "盾牌長出尖刺，轉得更快、傷害大幅提高",
+      stats: { damage: 42, shields: 4, orbit: 2.2, spin: 5.2, reach: 1.0, tick: 0.15, push: 3 },
+    },
+    shieldBurst: {
+      name: "衝擊盾",
+      blurb: "每 3 秒盾牌一起向外衝出再收回，沿途重擊並把敵人遠遠撞開",
+      stats: {
+        damage: 16,
+        shields: 4,
+        orbit: 2.2,
+        spin: 3.4,
+        reach: 1.0,
+        tick: 0.2,
+        push: 7,
+        burstEvery: 3,
+        burstTime: 0.8,
+        burstOrbit: 6.5,
+        burstDamage: 45,
+        burstPush: 14,
+      },
+    },
+  },
 } as const satisfies Record<
   WeaponId,
   Record<string, { name: string; blurb: string; stats: Record<string, number> }>
@@ -347,4 +404,6 @@ export const WEAPON_COLORS: Record<WeaponId, number> = {
   holy: 0xffe08a,
   poison: 0x8ae04a,
   trail: 0xff8a3a,
+  axe: 0xd8c8a8,
+  shield: 0x8ab4e8,
 };

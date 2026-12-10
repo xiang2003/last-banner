@@ -189,6 +189,40 @@ export const WEAPON_ICONS: Record<WeaponId, PixelArt> = {
     ],
     palette: { k: OUTLINE, o: 0xd83a1a, y: 0xffa030, w: 0xffe680, e: 0xff6a1a },
   },
+  // An axe in flight, with the arc it flies back along.
+  axe: {
+    rows: [
+      ".kkk.......",
+      "kwwwk...aa.",
+      "kwwwwk....a",
+      "kwwwbbk...a",
+      ".kkbbbbk..a",
+      "...kkbbbk..",
+      ".....kbbbk.",
+      "......kbbk.",
+      "a......kk..",
+      ".a.........",
+      "..aaa......",
+    ],
+    palette: { k: OUTLINE, w: 0xd8dee6, b: 0x8a5a2a, a: 0xd8c8a8 },
+  },
+  // A blue shield with a gold cross, between two orbiting sparks.
+  shield: {
+    rows: [
+      "a.........a",
+      ".kkkkkkkkk.",
+      ".kbbbybbbk.",
+      ".kbbbybbbk.",
+      ".kyyyyyyyk.",
+      ".kbbbybbbk.",
+      "..kbbybbk..",
+      "..kbbybbk..",
+      "...kbybk...",
+      "....kyk....",
+      "a....k....a",
+    ],
+    palette: { k: OUTLINE, b: 0x3a6ad8, y: 0xf2c84a, a: 0x8ab4e8 },
+  },
 };
 
 /** Each evolved form's colours over its weapon's icon (keys of that weapon's palette). */
@@ -223,6 +257,12 @@ export const FORM_PALETTES: Record<FormId, Readonly<Record<string, number>>> = {
   firestorm: { o: 0xff5a00, y: 0xffd040, w: 0xffffff, e: 0xffb040 },
   scorched: { o: 0x5a2a1a, y: 0xc84a1a, w: 0xff8a3a, e: 0x3a2a22 },
   meteorStep: { o: 0x3a5ad8, y: 0x8ab4ff, w: 0xffffff },
+  twinAxes: { w: 0xffe0a0, a: 0xffc040 },
+  greatAxe: { w: 0x9aa0aa, b: 0x5a3a1a, a: 0xc04a2a },
+  axeStorm: { w: 0xb8f0ff, a: 0x5af0ff },
+  holyRing: { b: 0xf5f0e0, y: 0xf2c84a, a: 0xffe08a },
+  spikedShield: { b: 0x5a5a66, y: 0xd83a3a, a: 0xff7a5a },
+  shieldBurst: { b: 0x2a9ad8, y: 0xffffff, a: 0x7af0ff },
 };
 
 /** An evolved weapon's icon: its weapon's shape in the form's colours. */
@@ -435,5 +475,22 @@ export const PASSIVE_ICONS: Record<PassiveId, PixelArt> = {
       ".kkkkkkkkk.",
     ],
     palette: { k: OUTLINE, w: 0xf2ead8, b: 0x8a96a4, c: 0x3a6ad8 },
+  },
+  // 利刃: a gleaming blade with a red spark on its edge.
+  keen: {
+    rows: [
+      "..s.....kk.",
+      ".sss...kwwk",
+      "..s...kwwk.",
+      ".....kwwk..",
+      "....kwwk...",
+      "...kwwk....",
+      ".kkkwk.....",
+      "..kyk......",
+      ".kbkk......",
+      "kbk........",
+      "kk.........",
+    ],
+    palette: { k: OUTLINE, w: 0xeef2f8, y: 0xf2c84a, b: 0x8a5a2a, s: 0xff5a4a },
   },
 };

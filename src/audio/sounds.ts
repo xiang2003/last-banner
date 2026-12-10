@@ -161,6 +161,21 @@ export const SOUNDS = {
       gain: 0.16,
     });
   }),
+  // A heavy blade whirring through the air.
+  axeThrow: sfx(0.3, 2, 0.1, (v) => {
+    noise(v, { filter: "bandpass", freq: 380, to: 900, q: 3, attack: 0.04, decay: 0.22, gain: 0.26 });
+  }),
+  // A dull metal clang.
+  shieldHit: sfx(
+    0.18,
+    3,
+    0.07,
+    (v) => {
+      tone(v, { type: "triangle", freq: 620, to: 540, decay: 0.12, gain: 0.08 });
+      noise(v, { filter: "bandpass", freq: 1800, q: 3, decay: 0.05, gain: 0.12 });
+    },
+    0.1,
+  ),
   chainHit: sfx(0.1, 4, 0.03, (v) => {
     tone(v, { type: "sawtooth", freq: 1600, to: 320, decay: 0.07, gain: 0.12, lowpass: 5000 });
     noise(v, { filter: "highpass", freq: 3000, decay: 0.05, gain: 0.12 });

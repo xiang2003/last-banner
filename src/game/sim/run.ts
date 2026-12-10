@@ -87,6 +87,8 @@ export interface RunResult {
   armyKills: number;
   soldiers: string;
   weapons: string;
+  /** Per weapon (by id): the damage it dealt and the seconds it was held. */
+  weaponDamage: Record<string, { damage: number; time: number }>;
   /** What ended it: "won", "time" or the kind of enemy nearest at death. */
   end: string;
   /** Living enemies when the run ended. */
@@ -216,6 +218,9 @@ export function play(
     weapons: [...session.weaponLevels()]
       .map(([id, l]) => `${session.evolvedForm(id) ?? `${id} ${l}`}`)
       .join(", "),
+    weaponDamage: Object.fromEntries(
+      session.meter.list("weapon").map((r) => [r.id, { damage: r.damage, time: r.time }]),
+    ),
     end: won ? "won" : session.state === "dead" ? nearestEnemy(swarm, hero) : "time",
     taken,
     alive: swarm.alive,

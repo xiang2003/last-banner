@@ -12,6 +12,16 @@ export type CueName =
   | "fireballBlast"
   /** A poison flask bursting into a cloud. */
   | "flask"
+  /** Axes leave the hero's hand (迴旋飛斧). */
+  | "axeThrow"
+  /** An axe cuts an enemy. */
+  | "axeHit"
+  /** A circling shield strikes (守護飛盾). */
+  | "shieldHit"
+  /** 衝擊盾's shields fly out; size = how far they go. */
+  | "shieldBurst"
+  /** A critical hit of the hero's weapons (利刃). */
+  | "crit"
   | "chainHit"
   | "frostNova"
   | "arcaneHit"

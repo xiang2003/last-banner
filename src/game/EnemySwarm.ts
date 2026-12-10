@@ -210,6 +210,14 @@ export class EnemySwarm {
   speedMul = 1;
   /** Multiplies every hit while set (endless mode's might, around the hero's weapons). */
   damageMul = 1;
+  /**
+   * 利刃: the chance that a hit is critical, and what a critical hit multiplies by. Set while the
+   * hero's weapons strike (as `damageMul` is), zero otherwise.
+   */
+  critChance = 0;
+  critMul = 1;
+  /** Called on a critical hit, before it lands. */
+  onCrit?: (i: number) => void;
   /** What the hits right now are made of; set around each source's hits like `source`. */
   damageType: DamageType = "physical";
   /** Called once when an enemy dies, at its position (index `i` is valid during the call). */
@@ -404,6 +412,11 @@ export class EnemySwarm {
     this.flashUntil[i] = now + this.opts.flashTime;
     if (this.invulnerable[i]) return false;
     amount *= this.damageMul;
+    // Rolled only with a chance to win: a run without 利刃 draws nothing extra from the RNG.
+    if (this.critChance > 0 && this.rng() < this.critChance) {
+      amount *= this.critMul;
+      this.onCrit?.(i);
+    }
     if (this.exposeUntil[i] > now) amount *= EXPOSE_MUL;
     if (this.resistUntil[i] > now && this.resistType[i] === RESIST_CODE[this.damageType])
       amount *= RESIST_MUL;

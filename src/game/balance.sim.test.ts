@@ -36,6 +36,9 @@ const firstSeeds = (n: number) => Array.from({ length: n }, (_, k) => k + 1);
 // Many seeds per comparison, now that the games run on every core: with few, a change that only
 // reshuffles the drafts could swing a result past its band (decisions 42 and 50).
 const SEEDS = firstSeeds(20);
+// The commander's own runs: at a win rate near 40% the median falls between the wins (about 650 s)
+// and the losses (300–450 s), so it takes many seeds to settle (decision 51).
+const ARMY_SEEDS = firstSeeds(80);
 const SWAMP_SEEDS = firstSeeds(120);
 const ABYSS_SEEDS = firstSeeds(60);
 
@@ -137,7 +140,7 @@ it.concurrent(
       process.env.SIM_HERO
     )
       return;
-    const seeds = seedsOr(SEEDS);
+    const seeds = seedsOr(ARMY_SEEDS);
     const kinds = (["army", "solo", "maxed"] as const).filter((p) => !only || only === p);
     const results = await pool.playAll(grid(kinds, seeds));
     const by = (p: (typeof kinds)[number]) =>
