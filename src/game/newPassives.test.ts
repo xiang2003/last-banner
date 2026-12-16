@@ -103,14 +103,14 @@ describe("學識", () => {
 function dealtWithKeen(level: number, seconds: number): { dealt: number; crits: number } {
   const { session, swarm, cues } = makeSession();
   if (level > 0) take(session, "keen", level);
-  let dealt = 0;
-  const ring: number[] = [];
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2;
-    ring.push(swarm.spawnAt(Math.cos(a) * 1.2, Math.sin(a) * 1.2, 1e7, ENEMY_INDEX.skeleton));
+    swarm.spawnAt(Math.cos(a) * 1.2, Math.sin(a) * 1.2, 1e7, ENEMY_INDEX.skeleton);
   }
   run(session, seconds);
-  for (const i of ring) dealt += 1e7 - swarm.hp[i];
+  // The hero's weapons only: the commander's starting footman hits too, and never crits.
+  let dealt = 0;
+  for (const r of session.meter.list("weapon")) dealt += r.damage;
   return { dealt, crits: cues.count("crit") };
 }
 

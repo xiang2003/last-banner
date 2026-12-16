@@ -143,11 +143,15 @@ describe("Session", () => {
     const { session, gems } = makeSession();
     gems.drop(0.5, 0, xpToNext(1));
     session.update(1 / 60, STILL);
-    session.offers = [{ kind: "recruit", id: "footman", star: 1, isNew: true }];
+    // The commander starts with a footman of its own (統帥).
+    const start = session.army.list.length;
+    session.offers = [{ kind: "recruit", id: "archer", star: 1, isNew: true }];
     session.choose(0);
-    expect(session.army.list.map((s) => s.type)).toEqual(["footman"]);
+    expect(session.army.list.map((s) => s.type)).toContain("archer");
+    expect(session.army.list).toHaveLength(start + 1);
     session.restart();
-    expect(session.army.list).toHaveLength(0);
+    expect(session.army.list).toHaveLength(start);
+    expect(session.army.list.map((s) => s.type)).not.toContain("archer");
   });
 
   it("switches formation only while playing", () => {
@@ -169,8 +173,9 @@ describe("Session", () => {
     session.choose(0);
     expect(session.draft).toBe("recruit"); // Lv 3
     expect(session.offers.every((o) => o.kind === "recruit")).toBe(true);
+    const start = session.army.list.length;
     session.choose(0);
-    expect(session.army.list).toHaveLength(1);
+    expect(session.army.list).toHaveLength(start + 1);
     expect(session.state).toBe("playing");
   });
 

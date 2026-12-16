@@ -54,7 +54,9 @@ describe("DamageMeter", () => {
     play(session, 3);
     const [whirl] = session.meter.list("weapon");
     expect(whirl.id).toBe("whirl");
-    expect(whirl.damage).toBeCloseTo(1e6 - swarm.hp[i], 3);
+    expect(whirl.damage).toBeGreaterThan(0);
+    // The commander's starting footman lands blows too: weapon and soldiers together took it all.
+    expect(session.meter.total).toBeCloseTo(1e6 - swarm.hp[i], 3);
     expect(whirl.time).toBeCloseTo(3, 1);
   });
 

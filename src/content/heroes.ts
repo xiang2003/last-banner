@@ -49,8 +49,9 @@ export const HEROES = {
     weapon: "whirl",
     maxHp: 150,
     speed: 5,
-    trait: { name: "統帥", text: "招募關多 1 名兵種可選（4 選 1）" },
+    trait: { name: "統帥", text: "開局帶 1 名步兵；招募關多 1 名兵種可選（4 選 1）" },
     recruitChoices: 1,
+    startSoldier: "footman",
   },
   paladin: {
     name: "聖騎士",
