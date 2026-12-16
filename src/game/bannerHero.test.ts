@@ -69,10 +69,10 @@ describe("recruit rhythm", () => {
 });
 
 describe("掌旗官", () => {
-  it("starts the run with one ★1 footman; the commander starts alone", () => {
+  it("starts the run with one ★1 footman; a hero without one starts alone", () => {
     const banner = makeSession("banner").session;
     expect(banner.loadout.roster.list().map((e) => [e.type, e.star])).toEqual([["footman", 1]]);
-    expect(makeSession("commander").session.loadout.roster.size).toBe(0);
+    expect(makeSession("paladin").session.loadout.roster.size).toBe(0);
   });
 
   it("recruits at Lv 2, where the commander gets weapons and passives", () => {
@@ -95,7 +95,7 @@ describe("掌旗官", () => {
 
   it("a new run with another hero drops the banner's soldiers and aura", () => {
     const { session } = makeSession("banner");
-    session.restart(NO_BOOSTS, "commander", "graveyard", false);
+    session.restart(NO_BOOSTS, "paladin", "graveyard", false);
     expect(session.loadout.roster.size).toBe(0);
     expect(session.army.heroBanner).toBeNull();
   });

@@ -69,7 +69,9 @@ const ORDER_SLACK = 2 / 60;
  * in this band, and not clearly more often than the same camp on the swamp
  * (ORDER_SLACK).
  */
-const HEAVEN_WIN_RATE: [number, number] = [0.3, 0.9];
+// The floor is the swamp's: the same camp wins the swamp about a third of the time, and the last
+// stage should be harder than that, not squeezed between 30% and the swamp's own rate (decision 52).
+const HEAVEN_WIN_RATE: [number, number] = [0.25, 0.9];
 /**
  * Built around demons, a maxed camp wins the graveyard in this band… (The abyss is hard for any build
  * that skips the commander's own kingdom: over 20 seeds the bot built around horde won 2, dwarf 0,

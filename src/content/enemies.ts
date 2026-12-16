@@ -318,7 +318,7 @@ export const ENEMIES = {
     cooldown: 6,
     thrustLength: 3,
     thrustWidth: 0.45,
-    thrustDamage: 3,
+    thrustDamage: 2,
   },
   spineHurler: {
     name: "棘刺投手",
@@ -670,7 +670,7 @@ export const ENEMIES = {
     speedMax: 2.1,
     radius: 0.48,
     scale: 0.9,
-    contactDamage: 3,
+    contactDamage: 4,
     xp: 1,
     clipSpeed: 1.6,
     thrustTrigger: 2.4,

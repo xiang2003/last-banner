@@ -321,7 +321,7 @@ const HEAVEN: Stage = {
   finalBoss: "archangel",
   victory: "大天使折翼，天穹之門開了！",
   countdown: "大天使降臨",
-  hpMul: 1.35,
+  hpMul: 1.45,
   meritMul: 2.5,
   // The last gate: every earlier battlefield won.
   after: ["graveyard", "abyss", "swamp"],
