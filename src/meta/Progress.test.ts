@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARMORY, ARMORY_IDS, MERIT, NO_BOOSTS, UNLOCKS, boostsFor } from "../content/armory";
+import { ARMORY, ARMORY_IDS, MERIT, NO_BOOSTS, UNLOCKS, boostsFor, openingDraft } from "../content/armory";
 import { FACTIONS } from "../content/army";
 import { STAGES } from "../content/stages";
 import type { RunReport } from "../game/Session";
@@ -91,6 +91,17 @@ describe("armory", () => {
   it("a line that needs an unlock does nothing without it", () => {
     expect(boostsFor({ supply: 3 }, new Set()).rerolls).toBe(0);
     expect(boostsFor({ supply: 3 }, new Set(["reroll"])).rerolls).toBe(5);
+  });
+
+  it("the arsenal and barracks open the opening drafts: 3 cards, then 4", () => {
+    expect(openingDraft(0)).toEqual({ picks: 0, choices: 0 });
+    expect(openingDraft(1)).toEqual({ picks: 1, choices: 3 });
+    expect(openingDraft(2)).toEqual({ picks: 1, choices: 4 });
+    expect(openingDraft(5)).toEqual({ picks: 1, choices: 4 });
+    const b = boostsFor({ arsenal: 2, barracks: 1 }, new Set());
+    expect([b.startSkillPicks, b.startSkillChoices]).toEqual([1, 4]);
+    expect([b.startSoldierPicks, b.startSoldierChoices]).toEqual([1, 3]);
+    expect([NO_BOOSTS.startSkillPicks, NO_BOOSTS.startSoldierPicks]).toEqual([0, 0]);
   });
 
   it("costs rise level by level", () => {
@@ -257,6 +268,23 @@ describe("Progress", () => {
 });
 
 describe("readSave", () => {
+  it("reads a save from before the opening drafts: neither line bought, the rest kept", () => {
+    const store = memoryStore({
+      "lastBanner.save": JSON.stringify({ version: 1, merit: 500, armory: { vigor: 2, herald: 1 } }),
+    });
+    const p = new Progress(store);
+    expect(p.data.armory).toEqual({ vigor: 2, herald: 1 });
+    expect([p.armoryLevel("arsenal"), p.armoryLevel("barracks")]).toEqual([0, 0]);
+    expect(p.boosts().startSkillPicks).toBe(0);
+    expect(p.buyArmory("arsenal")).toBe(true);
+    expect(p.buyArmory("barracks")).toBe(true);
+    expect(p.data.merit).toBe(500 - ARMORY.arsenal.costs[0] - ARMORY.barracks.costs[0]);
+    const again = new Progress(store);
+    expect(again.boosts()).toMatchObject({ startSkillPicks: 1, startSkillChoices: 3, startSoldierPicks: 1 });
+    // A level past the cap (an edited save) is clamped.
+    expect(readSave({ version: 1, armory: { barracks: 9 } })!.armory.barracks).toBe(2);
+  });
+
   it("drops unknown ids, bad numbers and levels past the max", () => {
     const save = readSave({
       version: 1,
