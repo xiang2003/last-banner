@@ -44,6 +44,48 @@ export const ELITE_ARROW: PixelArt = {
   palette: { k: 0x1a0008, r: HOSTILE_FX, p: 0xff9ab0 },
 };
 
+/**
+ * A four-point sparkle over a chest, in pale gold and white so it reads as treasure, not threat
+ * (elites are crimson, bosses gold-crowned). It twinkles by swapping with `CHEST_STAR_SMALL`.
+ */
+export const CHEST_STAR: PixelArt = {
+  rows: [
+    ".....k.....",
+    "....kwk....",
+    "....kwk....",
+    "...kywyk...",
+    ".kkyywyykk.",
+    "kwwwwwwwwwk",
+    ".kkyywyykk.",
+    "...kywyk...",
+    "....kwk....",
+    "....kwk....",
+    ".....k.....",
+  ],
+  palette: { k: 0x2a1600, w: 0xfffbe0, y: 0xffd84a },
+};
+
+/** The sparkle's dim frame. */
+export const CHEST_STAR_SMALL: PixelArt = {
+  rows: ["...k...", "..kwk..", ".kywyk.", "kwwwwwk", ".kywyk.", "..kwk..", "...k..."],
+  palette: CHEST_STAR.palette,
+};
+
+/** A small chest, for the off-screen chest pointers. */
+export const CHEST_ICON: PixelArt = {
+  rows: [
+    ".kkkkkkkkk.",
+    "kbbbbbbbbbk",
+    "kbbbbybbbbk",
+    "kkkkkykkkkk",
+    "kggggyggggk",
+    "kgggggggggk",
+    "kdddddddddk",
+    "kkkkkkkkkkk",
+  ],
+  palette: { k: 0x2a1600, b: 0x9a5a28, y: 0xfff3a8, g: 0xffc84a, d: 0xc8820e },
+};
+
 /** Game pixels per art pixel, at the default 270-pixel-high view of 12 m. */
 const PIXELS_PER_DOT = 2;
 const METRES_PER_GAME_PIXEL = 12 / 270;
