@@ -3,7 +3,7 @@ import type { FxOptions } from "pixelfx";
 import { VoiceLimiter } from "../audio/VoiceLimiter";
 import type { PlayOptions } from "../audio/Sfx";
 import type { SoundId } from "../audio/sounds";
-import { FxPool } from "../render/FxPool";
+import { FxPool, type FxPlacement } from "../render/FxPool";
 import type { FxId } from "../render/fxLibrary";
 import { seededRng } from "../util/rng";
 import { Feel, type FxSink, type SoundSink } from "./Feel";
@@ -11,11 +11,37 @@ import { HitStop } from "./HitStop";
 import { Shake } from "./Shake";
 
 class FakeFx implements FxSink {
-  readonly spawned: { id: FxId; x: number; z: number; options?: FxOptions; priority?: number }[] = [];
-  spawn(id: FxId, x: number, z: number, options?: FxOptions, priority?: number): boolean {
-    this.spawned.push({ id, x, z, options, priority });
+  readonly spawned: {
+    id: FxId;
+    x: number;
+    z: number;
+    options?: FxOptions;
+    priority?: number;
+    place?: FxPlacement;
+  }[] = [];
+  spawn(
+    id: FxId,
+    x: number,
+    z: number,
+    options?: FxOptions,
+    priority?: number,
+    place?: FxPlacement,
+  ): boolean {
+    this.spawned.push({ id, x, z, options, priority, place });
     return true;
   }
+}
+
+/** A frame for drawing into in tests. */
+function testFrame(size = 64) {
+  return {
+    w: size,
+    h: size,
+    ox: 0,
+    oy: 0,
+    color: new Uint32Array(size * size),
+    light: new Uint32Array(size * size),
+  };
 }
 
 class FakeSound implements SoundSink {
@@ -164,6 +190,33 @@ describe("FxPool", () => {
     expect(frame.color.some((c) => c !== 0) || frame.light.some((c) => c !== 0)).toBe(true);
   });
 
+  it("turns a directional effect to its ground heading as the camera sees it", () => {
+    const pool = new FxPool(10);
+    pool.spawn("thrust", 0, 0, {}, 0, { heading: Math.PI / 4 });
+    pool.spawn("thrust", 0, 0);
+    pool.update(0.05);
+    // A camera looking down at a slant: a metre along z is half as many pixels as one along x.
+    pool.draw(testFrame(), (x, z, out) => {
+      out.x = 32 + x * 10;
+      out.y = 32 + z * 5;
+    });
+    const [turned, plain] = (pool as unknown as { live: { fx: { options: { angle?: number } } }[] }).live;
+    expect(turned.fx.options.angle).toBeCloseTo(Math.atan2(5, 10));
+    expect(plain.fx.options.angle).toBeUndefined();
+  });
+
+  it("tells an effect to end once its life is up, and lets it fade out", () => {
+    const pool = new FxPool(10);
+    pool.spawn("sunburst", 0, 0, {}, 0, { life: 0.5 });
+    pool.update(0.4);
+    expect(pool.count).toBe(1);
+    pool.update(0.2);
+    expect(pool.count).toBe(1);
+    pool.update(0.4);
+    expect(pool.count).toBe(0);
+    expect(pool.cost).toBe(0);
+  });
+
   it("refuses positions that are not numbers, which would hang pixelfx's drawing", () => {
     const pool = new FxPool(10);
     expect(pool.spawn("poof", Number.NaN, 0)).toBe(false);
@@ -204,6 +257,17 @@ describe("Feel", () => {
     feel.update(1, 0, 0);
     feel.emit("soldierHit", 0, 0, 0);
     expect(fx.spawned.at(-1)!.id).toBe("hitSpark");
+  });
+
+  it("points a directed effect along the cue's heading, and cuts long ones short", () => {
+    const { feel, fx } = feelWithFakes();
+    feel.emit("lanceThrust", 1, 2, 6, 0.7);
+    expect(fx.spawned[0]).toMatchObject({ id: "thrust", x: 1, z: 2, place: { heading: 0.7 } });
+    expect(fx.spawned[0].options?.reach).toBe(120);
+    feel.emit("dragonTip", 0, 0);
+    expect(fx.spawned[1].place).toEqual({ life: 1.2 });
+    feel.emit("frostNova", 0, 0, 3);
+    expect(fx.spawned[2].place).toEqual({});
   });
 
   it("sizes effects from the cue's size in game pixels", () => {

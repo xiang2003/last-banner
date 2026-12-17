@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import { WEAPON_COLORS } from "../../content/evolutions";
 import { WEAPONS } from "../../content/upgrades";
+import type { CueName } from "../cues";
 import type { CombatContext, Weapon } from "./Weapon";
 
 const HEIGHT = 0.9;
@@ -30,6 +31,9 @@ export interface ShieldSpec {
  * outward, so the crowd is kept off the hero. Shared by 守護飛盾 and its evolved forms.
  */
 export class ShieldRing {
+  /** `hitCue`: what a strike looks like (a form's own). */
+  constructor(private readonly hitCue: CueName = "shieldHit") {}
+
   private angle = 0;
   private tick = 0;
   private burstTimer = 0;
@@ -89,7 +93,7 @@ export class ShieldRing {
         swarm.damage(i, damage, heroX, heroZ);
         hit = true;
       });
-      if (hit) ctx.cues?.emit("shieldHit", sx, sz);
+      if (hit) ctx.cues?.emit(this.hitCue, sx, sz);
     }
     swarm.extraKnockback = pushBefore;
   }
@@ -109,7 +113,7 @@ export class ShieldRing {
         for (let h = 0; h < this.burstHitCount; h++) if (this.burstHits[h] === uid) return;
         if (this.burstHitCount < BURST_HITS) this.burstHits[this.burstHitCount++] = uid;
         swarm.damage(i, spec.burstDamage ?? spec.damage, heroX, heroZ);
-        ctx.cues?.emit("shieldHit", sx, sz);
+        ctx.cues?.emit(this.hitCue, sx, sz);
       });
     }
     swarm.extraKnockback = pushBefore;

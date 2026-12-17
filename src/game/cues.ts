@@ -22,10 +22,42 @@ export type CueName =
   | "shieldBurst"
   /** A critical hit of the hero's weapons (利刃). */
   | "crit"
-  /** Lances thrust out (破陣長槍). */
+  /** A lance thrust out (破陣長槍); size = its length, value = its heading (radians). */
   | "lanceThrust"
   /** A lance runs an enemy through. */
   | "lanceHit"
+  /** A lance runs an elite or boss through (the double damage). */
+  | "lancePierce"
+  /** 龍槍's thrust (size, value as lanceThrust), and the blast at its tip. */
+  | "dragonThrust"
+  | "dragonTip"
+  /** One of 連環槍's thrusts (size, value as lanceThrust). */
+  | "flurryThrust"
+  /** 十字槍陣 strikes all four ways. */
+  | "crossLances"
+  /** 雙刃迴旋 throws its four axes; size = the spin's radius. */
+  | "twinThrow"
+  /** 巨斧 cuts an enemy; value = the axe's heading. */
+  | "greatAxeHit"
+  /** 斧刃風暴's axes circle the hero; size = their radius. */
+  | "axeCircle"
+  /** 聖盾環's and 尖刺盾's shields strike. */
+  | "holyShieldHit"
+  | "spikeHit"
+  /** 瘟疫: a fallen enemy's cloud springs up. */
+  | "plagueSpread"
+  /** 腐蝕 eats at an enemy in a cloud. */
+  | "corrode"
+  /** 毒沼's flask spreads into a bog; size = its radius. */
+  | "bogBurst"
+  /** 焦土's fire flares up where something burns. */
+  | "scorch"
+  /** 殘影連斬's afterimage cuts again; value = the cut's heading. */
+  | "afterimageSlash"
+  /** 狂刃亂舞 reaches another five stacks. */
+  | "frenzyStack"
+  /** 劍刃風暴's blades cut; size = their orbit. */
+  | "bladeStorm"
   /** 衝鋒號 sounds: the soldiers attack faster for a while. */
   | "warhorn"
   | "chainHit"

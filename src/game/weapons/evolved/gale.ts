@@ -5,6 +5,8 @@ import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
 
 const MAX_SLASHES = 4;
 const FRENZY_COLOR = 0xff6a5a;
+/** 狂刃亂舞 shows its frenzy rising every this many stacks. */
+const FRENZY_CUE_EVERY = 5;
 
 /** Emit the slash cue at the middle of the cone. */
 function cue(ctx: CombatContext, ox: number, oz: number, angle: number, reach: number): void {
@@ -65,7 +67,14 @@ export class Afterimage implements Weapon {
       if (now < this.at[n]) continue;
       slashCone(swarm, this.ex[n], this.ez[n], this.ea[n], this.reach[n], s.damage * s.echoDamage);
       drawSlash(ctx.effects, this.ex[n], this.ez[n], this.ea[n], this.reach[n], 0xe8fff4);
-      cue(ctx, this.ex[n], this.ez[n], this.ea[n], this.reach[n]);
+      const mid = this.reach[n] * 0.6;
+      ctx.cues?.emit(
+        "afterimageSlash",
+        this.ex[n] + Math.cos(this.ea[n]) * mid,
+        this.ez[n] + Math.sin(this.ea[n]) * mid,
+        this.reach[n],
+        this.ea[n],
+      );
       const last = --this.echoes;
       this.ex[n] = this.ex[last];
       this.ez[n] = this.ez[last];
@@ -233,7 +242,10 @@ export class FrenzyEdge implements Weapon {
     }
     if (hit > 0) {
       this.lastHit = now;
+      const before = this.stacks;
       this.stacks = Math.min(s.maxStacks, this.stacks + 1);
+      if (this.stacks > before && this.stacks % FRENZY_CUE_EVERY === 0)
+        ctx.cues?.emit("frenzyStack", heroX, heroZ);
     }
   }
 

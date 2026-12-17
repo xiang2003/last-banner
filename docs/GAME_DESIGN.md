@@ -289,6 +289,27 @@
 |          | 連環槍   | 每次連刺 4 下（每下 2 槍），每下重新瞄準                                          |
 |          | 十字槍陣 | 同時朝四面刺出（每次轉 45°），四周都刺得到                                        |
 
+**進化型態的專屬特效**（決策 55）：下面這 16 種型態原本和基本型共用特效，現在各有自己的像素特效，一眼就看得出拿的是哪一種。有方向的特效（突刺、劈砍、斬擊）會轉到實際的方向。預覽頁：`fx-preview.html`（左右對照新舊）。
+
+| 型態             | 什麼時候播             | pixelfx 特效                                         |
+| ---------------- | ---------------------- | ---------------------------------------------------- |
+| 破陣長槍（基本） | 每一槍；刺中精英與首領 | `melee/thrust`（鋼色）＋`impacts/crit-hit`（金色）   |
+| 龍槍             | 刺出；槍尖             | `melee/thrust`（金色）＋`explosions/small-explosion` |
+| 連環槍           | 每一槍                 | `melee/thrust`（藍白）                               |
+| 十字槍陣         | 四面齊刺               | `holy/sunburst`（金色）                              |
+| 雙刃迴旋         | 丟出飛斧               | `melee/spin-slash`（金色）                           |
+| 巨斧             | 砍中敵人               | `melee/heavy-cleave`                                 |
+| 斧刃風暴         | 飛斧繞身時             | `melee/spin-slash`（青色）                           |
+| 聖盾環           | 盾撞到敵人             | `impacts/shield-block`（金色）                       |
+| 尖刺盾           | 盾砍中敵人             | `impacts/crit-hit`（血紅）                           |
+| 瘟疫             | 毒霧傳出去             | `nature/spore-burst`（毒綠）                         |
+| 腐蝕             | 毒霧裡的敵人           | `nature/acid-splash`                                 |
+| 毒沼             | 毒瓶落地               | `nature/toxic-puddle`                                |
+| 焦土             | 火痕上有敵人在燒       | `fire/flame-pillar`                                  |
+| 殘影連斬         | 殘影再斬               | `melee/double-slash`（風綠）                         |
+| 狂刃亂舞         | 疊到 5、10…層          | `status/rage`（英雄身上）                            |
+| 劍刃風暴         | 劍刃砍中敵人           | `melee/spin-slash`（鋼色）                           |
+
 **設計原則**
 
 - 同一把武器的 3 種型態要在「範圍形狀」「節奏」「用途」至少一項明顯不同：例如旋風劍斬是持續刀牆／遠程十字／續航。
@@ -469,19 +490,19 @@
 
 ### 6.4 武器（MVP 6 把）× pixelfx 特效對照
 
-| 武器     | 行為                 | pixelfx 特效                            |
-| -------- | -------------------- | --------------------------------------- |
-| 旋風劍斬 | 英雄周圍環形斬       | `melee/heavy-cleave`                    |
-| 火球投擲 | 朝最近敵人拋射、爆炸 | `moves/fireball-throw` + `explosions/*` |
-| 連鎖閃電 | 在敵人間跳躍         | `lightning/chain-lightning`             |
-| 冰霜新星 | 週期性冰凍範圍       | `ice/frost-nova` + `status/frozen`      |
-| 奧術飛彈 | 追蹤飛彈             | `arcane/arcane-missiles`                |
-| 聖光審判 | 隨機落雷柱           | `moves/holy-smite`                      |
-| 毒霧瓶   | 拋出毒瓶、留下毒霧   | `impacts/hit-spark`（綠色）＋地面毒霧   |
-| 烈焰足跡 | 走過的地方留下火痕   | `impacts/crit-hit`（火焰色）＋地面火痕  |
-| 迴旋飛斧 | 飛出去再飛回來       | `melee/sword-slash`＋旋轉的斧盤         |
-| 守護飛盾 | 盾牌繞身旋轉         | `impacts/blunt-hit`＋繞身的盾           |
-| 破陣長槍 | 直線突刺             | `impacts/hit-spark`＋一道光痕           |
+| 武器     | 行為                 | pixelfx 特效                             |
+| -------- | -------------------- | ---------------------------------------- |
+| 旋風劍斬 | 英雄周圍環形斬       | `melee/heavy-cleave`                     |
+| 火球投擲 | 朝最近敵人拋射、爆炸 | `moves/fireball-throw` + `explosions/*`  |
+| 連鎖閃電 | 在敵人間跳躍         | `lightning/chain-lightning`              |
+| 冰霜新星 | 週期性冰凍範圍       | `ice/frost-nova` + `status/frozen`       |
+| 奧術飛彈 | 追蹤飛彈             | `arcane/arcane-missiles`                 |
+| 聖光審判 | 隨機落雷柱           | `moves/holy-smite`                       |
+| 毒霧瓶   | 拋出毒瓶、留下毒霧   | `impacts/hit-spark`（綠色）＋地面毒霧    |
+| 烈焰足跡 | 走過的地方留下火痕   | `impacts/crit-hit`（火焰色）＋地面火痕   |
+| 迴旋飛斧 | 飛出去再飛回來       | `melee/sword-slash`＋旋轉的斧盤          |
+| 守護飛盾 | 盾牌繞身旋轉         | `impacts/blunt-hit`＋繞身的盾            |
+| 破陣長槍 | 直線突刺             | `melee/thrust`（朝刺出的方向）＋一道光痕 |
 
 **毒霧瓶**（法術）：朝最近的敵人丟出毒瓶（範圍內有精英或首領時，第一瓶一定丟給它），落地後留下毒霧，每 0.5 秒傷害霧裡的每個敵人。Lv 1 一瓶、半徑 1.8 公尺、停留 3 秒；Lv 2、4 各多一瓶，Lv 3、5 傷害、範圍與時間提升。
 

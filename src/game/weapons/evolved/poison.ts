@@ -16,7 +16,10 @@ export class Plague implements Weapon {
     const s = EVOLUTIONS.poison.plague.stats;
     this.clouds.update(dt, ctx, s, {
       // A full field keeps its clouds: the plague waits for room rather than cutting one short.
-      killed: (x, z, c) => this.clouds.cloud(x, z, s.spreadRadius * c.areaMul, s.spreadDuration, c, false),
+      killed: (x, z, c) => {
+        if (this.clouds.cloud(x, z, s.spreadRadius * c.areaMul, s.spreadDuration, c, false))
+          c.cues?.emit("plagueSpread", x, z);
+      },
     });
   }
 
@@ -34,7 +37,12 @@ export class Corrosion implements Weapon {
 
   update(dt: number, ctx: CombatContext): void {
     const s = EVOLUTIONS.poison.corrosion.stats;
-    this.clouds.update(dt, ctx, s, { inside: (i, c) => c.swarm.expose(i, c.now + s.exposeFor) });
+    this.clouds.update(dt, ctx, s, {
+      inside: (i, c) => {
+        c.swarm.expose(i, c.now + s.exposeFor);
+        c.cues?.emit("corrode", c.swarm.x[i], c.swarm.z[i]);
+      },
+    });
   }
 
   clear(ctx: Pick<CombatContext, "effects">): void {
@@ -47,7 +55,7 @@ export class Miasma implements Weapon {
   readonly id = "poison" as const;
   readonly form = "miasma" as const;
   level = 5;
-  readonly clouds = new Clouds(16);
+  readonly clouds = new Clouds(16, "bogBurst");
 
   update(dt: number, ctx: CombatContext): void {
     const s = EVOLUTIONS.poison.miasma.stats;

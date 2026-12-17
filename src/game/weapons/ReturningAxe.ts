@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import { WEAPON_COLORS } from "../../content/evolutions";
 import { WEAPONS } from "../../content/upgrades";
+import type { CueName } from "../cues";
 import { densest } from "./evolved/targeting";
 import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
 
@@ -48,6 +49,16 @@ export interface AxeSpec {
   circleSpin?: number;
 }
 
+/** The cues a form's axes send (what they look like). */
+export interface AxeLook {
+  /** Each throw, at the hero (size: the circling radius). */
+  throw: CueName;
+  /** Each cut (value: the axe's heading). */
+  hit: CueName;
+  /** While axes circle the hero (size: their radius). */
+  circle?: CueName;
+}
+
 /**
  * Axes thrown out to a set distance that then fly back to the hero, cutting everything they pass on
  * the way out and again on the way back. Shared by 迴旋飛斧 and its evolved forms.
@@ -68,6 +79,8 @@ export class Axes {
   private readonly hits = new Uint32Array(MAX_AXES * AXE_HITS);
   private readonly hitCount = new Uint8Array(MAX_AXES);
   private readonly orbs: (THREE.Mesh | null)[] = Array.from({ length: MAX_AXES }, () => null);
+
+  constructor(private readonly look: AxeLook = { throw: "axeThrow", hit: "axeHit" }) {}
 
   /** Axes in the air (for tests). */
   get inFlight(): number {
@@ -129,7 +142,7 @@ export class Axes {
       orb?.position.set(heroX, HEIGHT, heroZ);
       this.orbs[a] = orb;
     }
-    ctx.cues?.emit("axeThrow", heroX, heroZ);
+    ctx.cues?.emit(this.look.throw, heroX, heroZ, 1.4 * ctx.areaMul);
     return true;
   }
 
@@ -173,6 +186,7 @@ export class Axes {
         // Faster cooldowns spin it faster, as with the blade storm.
         this.angle[a] += ((spec.circleSpin ?? 5) / ctx.cooldownMul) * dt;
         const r = (spec.circleRadius ?? 2.4) * ctx.areaMul;
+        if (this.look.circle) ctx.cues?.emit(this.look.circle, heroX, heroZ, r);
         this.x[a] = heroX + Math.cos(this.angle[a]) * r;
         this.z[a] = heroZ + Math.sin(this.angle[a]) * r;
         if (now >= this.rehitAt[a]) {
@@ -203,13 +217,14 @@ export class Axes {
     const pushBefore = swarm.extraKnockback;
     swarm.extraKnockback += spec.push ?? 0;
     const base = a * AXE_HITS;
+    const heading = Math.atan2(this.z[a] - fromZ, this.x[a] - fromX);
     swarm.forEachAliveInRadius(this.x[a], this.z[a], size, (i) => {
       const uid = swarm.uid[i];
       const n = this.hitCount[a];
       for (let h = 0; h < n; h++) if (this.hits[base + h] === uid) return;
       if (n < AXE_HITS) this.hits[base + this.hitCount[a]++] = uid;
       swarm.damage(i, spec.damage, fromX, fromZ);
-      ctx.cues?.emit("axeHit", swarm.x[i], swarm.z[i]);
+      ctx.cues?.emit(this.look.hit, swarm.x[i], swarm.z[i], 0, heading);
     });
     swarm.extraKnockback = pushBefore;
   }

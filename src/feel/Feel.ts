@@ -3,6 +3,7 @@ import type { PlayOptions } from "../audio/Sfx";
 import type { SoundId } from "../audio/sounds";
 import type { CueName, Cues } from "../game/cues";
 import type { FxId } from "../render/fxLibrary";
+import type { FxPlacement } from "../render/FxPool";
 import type { HitStop } from "./HitStop";
 import { RESPONSES, type CueResponse, type FxResponse } from "./responses";
 import type { Shake } from "./Shake";
@@ -10,7 +11,7 @@ import { shortNumber } from "../util/format";
 
 /** Where pixel effects go (FxPool). */
 export interface FxSink {
-  spawn(id: FxId, x: number, z: number, options?: FxOptions, priority?: number): boolean;
+  spawn(id: FxId, x: number, z: number, options?: FxOptions, priority?: number, place?: FxPlacement): boolean;
 }
 
 /** Where sounds go (Sfx). */
@@ -68,7 +69,7 @@ export class Feel implements Cues {
     if (name === "bigHit") this.tally(size, x, z, value);
     const r = this.responses[name];
     if (!r) return;
-    if (r.fx) this.playFx(name, r.fx, x, z, size);
+    if (r.fx) this.playFx(name, r.fx, x, z, size, value);
     if (r.sound) this.playSound(name, r.sound, x, z);
     if (r.minValue !== undefined && value < r.minValue) return;
     if (r.shake) this.parts.shake?.add(r.shake);
@@ -111,6 +112,7 @@ export class Feel implements Cues {
     x: number,
     z: number,
     size: number,
+    value: number,
   ): void {
     const pick = Array.isArray(fx) ? pickVariant(fx as readonly FxResponse[], size) : (fx as FxResponse);
     if (!pick || !this.parts.fx) return;
@@ -118,7 +120,10 @@ export class Feel implements Cues {
     const options: FxOptions = { ...pick.options };
     if (pick.palette) options.palette = pick.palette;
     if (pick.sizeOption && size > 0) options[pick.sizeOption] = Math.round(size * this.parts.pixelsPerMeter);
-    this.parts.fx.spawn(pick.id, x, z, options, pick.priority ?? 0);
+    const place: FxPlacement = {};
+    if (pick.directed) place.heading = value;
+    if (pick.life !== undefined) place.life = pick.life;
+    this.parts.fx.spawn(pick.id, x, z, options, pick.priority ?? 0, place);
   }
 
   private playSound(name: CueName, id: SoundId, x: number, z: number): void {

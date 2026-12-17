@@ -16,6 +16,10 @@ export interface FxResponse {
   minSize?: number;
   /** Minimum seconds between two of these (on top of the budget). */
   every?: number;
+  /** Turn it to the cue's value, a ground heading (radians, atan2(z, x)): for directional effects. */
+  directed?: boolean;
+  /** Seconds it plays before being told to end (a loop fades out, a long one-shot is cut short). */
+  life?: number;
   options?: FxOptions;
 }
 
@@ -40,6 +44,7 @@ const WIND = ["#06140e", "#0c2e22", "#14523c", "#24805c", "#46b486", "#7ce0b4", 
 const RUNE = ["#041420", "#0a2c40", "#125070", "#1c7aa0", "#34a8cc", "#68d4ec", "#b4f2ff", "#ffffff"];
 const DRUM = ["#1e1408", "#3a2812", "#5c4220", "#86642e", "#b08c48", "#d4b878", "#f2e4b8"];
 const VENOM = ["#061206", "#0e2a0c", "#1a4a14", "#2e7a1e", "#4cac2c", "#7cd84a", "#c0f490"];
+const STEEL = ["#10141c", "#262e3c", "#45506a", "#6e7c98", "#9eacc4", "#ccd6e6", "#f0f4fa", "#ffffff"];
 const BLOOD = ["#1a0508", "#4a0b12", "#8c1420", "#d42a2e", "#ff5a4a", "#ff9a86", "#ffd8cc"];
 
 /**
@@ -59,8 +64,56 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   shieldHit: { fx: { id: "bluntHit", every: 0.08 }, sound: "shieldHit" },
   shieldBurst: { fx: { id: "shieldBlock", palette: RUNE, priority: 2 }, sound: "shieldHit", shake: 0.12 },
   crit: { fx: { id: "critHit", palette: BLOOD, every: 0.1 } },
-  lanceThrust: { sound: "lanceThrust" },
+  lanceThrust: {
+    fx: { id: "thrust", palette: STEEL, directed: true, sizeOption: "reach", every: 0.05 },
+    sound: "lanceThrust",
+  },
   lanceHit: { fx: { id: "hitSpark", every: 0.05 }, sound: "bladeHit" },
+  lancePierce: { fx: { id: "critHit", palette: GOLD, every: 0.1 }, sound: "bladeHit" },
+  // The evolved forms' own looks (decision 55).
+  dragonThrust: {
+    fx: { id: "thrust", directed: true, sizeOption: "reach", priority: 1 },
+    sound: "lanceThrust",
+    shake: 0.08,
+  },
+  dragonTip: { fx: { id: "smallExplosion", palette: GOLD, life: 1.2, priority: 1, options: { size: 0.6 } } },
+  flurryThrust: {
+    fx: { id: "thrust", palette: RUNE, directed: true, sizeOption: "reach", every: 0.05 },
+    sound: "lanceThrust",
+  },
+  crossLances: { fx: { id: "sunburst", palette: GOLD, life: 0.8, priority: 1 }, sound: "lanceThrust" },
+  twinThrow: { fx: { id: "spinSlash", palette: GOLD, sizeOption: "radius", priority: 1 }, sound: "axeThrow" },
+  greatAxeHit: {
+    fx: { id: "heavyCleave", directed: true, every: 0.25, priority: 1 },
+    sound: "bladeHit",
+    shake: 0.05,
+  },
+  axeCircle: { fx: { id: "spinSlash", palette: RUNE, sizeOption: "radius", every: 0.5 } },
+  holyShieldHit: { fx: { id: "shieldBlock", palette: GOLD, every: 0.25 }, sound: "shieldHit" },
+  spikeHit: { fx: { id: "critHit", palette: BLOOD, every: 0.08 }, sound: "shieldHit" },
+  // A sickly green toadstool, not the effect's own red one.
+  plagueSpread: {
+    fx: {
+      id: "sporeBurst",
+      palette: VENOM,
+      life: 1.4,
+      every: 0.3,
+      priority: 1,
+      options: { cap: ["#0a1606", "#16300c", "#244c12", "#3a7018", "#5e9c24", "#9ccc48"] },
+    },
+  },
+  corrode: { fx: { id: "acidSplash", life: 1.2, every: 0.2 } },
+  bogBurst: { fx: { id: "toxicPuddle", sizeOption: "width", life: 2.5, priority: 1 }, sound: "flask" },
+  scorch: {
+    fx: { id: "flamePillar", life: 1.2, every: 0.8, priority: 1, options: { height: 50 } },
+    sound: "flame",
+  },
+  afterimageSlash: {
+    fx: { id: "doubleSlash", palette: WIND, directed: true, every: 0.25 },
+    sound: "galeSlash",
+  },
+  frenzyStack: { fx: { id: "rage", life: 1.5, priority: 2 }, sound: "frenzy" },
+  bladeStorm: { fx: { id: "spinSlash", palette: STEEL, sizeOption: "radius", every: 0.6 } },
   warhorn: { fx: { id: "collectBurst", palette: GOLD, priority: 2 }, sound: "warhorn" },
   chainHit: { fx: { id: "zapHit", every: 0.04 }, sound: "chainHit" },
   frostNova: { fx: { id: "frostNova", sizeOption: "reach", priority: 1 }, sound: "frostNova", shake: 0.1 },

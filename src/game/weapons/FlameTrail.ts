@@ -1,4 +1,5 @@
 import { WEAPONS } from "../../content/upgrades";
+import type { CueName } from "../cues";
 import { biggest } from "./evolved/targeting";
 import type { CombatContext, Weapon } from "./Weapon";
 import { GroundZones } from "./zones";
@@ -37,7 +38,11 @@ export class Trail {
   private tickTimer = 0;
   private catchTimer = 0;
 
-  constructor(cap: number) {
+  /** `flameCue`: what a burning tick looks like (a form's own). */
+  constructor(
+    cap: number,
+    private readonly flameCue: CueName = "flame",
+  ) {
     this.zones = new GroundZones(cap);
   }
 
@@ -77,7 +82,7 @@ export class Trail {
       swarm.damage(i, spec.damage, swarm.x[i], swarm.z[i]);
     });
     // One crackle per tick, wherever something burned, however many did.
-    if (burned >= 0) ctx.cues?.emit("flame", swarm.x[burned], swarm.z[burned]);
+    if (burned >= 0) ctx.cues?.emit(this.flameCue, swarm.x[burned], swarm.z[burned]);
   }
 
   clear(): void {
