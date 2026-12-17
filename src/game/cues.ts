@@ -151,6 +151,8 @@ export type CueName =
   | "heroDodge"
   /** 不屈 gets the hero back up from a killing blow. */
   | "heroRally"
+  /** 天使之翼 (a secret's boon) lifts the hero from a killing blow; its blast follows. */
+  | "heroWings"
   /** 荊棘 strikes back at the enemies around the hero; size = its radius. */
   | "thorns"
   /** 生命湧泉: regen past full HP has filled the shield; value = the shield. */
@@ -226,6 +228,14 @@ export type CueName =
   | "echo"
   /** 引力場 pulls every gem on the field to the hero. */
   | "gravity"
+  /** A battlefield secret: a site lit or woke (value = sites lit), a sequence went out, the key fell
+   *  or was picked up, the secret was solved. */
+  | "secretStep"
+  | "secretFail"
+  | "secretKey"
+  | "secretSolve"
+  /** 冥燈 (a secret's boon) pulses around the hero; size = its radius. */
+  | "soulLantern"
   | "victory";
 
 export interface Cues {

@@ -73,6 +73,13 @@ export class Hero {
   rally: { hpShare: number; invulnerable: number } | null = null;
   /** 生命湧泉: regen past full HP fills the shield up to this (0 = not awakened). */
   overflowShield = 0;
+  /** Multiplies burn damage taken (熔岩之心, a secret's boon). */
+  burnMul = 1;
+  /** 天使之翼 (a secret's boon): once a run, rise from a killing blow after 不屈; null when not held. */
+  wings: { hpShare: number; invulnerable: number } | null = null;
+  /** Told when 天使之翼 lifts the hero (the session strikes the holy blast). */
+  onWings?: () => void;
+  private winged = false;
   /** Seconds the hero has kept moving (for 疾風步). */
   private movedFor = 0;
   /** When 疾風步 may dodge again. */
@@ -161,6 +168,9 @@ export class Hero {
     this.dodge = null;
     this.rally = null;
     this.overflowShield = 0;
+    this.burnMul = 1;
+    this.wings = null;
+    this.winged = false;
     this.movedFor = 0;
     this.dodgeAt = 0;
     this.rallied = false;
@@ -203,7 +213,7 @@ export class Hero {
 
   /**
    * HP reached 0: a soldier may take the blow (the kingdom's last stand), else 不屈 gets the hero
-   * back up once a run, else the hero dies.
+   * back up once a run, else 天使之翼 does, else the hero dies.
    */
   private fall(now: number): void {
     if (this.immortal) {
@@ -218,6 +228,15 @@ export class Hero {
       this.invulnerableUntil = now + this.rally.invulnerable;
       this.extinguish();
       this.cues?.emit("heroRally", this.position.x, this.position.z);
+      return;
+    }
+    if (this.wings && !this.winged) {
+      this.winged = true;
+      this.hp = Math.round(this.maxHp * this.wings.hpShare);
+      this.invulnerableUntil = now + this.wings.invulnerable;
+      this.extinguish();
+      this.cues?.emit("heroWings", this.position.x, this.position.z);
+      this.onWings?.();
       return;
     }
     this.extinguish();
@@ -266,7 +285,7 @@ export class Hero {
 
   /** One burn tick: the shield soaks it, armor and invulnerability do not. */
   private burn(amount: number, now: number): void {
-    amount *= this.hurtMul;
+    amount *= this.hurtMul * this.burnMul;
     const absorbed = Math.min(this.shield, amount);
     this.shield -= absorbed;
     // Ordinary fire wears the hero down to its floor, never past it (nor lower than blows left it).

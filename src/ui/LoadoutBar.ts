@@ -1,4 +1,5 @@
 import { CURSES, type CurseId } from "../content/endless";
+import { BOONS, type BoonId } from "../content/secrets";
 import { formInfo, type FormId } from "../content/evolutions";
 import type { PixelArt } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS, formIcon } from "../content/loadoutIcons";
@@ -30,6 +31,8 @@ export interface LoadoutView {
   weapons: Slot[];
   passives: Slot[];
   extras: string[];
+  /** Secrets' boons and a held key: a gold tag each, its text on hover. */
+  boons: { text: string; title: string }[];
 }
 
 export interface LoadoutInput {
@@ -39,6 +42,10 @@ export interface LoadoutInput {
   awakened: (id: PassiveId) => boolean;
   boosts: number;
   curses: readonly CurseId[];
+  /** Boons from the stage's secret. */
+  boons?: readonly BoonId[];
+  /** Carrying a secret's key. */
+  key?: boolean;
 }
 
 /** The bar's contents for a loadout (no DOM: the rules are tested apart from the drawing). */
@@ -92,7 +99,12 @@ export function loadoutView(input: LoadoutInput): LoadoutView {
     ...(input.boosts > 0 ? [`∞無盡強化 ×${input.boosts}`] : []),
     ...input.curses.map((id) => `☠${CURSES[id].name}`),
   ];
-  return { weapons, passives, extras };
+  const boons = (input.boons ?? []).map((id) => ({
+    text: `秘・${BOONS[id].name}`,
+    title: `${BOONS[id].name}（戰場秘密）\n${BOONS[id].text}`,
+  }));
+  if (input.key) boons.push({ text: "鑰匙", title: "金鑰匙\n它在指引某處：跟著金色的光點走" });
+  return { weapons, passives, extras, boons };
 }
 
 /**
@@ -164,6 +176,7 @@ export class LoadoutBar {
     this.row(view.weapons, "ui-loadout-weapons");
     const passives = this.row(view.passives, "ui-loadout-passives");
     for (const text of view.extras) el(passives, "span", "ui-loadout-extra", text);
+    for (const boon of view.boons) el(passives, "span", "ui-loadout-boon", boon.text).title = boon.title;
   }
 
   private row(slots: readonly Slot[], className: string): HTMLDivElement {

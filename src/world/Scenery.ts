@@ -25,15 +25,22 @@ const key = (cx: number, cz: number) => `${cx},${cz}`;
 /**
  * Scatter a battlefield's scenery over the square ±`extent` metres around the origin. Kinds are
  * placed in order, so list the large ones first: later pieces keep their distance from them.
- * The same `rng` seed gives the same battlefield.
+ * The same `rng` seed gives the same battlefield. Nothing grows within a `clearings` circle (a
+ * secret's sites, which must stay in sight).
  */
-export function planScenery(set: ScenerySet, rng: Rng, extent: number): Placement[] {
+export function planScenery(
+  set: ScenerySet,
+  rng: Rng,
+  extent: number,
+  clearings: readonly { x: number; z: number; r: number }[] = [],
+): Placement[] {
   const area = (2 * extent) ** 2;
   const cell = Math.max(1, ...set.kinds.map((k) => k.spacing));
   const grid = new Map<string, { x: number; z: number; spacing: number }[]>();
 
   const isClear = (x: number, z: number, spacing: number) => {
     if (x * x + z * z < set.clearRadius * set.clearRadius) return false;
+    for (const c of clearings) if ((c.x - x) ** 2 + (c.z - z) ** 2 < c.r * c.r) return false;
     if (spacing === 0) return true;
     const cx = Math.floor(x / cell);
     const cz = Math.floor(z / cell);

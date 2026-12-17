@@ -49,10 +49,11 @@ export const OWNED_UPGRADE_WEIGHT = 1.7;
 /**
  * A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. An
  * elite's chest offers upgrades too. The camp's opening drafts come before the first enemy: a new
- * soldier (startSoldier), a new weapon or passive (startSkill).
+ * soldier (startSoldier), a new weapon or passive (startSkill). A rune draft (the swamp's secret)
+ * raises one passive to its max level at once.
  */
 export type DraftKind =
-  "upgrade" | "recruit" | "chest" | "evolve" | "corrupt" | "startSoldier" | "startSkill";
+  "upgrade" | "recruit" | "chest" | "evolve" | "corrupt" | "startSoldier" | "startSkill" | "rune";
 
 /** Whether `kind` is one of the camp's opening drafts. */
 export function isOpeningDraft(kind: DraftKind): kind is "startSoldier" | "startSkill" {
@@ -195,6 +196,16 @@ export class Loadout {
     const out: WeaponId[] = [];
     for (const [id, level] of this.weapons) {
       if (level >= WEAPONS[id].levels.length && !this.evolved.has(id)) out.push(id);
+    }
+    return out;
+  }
+
+  /** 符文共鳴's cards: every passive held below its max level, straight to the max (it awakens). */
+  runeOffers(): Offer[] {
+    const out: Offer[] = [];
+    for (const [id, level] of this.passives) {
+      const max = PASSIVES[id].levels.length;
+      if (level < max) out.push({ kind: "passive", id, level: max });
     }
     return out;
   }

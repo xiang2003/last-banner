@@ -2,6 +2,7 @@ import { ARMY, FORMATIONS, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } f
 import { CORRUPTION } from "../content/endless";
 import { formInfo } from "../content/evolutions";
 import { FLAME_ICON } from "../content/icons";
+import { BOONS, type BoonId } from "../content/secrets";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { tierFor } from "../game/army/Army";
 import { dps, type MeterRow } from "../game/DamageMeter";
@@ -300,6 +301,7 @@ export class GameUi {
       ...(outcome.discovered > 0 ? [`圖鑑新增 ${outcome.discovered} 項`] : []),
       ...outcome.opened.map((name) => `新戰場開啟：${name}`),
       ...outcome.joined.map((name) => `新陣營加入招募：${name}`),
+      ...outcome.secrets.map((name) => `發現秘密：${name}`),
     ];
     if (notes.length > 0) el(this.meritBox, "div", "ui-merit-notes", notes.join("　"));
   }
@@ -330,6 +332,8 @@ export class GameUi {
       awakened: (id) => s.loadout.isAwakened(id),
       boosts: s.loadout.boostCount,
       curses: s.curses,
+      boons: s.boons,
+      key: s.secrets.hasKey,
     });
 
     this.updateArmy();
@@ -386,11 +390,12 @@ export class GameUi {
         el(row, "td", "", dpsText(dps(r)));
       }
     };
-    const heroRows = [...meter.list("weapon"), ...meter.list("awaken")].toSorted(
+    const heroRows = [...meter.list("weapon"), ...meter.list("awaken"), ...meter.list("secret")].toSorted(
       (a, b) => b.damage - a.damage,
     );
     section("英雄", heroRows, (r) => {
       if (r.kind === "awaken") return `✧${PASSIVES[r.id as keyof typeof PASSIVES].awakening.name}`;
+      if (r.kind === "secret") return `秘・${BOONS[r.id as BoonId].name}`;
       const id = r.id as keyof typeof WEAPONS;
       const form = s.evolvedForm(id);
       return form ? `✦${formInfo(id, form).name}` : WEAPONS[id].name;
@@ -610,22 +615,25 @@ export class GameUi {
     const chest = s.draft === "chest";
     const evolve = s.draft === "evolve" && s.evolving !== null;
     const corrupt = s.draft === "corrupt";
-    this.levelUpTitle.textContent = corrupt
-      ? `腐化！每接受一項詛咒，本局功勳 +${Math.round(CORRUPTION.merit * 100)}%`
-      : s.draft === "startSoldier"
-        ? "起手兵種！選擇一名"
-        : s.draft === "startSkill"
-          ? "起手技能！選擇一項"
-          : recruit
-            ? "招募！選擇一名兵種"
-            : chest
-              ? "寶箱！選擇一項"
-              : evolve
-                ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
-                : "升級！選擇一項";
+    this.levelUpTitle.textContent =
+      s.draft === "rune"
+        ? "符文共鳴！選一個被動，直接升到滿級並覺醒"
+        : corrupt
+          ? `腐化！每接受一項詛咒，本局功勳 +${Math.round(CORRUPTION.merit * 100)}%`
+          : s.draft === "startSoldier"
+            ? "起手兵種！選擇一名"
+            : s.draft === "startSkill"
+              ? "起手技能！選擇一項"
+              : recruit
+                ? "招募！選擇一名兵種"
+                : chest
+                  ? "寶箱！選擇一項"
+                  : evolve
+                    ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
+                    : "升級！選擇一項";
     this.levelUp.classList.toggle("recruit", recruit);
     this.levelUp.classList.toggle("chest", chest);
-    this.levelUp.classList.toggle("evolve", evolve);
+    this.levelUp.classList.toggle("evolve", evolve || s.draft === "rune");
     this.levelUp.classList.toggle("corrupt", corrupt);
     this.levelUp.classList.toggle("opening", opening);
     this.draftShownAt = performance.now();

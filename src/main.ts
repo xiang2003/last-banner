@@ -9,6 +9,7 @@ import { ARMY } from "./content/army";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { ENEMIES } from "./content/enemies";
 import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
+import { secretClearings } from "./content/secrets";
 import { DEFAULT_STAGE, STAGES, type StageId } from "./content/stages";
 import { FrameProfile, type ProfileSummary } from "./debug/FrameProfile";
 import { Hud } from "./debug/Hud";
@@ -39,6 +40,7 @@ import { PixelFxLayer } from "./render/PixelFxLayer";
 import { PixelView } from "./render/PixelView";
 import { PillarView } from "./render/PillarView";
 import { PoolView } from "./render/PoolView";
+import { SecretView } from "./render/SecretView";
 import { VentView } from "./render/VentView";
 import { CampScreen } from "./ui/CampScreen";
 import { watchTouch } from "./ui/dom";
@@ -162,7 +164,7 @@ async function main(): Promise<void> {
     for (const object of sceneries.values()) object.visible = false;
     let scenery = sceneries.get(id);
     if (!scenery && sceneryModels) {
-      const placements = planScenery(stage.scenery, seededRng(2024), SCATTER_EXTENT);
+      const placements = planScenery(stage.scenery, seededRng(2024), SCATTER_EXTENT, secretClearings(id));
       scenery = buildScenery(sceneryModels, placements, stage.scenery);
       sceneries.set(id, scenery);
       scene.add(scenery);
@@ -270,6 +272,8 @@ async function main(): Promise<void> {
   scene.add(poolView.group);
   const pillarView = new PillarView(session.pillars);
   scene.add(pillarView.group);
+  const secretView = new SecretView(session.secrets);
+  scene.add(secretView.group);
   session.onRestart = () => {
     feel.clear();
     fxPool.clear();
@@ -565,6 +569,7 @@ async function main(): Promise<void> {
     ventView.update(hero.position.x, hero.position.z, time.value);
     poolView.update(hero.position.x, hero.position.z, time.value);
     pillarView.update(hero.position.x, hero.position.z, time.value);
+    secretView.update(hero.position.x, hero.position.z, time.value, session.boons.includes("soulLantern"));
     chestBeacons.update(time.value);
 
     let shadow = 0;
