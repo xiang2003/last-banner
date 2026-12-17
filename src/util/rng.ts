@@ -14,6 +14,23 @@ export function seededRng(seed: number): Rng {
 
 export const defaultRng: Rng = Math.random;
 
+/**
+ * A seed for the stream `tag` of `base`: the same base and tag always give the same seed, and
+ * different tags give unrelated ones. Lets one run seed keep separate random streams (drafts,
+ * spawns, combat…), so a change that draws more numbers from one leaves the others as they were.
+ */
+export function deriveSeed(base: number, tag: string): number {
+  let h = (base ^ 0x9e3779b9) | 0;
+  for (let i = 0; i < tag.length; i++) h = Math.imul(h ^ tag.charCodeAt(i), 0x01000193);
+  // murmur3's finaliser, so nearby bases and tags spread over all 32 bits.
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
 /** Fisher–Yates shuffle of a copy of `items`. */
 export function shuffled<T>(items: readonly T[], rng: Rng): T[] {
   const out = items.slice();

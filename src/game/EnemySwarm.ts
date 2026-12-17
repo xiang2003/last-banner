@@ -186,7 +186,7 @@ export class EnemySwarm {
   private readonly clips: (VatClip[] | null)[];
   private readonly meshes: (THREE.InstancedMesh | null)[];
   private readonly drawn: Int32Array;
-  private readonly rng: Rng;
+  private rng: Rng;
   // Query scratch: hits collected before callbacks run, and a stamp per instance to skip
   // duplicates when two cells of a query share a hash bucket.
   private readonly hits: Int32Array;
@@ -216,6 +216,10 @@ export class EnemySwarm {
    */
   critChance = 0;
   critMul = 1;
+  /** Where critical hits are rolled: a stream of their own, so crits do not move spawns. */
+  critRng: Rng;
+  /** Where a falling crowd's stagger is drawn, apart from spawns for the same reason as crits. */
+  deathRng: Rng;
   /** Called on a critical hit, before it lands. */
   onCrit?: (i: number) => void;
   /** What the hits right now are made of; set around each source's hits like `source`. */
@@ -239,6 +243,8 @@ export class EnemySwarm {
     this.kinds = kinds;
     const cap = opts.capacity;
     this.rng = opts.rng ?? defaultRng;
+    this.critRng = this.rng;
+    this.deathRng = this.rng;
     const f32 = () => new Float32Array(cap);
     const u8 = () => new Uint8Array(cap);
     this.x = f32();
@@ -413,7 +419,7 @@ export class EnemySwarm {
     if (this.invulnerable[i]) return false;
     amount *= this.damageMul;
     // Rolled only with a chance to win: a run without 利刃 draws nothing extra from the RNG.
-    if (this.critChance > 0 && this.rng() < this.critChance) {
+    if (this.critChance > 0 && this.critRng() < this.critChance) {
       amount *= this.critMul;
       this.onCrit?.(i);
     }
@@ -468,8 +474,8 @@ export class EnemySwarm {
       if (this.state[i] !== ALIVE || (!all && !this.kinds[this.kind[i]].raisable)) continue;
       this.state[i] = DYING;
       // Staggered a little so the field crumbles in a wave rather than in one frame.
-      this.corpseUntil[i] = now + this.opts.corpseTime + this.rng() * 0.5;
-      this.play(i, ANIM.death, this.opts.deathClipSpeed * (0.8 + this.rng() * 0.4));
+      this.corpseUntil[i] = now + this.opts.corpseTime + this.deathRng() * 0.5;
+      this.play(i, ANIM.death, this.opts.deathClipSpeed * (0.8 + this.deathRng() * 0.4));
       this.alive--;
       n++;
     }
@@ -520,6 +526,11 @@ export class EnemySwarm {
     const held = this.wardUntil[i] > this.time.value ? this.wardHp[i] : 0;
     this.wardHp[i] = Math.max(held, amount);
     if (this.wardUntil[i] < until) this.wardUntil[i] = until;
+  }
+
+  /** Draw spawn spots, speeds and the like from `rng` from now on (a new run's own stream). */
+  useRng(rng: Rng): void {
+    this.rng = rng;
   }
 
   /** Enemy `i` turns away most of every hit of `type` until `until` (replacing any resistance it had). */

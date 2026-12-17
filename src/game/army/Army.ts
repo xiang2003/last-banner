@@ -168,7 +168,7 @@ export class Army {
   private readonly slots = new Float32Array(ARMY.maxSoldiers * 2);
   private readonly target = new Int32Array(1);
   private readonly projectiles: Projectiles;
-  private readonly rng: Rng;
+  private rng: Rng;
   private shieldTimer = 0;
   /** The heavenly smite's clock, and when the next rebirth is ready. */
   private smiteTimer = 0;
@@ -408,6 +408,11 @@ export class Army {
   private applyMultipliers(): void {
     const hpMul = this.upgrades.hpMul * (this.tier.dwarf >= 1 ? SYNERGY.dwarfHp : 1);
     for (const s of this.soldiers) s.setMultipliers(hpMul, this.upgrades.damageMul);
+  }
+
+  /** Draw from `rng` from now on (a new run's own stream). */
+  useRng(rng: Rng): void {
+    this.rng = rng;
   }
 
   clear(): void {
