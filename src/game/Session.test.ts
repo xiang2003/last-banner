@@ -597,6 +597,58 @@ describe("camp boosts and draft tools", () => {
     expect(session.loadout.banished.size).toBe(0);
   });
 
+  it("the camp's opening drafts come before the first enemy: soldiers, then skills, all new", () => {
+    const { session, swarm } = makeSession();
+    session.restart(
+      {
+        ...NO_BOOSTS,
+        startSoldierPicks: 1,
+        startSoldierChoices: 4,
+        startSkillPicks: 2,
+        startSkillChoices: 3,
+      },
+      "commander",
+    );
+    expect(session.state).toBe("levelup");
+    expect(session.draft).toBe("startSoldier");
+    expect(session.offers).toHaveLength(4);
+    expect(session.offers.every((o) => o.kind === "recruit")).toBe(true);
+    session.choose(0);
+    // The commander's own footman stays; the pick joins it.
+    expect(session.loadout.roster.size).toBe(2);
+    for (let k = 0; k < 2; k++) {
+      expect(session.draft).toBe("startSkill");
+      expect(session.offers).toHaveLength(3);
+      for (const o of session.offers) {
+        expect(o.kind === "weapon" || o.kind === "passive").toBe(true);
+        expect("level" in o && o.level).toBe(1);
+      }
+      session.choose(0);
+    }
+    expect(session.state).toBe("playing");
+    expect(session.loadout.weapons.size + session.loadout.passives.size).toBe(3);
+    expect(swarm.alive).toBe(0);
+    expect(session.elapsed).toBe(0);
+  });
+
+  it("an opening pick takes the place of the first upgrade draft, and only the first", () => {
+    const { session, gems } = makeSession();
+    session.restart({ ...NO_BOOSTS, startSkillPicks: 1, startSkillChoices: 3 }, "paladin");
+    session.choose(0);
+    expect(session.state).toBe("playing");
+    const levelUp = () => {
+      for (let k = 0; k < xpToNext(session.xp.level); k++) gems.drop(0.5, 0, 1);
+      session.update(1 / 60, STILL);
+    };
+    levelUp();
+    expect(session.xp.level).toBe(2);
+    expect(session.state).toBe("playing");
+    expect(session.announcement).toBe("這張升級卡已在開局選好");
+    levelUp();
+    expect(session.xp.level).toBe(3);
+    expect(session.state).toBe("levelup");
+  });
+
   it("without tools there is nothing to reroll or banish", () => {
     const { session } = onDraft(NO_BOOSTS);
     expect(session.canReroll).toBe(false);

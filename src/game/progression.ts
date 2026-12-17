@@ -48,9 +48,16 @@ export const OWNED_UPGRADE_WEIGHT = 1.7;
 
 /**
  * A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. An
- * elite's chest offers upgrades too.
+ * elite's chest offers upgrades too. The camp's opening drafts come before the first enemy: a new
+ * soldier (startSoldier), a new weapon or passive (startSkill).
  */
-export type DraftKind = "upgrade" | "recruit" | "chest" | "evolve" | "corrupt";
+export type DraftKind =
+  "upgrade" | "recruit" | "chest" | "evolve" | "corrupt" | "startSoldier" | "startSkill";
+
+/** Whether `kind` is one of the camp's opening drafts. */
+export function isOpeningDraft(kind: DraftKind): kind is "startSoldier" | "startSkill" {
+  return kind === "startSoldier" || kind === "startSkill";
+}
 
 /** Which kind of draft reaching `level` gives, with a recruit draft every `every` levels. */
 export function draftKindAt(level: number, every: number = ARMY.recruitEvery): "upgrade" | "recruit" {
@@ -132,6 +139,9 @@ export class Loadout {
   readonly banished = new Set<string>();
   /** Soldiers on a recruit draft (the camp's herald adds one). */
   recruitDraftSize: number = ARMY.recruitDraftSize;
+  /** Cards on an opening draft (the camp's barracks and arsenal). */
+  startSoldierDraftSize = 0;
+  startSkillDraftSize = 0;
   /** Factions whose soldiers can be recruited (a faction opened by a stage joins after its win). */
   factions: ReadonlySet<FactionId> = new Set(BASE_FACTIONS);
   /** Endless mode: when upgrades run short, the draft fills with endless boosts. */
@@ -212,6 +222,15 @@ export class Loadout {
    * upgrades leave of the draft instead.
    */
   rollOffers(rng: Rng, kind: DraftKind): Offer[] {
+    // Opening drafts: only what is new (a soldier at ★1 or toward a merge, a weapon or passive at
+    // level 1), and nothing in their place when there is none.
+    if (kind === "startSoldier") {
+      return this.weighted(this.recruitCandidates(), rng).slice(0, this.startSoldierDraftSize);
+    }
+    if (kind === "startSkill") {
+      const fresh = this.upgradeCandidates().filter((o) => "level" in o && o.level === 1);
+      return this.weighted(fresh, rng).slice(0, this.startSkillDraftSize);
+    }
     if (kind === "recruit") {
       const pool = weightedOrder(this.recruitCandidates(), (o) => this.offerWeight(o), rng);
       if (pool.length > 0) {

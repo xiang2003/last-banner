@@ -50,6 +50,7 @@ import {
   Loadout,
   curseOffers,
   draftKindAt,
+  isOpeningDraft,
   offerKey,
   type DraftKind,
   type Offer,
@@ -248,6 +249,10 @@ export class Session {
   private runs = 0;
   private runSeed = 0;
   private draftsRolled = 0;
+  /** The same for the camp's opening drafts, on streams of their own (the level-ups' stay as they were). */
+  private openingsRolled = 0;
+  /** Level-up drafts the opening drafts took the place of, still to be skipped. */
+  private predrawn = { upgrade: 0, recruit: 0 };
   private readonly streams: Record<RunStream, Rng> = {
     spawn: defaultRng,
     hazard: defaultRng,
@@ -358,6 +363,8 @@ export class Session {
     this.frenzyUntil = 0;
     this.frenzyKills = 0;
     this.loadout.recruitDraftSize = ARMY.recruitDraftSize + boosts.recruitChoices + (def.recruitChoices ?? 0);
+    this.loadout.startSoldierDraftSize = boosts.startSoldierChoices;
+    this.loadout.startSkillDraftSize = boosts.startSkillChoices;
     this.loadout.factions = new Set([...BASE_FACTIONS, ...boosts.factions]);
     this.rerolls = boosts.rerolls;
     this.banishes = boosts.banishes;
@@ -394,6 +401,7 @@ export class Session {
     this.meter.clear();
     this.offers = [];
     this.drafts.length = 0;
+    this.predrawn = { upgrade: 0, recruit: 0 };
     this.bosses.length = 0;
     this.tracked.length = 0;
     this.won = false;
@@ -410,12 +418,18 @@ export class Session {
     this.announcement = "";
     this.announceUntil = 0;
     this.onRestart?.();
+    // The camp's opening drafts, before the first enemy: soldiers first, so the army's passives can
+    // be among the skills.
+    for (let k = 0; k < boosts.startSoldierPicks; k++) this.drafts.push("startSoldier");
+    for (let k = 0; k < boosts.startSkillPicks; k++) this.drafts.push("startSkill");
+    if (this.drafts.length > 0) this.openDraft();
   }
 
   /** Give the new run its own streams, derived from the session's seed and the run's number. */
   private reseed(): void {
     this.runSeed = deriveSeed(this.seed, `run ${++this.runs}`);
     this.draftsRolled = 0;
+    this.openingsRolled = 0;
     for (const name of RUN_STREAMS) this.streams[name] = seededRng(deriveSeed(this.runSeed, name));
     this.parts.swarm.useRng(seededRng(deriveSeed(this.runSeed, "swarm")));
     this.parts.swarm.critRng = seededRng(deriveSeed(this.runSeed, "crit"));
@@ -540,8 +554,16 @@ export class Session {
       const levels = gained > 0 ? this.xp.add(gained * this.xpMul) : 0;
       if (gained > 0) this.parts.cues?.emit("gemPickup", hx, hz, 0, gained);
       if (levels > 0) this.parts.cues?.emit("levelUp", hx, hz, 0, this.xp.level);
-      for (let l = this.xp.level - levels + 1; l <= this.xp.level; l++)
-        this.drafts.push(draftKindAt(l, this.heroDef.recruitEvery));
+      for (let l = this.xp.level - levels + 1; l <= this.xp.level; l++) {
+        const kind = draftKindAt(l, this.heroDef.recruitEvery);
+        // The card the camp's opening draft already took in its place.
+        if (this.predrawn[kind] > 0) {
+          this.predrawn[kind]--;
+          this.announce(kind === "recruit" ? "這次招募已在開局選好" : "這張升級卡已在開局選好");
+          continue;
+        }
+        this.drafts.push(kind);
+      }
       for (let k = 0; k < opened; k++) this.drafts.push("chest");
       for (const weapon of souls) {
         this.evolveQueue.push(weapon);
@@ -575,6 +597,8 @@ export class Session {
     if (!offer) return;
     this.loadout.apply(offer);
     if (offer.kind === "recruit") this.recruited.add(offer.id);
+    if (this.draft === "startSoldier") this.predrawn.recruit++;
+    if (this.draft === "startSkill") this.predrawn.upgrade++;
     if (offer.kind === "passive" && this.loadout.isAwakened(offer.id)) {
       const { x, z } = this.parts.hero.position;
       this.announce(`覺醒：${PASSIVES[offer.id].awakening.name}`);
@@ -950,12 +974,19 @@ export class Session {
     }
     this.evolving = null;
     this.roll(kind);
+    if (this.offers.length === 0) {
+      // An opening draft with nothing new to offer is skipped.
+      if (this.drafts.length > 0) this.openDraft();
+      else this.state = "playing";
+      return;
+    }
     this.state = "levelup";
   }
 
   private roll(kind: DraftKind): void {
     this.rolled = kind;
-    const draft = seededRng(deriveSeed(this.runSeed, `draft ${this.draftsRolled++}`));
+    const stream = isOpeningDraft(kind) ? `opening ${this.openingsRolled++}` : `draft ${this.draftsRolled++}`;
+    const draft = seededRng(deriveSeed(this.runSeed, stream));
     this.offers = this.loadout.rollOffers(draft, kind);
     // A recruit draft with nobody to recruit falls back to upgrades.
     this.draft = kind === "recruit" && this.offers[0]?.kind !== "recruit" ? "upgrade" : kind;

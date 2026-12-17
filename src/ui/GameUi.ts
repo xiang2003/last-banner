@@ -605,23 +605,29 @@ export class GameUi {
   private renderCards(): void {
     const s = this.session;
     this.shownOffers = s.offers;
-    const recruit = s.draft === "recruit";
+    const opening = s.draft === "startSoldier" || s.draft === "startSkill";
+    const recruit = s.draft === "recruit" || s.draft === "startSoldier";
     const chest = s.draft === "chest";
     const evolve = s.draft === "evolve" && s.evolving !== null;
     const corrupt = s.draft === "corrupt";
     this.levelUpTitle.textContent = corrupt
       ? `腐化！每接受一項詛咒，本局功勳 +${Math.round(CORRUPTION.merit * 100)}%`
-      : recruit
-        ? "招募！選擇一名兵種"
-        : chest
-          ? "寶箱！選擇一項"
-          : evolve
-            ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
-            : "升級！選擇一項";
+      : s.draft === "startSoldier"
+        ? "起手兵種！選擇一名"
+        : s.draft === "startSkill"
+          ? "起手技能！選擇一項"
+          : recruit
+            ? "招募！選擇一名兵種"
+            : chest
+              ? "寶箱！選擇一項"
+              : evolve
+                ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
+                : "升級！選擇一項";
     this.levelUp.classList.toggle("recruit", recruit);
     this.levelUp.classList.toggle("chest", chest);
     this.levelUp.classList.toggle("evolve", evolve);
     this.levelUp.classList.toggle("corrupt", corrupt);
+    this.levelUp.classList.toggle("opening", opening);
     this.draftShownAt = performance.now();
     this.renderTools();
     this.cards.replaceChildren();

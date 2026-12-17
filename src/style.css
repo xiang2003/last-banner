@@ -1044,6 +1044,10 @@ body {
   color: #ffb84a;
 }
 
+.ui-levelup.opening .ui-modal-title {
+  color: #9be37a;
+}
+
 .ui-levelup.recruit .ui-card {
   width: 170px;
 }
