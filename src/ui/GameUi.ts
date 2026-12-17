@@ -408,7 +408,9 @@ export class GameUi {
     if (s.time < this.lastTime) this.pinged.clear();
     this.lastTime = s.time;
     const hero = s.hero.position;
-    const threats = s.state === "playing" ? s.threats() : [];
+    // A window with no size (a background tab) has no edge to point from.
+    const sized = window.innerWidth > 0 && window.innerHeight > 0;
+    const threats = s.state === "playing" && sized ? s.threats() : [];
     const aspect = window.innerWidth / window.innerHeight;
     const metres = viewHeightFor(aspect, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
     const pxPerMeter = window.innerHeight / metres;

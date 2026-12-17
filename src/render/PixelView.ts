@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CONFIG } from "../config";
-import { viewHeightFor } from "./viewFit";
+import { fitPixelView } from "./viewFit";
 
 /** Spare game pixels rendered past each edge of the window. */
 const MARGIN = 1;
@@ -41,13 +41,19 @@ export class PixelView {
 
   resize(): void {
     const dpr = window.devicePixelRatio || 1;
-    const deviceW = window.innerWidth * dpr;
-    const deviceH = window.innerHeight * dpr;
-    const metres = viewHeightFor(deviceW / deviceH, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
-    const target = (this.targetHeight * metres) / CONFIG.viewHeightMeters;
-    this.scale = Math.max(1, Math.round(deviceH / target));
-    this.width = Math.ceil(deviceW / this.scale) + 2 * MARGIN;
-    this.height = Math.ceil(deviceH / this.scale) + 2 * MARGIN;
+    // A background tab or hidden pane reports a 0 × 0 window: the fit is a tiny canvas until the
+    // window's resize event brings the real size.
+    const fit = fitPixelView(
+      window.innerWidth * dpr,
+      window.innerHeight * dpr,
+      this.targetHeight,
+      CONFIG.viewHeightMeters,
+      CONFIG.cameraPitchDeg,
+      MARGIN,
+    );
+    this.scale = fit.scale;
+    this.width = fit.width;
+    this.height = fit.height;
     this.renderer.setSize(this.width, this.height, false);
     const style = this.renderer.domElement.style;
     style.width = `${(this.width * this.scale) / dpr}px`;
