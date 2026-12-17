@@ -48,9 +48,10 @@ export const OWNED_UPGRADE_WEIGHT = 1.7;
 
 /**
  * A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. An
- * elite's chest offers upgrades too.
+ * elite's chest offers upgrades too. A rune draft (the swamp's secret) raises one passive to its
+ * max level at once.
  */
-export type DraftKind = "upgrade" | "recruit" | "chest" | "evolve" | "corrupt";
+export type DraftKind = "upgrade" | "recruit" | "chest" | "evolve" | "corrupt" | "rune";
 
 /** Which kind of draft reaching `level` gives, with a recruit draft every `every` levels. */
 export function draftKindAt(level: number, every: number = ARMY.recruitEvery): "upgrade" | "recruit" {
@@ -185,6 +186,16 @@ export class Loadout {
     const out: WeaponId[] = [];
     for (const [id, level] of this.weapons) {
       if (level >= WEAPONS[id].levels.length && !this.evolved.has(id)) out.push(id);
+    }
+    return out;
+  }
+
+  /** 符文共鳴's cards: every passive held below its max level, straight to the max (it awakens). */
+  runeOffers(): Offer[] {
+    const out: Offer[] = [];
+    for (const [id, level] of this.passives) {
+      const max = PASSIVES[id].levels.length;
+      if (level < max) out.push({ kind: "passive", id, level: max });
     }
     return out;
   }

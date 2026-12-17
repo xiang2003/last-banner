@@ -79,6 +79,9 @@ export const BOONS: Readonly<Record<BoonId, BoonDef>> = {
   },
 };
 
+/** War merit for finding a secret the first time. */
+export const SECRET_MERIT = 50;
+
 export type SecretId = "graveAltars" | "abyssBraziers" | "swampRune" | "heavenReliquary";
 
 export interface SecretDef {
@@ -126,9 +129,9 @@ export const SECRETS: readonly SecretDef[] = [
       kind: "sequence",
       // Shortest to tallest: the order to light them.
       sites: [
-        [20, -26],
-        [25, -24],
-        [23, -30],
+        [25, -21],
+        [22, -17],
+        [27, -15],
       ],
       radius: 1.1,
     },
@@ -167,6 +170,12 @@ export const SECRET_IDS: readonly SecretId[] = SECRETS.map((s) => s.id);
 /** The secret hidden on stage `id`, if it has one. */
 export function secretFor(id: StageId): SecretDef | undefined {
   return SECRETS.find((s) => s.stage === id);
+}
+
+/** Ground kept free of scenery on stage `id`: around each of its secret's sites. */
+export function secretClearings(id: StageId): { x: number; z: number; r: number }[] {
+  const def = secretFor(id);
+  return def ? secretSites(def).map(([x, z]) => ({ x, z, r: 3 })) : [];
 }
 
 /** Every site of a secret, in order (for drawing, and for keeping scenery off them). */

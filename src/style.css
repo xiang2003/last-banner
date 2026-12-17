@@ -365,6 +365,18 @@ body {
   text-shadow: 0 1px 0 #000;
 }
 
+/* A secret's boon: a gold tag beside the passives (its text on hover). */
+.ui-loadout-boon {
+  padding: 1px 5px;
+  font-size: 11px;
+  color: #ffe08a;
+  border: 1px solid #d4a640;
+  background: rgba(60, 40, 8, 0.7);
+  box-shadow: 0 0 6px rgba(255, 200, 80, 0.45);
+  text-shadow: 0 1px 0 #000;
+  pointer-events: auto;
+}
+
 .ui-modal {
   position: absolute;
   inset: 0;
@@ -1606,6 +1618,33 @@ body {
 
 .camp-codex-item.unknown {
   opacity: 0.35;
+}
+
+.camp-secrets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.camp-secret {
+  padding: 3px 6px;
+  font-size: 12px;
+  border: 1px solid var(--ui-line);
+}
+
+.camp-secret.found {
+  border-color: #d4a640;
+  color: #ffe08a;
+}
+
+.camp-secret-text {
+  display: block;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.camp-secret.unknown {
+  opacity: 0.55;
 }
 
 .camp-foot {

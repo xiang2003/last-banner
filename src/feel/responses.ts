@@ -250,5 +250,24 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
     sound: "evolve",
     shake: 0.25,
   },
+  secretStep: { fx: { id: "manaBurst", palette: RUNE, priority: 3 }, sound: "soulPickup" },
+  secretFail: { fx: { id: "poof", priority: 3 }, sound: "uiMove" },
+  secretKey: { fx: { id: "collectBurst", palette: GOLD, priority: 4 }, sound: "chestDrop" },
+  secretSolve: {
+    fx: { id: "levelUp", priority: 5, options: { text: "SECRET!" } },
+    sound: "evolve",
+    shake: 0.3,
+    hitStop: 0.1,
+  },
+  soulLantern: {
+    fx: { id: "frostNova", palette: RUNE, sizeOption: "reach", priority: 2 },
+    sound: "frostNova",
+  },
+  heroWings: {
+    fx: { id: "smite", palette: GOLD, priority: 5 },
+    sound: "lastStand",
+    shake: 0.6,
+    hitStop: 0.15,
+  },
   victory: { fx: { id: "levelUp", priority: 5, options: { text: "VICTORY!" } }, sound: "victory" },
 };

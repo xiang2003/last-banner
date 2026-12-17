@@ -16,6 +16,7 @@ import {
   type CurseId,
 } from "../content/endless";
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
+import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
 import {
   AWAKEN,
@@ -44,6 +45,7 @@ import type { Gems } from "./Gems";
 import { Hazards } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
+import { Secrets, type SecretEvent } from "./Secrets";
 import { SoulCrystals } from "./SoulCrystals";
 import {
   Experience,
@@ -121,6 +123,8 @@ export interface RunReport {
   enemies: EnemyId[];
   soldiers: SoldierId[];
   forms: FormId[];
+  /** Battlefield secrets solved this run. */
+  secrets: SecretId[];
 }
 
 const STILL: MoveVector = { x: 0, z: 0 };
@@ -160,6 +164,13 @@ export class Session {
   readonly pools = new Pools();
   /** The stage's pillars of light (none on a stage without them). */
   readonly pillars = new Pillars();
+  /** The stage's hidden puzzle (none on a stage without one). */
+  readonly secrets = new Secrets();
+  /** Boons from secrets solved this run, in order. */
+  readonly boons: BoonId[] = [];
+  /** When 冥燈 next pulses. */
+  private lanternAt = 0;
+  private readonly solved: SecretId[] = [];
   readonly xp = new Experience();
   readonly loadout = new Loadout();
   readonly hazards: Hazards;
@@ -318,6 +329,8 @@ export class Session {
       if (kind === "weapon") this.stolen += amount;
     };
     parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value);
+    parts.hero.onWings = () => this.wingsBlast();
+    this.secrets.onEvent = (event, x, z, value) => this.onSecret(event, x, z, value);
     this.restart();
   }
 
@@ -342,6 +355,10 @@ export class Session {
     this.eruptions.use(this.stage.eruptions);
     this.pools.use(this.stage.pools);
     this.pillars.use(this.stage.pillars);
+    this.secrets.use(secretFor(stageId));
+    this.boons.length = 0;
+    this.solved.length = 0;
+    this.lanternAt = 0;
     const def = this.heroDef;
     hero.setStats({
       maxHp: def.maxHp,
@@ -464,6 +481,7 @@ export class Session {
         this.streams.hazard,
         this.hazards.cues,
       );
+      this.secrets.update(dt, hx, hz);
     } else {
       this.deadFor += dt;
     }
@@ -503,10 +521,12 @@ export class Session {
         swarm.damageMul = this.weaponDamageMul;
         swarm.critChance = this.critChance;
         swarm.critMul = this.critMul;
+        // 熔岩之心: every burn stack on the hero sharpens its weapons.
+        const heat = this.boons.includes("magmaHeart") ? 1 + BOON.magmaHeart.perStack * hero.burnStacks : 1;
         for (const [id, w] of this.weapons) {
           const multi = MULTI_SHOT_WEAPONS.has(id);
           this.ctx.extraShots = multi ? this.extraShots : 0;
-          swarm.damageMul = this.weaponDamageMul * (multi ? this.shotDamageMul : 1);
+          swarm.damageMul = this.weaponDamageMul * heat * (multi ? this.shotDamageMul : 1);
           swarm.source = id;
           swarm.damageType = MAGIC_WEAPONS.has(id) ? "magic" : "physical";
           w.update(dt, this.ctx);
@@ -520,6 +540,13 @@ export class Session {
         swarm.extraKnockback = 0;
         this.drainLife(dt);
         if (this.loadout.isAwakened("armor")) this.meter.tick("awaken", "armor", dt);
+        if (this.boons.includes("soulLantern")) {
+          this.meter.tick("secret", "soulLantern", dt);
+          if (now >= this.lanternAt) {
+            this.lanternAt = now + BOON.soulLantern.every;
+            this.soulLantern(hx, hz);
+          }
+        }
         // 引力場: every gem on the field comes in, at once on awakening and then on a timer.
         if (this.loadout.isAwakened("magnet") && now >= this.gravityAt) {
           this.magnetAll();
@@ -602,6 +629,7 @@ export class Session {
       this.state === "levelup" &&
       this.draft !== "evolve" &&
       this.draft !== "corrupt" &&
+      this.draft !== "rune" &&
       this.rerolls > 0 &&
       this.offers[0]?.kind !== "heal"
     );
@@ -618,7 +646,13 @@ export class Session {
   /** Whether card `index` of the open draft can be banished. */
   canBanish(index: number): boolean {
     const offer = this.offers[index];
-    return this.state === "levelup" && this.banishes > 0 && offer !== undefined && offerKey(offer) !== null;
+    return (
+      this.state === "levelup" &&
+      this.draft !== "rune" &&
+      this.banishes > 0 &&
+      offer !== undefined &&
+      offerKey(offer) !== null
+    );
   }
 
   /** Take card `index` out of this run for good, and deal the draft again (free). */
@@ -668,6 +702,7 @@ export class Session {
       enemies: [...this.seen],
       soldiers: [...this.recruited],
       forms: [...this.loadout.evolved.values()],
+      secrets: [...this.solved],
     };
   }
 
@@ -797,6 +832,94 @@ export class Session {
     this.parts.cues?.emit("thorns", hx, hz, t.radius);
   }
 
+  /** 冥燈: a pulse of soul fire around the hero that grows with the minutes. */
+  private soulLantern(hx: number, hz: number): void {
+    const swarm = this.parts.swarm;
+    const l = BOON.soulLantern;
+    const damage = l.damage + (l.perMinute * this.elapsed) / 60;
+    swarm.sourceKind = "secret";
+    swarm.source = "soulLantern";
+    swarm.forEachAliveInRadius(hx, hz, l.radius, (i) => {
+      swarm.damage(i, damage, hx, hz);
+      swarm.shove(i, hx, hz, l.knockback);
+    });
+    swarm.sourceKind = "weapon";
+    swarm.source = "";
+    this.parts.cues?.emit("soulLantern", hx, hz, l.radius);
+  }
+
+  /** 天使之翼 lifts the hero: holy light blasts the enemies around it away. */
+  private wingsBlast(): void {
+    const { swarm, hero } = this.parts;
+    const w = BOON.angelWings;
+    const { x, z } = hero.position;
+    swarm.sourceKind = "secret";
+    swarm.source = "angelWings";
+    swarm.forEachAliveInRadius(x, z, w.radius, (i) => {
+      swarm.damage(i, w.damage, x, z);
+      swarm.shove(i, x, z, w.knockback);
+    });
+    swarm.sourceKind = "weapon";
+    swarm.source = "";
+    this.announce(`${BOONS.angelWings.name}！`);
+  }
+
+  /** A step of the stage's secret: tell the player, and grant the boon once it is solved. */
+  private onSecret(event: SecretEvent, x: number, z: number, value: number): void {
+    const def = this.secrets.def!;
+    const cues = this.parts.cues;
+    const p = def.puzzle;
+    switch (event) {
+      case "step":
+        cues?.emit("secretStep", x, z, 0, value);
+        if (p.kind === "altars") this.announce(`祭壇點亮 ${value}/${p.sites.length}`);
+        else if (p.kind === "sequence") this.announce(`火盆點燃 ${value}/${p.sites.length}`);
+        else if (p.kind === "channel") this.announce("符文甦醒了……站穩");
+        break;
+      case "fail":
+        cues?.emit("secretFail", x, z);
+        this.announce(value > 0 ? "火盆熄滅了……順序不對" : "火盆沒有反應");
+        break;
+      case "keyDrop":
+        cues?.emit("secretStep", x, z);
+        break;
+      case "key":
+        cues?.emit("secretKey", x, z);
+        this.announce("拾得一把金鑰匙——它在指引某處");
+        break;
+      case "sealed":
+        cues?.emit("secretFail", x, z);
+        this.announce("聖匣被封印著");
+        break;
+      case "solved":
+        cues?.emit("secretSolve", x, z);
+        this.solved.push(def.id);
+        this.announce(`發現秘密：${def.name}！獲得「${BOONS[def.boon].name}」`);
+        this.grantBoon(def.boon);
+        break;
+    }
+  }
+
+  private grantBoon(boon: BoonId): void {
+    const hero = this.parts.hero;
+    this.boons.push(boon);
+    switch (boon) {
+      case "soulLantern":
+        this.lanternAt = this.parts.time.value;
+        break;
+      case "magmaHeart":
+        hero.burnMul = BOON.magmaHeart.burnMul;
+        break;
+      case "runeResonance":
+        if (this.loadout.runeOffers().length > 0) this.drafts.push("rune");
+        else for (let k = 0; k < BOON.runeResonance.fallbackChests; k++) this.drafts.push("chest");
+        break;
+      case "angelWings":
+        hero.wings = BOON.angelWings;
+        break;
+    }
+  }
+
   /** Count `dt` seconds for every soldier type in the army (once per type, fallen ones too). */
   private tickSoldiers(dt: number): void {
     const seen = this.soldierTypes;
@@ -855,6 +978,7 @@ export class Session {
 
   private onEnemyDeath(x: number, z: number, kind: number): void {
     this.kills++;
+    this.secrets.enemyDied(ENEMY_IDS[kind], x, z);
     // 血祭: every so many kills heal a share of the hero's life.
     if (this.loadout.isAwakened("lifesteal") && ++this.bloodKills >= AWAKEN.lifesteal.kills) {
       this.bloodKills = 0;
@@ -936,6 +1060,15 @@ export class Session {
       this.offers = curseOffers(this.curses, this.streams.curse);
       this.draft = "corrupt";
       this.state = "levelup";
+      return;
+    }
+    if (kind === "rune") {
+      this.evolving = null;
+      this.offers = this.loadout.runeOffers();
+      this.draft = "rune";
+      this.state = "levelup";
+      // Every passive maxed since it was granted: a chest's upgrades instead.
+      if (this.offers.length === 0) this.roll("chest");
       return;
     }
     if (kind === "evolve") {

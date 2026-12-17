@@ -9,6 +9,7 @@ import {
 } from "../content/armory";
 import { ENEMIES, ENEMY_IDS } from "../content/enemies";
 import { HERO_IDS, heroDef } from "../content/heroes";
+import { BOONS, SECRETS } from "../content/secrets";
 import { STAGE_IDS, stageDef } from "../content/stages";
 import { EVOLUTIONS, formInfo, formsOf } from "../content/evolutions";
 import { WEAPONS, type WeaponId } from "../content/upgrades";
@@ -242,6 +243,29 @@ export class CampScreen {
       formsOf(w).map((f) => (seenForms.has(f) ? `${formInfo(w, f).name}（${WEAPONS[w].name}）` : null)),
     );
     this.codexList("進化型態", forms);
+    this.secretList();
+  }
+
+  /**
+   * The battlefield secrets: found ones say how and what they give; hidden ones stay "？？？", with a
+   * riddle once their stage is won.
+   */
+  private secretList(): void {
+    const found = new Set<string>(this.progress.data.secrets);
+    const section = el(this.body, "div", "camp-codex");
+    const n = SECRETS.filter((s) => found.has(s.id)).length;
+    el(section, "div", "camp-codex-title", `戰場秘密　${n}/${SECRETS.length}`);
+    const list = el(section, "div", "camp-secrets");
+    for (const s of SECRETS) {
+      const stage = stageDef(s.stage).name;
+      if (found.has(s.id)) {
+        const item = el(list, "div", "camp-secret found", `${stage}・${s.name}：${BOONS[s.boon].name}`);
+        el(item, "span", "camp-secret-text", `${s.how}。${BOONS[s.boon].text}`);
+      } else {
+        const item = el(list, "div", "camp-secret unknown", `${stage}・？？？`);
+        if (this.progress.data.cleared.includes(s.stage)) el(item, "span", "camp-secret-text", s.riddle);
+      }
+    }
   }
 
   /** A codex section: names met so far, "？？？" for the rest. */

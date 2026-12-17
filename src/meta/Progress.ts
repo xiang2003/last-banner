@@ -15,6 +15,7 @@ import { CORRUPTION } from "../content/endless";
 import { ENEMY_IDS, type EnemyId } from "../content/enemies";
 import { EVOLUTIONS, formsOf, type FormId } from "../content/evolutions";
 import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes";
+import { SECRETS, SECRET_IDS, SECRET_MERIT, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, STAGE_IDS, stageDef, type StageId } from "../content/stages";
 import type { WeaponId } from "../content/upgrades";
 import type { RunReport } from "../game/Session";
@@ -67,6 +68,8 @@ export interface SaveData {
   endlessBest: Partial<Record<EndlessKey, EndlessBest>>;
   /** What the player has met: enemies fought, soldiers recruited, weapon forms evolved. */
   codex: { enemies: EnemyId[]; soldiers: SoldierId[]; forms: FormId[] };
+  /** Battlefield secrets found at least once. */
+  secrets: SecretId[];
 }
 
 export const ALL_FORMS: readonly FormId[] = (Object.keys(EVOLUTIONS) as WeaponId[]).flatMap(formsOf);
@@ -85,6 +88,7 @@ export function emptySave(): SaveData {
     records: { runs: 0, wins: 0, bestSeconds: 0, bestKills: 0, bestLevel: 0, totalKills: 0, meritEarned: 0 },
     endlessBest: {},
     codex: { enemies: [], soldiers: [], forms: [] },
+    secrets: [],
   };
 }
 
@@ -147,6 +151,7 @@ export function readSave(raw: unknown): SaveData | null {
     save.codex.soldiers = known(codex.soldiers, SOLDIER_IDS);
     save.codex.forms = known(codex.forms, ALL_FORMS);
   }
+  save.secrets = known(data.secrets, SECRET_IDS);
   // Saves from before there were stages: their wins were all on the graveyard.
   save.cleared =
     "cleared" in data ? known(data.cleared, STAGE_IDS) : save.records.wins > 0 ? ["graveyard"] : [];
@@ -207,6 +212,8 @@ export interface RunOutcome {
   opened: string[];
   /** Names of the factions this run's win brought into the recruit pool. */
   joined: string[];
+  /** Names of the secrets this run found for the first time. */
+  secrets: string[];
 }
 
 /** The part of `localStorage` used here, so tests can pass a plain object. */
@@ -334,6 +341,9 @@ export class Progress {
     const d = this.data;
     const r = d.records;
     const lines = meritFor(report, !d.cleared.includes(report.stage));
+    const found = report.secrets.filter((id) => !d.secrets.includes(id));
+    if (found.length > 0) lines.push({ label: "首次發現秘密", amount: found.length * SECRET_MERIT });
+    d.secrets.push(...found);
     const closed = STAGE_IDS.filter((id) => !this.stageOpen(id));
     const before = openedFactions(d.cleared);
     if (report.won && !d.cleared.includes(report.stage)) d.cleared.push(report.stage);
@@ -374,7 +384,8 @@ export class Progress {
     d.codex.forms = [...new Set([...d.codex.forms, ...report.forms])];
     const after = d.codex.enemies.length + d.codex.soldiers.length + d.codex.forms.length;
     this.save();
-    return { lines, merit, records, discovered: after - codexBefore, endless, opened, joined };
+    const secrets = found.map((id) => SECRETS.find((s) => s.id === id)!.name);
+    return { lines, merit, records, discovered: after - codexBefore, endless, opened, joined, secrets };
   }
 
   /** The save as a text code, to carry it to another browser. */

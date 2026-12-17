@@ -1,5 +1,8 @@
-/** What dealt the damage: a hero weapon, an awakened passive (荊棘) or a kind of soldier. */
-export type MeterKind = "weapon" | "awaken" | "soldier";
+/**
+ * What dealt the damage: a hero weapon, an awakened passive (荊棘), a secret's boon (冥燈) or a kind
+ * of soldier.
+ */
+export type MeterKind = "weapon" | "awaken" | "secret" | "soldier";
 
 /** One damage source over a run. */
 export interface MeterRow {

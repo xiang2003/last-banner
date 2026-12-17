@@ -32,6 +32,7 @@ function report(patch: Partial<RunReport> = {}): RunReport {
     enemies: ["skeleton", "boneGolem"],
     soldiers: ["footman"],
     forms: [],
+    secrets: [],
     ...patch,
   };
 }
