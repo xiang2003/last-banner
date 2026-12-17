@@ -29,12 +29,16 @@ export class Permafrost implements Weapon {
     const radius = s.radius * ctx.areaMul;
     // Slowed a little past the next tick, so an enemy inside never speeds up between ticks.
     const until = now + interval + 0.3;
+    let bitten = -1;
     swarm.forEachAliveInRadius(heroX, heroZ, radius, (i) => {
       swarm.chill(i, until);
       swarm.damage(i, s.damage, heroX, heroZ);
+      // A different enemy each tick shows the frost biting (a stride, so no RNG is needed).
+      if (bitten < 0 || (i + this.ticks) % 5 === 0) bitten = i;
     });
     ctx.effects?.ring(heroX, heroZ, radius, ICE, interval);
-    if (this.ticks++ % AURA_CUE_EVERY === 0) ctx.cues?.emit("frostNova", heroX, heroZ, radius);
+    if (bitten >= 0) ctx.cues?.emit("permafrost", swarm.x[bitten], swarm.z[bitten]);
+    if (this.ticks++ % AURA_CUE_EVERY === 0) ctx.cues?.emit("permafrostPulse", heroX, heroZ, radius);
   }
 
   clear(): void {
@@ -151,7 +155,7 @@ export class Blizzard implements Weapon {
         this.sz[k] = swarm.z[t];
         this.until[k] = now + s.duration;
         this.next[k] = now;
-        ctx.cues?.emit("frostNova", this.sx[k], this.sz[k], radius);
+        ctx.cues?.emit("blizzard", this.sx[k], this.sz[k], radius);
       }
     }
     for (let k = this.storms - 1; k >= 0; k--) {

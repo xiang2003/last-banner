@@ -34,7 +34,7 @@ export class Firestorm implements Weapon {
     const radius = s.pillarRadius * ctx.areaMul;
     swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.damage(i, s.pillarDamage, x, z));
     ctx.effects?.blast(x, z, radius, PILLAR_COLOR, 0.4);
-    ctx.cues?.emit("fireballBlast", x, z, radius);
+    ctx.cues?.emit("firestorm", x, z, radius);
   }
 
   clear(): void {
@@ -105,7 +105,7 @@ export class MeteorStep implements Weapon {
       const z = this.mz[m];
       swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.damage(i, s.meteorDamage, x, z));
       ctx.effects?.blast(x, z, radius, FIRE_COLOR, 0.45);
-      ctx.cues?.emit("meteor", x, z, radius);
+      ctx.cues?.emit("shootingStar", x, z, radius);
       const last = --this.meteors;
       this.mx[m] = this.mx[last];
       this.mz[m] = this.mz[last];

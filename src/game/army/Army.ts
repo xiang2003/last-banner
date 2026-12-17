@@ -479,6 +479,7 @@ export class Army {
       s.braceUntil = now + brace.seconds;
       s.braceReadyAt = now + brace.every;
       this.opts.effects?.ring(s.position.x, s.position.z, 0.9, BRACE_COLOR, brace.seconds);
+      this.opts.cues?.emit("brace", s.position.x, s.position.z);
     }
   }
 
@@ -509,7 +510,7 @@ export class Army {
       o.hp = Math.min(o.maxHp, o.hp + o.maxHp * aid.healShare);
     }
     this.opts.effects?.ring(s.position.x, s.position.z, aid.healRadius, HEAL_COLOR, 0.5);
-    this.opts.cues?.emit("heal", s.position.x, s.position.z);
+    this.opts.cues?.emit("firstAid", s.position.x, s.position.z, aid.healRadius);
   }
 
   /** Dwarven powder keg: a fallen soldier takes the enemies around it down with it. */
@@ -669,6 +670,7 @@ export class Army {
       const caster = s.def.class === "caster" && this.classAt(s, 1) ? SYNERGY.casterDamage : 1;
       const drill = this.upgrades.drill && s.attacks % AWAKEN.drill.every === 0 ? AWAKEN.drill.damageMul : 1;
       const damage = s.damage * this.auraBonus(s, "damage") * caster * this.factionDamage() * drill;
+      if (drill > 1) this.opts.cues?.emit("drillStrike", swarm.x[t], swarm.z[t]);
       if (melee) this.strike(s, t, damage, swarm);
       else if (def.chainJumps) this.chain(s, t, def.chainJumps, damage, swarm);
       else this.volley(s, t, damage, reach, swarm);

@@ -2,13 +2,19 @@ import { describe, expect, it } from "vitest";
 import { ENEMY_INDEX } from "../../content/enemies";
 import { makeSwarm } from "../../test-support/fixtures";
 import { CueLog, type CueName } from "../cues";
+import { ArcaneBeam, SplittingMissiles } from "./evolved/arcane";
 import { AxeStorm, GreatAxe, TwinAxes } from "./evolved/axe";
-import { Afterimage, FrenzyEdge } from "./evolved/gale";
+import { BallLightning, Overload, Thunderstorm } from "./evolved/chain";
+import { ClusterBomb, Flamethrower, Meteor } from "./evolved/fireball";
+import { Blizzard, Permafrost, Shatter } from "./evolved/frost";
+import { Afterimage, FrenzyEdge, VacuumBlade } from "./evolved/gale";
+import { HolyCross, JudgmentHammer, Sanctuary } from "./evolved/holy";
+import { Avalanche, Fissure, ThunderGod } from "./evolved/quake";
 import { CrossLances, DragonLance, LanceFlurry } from "./evolved/lance";
 import { Corrosion, Miasma, Plague } from "./evolved/poison";
 import { HolyRing, SpikedShield } from "./evolved/shield";
-import { Scorched } from "./evolved/trail";
-import { BladeStorm } from "./evolved/whirl";
+import { Firestorm, Scorched } from "./evolved/trail";
+import { BladeStorm, BloodWhirl, RendingWave } from "./evolved/whirl";
 import { BreakerLance } from "./Lance";
 import type { CombatContext, Weapon } from "./Weapon";
 
@@ -55,6 +61,28 @@ const forms: [string, () => Weapon, CueName[], number?][] = [
   ["殘影連斬", () => new Afterimage(), ["afterimageSlash"]],
   ["狂刃亂舞", () => new FrenzyEdge(), ["frenzyStack"]],
   ["劍刃風暴", () => new BladeStorm(), ["bladeStorm"]],
+  // The second batch (decision 58).
+  ["裂地斬", () => new RendingWave(), ["rendingWave"]],
+  ["血之迴旋", () => new BloodWhirl(), ["bloodWhirl"]],
+  ["隕石", () => new Meteor(), ["meteorFall", "meteor"]],
+  ["連環爆", () => new ClusterBomb(), ["clusterBlast", "fireballBlast"]],
+  ["烈焰噴射", () => new Flamethrower(), ["flamethrower"]],
+  ["雷暴", () => new Thunderstorm(), ["stormBolt"]],
+  ["球狀閃電", () => new BallLightning(), ["ballLightning"]],
+  ["超載", () => new Overload(), ["overload"]],
+  ["永凍領域", () => new Permafrost(), ["permafrost", "permafrostPulse"]],
+  ["碎冰", () => new Shatter(), ["shatter"], 30],
+  ["暴風雪", () => new Blizzard(), ["blizzard"]],
+  ["分裂飛彈", () => new SplittingMissiles(), ["splitHit"]],
+  ["奧術光束", () => new ArcaneBeam(), ["arcaneBeam"]],
+  ["聖光十字", () => new HolyCross(), ["holyCross"]],
+  ["聖域", () => new Sanctuary(), ["sanctuary"]],
+  ["審判之錘", () => new JudgmentHammer(), ["hammer"]],
+  ["真空刃", () => new VacuumBlade(), ["vacuumBlade"]],
+  ["地裂", () => new Fissure(), ["fissure"]],
+  ["雷神之錘", () => new ThunderGod(), ["thunderGod"]],
+  ["山崩", () => new Avalanche(), ["avalanche"]],
+  ["火龍捲", () => new Firestorm(), ["firestorm"]],
 ];
 
 describe("evolved forms' own looks", () => {
@@ -76,5 +104,29 @@ describe("evolved forms' own looks", () => {
     expect(cuesOf(new Miasma(), 4).count("flask")).toBe(0);
     expect(cuesOf(new Scorched(), 4).count("flame")).toBe(0);
     expect(cuesOf(new CrossLances(), 4).count("lanceThrust")).toBe(0);
+    expect(cuesOf(new Thunderstorm(), 4).count("thunder")).toBe(0);
+    expect(cuesOf(new Overload(), 4).count("thunder")).toBe(0);
+    expect(cuesOf(new Flamethrower(), 4).count("flame")).toBe(0);
+    expect(cuesOf(new Permafrost(), 4).count("frostNova")).toBe(0);
+    expect(cuesOf(new Blizzard(), 4).count("frostNova")).toBe(0);
+    expect(cuesOf(new HolyCross(), 4).count("holyStrike")).toBe(0);
+    expect(cuesOf(new Sanctuary(), 4).count("holyStrike")).toBe(0);
+    expect(cuesOf(new ThunderGod(), 4).count("quake")).toBe(0);
+    expect(cuesOf(new Avalanche(), 4).count("quake")).toBe(0);
+    expect(cuesOf(new BloodWhirl(), 4).count("whirl")).toBe(0);
+    expect(cuesOf(new Firestorm(), 4).count("fireballBlast")).toBe(0);
+  });
+
+  it("directed second-batch cues carry their heading and reach", () => {
+    const flame = cuesOf(new Flamethrower(), 1).list.find((c) => c.name === "flamethrower")!;
+    expect(flame.size).toBeGreaterThan(0);
+    expect(Number.isFinite(flame.value)).toBe(true);
+    const waves = cuesOf(new RendingWave(), 1).list.filter((c) => c.name === "rendingWave");
+    // Four waves a swing, a quarter turn apart.
+    const turns = waves.slice(0, 4).map((c) => c.value);
+    expect(turns[1] - turns[0]).toBeCloseTo(Math.PI / 2, 5);
+    // 地裂 shows every other fissure: three rifts for its six lines.
+    const fissures = cuesOf(new Fissure(), 0.9).count("fissure");
+    expect(fissures).toBe(3);
   });
 });

@@ -317,7 +317,9 @@ export class Session {
     parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
     parts.swarm.onBigHit = (i, amount) =>
       parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
-    parts.swarm.onCrit = (i) => parts.cues?.emit("crit", parts.swarm.x[i], parts.swarm.z[i]);
+    // 致命一擊 (利刃 awakened) shows its triple-damage crits apart from the ordinary ones.
+    parts.swarm.onCrit = (i) =>
+      parts.cues?.emit(this.critMul > CRIT.mul ? "deadlyCrit" : "crit", parts.swarm.x[i], parts.swarm.z[i]);
     parts.swarm.onDamage = (kind, id, amount) => {
       this.meter.hit(kind, id, amount);
       if (kind === "weapon") this.stolen += amount;
@@ -884,7 +886,7 @@ export class Session {
       this.bloodKills = 0;
       const hero = this.parts.hero;
       hero.heal(hero.maxHp * AWAKEN.lifesteal.healShare);
-      this.parts.cues?.emit("heal", hero.position.x, hero.position.z);
+      this.parts.cues?.emit("bloodRite", hero.position.x, hero.position.z);
     }
     const def = DEFS[kind];
     const cue =

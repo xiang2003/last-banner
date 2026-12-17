@@ -132,6 +132,8 @@ export class RendingWave implements Weapon {
       bolt?.rotation.set(0, Math.atan2(-this.dx[w], -this.dz[w]), 0);
       bolt?.scale.set(6, 1, 1.4);
       this.bolts[w] = bolt;
+      // Out along the wave's way, so the four sweeps read as a cross, not a knot on the hero.
+      ctx.cues?.emit("rendingWave", heroX + this.dx[w] * 1.2, heroZ + this.dz[w] * 1.2, radius, a);
     }
     this.turn += Math.PI / 4;
   }
@@ -210,7 +212,7 @@ export class BloodWhirl implements Weapon {
     if (hits > 0) ctx.heal?.(Math.min(hits, s.maxHealHits) * s.healPerHit);
     this.stacks = hits >= s.stackAt ? Math.min(s.maxStacks, this.stacks + 1) : Math.max(0, this.stacks - 1);
     ctx.effects?.ring(heroX, heroZ, radius, BLOOD_COLOR, 0.25);
-    ctx.cues?.emit("whirl", heroX, heroZ, radius);
+    ctx.cues?.emit("bloodWhirl", heroX, heroZ, radius);
   }
 
   clear(): void {
