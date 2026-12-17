@@ -60,6 +60,47 @@ export type CueName =
   | "bladeStorm"
   /** 衝鋒號 sounds: the soldiers attack faster for a while. */
   | "warhorn"
+  // The second batch of evolved forms' own looks (decision 58).
+  /** 裂地斬 throws a sword wave; size = the whirl's radius, value = the wave's heading. */
+  | "rendingWave"
+  /** 血之迴旋 swings; size = its radius. */
+  | "bloodWhirl"
+  /** 隕石 is called down (it lands after its warning, about as long as the fall); size = radius. */
+  | "meteorFall"
+  /** 連環爆's main fireball bursts (its bomblets send fireballBlast); size = radius. */
+  | "clusterBlast"
+  /** 烈焰噴射 burns; at the hero, size = the cone's length, value = its heading. */
+  | "flamethrower"
+  /** A 雷暴 bolt lands; size = its splash. */
+  | "stormBolt"
+  /** A 球狀閃電 ball arcs into the enemies around it. */
+  | "ballLightning"
+  /** An 超載 strike bursts; size = the burst's radius. */
+  | "overload"
+  /** 永凍領域 bites one enemy in the cold each tick; and pulses now and then at the hero. */
+  | "permafrost"
+  | "permafrostPulse"
+  /** A 暴風雪 is called down; size = its radius. */
+  | "blizzard"
+  /** A 分裂飛彈 missile hits and splits (its halves send arcaneHit). */
+  | "splitHit"
+  /** 奧術光束 burns; at the hero, size = its range, value = its heading. */
+  | "arcaneBeam"
+  /** 聖光十字 lands; size = radius. */
+  | "holyCross"
+  /** 聖域 consecrates the ground; size = radius. */
+  | "sanctuary"
+  /** 真空刃 throws a wind blade; at the hero, size = the slash's reach, value = its heading. */
+  | "vacuumBlade"
+  /** A 地裂 fissure opens; at its middle, size = its half-length, value = its heading. */
+  | "fissure"
+  /** 雷神之錘 and 山崩 slam the ground (instead of quake); size = radius. */
+  | "thunderGod"
+  | "avalanche"
+  /** 火龍捲's pillar of fire; size = radius. */
+  | "firestorm"
+  /** A 流星步 meteor lands; size = radius. */
+  | "shootingStar"
   | "chainHit"
   | "frostNova"
   | "arcaneHit"
@@ -72,6 +113,7 @@ export type CueName =
   // Evolved weapon forms. size = area radius (m) where one applies.
   /** A blade or a sword wave of an evolved 旋風劍斬 hits. */
   | "bladeHit"
+  /** A 隕石 lands (its look plays from meteorFall); size = radius. */
   | "meteor"
   | "flame"
   /** A lightning bolt from the sky (雷暴), or an overload burst. */
@@ -105,12 +147,24 @@ export type CueName =
   /** A poison tick; value = damage. */
   | "heroPoison"
   | "heroDeath"
-  /** 疾風步 dodges a blow. */
+  /** 疾風步 dodges a blow; value = the way the hero runs (ground heading). */
   | "heroDodge"
   /** 不屈 gets the hero back up from a killing blow. */
   | "heroRally"
   /** 荊棘 strikes back at the enemies around the hero; size = its radius. */
   | "thorns"
+  /** 生命湧泉: regen past full HP has filled the shield; value = the shield. */
+  | "wellspring"
+  /** 鋼鐵方陣: a badly hurt soldier braces. */
+  | "brace"
+  /** 協同打擊: a soldier's every-fifth blow lands at double damage. */
+  | "drillStrike"
+  /** 戰地急救: soldiers around a fallen one are patched up; size = the radius. */
+  | "firstAid"
+  /** 血祭: so many kills heal the hero. */
+  | "bloodRite"
+  /** A 致命一擊 crit (利刃 awakened: triple damage), instead of crit. */
+  | "deadlyCrit"
   | "soldierDown"
   | "soldierRevive"
   | "recruit"

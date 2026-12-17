@@ -38,7 +38,7 @@ export class Thunderstorm implements Weapon {
     // From high up and a little behind: reads as a bolt from the sky on the tilted camera.
     ctx.effects?.zap(x + 0.6, z - 4, x, z, BRIGHT, 0.15);
     ctx.effects?.blast(x, z, splash, BOLT, 0.2);
-    ctx.cues?.emit("thunder", x, z, splash);
+    ctx.cues?.emit("stormBolt", x, z, splash);
   }
 
   clear(): void {
@@ -108,6 +108,7 @@ export class BallLightning implements Weapon {
         const x = this.x[b];
         const z = this.z[b];
         const found = swarm.nearestAlive(x, z, s.zaps, reach, this.near);
+        if (found > 0) ctx.cues?.emit("ballLightning", x, z);
         for (let k = 0; k < found; k++) {
           const i = this.near[k];
           ctx.effects?.zap(x, z, swarm.x[i], swarm.z[i], BOLT, 0.1);
@@ -182,7 +183,7 @@ export class Overload implements Weapon {
       swarm.damage(target, s.damage, px, pz);
       swarm.forEachAliveInRadius(tx, tz, burst, (i) => swarm.damage(i, s.burstDamage, tx, tz));
       ctx.effects?.blast(tx, tz, burst, BRIGHT, 0.2);
-      ctx.cues?.emit("thunder", tx, tz, burst);
+      ctx.cues?.emit("overload", tx, tz, burst);
       this.hit[n++] = target;
       px = tx;
       pz = tz;
