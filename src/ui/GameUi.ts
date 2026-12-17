@@ -13,7 +13,7 @@ import type { SoundSink } from "../feel/Feel";
 import { viewHeightFor } from "../render/viewFit";
 import { CONFIG } from "../config";
 import type { RunOutcome } from "../meta/Progress";
-import { drawPixelArt } from "../render/markers";
+import { CHEST_ICON, drawPixelArt } from "../render/markers";
 import { shortNumber } from "../util/format";
 import { button, clock, el, keyLabel } from "./dom";
 import { LoadoutBar, iconImage, offerIcon } from "./LoadoutBar";
@@ -41,7 +41,28 @@ const POINTER_LABEL = 34;
 const MAX_POINTERS = 4;
 /** A pointer closer than this (CSS px) to one already placed gives way: they point the same way. */
 const POINTER_CROWD = 56;
+/** At most this many chest pointers at once (the nearest chests), after the boss pointers. */
+const MAX_CHEST_POINTERS = 2;
+/** How far (CSS px) the chest icon sits inward from its arrow. */
+const CHEST_ICON_INSET = 20;
 const SIN_PITCH = Math.sin((CONFIG.cameraPitchDeg * Math.PI) / 180);
+
+/**
+ * Where a pointer toward a point `dx`, `dy` CSS px from the screen centre stands: on the line to
+ * it, `POINTER_MARGIN` inside `box`.
+ */
+function edgePoint(
+  box: { left: number; right: number; top: number; bottom: number },
+  halfW: number,
+  halfH: number,
+  dx: number,
+  dy: number,
+): { x: number; y: number } {
+  const roomX = (dx > 0 ? box.right - halfW : halfW - box.left) - POINTER_MARGIN;
+  const roomY = (dy > 0 ? box.bottom - halfH : halfH - box.top) - POINTER_MARGIN;
+  const k = Math.min(Math.max(roomX, 0) / Math.abs(dx || 1e-6), Math.max(roomY, 0) / Math.abs(dy || 1e-6));
+  return { x: halfW + dx * k, y: halfH + dy * k };
+}
 
 /** Restart a one-shot CSS animation by removing and re-adding its class. */
 function replay(e: HTMLElement, className: string): void {
@@ -56,6 +77,14 @@ interface BossPointer {
   arrow: HTMLDivElement;
   label: HTMLDivElement;
   uid: number;
+}
+
+/** One small edge arrow toward a chest off screen, and which drop it shows (-1 while hidden). */
+interface ChestPointer {
+  root: HTMLDivElement;
+  arrow: HTMLDivElement;
+  icon: HTMLImageElement;
+  serial: number;
 }
 
 /** What the end panel's buttons do. */
@@ -89,6 +118,9 @@ export class GameUi {
   private readonly pointers: BossPointer[] = [];
   /** Enemies whose pointer has played its arrival ping (cleared when a new run starts). */
   private readonly pinged = new Set<number>();
+  private readonly chestPointers: ChestPointer[] = [];
+  /** Chest drops (by serial) whose pointer has already popped in. */
+  private readonly chestsPinged = new Set<number>();
   private lastTime = 0;
   /** An empty box covering the screen inside the UI's edge margins. */
   private readonly safe: HTMLDivElement;
@@ -172,6 +204,15 @@ export class GameUi {
       el(arrow, "div", "ui-boss-pointer-head");
       const label = el(root, "div", "ui-boss-pointer-label");
       this.pointers.push({ root, arrow, label, uid: -1 });
+    }
+    const chestIcon = drawPixelArt(CHEST_ICON).toDataURL();
+    for (let k = 0; k < MAX_CHEST_POINTERS; k++) {
+      const root = el(this.root, "div", "ui-chest-pointer");
+      const arrow = el(root, "div", "ui-chest-pointer-arrow");
+      const icon = el(root, "img", "ui-chest-pointer-icon");
+      icon.src = chestIcon;
+      icon.alt = "寶箱";
+      this.chestPointers.push({ root, arrow, icon, serial: -1 });
     }
     this.announce = el(this.root, "div", "ui-announce");
 
@@ -410,10 +451,17 @@ export class GameUi {
    */
   private updateBossPointers(): void {
     const s = this.session;
-    if (s.time < this.lastTime) this.pinged.clear();
+    if (s.time < this.lastTime) {
+      this.pinged.clear();
+      this.chestsPinged.clear();
+    }
     this.lastTime = s.time;
     const hero = s.hero.position;
-    const threats = s.state === "playing" ? s.threats() : [];
+    // A window with no size (a background tab) has no edge to point from.
+    const sized = window.innerWidth > 0 && window.innerHeight > 0;
+    const playing = s.state === "playing" && sized;
+    const threats = playing ? s.threats() : [];
+    const chests = playing ? s.chests.count : 0;
     const aspect = window.innerWidth / window.innerHeight;
     const metres = viewHeightFor(aspect, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
     const pxPerMeter = window.innerHeight / metres;
@@ -421,7 +469,7 @@ export class GameUi {
     const halfH = window.innerHeight / 2;
     // Stop at the UI's edge margins (wider on phones), below the timer and boss bar and above
     // the HP bar, measured from the screen centre.
-    const box = threats.length > 0 ? this.pointerBox() : null;
+    const box = threats.length > 0 || chests > 0 ? this.pointerBox() : null;
     let used = 0;
     const placed: { x: number; y: number }[] = [];
     for (const t of threats) {
@@ -430,14 +478,7 @@ export class GameUi {
       const dy = (t.z - hero.z) * SIN_PITCH * pxPerMeter;
       const out = Math.max(Math.abs(dx) / halfW, Math.abs(dy) / halfH);
       if (out <= POINTER_SHOW) continue;
-      const roomX = (dx > 0 ? box.right - halfW : halfW - box.left) - POINTER_MARGIN;
-      const roomY = (dy > 0 ? box.bottom - halfH : halfH - box.top) - POINTER_MARGIN;
-      const k = Math.min(
-        Math.max(roomX, 0) / Math.abs(dx || 1e-6),
-        Math.max(roomY, 0) / Math.abs(dy || 1e-6),
-      );
-      const px = halfW + dx * k;
-      const py = halfH + dy * k;
+      const { x: px, y: py } = edgePoint(box, halfW, halfH, dx, dy);
       if (placed.some((q) => Math.hypot(q.x - px, q.y - py) < POINTER_CROWD)) continue;
       placed.push({ x: px, y: py });
       const p = this.pointers[used++];
@@ -463,6 +504,58 @@ export class GameUi {
       const p = this.pointers[k];
       p.root.style.display = "none";
       p.uid = -1;
+    }
+    this.updateChestPointers(box, placed, pxPerMeter, halfW, halfH);
+  }
+
+  /**
+   * Small, quiet arrows toward the nearest chests off screen (decision 59): no glow, label or
+   * pulse, and they give way to any boss pointer standing where they would.
+   */
+  private updateChestPointers(
+    box: { left: number; right: number; top: number; bottom: number } | null,
+    placed: { x: number; y: number }[],
+    pxPerMeter: number,
+    halfW: number,
+    halfH: number,
+  ): void {
+    const s = this.session;
+    const chests = s.chests;
+    const hero = s.hero.position;
+    const off: { k: number; dx: number; dy: number; d: number }[] = [];
+    const count = box ? chests.count : 0;
+    for (let k = 0; k < count; k++) {
+      const dx = (chests.x(k) - hero.x) * pxPerMeter;
+      const dy = (chests.z(k) - hero.z) * SIN_PITCH * pxPerMeter;
+      if (Math.max(Math.abs(dx) / halfW, Math.abs(dy) / halfH) <= POINTER_SHOW) continue;
+      off.push({ k, dx, dy, d: Math.hypot(dx, dy) });
+    }
+    off.sort((a, b) => a.d - b.d);
+    let used = 0;
+    for (const { k, dx, dy, d } of off) {
+      if (used === MAX_CHEST_POINTERS || !box) break;
+      const { x: px, y: py } = edgePoint(box, halfW, halfH, dx, dy);
+      if (placed.some((q) => Math.hypot(q.x - px, q.y - py) < POINTER_CROWD)) continue;
+      placed.push({ x: px, y: py });
+      const p = this.chestPointers[used++];
+      p.root.style.display = "block";
+      p.root.style.transform = `translate(${px}px, ${py}px)`;
+      p.arrow.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(dx, -dy)}rad)`;
+      p.icon.style.transform = `translate(-50%, -50%) translate(${(-dx / d) * CHEST_ICON_INSET}px, ${(-dy / d) * CHEST_ICON_INSET}px)`;
+      const serial = chests.serial(k);
+      if (p.serial !== serial) {
+        p.serial = serial;
+        p.root.classList.remove("ping");
+        if (!this.chestsPinged.has(serial)) {
+          this.chestsPinged.add(serial);
+          replay(p.root, "ping");
+        }
+      }
+    }
+    for (let k = used; k < MAX_CHEST_POINTERS; k++) {
+      const p = this.chestPointers[k];
+      p.root.style.display = "none";
+      p.serial = -1;
     }
   }
 

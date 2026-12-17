@@ -29,6 +29,7 @@ import { Input, type MoveVector } from "./game/Input";
 import { Session } from "./game/Session";
 import { Progress } from "./meta/Progress";
 import { BlobShadows } from "./render/BlobShadows";
+import { ChestBeacons } from "./render/ChestBeacons";
 import { Effects } from "./render/Effects";
 import { EnemyModels } from "./render/EnemyModels";
 import { FollowCamera } from "./render/FollowCamera";
@@ -248,6 +249,8 @@ async function main(): Promise<void> {
   scene.add(hazardView.group);
   const chests = new Chests();
   scene.add(chests.group);
+  const chestBeacons = new ChestBeacons(chests);
+  scene.add(chestBeacons.group);
   const crystals = new SoulCrystals();
   scene.add(crystals.group);
 
@@ -567,6 +570,7 @@ async function main(): Promise<void> {
     poolView.update(hero.position.x, hero.position.z, time.value);
     pillarView.update(hero.position.x, hero.position.z, time.value);
     secretView.update(hero.position.x, hero.position.z, time.value, session.boons.includes("soulLantern"));
+    chestBeacons.update(time.value);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);

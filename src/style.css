@@ -591,6 +591,56 @@ body {
   }
 }
 
+/* Off-screen pointers toward chests: small, pale and still, so they never compete with the
+   boss pointers (decision 59). A chevron rotated toward the chest, the chest icon inward of it. */
+.ui-chest-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.ui-chest-pointer-arrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  background: #fff0b8;
+  clip-path: polygon(50% 0%, 100% 80%, 50% 60%, 0% 80%);
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+}
+
+.ui-chest-pointer-icon {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 16px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 1px #000);
+}
+
+/* A single small pop when a chest's pointer first appears. */
+.ui-chest-pointer.ping .ui-chest-pointer-icon {
+  animation: chest-pointer-pop 0.45s ease-out;
+}
+
+@keyframes chest-pointer-pop {
+  from {
+    width: 44px;
+    height: 32px;
+  }
+  to {
+    width: 22px;
+    height: 16px;
+  }
+}
+
 .ui-announce {
   position: absolute;
   left: 0;
