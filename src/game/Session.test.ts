@@ -37,6 +37,11 @@ function play(session: Session, seconds: number, move = STILL): void {
   for (let t = 0; t < seconds && session.state === "playing"; t += 1 / 60) session.update(1 / 60, move);
 }
 
+/** A stage event that brings a boss (not an elite). */
+function isBoss(e: { enemy: keyof typeof ENEMIES }): boolean {
+  return "boss" in ENEMIES[e.enemy];
+}
+
 describe("Session", () => {
   it("starts a run with the starting weapon, full HP and no enemies", () => {
     const { session, hero, swarm } = makeSession();
@@ -241,6 +246,22 @@ describe("Session", () => {
     const bar = session.bossBar();
     expect(bar?.name).toBe(ENEMIES[session.stage.events[0].enemy].name);
     expect(session.announcement).toBe(session.stage.events[0].announce);
+  });
+
+  it("lists every elite and boss alive for the off-screen pointers, bosses first", () => {
+    const { session } = makeSession();
+    expect(session.threats()).toEqual([]);
+    const boss = session.stage.events.find(isBoss);
+    const elite = session.stage.events.find((e) => !isBoss(e));
+    if (!boss || !elite) throw new Error("the stage needs an elite and a boss");
+    session.elapsed = elite.at - 0.01;
+    session.update(1 / 30, STILL);
+    session.elapsed = boss.at - 0.01;
+    session.update(1 / 30, STILL);
+    const threats = session.threats();
+    expect(threats.length).toBeGreaterThanOrEqual(2);
+    expect(threats[0]).toMatchObject({ name: ENEMIES[boss.enemy].name, boss: true });
+    expect(threats.some((t) => !t.boss && t.name === ENEMIES[elite.enemy].name)).toBe(true);
   });
 
   it("in endless mode the Lich King's fall does not end the run, and the timer turns to the next boss", () => {

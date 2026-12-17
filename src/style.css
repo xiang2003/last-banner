@@ -441,49 +441,141 @@ body {
   background: linear-gradient(#9ae4ff, #3a8ac8);
 }
 
-/* Off-screen pointer toward the boss on the health bar (crimson for elites, gold for bosses). */
+/* Off-screen pointers toward the elites and bosses (crimson for elites, gold and larger for
+   bosses). Each is a zero-size anchor on the point GameUi places it at; its parts centre on it. */
 .ui-boss-pointer {
+  --pointer: #ff4d70;
+  --pointer-glow: rgb(255 31 79 / 0.45);
+  --pointer-size: 26px;
+  --pointer-pulse: 0.8s;
   position: absolute;
   left: 0;
   top: 0;
   display: none;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  /* Centred on its point: the transform sets where. */
-  margin: -14px 0 0 -40px;
-  width: 80px;
+  width: 0;
+  height: 0;
   pointer-events: none;
-  color: #ff4d70;
-  text-shadow:
-    0 1px 0 #000,
-    0 0 6px rgb(255 31 79 / 0.6);
+  color: var(--pointer);
 }
 
 .ui-boss-pointer.boss {
-  color: var(--ui-gold);
-  text-shadow:
-    0 1px 0 #000,
-    0 0 8px rgb(255 208 64 / 0.7);
+  --pointer: var(--ui-gold);
+  --pointer-glow: rgb(255 196 40 / 0.5);
+  --pointer-size: 38px;
 }
 
+/* About to walk into view: a faster, stronger pulse. */
+.ui-boss-pointer.near {
+  --pointer-pulse: 0.28s;
+}
+
+.ui-boss-pointer-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--pointer-size) * 3.2);
+  height: calc(var(--pointer-size) * 3.2);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--pointer-glow) 0%, transparent 68%);
+  animation: boss-pointer-glow var(--pointer-pulse) ease-in-out infinite alternate;
+}
+
+/* Rotated by GameUi so the head points at the enemy; the drop shadows outline it on any ground. */
 .ui-boss-pointer-arrow {
-  font-size: 22px;
-  line-height: 1;
-  animation: boss-pointer-pulse 0.8s ease-in-out infinite alternate;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--pointer-size);
+  height: var(--pointer-size);
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 0 4px var(--pointer));
+}
+
+.ui-boss-pointer-head {
+  width: 100%;
+  height: 100%;
+  background: currentColor;
+  clip-path: polygon(50% 0%, 100% 78%, 50% 58%, 0% 78%);
+  animation: boss-pointer-pulse var(--pointer-pulse) ease-in-out infinite alternate;
 }
 
 .ui-boss-pointer-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.55);
   font-size: 11px;
   white-space: nowrap;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-boss-pointer.boss .ui-boss-pointer-label {
+  font-size: 13px;
+  font-weight: bold;
+}
+
+/* The ring that bursts out once when an enemy's pointer first appears. */
+.ui-boss-pointer-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--pointer-size) * 1.6);
+  height: calc(var(--pointer-size) * 1.6);
+  border: 3px solid var(--pointer);
+  border-radius: 50%;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+}
+
+.ui-boss-pointer.ping .ui-boss-pointer-ring {
+  animation: boss-pointer-ring 0.7s ease-out 2;
+}
+
+.ui-boss-pointer.ping .ui-boss-pointer-head {
+  animation:
+    boss-pointer-pop 0.5s ease-out,
+    boss-pointer-pulse var(--pointer-pulse) ease-in-out 0.5s infinite alternate;
 }
 
 @keyframes boss-pointer-pulse {
   from {
-    opacity: 0.65;
+    opacity: 0.7;
+    transform: scale(0.88);
   }
   to {
     opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes boss-pointer-glow {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes boss-pointer-pop {
+  from {
+    transform: scale(2.2);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes boss-pointer-ring {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.6);
   }
 }
 

@@ -91,6 +91,15 @@ export interface BossBar {
   z: number;
 }
 
+/** An elite or boss alive on the field, for the off-screen pointers. */
+export interface Threat {
+  uid: number;
+  name: string;
+  boss: boolean;
+  x: number;
+  z: number;
+}
+
 /** How a run went, for the camp: merit, records and the codex. */
 export interface RunReport {
   hero: HeroId;
@@ -724,6 +733,20 @@ export class Session {
       };
     }
     return best;
+  }
+
+  /** Every elite and boss alive, bosses first (the UI points at the ones off screen). */
+  threats(): Threat[] {
+    const swarm = this.parts.swarm;
+    const out: Threat[] = [];
+    for (const uid of this.tracked) {
+      const i = swarm.indexOf(uid);
+      if (i < 0 || !swarm.isAlive(i)) continue;
+      const def = DEFS[swarm.kind[i]];
+      const boss = "boss" in def && def.boss === true;
+      out.push({ uid, name: def.name, boss, x: swarm.x[i], z: swarm.z[i] });
+    }
+    return out.toSorted((a, b) => Number(b.boss) - Number(a.boss));
   }
 
   /** Switch between shield wall and spread (only while playing). */
