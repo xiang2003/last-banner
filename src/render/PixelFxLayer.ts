@@ -1,6 +1,7 @@
 import { clearFrame, composite, createFrame, type Frame } from "pixelfx";
 import * as THREE from "three";
 import type { FxPool } from "./FxPool";
+import { atLeastOne } from "./viewFit";
 
 /**
  * Draws pixelfx effects on a 2D canvas laid exactly over the WebGL canvas, at the same internal
@@ -34,7 +35,10 @@ export class PixelFxLayer {
   }
 
   /** Match the WebGL canvas: `width` × `height` game pixels, shown at `cssWidth` × `cssHeight`. */
-  resize(width: number, height: number, cssWidth: string, cssHeight: string): void {
+  resize(rawWidth: number, rawHeight: number, cssWidth: string, cssHeight: string): void {
+    // ImageData throws on a zero or NaN size, which would stop the game from starting at all.
+    const width = Math.floor(atLeastOne(rawWidth));
+    const height = Math.floor(atLeastOne(rawHeight));
     this.canvas.width = width;
     this.canvas.height = height;
     this.canvas.style.width = cssWidth;

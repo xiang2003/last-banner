@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { viewHeightFor } from "./viewFit";
+import { atLeastOne, viewHeightFor } from "./viewFit";
 
 /**
  * Fixed-angle orthographic camera that eases toward a target. The camera itself is snapped to the
@@ -34,7 +34,10 @@ export class FollowCamera {
     this.viewHeight = baseHeight;
   }
 
-  setViewport(width: number, height: number): void {
+  setViewport(rawWidth: number, rawHeight: number): void {
+    // A viewport with no size must not put NaN into the projection.
+    const width = atLeastOne(rawWidth);
+    const height = atLeastOne(rawHeight);
     this.viewHeight = viewHeightFor(width / height, this.baseHeight, this.pitchDeg);
     const halfH = this.viewHeight / 2;
     const halfW = (halfH * width) / height;
