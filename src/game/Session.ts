@@ -27,7 +27,7 @@ import {
   type WeaponId,
 } from "../content/upgrades";
 import type { Effects } from "../render/Effects";
-import { defaultRng, type Rng } from "../util/rng";
+import { defaultRng, deriveSeed, seededRng, type Rng } from "../util/rng";
 import type { Army } from "./army/Army";
 import { Chests } from "./Chests";
 import { DamageMeter } from "./DamageMeter";
@@ -56,6 +56,9 @@ import {
 import { createWeapon, type CombatContext, type Weapon } from "./weapons";
 import { createEvolved } from "./weapons/evolved";
 
+/** The kinds of randomness a run keeps apart (see Session.seed). */
+const RUN_STREAMS = ["spawn", "hazard", "combat", "loot", "curse"] as const;
+type RunStream = (typeof RUN_STREAMS)[number];
 export type SessionState = "playing" | "levelup" | "dead" | "won";
 
 export interface SessionParts {
@@ -222,7 +225,28 @@ export class Session {
   onRestart?: () => void;
   private readonly ctx: CombatContext;
   private readonly bossCtx: BossContext;
-  private readonly rng: Rng;
+  /**
+   * The session's seed: every run draws from streams derived from it (and the run's number), one per
+   * kind of randomness. A change that draws more numbers from one stream (say, more spawns) leaves
+   * the others alone, and every draft has a stream of its own: the k-th draft of a seed offers the
+   * same cards whatever happened before it. That keeps balance comparisons on the same seeds close.
+   */
+  private readonly seed: number;
+  private runs = 0;
+  private runSeed = 0;
+  private draftsRolled = 0;
+  private readonly streams: Record<RunStream, Rng> = {
+    spawn: defaultRng,
+    hazard: defaultRng,
+    combat: defaultRng,
+    loot: defaultRng,
+    curse: defaultRng,
+  };
+  /** A stable handle on stream `name`, which follows the stream when a run reseeds it. */
+  private readonly stream =
+    (name: RunStream): Rng =>
+    () =>
+      this.streams[name]();
   private readonly sink: DirectorSink = {
     spawn: (enemy, hp) => {
       const { swarm, hero } = this.parts;
@@ -233,11 +257,11 @@ export class Session {
   };
 
   constructor(private readonly parts: SessionParts) {
-    this.rng = parts.rng ?? defaultRng;
+    this.seed = Math.floor((parts.rng ?? defaultRng)() * 4294967296);
     this.hazards = parts.hazards ?? new Hazards();
     this.chests = parts.chests ?? new Chests();
     this.crystals = parts.crystals ?? new SoulCrystals();
-    this.director = new Director(this.stage, this.rng);
+    this.director = new Director(this.stage, this.stream("spawn"));
     this.ai = new EnemyAI(parts.swarm, this.hazards, parts.effects);
     this.hazards.cues = parts.cues;
     this.hazards.pools = this.pools;
@@ -255,13 +279,13 @@ export class Session {
       now: 0,
       areaMul: 1,
       cooldownMul: 1,
-      rng: this.rng,
+      rng: this.stream("combat"),
     };
     this.bossCtx = {
       swarm: parts.swarm,
       hazards: this.hazards,
       effects: parts.effects,
-      rng: this.rng,
+      rng: this.stream("hazard"),
       dt: 0,
       now: 0,
       hx: 0,
@@ -296,6 +320,7 @@ export class Session {
     endless: boolean = this.endless,
   ): void {
     const { hero, army, swarm, gems, effects } = this.parts;
+    this.reseed();
     this.boosts = boosts;
     this.heroId = heroId;
     this.stageId = stageId;
@@ -372,6 +397,17 @@ export class Session {
     this.onRestart?.();
   }
 
+  /** Give the new run its own streams, derived from the session's seed and the run's number. */
+  private reseed(): void {
+    this.runSeed = deriveSeed(this.seed, `run ${++this.runs}`);
+    this.draftsRolled = 0;
+    for (const name of RUN_STREAMS) this.streams[name] = seededRng(deriveSeed(this.runSeed, name));
+    this.parts.swarm.useRng(seededRng(deriveSeed(this.runSeed, "swarm")));
+    this.parts.swarm.critRng = seededRng(deriveSeed(this.runSeed, "crit"));
+    this.parts.swarm.deathRng = seededRng(deriveSeed(this.runSeed, "death"));
+    this.parts.army.useRng(seededRng(deriveSeed(this.runSeed, "army")));
+  }
+
   update(dt: number, move: MoveVector): void {
     if (this.state === "levelup") return;
     const { hero, army, swarm, gems, effects, time } = this.parts;
@@ -396,7 +432,15 @@ export class Session {
       const baseHp = enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
       this.ai.update(dt, now, hx, hz, baseHp);
       this.updateBosses(dt, now, hx, hz, baseHp);
-      this.eruptions.update(dt, now, this.elapsed / this.stage.bossAt, hx, hz, this.hazards, this.rng);
+      this.eruptions.update(
+        dt,
+        now,
+        this.elapsed / this.stage.bossAt,
+        hx,
+        hz,
+        this.hazards,
+        this.streams.hazard,
+      );
       this.pillars.update(
         dt,
         now,
@@ -404,7 +448,7 @@ export class Session {
         hx,
         hz,
         swarm,
-        this.rng,
+        this.streams.hazard,
         this.hazards.cues,
       );
     } else {
@@ -839,7 +883,7 @@ export class Session {
       .find((w) => !this.crystals.has(w) && !this.evolveQueue.includes(w));
     if (!weapon) return;
     this.soulKills++;
-    if (!elite && this.soulKills < SOUL.pity && this.rng() >= SOUL.chance) return;
+    if (!elite && this.soulKills < SOUL.pity && this.streams.loot() >= SOUL.chance) return;
     if (this.crystals.drop(x, z, weapon)) this.soulKills = 0;
   }
 
@@ -847,7 +891,7 @@ export class Session {
     const kind = this.drafts.shift()!;
     if (kind === "corrupt") {
       this.evolving = null;
-      this.offers = curseOffers(this.curses, this.rng);
+      this.offers = curseOffers(this.curses, this.streams.curse);
       this.draft = "corrupt";
       this.state = "levelup";
       return;
@@ -867,7 +911,8 @@ export class Session {
 
   private roll(kind: DraftKind): void {
     this.rolled = kind;
-    this.offers = this.loadout.rollOffers(this.rng, kind);
+    const draft = seededRng(deriveSeed(this.runSeed, `draft ${this.draftsRolled++}`));
+    this.offers = this.loadout.rollOffers(draft, kind);
     // A recruit draft with nobody to recruit falls back to upgrades.
     this.draft = kind === "recruit" && this.offers[0]?.kind !== "recruit" ? "upgrade" : kind;
   }
