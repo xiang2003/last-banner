@@ -7,7 +7,7 @@ export class HolyRing implements Weapon {
   readonly id = "shield" as const;
   readonly form = "holyRing" as const;
   level = 5;
-  readonly ring = new ShieldRing();
+  readonly ring = new ShieldRing("holyShieldHit");
 
   update(dt: number, ctx: CombatContext): void {
     this.ring.update(dt, ctx, EVOLUTIONS.shield.holyRing.stats, 0xffe08a);
@@ -23,7 +23,7 @@ export class SpikedShield implements Weapon {
   readonly id = "shield" as const;
   readonly form = "spikedShield" as const;
   level = 5;
-  readonly ring = new ShieldRing();
+  readonly ring = new ShieldRing("spikeHit");
 
   update(dt: number, ctx: CombatContext): void {
     this.ring.update(dt, ctx, EVOLUTIONS.shield.spikedShield.stats, 0xff7a5a);

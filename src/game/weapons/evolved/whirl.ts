@@ -40,6 +40,7 @@ export class BladeStorm implements Weapon {
     if (this.tick > 0) return;
     this.tick += s.tick;
     const reach = s.reach * ctx.areaMul;
+    let any = false;
     for (let b = 0; b < s.blades; b++) {
       const [bx, bz] = this.bladeAt(b, s.blades, heroX, heroZ, orbit);
       let hit = false;
@@ -48,7 +49,9 @@ export class BladeStorm implements Weapon {
         hit = true;
       });
       if (hit) ctx.cues?.emit("bladeHit", bx, bz);
+      any ||= hit;
     }
+    if (any) ctx.cues?.emit("bladeStorm", heroX, heroZ, orbit);
   }
 
   clear(ctx: Pick<CombatContext, "effects">): void {

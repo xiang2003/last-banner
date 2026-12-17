@@ -48,7 +48,7 @@ export class Scorched implements Weapon {
   readonly id = "trail" as const;
   readonly form = "scorched" as const;
   level = 5;
-  readonly trail = new Trail(48);
+  readonly trail = new Trail(48, "scorch");
 
   update(dt: number, ctx: CombatContext): void {
     this.trail.update(dt, ctx, EVOLUTIONS.trail.scorched.stats);

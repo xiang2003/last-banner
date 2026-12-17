@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import { WEAPONS } from "../../content/upgrades";
+import type { CueName } from "../cues";
 import { biggest } from "./evolved/targeting";
 import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
 import { GroundZones } from "./zones";
@@ -45,7 +46,11 @@ export class Clouds {
   private readonly left = new Float32Array(MAX_FLASKS);
   private readonly orbs: (THREE.Mesh | null)[] = Array.from({ length: MAX_FLASKS }, () => null);
 
-  constructor(cap: number) {
+  /** `burstCue`: what a flask bursting looks like (a form's own). */
+  constructor(
+    cap: number,
+    private readonly burstCue: CueName = "flask",
+  ) {
     this.zones = new GroundZones(cap);
   }
 
@@ -75,10 +80,11 @@ export class Clouds {
     });
   }
 
-  /** Lay a cloud at (x, z): a flask's burst, or a spreading plague. */
-  cloud(x: number, z: number, radius: number, duration: number, ctx: CombatContext, evict = true): void {
-    if (!this.zones.add(x, z, radius, ctx.now + duration, evict)) return;
+  /** Lay a cloud at (x, z): a flask's burst, or a spreading plague. False if there was no room. */
+  cloud(x: number, z: number, radius: number, duration: number, ctx: CombatContext, evict = true): boolean {
+    if (!this.zones.add(x, z, radius, ctx.now + duration, evict)) return false;
     ctx.effects?.patch(x, z, radius, POISON_COLOR, duration, 0.24);
+    return true;
   }
 
   clear(ctx: Pick<CombatContext, "effects">): void {
@@ -130,7 +136,7 @@ export class Clouds {
       const z = this.fz[b];
       const radius = spec.radius * ctx.areaMul;
       this.cloud(x, z, radius, spec.duration, ctx);
-      ctx.cues?.emit("flask", x, z, radius);
+      ctx.cues?.emit(this.burstCue, x, z, radius);
       this.remove(b, ctx);
     }
   }

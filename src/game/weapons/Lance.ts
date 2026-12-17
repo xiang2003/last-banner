@@ -1,5 +1,6 @@
 import { WEAPON_COLORS } from "../../content/evolutions";
 import { WEAPONS } from "../../content/upgrades";
+import type { CueName } from "../cues";
 import { biggest, densest, segmentDistance } from "./evolved/targeting";
 import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
 
@@ -26,6 +27,16 @@ export interface LanceSpec {
   repeat?: number;
 }
 
+/** The cues a form's thrusts send (what they look like). */
+export interface LanceLook {
+  /** Each lance (size: its length, value: its heading). */
+  thrust?: CueName;
+  /** Where each lance's point ends. */
+  tip?: CueName;
+  /** Each volley, at the hero. */
+  volley?: CueName;
+}
+
 /**
  * Lances thrust out from the hero in a straight line: everything along it is run through at once,
  * elites and bosses for `eliteMul` times the damage. Aims at the biggest elite or boss in reach,
@@ -38,6 +49,8 @@ export class Lances {
   private gap = 0;
   /** Lances thrust so far (for tests). */
   thrusts = 0;
+
+  constructor(private readonly look: LanceLook = { thrust: "lanceThrust" }) {}
 
   update(dt: number, ctx: CombatContext, spec: LanceSpec, color: number): void {
     if (this.pending > 0) {
@@ -83,7 +96,7 @@ export class Lances {
       aim = Math.atan2(swarm.z[t] - heroZ, swarm.x[t] - heroX) - (gap * (n - 1)) / 2;
     }
     for (let k = 0; k < n; k++) this.thrust(aim + k * gap, length, spec, ctx, color);
-    ctx.cues?.emit("lanceThrust", heroX, heroZ);
+    if (this.look.volley) ctx.cues?.emit(this.look.volley, heroX, heroZ);
     return true;
   }
 
@@ -97,9 +110,11 @@ export class Lances {
       if (segmentDistance(swarm.x[i], swarm.z[i], heroX, heroZ, ex, ez) > width) return;
       const elite = !swarm.kinds[swarm.kind[i]].raisable;
       swarm.damage(i, spec.damage * (elite ? spec.eliteMul : 1), heroX, heroZ);
-      ctx.cues?.emit("lanceHit", swarm.x[i], swarm.z[i]);
+      ctx.cues?.emit(elite ? "lancePierce" : "lanceHit", swarm.x[i], swarm.z[i]);
     });
     ctx.effects?.zap(heroX, heroZ, ex, ez, color, FLASH);
+    if (this.look.thrust) ctx.cues?.emit(this.look.thrust, heroX, heroZ, length, angle);
+    if (this.look.tip) ctx.cues?.emit(this.look.tip, ex, ez);
   }
 }
 

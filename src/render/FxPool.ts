@@ -4,6 +4,17 @@ import { FX_LIBRARY, type FxId } from "./fxLibrary";
 /** Projects a ground point (x, z) to frame pixels, writing them into `out`. */
 export type Project = (x: number, z: number, out: { x: number; y: number }) => void;
 
+/** Where an effect points, and how long it may play. */
+export interface FxPlacement {
+  /**
+   * The ground direction it points along (radians, atan2(z, x)): a directional effect, which pixelfx
+   * draws facing right, is turned to follow it on screen.
+   */
+  heading?: number;
+  /** Seconds before it is told to end (a loop fades out, a long one-shot is cut short). */
+  life?: number;
+}
+
 interface Live {
   id: FxId;
   fx: FxInstance;
@@ -12,6 +23,10 @@ interface Live {
   /** Ground anchor; re-projected every frame so effects stay put while the camera moves. */
   x: number;
   z: number;
+  /** Ground heading (NaN: none), turned into a screen angle every frame. */
+  heading: number;
+  /** Seconds left before it is stopped (Infinity: plays to its end). */
+  left: number;
 }
 
 /** How fast the pool's idea of this machine's speed follows the measured draw times. */
@@ -38,6 +53,7 @@ const SCALE_LIMITS: [number, number] = [0.5, 8];
 export class FxPool {
   private readonly live: Live[] = [];
   private readonly at = { x: 0, y: 0 };
+  private readonly ahead = { x: 0, y: 0 };
   private seed = 1;
   private spent = 0;
   /** Real milliseconds per cost unit on this machine (learnt; 1 until measured). */
@@ -50,7 +66,14 @@ export class FxPool {
    * Start effect `id` on the ground at (x, z). Returns false if there was no room for it.
    * Higher `priority` wins room from lower; equal priority never evicts.
    */
-  spawn(id: FxId, x: number, z: number, options: FxOptions = {}, priority = 0): boolean {
+  spawn(
+    id: FxId,
+    x: number,
+    z: number,
+    options: FxOptions = {},
+    priority = 0,
+    place: FxPlacement = {},
+  ): boolean {
     // pixelfx loops forever drawing at a NaN position, so one bad coordinate would freeze the tab.
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
     const entry = FX_LIBRARY[id];
@@ -61,7 +84,16 @@ export class FxPool {
       if (!this.evict(priority)) return false;
     }
     const fx = createFx(entry.mod, { seed: this.seed++, ...options });
-    this.live.push({ id, fx, cost: entry.cost, priority, x, z });
+    this.live.push({
+      id,
+      fx,
+      cost: entry.cost,
+      priority,
+      x,
+      z,
+      heading: place.heading ?? Number.NaN,
+      left: place.life ?? Infinity,
+    });
     this.spent += entry.cost;
     return true;
   }
@@ -70,6 +102,11 @@ export class FxPool {
     for (let k = this.live.length - 1; k >= 0; k--) {
       const l = this.live[k];
       l.fx.update(dt);
+      l.left -= dt;
+      if (l.left <= 0) {
+        l.fx.stop();
+        l.left = Infinity;
+      }
       if (l.fx.done()) this.removeAt(k);
     }
   }
@@ -81,6 +118,11 @@ export class FxPool {
       if (!Number.isFinite(this.at.x) || !Number.isFinite(this.at.y)) continue;
       l.fx.options.x = this.at.x;
       l.fx.options.y = this.at.y;
+      if (!Number.isNaN(l.heading)) {
+        // A metre along the heading, on screen: the camera's tilt foreshortens it.
+        project(l.x + Math.cos(l.heading), l.z + Math.sin(l.heading), this.ahead);
+        l.fx.options.angle = Math.atan2(this.ahead.y - this.at.y, this.ahead.x - this.at.x);
+      }
       l.fx.draw(frame);
     }
   }

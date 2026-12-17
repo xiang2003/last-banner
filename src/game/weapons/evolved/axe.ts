@@ -7,7 +7,7 @@ export class TwinAxes implements Weapon {
   readonly id = "axe" as const;
   readonly form = "twinAxes" as const;
   level = 5;
-  readonly axes = new Axes();
+  readonly axes = new Axes({ throw: "twinThrow", hit: "axeHit" });
 
   update(dt: number, ctx: CombatContext): void {
     this.axes.update(dt, ctx, EVOLUTIONS.axe.twinAxes.stats, 0xffd070);
@@ -23,7 +23,7 @@ export class GreatAxe implements Weapon {
   readonly id = "axe" as const;
   readonly form = "greatAxe" as const;
   level = 5;
-  readonly axes = new Axes();
+  readonly axes = new Axes({ throw: "axeThrow", hit: "greatAxeHit" });
 
   update(dt: number, ctx: CombatContext): void {
     this.axes.update(dt, ctx, EVOLUTIONS.axe.greatAxe.stats, 0xc8ccd4);
@@ -39,7 +39,7 @@ export class AxeStorm implements Weapon {
   readonly id = "axe" as const;
   readonly form = "axeStorm" as const;
   level = 5;
-  readonly axes = new Axes();
+  readonly axes = new Axes({ throw: "axeThrow", hit: "axeHit", circle: "axeCircle" });
 
   update(dt: number, ctx: CombatContext): void {
     this.axes.update(dt, ctx, EVOLUTIONS.axe.axeStorm.stats, 0x8af0ff);

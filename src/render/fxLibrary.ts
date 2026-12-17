@@ -25,6 +25,16 @@ import * as collectBurst from "pixelfx/fx/pickups/collect-burst";
 import * as darkExplosion from "pixelfx/fx/shadow/dark-explosion";
 import * as graspingHands from "pixelfx/fx/shadow/grasping-hands";
 import * as poof from "pixelfx/fx/spawn/poof";
+import * as thrust from "pixelfx/fx/melee/thrust";
+import * as heavyCleave from "pixelfx/fx/melee/heavy-cleave";
+import * as doubleSlash from "pixelfx/fx/melee/double-slash";
+import * as smallExplosion from "pixelfx/fx/explosions/small-explosion";
+import * as sunburst from "pixelfx/fx/holy/sunburst";
+import * as sporeBurst from "pixelfx/fx/nature/spore-burst";
+import * as acidSplash from "pixelfx/fx/nature/acid-splash";
+import * as toxicPuddle from "pixelfx/fx/nature/toxic-puddle";
+import * as flamePillar from "pixelfx/fx/fire/flame-pillar";
+import * as rage from "pixelfx/fx/status/rage";
 
 /**
  * The pixelfx effects the game uses. `scripts/sync-pixelfx.mjs` reads the import list above to
@@ -55,7 +65,8 @@ export const FX_LIBRARY = {
   heal: { mod: heal, cost: 0.14, cap: 3 },
   frostNova: { mod: frostNova, cost: 0.32, cap: 1 },
   snowflakeBurst: { mod: snowflakeBurst, cost: 0.12, cap: 4 },
-  spinSlash: { mod: spinSlash, cost: 0.39, cap: 1 },
+  // Two: the whirl and an evolved axe or blade storm may spin at once.
+  spinSlash: { mod: spinSlash, cost: 0.39, cap: 2 },
   levelUp: { mod: levelUp, cost: 0.25, cap: 1 },
   chestOpen: { mod: chestOpen, cost: 0.37, cap: 2 },
   damageNumber: { mod: damageNumber, cost: 0.06, cap: 6 },
@@ -68,6 +79,18 @@ export const FX_LIBRARY = {
   fireRing: { mod: fireRing, cost: 0.51, cap: 2 },
   rootSnare: { mod: rootSnare, cost: 0.33, cap: 2 },
   shieldBlock: { mod: shieldBlock, cost: 0.23, cap: 2 },
+  // Evolved forms' own looks (decision 55). Long ones are cut short by their response's `life`,
+  // and costs averaged over that.
+  thrust: { mod: thrust, cost: 0.05, cap: 4 },
+  heavyCleave: { mod: heavyCleave, cost: 0.35, cap: 2 },
+  doubleSlash: { mod: doubleSlash, cost: 0.75, cap: 2 },
+  smallExplosion: { mod: smallExplosion, cost: 0.85, cap: 1 },
+  sunburst: { mod: sunburst, cost: 0.37, cap: 1 },
+  sporeBurst: { mod: sporeBurst, cost: 0.4, cap: 2 },
+  acidSplash: { mod: acidSplash, cost: 0.13, cap: 3 },
+  toxicPuddle: { mod: toxicPuddle, cost: 0.2, cap: 2 },
+  flamePillar: { mod: flamePillar, cost: 0.9, cap: 1 },
+  rage: { mod: rage, cost: 0.1, cap: 1 },
 } as const satisfies Record<string, FxEntry>;
 
 export type FxId = keyof typeof FX_LIBRARY;
