@@ -95,7 +95,7 @@ export class SecretView {
       if (site.lit.visible) site.lit.scale.y = 0.9 + 0.15 * flicker(k + 3);
     });
     this.spokes.forEach((spoke, k) => {
-      (spoke.material as THREE.MeshBasicMaterial).opacity = s.lit[k] ? 0.9 : 0.2 + 0.2 * flicker(k);
+      (spoke.material as THREE.MeshBasicMaterial).opacity = s.lit[k] ? 0.9 : 0.15 + 0.15 * flicker(k);
     });
     this.specks.forEach((speck, k) => {
       (speck.material as THREE.MeshBasicMaterial).opacity = s.solved ? 0.15 : 0.25 + 0.6 * flicker(k);
@@ -173,14 +173,14 @@ export class SecretView {
     if (def.clue === "trail") this.trail(def);
     if (def.clue === "fireflies") {
       for (let k = 0; k < FIREFLIES; k++) {
-        const mote = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), glow(def.color));
+        const mote = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), glow(def.color));
         this.motes.push(mote);
         this.group.add(mote);
       }
     }
     if (p.kind === "key") {
       for (let k = 0; k < GLINTS; k++) {
-        const g = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), glow(0xffe08a));
+        const g = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 4), glow(0xffb030));
         g.visible = false;
         this.glints.push(g);
         this.group.add(g);
@@ -264,7 +264,7 @@ export class SecretView {
         const lid = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.15, 0.75), solid(GOLD));
         lid.position.y = 0.67;
         sealed.add(lid);
-        const ember = new THREE.Mesh(flat(new THREE.CircleGeometry(1.2, 24)), glow(def.color, 0.4));
+        const ember = new THREE.Mesh(flat(new THREE.CircleGeometry(1.2, 24)), glow(def.color, 0.2));
         ember.position.y = 0.03;
         const lit = new THREE.Group();
         lit.add(beam(), ring);
@@ -284,7 +284,7 @@ export class SecretView {
 
   /** A ring under the start, with a spoke toward each site. */
   private compass(def: SecretDef): void {
-    const ring = new THREE.Mesh(flat(new THREE.RingGeometry(2.0, 2.15, 48)), glow(def.color, 0.3));
+    const ring = new THREE.Mesh(flat(new THREE.RingGeometry(2.0, 2.15, 48)), glow(def.color, 0.22));
     ring.position.y = 0.02;
     this.group.add(ring);
     for (const [x, z] of secretSites(def)) {
