@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { EVOLUTIONS } from "../../../content/evolutions";
-import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
+import { nextCooldown, shots, type CombatContext, type Weapon } from "../Weapon";
 import { densest, segmentDistance, turnToward } from "./targeting";
 
 const VIOLET = 0xc07aff;
@@ -47,8 +47,9 @@ export class SplittingMissiles implements Weapon {
     if (this.timer <= 0) {
       this.timer += nextCooldown(ctx, s.cooldown);
       const { swarm, heroX, heroZ } = ctx;
-      const found = swarm.nearestAlive(heroX, heroZ, Math.min(s.count, 8), RANGE, this.targets);
-      const volley = found > 0 ? s.count : 0;
+      const count = shots(ctx, s.count);
+      const found = swarm.nearestAlive(heroX, heroZ, Math.min(count, 8), RANGE, this.targets);
+      const volley = found > 0 ? count : 0;
       for (let k = 0; k < volley; k++) {
         const t = this.targets[k % found];
         const a =

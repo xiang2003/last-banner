@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { WEAPONS } from "../../content/upgrades";
-import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
+import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
 
 const MAX_MISSILES = 32;
 const RANGE = 12;
@@ -40,7 +40,7 @@ export class ArcaneMissiles implements Weapon {
     this.timer -= dt;
     if (this.timer <= 0) {
       this.timer += nextCooldown(ctx, stats.cooldown);
-      this.volley(stats.count, stats.speed, ctx);
+      this.volley(shots(ctx, stats.count), stats.speed, ctx);
     }
     this.fly(dt, stats.speed, stats.damage, ctx);
   }

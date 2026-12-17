@@ -2,7 +2,7 @@ import type * as THREE from "three";
 import { WEAPON_COLORS } from "../../content/evolutions";
 import { WEAPONS } from "../../content/upgrades";
 import { densest } from "./evolved/targeting";
-import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
+import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
 
 const MAX_AXES = 16;
 /** Enemies one axe remembers having cut on its current leg (it pierces, but cuts each once a leg). */
@@ -99,21 +99,22 @@ export class Axes {
 
   private throw(spec: AxeSpec, ctx: CombatContext, color: number): boolean {
     const { swarm, heroX, heroZ } = ctx;
+    const n = shots(ctx, spec.count);
     let aim: number;
     let gap: number;
     if (spec.cross) {
       if (!swarm.anyAliveInRadius(heroX, heroZ, AIM_RANGE)) return false;
       aim = this.turn;
-      gap = (Math.PI * 2) / spec.count;
+      gap = (Math.PI * 2) / n;
       this.turn += Math.PI / 4;
     } else {
       const t = densest(swarm, heroX, heroZ, AIM_RANGE);
       if (t < 0) return false;
       gap = FAN;
-      aim = Math.atan2(swarm.z[t] - heroZ, swarm.x[t] - heroX) - (gap * (spec.count - 1)) / 2;
+      aim = Math.atan2(swarm.z[t] - heroZ, swarm.x[t] - heroX) - (gap * (n - 1)) / 2;
     }
     const scale = ORB_SCALE * spec.size * ctx.areaMul;
-    for (let k = 0; k < spec.count && this.count < MAX_AXES; k++) {
+    for (let k = 0; k < n && this.count < MAX_AXES; k++) {
       const a = this.count++;
       const angle = aim + k * gap;
       this.x[a] = heroX;

@@ -126,6 +126,19 @@ export interface ShieldStats {
   push: number;
 }
 
+export interface LanceStats {
+  damage: number;
+  /** Lances per thrust, fanned out around the aim. */
+  count: number;
+  /** How far a thrust reaches (m). */
+  length: number;
+  /** How far from the lance's line an enemy is still run through (m). */
+  width: number;
+  cooldown: number;
+  /** Damage multiplier against elites and bosses. */
+  eliteMul: number;
+}
+
 /** What passives change; per level only the fields a passive touches are listed. */
 export interface PassiveStats {
   /** The hero's weapon damage multiplier (only endless mode's boosts raise it). */
@@ -153,6 +166,11 @@ export interface PassiveStats {
   xpMul: number;
   /** Chance that a hit of the hero's weapons is a critical one (CRIT.mul times the damage). */
   critChance: number;
+  /** 多重施放: extra shots of every MULTI_SHOT_WEAPONS weapon, and their damage multiplier. */
+  extraShots: number;
+  shotDamageMul: number;
+  /** 衝鋒號角: soldiers' attack speed multiplier. */
+  soldierAttackSpeedMul: number;
 }
 
 export const NO_PASSIVES: PassiveStats = {
@@ -170,6 +188,9 @@ export const NO_PASSIVES: PassiveStats = {
   lifesteal: 0,
   xpMul: 1,
   critChance: 0,
+  extraShots: 0,
+  shotDamageMul: 1,
+  soldierAttackSpeedMul: 1,
 };
 
 /** 利刃: a critical hit's damage multiplier (致命一擊 raises it: AWAKEN.keen). */
@@ -313,6 +334,24 @@ export const WEAPONS = {
       { damage: 27, shields: 4, orbit: 2.2, spin: 3.4, reach: 0.95, tick: 0.2, push: 3 },
     ],
   },
+  lance: {
+    name: "破陣長槍",
+    describe: (l: number) =>
+      l === 1
+        ? "朝敵人刺出長槍，貫穿一整排；優先刺精英與頭目，對牠們 2 倍傷害"
+        : l % 2 === 1
+          ? "長槍數 +1"
+          : l === 4
+            ? "傷害與長度提升，對精英與頭目 2.5 倍"
+            : "傷害與長度提升",
+    levels: [
+      { damage: 20, count: 1, length: 6, width: 0.6, cooldown: 1.5, eliteMul: 2 },
+      { damage: 27, count: 1, length: 6.5, width: 0.6, cooldown: 1.45, eliteMul: 2 },
+      { damage: 27, count: 2, length: 6.5, width: 0.65, cooldown: 1.4, eliteMul: 2 },
+      { damage: 35, count: 2, length: 7, width: 0.7, cooldown: 1.35, eliteMul: 2.5 },
+      { damage: 43, count: 3, length: 7.5, width: 0.7, cooldown: 1.3, eliteMul: 2.5 },
+    ],
+  },
   gale: {
     name: "疾風連斬",
     exclusive: true,
@@ -353,6 +392,7 @@ export const WEAPONS = {
   | UpgradeBase<TrailStats>
   | UpgradeBase<AxeStats>
   | UpgradeBase<ShieldStats>
+  | UpgradeBase<LanceStats>
 >;
 
 const LEVELS_5 = [1, 2, 3, 4, 5];
@@ -439,6 +479,22 @@ export const PASSIVES = {
     describe: () => "英雄武器的暴擊率 +5%（暴擊造成 2 倍傷害）",
     levels: LEVELS_5.map((l) => ({ critChance: 0.05 * l })),
   },
+  multicast: {
+    name: "多重施放",
+    awakening: { name: "齊射", text: "多發武器再多 1 發" },
+    describe: (l: number) =>
+      l === 3
+        ? "多發武器（火球、飛彈、聖光、毒瓶、飛斧、長槍）多 1 發，傷害 +5%"
+        : "多發武器（火球、飛彈、聖光、毒瓶、飛斧、長槍）傷害 +5%",
+    levels: LEVELS_5.map((l) => ({ shotDamageMul: 1 + 0.05 * l, extraShots: l >= 3 ? 1 : 0 })),
+  },
+  warhorn: {
+    name: "衝鋒號角",
+    awakening: { name: "衝鋒號", text: "每 20 秒吹響號角，5 秒內兵種攻速再 +40%" },
+    describe: () => "兵種攻速 +8%",
+    army: true,
+    levels: LEVELS_5.map((l) => ({ soldierAttackSpeedMul: 1 + 0.08 * l })),
+  },
 } as const satisfies Record<string, UpgradeBase<Partial<PassiveStats>> & { awakening: Awakening }>;
 
 /** The numbers behind the awakenings (their texts above say the same). */
@@ -459,6 +515,10 @@ export const AWAKEN = {
   learning: { draftSize: 4 },
   /** A critical hit's multiplier once awakened (CRIT.mul before). */
   keen: { critMul: 3 },
+  /** Shots added once awakened (齊射). */
+  multicast: { extraShots: 1 },
+  /** 衝鋒號: how often the horn sounds, for how long, and the attack speed it adds. */
+  warhorn: { every: 20, duration: 5, attackSpeedMul: 1.4 },
 } as const satisfies Record<PassiveId, object>;
 
 export type WeaponId = keyof typeof WEAPONS;
@@ -477,5 +537,19 @@ export const MAGIC_WEAPONS: ReadonlySet<WeaponId> = new Set<WeaponId>([
   "trail",
 ]);
 export type PassiveId = keyof typeof PASSIVES;
+
+/**
+ * Weapons that fire several shots at once (a count in their stats): 多重施放 adds to the count and
+ * to their damage. An evolved weapon keeps its base weapon's place; a form without a count only
+ * gets the damage.
+ */
+export const MULTI_SHOT_WEAPONS: ReadonlySet<WeaponId> = new Set<WeaponId>([
+  "fireball",
+  "arcane",
+  "holy",
+  "poison",
+  "axe",
+  "lance",
+]);
 
 export const STARTING_WEAPON: WeaponId = "whirl";

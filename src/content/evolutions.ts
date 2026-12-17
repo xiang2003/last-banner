@@ -374,6 +374,23 @@ export const EVOLUTIONS = {
       },
     },
   },
+  lance: {
+    dragonLance: {
+      name: "龍槍",
+      blurb: "只刺一槍，但又長又寬，對精英與頭目 4 倍傷害",
+      stats: { damage: 110, count: 1, length: 13, width: 1.1, cooldown: 1.5, eliteMul: 4 },
+    },
+    lanceFlurry: {
+      name: "連環槍",
+      blurb: "每次連刺 4 下，每下重新瞄準",
+      stats: { damage: 40, count: 2, length: 7.5, width: 0.7, cooldown: 1.6, eliteMul: 2.5, repeat: 3 },
+    },
+    crossLances: {
+      name: "十字槍陣",
+      blurb: "同時朝四面刺出，每次轉 45°，四周都刺得到",
+      stats: { damage: 50, count: 4, length: 8, width: 0.75, cooldown: 1.2, eliteMul: 2.5, cross: 1 },
+    },
+  },
 } as const satisfies Record<
   WeaponId,
   Record<string, { name: string; blurb: string; stats: Record<string, number> }>
@@ -406,4 +423,5 @@ export const WEAPON_COLORS: Record<WeaponId, number> = {
   trail: 0xff8a3a,
   axe: 0xd8c8a8,
   shield: 0x8ab4e8,
+  lance: 0xe8e0c8,
 };

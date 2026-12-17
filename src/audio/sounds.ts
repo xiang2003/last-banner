@@ -161,6 +161,21 @@ export const SOUNDS = {
       gain: 0.16,
     });
   }),
+  // A quick, sharp hiss of a thrust.
+  lanceThrust: sfx(0.18, 3, 0.08, (v) => {
+    noise(v, { filter: "bandpass", freq: 1400, to: 3200, q: 4, attack: 0.01, decay: 0.12, gain: 0.22 });
+  }),
+  // A war horn: a low, swelling blare with a rising fifth.
+  warhorn: sfx(
+    1.3,
+    1,
+    1,
+    (v) => {
+      tone(v, { type: "sawtooth", freq: 196, to: 220, attack: 0.15, decay: 0.9, gain: 0.07 });
+      tone(v, { type: "sawtooth", freq: 294, to: 330, at: 0.35, attack: 0.12, decay: 0.8, gain: 0.05 });
+    },
+    0,
+  ),
   // A heavy blade whirring through the air.
   axeThrow: sfx(0.3, 2, 0.1, (v) => {
     noise(v, { filter: "bandpass", freq: 380, to: 900, q: 3, attack: 0.04, decay: 0.22, gain: 0.26 });

@@ -7,6 +7,7 @@ import { ClusterBomb, Flamethrower, Meteor } from "./fireball";
 import { Blizzard, Permafrost, Shatter } from "./frost";
 import { Afterimage, FrenzyEdge, VacuumBlade } from "./gale";
 import { HolyCross, JudgmentHammer, Sanctuary } from "./holy";
+import { CrossLances, DragonLance, LanceFlurry } from "./lance";
 import { Corrosion, Miasma, Plague } from "./poison";
 import { Avalanche, Fissure, ThunderGod } from "./quake";
 import { HolyRing, ShieldBurst, SpikedShield } from "./shield";
@@ -88,5 +89,11 @@ export function createEvolved(form: FormId): Weapon {
       return new SpikedShield();
     case "shieldBurst":
       return new ShieldBurst();
+    case "dragonLance":
+      return new DragonLance();
+    case "lanceFlurry":
+      return new LanceFlurry();
+    case "crossLances":
+      return new CrossLances();
   }
 }

@@ -22,6 +22,7 @@ import {
   CRIT,
   LIFESTEAL,
   MAGIC_WEAPONS,
+  MULTI_SHOT_WEAPONS,
   PASSIVES,
   type PassiveId,
   type WeaponId,
@@ -205,6 +206,9 @@ export class Session {
   /** 利刃: the hero's weapons' chance of a critical hit, and its multiplier. */
   private critChance = 0;
   private critMul: number = CRIT.mul;
+  /** 多重施放: shots added to every MULTI_SHOT_WEAPONS weapon, and their damage multiplier. */
+  private extraShots = 0;
+  private shotDamageMul = 1;
   private stolen = 0;
   private stealBudget = 0;
   /** 血祭: kills toward the next heal. */
@@ -491,6 +495,9 @@ export class Session {
         swarm.critChance = this.critChance;
         swarm.critMul = this.critMul;
         for (const [id, w] of this.weapons) {
+          const multi = MULTI_SHOT_WEAPONS.has(id);
+          this.ctx.extraShots = multi ? this.extraShots : 0;
+          swarm.damageMul = this.weaponDamageMul * (multi ? this.shotDamageMul : 1);
           swarm.source = id;
           swarm.damageType = MAGIC_WEAPONS.has(id) ? "magic" : "physical";
           w.update(dt, this.ctx);
@@ -499,6 +506,7 @@ export class Session {
         swarm.source = "";
         swarm.damageType = "physical";
         swarm.damageMul = 1;
+        this.ctx.extraShots = 0;
         swarm.critChance = 0;
         swarm.extraKnockback = 0;
         this.drainLife(dt);
@@ -944,6 +952,8 @@ export class Session {
       brace: this.loadout.isAwakened("armory"),
       drill: this.loadout.isAwakened("drill"),
       medic: this.loadout.isAwakened("medic"),
+      attackSpeedMul: stats.soldierAttackSpeedMul,
+      horn: this.loadout.isAwakened("warhorn"),
     });
     this.baseSpeedMul = stats.moveSpeedMul;
     hero.speedMul = stats.moveSpeedMul;
@@ -959,6 +969,8 @@ export class Session {
     this.lifesteal = stats.lifesteal;
     this.critChance = stats.critChance;
     this.critMul = awake("keen") ? AWAKEN.keen.critMul : CRIT.mul;
+    this.extraShots = stats.extraShots + (awake("multicast") ? AWAKEN.multicast.extraShots : 0);
+    this.shotDamageMul = stats.shotDamageMul;
     this.xpMul = stats.xpMul;
     this.ctx.areaMul = stats.areaMul;
     this.weaponDamageMul = stats.damageMul * (this.heroDef.banner?.weaponDamageMul ?? 1);

@@ -1,7 +1,7 @@
 import type * as THREE from "three";
 import { WEAPONS } from "../../content/upgrades";
 import { biggest } from "./evolved/targeting";
-import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
+import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
 import { GroundZones } from "./zones";
 
 const MAX_FLASKS = 12;
@@ -59,7 +59,7 @@ export class Clouds {
     this.timer -= dt;
     if (this.timer <= 0) {
       this.timer += nextCooldown(ctx, spec.cooldown);
-      this.throw(spec.count, ctx);
+      this.throw(shots(ctx, spec.count), ctx);
     }
     this.fly(dt, spec, ctx);
     this.zones.expire(now);

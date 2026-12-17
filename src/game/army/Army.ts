@@ -51,6 +51,10 @@ export interface ArmyUpgrades {
   drill?: boolean;
   /** 戰地急救 (戰地醫官): a soldier back on its feet is untouchable for a moment; a fall heals those near. */
   medic?: boolean;
+  /** 衝鋒號角: soldiers' attack speed multiplier. */
+  attackSpeedMul?: number;
+  /** 衝鋒號 (衝鋒號角): every so often the horn sounds and the soldiers attack faster for a while. */
+  horn?: boolean;
 }
 
 const NO_UPGRADES: ArmyUpgrades = { hpMul: 1, damageMul: 1, respawnMul: 1 };
@@ -178,6 +182,9 @@ export class Army {
   heroGuard: HeroGuard | null = null;
   /** The banner hero's aura, if its hero has one (set by the session). */
   heroBanner: HeroBanner | null = null;
+  /** 衝鋒號: when the horn sounds next, and until when the soldiers attack faster. */
+  private hornAt = 0;
+  private hornUntil = -Infinity;
   /** The banner aura, drawn (the ring around the hero and the marks under soldiers it reaches). */
   readonly aura = new BannerAura();
   /** Where the hero stood last frame (for the guard and banner auras). */
@@ -416,6 +423,8 @@ export class Army {
   }
 
   clear(): void {
+    this.hornAt = 0;
+    this.hornUntil = -Infinity;
     for (const s of this.soldiers) this.group.remove(s.object);
     this.soldiers = [];
     this.aura.clear();
@@ -530,6 +539,19 @@ export class Army {
     return mul * this.auraBonus(s, "damageTaken");
   }
 
+  /** Whether 衝鋒號's horn is speeding the soldiers up now. */
+  get hornSounding(): boolean {
+    return this.now < this.hornUntil;
+  }
+
+  /** 衝鋒號: once awakened, the horn sounds at once and then every AWAKEN.warhorn.every seconds. */
+  private soundHorn(now: number, hero: Hero): void {
+    if (!this.upgrades.horn || this.soldiers.length === 0 || now < this.hornAt) return;
+    this.hornUntil = now + AWAKEN.warhorn.duration;
+    this.hornAt = now + AWAKEN.warhorn.every;
+    this.opts.cues?.emit("warhorn", hero.position.x, hero.position.z);
+  }
+
   /** Move, fight, revive and expire. `playing` false freezes everything but animation. */
   update(dt: number, now: number, swarm: EnemySwarm, hero: Hero, playing: boolean): void {
     this.now = now;
@@ -537,6 +559,7 @@ export class Army {
     this.heroX = hero.position.x;
     this.heroZ = hero.position.z;
     if (playing) {
+      this.soundHorn(now, hero);
       this.updateShield(dt, hero);
       this.updateBanners(now, hero);
       this.layoutSlots();
@@ -1306,6 +1329,8 @@ export class Army {
     if (now < s.berserkUntil) mul *= SYNERGY.hordeBerserkSpeed;
     if (s.def.class === "marksman" && this.classAt(s, 1)) mul *= SYNERGY.marksmanAttackSpeed;
     if (this.bannered(s)) mul *= this.heroBanner!.attackSpeedMul;
+    mul *= this.upgrades.attackSpeedMul ?? 1;
+    if (now < this.hornUntil) mul *= AWAKEN.warhorn.attackSpeedMul;
     return mul * this.auraBonus(s, "attackSpeed");
   }
 
