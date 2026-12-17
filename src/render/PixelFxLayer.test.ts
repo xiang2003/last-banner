@@ -1,7 +1,9 @@
 import { composite, createFrame } from "pixelfx";
-import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { seededRng } from "../util/rng";
-import { compositeOver } from "./PixelFxLayer";
+import type { FxPool } from "./FxPool";
+import { compositeOver, PixelFxLayer } from "./PixelFxLayer";
 
 describe("compositeOver", () => {
   it("gives exactly pixelfx's composite, lit or not, opaque or translucent", () => {
@@ -21,5 +23,44 @@ describe("compositeOver", () => {
     got.fill(99); // Stale pixels from the last frame must all be overwritten.
     compositeOver(frame, new Uint32Array(got.buffer), got);
     expect(Array.from(got)).toEqual(Array.from(want));
+  });
+});
+
+/** ImageData as browsers have it: a zero or NaN size throws. */
+class StrictImageData {
+  readonly data: Uint8ClampedArray;
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {
+    if (!(width > 0) || !(height > 0)) {
+      throw new DOMException("The source width is zero or not a number.", "IndexSizeError");
+    }
+    this.data = new Uint8ClampedArray(width * height * 4);
+  }
+}
+
+function layer(): PixelFxLayer {
+  vi.stubGlobal("ImageData", StrictImageData);
+  vi.stubGlobal("document", {
+    createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => ({}) }),
+  });
+  const container = { appendChild: (c: unknown) => c } as unknown as HTMLElement;
+  return new PixelFxLayer(container, {} as FxPool, new THREE.OrthographicCamera());
+}
+
+describe("PixelFxLayer.resize", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("survives a window with no size (a background tab) and fits the real one after", () => {
+    const fx = layer();
+    expect(() => fx.resize(0, 0, "0px", "0px")).not.toThrow();
+    expect(() => fx.resize(Number.NaN, Number.NaN, "", "")).not.toThrow();
+    expect(fx.canvas.width).toBe(1);
+    expect(fx.canvas.height).toBe(1);
+    fx.resize(482, 272, "1928px", "1088px");
+    expect(fx.canvas.width).toBe(482);
+    expect(fx.canvas.height).toBe(272);
+    expect(fx.canvas.style.width).toBe("1928px");
   });
 });

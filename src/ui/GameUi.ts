@@ -452,7 +452,9 @@ export class GameUi {
     }
     this.lastTime = s.time;
     const hero = s.hero.position;
-    const playing = s.state === "playing";
+    // A window with no size (a background tab) has no edge to point from.
+    const sized = window.innerWidth > 0 && window.innerHeight > 0;
+    const playing = s.state === "playing" && sized;
     const threats = playing ? s.threats() : [];
     const chests = playing ? s.chests.count : 0;
     const aspect = window.innerWidth / window.innerHeight;
