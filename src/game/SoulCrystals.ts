@@ -39,6 +39,11 @@ export class SoulCrystals {
     return this.meshes[k].position;
   }
 
+  /** Pull every crystal on the field in (引力場, a chest opening), wherever it lies. */
+  magnetAll(): void {
+    this.magnet.fill(1, 0, this.count);
+  }
+
   /** Whether a crystal for `weapon` is already on the ground. */
   has(weapon: WeaponId): boolean {
     for (let k = 0; k < this.count; k++) if (this.weapon[k] === weapon) return true;

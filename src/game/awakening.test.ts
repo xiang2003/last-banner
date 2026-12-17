@@ -212,4 +212,15 @@ describe("passive awakenings", () => {
     expect(cues.count("gravity")).toBe(2);
     expect(far()).toBe(false);
   });
+
+  it("引力場 also brings the soul crystals that evolve skills, but leaves chests where they lie", () => {
+    const { session, gems } = makeSession();
+    gems.drop(25, 0, 0.01);
+    session.chests.drop(0, 30);
+    session.crystals.drop(0, -30, "whirl");
+    take(session, "magnet", 3);
+    run(session, 3);
+    expect(session.crystals.count).toBe(0);
+    expect(session.chests.count).toBe(1);
+  });
 });

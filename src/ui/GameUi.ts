@@ -275,7 +275,7 @@ export class GameUi {
     this.gameOver.style.display = over ? "flex" : "none";
     if (over) {
       const won = s.state === "won";
-      this.set(this.endTitle, "end", won ? "勝利！墓園已淨化" : "陣亡");
+      this.set(this.endTitle, "end", won ? "勝利！" : s.hasRetreated ? "撤退" : "陣亡");
       this.gameOver.classList.toggle("won", won);
       const mode = s.endless ? "無盡　" : "";
       this.set(
@@ -328,10 +328,13 @@ export class GameUi {
     section("兵種", meter.list("soldier"), (r) => SOLDIERS[r.id as SoldierId].name);
   }
 
-  /** The run is over and the end panel is up (after the death animation had time to play). */
+  /**
+   * The run is over and the end panel is up: after the death animation had time to play, or at once
+   * on a retreat (nothing to watch).
+   */
   private get ended(): boolean {
     const s = this.session;
-    return (s.state === "dead" || s.state === "won") && s.deadFor >= GAME_OVER_DELAY;
+    return (s.state === "dead" || s.state === "won") && (s.hasRetreated || s.deadFor >= GAME_OVER_DELAY);
   }
 
   /** Boss countdown, the toughest enemy's health bar and stage announcements. */

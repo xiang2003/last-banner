@@ -261,3 +261,43 @@ describe("EnemySwarm statuses", () => {
     expect(swarm.x[i]).toBeGreaterThan(8.3);
   });
 });
+
+describe("bosses", () => {
+  it("do not budge from a shove, but are slowed by it for a moment", () => {
+    const { swarm, time } = makeSwarm({ knockback: 4 });
+    const boss = swarm.spawnAt(6, 0, 1e6, ENEMY_INDEX.deathKnight);
+    // An ordinary hit: no push, no slow (or every hit would hold a boss at a crawl).
+    swarm.damage(boss, 1, 0, 0);
+    expect(swarm.isStaggered(boss)).toBe(false);
+
+    const walked = (shove: boolean) => {
+      const { swarm: s, time: t } = makeSwarm({ knockback: 4 });
+      const b = s.spawnAt(6, 0, 1e6, ENEMY_INDEX.deathKnight);
+      if (shove) s.shove(b, 0, 0, 6);
+      expect(s.x[b]).toBe(6);
+      step(s, t, 0.4);
+      return 6 - s.x[b];
+    };
+    expect(walked(true)).toBeGreaterThan(0);
+    expect(walked(true)).toBeLessThan(walked(false) * 0.85);
+
+    // A weapon's extra push (a shield, an axe, 餘波) counts as a shove; it wears off.
+    swarm.extraKnockback = 3;
+    swarm.damage(boss, 1, 0, 0);
+    swarm.extraKnockback = 0;
+    expect(swarm.isStaggered(boss)).toBe(true);
+    step(swarm, time, 0.6);
+    expect(swarm.isStaggered(boss)).toBe(false);
+  });
+
+  it("only bosses stagger: the crowd and elites are pushed as before", () => {
+    const { swarm } = makeSwarm({ knockback: 4 });
+    const grunt = swarm.spawnAt(3, 0, 100, 0);
+    const golem = swarm.spawnAt(-3, 0, 100, ENEMY_INDEX.boneGolem);
+    swarm.shove(grunt, 0, 0, 6);
+    swarm.shove(golem, 0, 0, 6);
+    expect(swarm.isStaggered(grunt)).toBe(false);
+    expect(swarm.isStaggered(golem)).toBe(false);
+    expect(ENEMIES.deathKnight.boss && ENEMIES.lichKing.boss).toBe(true);
+  });
+});

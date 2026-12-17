@@ -601,8 +601,10 @@ describe("camp boosts and draft tools", () => {
     const reports: RunReport[] = [];
     session.onEnd = (r) => reports.push(r);
     play(session, 5);
+    expect(session.hasRetreated).toBe(false);
     session.retreat();
     expect(session.state).toBe("dead");
+    expect(session.hasRetreated).toBe(true);
     expect(reports).toHaveLength(1);
     expect(reports[0]).toMatchObject({ won: false, retreated: true });
     expect(reports[0].enemies.length).toBeGreaterThan(0);
