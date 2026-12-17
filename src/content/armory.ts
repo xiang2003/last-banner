@@ -22,6 +22,12 @@ export interface RunBoosts {
   banishes: number;
   /** Extra soldiers on every recruit draft. */
   recruitChoices: number;
+  /** Opening skill drafts: how many the run starts with, and the cards on each (0 picks: none). */
+  startSkillPicks: number;
+  startSkillChoices: number;
+  /** Opening soldier drafts, the same way. */
+  startSoldierPicks: number;
+  startSoldierChoices: number;
   /** Factions opened by stages won, whose soldiers join the recruit pool. */
   factions: readonly FactionId[];
   /** Stages won: their bosses join endless mode's rotation. */
@@ -37,6 +43,10 @@ export const NO_BOOSTS: RunBoosts = {
   rerolls: 0,
   banishes: 0,
   recruitChoices: 0,
+  startSkillPicks: 0,
+  startSkillChoices: 0,
+  startSoldierPicks: 0,
+  startSoldierChoices: 0,
   factions: [],
   cleared: [],
 };
@@ -77,6 +87,16 @@ interface ArmoryDef {
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
+/**
+ * The opening drafts' size at an armory level: 3 cards at level 1, 4 at level 2. The pick takes the
+ * place of the run's first upgrade draft (a skill) or first recruit draft (a soldier): the camp buys
+ * an early, wider choice, not an extra card (decision 63).
+ */
+export function openingDraft(level: number): { picks: number; choices: number } {
+  if (level <= 0) return { picks: 0, choices: 0 };
+  return { picks: 1, choices: level >= 2 ? 4 : 3 };
+}
+
 export const ARMORY = {
   vigor: {
     name: "體魄",
@@ -114,6 +134,26 @@ export const ARMORY = {
     costs: [80, 160, 260],
     needs: "reroll",
     apply: (b: RunBoosts, l: number) => (b.rerolls += l),
+  },
+  arsenal: {
+    name: "戰備庫",
+    describe: (l: number) => `開局從 ${openingDraft(l).choices} 個技能挑 1 個，取代第一張升級卡`,
+    costs: [120, 240],
+    apply: (b: RunBoosts, l: number) => {
+      const { picks, choices } = openingDraft(l);
+      b.startSkillPicks = picks;
+      b.startSkillChoices = choices;
+    },
+  },
+  barracks: {
+    name: "新兵營",
+    describe: (l: number) => `開局從 ${openingDraft(l).choices} 名兵種挑 1 名，取代第一次招募`,
+    costs: [150, 300],
+    apply: (b: RunBoosts, l: number) => {
+      const { picks, choices } = openingDraft(l);
+      b.startSoldierPicks = picks;
+      b.startSoldierChoices = choices;
+    },
   },
   herald: {
     name: "傳令官",
