@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>特效預覽：技能特效 · Last Banner</title>
+    <style>:root{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark;--bg:#14111a;--panel:#1f1a26;--line:#3a3146;--text:#ece4d4;--dim:#a89c8a;--gold:#f2c84a}*{box-sizing:border-box}body{background:var(--bg);color:var(--text);margin:0;font:15px/1.6 Noto Sans TC,Microsoft JhengHei,system-ui,sans-serif}header{max-width:1280px;margin:0 auto;padding:28px 32px 8px}h1{color:var(--gold);letter-spacing:.04em;margin:0 0 6px;font-size:24px}header p{color:var(--dim);max-width:760px;margin:4px 0}.controls{gap:10px;margin:14px 0 0;display:flex}button{background:var(--panel);color:var(--text);border:1px solid var(--line);font:inherit;cursor:pointer;padding:6px 14px}button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}main{max-width:1280px;margin:0 auto;padding:8px 32px 48px}h2{border-bottom:1px solid var(--line);margin:28px 0 10px;padding-bottom:6px;font-size:17px}h2.batch{color:var(--gold);border-bottom-color:var(--gold);margin-top:40px;font-size:20px}.grid{grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:16px;display:grid}.card{background:var(--panel);border:1px solid var(--line);padding:12px 14px 14px}.card h3{margin:0;font-size:16px}.card .when{color:var(--dim);margin:2px 0 10px;font-size:13px}.pair{grid-template-columns:1fr 1fr;gap:10px;display:grid}figure{margin:0}figcaption{color:var(--dim);margin-bottom:4px;font-size:12px}figcaption b{color:var(--text);font-weight:600}.after figcaption b{color:var(--gold)}canvas{width:100%;image-rendering:pixelated;border:1px solid #2c2536;display:block}.fx{color:var(--dim);margin-top:4px;font-family:ui-monospace,Consolas,monospace;font-size:12px}</style>
+    <script type="module" crossorigin src="/last-banner/assets/fxPreview-BxTPjNm0.js"></script>
+    <link rel="modulepreload" crossorigin href="/last-banner/assets/FxPool-CUDrWyDQ.js">
+  </head>
+  <body>
+    <header>
+      <h1>特效預覽：技能特效（第一、二批）</h1>
+      <p>
+        每張卡片左邊是<b>改之前</b>的樣子，右邊是<b>改之後</b>。第一批是 16 種進化型態（決策
+        55）；第二批是其餘 22 種進化型態與 12 種被動覺醒（決策
+        58）。播放用的是遊戲裡同一份特效設定與特效池，畫面就是遊戲裡會看到的像素特效；3D
+        的武器本體（飛斧、盾牌、光痕）不在這頁。
+      </p>
+      <p>金色菱形是英雄，灰點是敵人，紅點是精英。會朝方向播的特效，每播一次就轉一個角度，用來示範旋轉。</p>
+      <div class="controls">
+        <button id="pause" aria-pressed="false">暫停</button>
+        <button id="slow" aria-pressed="false">慢速 ×0.5</button>
+      </div>
+    </header>
+    <main id="cards"></main>
+  </body>
+</html>
