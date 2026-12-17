@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { WEAPONS } from "../../content/upgrades";
-import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
+import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
 
 const MAX_BALLS = 32;
 const RANGE = 14;
@@ -36,7 +36,7 @@ export class Fireball implements Weapon {
     this.timer -= dt;
     if (this.timer <= 0) {
       this.timer += nextCooldown(ctx, stats.cooldown);
-      this.volley(stats.count, ctx);
+      this.volley(shots(ctx, stats.count), ctx);
     }
     this.fly(dt, stats.speed, stats.damage, stats.blastRadius * ctx.areaMul, ctx);
   }

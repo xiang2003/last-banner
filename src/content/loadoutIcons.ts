@@ -206,6 +206,23 @@ export const WEAPON_ICONS: Record<WeaponId, PixelArt> = {
     ],
     palette: { k: OUTLINE, w: 0xd8dee6, b: 0x8a5a2a, a: 0xd8c8a8 },
   },
+  // A spear thrust up and to the right, a red pennant below its head.
+  lance: {
+    rows: [
+      "........kkk",
+      ".......kwwk",
+      "......kwwk.",
+      ".....kbk...",
+      "..rrkbk....",
+      "..rkbk.....",
+      "..kbk......",
+      ".kbk.......",
+      "kbk......a.",
+      "kk......a..",
+      ".......a...",
+    ],
+    palette: { k: OUTLINE, w: 0xe8eef4, b: 0x8a5a2a, r: 0xd83a3a, a: 0xe8e0c8 },
+  },
   // A blue shield with a gold cross, between two orbiting sparks.
   shield: {
     rows: [
@@ -263,6 +280,9 @@ export const FORM_PALETTES: Record<FormId, Readonly<Record<string, number>>> = {
   holyRing: { b: 0xf5f0e0, y: 0xf2c84a, a: 0xffe08a },
   spikedShield: { b: 0x5a5a66, y: 0xd83a3a, a: 0xff7a5a },
   shieldBurst: { b: 0x2a9ad8, y: 0xffffff, a: 0x7af0ff },
+  dragonLance: { w: 0xffd070, r: 0xff7a1a, a: 0xffb040 },
+  lanceFlurry: { w: 0xc8f0ff, a: 0x7ad8ff },
+  crossLances: { w: 0xfff0c0, r: 0xf2c84a, a: 0xffe08a },
 };
 
 /** An evolved weapon's icon: its weapon's shape in the form's colours. */
@@ -492,5 +512,39 @@ export const PASSIVE_ICONS: Record<PassiveId, PixelArt> = {
       "kk.........",
     ],
     palette: { k: OUTLINE, w: 0xeef2f8, y: 0xf2c84a, b: 0x8a5a2a, s: 0xff5a4a },
+  },
+  // 多重施放: three bolts flying out side by side, with their trails.
+  multicast: {
+    rows: [
+      ".......kkk.",
+      "......kyyyk",
+      "..kkk.kyyyk",
+      ".kyyyk.kkk.",
+      ".kyyyk.....",
+      "..kkk..kkk.",
+      "aa....kyyyk",
+      ".aa...kyyyk",
+      "..aa...kkk.",
+      "...aaa.....",
+      "...........",
+    ],
+    palette: { k: OUTLINE, y: 0xb08aff, a: 0x7ad8ff },
+  },
+  // 衝鋒號角: a brass war horn, mouthpiece left, bell right.
+  warhorn: {
+    rows: [
+      "...........",
+      ".........k.",
+      "........kyk",
+      ".......kyyk",
+      "kkkkkkkyyyk",
+      "kbbbbbyyyyk",
+      "kkkkkkkyyyk",
+      ".......kyyk",
+      "........kyk",
+      ".........k.",
+      "...........",
+    ],
+    palette: { k: OUTLINE, y: 0xf2c84a, b: 0x8a5a2a },
   },
 };

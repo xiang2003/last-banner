@@ -127,7 +127,7 @@ describe("Loadout", () => {
       l.upgradeCandidates().filter((o) => o.kind === "passive" && "army" in PASSIVES[o.id]).length;
     expect(armyCards()).toBe(0);
     l.roster.recruit("footman");
-    expect(armyCards()).toBe(3);
+    expect(armyCards()).toBe(4);
   });
 
   it("makes every third level a recruit draft", () => {

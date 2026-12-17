@@ -545,6 +545,8 @@ describe("camp boosts and draft tools", () => {
       brace: false,
       drill: false,
       medic: false,
+      attackSpeedMul: 1,
+      horn: false,
     });
   });
 

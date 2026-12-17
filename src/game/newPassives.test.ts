@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ENEMY_INDEX } from "../content/enemies";
 import { AWAKEN, LIFESTEAL, PASSIVES, type PassiveId } from "../content/upgrades";
 import { makeArmy, makeGems, makeHero, makeSwarm } from "../test-support/fixtures";
@@ -141,5 +141,74 @@ describe("利刃", () => {
     swarm.critMul = AWAKEN.keen.critMul;
     swarm.damage(i, 10, 0, 0);
     expect(swarm.hp[i]).toBe(960);
+  });
+});
+
+/** What the hero's axe (or, with `whirl`, the starting whirl) dealt in `seconds` with 多重施放 at `level`. */
+function dealtWithMulticast(level: number, seconds: number, whirl = false): number {
+  const { session, swarm } = makeSession();
+  if (!whirl) {
+    session.state = "levelup";
+    session.offers = [{ kind: "weapon", id: "axe", level: 1 }];
+    session.choose(0);
+  }
+  if (level > 0) take(session, "multicast", level);
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    swarm.spawnAt(Math.cos(a) * 3, Math.sin(a) * 3, 1e7, ENEMY_INDEX.skeleton);
+  }
+  run(session, seconds);
+  return session.meter.list("weapon").find((r) => r.id === (whirl ? "whirl" : "axe"))?.damage ?? 0;
+}
+
+describe("多重施放", () => {
+  it("raises a multi-shot weapon's damage by 5% a level", () => {
+    expect(dealtWithMulticast(1, 12) / dealtWithMulticast(0, 12)).toBeCloseTo(1.05, 2);
+  });
+
+  it("adds a shot at Lv 3, and another once awakened (齊射)", () => {
+    const one = dealtWithMulticast(2, 12) / 1.1;
+    const three = dealtWithMulticast(3, 12) / 1.15;
+    const awake = dealtWithMulticast(PASSIVES.multicast.levels.length, 12) / 1.25;
+    // One axe a throw at the start; two, then three.
+    expect(three / one).toBeGreaterThan(1.5);
+    expect(awake / three).toBeGreaterThan(1.25);
+    expect(PASSIVES.multicast.levels[2].extraShots + AWAKEN.multicast.extraShots).toBe(2);
+  });
+
+  it("leaves the other weapons alone", () => {
+    expect(dealtWithMulticast(PASSIVES.multicast.levels.length, 8, true)).toBe(
+      dealtWithMulticast(0, 8, true),
+    );
+  });
+});
+
+describe("衝鋒號角", () => {
+  it("speeds up the soldiers' attacks by 8% a level", () => {
+    const { session } = makeSession();
+    const setUpgrades = vi.spyOn(session.army, "setUpgrades");
+    take(session, "warhorn", 2);
+    expect(setUpgrades.mock.lastCall?.[0].attackSpeedMul).toBeCloseTo(1.16);
+    expect(setUpgrades.mock.lastCall?.[0].horn).toBe(false);
+  });
+
+  it("衝鋒號 sounds the horn at once and every 20 seconds, speeding the soldiers up for 5", () => {
+    const { session, cues } = makeSession();
+    take(session, "warhorn", PASSIVES.warhorn.levels.length);
+    run(session, 1);
+    expect(cues.count("warhorn")).toBe(1);
+    expect(session.army.hornSounding).toBe(true);
+    run(session, AWAKEN.warhorn.duration);
+    expect(session.army.hornSounding).toBe(false);
+    run(session, AWAKEN.warhorn.every - AWAKEN.warhorn.duration);
+    expect(cues.count("warhorn")).toBe(2);
+  });
+
+  it("is not blown with nobody to hear it", () => {
+    const { session, cues } = makeSession();
+    session.restart(undefined, "paladin");
+    take(session, "warhorn", PASSIVES.warhorn.levels.length);
+    run(session, 2);
+    expect(cues.count("warhorn")).toBe(0);
   });
 });

@@ -24,6 +24,13 @@ export interface CombatContext {
   echoChance?: number;
   /** Where 連發 rolls (the run's seeded RNG); only read while `echoChance` > 0. */
   rng?: () => number;
+  /** 多重施放: shots added to the weapon now firing (only MULTI_SHOT_WEAPONS get any). */
+  extraShots?: number;
+}
+
+/** How many shots a weapon with `count` in its stats fires now (多重施放 adds to it). */
+export function shots(ctx: CombatContext, count: number): number {
+  return count + (ctx.extraShots ?? 0);
 }
 
 /** How soon a 連發 echo follows the shot it repeats (seconds). */

@@ -22,6 +22,12 @@ export type CueName =
   | "shieldBurst"
   /** A critical hit of the hero's weapons (利刃). */
   | "crit"
+  /** Lances thrust out (破陣長槍). */
+  | "lanceThrust"
+  /** A lance runs an enemy through. */
+  | "lanceHit"
+  /** 衝鋒號 sounds: the soldiers attack faster for a while. */
+  | "warhorn"
   | "chainHit"
   | "frostNova"
   | "arcaneHit"

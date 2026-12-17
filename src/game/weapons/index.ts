@@ -8,6 +8,7 @@ import { GaleSlash } from "./GaleSlash";
 import { HammerQuake } from "./HammerQuake";
 import { FlameTrail } from "./FlameTrail";
 import { HolyJudgment } from "./HolyJudgment";
+import { BreakerLance } from "./Lance";
 import { PoisonFlask } from "./PoisonFlask";
 import { ReturningAxe } from "./ReturningAxe";
 import type { Weapon } from "./Weapon";
@@ -38,6 +39,8 @@ export function createWeapon(id: WeaponId): Weapon {
       return new ReturningAxe();
     case "shield":
       return new GuardShield();
+    case "lance":
+      return new BreakerLance();
     case "gale":
       return new GaleSlash();
     case "quake":

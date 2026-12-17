@@ -1,5 +1,5 @@
 import { EVOLUTIONS } from "../../../content/evolutions";
-import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
+import { nextCooldown, shots, type CombatContext, type Weapon } from "../Weapon";
 import { toughest } from "./targeting";
 
 const GOLD = 0xffe08a;
@@ -35,7 +35,7 @@ export class HolyCross implements Weapon {
     this.timer -= dt;
     if (this.timer <= 0) {
       this.timer += nextCooldown(ctx, s.cooldown);
-      const found = swarm.nearestAlive(heroX, heroZ, s.count, RANGE, this.targets);
+      const found = swarm.nearestAlive(heroX, heroZ, shots(ctx, s.count), RANGE, this.targets);
       for (let k = 0; k < found && this.marks < MAX_MARKS; k++) {
         const m = this.marks++;
         this.x[m] = swarm.x[this.targets[k]];

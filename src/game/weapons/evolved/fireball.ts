@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { EVOLUTIONS } from "../../../content/evolutions";
-import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
+import { nextCooldown, shots, type CombatContext, type Weapon } from "../Weapon";
 import { densest, turnToward } from "./targeting";
 
 const FIRE = 0xff7a2a;
@@ -150,7 +150,7 @@ export class ClusterBomb implements Weapon {
     if (this.timer <= 0) {
       this.timer += nextCooldown(ctx, s.cooldown);
       const { swarm, heroX, heroZ } = ctx;
-      const found = swarm.nearestAlive(heroX, heroZ, s.count, RANGE, this.targets);
+      const found = swarm.nearestAlive(heroX, heroZ, shots(ctx, s.count), RANGE, this.targets);
       for (let k = 0; k < found; k++) {
         const t = this.targets[k];
         this.launch(heroX, heroZ, swarm.x[t] - heroX, swarm.z[t] - heroZ, 0, ctx);
