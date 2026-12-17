@@ -28,10 +28,18 @@ const KILL_POP = 100;
 const CARD_STAGGER = 0.06;
 /** Card taps this soon (ms) after a draft opens are ignored. */
 const TAP_GUARD_MS = 350;
-/** The boss pointer keeps this many CSS pixels from the screen edge… */
-const POINTER_MARGIN = 46;
-/** …and shows only when the boss is further out than this share of the half-screen. */
+/** The boss pointers keep this many CSS pixels from the screen edge (or the HUD rows)… */
+const POINTER_MARGIN = 34;
+/** …and show only when the enemy is further out than this share of the half-screen. */
 const POINTER_SHOW = 0.92;
+/** Closer than this many half-screens, a pointer pulses fast: it is about to walk in. */
+const POINTER_NEAR = 1.45;
+/** How far (CSS px) the label sits inward from the arrow, toward the screen centre. */
+const POINTER_LABEL = 34;
+/** At most this many pointers at once (bosses first). */
+const MAX_POINTERS = 4;
+/** A pointer closer than this (CSS px) to one already placed gives way: they point the same way. */
+const POINTER_CROWD = 56;
 const SIN_PITCH = Math.sin((CONFIG.cameraPitchDeg * Math.PI) / 180);
 
 /** Restart a one-shot CSS animation by removing and re-adding its class. */
@@ -39,6 +47,14 @@ function replay(e: HTMLElement, className: string): void {
   e.classList.remove(className);
   void e.offsetWidth;
   e.classList.add(className);
+}
+
+/** One edge arrow and the enemy it points at (-1 while hidden). */
+interface BossPointer {
+  root: HTMLDivElement;
+  arrow: HTMLDivElement;
+  label: HTMLDivElement;
+  uid: number;
 }
 
 /** What the end panel's buttons do. */
@@ -68,11 +84,16 @@ export class GameUi {
   private readonly bossName: HTMLSpanElement;
   private readonly bossFill: HTMLDivElement;
   private readonly bossStatus: HTMLSpanElement;
-  private readonly bossPointer: HTMLDivElement;
+  /** Edge arrows toward the elites and bosses off screen. */
+  private readonly pointers: BossPointer[] = [];
+  /** Enemies whose pointer has played its arrival ping (cleared when a new run starts). */
+  private readonly pinged = new Set<number>();
+  private lastTime = 0;
   /** An empty box covering the screen inside the UI's edge margins. */
   private readonly safe: HTMLDivElement;
-  private readonly bossArrow: HTMLDivElement;
-  private readonly bossLabel: HTMLDivElement;
+  /** The top HUD rows and the HP bar: the boss pointers stay between them. */
+  private readonly topRows: HTMLDivElement;
+  private readonly hpBar: HTMLDivElement;
   private readonly announce: HTMLDivElement;
   private readonly hpFill: HTMLDivElement;
   private readonly hpText: HTMLSpanElement;
@@ -120,6 +141,7 @@ export class GameUi {
     this.vignette = el(this.root, "div", "ui-vignette");
 
     const top = el(this.root, "div", "ui-top");
+    this.topRows = top;
     const xp = el(top, "div", "ui-xp");
     this.xpFill = el(xp, "div", "ui-xp-fill");
     this.level = el(xp, "span", "ui-xp-level");
@@ -141,12 +163,19 @@ export class GameUi {
     this.bossStatus = el(bossHead, "span", "ui-bossbar-status");
     this.bossFill = el(el(this.bossBar, "div", "ui-bossbar-track"), "div", "ui-bossbar-fill");
     this.safe = el(this.root, "div", "ui-safe");
-    this.bossPointer = el(this.root, "div", "ui-boss-pointer");
-    this.bossArrow = el(this.bossPointer, "div", "ui-boss-pointer-arrow", "▲");
-    this.bossLabel = el(this.bossPointer, "div", "ui-boss-pointer-label");
+    for (let k = 0; k < MAX_POINTERS; k++) {
+      const root = el(this.root, "div", "ui-boss-pointer");
+      el(root, "div", "ui-boss-pointer-glow");
+      el(root, "div", "ui-boss-pointer-ring");
+      const arrow = el(root, "div", "ui-boss-pointer-arrow");
+      el(arrow, "div", "ui-boss-pointer-head");
+      const label = el(root, "div", "ui-boss-pointer-label");
+      this.pointers.push({ root, arrow, label, uid: -1 });
+    }
     this.announce = el(this.root, "div", "ui-announce");
 
     const hp = el(this.root, "div", "ui-hp");
+    this.hpBar = hp;
     this.hpFill = el(hp, "div", "ui-hp-fill");
     this.hpText = el(hp, "span", "ui-hp-text");
     this.burn = el(hp, "div", "ui-burn");
@@ -358,7 +387,7 @@ export class GameUi {
       this.bossBar.classList.toggle("boss", bar.boss);
       this.bossBar.classList.toggle("warded", bar.invulnerable);
     }
-    this.updateBossPointer(bar);
+    this.updateBossPointers();
 
     const showing = s.time < s.announceUntil && s.announcement !== "";
     const text = showing ? s.announcement : "";
@@ -368,34 +397,81 @@ export class GameUi {
   }
 
   /**
-   * An arrow on the screen edge toward the boss (or elite) on the health bar while it is off
-   * screen. The camera is a fixed-angle orthographic one centred on the hero: screen-right is
-   * world +X and screen-down is world +Z shortened by sin(pitch).
+   * Arrows on the screen edge toward every elite and boss off screen (bosses first): gold and
+   * large for bosses, crimson for elites, with a glow behind, the name and distance inward of it,
+   * a ping when one first appears and a faster pulse once it is about to walk into view.
+   * The camera is a fixed-angle orthographic one centred on the hero: screen-right is world +X
+   * and screen-down is world +Z shortened by sin(pitch).
    */
-  private updateBossPointer(bar: ReturnType<Session["bossBar"]>): void {
-    const hero = this.session.hero.position;
-    const playing = this.session.state === "playing";
+  private updateBossPointers(): void {
+    const s = this.session;
+    if (s.time < this.lastTime) this.pinged.clear();
+    this.lastTime = s.time;
+    const hero = s.hero.position;
+    const threats = s.state === "playing" ? s.threats() : [];
     const aspect = window.innerWidth / window.innerHeight;
     const metres = viewHeightFor(aspect, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
     const pxPerMeter = window.innerHeight / metres;
-    const dx = bar ? (bar.x - hero.x) * pxPerMeter : 0;
-    const dy = bar ? (bar.z - hero.z) * SIN_PITCH * pxPerMeter : 0;
     const halfW = window.innerWidth / 2;
     const halfH = window.innerHeight / 2;
-    const off = Math.abs(dx) > halfW * POINTER_SHOW || Math.abs(dy) > halfH * POINTER_SHOW;
-    const show = bar !== null && playing && off;
-    this.bossPointer.style.display = show ? "flex" : "none";
-    if (!show) return;
-    // Stop at the UI's edge margins (wider on phones), measured from the screen centre.
-    const box = this.safe.getBoundingClientRect();
-    const roomX = (dx > 0 ? box.right - halfW : halfW - box.left) - POINTER_MARGIN;
-    const roomY = (dy > 0 ? box.bottom - halfH : halfH - box.top) - POINTER_MARGIN;
-    const t = Math.min(Math.max(roomX, 0) / Math.abs(dx || 1e-6), Math.max(roomY, 0) / Math.abs(dy || 1e-6));
-    this.bossPointer.style.transform = `translate(${halfW + dx * t}px, ${halfH + dy * t}px)`;
-    this.bossArrow.style.transform = `rotate(${Math.atan2(dx, -dy)}rad)`;
-    this.bossPointer.classList.toggle("boss", bar.boss);
-    const meters = Math.round(Math.hypot(bar.x - hero.x, bar.z - hero.z));
-    this.set(this.bossLabel, "bossPointer", `${bar.name} ${meters}m`);
+    // Stop at the UI's edge margins (wider on phones), below the timer and boss bar and above
+    // the HP bar, measured from the screen centre.
+    const box = threats.length > 0 ? this.pointerBox() : null;
+    let used = 0;
+    const placed: { x: number; y: number }[] = [];
+    for (const t of threats) {
+      if (used === MAX_POINTERS || !box) break;
+      const dx = (t.x - hero.x) * pxPerMeter;
+      const dy = (t.z - hero.z) * SIN_PITCH * pxPerMeter;
+      const out = Math.max(Math.abs(dx) / halfW, Math.abs(dy) / halfH);
+      if (out <= POINTER_SHOW) continue;
+      const roomX = (dx > 0 ? box.right - halfW : halfW - box.left) - POINTER_MARGIN;
+      const roomY = (dy > 0 ? box.bottom - halfH : halfH - box.top) - POINTER_MARGIN;
+      const k = Math.min(
+        Math.max(roomX, 0) / Math.abs(dx || 1e-6),
+        Math.max(roomY, 0) / Math.abs(dy || 1e-6),
+      );
+      const px = halfW + dx * k;
+      const py = halfH + dy * k;
+      if (placed.some((q) => Math.hypot(q.x - px, q.y - py) < POINTER_CROWD)) continue;
+      placed.push({ x: px, y: py });
+      const p = this.pointers[used++];
+      const len = Math.hypot(dx, dy) || 1;
+      p.root.style.display = "block";
+      p.root.style.transform = `translate(${px}px, ${py}px)`;
+      p.arrow.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(dx, -dy)}rad)`;
+      p.label.style.transform = `translate(-50%, -50%) translate(${(-dx / len) * POINTER_LABEL}px, ${(-dy / len) * POINTER_LABEL}px)`;
+      p.root.classList.toggle("boss", t.boss);
+      p.root.classList.toggle("near", out < POINTER_NEAR);
+      if (p.uid !== t.uid) {
+        p.uid = t.uid;
+        p.root.classList.remove("ping");
+        if (!this.pinged.has(t.uid)) {
+          this.pinged.add(t.uid);
+          replay(p.root, "ping");
+        }
+      }
+      const meters = Math.round(Math.hypot(t.x - hero.x, t.z - hero.z));
+      this.set(p.label, `bossPointer${used}`, `${t.name} ${meters}m`);
+    }
+    for (let k = used; k < MAX_POINTERS; k++) {
+      const p = this.pointers[k];
+      p.root.style.display = "none";
+      p.uid = -1;
+    }
+  }
+
+  /** Where the boss pointers may stand: inside the edge margins, between the top rows and the HP bar. */
+  private pointerBox(): { left: number; right: number; top: number; bottom: number } {
+    const safe = this.safe.getBoundingClientRect();
+    const rows = this.topRows.getBoundingClientRect();
+    const hp = this.hpBar.getBoundingClientRect();
+    return {
+      left: safe.left,
+      right: safe.right,
+      top: rows.height > 0 ? Math.max(safe.top, rows.bottom) : safe.top,
+      bottom: hp.height > 0 ? Math.min(safe.bottom, hp.top) : safe.bottom,
+    };
   }
 
   private updateArmy(): void {
