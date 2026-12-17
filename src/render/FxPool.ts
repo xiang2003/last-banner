@@ -13,6 +13,11 @@ export interface FxPlacement {
   heading?: number;
   /** Seconds before it is told to end (a loop fades out, a long one-shot is cut short). */
   life?: number;
+  /**
+   * Seconds of the effect already played when it appears: skips a wind-up (a bolt's charge, a block
+   * of ice cracking) so its blow lands on the moment the game deals it.
+   */
+  start?: number;
 }
 
 interface Live {
@@ -84,6 +89,7 @@ export class FxPool {
       if (!this.evict(priority)) return false;
     }
     const fx = createFx(entry.mod, { seed: this.seed++, ...options });
+    if (place.start) fx.update(place.start);
     this.live.push({
       id,
       fx,

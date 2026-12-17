@@ -110,7 +110,7 @@ export class SplittingMissiles implements Weapon {
       const half = this.half[m];
       swarm.damage(t, half ? s.splitDamage : s.damage, x, z);
       ctx.effects?.ring(x, z, 0.6, VIOLET, 0.15);
-      ctx.cues?.emit("arcaneHit", x, z);
+      ctx.cues?.emit(half ? "arcaneHit" : "splitHit", x, z);
       this.remove(m, ctx);
       if (half) continue;
       // Split toward the nearest others, fanning out so the halves are seen to part.
@@ -191,6 +191,7 @@ export class ArcaneBeam implements Weapon {
       }
     });
     ctx.effects?.zap(heroX, heroZ, ex, ez, VIOLET, s.tick * 1.6);
+    ctx.cues?.emit("arcaneBeam", heroX, heroZ, range, this.heading);
     if (first >= 0) ctx.cues?.emit("arcaneHit", swarm.x[first], swarm.z[first]);
   }
 

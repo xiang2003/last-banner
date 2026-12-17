@@ -132,6 +132,7 @@ export class VacuumBlade implements Weapon {
           slashCone(swarm, heroX, heroZ, a, reach, s.damage);
           drawSlash(ctx.effects, heroX, heroZ, a, reach);
           cue(ctx, heroX, heroZ, a, reach);
+          ctx.cues?.emit("vacuumBlade", heroX, heroZ, reach, a);
           this.launch(heroX, heroZ, a, s.range * ctx.areaMul, ctx);
         }
       }

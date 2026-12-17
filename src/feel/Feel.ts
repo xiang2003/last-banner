@@ -123,6 +123,7 @@ export class Feel implements Cues {
     const place: FxPlacement = {};
     if (pick.directed) place.heading = value;
     if (pick.life !== undefined) place.life = pick.life;
+    if (pick.start !== undefined) place.start = pick.start;
     this.parts.fx.spawn(pick.id, x, z, options, pick.priority ?? 0, place);
   }
 

@@ -217,6 +217,13 @@ describe("FxPool", () => {
     expect(pool.cost).toBe(0);
   });
 
+  it("starts an effect partway in, past its wind-up", () => {
+    const pool = new FxPool(10);
+    pool.spawn("lightningStrike", 0, 0, {}, 0, { start: 0.6 });
+    const [live] = (pool as unknown as { live: { fx: { t: number } }[] }).live;
+    expect(live.fx.t).toBeCloseTo(0.6);
+  });
+
   it("refuses positions that are not numbers, which would hang pixelfx's drawing", () => {
     const pool = new FxPool(10);
     expect(pool.spawn("poof", Number.NaN, 0)).toBe(false);
@@ -268,6 +275,44 @@ describe("Feel", () => {
     expect(fx.spawned[1].place).toEqual({ life: 1.2 });
     feel.emit("frostNova", 0, 0, 3);
     expect(fx.spawned[2].place).toEqual({});
+  });
+
+  it("the second batch: own effects, turned, started past their wind-up", () => {
+    const { feel, fx } = feelWithFakes();
+    feel.emit("stormBolt", 1, 1, 1.4);
+    expect(fx.spawned[0]).toMatchObject({ id: "lightningStrike", place: { start: 0.6, life: 0.9 } });
+    feel.emit("heroDodge", 0, 0, 0, 1.2);
+    expect(fx.spawned[1]).toMatchObject({ id: "haste", place: { heading: 1.2 } });
+    feel.emit("flamethrower", 0, 0, 4, -0.5);
+    expect(fx.spawned[2]).toMatchObject({ id: "flamethrower", place: { heading: -0.5 } });
+    expect(fx.spawned[2].options?.reach).toBe(80);
+    // 隕石's rock falls from the call; its landing only shakes and sounds.
+    feel.emit("meteor", 0, 0, 3);
+    expect(fx.spawned).toHaveLength(3);
+  });
+
+  it("every awakening that shows has its own effect, none of the generic ones", () => {
+    const cues = [
+      "heroDodge",
+      "heroRally",
+      "gravity",
+      "echo",
+      "thorns",
+      "wellspring",
+      "brace",
+      "drillStrike",
+      "firstAid",
+      "bloodRite",
+      "deadlyCrit",
+      "warhorn",
+    ] as const;
+    const { feel, fx } = feelWithFakes();
+    for (const cue of cues) feel.emit(cue, 0, 0, 2);
+    const ids = fx.spawned.map((s) => s.id);
+    expect(ids).toHaveLength(cues.length);
+    expect(new Set(ids).size).toBe(cues.length);
+    for (const generic of ["manaBurst", "critHit", "smite", "groundSlam", "collectBurst", "heal"])
+      expect(ids).not.toContain(generic);
   });
 
   it("sizes effects from the cue's size in game pixels", () => {
