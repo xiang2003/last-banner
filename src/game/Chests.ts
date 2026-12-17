@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Cues } from "./cues";
 
-const MAX_CHESTS = 8;
+export const MAX_CHESTS = 8;
 const PICKUP_RADIUS = 1.0;
 const SIZE = 0.55;
 
@@ -14,6 +14,9 @@ export class Chests {
   /** Where drops and openings are reported as moments to feel (set by the session). */
   cues?: Cues;
   private readonly meshes: THREE.Mesh[] = [];
+  /** A number per slot, new for every drop, so views can tell a fresh chest from one moved by a removal. */
+  private readonly serials: number[] = [];
+  private drops = 0;
   count = 0;
 
   constructor() {
@@ -29,12 +32,14 @@ export class Chests {
       chest.visible = false;
       this.group.add(chest);
       this.meshes.push(chest);
+      this.serials.push(0);
     }
   }
 
   drop(x: number, z: number): void {
     if (this.count >= MAX_CHESTS) return;
     this.cues?.emit("chestDrop", x, z);
+    this.serials[this.count] = ++this.drops;
     const chest = this.meshes[this.count++];
     chest.position.set(x, 0, z);
     chest.visible = true;
@@ -55,6 +60,20 @@ export class Chests {
     return opened;
   }
 
+  /** Where chest `k` (below `count`) lies. */
+  x(k: number): number {
+    return this.meshes[k].position.x;
+  }
+
+  z(k: number): number {
+    return this.meshes[k].position.z;
+  }
+
+  /** Which drop chest `k` came from (see `serials`). */
+  serial(k: number): number {
+    return this.serials[k];
+  }
+
   clear(): void {
     for (const chest of this.meshes) chest.visible = false;
     this.count = 0;
@@ -64,6 +83,7 @@ export class Chests {
     const last = --this.count;
     const chest = this.meshes[k];
     chest.position.copy(this.meshes[last].position);
+    this.serials[k] = this.serials[last];
     this.meshes[last].visible = false;
     chest.visible = this.count > k;
   }
