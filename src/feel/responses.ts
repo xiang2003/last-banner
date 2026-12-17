@@ -20,6 +20,8 @@ export interface FxResponse {
   directed?: boolean;
   /** Seconds it plays before being told to end (a loop fades out, a long one-shot is cut short). */
   life?: number;
+  /** Seconds into the effect it starts at (skips a wind-up so the blow lands on the cue). */
+  start?: number;
   options?: FxOptions;
 }
 
@@ -36,11 +38,11 @@ export interface CueResponse {
   minValue?: number;
 }
 
-const FIRE = ["#4a1712", "#c9281f", "#f2561d", "#ff8a2a", "#ffc23d", "#ffe26b", "#fff3a6"];
+export const FIRE = ["#4a1712", "#c9281f", "#f2561d", "#ff8a2a", "#ffc23d", "#ffe26b", "#fff3a6"];
 const VIOLET = ["#140a26", "#2b1252", "#481c88", "#6b2cc0", "#9a48ec", "#c684ff", "#ecc8ff", "#ffffff"];
-const GOLD = ["#2a1405", "#5c3008", "#9a5a0e", "#d48e18", "#f5b92c", "#ffde5e", "#fff4bc", "#ffffff"];
+export const GOLD = ["#2a1405", "#5c3008", "#9a5a0e", "#d48e18", "#f5b92c", "#ffde5e", "#fff4bc", "#ffffff"];
 const NECRO = ["#040e10", "#0a2228", "#0f3d44", "#16615f", "#23907f", "#45c4a0", "#9af0c8", "#e8fff4"];
-const WIND = ["#06140e", "#0c2e22", "#14523c", "#24805c", "#46b486", "#7ce0b4", "#bdf8dc", "#ffffff"];
+export const WIND = ["#06140e", "#0c2e22", "#14523c", "#24805c", "#46b486", "#7ce0b4", "#bdf8dc", "#ffffff"];
 const RUNE = ["#041420", "#0a2c40", "#125070", "#1c7aa0", "#34a8cc", "#68d4ec", "#b4f2ff", "#ffffff"];
 const DRUM = ["#1e1408", "#3a2812", "#5c4220", "#86642e", "#b08c48", "#d4b878", "#f2e4b8"];
 const VENOM = ["#061206", "#0e2a0c", "#1a4a14", "#2e7a1e", "#4cac2c", "#7cd84a", "#c0f490"];
@@ -114,7 +116,75 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   },
   frenzyStack: { fx: { id: "rage", life: 1.5, priority: 2 }, sound: "frenzy" },
   bladeStorm: { fx: { id: "spinSlash", palette: STEEL, sizeOption: "radius", every: 0.6 } },
-  warhorn: { fx: { id: "collectBurst", palette: GOLD, priority: 2 }, sound: "warhorn" },
+  // 衝鋒號: a ring of golden light racing out from the hero.
+  warhorn: {
+    fx: { id: "fireRing", palette: GOLD, priority: 2, life: 1.4, options: { reach: 80 } },
+    sound: "warhorn",
+  },
+  // The second batch of evolved forms' own looks (decision 58).
+  rendingWave: { fx: { id: "spearSweep", directed: true, priority: 1 } },
+  bloodWhirl: { fx: { id: "spinSlash", palette: BLOOD, sizeOption: "radius", priority: 1 }, sound: "whirl" },
+  // The rock takes about the warning to fall: it hits as the blast lands (the "meteor" cue).
+  meteorFall: { fx: { id: "meteorFall", life: 1.5, priority: 2 } },
+  // A burst of fiery stars that rain on as the bomblets fly; started at the shell's burst.
+  clusterBlast: {
+    fx: { id: "fireworkBurst", palette: FIRE, start: 0.45, life: 1.4, priority: 1 },
+    sound: "fireballBlast",
+    shake: 0.06,
+  },
+  // Re-lit before it fades, past its ignition: one steady jet while it burns.
+  flamethrower: {
+    fx: {
+      id: "flamethrower",
+      directed: true,
+      sizeOption: "reach",
+      start: 0.3,
+      life: 0.6,
+      every: 0.45,
+      priority: 1,
+    },
+    sound: "flame",
+  },
+  // Past the sigil's charge: the bolt falls as the damage lands. One at a time, the rest are 3D.
+  stormBolt: {
+    fx: { id: "lightningStrike", start: 0.6, life: 0.9, every: 0.5, priority: 1 },
+    sound: "thunder",
+    shake: 0.05,
+  },
+  ballLightning: { fx: { id: "ballLightning", life: 0.6, every: 0.12 }, sound: "chainHit" },
+  overload: {
+    fx: { id: "empBlast", sizeOption: "radius", start: 0.35, life: 1, every: 0.12 },
+    sound: "thunder",
+    shake: 0.05,
+  },
+  permafrost: { fx: { id: "snowflakeBurst", every: 0.2 } },
+  permafrostPulse: { sound: "frostNova" },
+  blizzard: { fx: { id: "blizzardVortex", life: 3.6, priority: 1 }, sound: "frostNova", shake: 0.06 },
+  splitHit: { fx: { id: "parry", palette: VIOLET, every: 0.05 }, sound: "arcaneHit" },
+  arcaneBeam: { fx: { id: "arcaneBeam", directed: true, life: 0.4, every: 0.35, priority: 1 } },
+  holyCross: {
+    fx: { id: "holyPillar", start: 0.3, life: 1.2, every: 0.25, priority: 1 },
+    sound: "holyStrike",
+    shake: 0.08,
+  },
+  sanctuary: { fx: { id: "runeCircle", palette: GOLD, life: 5, priority: 1 }, sound: "holyStrike" },
+  vacuumBlade: { fx: { id: "scytheReap", palette: WIND, directed: true, every: 0.2, priority: 1 } },
+  fissure: { fx: { id: "quake", directed: true, sizeOption: "reach", life: 1.4, priority: 1 } },
+  thunderGod: {
+    fx: { id: "thunderclap", sizeOption: "reach", priority: 1 },
+    sound: "quake",
+    shake: 0.12,
+  },
+  avalanche: { fx: { id: "dirtExplosion", life: 1.2, priority: 2 }, sound: "quake", shake: 0.2 },
+  firestorm: {
+    fx: { id: "fireTornado", life: 1, every: 0.3, priority: 1, options: { height: 56 } },
+    sound: "fireballBlast",
+  },
+  shootingStar: {
+    fx: { id: "starFall", palette: FIRE, start: 0.45, life: 1.2, priority: 1 },
+    sound: "meteor",
+    shake: 0.15,
+  },
   chainHit: { fx: { id: "zapHit", every: 0.04 }, sound: "chainHit" },
   frostNova: { fx: { id: "frostNova", sizeOption: "reach", priority: 1 }, sound: "frostNova", shake: 0.1 },
   arcaneHit: { fx: { id: "hitSpark", palette: VIOLET }, sound: "arcaneHit" },
@@ -128,16 +198,19 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   aftershock: { sound: "aftershock", shake: 0.05 },
 
   bladeHit: { fx: { id: "hitSpark", every: 0.04 }, sound: "bladeHit" },
-  meteor: {
-    fx: { id: "groundSlam", palette: FIRE, sizeOption: "reach", priority: 2 },
-    sound: "meteor",
-    shake: 0.3,
-  },
+  // 隕石's rock is already falling (meteorFall): the landing is felt and heard.
+  meteor: { sound: "meteor", shake: 0.3 },
   flame: { fx: { id: "critHit", palette: FIRE, every: 0.09 }, sound: "flame" },
   thunder: { fx: { id: "zapHit", every: 0.05 }, sound: "thunder", shake: 0.05 },
-  shatter: { fx: { id: "snowflakeBurst", every: 0.05 }, sound: "shatter" },
+  // Past the block's cracking: it bursts as the shards fly.
+  shatter: { fx: { id: "iceShatter", start: 0.6, life: 0.9, every: 0.15 }, sound: "shatter" },
   voidBurst: { fx: { id: "darkExplosion", palette: VIOLET, priority: 2 }, sound: "voidBurst", shake: 0.25 },
-  hammer: { fx: { id: "smite", palette: GOLD, priority: 3 }, sound: "hammer", shake: 0.35, hitStop: 0.06 },
+  hammer: {
+    fx: { id: "hammerSmash", palette: GOLD, priority: 3 },
+    sound: "hammer",
+    shake: 0.35,
+    hitStop: 0.06,
+  },
 
   enemyDeath: { fx: { id: "poof", every: 0.05 }, sound: "enemyDeath" },
   eliteDeath: { fx: { id: "darkExplosion", priority: 3 }, sound: "eliteDeath", shake: 0.5, hitStop: 0.1 },
@@ -171,18 +244,27 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   heroBurn: { fx: { id: "hitSpark", palette: FIRE, priority: 1, every: 0.45 }, sound: "burn" },
   heroPoison: { fx: { id: "hitSpark", palette: VENOM, priority: 1, every: 0.45 }, sound: "burn" },
   heroDeath: { sound: "heroDeath", shake: 0.8, hitStop: 0.25 },
-  heroDodge: { fx: { id: "critHit", palette: WIND, priority: 3 }, sound: "galeSlash" },
+  // The passives' awakenings (decision 58).
+  heroDodge: {
+    fx: { id: "haste", palette: WIND, directed: true, life: 0.8, priority: 3 },
+    sound: "galeSlash",
+  },
   heroRally: {
-    fx: { id: "smite", palette: GOLD, priority: 5 },
+    fx: { id: "resurrection", life: 2.5, priority: 5 },
     sound: "lastStand",
     shake: 0.5,
     hitStop: 0.15,
   },
-  thorns: {
-    fx: { id: "groundSlam", palette: GOLD, sizeOption: "reach", priority: 2, every: 0.2 },
-    sound: "hammer",
-    shake: 0.06,
+  // Roots burst up round the hero and cinch: the thorns close on whoever hit it.
+  thorns: { fx: { id: "rootSnare", priority: 2, every: 0.2 }, sound: "hammer", shake: 0.06 },
+  wellspring: { fx: { id: "divineShield", life: 1.5, every: 3, priority: 2 } },
+  brace: {
+    fx: { id: "forceField", palette: STEEL, life: 1.5, every: 0.5, priority: 1, options: { radius: 24 } },
   },
+  drillStrike: { fx: { id: "uppercut", palette: GOLD, every: 0.2 } },
+  firstAid: { fx: { id: "healAoe", sizeOption: "reach", priority: 2 }, sound: "heal" },
+  bloodRite: { fx: { id: "lifeSteal", priority: 3 }, sound: "heal" },
+  deadlyCrit: { fx: { id: "critNumber", every: 0.8, options: { text: "x3" } } },
   // Soldiers' skills: frequent, so cheap effects with a minimum gap, and no sound of their own.
   soldierHit: {
     fx: [
@@ -243,8 +325,10 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
     shake: 0.4,
     hitStop: 0.12,
   },
-  echo: { fx: { id: "manaBurst", palette: WIND, priority: 1, every: 0.5 } },
-  gravity: { fx: { id: "manaBurst", palette: GOLD, priority: 3 }, sound: "soulPickup" },
+  echo: {
+    fx: { id: "comboCounter", palette: WIND, priority: 1, every: 1, options: { count: 2, label: "ECHO" } },
+  },
+  gravity: { fx: { id: "implosion", palette: GOLD, priority: 3 }, sound: "soulPickup" },
   awaken: {
     fx: { id: "levelUp", priority: 5, options: { text: "AWAKEN!" } },
     sound: "evolve",

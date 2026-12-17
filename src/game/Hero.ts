@@ -194,7 +194,9 @@ export class Hero {
       this.dodgeAt = now + this.dodge.cooldown;
       this.movedFor = 0;
       this.invulnerableUntil = now + this.stats.invulnerableFor;
-      this.cues?.emit("heroDodge", this.position.x, this.position.z);
+      // value: the way the hero runs (ground heading), for the afterimages streaming behind.
+      const heading = Math.atan2(-Math.cos(this.yaw), -Math.sin(this.yaw));
+      this.cues?.emit("heroDodge", this.position.x, this.position.z, 0, heading);
       return false;
     }
     amount = Math.max(1, amount * this.hurtMul - this.armor);
@@ -339,6 +341,8 @@ export class Hero {
         // 生命湧泉: what full HP cannot hold fills the shield (never lowering a bigger one).
         if (spill > 0 && this.shield < this.overflowShield) {
           this.shield = Math.min(this.overflowShield, this.shield + spill);
+          if (this.shield >= this.overflowShield)
+            this.cues?.emit("wellspring", this.position.x, this.position.z, 0, this.shield);
         }
       }
       const moving = move.x !== 0 || move.z !== 0;

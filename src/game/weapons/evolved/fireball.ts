@@ -51,6 +51,8 @@ export class Meteor implements Weapon {
         this.mz[m] = swarm.z[t];
         this.landAt[m] = now + s.delay;
         ctx.effects?.ring(this.mx[m], this.mz[m], radius, FIRE, s.delay);
+        // Called down now: the falling rock takes about the warning to land.
+        ctx.cues?.emit("meteorFall", this.mx[m], this.mz[m], radius);
       }
     }
     for (let m = this.meteors - 1; m >= 0; m--) {
@@ -199,7 +201,7 @@ export class ClusterBomb implements Weapon {
       const damage = small ? s.bombletDamage : s.damage;
       swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.damage(i, damage, x, z));
       ctx.effects?.blast(x, z, radius, small ? SPARK : FIRE);
-      ctx.cues?.emit("fireballBlast", x, z, radius);
+      ctx.cues?.emit(small ? "fireballBlast" : "clusterBlast", x, z, radius);
       this.remove(b, ctx);
       if (small) continue;
       const reach = s.bombletReach * ctx.areaMul;
@@ -274,7 +276,7 @@ export class Flamethrower implements Weapon {
       const z = heroZ + sin * length * f;
       ctx.effects?.blast(x, z, length * f * Math.tan(s.halfAngle), FIRE, 0.15);
     }
-    ctx.cues?.emit("flame", heroX + cos * length * 0.6, heroZ + sin * length * 0.6);
+    ctx.cues?.emit("flamethrower", heroX, heroZ, length, this.heading);
   }
 
   clear(): void {

@@ -99,8 +99,21 @@ describe("passive awakenings", () => {
 
     const still = makeHero();
     still.dodge = AWAKEN.swift;
+    still.cues = new CueLog();
     still.update(5, STILL, 0);
     expect(still.takeDamage(30, 0)).toBe(true);
+  });
+
+  it("疾風步's dodge says which way the hero runs, for the afterimages behind", () => {
+    const hero = makeHero();
+    const cues = new CueLog();
+    hero.cues = cues;
+    hero.dodge = AWAKEN.swift;
+    // Long enough for the turn toward the run to settle.
+    hero.update(AWAKEN.swift.moveFor + 2, { x: 0, z: 1 }, 0);
+    hero.takeDamage(30, 1);
+    const dodge = cues.list.find((c) => c.name === "heroDodge")!;
+    expect(dodge.value).toBeCloseTo(Math.PI / 2, 2);
   });
 
   it("不屈: the first killing blow leaves the hero standing, invulnerable for a moment; the next one kills", () => {
@@ -145,12 +158,18 @@ describe("passive awakenings", () => {
     const hero = makeHero();
     hero.regen = 2;
     hero.overflowShield = AWAKEN.regen.maxShield;
+    const cues = new CueLog();
+    hero.cues = cues;
     hero.hp = hero.maxHp - 1;
     hero.update(1, STILL, 0);
     expect(hero.hp).toBe(hero.maxHp);
     expect(hero.shield).toBeCloseTo(1);
+    expect(cues.count("wellspring")).toBe(0);
     hero.update(100, STILL, 1);
     expect(hero.shield).toBe(AWAKEN.regen.maxShield);
+    // Shown once, when the shield fills, not every frame it stays full.
+    hero.update(1, STILL, 2);
+    expect(cues.count("wellspring")).toBe(1);
 
     hero.addShield(50);
     hero.update(1, STILL, 101);

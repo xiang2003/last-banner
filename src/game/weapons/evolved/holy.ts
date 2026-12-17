@@ -58,7 +58,7 @@ export class HolyCross implements Weapon {
       ctx.effects?.blast(x, z, radius, GOLD, 0.35);
       ctx.effects?.zap(x - arm, z, x + arm, z, WHITE, 0.3);
       ctx.effects?.zap(x, z - arm, x, z + arm, WHITE, 0.3);
-      ctx.cues?.emit("holyStrike", x, z, radius);
+      ctx.cues?.emit("holyCross", x, z, radius);
       const last = --this.marks;
       this.x[m] = this.x[last];
       this.z[m] = this.z[last];
@@ -113,7 +113,7 @@ export class Sanctuary implements Weapon {
       this.until[k] = now + s.duration;
       this.next[k] = now;
       ctx.effects?.blast(heroX, heroZ, radius, GOLD, 0.5);
-      ctx.cues?.emit("holyStrike", heroX, heroZ, radius);
+      ctx.cues?.emit("sanctuary", heroX, heroZ, radius);
     }
     let healed = false;
     for (let k = this.zones - 1; k >= 0; k--) {
