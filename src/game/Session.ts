@@ -513,7 +513,7 @@ export class Session {
         if (this.loadout.isAwakened("armor")) this.meter.tick("awaken", "armor", dt);
         // 引力場: every gem on the field comes in, at once on awakening and then on a timer.
         if (this.loadout.isAwakened("magnet") && now >= this.gravityAt) {
-          gems.magnetAll();
+          this.magnetAll();
           this.parts.cues?.emit("gravity", hx, hz);
           this.gravityAt = now + AWAKEN.magnet.every;
         }
@@ -542,7 +542,7 @@ export class Session {
         if (this.curses.length < CURSE_IDS.length) this.drafts.unshift("corrupt");
       }
       if (opened > 0) {
-        gems.magnetAll();
+        this.magnetAll();
         hero.heal(hero.maxHp * BALANCE.chest.heal);
       }
       if (this.won) {
@@ -619,6 +619,17 @@ export class Session {
     this.loadout.banished.add(offerKey(this.offers[index])!);
     this.roll(this.rolled);
     return true;
+  }
+
+  /** Pull every gem and soul crystal on the field in (引力場, a chest opening). */
+  private magnetAll(): void {
+    this.parts.gems.magnetAll();
+    this.crystals.magnetAll();
+  }
+
+  /** The run was ended from the pause menu rather than by death or victory. */
+  get hasRetreated(): boolean {
+    return this.retreated;
   }
 
   /** End the run where it stands (from the pause menu); it counts as a loss. */

@@ -412,13 +412,13 @@ export const PASSIVES = {
   },
   magnet: {
     name: "磁石",
-    awakening: { name: "引力場", text: "每 20 秒把全場的經驗寶石吸過來" },
-    describe: () => "拾取範圍 +30%",
+    awakening: { name: "引力場", text: "每 20 秒把全場的經驗寶石與魂晶吸過來" },
+    describe: () => "拾取範圍 +30%（寶石與魂晶）",
     levels: [1, 2, 3].map((l) => ({ pickupRadiusMul: 1 + 0.3 * l })),
   },
   area: {
     name: "擴散",
-    awakening: { name: "餘波", text: "英雄的武器打中敵人時，擊退加倍（精英與頭目不受影響）" },
+    awakening: { name: "餘波", text: "英雄的武器打中敵人時，擊退加倍（精英不受影響，頭目改為減速）" },
     describe: () => "武器範圍 +10%",
     levels: LEVELS_5.map((l) => ({ areaMul: 1 + 0.1 * l })),
   },

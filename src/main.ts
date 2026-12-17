@@ -342,9 +342,8 @@ async function main(): Promise<void> {
     else stages.show();
   };
   session.onEnd = (report) => {
-    const outcome = progress.recordRun(report);
-    if (report.retreated) showMenu("camp", `撤退：獲得戰功 ${outcome.merit}`);
-    else ui.showOutcome(outcome);
+    // A retreat shows the same end panel as a death: the damage table and the merit earned.
+    ui.showOutcome(progress.recordRun(report));
   };
 
   const ui = new GameUi(app, session, { again: () => startRun(), camp: () => showMenu("camp") }, sfx);

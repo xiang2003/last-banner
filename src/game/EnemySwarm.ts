@@ -27,6 +27,8 @@ export interface EnemyKind {
   contactBurn?: number;
   /** Multiplies knock-back (0 = immovable). */
   knockback: number;
+  /** A boss: a shove that cannot move it slows it instead (see `STAGGER_SLOW`). */
+  staggers?: boolean;
   /** Its corpse can be raised by a necromancer. */
   raisable: boolean;
   /** Unseen while alive and farther than this from the hero (0 or absent: always seen). */
@@ -99,6 +101,13 @@ const SINK_DEPTH = 1.0;
 const MAX_NEAREST = 64;
 /** Speed multiplier while chilled (frost weapons). */
 const CHILL_SLOW = 0.5;
+/**
+ * Bosses do not budge, so a shove (a shield, an axe's push, 餘波, 荊棘, a soldier's blow) slows
+ * them instead: to this share of their speed, for `STAGGER_TIME` after the last shove. Only shoves
+ * on top of the ordinary hit reaction count, or every hit would hold a boss at a crawl.
+ */
+const STAGGER_SLOW = 0.7;
+const STAGGER_TIME = 0.5;
 /** Damage multiplier on an exposed enemy (soldiers' armour-breaking hits). */
 export const EXPOSE_MUL = 1.25;
 /**
@@ -163,6 +172,7 @@ export class EnemySwarm {
   private readonly state: Uint8Array;
   private readonly corpseUntil: Float32Array;
   private readonly chillUntil: Float32Array;
+  private readonly staggerUntil: Float32Array;
   private readonly rootUntil: Float32Array;
   private readonly exposeUntil: Float32Array;
   /** Poison (the lizardfolk's venom): until when, damage per second, and who applied it. */
@@ -271,6 +281,7 @@ export class EnemySwarm {
     this.state = u8();
     this.corpseUntil = f32();
     this.chillUntil = f32();
+    this.staggerUntil = f32();
     this.rootUntil = f32();
     this.exposeUntil = f32();
     this.venomUntil = f32();
@@ -314,6 +325,7 @@ export class EnemySwarm {
       this.state,
       this.corpseUntil,
       this.chillUntil,
+      this.staggerUntil,
       this.rootUntil,
       this.exposeUntil,
       this.venomUntil,
@@ -385,6 +397,7 @@ export class EnemySwarm {
     this.goalSpeed[i] = 0;
     this.invulnerable[i] = 0;
     this.chillUntil[i] = 0;
+    this.staggerUntil[i] = 0;
     this.rootUntil[i] = 0;
     this.exposeUntil[i] = 0;
     this.venomUntil[i] = 0;
@@ -443,7 +456,9 @@ export class EnemySwarm {
     // Elites and bosses (not raisable) report their hits, for damage numbers; the crowd does not.
     if (this.onBigHit && !this.kinds[this.kind[i]].raisable) this.onBigHit(i, amount);
 
-    const push = (this.opts.knockback + this.extraKnockback) * this.kinds[this.kind[i]].knockback;
+    const kind = this.kinds[this.kind[i]];
+    if (kind.staggers && this.extraKnockback > 0) this.staggerUntil[i] = now + STAGGER_TIME;
+    const push = (this.opts.knockback + this.extraKnockback) * kind.knockback;
     if (push > 0) {
       const dx = this.x[i] - fromX;
       const dz = this.z[i] - fromZ;
@@ -562,7 +577,9 @@ export class EnemySwarm {
   /** Push enemy `i` away from (fromX, fromZ) at `speed` m/s (heavy kinds yield less). */
   shove(i: number, fromX: number, fromZ: number, speed: number): void {
     if (!this.isAlive(i)) return;
-    const push = speed * this.kinds[this.kind[i]].knockback;
+    const kind = this.kinds[this.kind[i]];
+    if (kind.staggers && speed > 0) this.staggerUntil[i] = this.time.value + STAGGER_TIME;
+    const push = speed * kind.knockback;
     const dx = this.x[i] - fromX;
     const dz = this.z[i] - fromZ;
     const d = Math.hypot(dx, dz) || 1;
@@ -573,6 +590,11 @@ export class EnemySwarm {
   /** True while enemy `i` is slowed. */
   isChilled(i: number): boolean {
     return this.chillUntil[i] > this.time.value;
+  }
+
+  /** True while boss `i` is slowed by a shove it could not be moved by. */
+  isStaggered(i: number): boolean {
+    return this.staggerUntil[i] > this.time.value;
   }
 
   /**
@@ -744,7 +766,14 @@ export class EnemySwarm {
       dx /= dist;
       dz /= dist;
 
-      const slow = (this.rootUntil[i] > now ? 0 : this.chillUntil[i] > now ? CHILL_SLOW : 1) * this.speedMul;
+      const slow =
+        (this.rootUntil[i] > now
+          ? 0
+          : this.chillUntil[i] > now
+            ? CHILL_SLOW
+            : this.staggerUntil[i] > now
+              ? STAGGER_SLOW
+              : 1) * this.speedMul;
       let wantX = 0;
       let wantZ = 0;
       let faceX = dx;

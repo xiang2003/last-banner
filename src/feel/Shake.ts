@@ -13,8 +13,10 @@ export class Shake {
   private trauma = 0;
 
   constructor(
-    private readonly maxPixels = 5,
-    private readonly drainPerSecond = 1.8,
+    // Gentle on purpose (playtest: the old 5 px, 1.8/s was too much): a boss death throws the
+    // picture 3 px, an elite's death about 1 px, and both settle sooner.
+    private readonly maxPixels = 3,
+    private readonly drainPerSecond = 2.4,
     private readonly rng: Rng = defaultRng,
   ) {}
 
