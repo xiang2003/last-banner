@@ -379,8 +379,8 @@ export class Session {
       },
       announce: (text) => this.announce(text),
       draft: (kind) => this.drafts.push(kind),
-      stillWeapons: () => {
-        for (const w of this.weapons.values()) w.clear(this.ctx);
+      stillWeapons: (only) => {
+        for (const [id, w] of this.weapons) if (!only || id === only) w.clear(this.ctx);
       },
       weapons: () => {
         const dealt = new Map(this.meter.list("weapon").map((r) => [r.id, r.damage]));

@@ -41,7 +41,7 @@ export const TOWER = {
   pairHp: 0.58,
 
   /** From these floors on: one law, two, three. */
-  lawsFrom: [] as readonly number[],
+  lawsFrom: [2, 6, 11],
 
   /** A cleared floor heals this share of the HP the hero lacks. */
   heal: 0.25,
@@ -69,7 +69,7 @@ export const TOWER_BOSSES: readonly TowerBossId[] = [
  * The masters of the battlefields. Each has an ultimate that spares only one spot, so two of them are
  * never on one floor: two ultimates at once could leave no spot at all.
  */
-const MASTERS: ReadonlySet<string> = new Set(Object.values(STAGES).map((s) => s.finalBoss));
+const MASTERS = TOWER_BOSSES.filter((id) => Object.values(STAGES).some((s) => s.finalBoss === id));
 
 export type LawId =
   "mirror" | "shrink" | "starRing" | "tide" | "theft" | "legion" | "rebirth" | "meteor" | "mist" | "sands";
@@ -92,8 +92,8 @@ export const LAWS: Readonly<Record<LawId, LawDef>> = {
     name: "鏡影",
     text: "首領剩一半生命時分裂成兩個。兩個要在 8 秒內先後倒下，否則剩下的那個會補滿生命",
     solo: true,
-    // Both fall and rise again (or turn untouchable) in fights of their own.
-    notWith: ["lichKing", "archangel"],
+    // Two masters: two ultimates at once.
+    notWith: MASTERS,
     clashes: ["rebirth", "legion", "mist", "shrink"],
   },
   shrink: {
@@ -213,7 +213,7 @@ export class FloorPlan {
   private build(n: number): Floor {
     const bosses = [this.next(() => true)];
     if (bossCount(n) === 2)
-      bosses.push(this.next((b) => b !== bosses[0] && !(MASTERS.has(b) && MASTERS.has(bosses[0]))));
+      bosses.push(this.next((b) => b !== bosses[0] && !(MASTERS.includes(b) && MASTERS.includes(bosses[0]))));
     const before = this.floors.at(-1)?.laws ?? [];
     const order = shuffled(LAW_IDS, this.rng(`laws ${n}`)).filter((l) => suits(l, bosses));
     const fresh = [...order.filter((l) => !before.includes(l)), ...order.filter((l) => before.includes(l))];

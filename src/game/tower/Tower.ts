@@ -25,7 +25,7 @@ import type { DraftKind, Loadout, Offer } from "../progression";
 import type { Relics } from "../Relics";
 import type { SessionParts } from "../Session";
 import type { SoulCrystals } from "../SoulCrystals";
-import { createLaw, type Law, type LawContext } from "./laws";
+import { createLaw, starStrike, type Law, type LawContext } from "./laws";
 
 /** What the tower needs of the run it stands in; the session hands it over. */
 export interface TowerHost extends Omit<SessionParts, "hazards" | "chests" | "crystals" | "rng"> {
@@ -42,8 +42,8 @@ export interface TowerHost extends Omit<SessionParts, "hazards" | "chests" | "cr
   announce(text: string): void;
   /** Queue a draft; it opens at the end of the step. */
   draft(kind: DraftKind): void;
-  /** Drop whatever the hero's weapons have in flight. */
-  stillWeapons(): void;
+  /** Drop whatever the hero's weapons (or one of them) have in flight. */
+  stillWeapons(only?: WeaponId): void;
   /** The hero's weapons, the one that has dealt the most damage first. */
   weapons(): WeaponId[];
 }
@@ -151,7 +151,10 @@ export class Tower {
       addBoss: (enemy, x, z, hp) => this.addBoss(enemy, x, z, hp),
       rebrain: (uid, enemy) => this.rebrain(uid, enemy),
       setRadius: (radius) => (this.radius = radius),
-      steal: (weapon) => (this.stolen = weapon),
+      steal: (weapon) => {
+        this.stolen = weapon;
+        host.stillWeapons(weapon);
+      },
       weapons: () => host.weapons(),
       say: (text) => host.announce(text),
     };
@@ -234,6 +237,7 @@ export class Tower {
   /** How much of `dt`, the hero's own time, passes for the world. */
   flow(dt: number, move: MoveVector): number {
     this.pace = 1;
+    if (this.phase !== "fight" || this.overture) return dt;
     const moving = move.x !== 0 || move.z !== 0;
     for (const law of this.laws) if (law.pace) this.pace *= law.pace(dt, moving);
     return dt * this.pace;
@@ -298,7 +302,7 @@ export class Tower {
   danger(x: number, z: number): boolean {
     if (!this.inside) return false;
     if (Math.hypot(x - this.x, z - this.z) > this.radius - HERO_EDGE) return true;
-    return this.laws.some((law) => law.danger?.(x, z) ?? false);
+    return this.laws.some((law) => law.danger?.(x - this.x, z - this.z, this.radius) ?? false);
   }
 
   /** The brain that moves boss `uid`, if it is one of the floor's. */
@@ -399,10 +403,7 @@ export class Tower {
       const hp = c.baseHp * ENEMIES[enemy].hpMul * (n > 1 ? TOWER.pairHp : 1);
       this.addBoss(enemy, hx + Math.cos(a) * TOWER.bossDistance, hz + Math.sin(a) * TOWER.bossDistance, hp);
     });
-    for (const id of floor.laws) {
-      const law = createLaw(id);
-      if (law) this.laws.push(law);
-    }
+    for (const id of floor.laws) this.laws.push(createLaw(id));
     if (this.laws.some((law) => law.guard)) {
       this.host.swarm.guard = (i, amount) => {
         for (const law of this.laws) if (law.guard) amount = law.guard(c, i, amount);
@@ -469,7 +470,9 @@ export class Tower {
     this.overture = false;
     for (const uid of this.bosses) {
       const i = swarm.indexOf(uid);
-      if (i >= 0) swarm.mode[i] = MODE.chase;
+      if (i < 0) continue;
+      swarm.mode[i] = MODE.chase;
+      swarm.invulnerable[i] = 0;
     }
   }
 
@@ -487,7 +490,7 @@ export class Tower {
     return i >= 0 && this.host.swarm.isAlive(i);
   }
 
-  private addBoss(enemy: TowerBossId, x: number, z: number, hp: number): number {
+  private addBoss(enemy: TowerBossId, x: number, z: number, hp: number): void {
     const { swarm, cues } = this.host;
     const d = Math.hypot(x - this.x, z - this.z);
     const k = Math.min(1, (this.radius - TOWER.bossEdge) / (d || 1));
@@ -495,20 +498,23 @@ export class Tower {
     z = this.z + (z - this.z) * k;
     const kind = ENEMY_INDEX[enemy];
     const i = swarm.spawnAt(x, z, hp, kind, this.ctx.hx, this.ctx.hz);
-    if (i < 0) return -1;
+    if (i < 0) return;
     const uid = swarm.uid[i];
-    if (this.overture) swarm.mode[i] = MODE.hold;
+    if (this.overture) {
+      // It waits for its laws, and nothing can hurt it until then.
+      swarm.mode[i] = MODE.hold;
+      swarm.invulnerable[i] = 1;
+    }
     this.bosses.push(uid);
     this.rebrain(uid, enemy);
     this.host.met(enemy, uid);
     cues?.emit("bossArrive", x, z, 0, kind);
-    return uid;
   }
 
-  private rebrain(uid: number, enemy: TowerBossId): void {
+  private rebrain(uid: number, enemy: TowerBossId | null): void {
     const k = this.brains.findIndex((b) => b.uid === uid);
     if (k >= 0) this.brains.splice(k, 1);
-    const brain = createBossBrain(enemy, uid);
+    const brain = enemy && createBossBrain(enemy, uid);
     if (brain) this.brains.push(brain);
   }
 
@@ -538,9 +544,6 @@ export class Tower {
       if (best < 0 || swarm.maxHp[i] > swarm.maxHp[best]) best = i;
     }
     if (best < 0) return;
-    const x = swarm.x[best];
-    const z = swarm.z[best];
-    swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.damage(i, swarm.maxHp[i] * share, x, z));
-    cues?.emit("starFall", x, z, radius);
+    starStrike(swarm, swarm.x[best], swarm.z[best], radius, share, cues);
   }
 }

@@ -225,5 +225,10 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   towerLeave: { fx: { id: "collectBurst", palette: GOLD, priority: 4 }, sound: "chestOpen" },
   towerClear: { fx: { id: "levelUp", priority: 5, options: { text: "FLOOR CLEAR!" } }, sound: "promote" },
   starFall: { sound: "meteor" },
+  lawSplit: { fx: { id: "implosion", palette: RUNE, priority: 4 }, sound: "bossPhase" },
+  lawRise: { fx: { id: "manaBurst", palette: VIOLET, priority: 4 }, sound: "bossArrive" },
+  shieldBreak: { fx: { id: "hitSpark", palette: GOLD, priority: 4 }, sound: "shatter", hitStop: 0.06 },
+  mistStep: {},
+  arenaSpring: { sound: "frenzy" },
   victory: { fx: { id: "levelUp", priority: 5, options: { text: "VICTORY!" } }, sound: "victory" },
 };

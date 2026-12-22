@@ -8,6 +8,7 @@ import { STAGES } from "../content/stages";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Session } from "../game/Session";
+import { STAR_SOURCE } from "../game/tower/laws";
 import type { RunOutcome } from "../meta/Progress";
 import { shortNumber } from "../util/format";
 import { clock } from "./dom";
@@ -16,6 +17,7 @@ import { clock } from "./dom";
 export function sourceName(s: Session, r: MeterRow): string {
   if (r.kind === "soldier") return SOLDIERS[r.id as SoldierId].name;
   if (r.kind === "awaken") return `✧${PASSIVES[r.id as keyof typeof PASSIVES].awakening.name}`;
+  if (r.id === STAR_SOURCE) return "墜星";
   if (r.kind === "secret") return `秘・${BOONS[r.id as BoonId].name}`;
   const id = r.id as keyof typeof WEAPONS;
   const form = s.evolvedForm(id);
