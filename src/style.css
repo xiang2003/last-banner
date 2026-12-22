@@ -1966,3 +1966,65 @@ html {
     top: calc(var(--edge-top) + 112px);
   }
 }
+
+/* The run as text, for copying by hand where the clipboard is not available. */
+.ui-record-text {
+  display: none;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  height: 120px;
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-line);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ui-end-buttons {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Modals taller than the screen scroll from their first line. Centred content would overflow at
+   both ends, and what sticks out of the top cannot be scrolled to. */
+.ui-modal {
+  justify-content: safe center;
+  overflow-y: auto;
+}
+
+.ui-modal > * {
+  flex: none;
+}
+
+/* A phone held upright: the cards stack full width and close together, so the title, four recruits
+   and the reroll row fit on one screen. */
+@media (max-width: 600px) {
+  .ui-levelup {
+    gap: 10px;
+  }
+
+  .ui-levelup .ui-modal-title {
+    padding: 0 8px;
+    font-size: 20px;
+    letter-spacing: 0.04em;
+    text-align: center;
+  }
+
+  .ui-cards {
+    align-self: stretch;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .ui-levelup .ui-cards .ui-card {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 0;
+    gap: 4px;
+    padding: 10px 12px;
+  }
+}
