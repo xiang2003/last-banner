@@ -139,6 +139,7 @@ export class BloodTornado implements Weapon {
     if (this.tick[k] > 0) return;
     this.tick[k] += S.tick;
     const damage = S.grind * this.size(k);
+    ctx.cues?.emit("tornado", x, z, S.pull * size);
     swarm.forEachAliveInRadius(x, z, S.core * size, (i) => {
       // Hit from where it stands: the pull moves it, not the blow.
       const share = swarm.kinds[swarm.kind[i]].raisable ? 1 : S.eliteMul;
@@ -148,7 +149,10 @@ export class BloodTornado implements Weapon {
 
   private dieDown(k: number, ctx: CombatContext): void {
     const heal = Math.min(S.maxHeal, this.kills[k] * S.heal);
-    if (heal > 0) ctx.heal?.(heal);
+    if (heal > 0) {
+      ctx.heal?.(heal);
+      ctx.cues?.emit("tornadoHeal", ctx.heroX, ctx.heroZ);
+    }
     ctx.cues?.emit("tornadoEnd", this.x[k], this.z[k], S.pull * this.size(k) * ctx.areaMul, this.kills[k]);
     this.release(k, ctx);
     const last = --this.count;

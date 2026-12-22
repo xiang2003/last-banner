@@ -270,6 +270,9 @@ export type CueName =
   /** 噬血龍捲: the tornado sets off (size: its reach) and dies down (value: the kills it made). */
   | "tornadoRise"
   | "tornadoEnd"
+  /** It grinds on (size: its reach); the life it gives back (at the hero). */
+  | "tornado"
+  | "tornadoHeal"
   /** 深淵地裂: a rift opens both ways from the hero (size: how far, value: its heading); it swallows one. */
   | "abyssRift"
   | "riftSwallow"
@@ -280,7 +283,9 @@ export type CueName =
   /** 巡行聖光: a pillar is about to land (value: seconds until then); a walking one burns its ground. */
   | "pilgrimCall"
   | "pilgrimLight"
-  /** 時停霜域: time stops (value: seconds), a shot shatters in it, an enemy bursts, time moves on. */
+  /** 時停霜域: a clock's hand moves on while time stands still (size: its reach, value: its angle). */
+  | "timeTick"
+  /** Time stops (value: seconds), a shot shatters in it, an enemy bursts, time moves on. */
   | "timeStop"
   | "shotFrozen"
   | "timeBurst"

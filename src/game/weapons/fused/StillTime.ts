@@ -4,6 +4,8 @@ import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
 const S = FUSIONS.stillTime.stats;
 /** Enemies one stop can hold. */
 const MAX_HELD = 256;
+/** The hand goes round once in this many ticks while time stands still. */
+const TICKS = 8;
 
 /**
  * 時停霜域 (冰霜新星＋急速): every few novas time stands still around the hero. The crowd and its shots
@@ -22,6 +24,9 @@ export class StillTime implements Weapon {
   private x = 0;
   private z = 0;
   private held = 0;
+  /** Ticks of the clock's hand while time stands still, and when the next one is due. */
+  private ticks = 0;
+  private tickAt = 0;
   private readonly uid = new Uint32Array(MAX_HELD);
   private readonly hp = new Float32Array(MAX_HELD);
 
@@ -31,6 +36,12 @@ export class StillTime implements Weapon {
       ctx.hazards?.takeShots(this.x, this.z, S.stillRadius * ctx.areaMul, (x, z) =>
         ctx.cues?.emit("shotFrozen", x, z),
       );
+      if (ctx.now >= this.tickAt && this.ticks < TICKS) {
+        // From the top of the screen on, clockwise.
+        const angle = (this.ticks++ / TICKS) * Math.PI * 2 - Math.PI / 2;
+        this.tickAt += S.still / TICKS;
+        ctx.cues?.emit("timeTick", this.x, this.z, S.stillRadius * ctx.areaMul, angle);
+      }
       if (ctx.now >= this.until) this.release(ctx);
     }
     this.timer -= dt;
@@ -62,6 +73,8 @@ export class StillTime implements Weapon {
     const { swarm, heroX, heroZ, now } = ctx;
     this.novas = 0;
     this.until = now + S.still;
+    this.ticks = 0;
+    this.tickAt = now;
     this.x = heroX;
     this.z = heroZ;
     this.held = 0;

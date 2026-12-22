@@ -4,7 +4,7 @@ import type { UnitSource } from "../assets/unitLoader";
 import { CONFIG } from "../config";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES } from "../content/enemies";
-import { PASSIVES } from "../content/upgrades";
+import { CRIT, PASSIVES } from "../content/upgrades";
 import { Feel } from "../feel/Feel";
 import { Army } from "../game/army/Army";
 import { Roster } from "../game/army/Roster";
@@ -15,6 +15,7 @@ import { Hero } from "../game/Hero";
 import type { MoveVector } from "../game/Input";
 import { createWeapon, type CombatContext, type Weapon } from "../game/weapons";
 import { createEvolved } from "../game/weapons/evolved";
+import { createFused } from "../game/weapons/fused";
 import { BlobShadows } from "../render/BlobShadows";
 import { Effects } from "../render/Effects";
 import { FollowCamera } from "../render/FollowCamera";
@@ -103,6 +104,13 @@ export class Arena {
       const { id, form } = show.weapon;
       this.weapon = form ? createEvolved(form) : createWeapon(id);
       this.weapon.level = 5;
+    }
+    if (show.fusion) {
+      this.weapon = createFused(show.fusion);
+      // 千刃歸巢 lives on critical strikes.
+      this.swarm.critChance = PASSIVES.keen.levels[4].critChance;
+      this.swarm.critMul = CRIT.mul;
+      this.swarm.critRng = Math.random;
     }
     if (show.soldiers) {
       this.army = new Army(kit.soldiers, {

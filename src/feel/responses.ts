@@ -176,6 +176,21 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   relicDrop: { sound: "relicDrop" },
   relicPickup: { fx: { id: "collectBurst", palette: GOLD, priority: 4 }, sound: "soulPickup" },
   promote: { fx: { id: "levelUp", priority: 5, options: { text: "RANK UP!" } }, sound: "promote" },
+
+  // 融合技
+  fusionReady: { sound: "fusionReady" },
+  fuse: { fx: { id: "levelUp", priority: 5, options: { text: "FUSION!" } }, sound: "fuse", shake: 0.25 },
+  tornadoRise: { sound: "tornado" },
+  tornadoEnd: { sound: "aftershock" },
+  abyssRift: { sound: "abyssRift" },
+  riftSwallow: { sound: "voidBurst" },
+  bladesHome: { sound: "bladesHome" },
+  bladeHome: { sound: "bladeHit" },
+  pilgrimCall: { sound: "pilgrim" },
+  timeStop: { sound: "timeStop" },
+  timeTick: { sound: "timeTick" },
+  shotFrozen: { sound: "chainHit" },
+  timeFlow: { sound: "shatter" },
   evolve: {
     fx: { id: "levelUp", priority: 5, options: { text: "EVOLVE!" } },
     sound: "evolve",

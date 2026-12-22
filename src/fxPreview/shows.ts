@@ -1,3 +1,5 @@
+import { FUSION_ICONS } from "../content/fusionIcons";
+import { FUSION_IDS, fusionDef, type FusionId } from "../content/fusions";
 import { FACTIONS, SOLDIERS, STAR_TRAITS, type SoldierId } from "../content/army";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import type { PixelArt } from "../content/icons";
@@ -32,6 +34,8 @@ export interface Show {
   icon?: PixelArt;
   /** The hero's weapon, at its top level. */
   weapon?: { id: WeaponId; form?: FormId };
+  /** Or a fused skill of theirs. */
+  fusion?: FusionId;
   /** Who stands with the hero, each at ★3. */
   soldiers?: readonly SoldierId[];
   beats?: { every: number; list: readonly Beat[] };
@@ -235,9 +239,25 @@ const MOMENTS: Section = {
 };
 
 /** Everything on the page, in order. */
+function fusionShow(id: FusionId): Show {
+  const { name, needs, text } = fusionDef(id);
+  const parts = [...needs.weapons.map((w) => WEAPONS[w].name), PASSIVES[needs.passive].name];
+  return {
+    id: `fusion-${id}`,
+    name,
+    text: `${parts.join("＋")}：${text}`,
+    icon: FUSION_ICONS[id],
+    fusion: id,
+    crowd: 26,
+    // The rift opens along the way they go.
+    runs: id === "abyssRift",
+  };
+}
+
 export function sections(): Section[] {
   return [
     ...(Object.keys(WEAPONS) as WeaponId[]).map(weaponSection),
+    { id: "fusions", name: "融合技", shows: FUSION_IDS.map(fusionShow) },
     HEALING,
     AWAKENINGS,
     { id: "soldiers", name: "兵種", shows: (Object.keys(SOLDIERS) as SoldierId[]).map(soldierShow) },
