@@ -3,6 +3,7 @@ import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyId } from "../../content/ene
 import type { Effects } from "../../render/Effects";
 import type { Rng } from "../../util/rng";
 import { ANIM, MODE, type EnemySwarm } from "../EnemySwarm";
+import type { Banners } from "../Banners";
 import type { Eruptions } from "../Eruptions";
 import type { Pillars } from "../Pillars";
 import type { Pools } from "../Pools";
@@ -27,6 +28,8 @@ export interface BossContext {
   pools?: Pools;
   /** The stage's pillars of light (the Archangel calls judgement down through them). */
   pillars?: Pillars;
+  /** The stage's war banners (the usurper takes them back, and they shelter from his ultimate). */
+  banners?: Banners;
   /** Show a line across the middle of the screen (a boss names its ultimate). */
   announce?: (text: string) => void;
 }
@@ -338,6 +341,70 @@ export const ARCHANGEL = {
   castTime: 1.0,
 } as const;
 
+export const OGRE = {
+  /** Seconds between moves; they cycle taunt, leap, throw. */
+  every: 3.2,
+  /** Starts a leap or a throw when the hero is this close (the taunt needs no reach). */
+  reach: 11,
+  /** Below this HP share he rages: every move comes this much sooner and he runs faster. */
+  rageAt: 0.5,
+  rageEvery: 0.65,
+  rageHaste: 1.2,
+  /** Taunt: the men around him run this much faster (each once); every other one calls halberdiers. */
+  tauntRadius: 10,
+  tauntHaste: 1.3,
+  tauntGuards: 4,
+  castTime: 1.0,
+  /** Leap: he lands where the hero stood, hitting all around. */
+  leapWarn: 1.1,
+  leapRadius: 3,
+  leapDamage: 22,
+  /** Throw: he grabs the nearest peasant within `grab` (or drags one out) and hurls it at the hero. */
+  grab: 9,
+  /** Holding it up, then its flight; the circle under the hero shows for both. */
+  liftTime: 0.5,
+  flight: 0.9,
+  throwRadius: 2.2,
+  throwDamage: 20,
+  /** The peasant lies this long where it lands before it gets up. */
+  daze: 0.8,
+} as const;
+
+export const ARCHMAGE = {
+  keepDistance: 5.5,
+  /** Arcane missiles: a fan at the hero, wider once the banners are his again. */
+  missileEvery: 2.6,
+  missiles: 5,
+  risenMissiles: 7,
+  /** Angle between two missiles of a fan. */
+  missileGap: 0.2,
+  missileSpeed: 9.5,
+  missileDamage: 12,
+  /** Blink: with the hero within `blinkNear`, he is gone after `blinkWarn` and the spot blows up. */
+  blinkNear: 3,
+  blinkEvery: 7,
+  blinkWarn: 0.6,
+  blinkDistance: 8,
+  blinkRadius: 2.8,
+  blinkDamage: 18,
+  /** Royal guard: knights and halberdiers around him, by turns. */
+  summonEvery: 14,
+  summonKnights: 2,
+  summonHalberdiers: 4,
+  /** At this HP share he takes back every gold banner within `retakeReach` of the hero. */
+  retakeAt: 0.5,
+  retakeReach: 24,
+  /**
+   * Royal verdict (his ultimate): violet light on everything around the hero but the ground our
+   * gold banners guard, those within `verdictReach`; with none, one safe circle nearby.
+   */
+  verdictRadius: 15,
+  verdictReach: 12,
+  verdictFallback: 6,
+  verdictFallbackRadius: 2.4,
+  castTime: 1.0,
+} as const;
+
 const ICE = 0x7fd8ff;
 /** Ultimates' names, shown on screen and on the health bar while they are coming. */
 const HARVEST = "靈魂收割";
@@ -365,6 +432,15 @@ const SPELL_WARD = 0x7fb8ff;
 const FINAL_SAFE_RADIUS = 2.6;
 const PEGASUS = ENEMY_INDEX.pegasusKnight;
 const APPRENTICE = ENEMY_INDEX.angelApprentice;
+const PEASANT = ENEMY_INDEX.peasant;
+const HALBERDIER = ENEMY_INDEX.halberdier;
+const ROYAL_KNIGHT = ENEMY_INDEX.royalKnight;
+const ARCANE = 0xc070ff;
+/** The usurper's ultimate, and its light: deeper than his missiles, clear of the grey-blue ground. */
+const VERDICT = "王權裁決";
+const VERDICT_LIGHT = 0xa03cff;
+const CROWNED = "奪回王旗";
+const RAGE = "狂暴";
 /** Kinds the Chief's war cry rouses: the lizardfolk. */
 const LIZARDFOLK = new Set(
   (
@@ -1673,6 +1749,337 @@ export class ArchangelBrain implements BossBrain {
   }
 }
 
+type OgreMove = "taunt" | "leap" | "throw";
+const OGRE_CYCLE: readonly OgreMove[] = ["taunt", "leap", "throw"];
+
+/**
+ * 食人魔傭兵: runs the hero down and cycles three moves: a taunt that hastens the men around him
+ * (every other one calls halberdiers), a leap onto where the hero stood, and a peasant picked up and
+ * hurled at the hero (it gets up again and fights on). Below half HP he rages: the moves come sooner.
+ */
+export class OgreMercenaryBrain implements BossBrain {
+  readonly enemy = "ogreMercenary" as const;
+  status = "";
+  raging = false;
+  private timer: number = OGRE.every;
+  private moves = 0;
+  private taunts = 0;
+  private castUntil = 0;
+  /** A leap in the air: when it lands and where. */
+  private landAt = -1;
+  private landX = 0;
+  private landZ = 0;
+  /** A peasant held up: its uid, when it flies, and where to. */
+  private held = -1;
+  private throwAt = 0;
+  private throwX = 0;
+  private throwZ = 0;
+  /** Men already hastened (by uid), so taunts do not stack. */
+  private readonly roused = new Set<number>();
+
+  constructor(readonly uid: number) {}
+
+  update(ctx: BossContext, i: number): void {
+    const { swarm: s, dt, now, hx, hz } = ctx;
+    if (!this.raging && s.hp[i] <= s.maxHp[i] * OGRE.rageAt) this.rage(ctx, i);
+    this.timer -= dt;
+    if (this.landAt >= 0) {
+      if (now < this.landAt) return;
+      this.land(ctx, i);
+    }
+    if (this.held >= 0 && now >= this.throwAt) this.hurl(ctx, i);
+    if (now < this.castUntil) {
+      s.mode[i] = MODE.hold;
+      return;
+    }
+    if (s.mode[i] !== MODE.chase) {
+      s.mode[i] = MODE.chase;
+      s.walk(i);
+      this.status = this.raging ? RAGE : "";
+    }
+    if (this.timer > 0) return;
+    const move = OGRE_CYCLE[this.moves % OGRE_CYCLE.length];
+    if (move !== "taunt" && Math.hypot(hx - s.x[i], hz - s.z[i]) > OGRE.reach) {
+      this.timer = 0.3;
+      return;
+    }
+    this.moves++;
+    this.timer = OGRE.every * (this.raging ? OGRE.rageEvery : 1);
+    if (move === "taunt") this.taunt(ctx, i);
+    else if (move === "leap") this.leap(ctx, i);
+    else this.grab(ctx, i);
+  }
+
+  private rage(ctx: BossContext, i: number): void {
+    const s = ctx.swarm;
+    this.raging = true;
+    this.status = RAGE;
+    s.hasten(i, OGRE.rageHaste);
+    ctx.effects?.blast(s.x[i], s.z[i], 3, WAR);
+    ctx.hazards.cues?.emit("bossPhase", s.x[i], s.z[i], 0, 2);
+  }
+
+  private taunt(ctx: BossContext, i: number): void {
+    const { swarm: s, now } = ctx;
+    this.status = "嘲諷";
+    s.act(i, ANIM.cast, OGRE.castTime);
+    this.castUntil = now + OGRE.castTime;
+    s.forEachAliveInRadius(s.x[i], s.z[i], OGRE.tauntRadius, (j) => {
+      if (!s.kinds[s.kind[j]].raisable || this.roused.has(s.uid[j])) return;
+      this.roused.add(s.uid[j]);
+      s.hasten(j, OGRE.tauntHaste);
+    });
+    if (this.taunts++ % 2 === 1) summonRing(ctx, i, HALBERDIER, OGRE.tauntGuards, WAR);
+    ctx.effects?.ring(s.x[i], s.z[i], OGRE.tauntRadius, WAR, 0.5);
+    ctx.hazards.cues?.emit("taunt", s.x[i], s.z[i], OGRE.tauntRadius);
+  }
+
+  /** Jump at where the hero stands now: a warning circle there, and he arrives as it lands. */
+  private leap(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, now, hx, hz } = ctx;
+    this.status = "跳砸";
+    const dx = hx - s.x[i];
+    const dz = hz - s.z[i];
+    const d = Math.hypot(dx, dz) || 1;
+    hazards.strike(now, OGRE.leapWarn, OGRE.leapDamage, {
+      shape: "circle",
+      x: hx,
+      z: hz,
+      radius: OGRE.leapRadius,
+      color: SLASH,
+    });
+    s.act(i, ANIM.attack, OGRE.leapWarn);
+    s.mode[i] = MODE.dash;
+    s.goalX[i] = dx / d;
+    s.goalZ[i] = dz / d;
+    s.goalSpeed[i] = d / OGRE.leapWarn;
+    this.landAt = now + OGRE.leapWarn;
+    this.landX = hx;
+    this.landZ = hz;
+  }
+
+  private land(ctx: BossContext, i: number): void {
+    const s = ctx.swarm;
+    this.landAt = -1;
+    s.moveTo(i, this.landX, this.landZ);
+    s.mode[i] = MODE.hold;
+    this.castUntil = ctx.now + 0.4;
+  }
+
+  /** Pick up the nearest peasant (or drag a fresh one out) and mark where it will land. */
+  private grab(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, now, hx, hz } = ctx;
+    let best = -1;
+    let bestD = Infinity;
+    s.forEachAliveInRadius(s.x[i], s.z[i], OGRE.grab, (j) => {
+      if (s.kind[j] !== PEASANT) return;
+      const d = Math.hypot(s.x[j] - s.x[i], s.z[j] - s.z[i]);
+      if (d < bestD) {
+        bestD = d;
+        best = j;
+      }
+    });
+    if (best < 0) best = s.spawnAt(s.x[i], s.z[i], ctx.baseHp * ENEMIES.peasant.hpMul, PEASANT, hx, hz);
+    this.status = "擲人";
+    s.act(i, ANIM.attack, OGRE.liftTime + 0.3);
+    this.castUntil = now + OGRE.liftTime + 0.2;
+    hazards.strike(now, OGRE.liftTime + OGRE.flight, OGRE.throwDamage, {
+      shape: "circle",
+      x: hx,
+      z: hz,
+      radius: OGRE.throwRadius,
+      color: SLASH,
+    });
+    this.throwAt = now + OGRE.liftTime;
+    this.throwX = hx;
+    this.throwZ = hz;
+    if (best < 0) return;
+    this.held = s.uid[best];
+    // Up beside him by the time he throws.
+    s.toss(best, s.x[i], s.z[i], OGRE.liftTime, 0);
+  }
+
+  /** The peasant flies (if nobody cut it down first: then only the blow lands). */
+  private hurl(ctx: BossContext, i: number): void {
+    const s = ctx.swarm;
+    const j = s.indexOf(this.held);
+    this.held = -1;
+    ctx.hazards.cues?.emit("ogreThrow", s.x[i], s.z[i]);
+    if (j >= 0 && s.isAlive(j)) s.toss(j, this.throwX, this.throwZ, OGRE.flight, OGRE.daze);
+  }
+}
+
+/**
+ * 篡位大法師: keeps his distance with fans of arcane missiles, blinks away (the spot he leaves blows
+ * up) when the hero gets close, and calls the royal guard. At half HP he takes the war banners back;
+ * his ultimate spares only the ground our gold banners guard.
+ */
+export class ArchmageBrain implements BossBrain {
+  readonly enemy = "archmage" as const;
+  status = "";
+  /** Past half HP: the banners are his again. */
+  crowned = false;
+  private missileTimer: number = ARCHMAGE.missileEvery;
+  private blinkTimer = 0;
+  private summonTimer: number = ARCHMAGE.summonEvery * 0.4;
+  private summons = 0;
+  private castUntil = 0;
+  /** A blink under way: when he goes (−1: none). */
+  private blinkAt = -1;
+  private verdictTimer: number = ULTIMATE.first;
+  private verdictUntil = 0;
+  /** Scratch: what a verdict spares (x, z pairs). */
+  private readonly shelter: number[] = [];
+
+  constructor(readonly uid: number) {}
+
+  update(ctx: BossContext, i: number): void {
+    const { swarm: s, dt, now, hx, hz } = ctx;
+    if (!this.crowned && s.hp[i] <= s.maxHp[i] * ARCHMAGE.retakeAt) this.retake(ctx, i);
+    this.missileTimer -= dt;
+    this.blinkTimer -= dt;
+    this.summonTimer -= dt;
+    this.verdictTimer -= dt;
+    if (now < this.verdictUntil) this.status = VERDICT;
+    else if (this.status === VERDICT) this.status = this.crowned ? CROWNED : "";
+    if (this.blinkAt >= 0) {
+      s.mode[i] = MODE.hold;
+      if (now < this.blinkAt) return;
+      this.blink(ctx, i);
+    }
+    this.move(ctx, i);
+    if (this.verdictTimer <= 0) {
+      this.verdictTimer = ULTIMATE.every;
+      this.verdict(ctx, i);
+      return;
+    }
+    const near = Math.hypot(hx - s.x[i], hz - s.z[i]) <= ARCHMAGE.blinkNear;
+    if (near && this.blinkTimer <= 0 && now >= this.verdictUntil) {
+      this.startBlink(ctx, i);
+      return;
+    }
+    if (this.missileTimer <= 0) {
+      this.missileTimer = ARCHMAGE.missileEvery;
+      this.missiles(ctx, i);
+    }
+    if (this.summonTimer <= 0) {
+      this.summonTimer = ARCHMAGE.summonEvery;
+      this.cast(ctx, i);
+      if (this.summons++ % 2 === 0) summonRing(ctx, i, ROYAL_KNIGHT, ARCHMAGE.summonKnights, ARCANE);
+      else summonRing(ctx, i, HALBERDIER, ARCHMAGE.summonHalberdiers, ARCANE);
+    }
+  }
+
+  private move(ctx: BossContext, i: number): void {
+    const { swarm: s, now, hx, hz } = ctx;
+    if (now < this.castUntil) {
+      s.mode[i] = MODE.hold;
+      return;
+    }
+    const dx = s.x[i] - hx;
+    const dz = s.z[i] - hz;
+    const d = Math.hypot(dx, dz) || 1;
+    s.mode[i] = MODE.goal;
+    s.goalSpeed[i] = 0;
+    s.goalX[i] = hx + (dx / d) * ARCHMAGE.keepDistance;
+    s.goalZ[i] = hz + (dz / d) * ARCHMAGE.keepDistance;
+    if (s.anim[i] !== ANIM.walk) s.walk(i);
+  }
+
+  private cast(ctx: BossContext, i: number): void {
+    ctx.swarm.act(i, ANIM.cast, ARCHMAGE.castTime);
+    this.castUntil = ctx.now + ARCHMAGE.castTime;
+  }
+
+  private missiles(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, hx, hz } = ctx;
+    const base = Math.atan2(hz - s.z[i], hx - s.x[i]);
+    const n = this.crowned ? ARCHMAGE.risenMissiles : ARCHMAGE.missiles;
+    for (let k = 0; k < n; k++) {
+      const a = base + (k - (n - 1) / 2) * ARCHMAGE.missileGap;
+      hazards.shoot(
+        s.x[i],
+        s.z[i],
+        Math.cos(a),
+        Math.sin(a),
+        ARCHMAGE.missileSpeed,
+        ARCHMAGE.missileDamage,
+        18,
+        ARCANE,
+      );
+    }
+  }
+
+  /** The hero is on him: the ground under his feet will blow up as he goes. */
+  private startBlink(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, now } = ctx;
+    this.blinkTimer = ARCHMAGE.blinkEvery;
+    this.blinkAt = now + ARCHMAGE.blinkWarn;
+    s.mode[i] = MODE.hold;
+    s.act(i, ANIM.cast, ARCHMAGE.blinkWarn);
+    hazards.strike(now, ARCHMAGE.blinkWarn, ARCHMAGE.blinkDamage, {
+      shape: "circle",
+      x: s.x[i],
+      z: s.z[i],
+      radius: ARCHMAGE.blinkRadius,
+      color: ARCANE,
+    });
+  }
+
+  /** Gone, and back `blinkDistance` from the hero, on the side he stood (within a quarter turn). */
+  private blink(ctx: BossContext, i: number): void {
+    const { swarm: s, hazards, hx, hz, rng, effects } = ctx;
+    this.blinkAt = -1;
+    hazards.cues?.emit("blinkOut", s.x[i], s.z[i]);
+    const a = Math.atan2(s.z[i] - hz, s.x[i] - hx) + (rng() - 0.5) * Math.PI * 0.5;
+    const x = hx + Math.cos(a) * ARCHMAGE.blinkDistance;
+    const z = hz + Math.sin(a) * ARCHMAGE.blinkDistance;
+    effects?.zap(s.x[i], s.z[i], x, z, ARCANE);
+    s.moveTo(i, x, z);
+    s.walk(i);
+    hazards.cues?.emit("blinkIn", x, z);
+  }
+
+  /** Half HP: every gold banner near the hero turns red again, and his fans grow. */
+  private retake(ctx: BossContext, i: number): void {
+    const { swarm: s, hx, hz } = ctx;
+    this.crowned = true;
+    this.status = CROWNED;
+    this.cast(ctx, i);
+    const lost = ctx.banners?.retake(hx, hz, ARCHMAGE.retakeReach) ?? 0;
+    if (lost > 0) ctx.announce?.("大法師奪回了王旗！");
+    ctx.effects?.blast(s.x[i], s.z[i], 3, ARCANE);
+    ctx.hazards.cues?.emit("bossPhase", s.x[i], s.z[i], 0, 2);
+  }
+
+  /** His ultimate: only the ground our gold banners guard is spared. */
+  private verdict(ctx: BossContext, i: number): void {
+    const { now, hx, hz, banners, rng } = ctx;
+    const shelter = this.shelter;
+    shelter.length = 0;
+    for (const b of banners?.gold ?? []) {
+      if (Math.hypot(b.x - hx, b.z - hz) <= ARCHMAGE.verdictReach) shelter.push(b.x, b.z);
+    }
+    let radius: number = banners?.def?.guard ?? 0;
+    if (shelter.length === 0) {
+      const a = rng() * Math.PI * 2;
+      shelter.push(hx + Math.cos(a) * ARCHMAGE.verdictFallback, hz + Math.sin(a) * ARCHMAGE.verdictFallback);
+      radius = ARCHMAGE.verdictFallbackRadius;
+    }
+    this.cast(ctx, i);
+    this.verdictUntil = now + ULTIMATE.warn;
+    ultimate(ctx, i, VERDICT, {
+      shape: "storm",
+      x: hx,
+      z: hz,
+      radius: ARCHMAGE.verdictRadius,
+      safe: shelter,
+      safeRadius: radius,
+      color: VERDICT_LIGHT,
+    });
+  }
+}
+
 /** The controller for a scripted boss, or undefined for enemies that need none. */
 export function createBossBrain(enemy: EnemyId, uid: number): BossBrain | undefined {
   if (enemy === "deathKnight") return new DeathKnightBrain(uid);
@@ -1683,5 +2090,7 @@ export function createBossBrain(enemy: EnemyId, uid: number): BossBrain | undefi
   if (enemy === "sunPriestess") return new SunPriestessBrain(uid);
   if (enemy === "avenger") return new AvengerBrain(uid);
   if (enemy === "archangel") return new ArchangelBrain(uid);
+  if (enemy === "ogreMercenary") return new OgreMercenaryBrain(uid);
+  if (enemy === "archmage") return new ArchmageBrain(uid);
   return undefined;
 }

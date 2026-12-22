@@ -42,6 +42,15 @@ const LOOKS: Record<Exclude<EnemyId, "skeleton">, PlaceholderEnemyLook> = {
   lightbearer: { body: 0xf0e8d0, cloth: 0xf0c040, eyes: 0xffffff },
   avenger: { body: 0xc8c0b0, cloth: 0x8a2a2a, eyes: 0xff6040 },
   archangel: { body: 0xf8f4e8, cloth: 0xf0c850, eyes: 0xffffff },
+  peasant: { body: 0xc8a888, cloth: 0x7a5a3a, eyes: 0xff6a5a },
+  halberdier: { body: 0x9aa0ac, cloth: 0x8a2a2a, eyes: 0xff6a5a },
+  crossbowman: { body: 0x8a8a92, cloth: 0x6a3a2a, eyes: 0xff6a5a },
+  horseArcher: { body: 0x9a7a5a, cloth: 0x8a2a2a, eyes: 0xff6a5a },
+  royalKnight: { body: 0xb0b8c4, cloth: 0x9a2a3a, eyes: 0xff6a5a },
+  armoredGiant: { body: 0x8a929e, cloth: 0x5a2a2a, eyes: 0xffa040 },
+  plagueDoctor: { body: 0x3a3a3a, cloth: 0x2a2a30, eyes: 0x9aff5a },
+  ogreMercenary: { body: 0x8a9a5a, cloth: 0x6a4a2a, eyes: 0xffc040 },
+  archmage: { body: 0xd8c8b8, cloth: 0x5a2a8a, eyes: 0xd08aff },
 };
 
 function placeholderFor(id: EnemyId): UnitSource {

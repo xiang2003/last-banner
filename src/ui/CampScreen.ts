@@ -49,7 +49,7 @@ export class CampScreen {
   constructor(
     parent: HTMLElement,
     private readonly progress: Progress,
-    private readonly actions: { start: () => void; back: () => void },
+    private readonly actions: { start: () => void; back: () => void; ending: () => void },
     private readonly sound?: SoundSink,
   ) {
     this.root = el(parent, "div", "menu menu-camp");
@@ -224,6 +224,14 @@ export class CampScreen {
       const row = el(stats, "div", "camp-record");
       el(row, "span", "camp-record-label", label);
       el(row, "span", "camp-record-value", value);
+    }
+
+    if (this.progress.endingSeen) {
+      const row = el(this.body, "div", "camp-ending");
+      button(row, "menu-button small", "重看結局", () => {
+        this.sound?.play("uiPick");
+        this.actions.ending();
+      });
     }
 
     this.endlessRecords();

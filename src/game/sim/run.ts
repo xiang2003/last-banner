@@ -23,8 +23,10 @@ declare const process: { env: Record<string, string | undefined> };
  * Keep recruited soldiers (army), disband them as soon as they join (solo), army with a maxed camp,
  * a maxed camp that has cleared the abyss and builds around the demons it can now recruit (demon),
  * or a maxed camp that has won both earlier stages and picks freely (veteran: the swamp's camp).
+ * "royal" is the citadel's camp: maxed, the first four stages won, free picks.
  */
-export type Picks = "solo" | "army" | "maxed" | "demon" | "veteran" | "lizard" | "conqueror" | "celestial";
+export type Picks =
+  "solo" | "army" | "maxed" | "demon" | "veteran" | "lizard" | "conqueror" | "celestial" | "royal";
 
 const MAXED_BOOSTS: RunBoosts = boostsFor(
   Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
@@ -50,7 +52,7 @@ const SWAMP_CLEARED_BOOSTS: RunBoosts = boostsFor(
   ["graveyard", "abyss", "swamp"],
 );
 
-/** A camp that has won every stage: the heavenly host joins its recruits (M12d's "celestial" runs). */
+/** A camp that has won the first four stages: the heavenly host joins its recruits ("celestial", "royal"). */
 const HEAVEN_CLEARED_BOOSTS: RunBoosts = boostsFor(
   Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
   new Set(UNLOCK_IDS),
@@ -181,7 +183,7 @@ export function play(
           ? DEMON_BOOSTS
           : picks === "lizard" || picks === "conqueror"
             ? SWAMP_CLEARED_BOOSTS
-            : picks === "celestial"
+            : picks === "celestial" || picks === "royal"
               ? HEAVEN_CLEARED_BOOSTS
               : NO_BOOSTS;
   session.restart(boosts, heroId, stageId, endless);

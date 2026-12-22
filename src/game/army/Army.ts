@@ -18,6 +18,7 @@ import {
   type SynergyId,
   type TraitFx,
 } from "../../content/army";
+import type { Banners } from "../Banners";
 import type { Effects } from "../../render/Effects";
 import type { Cues } from "../cues";
 import { AWAKEN } from "../../content/upgrades";
@@ -182,6 +183,8 @@ export class Army {
   heroGuard: HeroGuard | null = null;
   /** The banner hero's aura, if its hero has one (set by the session). */
   heroBanner: HeroBanner | null = null;
+  /** The stage's war banners: the gold ones quicken the soldiers near them (set by the session). */
+  warBanners: Banners | null = null;
   /** 衝鋒號: when the horn sounds next, and until when the soldiers attack faster. */
   private hornAt = 0;
   private hornUntil = -Infinity;
@@ -1331,6 +1334,7 @@ export class Army {
     if (now < s.berserkUntil) mul *= SYNERGY.hordeBerserkSpeed;
     if (s.def.class === "marksman" && this.classAt(s, 1)) mul *= SYNERGY.marksmanAttackSpeed;
     if (this.bannered(s)) mul *= this.heroBanner!.attackSpeedMul;
+    if (this.warBanners?.guards(s.position.x, s.position.z)) mul *= this.warBanners.def!.guardSpeed;
     mul *= this.upgrades.attackSpeedMul ?? 1;
     if (now < this.hornUntil) mul *= AWAKEN.warhorn.attackSpeedMul;
     return mul * this.auraBonus(s, "attackSpeed");

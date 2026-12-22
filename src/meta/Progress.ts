@@ -6,6 +6,7 @@ import {
   armoryDef,
   boostsFor,
   openedFactions,
+  openedSoldiers,
   unlockDef,
   type ArmoryId,
   type RunBoosts,
@@ -16,7 +17,7 @@ import { ENEMY_IDS, type EnemyId } from "../content/enemies";
 import { EVOLUTIONS, formsOf, type FormId } from "../content/evolutions";
 import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes";
 import { SECRETS, SECRET_IDS, SECRET_MERIT, type SecretId } from "../content/secrets";
-import { DEFAULT_STAGE, STAGE_IDS, stageDef, type StageId } from "../content/stages";
+import { DEFAULT_STAGE, LAST_STAGE, STAGE_IDS, stageDef, type StageId } from "../content/stages";
 import type { WeaponId } from "../content/upgrades";
 import type { RunReport } from "../game/Session";
 
@@ -210,10 +211,12 @@ export interface RunOutcome {
   endless: { seconds: number; kills: number; best: EndlessBest | null } | null;
   /** Names of the stages this run's win opened. */
   opened: string[];
-  /** Names of the factions this run's win brought into the recruit pool. */
+  /** Names of the factions and lone soldiers this run's win brought into the recruit pool. */
   joined: string[];
   /** Names of the secrets this run found for the first time. */
   secrets: string[];
+  /** The last battlefield fell for the first time: show the ending before the results. */
+  ending: boolean;
 }
 
 /** The part of `localStorage` used here, so tests can pass a plain object. */
@@ -266,6 +269,11 @@ export class Progress {
   /** Whether stage `id` can be fought (it needs no earlier stage, or that one has been won). */
   stageOpen(id: StageId): boolean {
     return stageOpenIn(this.data, id);
+  }
+
+  /** Whether the last battlefield has been won: the camp's codex can play the ending again. */
+  get endingSeen(): boolean {
+    return this.data.cleared.includes(LAST_STAGE);
   }
 
   /** Remember the stage picked for the next visit. */
@@ -346,11 +354,16 @@ export class Progress {
     d.secrets.push(...found);
     const closed = STAGE_IDS.filter((id) => !this.stageOpen(id));
     const before = openedFactions(d.cleared);
+    const soldiersBefore = openedSoldiers(d.cleared);
+    const hadEnding = this.endingSeen;
     if (report.won && !d.cleared.includes(report.stage)) d.cleared.push(report.stage);
     const opened = closed.filter((id) => this.stageOpen(id)).map((id) => stageDef(id).name);
     const joined = openedFactions(d.cleared)
       .filter((id) => !before.includes(id))
       .map((id) => FACTIONS[id].name);
+    for (const id of openedSoldiers(d.cleared)) {
+      if (!soldiersBefore.includes(id)) joined.push(SOLDIERS[id].name);
+    }
     const merit = lines.reduce((sum, l) => sum + l.amount, 0);
     const records: string[] = [];
     let endless: RunOutcome["endless"] = null;
@@ -385,7 +398,17 @@ export class Progress {
     const after = d.codex.enemies.length + d.codex.soldiers.length + d.codex.forms.length;
     this.save();
     const secrets = found.map((id) => SECRETS.find((s) => s.id === id)!.name);
-    return { lines, merit, records, discovered: after - codexBefore, endless, opened, joined, secrets };
+    return {
+      lines,
+      merit,
+      records,
+      discovered: after - codexBefore,
+      endless,
+      opened,
+      joined,
+      secrets,
+      ending: this.endingSeen && !hadEnding,
+    };
   }
 
   /** The save as a text code, to carry it to another browser. */

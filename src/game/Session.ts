@@ -31,6 +31,7 @@ import {
 import type { Effects } from "../render/Effects";
 import { defaultRng, deriveSeed, seededRng, type Rng } from "../util/rng";
 import type { Army } from "./army/Army";
+import { Banners, type BannerEvent } from "./Banners";
 import { Chests } from "./Chests";
 import { DamageMeter } from "./DamageMeter";
 import type { Cues } from "./cues";
@@ -128,6 +129,8 @@ export interface RunReport {
   secrets: SecretId[];
 }
 
+/** The light a captured war banner gives off. */
+const BANNER_LIGHT = 0xffd060;
 const STILL: MoveVector = { x: 0, z: 0 };
 const DEFS: readonly EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id]);
 const ANNOUNCE_TIME = 3.5;
@@ -165,6 +168,8 @@ export class Session {
   readonly pools = new Pools();
   /** The stage's pillars of light (none on a stage without them). */
   readonly pillars = new Pillars();
+  /** The stage's war banners (none on a stage without them). */
+  readonly banners = new Banners();
   /** The stage's hidden puzzle (none on a stage without one). */
   readonly secrets = new Secrets();
   /** Boons from secrets solved this run, in order. */
@@ -323,6 +328,7 @@ export class Session {
       eruptions: this.eruptions,
       pillars: this.pillars,
       pools: this.pools,
+      banners: this.banners,
       announce: (text) => this.announce(text),
     };
     parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
@@ -337,6 +343,8 @@ export class Session {
     };
     parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value);
     parts.hero.onWings = () => this.wingsBlast();
+    parts.army.warBanners = this.banners;
+    this.banners.onEvent = (event, x, z) => this.onBanner(event, x, z);
     this.secrets.onEvent = (event, x, z, value) => this.onSecret(event, x, z, value);
     this.restart();
   }
@@ -362,6 +370,9 @@ export class Session {
     this.eruptions.use(this.stage.eruptions);
     this.pools.use(this.stage.pools);
     this.pillars.use(this.stage.pillars);
+    this.banners.use(this.stage.banners);
+    swarm.rouseHaste = this.stage.banners?.haste ?? 1;
+    swarm.rouseDamage = this.stage.banners?.damage ?? 1;
     this.secrets.use(secretFor(stageId));
     this.boons.length = 0;
     this.solved.length = 0;
@@ -383,6 +394,7 @@ export class Session {
     this.loadout.startSoldierDraftSize = boosts.startSoldierChoices;
     this.loadout.startSkillDraftSize = boosts.startSkillChoices;
     this.loadout.factions = new Set([...BASE_FACTIONS, ...boosts.factions]);
+    this.loadout.soldiers = new Set(boosts.soldiers);
     this.rerolls = boosts.rerolls;
     this.banishes = boosts.banishes;
     for (const w of this.weapons.values()) w.clear(this.ctx);
@@ -497,6 +509,7 @@ export class Session {
         this.streams.hazard,
         this.hazards.cues,
       );
+      this.banners.update(dt, now, hx, hz, swarm, this.hazards.cues);
       this.secrets.update(dt, hx, hz);
     } else {
       this.deadFor += dt;
@@ -539,10 +552,15 @@ export class Session {
         swarm.critMul = this.critMul;
         // 熔岩之心: every burn stack on the hero sharpens its weapons.
         const heat = this.boons.includes("magmaHeart") ? 1 + BOON.magmaHeart.perStack * hero.burnStacks : 1;
+        // 殘旗歸位: beside one of our banners the weapons hit harder.
+        const pride =
+          this.boons.includes("bannerHome") && this.banners.guards(hx, hz)
+            ? 1 + BOON.bannerHome.weaponDamage
+            : 1;
         for (const [id, w] of this.weapons) {
           const multi = MULTI_SHOT_WEAPONS.has(id);
           this.ctx.extraShots = multi ? this.extraShots : 0;
-          swarm.damageMul = this.weaponDamageMul * heat * (multi ? this.shotDamageMul : 1);
+          swarm.damageMul = this.weaponDamageMul * heat * pride * (multi ? this.shotDamageMul : 1);
           swarm.source = id;
           swarm.damageType = MAGIC_WEAPONS.has(id) ? "magic" : "physical";
           w.update(dt, this.ctx);
@@ -890,6 +908,21 @@ export class Session {
     this.announce(`${BOONS.angelWings.name}！`);
   }
 
+  /** A war banner taken (golden light throws the enemies back and mends the hero) or lost again. */
+  private onBanner(event: BannerEvent, x: number, z: number): void {
+    const { swarm, hero, cues, effects } = this.parts;
+    const def = this.banners.def!;
+    if (event === "lost") {
+      cues?.emit("bannerLost", x, z, def.guard);
+      return;
+    }
+    swarm.forEachAliveInRadius(x, z, def.shoveRadius, (i) => swarm.shove(i, x, z, def.shove));
+    hero.heal(hero.maxHp * def.heal);
+    effects?.ring(x, z, def.shoveRadius, BANNER_LIGHT, 0.5);
+    cues?.emit("bannerCapture", x, z, def.shoveRadius);
+    this.announce("奪回戰旗！附近的兵種攻速提升");
+  }
+
   /** A step of the stage's secret: tell the player, and grant the boon once it is solved. */
   private onSecret(event: SecretEvent, x: number, z: number, value: number): void {
     const def = this.secrets.def!;
@@ -911,11 +944,13 @@ export class Session {
         break;
       case "key":
         cues?.emit("secretKey", x, z);
-        this.announce("拾得一把金鑰匙——它在指引某處");
+        this.announce(
+          p.kind === "carry" ? "拾起一面破舊的旗——它想回到出發的地方" : "拾得一把金鑰匙——它在指引某處",
+        );
         break;
       case "sealed":
         cues?.emit("secretFail", x, z);
-        this.announce("聖匣被封印著");
+        this.announce(p.kind === "carry" ? "空的旗座，等著一面旗" : "聖匣被封印著");
         break;
       case "solved":
         cues?.emit("secretSolve", x, z);
@@ -942,6 +977,9 @@ export class Session {
         break;
       case "angelWings":
         hero.wings = BOON.angelWings;
+        break;
+      case "bannerHome":
+        this.banners.captureMul = BOON.bannerHome.captureMul;
         break;
     }
   }

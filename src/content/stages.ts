@@ -1,5 +1,12 @@
 import type { EnemyId } from "./enemies";
-import { ABYSS_SCENERY, HEAVEN_SCENERY, STAGE1_SCENERY, SWAMP_SCENERY, type ScenerySet } from "./scenery";
+import {
+  ABYSS_SCENERY,
+  CITADEL_SCENERY,
+  HEAVEN_SCENERY,
+  STAGE1_SCENERY,
+  SWAMP_SCENERY,
+  type ScenerySet,
+} from "./scenery";
 
 /**
  * The battlefields. Each is ten minutes of its faction, then a final boss whose fall wins the run.
@@ -88,6 +95,35 @@ export interface PillarDef {
   shield: number;
 }
 
+/**
+ * War banners: fixed spots on the ground (a jittered grid, the same every run), each flying the
+ * usurper's red banner. The common crowd near a red one moves and hits harder; a hero that stands by
+ * it long enough captures it, and it guards the army in gold from then on.
+ */
+export interface BannerDef {
+  /** Grid cell size in metres; each cell holds a banner with probability `density`. */
+  cell: number;
+  density: number;
+  /** The crowd within this of a red banner moves `haste` × and hits `damage` ×. */
+  aura: number;
+  haste: number;
+  damage: number;
+  /** The hero captures a red banner by standing within this for `captureSeconds`… */
+  captureRadius: number;
+  captureSeconds: number;
+  /** …and away from it the progress drains at this share of the rate it fills. */
+  drain: number;
+  /** Capturing heals the hero this share of its max HP and shoves the enemies within `shoveRadius`. */
+  heal: number;
+  shoveRadius: number;
+  /** Shove speed (m/s). */
+  shove: number;
+  /** Soldiers within this of a gold banner attack `guardSpeed` × as fast; a gold banner also shelters
+   *  from the usurper's ultimate this far. */
+  guard: number;
+  guardSpeed: number;
+}
+
 export interface Stage {
   name: string;
   /** One line for the stage select screen. */
@@ -113,6 +149,7 @@ export interface Stage {
   eruptions?: EruptionDef;
   pools?: PoolDef;
   pillars?: PillarDef;
+  banners?: BannerDef;
 }
 
 const GRAVEYARD: Stage = {
@@ -316,14 +353,14 @@ const SWAMP: Stage = {
 
 const HEAVEN: Stage = {
   name: "天穹之門",
-  blurb: "天界的大理石門前。光柱輪流照下，站在光裡的敵人得到護盾，大天使守著最後的門。",
+  blurb: "天界的大理石門前。光柱輪流照下，站在光裡的敵人得到護盾，大天使守著門後的歸途。",
   bossAt: 600,
   finalBoss: "archangel",
   victory: "大天使折翼，天穹之門開了！",
   countdown: "大天使降臨",
   hpMul: 1.45,
   meritMul: 2.5,
-  // The last gate: every earlier battlefield won.
+  // The gate: every earlier battlefield won.
   after: ["graveyard", "abyss", "swamp"],
   waves: [
     { from: 0, rateMul: 1, weights: { angelApprentice: 3, gateWarden: 1 } },
@@ -411,16 +448,90 @@ const HEAVEN: Stage = {
   },
 };
 
-export type StageId = "graveyard" | "abyss" | "swamp" | "heaven";
+const CITADEL: Stage = {
+  name: "淪陷王城",
+  blurb: "宮廷大法師篡位，王國軍調轉槍口。站在紅旗旁奪回戰旗，金旗會守護你的部隊。",
+  bossAt: 600,
+  finalBoss: "archmage",
+  victory: "篡位大法師倒下，王城光復！",
+  countdown: "篡位大法師現身",
+  hpMul: 1.6,
+  meritMul: 3,
+  // The last battlefield: past the gate, home.
+  after: ["heaven"],
+  waves: [
+    { from: 0, rateMul: 1, weights: { peasant: 3, halberdier: 1 } },
+    { from: 60, rateMul: 1, weights: { peasant: 2, halberdier: 3 } },
+    { from: 120, rateMul: 1, weights: { peasant: 2, halberdier: 4, crossbowman: 1 } },
+    { from: 180, rateMul: 1, weights: { peasant: 1, halberdier: 4, crossbowman: 1, horseArcher: 1 } },
+    { from: 240, rateMul: 1, weights: { halberdier: 4, crossbowman: 1, horseArcher: 1, royalKnight: 1 } },
+    {
+      from: 300,
+      rateMul: 1,
+      weights: { peasant: 3, halberdier: 4, crossbowman: 2, horseArcher: 1, royalKnight: 1 },
+    },
+    { from: 360, rateMul: 1, weights: { halberdier: 4, crossbowman: 2, horseArcher: 2, royalKnight: 2 } },
+    {
+      from: 420,
+      rateMul: 1,
+      weights: { peasant: 3, halberdier: 3, crossbowman: 2, horseArcher: 2, royalKnight: 2 },
+    },
+    // The ogre's minute: fewer, so the duel reads. Peasants for him to throw.
+    { from: 480, rateMul: 0.6, weights: { peasant: 3, halberdier: 3, crossbowman: 1 } },
+    { from: 540, rateMul: 1, weights: { halberdier: 4, crossbowman: 2, horseArcher: 2, royalKnight: 3 } },
+    // The usurper: a thin crowd to keep the hero moving.
+    { from: 600, rateMul: 0.1, weights: { peasant: 3, halberdier: 2 } },
+  ],
+  events: [
+    { at: 120, enemy: "armoredGiant", count: 1, announce: "鐵甲巨人出現！擊倒可得寶箱" },
+    { at: 180, enemy: "plagueDoctor", count: 1, announce: "瘟疫醫生帶來了毒瓶！" },
+    { at: 240, enemy: "armoredGiant", count: 1, announce: "鐵甲巨人出現！" },
+    { at: 300, enemy: "plagueDoctor", count: 1, announce: "瘟疫醫生出現！" },
+    { at: 360, enemy: "armoredGiant", count: 2, announce: "兩名鐵甲巨人！" },
+    { at: 420, enemy: "plagueDoctor", count: 2, announce: "瘟疫醫生集結！" },
+    { at: 480, enemy: "ogreMercenary", count: 1, announce: "食人魔傭兵收了篡位者的金幣" },
+    { at: 540, enemy: "armoredGiant", count: 2, announce: "鐵甲巨人來襲！" },
+    { at: 600, enemy: "archmage", count: 1, announce: "篡位大法師現身，叛軍伏地", clearsField: true },
+  ],
+  look: {
+    sky: 0x171b22,
+    ambient: [0xc4d2e6, 0x20242c],
+    sun: 0xffd8b0,
+    floor: ["#363a42", "#3d424b", "#444a54", "#2f333a", "#4c4a4a"],
+    specks: ["#7a4a34", "#6a7280"],
+    stones: { color: 0x6c727c, shape: "slab" },
+  },
+  scenery: CITADEL_SCENERY,
+  banners: {
+    cell: 16,
+    density: 0.6,
+    aura: 5,
+    haste: 1.25,
+    damage: 1.2,
+    captureRadius: 2.5,
+    captureSeconds: 3,
+    drain: 0.5,
+    heal: 0.1,
+    shoveRadius: 6,
+    shove: 9,
+    guard: 6,
+    guardSpeed: 1.2,
+  },
+};
+
+export type StageId = "graveyard" | "abyss" | "swamp" | "heaven" | "citadel";
 /** In stage select order. */
 export const STAGES: Readonly<Record<StageId, Stage>> = {
   graveyard: GRAVEYARD,
   abyss: ABYSS,
   swamp: SWAMP,
   heaven: HEAVEN,
+  citadel: CITADEL,
 };
 export const STAGE_IDS = Object.keys(STAGES) as StageId[];
 export const DEFAULT_STAGE: StageId = "graveyard";
+/** Winning it for the first time ends the story. */
+export const LAST_STAGE: StageId = "citadel";
 
 export function stageDef(id: StageId): Stage {
   return STAGES[id];

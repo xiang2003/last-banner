@@ -43,6 +43,8 @@ export interface SoldierDef {
    * this share of damage (−0.05 per extra star). Auras of one kind do not stack.
    */
   aura?: { radius: number; attackSpeed?: number; damageTaken?: number };
+  /** It can only be recruited once this stage has been won (on top of its faction being open). */
+  opensAfter?: StageId;
   /** Its hits are spells (magic damage); without it, physical. */
   magic?: true;
   /** Share of damage this soldier takes (its own armour; 1 = none). */
@@ -458,6 +460,37 @@ export const SOLDIERS = {
     aura: { radius: 5 },
     ward: 0.06,
   },
+  // The king's men, back under the banner once the citadel is free. Last, so that a camp without
+  // them drafts exactly as it did before they existed.
+  halberdier: {
+    name: "長戟兵",
+    unit: "halberdier",
+    faction: "kingdom",
+    class: "guardian",
+    role: "melee",
+    opensAfter: "citadel",
+    blurb: "持長戟的王國衛士，攻擊距離最長，橫掃身前敵人",
+    maxHp: 145,
+    damage: 17,
+    cooldown: 0.95,
+    range: 1.3,
+    splash: 0.9,
+  },
+  crossbowman: {
+    name: "弩手",
+    unit: "crossbowman",
+    faction: "kingdom",
+    class: "marksman",
+    role: "ranged",
+    opensAfter: "citadel",
+    blurb: "上弦慢、弩箭快而重，射程很遠",
+    maxHp: 85,
+    damage: 32,
+    cooldown: 1.5,
+    range: 10,
+    projectileSpeed: 28,
+    splash: 0,
+  },
 } as const satisfies Record<string, SoldierDef>;
 
 export type SoldierId = keyof typeof SOLDIERS;
@@ -751,6 +784,26 @@ export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
   lightbearer: [
     { name: "聖光灼燒", text: "每次脈動灼傷並減速範圍內的敵人", fx: { pulseDamage: 12 } },
     { name: "聖域", text: "每次脈動再給範圍內兵種 6% 最大生命的護盾", fx: { pulseShield: 0.06 } },
+  ],
+  halberdier: [
+    { name: "拒馬", text: "打中的敵人被長戟頂退並減速 1.5 秒", fx: { shove: 4, slow: 1.5 } },
+    {
+      name: "橫掃千軍",
+      text: "每第 4 次攻擊橫掃 2.6 公尺內所有敵人，定身 0.8 秒",
+      fx: { every: { n: 4, radius: 2.6, damageMul: 1.4, root: 0.8 } },
+    },
+  ],
+  crossbowman: [
+    {
+      name: "破甲弩箭",
+      text: "弩箭貫穿 1 名敵人，被射中的敵人 2 秒內受到所有傷害 +25%",
+      fx: { pierce: 1, expose: 2 },
+    },
+    {
+      name: "爆裂弩箭",
+      text: "每第 3 箭在命中處炸開 1.8 公尺，傷害 ×1.5",
+      fx: { every: { n: 3, radius: 1.8, damageMul: 1.5 } },
+    },
   ],
 };
 
