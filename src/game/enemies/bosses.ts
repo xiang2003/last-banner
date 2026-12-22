@@ -382,7 +382,7 @@ export const ARCHMAGE = {
   missileDamage: 12,
   /** Blink: with the hero within `blinkNear`, he is gone after `blinkWarn` and the spot blows up. */
   blinkNear: 3,
-  blinkEvery: 7,
+  blinkEvery: 9,
   blinkWarn: 0.6,
   blinkDistance: 8,
   blinkRadius: 2.8,

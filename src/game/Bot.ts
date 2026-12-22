@@ -190,7 +190,7 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
 
 /** The bot goes for a red war banner this near (nearer with a boss up), above this HP share. */
 const BANNER_SEEK = 14;
-const BANNER_SEEK_DUEL = 8;
+const BANNER_SEEK_DUEL = 4;
 const BANNER_HP = 0.5;
 
 const DEFENSIVE = new Set(["vigor", "armor", "regen"]);

@@ -864,7 +864,7 @@ export const ENEMIES = {
     speedMax: 2.2,
     radius: 0.45,
     scale: 1,
-    contactDamage: 4,
+    contactDamage: 3,
     xp: 1,
     clipSpeed: 1.6,
     // Longer and thinner than the gate warden's: a step aside is enough, stepping back is not.
@@ -1009,7 +1009,7 @@ export const ENEMIES = {
     knockback: 0,
     elite: true,
     boss: true,
-    hpMul: 240,
+    hpMul: 175,
     speedMin: 2,
     speedMax: 2,
     radius: 0.9,
