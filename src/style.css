@@ -1597,6 +1597,10 @@ body {
   background: linear-gradient(160deg, rgb(200 170 90 / 0.45), rgb(30 32 48 / 0.6));
 }
 
+.stage-citadel {
+  background: linear-gradient(160deg, rgb(150 50 60 / 0.45), rgb(26 32 46 / 0.65));
+}
+
 .hero-role {
   font-size: 12px;
   opacity: 0.8;
@@ -1994,6 +1998,94 @@ html {
   .ui-traits,
   .ui-army {
     top: calc(var(--edge-top) + 112px);
+  }
+}
+
+/* The ending: a few lines over the dark, then the totals of the whole campaign. */
+.menu.menu-ending {
+  z-index: 6;
+  gap: 14px;
+  padding: calc(var(--edge-top) + 16px) 20px calc(var(--edge-bottom) + 16px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  justify-content: safe center;
+  background: radial-gradient(ellipse at 50% 35%, #3a2a14 0%, #14121a 55%, #08080c 100%);
+  text-align: center;
+}
+
+.ending-flag {
+  flex: none;
+  position: relative;
+  width: 64px;
+  height: 76px;
+}
+
+.ending-flag::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 0;
+  width: 4px;
+  height: 76px;
+  background: #8a6a3a;
+}
+
+.ending-flag::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 4px;
+  width: 48px;
+  height: 34px;
+  background: linear-gradient(90deg, #f5b92c, #d48e18);
+  /* Tattered edge. */
+  clip-path: polygon(0 0, 100% 0, 88% 22%, 100% 40%, 80% 58%, 94% 78%, 74% 100%, 40% 88%, 0 100%);
+}
+
+.ending-title {
+  font-size: 28px;
+  letter-spacing: 0.2em;
+  color: var(--ui-gold);
+}
+
+.ending-line {
+  max-width: 34em;
+  font-size: 15px;
+  line-height: 1.7;
+  text-wrap: balance;
+  margin-bottom: 8px;
+  animation: ending-in 0.9s both;
+}
+
+@keyframes ending-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.ending-totals {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 8px 26px;
+  margin: 6px 0;
+  animation: ending-in 0.9s both;
+}
+
+.ending-total-label {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.ending-total-value {
+  font-size: 18px;
+  color: var(--ui-gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ending-line,
+  .ending-totals {
+    animation: none;
   }
 }
 

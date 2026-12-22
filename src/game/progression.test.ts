@@ -95,6 +95,17 @@ describe("Loadout", () => {
     for (const id of demons) expect(offered()).toContain(`recruit:${id}`);
   });
 
+  it("offers a soldier of an open faction that a stage opens only once that stage is won", () => {
+    const l = new Loadout();
+    l.reset("whirl");
+    const offered = () => l.recruitCandidates().map(offerKey);
+    expect(offered()).toContain("recruit:footman");
+    expect(offered()).not.toContain("recruit:halberdier");
+    l.soldiers = new Set(["halberdier"]);
+    expect(offered()).toContain("recruit:halberdier");
+    expect(offered()).not.toContain("recruit:crossbowman");
+  });
+
   it("a larger recruit draft shows more soldiers", () => {
     const l = new Loadout();
     l.reset("whirl");

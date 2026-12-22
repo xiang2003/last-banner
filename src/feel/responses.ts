@@ -353,5 +353,18 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
     shake: 0.6,
     hitStop: 0.15,
   },
+  // 淪陷王城: war banners, the ogre and the usurper.
+  bannerTouch: { fx: { id: "manaBurst", palette: GOLD, priority: 2 }, sound: "uiMove" },
+  bannerCapture: {
+    fx: { id: "fireRing", palette: GOLD, sizeOption: "reach", priority: 4, life: 1.4 },
+    sound: "warhorn",
+    shake: 0.25,
+    hitStop: 0.06,
+  },
+  bannerLost: { fx: { id: "darkExplosion", palette: BLOOD, priority: 3 }, sound: "voidBurst", shake: 0.2 },
+  taunt: { fx: { id: "heavyLanding", palette: BLOOD, priority: 3 }, sound: "frenzy", shake: 0.15 },
+  ogreThrow: { fx: { id: "dirtExplosion", life: 0.8, priority: 2 }, sound: "axeThrow", shake: 0.08 },
+  blinkOut: { fx: { id: "implosion", palette: VIOLET, priority: 3 }, sound: "soulDrop" },
+  blinkIn: { fx: { id: "manaBurst", palette: VIOLET, priority: 3 }, sound: "summon" },
   victory: { fx: { id: "levelUp", priority: 5, options: { text: "VICTORY!" } }, sound: "victory" },
 };

@@ -20,7 +20,7 @@ import { endTitle, runRecord, sourceName, dpsText } from "./runRecord";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 
 /** Seconds the death animation plays before the game-over panel appears. */
-const GAME_OVER_DELAY = 1.4;
+export const GAME_OVER_DELAY = 1.4;
 /** Below this share of HP the screen edge pulses red. */
 const LOW_HP = 0.3;
 /** The kill counter pops every this many kills. */
@@ -325,7 +325,7 @@ export class GameUi {
       ...outcome.records.map((r) => `新紀錄：${r}`),
       ...(outcome.discovered > 0 ? [`圖鑑新增 ${outcome.discovered} 項`] : []),
       ...outcome.opened.map((name) => `新戰場開啟：${name}`),
-      ...outcome.joined.map((name) => `新陣營加入招募：${name}`),
+      ...outcome.joined.map((name) => `加入招募：${name}`),
       ...outcome.secrets.map((name) => `發現秘密：${name}`),
     ];
     if (notes.length > 0) el(this.meritBox, "div", "ui-merit-notes", notes.join("　"));
@@ -359,6 +359,7 @@ export class GameUi {
       curses: s.curses,
       boons: s.boons,
       key: s.secrets.hasKey,
+      carried: s.secrets.def?.puzzle.kind === "carry" ? "banner" : "key",
     });
 
     this.updateArmy();

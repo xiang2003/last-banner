@@ -23,6 +23,32 @@ const glow = (color: number, opacity = 1) =>
 const solid = (color: number) => new THREE.MeshLambertMaterial({ color });
 const flat = (g: THREE.BufferGeometry) => g.rotateX(-Math.PI / 2);
 
+/** A faded gold cloth with a torn edge on a wooden pole. */
+function tatteredFlag(): THREE.Group {
+  const flag = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 6), solid(0x7a5a34));
+  pole.position.y = 1.15;
+  const shape = new THREE.Shape();
+  const outline: Spot[] = [
+    [0, 0],
+    [1.1, 0],
+    [0.95, -0.2],
+    [1.1, -0.35],
+    [0.85, -0.5],
+    [0.95, -0.7],
+    [0.4, -0.65],
+    [0, -0.75],
+  ];
+  outline.forEach(([x, y], k) => (k === 0 ? shape.moveTo(x, y) : shape.lineTo(x, y)));
+  const cloth = new THREE.Mesh(
+    new THREE.ShapeGeometry(shape),
+    new THREE.MeshBasicMaterial({ color: 0xc89a3c, side: THREE.DoubleSide }),
+  );
+  cloth.position.set(0.05, 2.25, 0);
+  flag.add(pole, cloth);
+  return flag;
+}
+
 /** One site's parts: what stays, what glows while waiting, what shows once lit. */
 interface Site {
   x: number;
@@ -51,6 +77,8 @@ export class SecretView {
   private glints: THREE.Mesh[] = [];
   private progress: THREE.Mesh | null = null;
   private readonly key: THREE.Group;
+  /** The old banner of 淪陷王城, lying in wait or on the hero's back. */
+  private readonly flag: THREE.Group;
   private readonly lantern: THREE.Mesh;
 
   constructor(private readonly secrets: Secrets) {
@@ -66,6 +94,8 @@ export class SecretView {
     halo.position.y = -0.55;
     this.key.add(ring, shaft, bit, halo);
     this.key.visible = false;
+    this.flag = tatteredFlag();
+    this.flag.visible = false;
     this.lantern = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), glow(0x7ad8ff));
     this.lantern.visible = false;
   }
@@ -119,18 +149,27 @@ export class SecretView {
         (mote.material as THREE.MeshBasicMaterial).opacity = (0.4 + 0.6 * flicker(k)) * Math.min(1, t * 8);
       });
     }
-    this.key.visible = s.keyOnGround;
-    if (s.keyOnGround) {
+    const carry = p.kind === "carry";
+    this.flag.visible = carry && (s.keyOnGround || s.hasKey);
+    if (this.flag.visible) {
+      // Leaning in the ground, or upright on the hero's back.
+      if (s.hasKey) this.flag.position.set(hx - 0.25, 0.5, hz - 0.25);
+      else this.flag.position.set(s.keyX, 0, s.keyZ);
+      this.flag.rotation.z = s.hasKey ? 0.05 * Math.sin(now * 6) : 0.3;
+    }
+    this.key.visible = s.keyOnGround && !carry;
+    if (this.key.visible) {
       this.key.position.set(s.keyX, 0.75 + Math.sin(now * 3) * 0.12, s.keyZ);
       this.key.rotation.y = now * 2;
     }
-    const showGlints = s.hasKey && p.kind === "key";
+    const goal = p.kind === "key" ? p.site : p.kind === "carry" ? p.home : null;
+    const showGlints = s.hasKey && goal !== null;
     for (const [k, g] of this.glints.entries()) {
       g.visible = showGlints;
       if (!showGlints) continue;
       // A spark leaves the hero toward the reliquary every so often and fades on the way.
       const t = (now * 0.45 + k / GLINTS) % 1;
-      const [sx, sz] = (p as { site: Spot }).site;
+      const [sx, sz]: Spot = goal;
       const d = Math.hypot(sx - hx, sz - hz) || 1;
       const along = 1 + t * Math.min(9, d);
       g.position.set(
@@ -147,8 +186,8 @@ export class SecretView {
     const old = this.group.children.slice();
     this.group.clear();
     for (const child of old) {
-      // The key and the lantern are kept for every stage.
-      if (child === this.key || child === this.lantern) continue;
+      // The key, the old banner and the lantern are kept for every stage.
+      if (child === this.key || child === this.flag || child === this.lantern) continue;
       child.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
@@ -162,7 +201,7 @@ export class SecretView {
     this.motes = [];
     this.glints = [];
     this.progress = null;
-    this.group.add(this.key, this.lantern);
+    this.group.add(this.key, this.flag, this.lantern);
     if (!def) return;
     const p = def.puzzle;
     secretSites(def).forEach(([x, z], k) => {
@@ -178,7 +217,7 @@ export class SecretView {
         this.group.add(mote);
       }
     }
-    if (p.kind === "key") {
+    if (p.kind === "key" || p.kind === "carry") {
       for (let k = 0; k < GLINTS; k++) {
         const g = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 4), glow(0xffb030));
         g.visible = false;
@@ -279,6 +318,30 @@ export class SecretView {
         root.add(box, sealed, ember, lit);
         return { x, z, ember, lit, sealed };
       }
+      case "carry": {
+        // First the empty socket near the start, then the mound the old banner stands in.
+        const home = k === 0;
+        const stone = new THREE.Mesh(
+          home
+            ? new THREE.CylinderGeometry(0.4, 0.55, 0.35, 8)
+            : new THREE.CylinderGeometry(0.3, 0.7, 0.2, 7),
+          solid(STONE),
+        );
+        stone.position.y = home ? 0.17 : 0.1;
+        const ember = new THREE.Mesh(
+          flat(home ? new THREE.CircleGeometry(0.16, 12) : new THREE.CircleGeometry(1.1, 24)),
+          glow(def.color, 0.4),
+        );
+        ember.position.y = home ? 0.37 : 0.03;
+        const lit = new THREE.Group();
+        if (home) {
+          const planted = tatteredFlag();
+          planted.position.y = 0.25;
+          lit.add(planted, beam(), ring);
+        }
+        root.add(stone, ember, lit);
+        return { x, z, ember, lit };
+      }
     }
   }
 
@@ -299,7 +362,8 @@ export class SecretView {
 
   /** Glowing specks strewn from near the start toward the sites. */
   private trail(def: SecretDef): void {
-    const sites = secretSites(def);
+    // The old banner's embers lead to it alone, not back to its socket.
+    const sites = def.puzzle.kind === "carry" ? [def.puzzle.from] : secretSites(def);
     const cx = sites.reduce((s, p) => s + p[0], 0) / sites.length;
     const cz = sites.reduce((s, p) => s + p[1], 0) / sites.length;
     const dist = Math.hypot(cx, cz);

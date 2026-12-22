@@ -121,7 +121,7 @@ export class EnemyAI {
           dirX,
           dirZ,
           def.shotSpeed ?? 10,
-          def.shotDamage ?? 6,
+          (def.shotDamage ?? 6) * s.mightOf(i),
           range * 1.6,
           def.pool ? BALANCE.poison.color : undefined,
           0,
@@ -167,7 +167,7 @@ export class EnemyAI {
       s.mode[i] = MODE.hold;
       s.timer[i] = windup;
       s.act(i, ANIM.attack, windup + 0.2);
-      this.hazards.strike(now, windup, def.thrustDamage ?? 8, {
+      this.hazards.strike(now, windup, (def.thrustDamage ?? 8) * s.mightOf(i), {
         shape: "line",
         x: s.x[i],
         z: s.z[i],

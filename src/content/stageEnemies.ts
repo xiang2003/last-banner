@@ -21,6 +21,8 @@ export const BOSS_SUMMONS: Readonly<Record<ScriptedId, readonly EnemyId[]>> = {
   sunPriestess: ["blowgunHunter"],
   avenger: [],
   archangel: ["pegasusKnight", "angelApprentice"],
+  ogreMercenary: ["halberdier", "peasant"],
+  archmage: ["royalKnight", "halberdier"],
 };
 
 /** Who `id` can bring onto the field besides itself. */

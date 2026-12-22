@@ -196,6 +196,17 @@ export type CueName =
   | "hellfire"
   /** A pillar of light starts to glow (it lights up after its warning); size = its radius. */
   | "pillarLight"
+  /** The hero starts to take a war banner; it is ours; the usurper took it back. size = its radius. */
+  | "bannerTouch"
+  | "bannerCapture"
+  | "bannerLost"
+  /** The ogre's taunt hastens the men around him; size = the radius. */
+  | "taunt"
+  /** The ogre throws a peasant. */
+  | "ogreThrow"
+  /** The usurper vanishes / appears where he blinked to. */
+  | "blinkOut"
+  | "blinkIn"
   /** A herald's rally hastens the enemies around it; size = the radius. */
   | "rally"
   /** A lightbearer (or the Archangel) wards the enemies around it; size = the radius. */
