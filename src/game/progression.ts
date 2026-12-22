@@ -18,6 +18,7 @@ import {
   type EndlessBoostId,
 } from "../content/endless";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
+import type { FusionId } from "../content/fusions";
 import { PROMOTION_CARDS } from "../content/relics";
 import {
   AWAKEN,
@@ -30,6 +31,7 @@ import {
 } from "../content/upgrades";
 import { shuffled, weightedOrder, type Rng } from "../util/rng";
 import { Roster } from "./army/Roster";
+import { describeFusion, fuse, fusionCards } from "./fusion";
 
 export const MAX_WEAPONS = 6;
 export const MAX_PASSIVES = 6;
@@ -51,10 +53,20 @@ export const OWNED_UPGRADE_WEIGHT = 1.7;
  * A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. An
  * elite's chest offers upgrades too. The camp's opening drafts come before the first enemy: a new
  * soldier (startSoldier), a new weapon or passive (startSkill). A rune draft (the swamp's secret)
- * raises one passive to its max level at once; a promotion (將星) raises one soldier a star.
+ * raises one passive to its max level at once; a promotion (將星) raises one soldier a star; a fusion
+ * (融合之核) makes one new skill of a complete recipe.
  */
 export type DraftKind =
-  "upgrade" | "recruit" | "chest" | "evolve" | "corrupt" | "startSoldier" | "startSkill" | "rune" | "promote";
+  | "upgrade"
+  | "recruit"
+  | "chest"
+  | "evolve"
+  | "corrupt"
+  | "startSoldier"
+  | "startSkill"
+  | "rune"
+  | "promote"
+  | "fuse";
 
 /** Whether `kind` is one of the camp's opening drafts. */
 export function isOpeningDraft(kind: DraftKind): kind is "startSoldier" | "startSkill" {
@@ -77,6 +89,8 @@ export type Offer =
   | { kind: "promote"; id: SoldierId; from: number; star: number }
   /** Evolve a max-level weapon into one of its forms (a soul crystal's draft). */
   | { kind: "evolve"; id: WeaponId; form: FormId }
+  /** 融合之核: turn a completed recipe's weapons into one fused skill. */
+  | { kind: "fuse"; id: FusionId }
   /** Endless mode, everything maxed: a small boost that stacks; `stacks` is the count after taking it. */
   | { kind: "endless"; id: EndlessBoostId; stacks: number }
   /** Endless mode's corruption draft: take a curse for more merit, or refuse. */
@@ -138,6 +152,10 @@ export class Loadout {
   readonly passives = new Map<PassiveId, number>();
   /** Weapons that have evolved, and into which form. */
   readonly evolved = new Map<WeaponId, FormId>();
+  /** Every form taken this run, also those a fusion has used up since (for the codex). */
+  readonly formsTaken = new Set<FormId>();
+  /** Fused skills, by the weapon whose slot they took (it stays at its max level). */
+  readonly fused = new Map<WeaponId, FusionId>();
   readonly roster = new Roster();
   /** Cards banished this run (`offerKey`): they are never offered again. */
   readonly banished = new Set<string>();
@@ -158,6 +176,8 @@ export class Loadout {
   reset(startingWeapon: WeaponId): void {
     this.weapons.clear();
     this.evolved.clear();
+    this.formsTaken.clear();
+    this.fused.clear();
     this.passives.clear();
     this.banished.clear();
     this.boosts.clear();
@@ -196,11 +216,12 @@ export class Loadout {
     }));
   }
 
-  /** Weapons at their max level that have not evolved yet, in the order they were first taken. */
+  /** Weapons at their max level that have neither evolved nor fused yet, in the order they were first taken. */
   evolvable(): WeaponId[] {
     const out: WeaponId[] = [];
     for (const [id, level] of this.weapons) {
-      if (level >= WEAPONS[id].levels.length && !this.evolved.has(id)) out.push(id);
+      if (level < WEAPONS[id].levels.length || this.evolved.has(id) || this.fused.has(id)) continue;
+      out.push(id);
     }
     return out;
   }
@@ -221,6 +242,11 @@ export class Loadout {
       .promotions()
       .slice(0, PROMOTION_CARDS)
       .map(({ type, from, star }) => ({ kind: "promote", id: type, from, star }));
+  }
+
+  /** 融合之核's cards: every complete recipe (none when a fusion has just used up what it needs). */
+  fuseOffers(): Offer[] {
+    return fusionCards(this).map((id) => ({ kind: "fuse", id }));
   }
 
   /** The cards of a soul crystal bound to `weapon`: its three forms. */
@@ -302,7 +328,10 @@ export class Loadout {
     else if (offer.kind === "passive") this.passives.set(offer.id, offer.level);
     else if (offer.kind === "recruit") this.roster.recruit(offer.id);
     else if (offer.kind === "promote") this.roster.promote(offer.id, offer.from);
-    else if (offer.kind === "evolve") this.evolved.set(offer.id, offer.form);
+    else if (offer.kind === "evolve") {
+      this.evolved.set(offer.id, offer.form);
+      this.formsTaken.add(offer.form);
+    } else if (offer.kind === "fuse") fuse(this, offer.id);
     else if (offer.kind === "endless") this.boosts.set(offer.id, offer.stacks);
   }
 
@@ -371,6 +400,7 @@ export function describeOffer(offer: Offer): {
     const form = formInfo(offer.id, offer.form);
     return { title: form.name, tag: `${WEAPONS[offer.id].name}・進化`, text: form.blurb };
   }
+  if (offer.kind === "fuse") return describeFusion(offer.id);
   if (offer.kind === "recruit") {
     const def = SOLDIERS[offer.id];
     const tag = offer.isNew ? "新兵種" : offer.star > 1 ? `合成 ★${offer.star}` : "增援";

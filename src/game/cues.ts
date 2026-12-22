@@ -264,6 +264,27 @@ export type CueName =
   | "relicPickup"
   /** 將星 raised a soldier; value = its star now. */
   | "promote"
+  /** 融合技: a recipe has just been completed; a 融合之核 has fused its weapons (at the hero). */
+  | "fusionReady"
+  | "fuse"
+  /** 噬血龍捲: the tornado sets off (size: its reach) and dies down (value: the kills it made). */
+  | "tornadoRise"
+  | "tornadoEnd"
+  /** 深淵地裂: a rift opens both ways from the hero (size: how far, value: its heading); it swallows one. */
+  | "abyssRift"
+  | "riftSwallow"
+  /** 千刃歸巢: a blade is left hanging (size: how many now), all fly home (value: how many), one cuts. */
+  | "bladeHang"
+  | "bladesHome"
+  | "bladeHome"
+  /** 巡行聖光: a pillar is about to land (value: seconds until then); a walking one burns its ground. */
+  | "pilgrimCall"
+  | "pilgrimLight"
+  /** 時停霜域: time stops (value: seconds), a shot shatters in it, an enemy bursts, time moves on. */
+  | "timeStop"
+  | "shotFrozen"
+  | "timeBurst"
+  | "timeFlow"
   /** A weapon evolved; value = index of the form (0..2). */
   | "evolve"
   /** A passive reached its max level and awakened. */
