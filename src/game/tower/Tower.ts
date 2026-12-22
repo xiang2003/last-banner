@@ -330,18 +330,15 @@ export class Tower {
   /** Go in: the field stands still, and nothing of it follows. */
   private enter(): void {
     const { hero, swarm, army, gems, chests, crystals, relics, banners, hazards, effects, time } = this.host;
-    const things = [gems.putAside(), chests.putAside(), crystals.putAside(), relics.putAside()];
+    const things = [gems, chests, crystals, relics, banners].map((t) => t.putAside());
     const crowd = swarm.putAside();
     const { summonCap } = swarm;
-    // Our gold banners guard their own ground only.
-    const gold = banners.gold.splice(0);
     const outsideRng = swarm.useRng(() => this.rng());
     this.field = (seconds) => {
       for (const back of things) back();
       crowd(seconds);
       swarm.summonCap = summonCap;
       swarm.useRng(outsideRng);
-      banners.gold.push(...gold);
       for (const brain of this.host.bosses) delay(brain, seconds);
     };
     this.leftAt = time.value;

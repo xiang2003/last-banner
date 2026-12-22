@@ -54,6 +54,13 @@ export class Banners {
     this.nextTick = 0;
   }
 
+  /** No banner stands anywhere until the function returned is called (通天塔). */
+  putAside(): () => void {
+    const { def } = this;
+    this.def = null;
+    return () => void (this.def = def);
+  }
+
   /** Calls `each(x, z, state)` for every banner within `reach` of (x, z); `state` once touched. */
   forEachBanner(
     x: number,

@@ -143,9 +143,9 @@ function trackDamage(session: Session): RunResult["taken"] {
   return taken;
 }
 
-/** True on the step where `elapsed` passes a multiple of `every` seconds. */
-function crossed(elapsed: number, every: number): boolean {
-  return Math.floor(elapsed / every) !== Math.floor((elapsed - STEP) / every);
+/** True on the step where `clock` passes a multiple of `every` seconds. */
+function crossed(clock: number, every: number): boolean {
+  return Math.floor(clock / every) !== Math.floor((clock - STEP) / every);
 }
 
 /** One line on the boss fight in progress: boss HP and ward, distance to the hero, crowd size. */
@@ -159,7 +159,7 @@ function traceBoss(session: Session, swarm: EnemySwarm, hero: Hero): void {
     }
   }
   console.info(
-    `  ${Math.round(session.elapsed)}s hero ${Math.round(hero.hp)} | ${bar.name} ${Math.round(bar.hp)}/${Math.round(bar.maxHp)}` +
+    `  ${Math.round(session.time)}s hero ${Math.round(hero.hp)} | ${bar.name} ${Math.round(bar.hp)}/${Math.round(bar.maxHp)}` +
       ` ${bar.invulnerable ? "warded " : ""}${bar.status} | ${d.toFixed(1)} m | alive ${swarm.alive}`,
   );
 }
@@ -254,7 +254,7 @@ export function play(
       floor.seconds += STEP;
       floor.lost = (lostSoFar() - lostBefore) / hero.maxHp;
     } else if (tower.phase === "rest" && floors.length > 0) floors.at(-1)!.cleared = true;
-    if (process.env.SIM_TRACE && crossed(session.elapsed, 20)) traceBoss(session, swarm, hero);
+    if (process.env.SIM_TRACE && crossed(session.time, 20)) traceBoss(session, swarm, hero);
   }
   const won = session.state === "won";
   return {

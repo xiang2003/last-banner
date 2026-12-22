@@ -18,7 +18,7 @@ import {
 } from "../../test-support/towerRun";
 
 /** What lies and stands on the field. */
-const field = ({ session, swarm, gems }: Run) => ({
+const field = ({ session, swarm, gems, hero }: Run) => ({
   elapsed: session.elapsed,
   uids: Array.from(swarm.uid.slice(0, swarm.count)),
   alive: swarm.alive,
@@ -27,6 +27,7 @@ const field = ({ session, swarm, gems }: Run) => ({
   crystals: session.crystals.count,
   relics: session.relics.count,
   summonCap: swarm.summonCap,
+  banners: session.banners.nearestRed(hero.position.x, hero.position.z, 60) !== null,
 });
 
 const bossHp = ({ swarm, session }: Run) => swarm.maxHp[swarm.indexOf(session.tower.bosses[0])];
@@ -145,9 +146,17 @@ describe("inside the tower", () => {
     step(run);
     const before = field(run);
     expect(before.alive).toBeGreaterThan(1);
+    expect(before.banners).toBe(true);
     session.choose(0);
     expect(session.tower.inside).toBe(true);
-    expect(field(run)).toMatchObject({ alive: 1, gems: 0, chests: 0, crystals: 0, relics: 0 });
+    expect(field(run)).toMatchObject({
+      alive: 1,
+      gems: 0,
+      chests: 0,
+      crystals: 0,
+      relics: 0,
+      banners: false,
+    });
     expect(session.hazards.list).toHaveLength(0);
     wait(run, 5);
     expect(session.elapsed).toBe(before.elapsed);

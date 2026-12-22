@@ -501,6 +501,8 @@ const CLIMBS: readonly { at: number; floors: readonly [number, number] }[] = [
 ];
 /** No build climbs for ever. */
 const HIGHEST_FLOOR = 20;
+/** Fights longer than this (s) are listed, and none may take three times as long. */
+const LONG_FIGHT = 240;
 
 it.concurrent("the tower: how high each hero climbs", { timeout: 3_600_000 }, async ({ expect }) => {
   if (process.env.SIM_ONLY !== "tower") return;
@@ -514,6 +516,7 @@ it.concurrent("the tower: how high each hero climbs", { timeout: 3_600_000 }, as
   const laws = new Map(LAW_IDS.map((id) => [id, { fought: 0, fell: 0, seconds: 0, lost: 0 }]));
   const medians: number[] = [];
   let highest = 0;
+  let longest = 0;
   const jobs = entries.flatMap(({ at }) =>
     heroes.flatMap((hero) =>
       seeds.map((seed) => ({
@@ -540,7 +543,13 @@ it.concurrent("the tower: how high each hero climbs", { timeout: 3_600_000 }, as
         const cleared = floors.filter((f) => f.cleared).length;
         all.push(cleared);
         highest = Math.max(highest, cleared);
-        for (const f of floors)
+        for (const f of floors) {
+          // A fight that will not end is as bad as one that cannot be won.
+          longest = Math.max(longest, f.seconds);
+          if (f.seconds > LONG_FIGHT)
+            lines.push(
+              `long: ${Math.round(f.seconds)}s ${hero} #${seeds[k]} ${f.bosses.join("+")} [${f.laws}]`,
+            );
           for (const id of f.laws) {
             const l = laws.get(id)!;
             l.fought++;
@@ -548,6 +557,7 @@ it.concurrent("the tower: how high each hero climbs", { timeout: 3_600_000 }, as
             l.lost += f.lost;
             if (!f.cleared) l.fell++;
           }
+        }
         const pace = floors.map((f) => `${Math.round(f.seconds)}s/${Math.round(f.lost * 100)}%`).join(" ");
         const by = `${last.bosses.join("+")} [${last.laws.join(" ")}]`;
         lines.push(
@@ -571,4 +581,5 @@ it.concurrent("the tower: how high each hero climbs", { timeout: 3_600_000 }, as
     expect(medians[k]).toBeLessThanOrEqual(floors[1]);
   });
   expect(highest).toBeLessThanOrEqual(HIGHEST_FLOOR);
+  expect(longest).toBeLessThanOrEqual(LONG_FIGHT * 3);
 });
