@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { UnitSource } from "../assets/unitLoader";
-import { ENEMIES, ENEMY_CLIPS, ENEMY_IDS, type EnemyId } from "../content/enemies";
+import { ENEMIES, ENEMY_CLIPS, ENEMY_IDS, ENEMY_INDEX, type EnemyId } from "../content/enemies";
 import { ANIM, type EnemySwarm } from "../game/EnemySwarm";
 import { applyUnitMaterials } from "./materials";
 import { artSize, BOSS_CROWN, ELITE_ARROW, markerSprite } from "./markers";
@@ -50,27 +50,26 @@ export class EnemyModels {
   private readonly radius = new Map<number, number>();
   private frame = 0;
 
-  constructor(sources: Record<EnemyId, UnitSource>) {
-    ENEMY_IDS.forEach((id, kind) => {
-      if (ENEMIES[id].render !== "skinned") return;
-      const source = sources[id];
-      const scene = cloneSkinned(source.scene);
-      applyUnitMaterials(scene, { teamHue: TEAM_HUES.hostile });
-      const find = (name: string) => THREE.AnimationClip.findByName(source.animations, name);
-      const walk = find(ENEMY_CLIPS.walk);
-      const death = find(ENEMY_CLIPS.death);
-      if (!walk || !death) throw new Error(`EnemyModels: ${id} lacks Walk / Death1`);
-      const attack = find(ENEMY_CLIPS.attack) ?? walk;
-      const def = ENEMIES[id];
-      const cast = find(("castClip" in def && def.castClip) || ENEMY_CLIPS.cast) ?? attack;
-      const clips: THREE.AnimationClip[] = [];
-      clips[ANIM.walk] = walk;
-      clips[ANIM.attack] = attack;
-      clips[ANIM.cast] = cast;
-      clips[ANIM.death] = death;
-      this.templates.set(kind, { scene, clips });
-      this.radius.set(kind, ENEMIES[id].radius);
-    });
+  /** Add an elite or boss type once its model is loaded (types the swarm draws are ignored). */
+  add(id: EnemyId, source: UnitSource): void {
+    const def = ENEMIES[id];
+    if (def.render !== "skinned") return;
+    const kind = ENEMY_INDEX[id];
+    const scene = cloneSkinned(source.scene);
+    applyUnitMaterials(scene, { teamHue: TEAM_HUES.hostile });
+    const find = (name: string) => THREE.AnimationClip.findByName(source.animations, name);
+    const walk = find(ENEMY_CLIPS.walk);
+    const death = find(ENEMY_CLIPS.death);
+    if (!walk || !death) throw new Error(`EnemyModels: ${id} lacks Walk / Death1`);
+    const attack = find(ENEMY_CLIPS.attack) ?? walk;
+    const cast = find(("castClip" in def && def.castClip) || ENEMY_CLIPS.cast) ?? attack;
+    const clips: THREE.AnimationClip[] = [];
+    clips[ANIM.walk] = walk;
+    clips[ANIM.attack] = attack;
+    clips[ANIM.cast] = cast;
+    clips[ANIM.death] = death;
+    this.templates.set(kind, { scene, clips });
+    this.radius.set(kind, def.radius);
   }
 
   /** Match the models to the swarm. `dt` 0 freezes their animation (paused game). */

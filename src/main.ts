@@ -1,15 +1,14 @@
 import * as THREE from "three";
 import { CONFIG } from "./config";
 import { Sfx } from "./audio/Sfx";
-import { bakeEnemyVats, loadEnemySources } from "./assets/enemyKit";
-import { placeholderHero } from "./assets/placeholderUnit";
-import { createSoldierKit, loadSoldierSources } from "./assets/soldierKit";
-import { loadUnit } from "./assets/unitLoader";
-import { ARMY } from "./content/army";
+import { GameAssets, type RunNeeds } from "./assets/GameAssets";
+import { createSoldierKit } from "./assets/soldierKit";
+import { ARMY, BASE_FACTIONS, SOLDIERS, type SoldierId } from "./content/army";
 import { BALANCE, enemyHpAt } from "./content/balance";
-import { ENEMIES } from "./content/enemies";
+import { ENEMIES, ENEMY_INDEX } from "./content/enemies";
 import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
 import { secretClearings } from "./content/secrets";
+import { stageEnemies } from "./content/stageEnemies";
 import { DEFAULT_STAGE, STAGES, type StageId } from "./content/stages";
 import { FrameProfile, type ProfileSummary } from "./debug/FrameProfile";
 import { Hud } from "./debug/Hud";
@@ -27,6 +26,7 @@ import { Hazards } from "./game/Hazards";
 import { Hero } from "./game/Hero";
 import { Input, type MoveVector } from "./game/Input";
 import { Session } from "./game/Session";
+import { Tutorial } from "./game/Tutorial";
 import { Progress } from "./meta/Progress";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
@@ -44,12 +44,14 @@ import { SecretView } from "./render/SecretView";
 import { VentView } from "./render/VentView";
 import { CampScreen } from "./ui/CampScreen";
 import { watchTouch } from "./ui/dom";
-import { GameUi } from "./ui/GameUi";
+import { GameUi, recruitsIn } from "./ui/GameUi";
 import { HeroSelect } from "./ui/HeroSelect";
+import { LoadingScreen } from "./ui/LoadingScreen";
 import { PauseMenu } from "./ui/PauseMenu";
 import { Settings, type SettingsData } from "./ui/Settings";
 import { StageSelect } from "./ui/StageSelect";
 import { TitleScreen } from "./ui/TitleScreen";
+import { TutorialView } from "./ui/TutorialView";
 import { createGround, SCATTER_EXTENT } from "./world/Ground";
 import { buildScenery, loadSceneryModels, planScenery } from "./world/Scenery";
 import { seededRng } from "./util/rng";
@@ -58,6 +60,10 @@ const STILL: MoveVector = { x: 0, z: 0 };
 /** Power saver: the most frames drawn a second, and the share of the pixel-effect budget kept. */
 const SAVER_FPS = 60;
 const SAVER_FX = 0.5;
+/** Seconds between enemies baked ahead of a run while the menus are up. */
+const BAKE_EVERY = 0.15;
+/** The soldier already standing on the title screen (the default hero's own). */
+const TITLE_SOLDIERS: readonly SoldierId[] = ["footman"];
 
 interface BenchResult extends ProfileSummary {
   at: number;
@@ -126,9 +132,20 @@ function eachTask(n: number, step: () => void): Promise<void> {
 
 async function main(): Promise<void> {
   const app = document.getElementById("app")!;
-  const loading = app.appendChild(document.createElement("div"));
-  loading.className = "loading";
-  loading.textContent = "LOADING…";
+  const loading = new LoadingScreen(app);
+  const storage = typeof localStorage === "undefined" ? undefined : localStorage;
+  const progress = new Progress(storage);
+
+  // Only what the title shows is loaded before it; the rest follows as it is needed (GameAssets).
+  const assets = new GameAssets(CONFIG.vatFps, (id, source, vat) => {
+    if (vat) swarm.dress(ENEMY_INDEX[id], vat);
+    else models.add(id, source);
+  });
+  const titleHero = progress.heroOpen(progress.data.hero) ? progress.data.hero : HERO_IDS[0];
+  const titleNeeds: RunNeeds = { hero: titleHero, enemies: [], soldiers: TITLE_SOLDIERS };
+  const titleModels = assets.prepare(titleNeeds);
+  let sceneryLoaded = 0;
+  loading.show("載入中…", () => (assets.progress(titleNeeds) + sceneryLoaded) / 2);
 
   const view = new PixelView(app, CONFIG.pixelHeight);
   const renderer = view.renderer;
@@ -143,7 +160,10 @@ async function main(): Promise<void> {
   scene.add(sun);
   const ground = createGround(STAGES[DEFAULT_STAGE].look);
   scene.add(ground.object);
-  const sceneryModels = await loadSceneryModels(CONFIG.sceneryUrl).catch((err: unknown) => {
+  const sceneryModels = await loadSceneryModels(
+    CONFIG.sceneryUrl,
+    (fraction) => (sceneryLoaded = fraction),
+  ).catch((err: unknown) => {
     // Scenery is decoration: the battlefield still works on the bare floor and stones.
     console.warn(`[scenery] ${CONFIG.sceneryUrl} failed to load`, err);
     return null;
@@ -207,25 +227,16 @@ async function main(): Promise<void> {
   window.addEventListener("keydown", unlockAudio);
   window.addEventListener("pointerdown", unlockAudio);
 
-  const [heroList, enemyAssets, soldierAssets] = await Promise.all([
-    Promise.all(HERO_IDS.map((id) => loadUnit(heroDef(id).unit, placeholderHero))),
-    loadEnemySources(),
-    loadSoldierSources(),
-  ]);
-  const heroAssets = Object.fromEntries(HERO_IDS.map((id, k) => [id, heroList[k]])) as Record<
-    HeroId,
-    (typeof heroList)[number]
-  >;
-  let heroAsset = heroAssets[HERO_IDS[0]];
+  await titleModels;
+  let heroAsset = assets.hero(titleHero);
 
   const hero = new Hero(heroAsset, BALANCE.hero);
   scene.add(hero.object);
 
   const time: THREE.IUniform<number> = { value: 0 };
-  const vats = bakeEnemyVats(enemyAssets, CONFIG.vatFps);
-  const swarm = new EnemySwarm(enemyKinds(vats), time, gameSwarmOptions());
+  const swarm = new EnemySwarm(enemyKinds({}), time, gameSwarmOptions());
   scene.add(swarm.group);
-  const models = new EnemyModels(enemyAssets);
+  const models = new EnemyModels();
   scene.add(models.group);
 
   const gems = new Gems({
@@ -238,7 +249,10 @@ async function main(): Promise<void> {
   const effects = new Effects();
   scene.add(effects.group);
 
-  const army = new Army(createSoldierKit(soldierAssets), { enemyRadius: ENEMIES.skeleton.radius, effects });
+  const army = new Army(
+    createSoldierKit((id) => assets.soldier(id)),
+    { enemyRadius: ENEMIES.skeleton.radius, effects },
+  );
   scene.add(army.group);
 
   const shadows = new BlobShadows(CONFIG.enemyCapacity + ARMY.maxSoldiers + 1);
@@ -279,6 +293,8 @@ async function main(): Promise<void> {
     fxPool.clear();
     shake.clear();
     hitStop.clear();
+    // Already in for a run started from the menus; a restart from the console may change stage.
+    assets.wantEnemies(needsOf(session.heroId, session.stageId, session.endless).enemies);
   };
   const spawn = (n: number) => {
     const hp = enemyHpAt(session.elapsed);
@@ -286,13 +302,11 @@ async function main(): Promise<void> {
   };
   spawn(CONFIG.stressEnemies);
 
-  const storage = typeof localStorage === "undefined" ? undefined : localStorage;
   // Phones start in power-saver mode; the pause menu turns it off.
   const phone = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   const settings = new Settings(storage, { saver: phone });
   /** Power saver: draws at most SAVER_FPS frames a second. */
   const pacer = new FramePacer();
-  const progress = new Progress(storage);
   const applySettings = (data: SettingsData) => {
     sfx.setVolume(data.volume);
     sfx.setMuted(data.muted);
@@ -304,29 +318,64 @@ async function main(): Promise<void> {
 
   /** Wear the hero's model (only when it changes: a swap rebuilds the skinned clone). */
   const wearHero = (id: HeroId) => {
-    if (heroAssets[id] === heroAsset) return;
-    heroAsset = heroAssets[id];
+    const asset = assets.hero(id);
+    if (asset === heroAsset) return;
+    heroAsset = asset;
     hero.setModel(heroAsset);
   };
 
+  /** What a run has to have loaded before it starts. */
+  const needsOf = (id: HeroId, stageId: StageId, endless: boolean): RunNeeds => {
+    const own = heroDef(id).startSoldier;
+    const enemies = stageEnemies(stageId, endless, progress.boosts().cleared);
+    return { hero: id, enemies, soldiers: own ? [own] : [] };
+  };
+  /** Every soldier the next run could offer. */
+  const recruitable = (): SoldierId[] => {
+    const factions = new Set([...BASE_FACTIONS, ...progress.boosts().factions]);
+    return (Object.keys(SOLDIERS) as SoldierId[]).filter((id) => factions.has(SOLDIERS[id].faction));
+  };
+  /** In the background from the title on: the last battlefield, the soldiers, the other heroes. */
+  const loadAhead = () => {
+    const { stage, endless } = progress.data;
+    assets.wantEnemies(needsOf(titleHero, stage, endless).enemies);
+    assets.wantSoldiers(recruitable());
+    assets.wantHeroes(HERO_IDS.filter((id) => progress.heroOpen(id)));
+  };
+
   // Screens: the menus freeze the world behind them; a run plays it.
-  let mode: "title" | "camp" | "heroes" | "stages" | "run" = "title";
+  let mode: "title" | "camp" | "heroes" | "stages" | "loading" | "run" = "title";
   /** Where Esc on the hero select goes back to. */
   let heroesFrom: "title" | "camp" = "title";
   /** The hero picked on the hero select, waiting for a stage. */
   let chosenHero: HeroId = session.heroId;
-  const startRun = (
+  /** Start a run: at once when its models are in, else behind a loading screen. */
+  const startRun = async (
     id: HeroId = session.heroId,
     stageId: StageId = session.stageId,
     endless: boolean = session.endless,
   ) => {
-    mode = "run";
     title.hide();
     camp.hide();
     heroes.hide();
     stages.hide();
+    const needs = needsOf(id, stageId, endless);
+    if (!assets.ready(needs)) {
+      mode = "loading";
+      loading.show(`前往${STAGES[stageId].name}…`, () => assets.progress(needs));
+      await assets.prepare(needs);
+      wearHero(id);
+      dressStage(stageId);
+      // Compile and upload what just arrived behind the loading screen, not in the first fight.
+      await renderer.compileAsync(scene, follow.camera);
+      renderer.render(scene, follow.camera);
+      loading.hide();
+    }
+    mode = "run";
     wearHero(id);
     dressStage(stageId);
+    assets.wantSoldiers(recruitable());
+    tutorial.reset();
     session.restart(progress.boosts(), id, stageId, endless);
     ui.showOutcome(null);
     ui.visible = true;
@@ -353,11 +402,35 @@ async function main(): Promise<void> {
     ui.showOutcome(progress.recordRun(report));
   };
 
-  const ui = new GameUi(app, session, { again: () => startRun(), camp: () => showMenu("camp") }, sfx);
-  const pause = new PauseMenu(app, session, settings, (data, changed) => {
-    applySettings(data);
-    if (changed === "pause" || changed === "volume") sfx.play("uiPause");
+  const ui = new GameUi(app, session, { again: () => void startRun(), camp: () => showMenu("camp") }, sfx);
+  ui.recruitModels = {
+    ready: (ids) => assets.soldiersReady(ids),
+    load: (ids) => assets.loadSoldiers(ids),
+  };
+  const tutorial = new Tutorial(progress);
+  const lessons = new TutorialView(app, ui.draftNote, () => {
+    sfx.play("uiMove");
+    tutorial.skip();
   });
+  const pause = new PauseMenu(
+    app,
+    session,
+    settings,
+    (data, changed) => {
+      applySettings(data);
+      if (changed === "pause" || changed === "volume") sfx.play("uiPause");
+    },
+    {
+      active: () => tutorial.active,
+      toggle: () => {
+        if (tutorial.active) tutorial.skip();
+        else {
+          progress.replayLessons();
+          tutorial.reset();
+        }
+      },
+    },
+  );
   pause.onRetreat = () => session.retreat();
   ui.onPause = () => pause.toggle();
   const title = new TitleScreen(
@@ -387,13 +460,22 @@ async function main(): Promise<void> {
   const stages = new StageSelect(
     app,
     progress,
-    { start: (id, endless) => startRun(chosenHero, id, endless), back: () => showMenu("heroes") },
+    { start: (id, endless) => void startRun(chosenHero, id, endless), back: () => showMenu("heroes") },
     sfx,
   );
+  /** The hero highlighted last on the hero select. */
+  let shownHero: HeroId = chosenHero;
   heroes.onChoice = (id) => {
+    shownHero = id;
     // Locked heroes are shown too, as a look at what the camp can unlock.
-    if (mode === "heroes") wearHero(id);
+    if (mode !== "heroes") return;
+    if (assets.heroReady(id)) return wearHero(id);
+    // Until its model is in, the one before stays; then the latest choice is worn.
+    void assets.loadHero(id).then(() => {
+      if (mode === "heroes" && shownHero === id) wearHero(id);
+    });
   };
+  stages.onChoice = (id, endless) => assets.wantEnemies(needsOf(chosenHero, id, endless).enemies);
   const hud = new Hud(app, CONFIG.showHud);
   watchTouch();
   const hint = app.appendChild(document.createElement("div"));
@@ -484,7 +566,8 @@ async function main(): Promise<void> {
     autoplay = true;
     god = true;
     if (!keep || mode !== "run") {
-      startRun(heroId ?? session.heroId, stageId ?? session.stageId, endless ?? session.endless);
+      await assets.loadSoldiers(recruitable());
+      await startRun(heroId ?? session.heroId, stageId ?? session.stageId, endless ?? session.endless);
       skip(at);
     }
     benching = true;
@@ -539,11 +622,28 @@ async function main(): Promise<void> {
   follow.snapTo(hero.position);
   // Compile every shader before the first frame so the game does not start with a hitch.
   await renderer.compileAsync(scene, follow.camera);
-  loading.remove();
+  // The session's first army set off its recruit effect, which would hang frozen over the title.
+  feel.clear();
+  fxPool.clear();
+  loading.hide();
+  loadAhead();
 
+  let bakeClock = 0;
   const move: MoveVector = { x: 0, z: 0 };
   const timer = new THREE.Timer();
   timer.connect(document);
+  const tutorialScene = () => ({
+    playing: session.state === "playing" && !pause.paused,
+    draft: session.state === "levelup" ? session.draft : null,
+    heroX: hero.position.x,
+    heroZ: hero.position.z,
+    gems: gems.count,
+    level: session.xp.level,
+    xp: session.xp.xp,
+    soldiers: army.list.length,
+    formation: army.formation,
+    pointing: ui.pointing,
+  });
   /** One frame: simulate `realDt` seconds, draw, and time every part. */
   const tick = (realDt: number) => {
     // Clamp the simulation step so a stalled tab does not teleport the swarm on resume.
@@ -553,7 +653,8 @@ async function main(): Promise<void> {
     const frozen = pause.paused || mode !== "run";
     const simDt = frozen ? 0 : hitStop.step(dt);
     if (mode === "run" && autoplay) {
-      if (session.state === "levelup") session.choose(bot.pick(session));
+      if (session.state === "levelup" && assets.soldiersReady(recruitsIn(session.offers)))
+        session.choose(bot.pick(session));
       bot.steer(session, swarm, gems, move, simDt || BOT_STEP);
       if (god) hero.hp = hero.maxHp;
       hero.immortal = god;
@@ -591,7 +692,14 @@ async function main(): Promise<void> {
     fxLayer.render();
     profile.mark("fx");
     ui.update();
+    lessons.show(mode === "run" && !autoplay ? tutorial.update(dt, tutorialScene()) : null);
     profile.mark("ui");
+
+    bakeClock += realDt;
+    if (mode !== "loading" && bakeClock >= BAKE_EVERY) {
+      bakeClock = 0;
+      assets.bakeAhead();
+    }
 
     const cpu = profile.end();
     frames++;
@@ -607,12 +715,9 @@ async function main(): Promise<void> {
       height: view.height,
       scale: view.scale,
       heroSource: heroAsset.source,
-      enemySource: enemyAssets.skeleton.source,
+      enemySource: assets.enemySource,
       profile,
-      vatTexels: Object.values(vats).reduce(
-        (n, v) => n + v.positions.image.width * v.positions.image.height,
-        0,
-      ),
+      vatTexels: assets.vatTexels,
     });
   };
   renderer.setAnimationLoop((timestamp) => {

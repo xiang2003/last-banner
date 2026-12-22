@@ -8,13 +8,13 @@ import type { EnemyKind, SwarmOptions } from "../EnemySwarm";
 
 /**
  * The swarm's view of every enemy type, in `ENEMY_IDS` order (an enemy's kind is its index).
- * `vats` holds the baked crowd animations of the types drawn by the swarm.
+ * `vats` holds the baked crowd animations of the types drawn by the swarm; the game starts without
+ * them and gives each type its own once it is loaded (EnemySwarm.dress).
  */
 export function enemyKinds(vats: Partial<Record<EnemyId, VatData>>): EnemyKind[] {
   return ENEMY_IDS.map((id): EnemyKind => {
     const def = ENEMIES[id];
     const vat = def.render === "vat" ? vats[id] : undefined;
-    if (def.render === "vat" && !vat) throw new Error(`enemyKinds: ${id} has no baked animation`);
     const elite = "elite" in def && def.elite === true;
     return {
       name: def.name,
