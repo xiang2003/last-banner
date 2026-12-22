@@ -132,6 +132,12 @@ export class Relics {
     return this.picked;
   }
 
+  /** Take every relic off the field; the function returned puts them back (通天塔). */
+  putAside(): () => void {
+    const kept = this.list.splice(0);
+    return () => void this.list.splice(0, this.list.length, ...kept);
+  }
+
   clear(): void {
     this.list.length = 0;
   }

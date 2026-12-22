@@ -53,6 +53,12 @@ export class SoulCrystals {
   /** Drop a crystal for `weapon` at (x, z). Returns false when the pool is full. */
   drop(x: number, z: number, weapon: WeaponId): boolean {
     if (this.count >= SOUL.maxOnField) return false;
+    this.lay(x, z, weapon);
+    this.cues?.emit("soulDrop", x, z);
+    return true;
+  }
+
+  private lay(x: number, z: number, weapon: WeaponId): void {
     const k = this.count++;
     const mesh = this.meshes[k];
     mesh.position.set(x, 0.5, z);
@@ -60,8 +66,18 @@ export class SoulCrystals {
     mesh.visible = true;
     this.weapon[k] = weapon;
     this.magnet[k] = 0;
-    this.cues?.emit("soulDrop", x, z);
-    return true;
+  }
+
+  /** Take every crystal off the field; the function returned puts them back (通天塔). */
+  putAside(): () => void {
+    const kept = this.meshes
+      .slice(0, this.count)
+      .map(({ position: { x, z } }, k) => ({ x, z, weapon: this.weapon[k] }));
+    this.clear();
+    return () => {
+      this.clear();
+      for (const c of kept) this.lay(c.x, c.z, c.weapon);
+    };
   }
 
   /**

@@ -64,6 +64,18 @@ export class Gems {
     this.mesh.count = 0;
   }
 
+  /** Take every gem off the field; the function returned lays them out again (通天塔). */
+  putAside(): () => void {
+    const { count } = this;
+    const columns = [this.x, this.z, this.value, this.magnet, this.phase];
+    const kept = columns.map((column) => column.slice(0, count));
+    this.clear();
+    return () => {
+      columns.forEach((column, k) => column.set(kept[k]));
+      this.count = this.mesh.count = count;
+    };
+  }
+
   /** Magnetise every gem on the field (they all fly to the hero). */
   magnetAll(): void {
     this.magnet.fill(1, 0, this.count);

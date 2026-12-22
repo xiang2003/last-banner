@@ -1765,6 +1765,75 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
       fx.rim(LOOK.ash, 16, x, z, 1.4, 6, 2);
     },
   },
+
+  // ---------- 通天塔 ----------
+  towerRise: {
+    play(fx, x, z) {
+      fx.pillar(x, z, TONES.holy, 0.9, 1.3, 12, { alpha: 0.6 });
+      fx.mark(MARK.cracks, x, z, 4, 3.5, TONES.earth);
+      fx.mark(MARK.shock, x, z, 6, 0.9, TONES.holy, { from: 0.1, param: 0.1 });
+      fx.rim(LOOK.dust, 24, x, z, 2.4, 2.4, 1.4);
+      fx.burst(LOOK.stoneChip, 20, x, 0.4, z, 6, 10);
+    },
+  },
+  towerEnter: {
+    play(fx, x, z) {
+      runes(fx, x, z, 2.6, TONES.arcane, 1.2);
+      fx.mark(MARK.shock, x, z, 5, 0.7, TONES.arcane, { from: 0.1, param: 0.12 });
+    },
+  },
+  towerLeave: {
+    play(fx, x, z) {
+      fx.pillar(x, z, TONES.holy, 0.5, 0.8, 9, { alpha: 0.6 });
+      fx.mark(MARK.shock, x, z, 4, 0.6, TONES.holy, { from: 0.1, param: 0.12 });
+    },
+  },
+  towerClear: {
+    play(fx, x, z, r) {
+      // One thin ring runs all the way to the edge of the arena.
+      fx.mark(MARK.shock, x, z, r, 1.1, TONES.holy, { from: 0.05, param: 0.04 });
+      fx.spiral(LOOK.holyStar, 24, x, z, 2.4, 0.4, 5, 2.6, 0.2, 0.8);
+      fx.rise(LOOK.goldPlus, 12, x, z, 1.4, 2.4, 1);
+    },
+  },
+  starFall: {
+    play(fx, x, z, r) {
+      fx.pillar(x, z, TONES.holy, 0.35, 0.4, 11, { alpha: 0.7 });
+      explode(fx, x, z, r * 0.65, 0.6);
+      fx.mark(MARK.shock, x, z, r, 0.4, TONES.holy, { from: 0.2, param: 0.12 });
+      fx.burst(LOOK.holyStar, 8, x, 0.6, z, 6, 6);
+    },
+    every: 0.1,
+  },
+  lawSplit: {
+    play(fx, x, z, r) {
+      runes(fx, x, z, r, TONES.arcane, 1);
+      fx.mark(MARK.shock, x, z, r + 1, 0.6, TONES.arcane, { from: 0.1, param: 0.14 });
+    },
+  },
+  lawRise: {
+    play(fx, x, z) {
+      fx.pillar(x, z, TONES.shadow, 0.8, 1.1, 9, { alpha: 0.75 });
+      runes(fx, x, z, 2.4, TONES.shadow, 1.2);
+    },
+  },
+  shieldBreak: {
+    play(fx, x, z, r) {
+      fx.mark(MARK.shock, x, z, r + 2.4, 0.5, TONES.holy, { from: 0.2, param: 0.14 });
+      fx.burst(LOOK.goldSpark, 26, x, 1, z, 8, 7);
+      fx.burst(LOOK.stoneChip, 8, x, 1, z, 6, 6);
+    },
+  },
+  mistStep: {
+    play(fx, x, z, r) {
+      fx.mark(MARK.shock, x, z, r, 0.8, TONES.frost, { from: 0.15, param: 0.12 });
+    },
+  },
+  arenaSpring: {
+    play(fx, x, z, r) {
+      fx.mark(MARK.shock, x, z, r, 0.6, TONES.holy, { from: 0.5, param: 0.04 });
+    },
+  },
 };
 
 /** A flask (or a body) bursting in a splash of poison. */

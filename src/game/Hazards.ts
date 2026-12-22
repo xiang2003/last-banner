@@ -118,6 +118,14 @@ export class Hazards {
   private poisonAt = 0;
   /** The stage's fixed poison pools (set by the session). */
   pools?: Pools;
+  /** The round arena everything happens in, if any (通天塔): safe circles are laid inside it. */
+  bounds: {
+    readonly x: number;
+    readonly z: number;
+    readonly radius: number;
+    /** Is (x, z) off the floor, or about to be struck by something that is no hazard of ours? */
+    danger?(x: number, z: number): boolean;
+  } | null = null;
   /** Where landed strikes and enemy shots are reported as moments to feel (set by the session). */
   cues?: Cues;
 
@@ -451,6 +459,7 @@ export class Hazards {
     h.safe.length = 0;
     if (spec.safe) h.safe.push(...spec.safe);
     h.safeRadius = spec.safeRadius ?? 1;
+    if (this.bounds) bringInside(h, this.bounds);
     h.born = now;
     h.at = at;
     h.damage = damage;
@@ -471,6 +480,19 @@ export class Hazards {
     this.list[k] = this.list[this.list.length - 1];
     this.list.pop();
     this.free.push(h);
+  }
+}
+
+/** Move the safe circles of `h` to where one can stand. */
+function bringInside(h: Hazard, bounds: NonNullable<Hazards["bounds"]>): void {
+  const most = Math.max(0, bounds.radius - h.safeRadius * 0.7);
+  for (let k = 0; k < h.safe.length; k += 2) {
+    const dx = h.safe[k] - bounds.x;
+    const dz = h.safe[k + 1] - bounds.z;
+    const d = Math.hypot(dx, dz);
+    if (d <= most) continue;
+    h.safe[k] = bounds.x + (dx / d) * most;
+    h.safe[k + 1] = bounds.z + (dz / d) * most;
   }
 }
 

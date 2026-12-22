@@ -7,6 +7,7 @@ import { ARMORY, ARMORY_IDS, UNLOCK_IDS, boostsFor, NO_BOOSTS, type RunBoosts } 
 import { BALANCE } from "../../content/balance";
 import { DEFAULT_HERO, type HeroId } from "../../content/heroes";
 import type { StageId } from "../../content/stages";
+import type { LawId } from "../../content/tower";
 import { makeArmy, makeGameSwarm, makeGems, makeHero } from "../../test-support/fixtures";
 import { seededRng } from "../../util/rng";
 import type { EnemySwarm } from "../EnemySwarm";
@@ -97,6 +98,21 @@ export interface RunResult {
   alive: number;
   /** Damage the hero took from enemy bodies, telegraphed attacks and shots, and burning. */
   taken: { contact: number; hazard: number; burn: number };
+  /** 通天塔: every floor it fought on, the last one being where it fell (if it did). */
+  floors: FloorResult[];
+}
+
+/** One floor of 通天塔 as a run fought it. */
+export interface FloorResult {
+  n: number;
+  /** The run's clock (it stands still in the tower). */
+  at: number;
+  bosses: readonly string[];
+  laws: readonly LawId[];
+  seconds: number;
+  /** HP the hero lost, as a share of its max HP. */
+  lost: number;
+  cleared: boolean;
 }
 
 /** Wrap the hero and hazards so every point of damage is booked to bodies or to hazards. */
@@ -127,9 +143,9 @@ function trackDamage(session: Session): RunResult["taken"] {
   return taken;
 }
 
-/** True on the step where `elapsed` passes a multiple of `every` seconds. */
-function crossed(elapsed: number, every: number): boolean {
-  return Math.floor(elapsed / every) !== Math.floor((elapsed - STEP) / every);
+/** True on the step where `clock` passes a multiple of `every` seconds. */
+function crossed(clock: number, every: number): boolean {
+  return Math.floor(clock / every) !== Math.floor((clock - STEP) / every);
 }
 
 /** One line on the boss fight in progress: boss HP and ward, distance to the hero, crowd size. */
@@ -143,7 +159,7 @@ function traceBoss(session: Session, swarm: EnemySwarm, hero: Hero): void {
     }
   }
   console.info(
-    `  ${Math.round(session.elapsed)}s hero ${Math.round(hero.hp)} | ${bar.name} ${Math.round(bar.hp)}/${Math.round(bar.maxHp)}` +
+    `  ${Math.round(session.time)}s hero ${Math.round(hero.hp)} | ${bar.name} ${Math.round(bar.hp)}/${Math.round(bar.maxHp)}` +
       ` ${bar.invulnerable ? "warded " : ""}${bar.status} | ${d.toFixed(1)} m | alive ${swarm.alive}`,
   );
 }
@@ -169,24 +185,29 @@ export function play(
   stageId: StageId = "graveyard",
   endless = false,
   rank = 0,
+  towerAt = Infinity,
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
   const gems = makeGems(BALANCE.xp.maxGems);
   const session = new Session({ hero, army: makeArmy(seed), swarm, gems, time, rng: seededRng(seed + 100) });
-  const boosts = endless
-    ? VETERAN_BOOSTS
-    : picks === "veteran"
+  // Whoever climbs 通天塔 has won the citadel, and the four stages before it.
+  const climbs = towerAt < Infinity;
+  const boosts = climbs
+    ? HEAVEN_CLEARED_BOOSTS
+    : endless
       ? VETERAN_BOOSTS
-      : picks === "maxed"
-        ? MAXED_BOOSTS
-        : picks === "demon"
-          ? DEMON_BOOSTS
-          : picks === "lizard" || picks === "conqueror"
-            ? SWAMP_CLEARED_BOOSTS
-            : picks === "celestial" || picks === "royal"
-              ? HEAVEN_CLEARED_BOOSTS
-              : NO_BOOSTS;
+      : picks === "veteran"
+        ? VETERAN_BOOSTS
+        : picks === "maxed"
+          ? MAXED_BOOSTS
+          : picks === "demon"
+            ? DEMON_BOOSTS
+            : picks === "lizard" || picks === "conqueror"
+              ? SWAMP_CLEARED_BOOSTS
+              : picks === "celestial" || picks === "royal"
+                ? HEAVEN_CLEARED_BOOSTS
+                : NO_BOOSTS;
   session.restart(boosts, heroId, stageId, endless, { rank, daily: null });
   const giveUpAt = endless ? ENDLESS_GIVE_UP_AT : GIVE_UP_AT;
   const taken = trackDamage(session);
@@ -194,7 +215,17 @@ export function play(
   const bot = new Bot(seed);
   /** When each fused skill was made (seconds), by the weapon whose slot it took. */
   const fusedAt = new Map<string, number>();
-  while ((session.state === "playing" || session.state === "levelup") && session.elapsed < giveUpAt) {
+  bot.towerAt = towerAt;
+  const floors: FloorResult[] = [];
+  const { tower } = session;
+  const lostSoFar = () => taken.contact + taken.hazard + taken.burn;
+  let lostBefore = 0;
+  // The run's clock stands still in the tower, so a climb is cut off by the time played.
+  while (
+    (session.state === "playing" || session.state === "levelup") &&
+    session.elapsed < giveUpAt &&
+    session.time < giveUpAt + 3600
+  ) {
     if (session.state === "levelup") {
       // A demon (lizard, celestial) run builds around that faction: it takes one whenever one is offered.
       const built =
@@ -211,8 +242,23 @@ export function play(
       continue;
     }
     bot.steer(session, swarm, gems, move);
+    // What is measured is the climb: nobody falls on the way to it, or finds no tower there.
+    hero.immortal = climbs && floors.length === 0;
+    if (session.elapsed >= towerAt) tower.rise();
+    // A player goes in when they are well.
+    if (hero.immortal && session.elapsed >= towerAt) hero.hp = hero.maxHp;
     session.update(STEP, move);
-    if (process.env.SIM_TRACE && crossed(session.elapsed, 20)) traceBoss(session, swarm, hero);
+    if (climbs && tower.phase === "fight") {
+      let floor = floors.at(-1);
+      if (floor?.n !== tower.floor) {
+        const { n, bosses, laws } = tower.ahead;
+        floors.push((floor = { n, at: session.elapsed, bosses, laws, seconds: 0, lost: 0, cleared: false }));
+        lostBefore = lostSoFar();
+      }
+      floor.seconds += STEP;
+      floor.lost = (lostSoFar() - lostBefore) / hero.maxHp;
+    } else if (tower.phase === "rest" && floors.length > 0) floors.at(-1)!.cleared = true;
+    if (process.env.SIM_TRACE && crossed(session.time, 20)) traceBoss(session, swarm, hero);
   }
   const won = session.state === "won";
   return {
@@ -234,5 +280,6 @@ export function play(
     end: won ? "won" : session.state === "dead" ? nearestEnemy(swarm, hero) : "time",
     taken,
     alive: swarm.alive,
+    floors,
   };
 }

@@ -16,6 +16,8 @@ import type { Session } from "./Session";
  */
 export class Bot {
   private wander: number;
+  /** The run's time from which it enters 通天塔 and climbs until it falls (never, unless told to). */
+  towerAt = Infinity;
 
   constructor(private readonly seed: number) {
     this.wander = seed;
@@ -24,11 +26,13 @@ export class Bot {
   /** Fill `move` for a step of `dt` seconds (the sim's step is 1/30 s). */
   steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector, dt = BOT_STEP): void {
     this.wander += 0.002 * (dt / BOT_STEP);
+    if (session.elapsed >= this.towerAt) session.tower.ask();
     steer(session, swarm, gems, move, this.wander);
   }
 
   /** Index of the card to take from the current offers. */
   pick(session: Session): number {
+    if (session.draft === "tower") return session.elapsed >= this.towerAt ? 0 : 1;
     return pick(session.offers, session, this.seed);
   }
 }
@@ -54,6 +58,7 @@ for (const r of [1.5, 3, 5, 7.5]) {
 }
 
 function inDanger(hazards: Hazards, x: number, z: number, now: number): boolean {
+  if (hazards.bounds?.danger?.(x, z)) return true;
   for (const h of hazards.list) {
     // Strikes about to land, aim lines (an arrow or a charge is coming down them), burning ground
     // and poison (slowing fog is only walked through).

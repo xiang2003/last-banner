@@ -18,8 +18,10 @@ import {
   type EndlessBoostId,
 } from "../content/endless";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
+import { ENEMIES } from "../content/enemies";
 import type { FusionId } from "../content/fusions";
 import { PROMOTION_CARDS } from "../content/relics";
+import { BLESSINGS, LAWS, floorRewards, type BlessingId, type Floor } from "../content/tower";
 import {
   AWAKEN,
   NO_PASSIVES,
@@ -54,7 +56,8 @@ export const OWNED_UPGRADE_WEIGHT = 1.7;
  * elite's chest offers upgrades too. The camp's opening drafts come before the first enemy: a new
  * soldier (startSoldier), a new weapon or passive (startSkill). A rune draft (the swamp's secret)
  * raises one passive to its max level at once; a promotion (將星) raises one soldier a star; a fusion
- * (融合之核) makes one new skill of a complete recipe.
+ * (融合之核) makes one new skill of a complete recipe. 通天塔 asks whether to go in or on (tower) and
+ * grants 塔之恩賜 (blessing).
  */
 export type DraftKind =
   | "upgrade"
@@ -66,7 +69,9 @@ export type DraftKind =
   | "startSkill"
   | "rune"
   | "promote"
-  | "fuse";
+  | "fuse"
+  | "tower"
+  | "blessing";
 
 /** Whether `kind` is one of the camp's opening drafts. */
 export function isOpeningDraft(kind: DraftKind): kind is "startSoldier" | "startSkill" {
@@ -95,7 +100,11 @@ export type Offer =
   | { kind: "endless"; id: EndlessBoostId; stacks: number }
   /** Endless mode's corruption draft: take a curse for more merit, or refuse. */
   | { kind: "curse"; id: CurseId }
-  | { kind: "refuse" };
+  | { kind: "refuse" }
+  /** 通天塔: into `floor` (or on up to it, `inside`), or not. */
+  | { kind: "tower"; go: boolean; floor: Floor; inside: boolean }
+  /** 塔之恩賜. */
+  | { kind: "blessing"; id: BlessingId };
 
 /**
  * A corruption draft: up to `CORRUPTION.choices` curses not taken yet, then a refuse card; empty
@@ -174,6 +183,9 @@ export class Loadout {
   endless = false;
   /** Endless boosts taken, and how many times each. */
   readonly boosts = new Map<EndlessBoostId, number>();
+  /** 塔之恩賜 received, and floors of 通天塔 cleared (some count with them). */
+  readonly blessings: BlessingId[] = [];
+  towerFloors = 0;
 
   reset(startingWeapon: WeaponId): void {
     this.weapons.clear();
@@ -183,6 +195,8 @@ export class Loadout {
     this.passives.clear();
     this.banished.clear();
     this.boosts.clear();
+    this.blessings.length = 0;
+    this.towerFloors = 0;
     this.roster.reset();
     this.weapons.set(startingWeapon, 1);
   }
@@ -336,6 +350,7 @@ export class Loadout {
       this.formsTaken.add(offer.form);
     } else if (offer.kind === "fuse") fuse(this, offer.id);
     else if (offer.kind === "endless") this.boosts.set(offer.id, offer.stacks);
+    else if (offer.kind === "blessing") this.blessings.push(offer.id);
   }
 
   /** Endless boosts taken so far, all kinds together. */
@@ -366,6 +381,10 @@ export class Loadout {
     };
     for (const [id, level] of this.passives) add(PASSIVES[id].levels[level - 1], 1);
     for (const [id, stacks] of this.boosts) add(ENDLESS_BOOSTS[id].stats, stacks);
+    for (const id of this.blessings) {
+      const { stats, perFloor } = BLESSINGS[id];
+      if (stats) add(stats, perFloor ? this.towerFloors : 1);
+    }
     return total;
   }
 }
@@ -385,7 +404,33 @@ export function describeOffer(offer: Offer): {
   endless?: boolean;
   /** A corruption card (a curse, or refusing one). */
   curse?: boolean;
+  /** Further lines, each with a name (通天塔's laws). */
+  lines?: { name: string; text: string }[];
 } {
+  if (offer.kind === "tower") {
+    const { n, bosses, laws } = offer.floor;
+    if (!offer.go)
+      return offer.inside
+        ? {
+            title: "離開高塔",
+            tag: "回到門前",
+            text: "戰場從你離開的那一刻繼續。之後隨時能回來，從這一層打起",
+          }
+        : { title: "稍後", tag: "留在戰場", text: "高塔會一直在這裡，隨時都能登塔" };
+    return {
+      title: offer.inside ? "繼續往上" : "進入",
+      tag: `第 ${n} 層・${bosses.map((b) => ENEMIES[b].name).join("＋")}`,
+      text: "塔裡的時間不影響塔外。開打後，擊敗首領之前不能離開",
+      lines: [
+        ...laws.map((id) => ({ name: `塔律「${LAWS[id].name}」`, text: LAWS[id].text })),
+        { name: "通過獎勵", text: floorRewards(n).join("、") },
+      ],
+    };
+  }
+  if (offer.kind === "blessing") {
+    const { name, text } = BLESSINGS[offer.id];
+    return { title: name, tag: "塔之恩賜", text, note: "持續到本局結束" };
+  }
   if (offer.kind === "curse") {
     const curse = CURSES[offer.id];
     const merit = Math.round(CORRUPTION.merit * 100);

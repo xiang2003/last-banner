@@ -216,6 +216,11 @@ renderer.setAnimationLoop
 - **武器進化**（`content/evolutions.ts`、`weapons/evolved/`）：
   - `Loadout.evolvable()` 列出滿級且未進化的武器。Session 在擊殺時（`maybeDropSoul`）為其中第一把「還沒有魂晶在路上」的武器擲骰：精英與 Boss 必掉、一般敵人 0.4%、250 次擊殺保底。
   - 魂晶（`SoulCrystals`）記得綁定的武器；撿到時排入 `evolve` 抽卡，卡片是該武器的 3 種型態（`Offer` 的 `evolve` 種類）。
+  - 通天塔：
+    - `src/content/tower.ts`：數值、塔律、恩賜，以及由種子排出樓層的 `FloorPlan`。
+    - `src/game/tower/Tower.ts`：塔的流程（升起、進出、開戰、休息、獎勵）。`src/game/tower/laws.ts`：每條塔律一個類別。`Session` 只留掛鉤。
+    - `src/render/TowerView.ts`：塔、場地和塔律的畫面。`src/ui/TowerHud.ts`：登塔按鈕、樓層與塔律、第二條首領血條。
+    - `src/test-support/towerRun.ts`：測試用的開局。`balance.sim.test.ts` 的 tower 組量每名英雄能爬多高。
   - 技能融合：
     - `src/content/fusions.ts`：配方、文字、數值與融合之核的掉落率。`src/content/fusionIcons.ts`：圖示。
     - `src/game/fusion.ts`：規則（純函式）：哪些配方達成、消耗什麼、卡片提示、抽卡權重、融合之核何時掉。`Session.ts` 只負責公告、掉落與開啟選單。
