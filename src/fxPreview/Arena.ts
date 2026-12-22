@@ -1,0 +1,253 @@
+import * as THREE from "three";
+import type { createSoldierKit } from "../assets/soldierKit";
+import type { UnitSource } from "../assets/unitLoader";
+import { CONFIG } from "../config";
+import { BALANCE, enemyHpAt } from "../content/balance";
+import { ENEMIES } from "../content/enemies";
+import { PASSIVES } from "../content/upgrades";
+import { Feel } from "../feel/Feel";
+import { Army } from "../game/army/Army";
+import { Roster } from "../game/army/Roster";
+import type { CueName, Cues } from "../game/cues";
+import { enemyKinds, gameSwarmOptions } from "../game/enemies/kinds";
+import { EnemySwarm } from "../game/EnemySwarm";
+import { Hero } from "../game/Hero";
+import type { MoveVector } from "../game/Input";
+import { createWeapon, type CombatContext, type Weapon } from "../game/weapons";
+import { createEvolved } from "../game/weapons/evolved";
+import { BlobShadows } from "../render/BlobShadows";
+import { Effects } from "../render/Effects";
+import { FollowCamera } from "../render/FollowCamera";
+import { FxPool } from "../render/FxPool";
+import { PixelFxLayer } from "../render/PixelFxLayer";
+import { Spectacles } from "../render/spectacles";
+import type { VatData } from "../render/vat";
+import { viewHeightFor } from "../render/viewFit";
+import type { Beat, Show } from "./shows";
+
+/** Game pixels per metre, as in a run. */
+const PPM = CONFIG.pixelHeight / CONFIG.viewHeightMeters;
+const SIN_PITCH = Math.sin((CONFIG.cameraPitchDeg * Math.PI) / 180);
+/** The enemies are as tough as this far into a run (seconds). */
+const HP_AT = 420;
+/** Most enemies walking in at once (per frame), so that a cleared field refills as a stream. */
+const INFLOW = 1;
+/** Drawing time (≈ ms a frame) one arena's pixel effects may cost. */
+const FX_BUDGET = 1.6;
+/** The running hero's circle (m). */
+const LAP = 3.4;
+/** Seconds a show may take to get going before the curtain rises. */
+const WARM_UP = 6;
+/** What goes on all the time, and is not what a show is about. */
+const COMMON: ReadonlySet<CueName> = new Set(["enemyDeath", "soldierHit", "shotHit"]);
+/** Three of a kind make the next star: nine recruits are one soldier at ★3. */
+const RECRUITS_FOR_THREE_STARS = 9;
+
+/** The models every arena shares. */
+export interface ArenaKit {
+  hero: UnitSource;
+  enemy: VatData;
+  soldiers: ReturnType<typeof createSoldierKit>;
+}
+
+/**
+ * One show's own small battlefield: the game's hero, enemies, weapons, soldiers and effects, without
+ * the run around them (no experience, no damage taken, no director). It draws itself at the game's
+ * own pixel size, so a look here is the look in a run.
+ */
+export class Arena {
+  readonly group = new THREE.Group();
+  private readonly time: THREE.IUniform<number> = { value: 0 };
+  private readonly effects = new Effects();
+  private readonly pool = new FxPool(FX_BUDGET);
+  private readonly feel = new Feel({ fx: this.pool, pixelsPerMeter: PPM });
+  private readonly cues: Cues;
+  private readonly hero: Hero;
+  private readonly swarm: EnemySwarm;
+  private readonly shadows: BlobShadows;
+  private readonly army?: Army;
+  private readonly weapon?: Weapon;
+  private readonly ctx: CombatContext;
+  private readonly move: MoveVector = { x: 0, z: 0 };
+  private follow!: FollowCamera;
+  private layer!: PixelFxLayer;
+  private width = 0;
+  private height = 0;
+  /** Where in the show's loop we are (seconds). */
+  private beat = 0;
+  /** Something of the show's own has been seen. */
+  private begun = false;
+
+  constructor(
+    kit: ArenaKit,
+    readonly show: Show,
+  ) {
+    const spectacles = new Spectacles(this.effects);
+    this.cues = {
+      emit: (name, x, z, size, value) => {
+        this.begun ||= !COMMON.has(name);
+        spectacles.emit(name, x, z, size, value);
+        this.feel.emit(name, x, z, size, value);
+      },
+    };
+    this.hero = new Hero(kit.hero, BALANCE.hero);
+    this.swarm = new EnemySwarm(enemyKinds({ skeleton: kit.enemy }), this.time, {
+      ...gameSwarmOptions(),
+      capacity: 120,
+    });
+    this.swarm.onDeath = (x, z, kind) => this.cues.emit("enemyDeath", x, z, 0, kind);
+    this.shadows = new BlobShadows(160);
+    this.group.add(this.hero.object, this.swarm.group, this.shadows.mesh, this.effects.group);
+
+    if (show.weapon) {
+      const { id, form } = show.weapon;
+      this.weapon = form ? createEvolved(form) : createWeapon(id);
+      this.weapon.level = 5;
+    }
+    if (show.soldiers) {
+      this.army = new Army(kit.soldiers, {
+        enemyRadius: ENEMIES.skeleton.radius,
+        effects: this.effects,
+        cues: this.cues,
+      });
+      const roster = new Roster();
+      for (const id of show.soldiers) for (let k = 0; k < RECRUITS_FOR_THREE_STARS; k++) roster.recruit(id);
+      this.army.sync(roster, 0, 0);
+      this.group.add(this.army.group);
+      // They were here before the curtain rose.
+      this.feel.clear();
+      this.pool.clear();
+      this.effects.sweep();
+    }
+    this.ctx = {
+      swarm: this.swarm,
+      effects: this.effects,
+      cues: this.cues,
+      heroX: 0,
+      heroZ: 0,
+      now: 0,
+      areaMul: 1,
+      cooldownMul: PASSIVES.haste.levels[4].cooldownMul,
+    };
+    this.resize(260, 173);
+    // A crowd is already closing in.
+    const turn = Math.random() * Math.PI * 2;
+    for (let k = 0; k < show.crowd; k++) {
+      const a = turn + k * 2.399963;
+      const r = 2.4 + 3 * Math.sqrt((k + 0.5) / show.crowd);
+      this.swarm.spawnAt(Math.cos(a) * r, Math.sin(a) * r, enemyHpAt(HP_AT));
+    }
+  }
+
+  get camera(): THREE.Camera {
+    return this.follow.camera;
+  }
+
+  /** Show `width` × `height` game pixels, at a run's scale. */
+  resize(width: number, height: number): void {
+    if (width === this.width && height === this.height) return;
+    this.width = width;
+    this.height = height;
+    const { cameraPitchDeg, cameraDistance, cameraFollowRate } = CONFIG;
+    const base = height / PPM / viewHeightFor(width / height, 1, cameraPitchDeg);
+    this.follow = new FollowCamera(base, cameraPitchDeg, cameraDistance, cameraFollowRate);
+    this.follow.setViewport(width, height);
+    this.follow.snapTo(this.hero.position);
+    this.layer = new PixelFxLayer(document.createElement("div"), this.pool, this.follow.camera);
+    this.layer.resize(width, height, "", "");
+  }
+
+  /** Play on until the show's first moment is in full swing, so that no one sees an empty field. */
+  warmUp(): void {
+    const step = 1 / 30;
+    this.begun = false;
+    for (let t = 0; t < WARM_UP && !this.begun; t += step) this.update(step);
+    for (let k = 0; k < 4; k++) this.update(step);
+  }
+
+  update(dt: number): void {
+    const { hero, swarm, army, weapon, ctx, effects, show } = this;
+    const now = (this.time.value += dt);
+    if (show.runs) {
+      const a = (now * hero.speed) / LAP;
+      this.move.x = Math.cos(a);
+      this.move.z = Math.sin(a);
+    }
+    hero.update(dt, this.move, now);
+    const { x, z } = hero.position;
+    this.refill(x, z);
+    swarm.update(dt, x, z, BALANCE.hero.radius, BALANCE.enemy.contactReach, army?.blockers);
+    ctx.heroX = x;
+    ctx.heroZ = z;
+    ctx.now = now;
+    weapon?.update(dt, ctx);
+    army?.update(dt, now, swarm, hero, true);
+    this.announce(dt);
+    this.feel.update(dt, x, z);
+    this.pool.update(dt);
+    effects.update(dt, x, z);
+    this.follow.update(hero.position, dt);
+    this.placeShadows();
+  }
+
+  /** Draw into the top left corner of `renderer`'s canvas, then onto `out`. */
+  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, out: CanvasRenderingContext2D): void {
+    const { width: w, height: h } = this;
+    const screen = renderer.domElement;
+    renderer.setViewport(0, screen.height - h, w, h);
+    renderer.setScissor(0, screen.height - h, w, h);
+    this.group.visible = true;
+    renderer.render(scene, this.camera);
+    this.group.visible = false;
+    out.drawImage(screen, 0, 0, w, h, 0, 0, w, h);
+    this.layer.render();
+    out.drawImage(this.layer.canvas, 0, 0);
+  }
+
+  /** Free what it holds on the GPU. (Shared models are sent there again if still needed.) */
+  dispose(): void {
+    this.weapon?.clear(this.ctx);
+    this.group.removeFromParent();
+    this.group.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
+      mesh.geometry.dispose();
+      for (const m of [mesh.material].flat()) m.dispose();
+    });
+  }
+
+  /** Keep the show's crowd on the field: the next ones walk in from just past the picture's edge. */
+  private refill(x: number, z: number): void {
+    const wide = this.width / PPM / 2 + 1;
+    const deep = this.height / PPM / 2 / SIN_PITCH + 1;
+    for (let k = 0; k < INFLOW && this.swarm.alive < this.show.crowd; k++) {
+      const a = Math.random() * Math.PI * 2;
+      this.swarm.spawnAt(x + Math.cos(a) * wide, z + Math.sin(a) * deep, enemyHpAt(HP_AT), 0, x, z);
+    }
+  }
+
+  private announce(dt: number): void {
+    const { beats } = this.show;
+    if (!beats) return;
+    const from = this.beat;
+    this.beat += dt;
+    for (const b of beats.list) if (b.t >= from && b.t < this.beat) this.play(b);
+    if (this.beat >= beats.every) this.beat -= beats.every;
+  }
+
+  private play({ cue, on, x = 0, z = 0, size = 0, value = 0 }: Beat): void {
+    const at = (on === "soldier" ? this.army?.list[0]?.position : undefined) ?? this.hero.position;
+    // A dodge streams out behind the way the hero runs.
+    const heading: Partial<Record<CueName, number>> = { heroDodge: Math.atan2(this.move.z, this.move.x) };
+    this.cues.emit(cue, at.x + x, at.z + z, size, heading[cue] ?? value);
+  }
+
+  private placeShadows(): void {
+    const { shadows, hero, swarm } = this;
+    let k = 0;
+    shadows.set(k++, hero.position.x, hero.position.z, 1);
+    for (const s of this.army?.list ?? []) shadows.set(k++, s.position.x, s.position.z, 0.85);
+    shadows.commit(shadows.crowd(k, swarm, this.time.value));
+  }
+}

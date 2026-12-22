@@ -11,7 +11,6 @@ const STILL_EVERY = 0.8;
 /** The fire also catches under the nearest elite or boss within this reach, this often (seconds). */
 const CATCH_REACH = 8;
 const CATCH_EVERY = 2;
-export const FIRE_COLOR = 0xff6a1a;
 
 /** What the fire is like (the base weapon's levels, or an evolved form's stats). */
 export interface TrailSpec {
@@ -104,7 +103,7 @@ export class Trail {
   private lay(x: number, z: number, spec: TrailSpec, ctx: CombatContext): void {
     const radius = spec.radius * ctx.areaMul;
     this.zones.add(x, z, radius, ctx.now + spec.duration);
-    ctx.effects?.patch(x, z, radius, FIRE_COLOR, spec.duration, 0.3);
+    ctx.cues?.emit("fireLaid", x, z, radius, spec.duration);
   }
 }
 

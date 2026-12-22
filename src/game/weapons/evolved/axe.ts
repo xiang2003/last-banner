@@ -10,7 +10,7 @@ export class TwinAxes implements Weapon {
   readonly axes = new Axes({ throw: "twinThrow", hit: "axeHit" });
 
   update(dt: number, ctx: CombatContext): void {
-    this.axes.update(dt, ctx, EVOLUTIONS.axe.twinAxes.stats, 0xffd070);
+    this.axes.update(dt, ctx, EVOLUTIONS.axe.twinAxes.stats, 0xffc040);
   }
 
   clear(ctx: Pick<CombatContext, "effects">): void {
@@ -26,7 +26,7 @@ export class GreatAxe implements Weapon {
   readonly axes = new Axes({ throw: "axeThrow", hit: "greatAxeHit" });
 
   update(dt: number, ctx: CombatContext): void {
-    this.axes.update(dt, ctx, EVOLUTIONS.axe.greatAxe.stats, 0xc8ccd4);
+    this.axes.update(dt, ctx, EVOLUTIONS.axe.greatAxe.stats, 0x7ea8f4);
   }
 
   clear(ctx: Pick<CombatContext, "effects">): void {
@@ -42,7 +42,7 @@ export class AxeStorm implements Weapon {
   readonly axes = new Axes({ throw: "axeThrow", hit: "axeHit", circle: "axeCircle" });
 
   update(dt: number, ctx: CombatContext): void {
-    this.axes.update(dt, ctx, EVOLUTIONS.axe.axeStorm.stats, 0x8af0ff);
+    this.axes.update(dt, ctx, EVOLUTIONS.axe.axeStorm.stats, 0x4ed4f4);
   }
 
   clear(ctx: Pick<CombatContext, "effects">): void {

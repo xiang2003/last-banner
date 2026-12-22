@@ -1,9 +1,6 @@
 import { EVOLUTIONS } from "../../../content/evolutions";
-import { QUAKE_COLOR, slam } from "../HammerQuake";
+import { slam } from "../HammerQuake";
 import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
-
-const BOLT = 0x9ad8ff;
-const BRIGHT = 0xeef8ff;
 
 const MAX_LINES = 12;
 /** Enemies one fissure remembers having hit (each is hit once). */
@@ -44,7 +41,6 @@ export class Fissure implements Weapon {
       this.timer += nextCooldown(ctx, s.cooldown);
       const radius = s.radius * ctx.areaMul;
       slam(swarm, heroX, heroZ, radius, s.damage, now + s.root);
-      ctx.effects?.blast(heroX, heroZ, radius, QUAKE_COLOR, 0.3);
       ctx.cues?.emit("quake", heroX, heroZ, radius);
       for (let k = 0; k < s.lines && this.lines < MAX_LINES; k++) {
         const a = this.turn + (k * Math.PI * 2) / s.lines;
@@ -58,9 +54,7 @@ export class Fissure implements Weapon {
         this.hitCount[l] = 0;
         // The rift's middle; its size is the half-length it tears out each way.
         const half = this.length[l] / 2;
-        // Every other line shows its rift: three effects, not six, are enough to read.
-        if (k % 2 === 0)
-          ctx.cues?.emit("fissure", heroX + this.dx[l] * half, heroZ + this.dz[l] * half, half, a);
+        ctx.cues?.emit("fissure", heroX + this.dx[l] * half, heroZ + this.dz[l] * half, half, a);
       }
       this.turn += Math.PI / s.lines;
     }
@@ -80,16 +74,6 @@ export class Fissure implements Weapon {
       const to = Math.min(this.length[l], from + s.lineSpeed * dt);
       for (let d = from; d < to; d += LINE_STEP) this.hitAt(l, d, width, s.lineDamage, ctx);
       this.hitAt(l, to, width, s.lineDamage, ctx);
-      const ox = this.ox[l];
-      const oz = this.oz[l];
-      ctx.effects?.zap(
-        ox + this.dx[l] * from,
-        oz + this.dz[l] * from,
-        ox + this.dx[l] * to,
-        oz + this.dz[l] * to,
-        QUAKE_COLOR,
-        0.35,
-      );
       this.done[l] = to;
       if (to >= this.length[l]) this.remove(l);
     }
@@ -139,7 +123,6 @@ export class ThunderGod implements Weapon {
     this.timer += nextCooldown(ctx, s.cooldown);
     const radius = s.radius * ctx.areaMul;
     slam(swarm, heroX, heroZ, radius, s.damage, now + s.root);
-    ctx.effects?.blast(heroX, heroZ, radius, QUAKE_COLOR, 0.3);
     ctx.cues?.emit("thunderGod", heroX, heroZ, radius);
     const found = swarm.nearestAlive(heroX, heroZ, s.bolts, s.boltRange * ctx.areaMul, this.near);
     for (let k = 0; k < found; k++) {
@@ -148,9 +131,6 @@ export class ThunderGod implements Weapon {
       const x = swarm.x[i];
       const z = swarm.z[i];
       swarm.damage(i, s.boltDamage, x, z);
-      // From high up and a little behind: reads as a bolt from the sky on the tilted camera.
-      ctx.effects?.zap(x + 0.6, z - 4, x, z, BRIGHT, 0.15);
-      ctx.effects?.blast(x, z, 0.6, BOLT, 0.2);
       ctx.cues?.emit("thunder", x, z, 0.6);
     }
   }
@@ -178,8 +158,6 @@ export class Avalanche implements Weapon {
     this.timer += nextCooldown(ctx, s.cooldown);
     const radius = s.radius * ctx.areaMul;
     slam(swarm, heroX, heroZ, radius, s.damage, now + s.root, (i) => swarm.expose(i, now + s.exposeFor));
-    ctx.effects?.blast(heroX, heroZ, radius, QUAKE_COLOR, 0.4);
-    ctx.effects?.ring(heroX, heroZ, radius, 0xfff0c0, 0.4);
     ctx.cues?.emit("avalanche", heroX, heroZ, radius);
   }
 

@@ -1,12 +1,12 @@
-import type * as THREE from "three";
 import { WEAPONS } from "../../content/upgrades";
+import type { Shot } from "../../render/vfx/Shots";
 import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
 
 const MAX_BALLS = 32;
 const RANGE = 14;
 const HIT_RADIUS = 0.5;
 const HEIGHT = 0.9;
-const BLAST_COLOR = 0xff7a2a;
+const COLOR = 0xff8a2a;
 
 /**
  * 火球投擲: throws fireballs at the nearest enemies (one target each). A ball explodes on the first
@@ -24,7 +24,7 @@ export class Fireball implements Weapon {
   private readonly dx = new Float32Array(MAX_BALLS);
   private readonly dz = new Float32Array(MAX_BALLS);
   private readonly left = new Float32Array(MAX_BALLS);
-  private readonly orbs: (THREE.Mesh | null)[] = Array.from({ length: MAX_BALLS }, () => null);
+  private readonly orbs: (Shot | null)[] = Array.from({ length: MAX_BALLS }, () => null);
 
   /** Balls currently flying (for tests and debugging). */
   get inFlight(): number {
@@ -61,7 +61,7 @@ export class Fireball implements Weapon {
       this.dx[b] = tx / d;
       this.dz[b] = tz / d;
       this.left[b] = d;
-      this.orbs[b] = ctx.effects?.acquireOrb() ?? null;
+      this.orbs[b] = ctx.effects?.acquireShot("fireball", COLOR) ?? null;
     }
   }
 
@@ -80,7 +80,6 @@ export class Fireball implements Weapon {
       const bx = this.x[b];
       const bz = this.z[b];
       swarm.forEachAliveInRadius(bx, bz, blast, (i) => swarm.damage(i, damage, bx, bz));
-      ctx.effects?.blast(bx, bz, blast, BLAST_COLOR);
       ctx.cues?.emit("fireballBlast", bx, bz, blast);
       this.remove(b, ctx);
     }
@@ -100,7 +99,7 @@ export class Fireball implements Weapon {
 
   private releaseOrb(b: number, ctx: Pick<CombatContext, "effects">): void {
     const orb = this.orbs[b];
-    if (orb) ctx.effects?.releaseOrb(orb);
+    if (orb) ctx.effects?.releaseShot(orb);
     this.orbs[b] = null;
   }
 }

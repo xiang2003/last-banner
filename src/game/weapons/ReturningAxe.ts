@@ -1,6 +1,5 @@
-import type * as THREE from "three";
-import { WEAPON_COLORS } from "../../content/evolutions";
 import { WEAPONS } from "../../content/upgrades";
+import type { Shot } from "../../render/vfx/Shots";
 import type { CueName } from "../cues";
 import { densest } from "./evolved/targeting";
 import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
@@ -23,8 +22,10 @@ const CATCH = 0.5;
 const CIRCLE_REHIT = 0.3;
 /** With nobody in range, look again this soon instead of waiting a whole cooldown. */
 const RETRY = 0.3;
-/** The orb's size at an axe size of 1 (it is a flattened, spinning disc). */
-const ORB_SCALE = 3;
+/** The axe is drawn this much bigger than its model at a size of 1: about as far as it cuts. */
+const LOOK_SCALE = 1.5;
+/** The gleam it leaves behind. */
+const BRONZE = 0xeaa254;
 
 const OUT = 0;
 const BACK = 1;
@@ -78,7 +79,7 @@ export class Axes {
   private readonly rehitAt = new Float32Array(MAX_AXES);
   private readonly hits = new Uint32Array(MAX_AXES * AXE_HITS);
   private readonly hitCount = new Uint8Array(MAX_AXES);
-  private readonly orbs: (THREE.Mesh | null)[] = Array.from({ length: MAX_AXES }, () => null);
+  private readonly orbs: (Shot | null)[] = Array.from({ length: MAX_AXES }, () => null);
 
   constructor(private readonly look: AxeLook = { throw: "axeThrow", hit: "axeHit" }) {}
 
@@ -126,7 +127,7 @@ export class Axes {
       gap = FAN;
       aim = Math.atan2(swarm.z[t] - heroZ, swarm.x[t] - heroX) - (gap * (n - 1)) / 2;
     }
-    const scale = ORB_SCALE * spec.size * ctx.areaMul;
+    const scale = LOOK_SCALE * spec.size * ctx.areaMul;
     for (let k = 0; k < n && this.count < MAX_AXES; k++) {
       const a = this.count++;
       const angle = aim + k * gap;
@@ -137,8 +138,8 @@ export class Axes {
       this.left[a] = spec.range * ctx.areaMul;
       this.phase[a] = OUT;
       this.hitCount[a] = 0;
-      const orb = ctx.effects?.acquireOrb(color) ?? null;
-      orb?.scale.set(scale, scale * 0.18, scale);
+      const orb = ctx.effects?.acquireShot("axe", color) ?? null;
+      orb?.scale.setScalar(scale);
       orb?.position.set(heroX, HEIGHT, heroZ);
       this.orbs[a] = orb;
     }
@@ -254,7 +255,7 @@ export class Axes {
 
   private releaseOrb(a: number, ctx: Pick<CombatContext, "effects">): void {
     const orb = this.orbs[a];
-    if (orb) ctx.effects?.releaseOrb(orb);
+    if (orb) ctx.effects?.releaseShot(orb);
     this.orbs[a] = null;
   }
 }
@@ -266,7 +267,7 @@ export class ReturningAxe implements Weapon {
   readonly axes = new Axes();
 
   update(dt: number, ctx: CombatContext): void {
-    this.axes.update(dt, ctx, WEAPONS.axe.levels[this.level - 1], WEAPON_COLORS.axe);
+    this.axes.update(dt, ctx, WEAPONS.axe.levels[this.level - 1], BRONZE);
   }
 
   clear(ctx: Pick<CombatContext, "effects">): void {

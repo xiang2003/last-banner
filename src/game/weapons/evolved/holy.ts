@@ -2,8 +2,6 @@ import { EVOLUTIONS } from "../../../content/evolutions";
 import { nextCooldown, shots, type CombatContext, type Weapon } from "../Weapon";
 import { toughest } from "./targeting";
 
-const GOLD = 0xffe08a;
-const WHITE = 0xfff4d0;
 const RANGE = 10;
 const MAX_MARKS = 8;
 const RETRY = 0.3;
@@ -41,7 +39,7 @@ export class HolyCross implements Weapon {
         this.x[m] = swarm.x[this.targets[k]];
         this.z[m] = swarm.z[this.targets[k]];
         this.landAt[m] = now + s.delay;
-        ctx.effects?.ring(this.x[m], this.z[m], radius, GOLD, s.delay);
+        ctx.cues?.emit("holyMark", this.x[m], this.z[m], radius, s.delay);
       }
     }
     for (let m = this.marks - 1; m >= 0; m--) {
@@ -55,10 +53,7 @@ export class HolyCross implements Weapon {
         const onCross = (ox <= half && oz <= arm) || (oz <= half && ox <= arm);
         if (onCross || Math.hypot(ox, oz) <= radius) swarm.damage(i, s.damage, x, z);
       });
-      ctx.effects?.blast(x, z, radius, GOLD, 0.35);
-      ctx.effects?.zap(x - arm, z, x + arm, z, WHITE, 0.3);
-      ctx.effects?.zap(x, z - arm, x, z + arm, WHITE, 0.3);
-      ctx.cues?.emit("holyCross", x, z, radius);
+      ctx.cues?.emit("holyCross", x, z, radius, arm);
       const last = --this.marks;
       this.x[m] = this.x[last];
       this.z[m] = this.z[last];
@@ -112,8 +107,7 @@ export class Sanctuary implements Weapon {
       this.zz[k] = heroZ;
       this.until[k] = now + s.duration;
       this.next[k] = now;
-      ctx.effects?.blast(heroX, heroZ, radius, GOLD, 0.5);
-      ctx.cues?.emit("sanctuary", heroX, heroZ, radius);
+      ctx.cues?.emit("sanctuary", heroX, heroZ, radius, s.duration);
     }
     let healed = false;
     for (let k = this.zones - 1; k >= 0; k--) {
@@ -130,7 +124,6 @@ export class Sanctuary implements Weapon {
       const x = this.zx[k];
       const z = this.zz[k];
       swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.damage(i, s.damage, x, z));
-      ctx.effects?.ring(x, z, radius, GOLD, s.tick * 1.2);
       // Overlapping grounds heal once, not twice.
       if (!healed && Math.hypot(heroX - x, heroZ - z) <= radius) {
         healed = true;
@@ -178,7 +171,7 @@ export class JudgmentHammer implements Weapon {
         this.timer += nextCooldown(ctx, s.cooldown);
         this.target = swarm.uid[t];
         this.landAt = now + s.delay;
-        ctx.effects?.ring(swarm.x[t], swarm.z[t], 1.3, GOLD, s.delay);
+        ctx.cues?.emit("hammerFall", swarm.x[t], swarm.z[t], s.splash * ctx.areaMul, s.delay);
       }
     }
     if (this.target < 0) return;
@@ -197,7 +190,6 @@ export class JudgmentHammer implements Weapon {
     swarm.forEachAliveInRadius(x, z, splash, (k) => {
       if (k !== i) swarm.damage(k, s.splashDamage, x, z);
     });
-    ctx.effects?.blast(x, z, splash, WHITE, 0.4);
     ctx.cues?.emit("hammer", x, z, splash);
     this.target = -1;
   }

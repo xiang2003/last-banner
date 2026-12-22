@@ -1,8 +1,6 @@
 import { WEAPONS } from "../../content/upgrades";
 import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
 
-const COLOR = 0x8ae0ff;
-
 /** 冰霜新星: a burst of cold around the hero that damages and slows everything it touches. */
 export class FrostNova implements Weapon {
   readonly id = "frost" as const;
@@ -21,7 +19,6 @@ export class FrostNova implements Weapon {
       swarm.chill(i, until);
       swarm.damage(i, stats.damage, heroX, heroZ);
     });
-    ctx.effects?.blast(heroX, heroZ, radius, COLOR, 0.4);
     ctx.cues?.emit("frostNova", heroX, heroZ, radius);
   }
 

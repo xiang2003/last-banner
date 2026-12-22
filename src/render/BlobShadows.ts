@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { EnemySwarm } from "../game/EnemySwarm";
 
 /** Soft dark ellipses under units: cheap grounding without a shadow map. One draw call. */
 export class BlobShadows {
@@ -31,6 +32,17 @@ export class BlobShadows {
     m[o + 13] = 0.02;
     m[o + 14] = z;
     m[o + 15] = 1;
+  }
+
+  /** The shadows of every enemy in sight, from slot `i` on; returns the next free slot. */
+  crowd(i: number, swarm: EnemySwarm, now: number): number {
+    for (let k = 0; k < swarm.count; k++) {
+      if (swarm.hidden(k)) continue;
+      // A corpse takes its shadow along as it sinks into the ground.
+      const whole = Math.min(1, 1 + 2 * swarm.sinkOffset(k, now));
+      if (whole > 0) this.set(i++, swarm.x[k], swarm.z[k], swarm.kinds[swarm.kind[k]].radius * 1.9 * whole);
+    }
+    return i;
   }
 
   commit(count: number): void {

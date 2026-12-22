@@ -1,9 +1,8 @@
 import { EVOLUTIONS } from "../../../content/evolutions";
-import { FIRE_COLOR, Trail } from "../FlameTrail";
+import { Trail } from "../FlameTrail";
 import type { CombatContext, Weapon } from "../Weapon";
 import { biggest } from "./targeting";
 
-const PILLAR_COLOR = 0xffb040;
 const MAX_METEORS = 4;
 
 /**
@@ -33,7 +32,6 @@ export class Firestorm implements Weapon {
     const z = zones.z[k];
     const radius = s.pillarRadius * ctx.areaMul;
     swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.damage(i, s.pillarDamage, x, z));
-    ctx.effects?.blast(x, z, radius, PILLAR_COLOR, 0.4);
     ctx.cues?.emit("firestorm", x, z, radius);
   }
 
@@ -96,7 +94,7 @@ export class MeteorStep implements Weapon {
         this.mx[m] = swarm.x[this.one[0]];
         this.mz[m] = swarm.z[this.one[0]];
         this.landAt[m] = now + s.delay;
-        ctx.effects?.ring(this.mx[m], this.mz[m], radius, FIRE_COLOR, s.delay);
+        ctx.cues?.emit("starMark", this.mx[m], this.mz[m], radius, s.delay);
       }
     }
     for (let m = this.meteors - 1; m >= 0; m--) {
@@ -104,7 +102,6 @@ export class MeteorStep implements Weapon {
       const x = this.mx[m];
       const z = this.mz[m];
       swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.damage(i, s.meteorDamage, x, z));
-      ctx.effects?.blast(x, z, radius, FIRE_COLOR, 0.45);
       ctx.cues?.emit("shootingStar", x, z, radius);
       const last = --this.meteors;
       this.mx[m] = this.mx[last];

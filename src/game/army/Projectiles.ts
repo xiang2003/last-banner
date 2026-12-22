@@ -1,5 +1,5 @@
-import type * as THREE from "three";
 import type { Effects } from "../../render/Effects";
+import type { Shot } from "../../render/vfx/Shots";
 import type { EnemySwarm } from "../EnemySwarm";
 import type { Soldier } from "./Soldier";
 
@@ -50,7 +50,7 @@ export class Projectiles {
   private readonly big = new Uint8Array(MAX_SHOTS);
   private readonly last = new Int32Array(MAX_SHOTS);
   private readonly owner: (Soldier | null)[] = Array.from({ length: MAX_SHOTS }, () => null);
-  private readonly mesh: (THREE.Mesh | null)[] = Array.from({ length: MAX_SHOTS }, () => null);
+  private readonly mesh: (Shot | null)[] = Array.from({ length: MAX_SHOTS }, () => null);
   private readonly one = new Int32Array(2);
   // Splash hits run through one bound callback so impacts do not allocate closures.
   private hitB = 0;
@@ -100,7 +100,7 @@ export class Projectiles {
     this.big[b] = traits.big ? 1 : 0;
     this.last[b] = traits.skip;
     this.owner[b] = owner;
-    const mesh = this.effects?.acquireBolt(color) ?? null;
+    const mesh = this.effects?.acquireShot("arrow", color) ?? null;
     if (mesh) mesh.rotation.set(0, Math.atan2(-ax, -az), 0);
     this.mesh[b] = mesh;
   }
@@ -184,7 +184,7 @@ export class Projectiles {
 
   private release(b: number): void {
     const mesh = this.mesh[b];
-    if (mesh) this.effects?.releaseBolt(mesh);
+    if (mesh) this.effects?.releaseShot(mesh);
     this.mesh[b] = null;
     this.owner[b] = null;
   }

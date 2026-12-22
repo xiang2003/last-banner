@@ -1,10 +1,9 @@
-import type * as THREE from "three";
 import { EVOLUTIONS } from "../../../content/evolutions";
+import type { Shot } from "../../../render/vfx/Shots";
 import { nextCooldown, shots, type CombatContext, type Weapon } from "../Weapon";
 import { densest, turnToward } from "./targeting";
 
-const FIRE = 0xff7a2a;
-const EMBER = 0xff4a1a;
+const FIRE = 0xff8a2a;
 const SPARK = 0xffc23d;
 /** With nobody in range, look again this soon instead of waiting a whole cooldown. */
 const RETRY = 0.3;
@@ -50,9 +49,7 @@ export class Meteor implements Weapon {
         this.mx[m] = swarm.x[t];
         this.mz[m] = swarm.z[t];
         this.landAt[m] = now + s.delay;
-        ctx.effects?.ring(this.mx[m], this.mz[m], radius, FIRE, s.delay);
-        // Called down now: the falling rock takes about the warning to land.
-        ctx.cues?.emit("meteorFall", this.mx[m], this.mz[m], radius);
+        ctx.cues?.emit("meteorFall", this.mx[m], this.mz[m], radius, s.delay);
       }
     }
     for (let m = this.meteors - 1; m >= 0; m--) {
@@ -60,9 +57,8 @@ export class Meteor implements Weapon {
       const x = this.mx[m];
       const z = this.mz[m];
       swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.damage(i, s.damage, x, z));
-      ctx.effects?.blast(x, z, radius, FIRE, 0.5);
       ctx.cues?.emit("meteor", x, z, radius);
-      this.ignite(x, z, now);
+      this.ignite(x, z, ctx);
       const last = --this.meteors;
       this.mx[m] = this.mx[last];
       this.mz[m] = this.mz[last];
@@ -77,8 +73,10 @@ export class Meteor implements Weapon {
     this.timer = 0.6;
   }
 
-  private ignite(x: number, z: number, now: number): void {
+  private ignite(x: number, z: number, ctx: CombatContext): void {
     const s = EVOLUTIONS.fireball.meteor.stats;
+    const { now } = ctx;
+    ctx.cues?.emit("fireLaid", x, z, s.burnRadius * ctx.areaMul, s.burnTime);
     // Full: the oldest crater goes out first.
     const b = this.burns < MAX_BURNS ? this.burns++ : this.oldestBurn();
     this.bx[b] = x;
@@ -111,7 +109,6 @@ export class Meteor implements Weapon {
       const x = this.bx[b];
       const z = this.bz[b];
       swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.damage(i, s.burnDamage, x, z));
-      ctx.effects?.blast(x, z, radius, EMBER, s.burnTick);
     }
   }
 }
@@ -140,7 +137,7 @@ export class ClusterBomb implements Weapon {
   private readonly left = new Float32Array(MAX_BALLS);
   /** 0 = a thrown fireball, 1 = a bomblet from its blast (does not split again). */
   private readonly small = new Uint8Array(MAX_BALLS);
-  private readonly orbs: (THREE.Mesh | null)[] = Array.from({ length: MAX_BALLS }, () => null);
+  private readonly orbs: (Shot | null)[] = Array.from({ length: MAX_BALLS }, () => null);
 
   get inFlight(): number {
     return this.count;
@@ -177,7 +174,7 @@ export class ClusterBomb implements Weapon {
     this.dz[b] = oz / d;
     this.left[b] = d;
     this.small[b] = small;
-    this.orbs[b] = ctx.effects?.acquireOrb(small ? SPARK : FIRE) ?? null;
+    this.orbs[b] = ctx.effects?.acquireShot(small ? "ember" : "fireball", small ? SPARK : FIRE) ?? null;
   }
 
   private fly(dt: number, ctx: CombatContext): void {
@@ -200,7 +197,6 @@ export class ClusterBomb implements Weapon {
       const radius = (small ? s.bombletRadius : s.blastRadius) * ctx.areaMul;
       const damage = small ? s.bombletDamage : s.damage;
       swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.damage(i, damage, x, z));
-      ctx.effects?.blast(x, z, radius, small ? SPARK : FIRE);
       ctx.cues?.emit(small ? "fireballBlast" : "clusterBlast", x, z, radius);
       this.remove(b, ctx);
       if (small) continue;
@@ -228,7 +224,7 @@ export class ClusterBomb implements Weapon {
 
   private releaseOrb(b: number, ctx: Pick<CombatContext, "effects">): void {
     const orb = this.orbs[b];
-    if (orb) ctx.effects?.releaseOrb(orb);
+    if (orb) ctx.effects?.releaseShot(orb);
     this.orbs[b] = null;
   }
 }
@@ -271,11 +267,6 @@ export class Flamethrower implements Weapon {
       if (d > 0.8 && (ox * cos + oz * sin) / d < limit) return;
       swarm.damage(i, s.damage, heroX, heroZ);
     });
-    for (const f of [0.35, 0.7]) {
-      const x = heroX + cos * length * f;
-      const z = heroZ + sin * length * f;
-      ctx.effects?.blast(x, z, length * f * Math.tan(s.halfAngle), FIRE, 0.15);
-    }
     ctx.cues?.emit("flamethrower", heroX, heroZ, length, this.heading);
   }
 

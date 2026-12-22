@@ -23,7 +23,7 @@ export class SpikedShield implements Weapon {
   readonly id = "shield" as const;
   readonly form = "spikedShield" as const;
   level = 5;
-  readonly ring = new ShieldRing("spikeHit");
+  readonly ring = new ShieldRing("spikeHit", "spikedShield");
 
   update(dt: number, ctx: CombatContext): void {
     this.ring.update(dt, ctx, EVOLUTIONS.shield.spikedShield.stats, 0xff7a5a);

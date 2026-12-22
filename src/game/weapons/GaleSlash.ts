@@ -1,9 +1,8 @@
 import { WEAPONS } from "../../content/upgrades";
-import type { Effects } from "../../render/Effects";
+import type { CueName } from "../cues";
 import type { EnemySwarm } from "../EnemySwarm";
 import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
 
-export const GALE_COLOR = 0xa8ffd8;
 /** Half the opening of a slash's cone (radians). */
 export const SLASH_HALF_ANGLE = (55 * Math.PI) / 180;
 /** Targets are looked for a little past the blade's reach: the hero steps into the swing. */
@@ -64,30 +63,16 @@ export function slashCone(
   return hits;
 }
 
-/** A crescent drawn as a few short streaks along the blade's path. */
-export function drawSlash(
-  effects: Effects | undefined,
+/** Announce a slash from (ox, oz): at the middle of its cone, with its reach and heading. */
+export function slashCue(
+  ctx: CombatContext,
   ox: number,
   oz: number,
   angle: number,
   reach: number,
-  color = GALE_COLOR,
+  name: CueName = "galeSlash",
 ): void {
-  if (!effects) return;
-  const r = reach * 0.75;
-  const steps = 4;
-  for (let k = 0; k < steps; k++) {
-    const a0 = angle - SLASH_HALF_ANGLE + (k / steps) * SLASH_HALF_ANGLE * 2;
-    const a1 = angle - SLASH_HALF_ANGLE + ((k + 1) / steps) * SLASH_HALF_ANGLE * 2;
-    effects.zap(
-      ox + Math.cos(a0) * r,
-      oz + Math.sin(a0) * r,
-      ox + Math.cos(a1) * r,
-      oz + Math.sin(a1) * r,
-      color,
-      0.12,
-    );
-  }
+  ctx.cues?.emit(name, ox + Math.cos(angle) * reach * 0.6, oz + Math.sin(angle) * reach * 0.6, reach, angle);
 }
 
 /**
@@ -116,13 +101,7 @@ export class GaleSlash implements Weapon {
     for (let k = 0; k < found; k++) {
       const a = this.angles[k];
       slashCone(swarm, heroX, heroZ, a, reach, stats.damage);
-      drawSlash(ctx.effects, heroX, heroZ, a, reach);
-      ctx.cues?.emit(
-        "galeSlash",
-        heroX + Math.cos(a) * reach * 0.6,
-        heroZ + Math.sin(a) * reach * 0.6,
-        reach,
-      );
+      slashCue(ctx, heroX, heroZ, a, reach);
     }
   }
 

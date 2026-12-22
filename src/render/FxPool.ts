@@ -1,5 +1,5 @@
 import { createFx, type Frame, type FxInstance, type FxOptions } from "pixelfx";
-import { FX_LIBRARY, type FxId } from "./fxLibrary";
+import { FX_LIBRARY, NO_FIGURE, type FxId } from "./fxLibrary";
 
 /** Projects a ground point (x, z) to frame pixels, writing them into `out`. */
 export type Project = (x: number, z: number, out: { x: number; y: number }) => void;
@@ -13,11 +13,6 @@ export interface FxPlacement {
   heading?: number;
   /** Seconds before it is told to end (a loop fades out, a long one-shot is cut short). */
   life?: number;
-  /**
-   * Seconds of the effect already played when it appears: skips a wind-up (a bolt's charge, a block
-   * of ice cracking) so its blow lands on the moment the game deals it.
-   */
-  start?: number;
 }
 
 interface Live {
@@ -49,9 +44,9 @@ const SCALE_LIMITS: [number, number] = [0.5, 8];
  *
  * The library's costs were measured on one machine. The layer reports how long each frame's
  * drawing really took (`measured`), and the pool learns the ratio, so the budget is real
- * milliseconds on whatever machine runs the game: a slower laptop plays fewer effects at once. When something important arrives (a boss
- * dying) it pushes out less important effects; when something unimportant arrives (one more
- * skeleton dying) and there is no room, it is simply skipped.
+ * milliseconds on whatever machine runs the game: a slower one plays fewer effects at once. When
+ * something important arrives (a level-up) it pushes out less important effects; when something
+ * unimportant arrives (one more heal) and there is no room, it is simply skipped.
  *
  * No DOM here, so it runs (and is tested) in Node; the canvas lives in PixelFxLayer.
  */
@@ -88,8 +83,7 @@ export class FxPool {
     while ((this.spent + entry.cost) * this.msPerUnit > this.budget) {
       if (!this.evict(priority)) return false;
     }
-    const fx = createFx(entry.mod, { seed: this.seed++, ...options });
-    if (place.start) fx.update(place.start);
+    const fx = createFx(entry.mod, { seed: this.seed++, actor: NO_FIGURE, ...options });
     this.live.push({
       id,
       fx,

@@ -1,10 +1,11 @@
-import type * as THREE from "three";
 import { EVOLUTIONS } from "../../../content/evolutions";
+import type { Shot } from "../../../render/vfx/Shots";
 import { nextCooldown, shots, type CombatContext, type Weapon } from "../Weapon";
 import { densest, segmentDistance, turnToward } from "./targeting";
 
-const VIOLET = 0xc07aff;
-const VOID = 0x6b2cc0;
+/** The splitting missiles'. */
+const ROSE = 0xff78dc;
+const VOID = 0x8a3cf0;
 const RETRY = 0.3;
 
 const MAX_MISSILES = 48;
@@ -35,7 +36,7 @@ export class SplittingMissiles implements Weapon {
   private readonly target = new Uint32Array(MAX_MISSILES);
   /** 1 for the halves of a split missile (they do not split again). */
   private readonly half = new Uint8Array(MAX_MISSILES);
-  private readonly orbs: (THREE.Mesh | null)[] = Array.from({ length: MAX_MISSILES }, () => null);
+  private readonly orbs: (Shot | null)[] = Array.from({ length: MAX_MISSILES }, () => null);
 
   get inFlight(): number {
     return this.count;
@@ -77,7 +78,7 @@ export class SplittingMissiles implements Weapon {
     this.life[m] = LIFETIME;
     this.target[m] = uid;
     this.half[m] = half;
-    this.orbs[m] = ctx.effects?.acquireOrb(half ? 0xecc8ff : VIOLET) ?? null;
+    this.orbs[m] = ctx.effects?.acquireShot(half ? "splinter" : "missile", ROSE) ?? null;
   }
 
   private fly(dt: number, ctx: CombatContext): void {
@@ -109,8 +110,7 @@ export class SplittingMissiles implements Weapon {
       const z = this.z[m];
       const half = this.half[m];
       swarm.damage(t, half ? s.splitDamage : s.damage, x, z);
-      ctx.effects?.ring(x, z, 0.6, VIOLET, 0.15);
-      ctx.cues?.emit(half ? "arcaneHit" : "splitHit", x, z);
+      ctx.cues?.emit(half ? "splinterHit" : "splitHit", x, z);
       this.remove(m, ctx);
       if (half) continue;
       // Split toward the nearest others, fanning out so the halves are seen to part.
@@ -142,7 +142,7 @@ export class SplittingMissiles implements Weapon {
 
   private releaseOrb(m: number, ctx: Pick<CombatContext, "effects">): void {
     const orb = this.orbs[m];
-    if (orb) ctx.effects?.releaseOrb(orb);
+    if (orb) ctx.effects?.releaseShot(orb);
     this.orbs[m] = null;
   }
 }
@@ -190,7 +190,6 @@ export class ArcaneBeam implements Weapon {
         first = i;
       }
     });
-    ctx.effects?.zap(heroX, heroZ, ex, ez, VIOLET, s.tick * 1.6);
     ctx.cues?.emit("arcaneBeam", heroX, heroZ, range, this.heading);
     if (first >= 0) ctx.cues?.emit("arcaneHit", swarm.x[first], swarm.z[first]);
   }
@@ -222,7 +221,7 @@ export class Singularity implements Weapon {
   private readonly life = new Float32Array(MAX_HOLES);
   private readonly arrived = new Uint8Array(MAX_HOLES);
   private readonly tick = new Float32Array(MAX_HOLES);
-  private readonly orbs: (THREE.Mesh | null)[] = Array.from({ length: MAX_HOLES }, () => null);
+  private readonly orbs: (Shot | null)[] = Array.from({ length: MAX_HOLES }, () => null);
 
   get active(): number {
     return this.holes;
@@ -245,13 +244,11 @@ export class Singularity implements Weapon {
         this.life[h] = s.life;
         this.arrived[h] = 0;
         this.tick[h] = 0;
-        const orb = ctx.effects?.acquireOrb(VOID) ?? null;
-        orb?.scale.setScalar(2.4);
-        this.orbs[h] = orb;
+        this.orbs[h] = ctx.effects?.acquireShot("hole", VOID) ?? null;
       }
     }
     for (let h = this.holes - 1; h >= 0; h--) {
-      if (!this.arrived[h]) this.travel(h, dt);
+      if (!this.arrived[h]) this.travel(h, dt, ctx);
       else if (this.pull(h, dt, ctx)) this.collapse(h, ctx);
       this.orbs[h]?.position.set(this.hx[h], HOLE_HEIGHT, this.hz[h]);
     }
@@ -263,7 +260,7 @@ export class Singularity implements Weapon {
     this.timer = 0.8;
   }
 
-  private travel(h: number, dt: number): void {
+  private travel(h: number, dt: number, ctx: CombatContext): void {
     const s = EVOLUTIONS.arcane.singularity.stats;
     const dx = this.tx[h] - this.hx[h];
     const dz = this.tz[h] - this.hz[h];
@@ -273,6 +270,7 @@ export class Singularity implements Weapon {
       this.hx[h] = this.tx[h];
       this.hz[h] = this.tz[h];
       this.arrived[h] = 1;
+      ctx.cues?.emit("singularity", this.hx[h], this.hz[h], s.pull * ctx.areaMul, s.life);
       return;
     }
     this.hx[h] += (dx / d) * step;
@@ -301,7 +299,6 @@ export class Singularity implements Weapon {
       this.tick[h] += s.tick;
       const core = s.core * ctx.areaMul;
       swarm.forEachAliveInRadius(x, z, core, (i) => swarm.damage(i, s.damage, x, z));
-      ctx.effects?.ring(x, z, reach, VOID, s.tick * 1.5);
     }
     this.life[h] -= dt;
     return this.life[h] <= 0;
@@ -313,7 +310,6 @@ export class Singularity implements Weapon {
     const z = this.hz[h];
     const radius = s.finalRadius * ctx.areaMul;
     ctx.swarm.forEachAliveInRadius(x, z, radius, (i) => ctx.swarm.damage(i, s.finalDamage, x, z));
-    ctx.effects?.blast(x, z, radius, VIOLET, 0.45);
     ctx.cues?.emit("voidBurst", x, z, radius);
     this.releaseOrb(h, ctx);
     const last = --this.holes;
@@ -330,7 +326,7 @@ export class Singularity implements Weapon {
 
   private releaseOrb(h: number, ctx: Pick<CombatContext, "effects">): void {
     const orb = this.orbs[h];
-    if (orb) ctx.effects?.releaseOrb(orb);
+    if (orb) ctx.effects?.releaseShot(orb);
     this.orbs[h] = null;
   }
 }

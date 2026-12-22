@@ -22,6 +22,7 @@ import { Shake } from "./feel/Shake";
 import { Army } from "./game/army/Army";
 import { Bot, BOT_STEP } from "./game/Bot";
 import { Chests } from "./game/Chests";
+import type { Cues } from "./game/cues";
 import { SoulCrystals } from "./game/SoulCrystals";
 import { enemyKinds, gameSwarmOptions } from "./game/enemies/kinds";
 import { EnemySwarm } from "./game/EnemySwarm";
@@ -46,6 +47,7 @@ import { PixelView } from "./render/PixelView";
 import { PillarView } from "./render/PillarView";
 import { PoolView } from "./render/PoolView";
 import { SecretView } from "./render/SecretView";
+import { Spectacles } from "./render/spectacles";
 import { VentView } from "./render/VentView";
 import { CampScreen } from "./ui/CampScreen";
 import { watchTouch } from "./ui/dom";
@@ -63,7 +65,7 @@ import { buildScenery, loadSceneryModels, planScenery } from "./world/Scenery";
 import { seededRng } from "./util/rng";
 
 const STILL: MoveVector = { x: 0, z: 0 };
-/** Power saver: the most frames drawn a second, and the share of the pixel-effect budget kept. */
+/** Power saver: the most frames drawn a second, and the share of the effects kept. */
 const SAVER_FPS = 60;
 const SAVER_FX = 0.5;
 /** Seconds between enemies baked ahead of a run while the menus are up. */
@@ -89,8 +91,8 @@ declare global {
       session: Session;
       swarm: EnemySwarm;
       army: Army;
-      /** Cues go here: `__game.feel.emit("eliteDeath", x, z)` plays a moment by hand. */
-      feel: Feel;
+      /** Plays a moment by hand: `__game.cues.emit("eliteDeath", x, z)`. */
+      cues: Cues;
       /** Background music: `__game.music.stats()`. */
       music: Music;
       fx: FxPool;
@@ -101,6 +103,8 @@ declare global {
       autoplay(on: boolean, god?: boolean): void;
       /** Fast-forward the current run by `seconds` without drawing (the bot plays). */
       skip(seconds: number): void;
+      /** Run and draw `n` frames of 1/60 s right now: a moment can be looked at frame by frame. */
+      step(n?: number): void;
       /**
        * Benchmark: start a run, let the bot play it to `at` seconds headless (hero kept alive), then
        * drive `frames` fixed 60 Hz frames and time each part, CPU and GPU. Frames are driven here,
@@ -260,6 +264,14 @@ async function main(): Promise<void> {
 
   const effects = new Effects();
   scene.add(effects.group);
+  const spectacles = new Spectacles(effects);
+  /** Every moment of the fight is drawn on the field, and felt (pixel effects, sound, shake). */
+  const cues: Cues = {
+    emit(name, x, z, size, value) {
+      spectacles.emit(name, x, z, size, value);
+      feel.emit(name, x, z, size, value);
+    },
+  };
 
   const army = new Army(
     createSoldierKit((id) => assets.soldier(id)),
@@ -290,7 +302,7 @@ async function main(): Promise<void> {
     crystals,
     effects,
     time,
-    cues: feel,
+    cues,
   });
   const ventView = new VentView(session.eruptions);
   scene.add(ventView.group);
@@ -328,6 +340,7 @@ async function main(): Promise<void> {
     music.setVolume(data.music, !data.muted && data.volume > 0);
     shake.enabled = data.shake;
     fxPool.budget = CONFIG.fxBudget * (data.saver ? SAVER_FX : 1);
+    effects.density = data.saver ? SAVER_FX : 1;
     pacer.minFrameMs = data.saver ? 1000 / SAVER_FPS : 0;
   };
   applySettings(settings.data);
@@ -571,6 +584,7 @@ async function main(): Promise<void> {
     sfx.setMuted(muted);
     feel.clear();
     fxPool.clear();
+    effects.sweep();
     follow.snapTo(hero.position);
   };
   // A browser's GPU timer query also counts waiting for the display (it read 11 ms where the scene
@@ -645,7 +659,7 @@ async function main(): Promise<void> {
     session,
     swarm,
     army,
-    feel,
+    cues,
     music,
     fx: fxPool,
     spawn,
@@ -660,6 +674,9 @@ async function main(): Promise<void> {
       god = on && keepAlive;
     },
     skip,
+    step: (n = 1) => {
+      for (let i = 0; i < n; i++) tick(1 / 60);
+    },
     bench,
     scene,
     gpuProbe,
@@ -671,6 +688,7 @@ async function main(): Promise<void> {
   // The session's first army set off its recruit effect, which would hang frozen over the title.
   feel.clear();
   fxPool.clear();
+  effects.sweep();
   loading.hide();
   loadAhead();
 
@@ -736,11 +754,7 @@ async function main(): Promise<void> {
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
     for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
-    for (let i = 0; i < swarm.count; i++) {
-      if (swarm.hidden(i)) continue;
-      shadows.set(shadow++, swarm.x[i], swarm.z[i], swarm.kinds[swarm.kind[i]].radius * 1.9);
-    }
-    shadows.commit(shadow);
+    shadows.commit(shadows.crowd(shadow, swarm, time.value));
     shake.update(frozen ? 0 : dt);
     follow.setShake(shake.x, shake.y);
     follow.update(hero.position, dt);
