@@ -1794,8 +1794,9 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   },
   starFall: {
     play(fx, x, z, r) {
-      fx.pillar(x, z, TONES.holy, 0.35, 0.45, 11, { alpha: 0.8 });
-      explode(fx, x, z, r, 1);
+      fx.pillar(x, z, TONES.holy, 0.35, 0.4, 11, { alpha: 0.7 });
+      explode(fx, x, z, r * 0.65, 0.6);
+      fx.mark(MARK.shock, x, z, r, 0.4, TONES.holy, { from: 0.2, param: 0.12 });
       fx.burst(LOOK.holyStar, 8, x, 0.6, z, 6, 6);
     },
     every: 0.1,

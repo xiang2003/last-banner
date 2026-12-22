@@ -504,8 +504,9 @@ const HIGHEST_FLOOR = 20;
 
 it.concurrent("the tower: how high each hero climbs", { timeout: 3_600_000 }, async ({ expect }) => {
   if (process.env.SIM_ONLY !== "tower") return;
-  // About half of the runs fall before the gate rises, so it takes a good many seeds.
-  const seeds = seedsOr(firstSeeds(10));
+  // Nobody falls before the tower, and it stands when they come for it (sim/run.ts): what is measured
+  // is how strong a build of that time is.
+  const seeds = seedsOr(firstSeeds(8));
   const heroes = HERO_IDS.filter((id) => !process.env.SIM_HERO || id === process.env.SIM_HERO);
   const entries = CLIMBS.filter(({ at }) => !process.env.SIM_ENTRY || at === Number(process.env.SIM_ENTRY));
   const lines: string[] = [""];
@@ -532,9 +533,8 @@ it.concurrent("the tower: how high each hero climbs", { timeout: 3_600_000 }, as
       const runs = results.filter((_, k) => jobs[k].towerAt === at && jobs[k].hero === hero);
       for (const [k, { floors, seconds, end }] of runs.entries()) {
         const last = floors.at(-1);
-        // A hero who fell outside, before the gate, says nothing about the tower.
         if (!last) {
-          lines.push(`${at}s ${hero} #${seeds[k]}: fell outside at ${seconds}s (${end})`);
+          lines.push(`${at}s ${hero} #${seeds[k]}: never went in (${end} at ${seconds}s)`);
           continue;
         }
         const cleared = floors.filter((f) => f.cleared).length;

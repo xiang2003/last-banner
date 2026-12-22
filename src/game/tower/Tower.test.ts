@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { NO_BOOSTS } from "../../content/armory";
+import { describeOffer } from "../progression";
 import { ENEMIES, ENEMY_IDS } from "../../content/enemies";
-import { TOWER, floorHp } from "../../content/tower";
+import { BLESSED, TOWER, floorHp, type LawId } from "../../content/tower";
 import {
   DT,
   STILL,
@@ -39,6 +40,22 @@ function farthest({ session, hero, army, swarm }: Run): number {
   return most;
 }
 
+/** Where everyone stands after a while on floor 11, under three laws. */
+function under(laws: LawId[]): number[] {
+  const run = makeRun();
+  rise(run);
+  Reflect.set(run.session.tower, "plan", { at: () => ({ n: 11, bosses: ["deathKnight", "avenger"], laws }) });
+  goIn(run);
+  wait(run, 14, { x: 0.2, z: 0.4 });
+  const { swarm, hero } = run;
+  return [
+    hero.position.x,
+    hero.position.z,
+    ...swarm.x.slice(0, swarm.count),
+    ...swarm.hp.slice(0, swarm.count),
+  ];
+}
+
 function climbed(seed: number): number[] {
   const run = inTower(seed);
   wait(run, 12, { x: 0.4, z: 0.2 });
@@ -72,6 +89,24 @@ describe("the tower's gate", () => {
     run.session.choose(1);
     expect(run.session.tower.inside).toBe(false);
     expect(run.session.state).toBe("playing");
+  });
+
+  it("says in words who holds the floor, under which laws, and what is won", () => {
+    const run = makeRun();
+    rise(run);
+    Reflect.set(run.session.tower, "plan", {
+      at: () => ({ n: 15, bosses: ["ashDuke"], laws: ["mist", "sands", "legion"] }),
+    });
+    const [go, later] = run.session.tower.offers("tower").map(describeOffer);
+    expect(go.tag).toBe("第 15 層・灰燼公爵");
+    expect(go.lines!.map((l) => l.name)).toEqual([
+      "塔律「迷霧」",
+      "塔律「時砂」",
+      "塔律「軍魂」",
+      "通過獎勵",
+    ]);
+    expect(go.lines!.at(-1)!.text).toMatch(/寶箱.*將星.*塔之恩賜/);
+    expect(later.title).toBe("稍後");
   });
 
   it("opens the panel when the hero walks into it, once per visit", () => {
@@ -235,5 +270,73 @@ describe("inside the tower", () => {
 
   it("goes the same way twice from the same seed", () => {
     expect(climbed(5)).toEqual(climbed(5));
+  });
+
+  it("goes the same way twice under any laws", () => {
+    for (const laws of [
+      ["tide", "theft", "mist"],
+      ["starRing", "legion", "sands"],
+      ["meteor", "legion", "mist"],
+    ] as LawId[][])
+      expect(under(laws)).toEqual(under(laws));
+  });
+
+  it("leaves no law behind when a new run begins inside", () => {
+    const run = makeRun();
+    rise(run);
+    const { session, swarm } = run;
+    Reflect.set(session.tower, "plan", {
+      at: () => ({ n: 11, bosses: ["avenger"], laws: ["mist", "legion", "shrink"] }),
+    });
+    goIn(run);
+    wait(run, 4);
+    expect([swarm.veil > 0, swarm.guard !== undefined, session.hazards.bounds !== null]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    session.restart(NO_BOOSTS, "commander", "citadel", true);
+    expect([swarm.veil, swarm.guard, session.hazards.bounds, session.tower.radius]).toEqual([
+      0,
+      undefined,
+      null,
+      TOWER.radius,
+    ]);
+    expect(swarm.summonCap).toBe(makeRun().swarm.summonCap);
+  });
+});
+
+describe("塔之恩賜", () => {
+  it("the lamp takes a killing blow back, once in a while", () => {
+    const run = makeRun();
+    const { session, hero, time } = run;
+    session.loadout.blessings.push("lamp");
+    hero.takeDamage(1e6, time.value);
+    expect(hero.alive).toBe(true);
+    expect(hero.hp / hero.maxHp).toBeCloseTo(BLESSED.lamp.hpShare, 1);
+    hero.takeDamage(1e6, time.value + 5);
+    expect(hero.alive).toBe(false);
+  });
+
+  it("counts every floor cleared, also those before it was granted", () => {
+    const { session } = makeRun();
+    const { loadout } = session;
+    const before = loadout.passiveStats().damageMul;
+    loadout.towerFloors = 5;
+    loadout.blessings.push("skyward");
+    expect(loadout.passiveStats().damageMul / before).toBeCloseTo(1.04 ** 5, 3);
+  });
+
+  it("a star falls on the toughest enemy near the hero", () => {
+    const run = makeRun();
+    const { session, swarm, hero } = run;
+    swarm.clear();
+    const i = swarm.spawnAt(hero.position.x + 5, hero.position.z, 1e5, 0, 0, 0);
+    step(run);
+    const hp = swarm.hp[i];
+    session.loadout.blessings.push("starCall");
+    step(run);
+    expect(run.cues.count("starFall")).toBe(1);
+    expect(hp - swarm.hp[i]).toBeGreaterThan(hp * 0.02);
   });
 });

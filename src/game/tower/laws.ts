@@ -547,9 +547,9 @@ class Meteor implements Law {
 }
 
 const MIST = {
-  clear: [6, 5.5, 5] as Tiers,
+  clear: [6.5, 6, 5.5] as Tiers,
   /** What gets through to a boss out in the mist. */
-  dull: 0.25,
+  dull: 0.4,
   step: 0.8,
 };
 

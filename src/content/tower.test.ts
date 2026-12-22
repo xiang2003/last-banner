@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ENEMIES } from "./enemies";
+import { STAGES } from "./stages";
 import {
   BLESSINGS,
   BLESSING_IDS,
   FloorPlan,
   LAWS,
   LAW_IDS,
+  TOWER,
   TOWER_BOSSES,
   bossCount,
   clash,
@@ -48,6 +50,12 @@ describe("tower floors", () => {
       const met = floors(seed, 10).flatMap((f) => f.bosses);
       expect(new Set(met.slice(0, 9)).size).toBe(9);
     }
+  });
+
+  it("begin with mini-bosses, not with the masters of the battlefields", () => {
+    const masters = new Set<string>(Object.values(STAGES).map((s) => s.finalBoss));
+    for (const seed of SEEDS)
+      expect(floors(seed, TOWER.easy).filter((f) => masters.has(f.bosses[0]))).toEqual([]);
   });
 
   it("have two different bosses on every other floor from the sixth", () => {

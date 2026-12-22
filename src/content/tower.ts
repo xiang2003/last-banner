@@ -32,10 +32,15 @@ export const TOWER = {
 
   /** Floor 1's HP for a 1× enemy (the citadel's own is 54 at ten minutes), and its growth per floor. */
   baseHp: 62,
-  hpGrowth: 1.13,
-  /** What floor 1's blows on the hero are multiplied by, and the growth per floor (more than the HP's). */
-  hurt: 1.15,
-  hurtGrowth: 1.17,
+  hpGrowth: 1.115,
+  /** What blows on the hero are multiplied by on floor 1, and the growth per floor (more than the HP's). */
+  hurt: 1,
+  hurtGrowth: 1.15,
+  /** Past this floor both grow by this much more a floor: nobody climbs for ever. */
+  steepFrom: 12,
+  steep: 1.07,
+  /** So many floors at the bottom are held by mini-bosses, not by the masters of the battlefields. */
+  easy: 2,
   /** From this floor on every other floor has two bosses, each with this share of its HP. */
   pairsFrom: 6,
   pairHp: 0.58,
@@ -170,14 +175,16 @@ export function lawCount(n: number): number {
   return TOWER.lawsFrom.filter((from) => n >= from).length;
 }
 
+const steep = (n: number) => TOWER.steep ** Math.max(0, n - TOWER.steepFrom);
+
 /** HP of a 1× enemy on floor `n`. */
 export function floorHp(n: number): number {
-  return TOWER.baseHp * TOWER.hpGrowth ** (n - 1);
+  return TOWER.baseHp * TOWER.hpGrowth ** (n - 1) * steep(n);
 }
 
 /** What every blow on the hero is multiplied by on floor `n`. */
 export function floorHurt(n: number): number {
-  return TOWER.hurt * TOWER.hurtGrowth ** (n - 1);
+  return TOWER.hurt * TOWER.hurtGrowth ** (n - 1) * steep(n);
 }
 
 /** The first `count` laws of `order` that can stand together (backing up when a choice leads nowhere). */
@@ -224,7 +231,9 @@ export class FloorPlan {
   private next(fits: (b: TowerBossId) => boolean): TowerBossId {
     let k = this.line.findIndex(fits);
     while (k < 0) {
-      this.line.push(...shuffled(TOWER_BOSSES, this.rng(`round ${this.rounds++}`)));
+      const round = shuffled(TOWER_BOSSES, this.rng(`round ${this.rounds++}`));
+      const first = this.rounds > 1 ? [] : round.filter((b) => !MASTERS.includes(b)).slice(0, TOWER.easy);
+      this.line.push(...first, ...round.filter((b) => !first.includes(b)));
       k = this.line.findIndex(fits);
     }
     return this.line.splice(k, 1)[0];

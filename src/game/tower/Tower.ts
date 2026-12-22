@@ -243,7 +243,7 @@ export class Tower {
   /** How much of `dt`, the hero's own time, passes for the world. */
   flow(dt: number, move: MoveVector): number {
     this.pace = 1;
-    if (this.phase !== "fight" || this.overture) return dt;
+    if (this.phase !== "fight" || this.overture || !this.host.hero.alive) return dt;
     const moving = move.x !== 0 || move.z !== 0;
     for (const law of this.laws) if (law.pace) this.pace *= law.pace(dt, moving);
     return dt * this.pace;

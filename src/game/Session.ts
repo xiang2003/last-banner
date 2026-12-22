@@ -924,7 +924,7 @@ export class Session {
 
   /** The worst thing on the field: the stage's final boss, any other elite or boss, or neither. */
   foe(): "none" | "elite" | "final" {
-    if (this.tower.inside) return "final";
+    if (this.tower.phase === "fight") return "final";
     const swarm = this.parts.swarm;
     let foe: "none" | "elite" = "none";
     for (const uid of this.tracked) {

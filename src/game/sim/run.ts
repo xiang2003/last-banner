@@ -105,6 +105,8 @@ export interface RunResult {
 /** One floor of 通天塔 as a run fought it. */
 export interface FloorResult {
   n: number;
+  /** The run's clock (it stands still in the tower). */
+  at: number;
   bosses: readonly string[];
   laws: readonly LawId[];
   seconds: number;
@@ -236,12 +238,17 @@ export function play(
       continue;
     }
     bot.steer(session, swarm, gems, move);
+    // What is measured is the climb: nobody falls on the way to it, or finds no tower there.
+    hero.immortal = climbs && floors.length === 0;
+    if (session.elapsed >= towerAt) tower.rise();
+    // A player goes in when they are well.
+    if (hero.immortal && session.elapsed >= towerAt) hero.hp = hero.maxHp;
     session.update(STEP, move);
     if (climbs && tower.phase === "fight") {
       let floor = floors.at(-1);
       if (floor?.n !== tower.floor) {
         const { n, bosses, laws } = tower.ahead;
-        floors.push((floor = { n, bosses, laws, seconds: 0, lost: 0, cleared: false }));
+        floors.push((floor = { n, at: session.elapsed, bosses, laws, seconds: 0, lost: 0, cleared: false }));
         lostBefore = lostSoFar();
       }
       floor.seconds += STEP;

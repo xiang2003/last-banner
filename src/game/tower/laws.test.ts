@@ -269,7 +269,7 @@ describe("迷霧", () => {
     swarm.veil = 0;
     const near = swarm.hp[boss(run)];
     swarm.damage(boss(run), 100, 0, 0);
-    expect(near - swarm.hp[boss(run)]).toBeCloseTo(dull * 4, 1);
+    expect(near - swarm.hp[boss(run)]).toBeCloseTo(dull / 0.4, 1);
     slay(run, run.session.tower.bosses[0]);
     step(run);
     expect(swarm.veil).toBe(0);
