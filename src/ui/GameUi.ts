@@ -1,9 +1,7 @@
 import { ARMY, FORMATIONS, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
 import { CORRUPTION } from "../content/endless";
-import { formInfo } from "../content/evolutions";
 import { FLAME_ICON } from "../content/icons";
-import { BOONS, type BoonId } from "../content/secrets";
-import { PASSIVES, WEAPONS } from "../content/upgrades";
+import { WEAPONS } from "../content/upgrades";
 import { tierFor } from "../game/army/Army";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Soldier } from "../game/army/Soldier";
@@ -17,6 +15,8 @@ import { CHEST_ICON, drawPixelArt } from "../render/markers";
 import { shortNumber } from "../util/format";
 import { button, clock, el, keyLabel } from "./dom";
 import { LoadoutBar, iconImage, offerIcon } from "./LoadoutBar";
+import { version } from "../../package.json";
+import { endTitle, runRecord, sourceName, dpsText } from "./runRecord";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 
 /** Seconds the death animation plays before the game-over panel appears. */
@@ -25,6 +25,8 @@ const GAME_OVER_DELAY = 1.4;
 const LOW_HP = 0.3;
 /** The kill counter pops every this many kills. */
 const KILL_POP = 100;
+/** The end panel button that copies the run as text. */
+const COPY_LABEL = "複製本局紀錄";
 /** Seconds between card entrances. */
 const CARD_STAGGER = 0.06;
 /** Card taps this soon (ms) after a draft opens are ignored. */
@@ -155,6 +157,10 @@ export class GameUi {
   private readonly summary: HTMLDivElement;
   private readonly meritBox: HTMLDivElement;
   private readonly statsBox: HTMLDivElement;
+  private readonly copyButton: HTMLButtonElement;
+  /** The run as text, shown for copying by hand where the clipboard is not available. */
+  private readonly recordText: HTMLTextAreaElement;
+  private outcome: RunOutcome | null = null;
   /** The damage table is filled once per ended run. */
   private statsShown = false;
   private readonly vignette: HTMLDivElement;
@@ -253,6 +259,10 @@ export class GameUi {
     const endButtons = el(this.gameOver, "div", "ui-end-buttons");
     button(endButtons, "menu-button primary", "再戰", () => this.again(), "Enter");
     button(endButtons, "menu-button", "回營地", () => this.toCamp(), "C");
+    this.copyButton = button(endButtons, "menu-button", COPY_LABEL, () => void this.copyRecord());
+    this.recordText = el(this.gameOver, "textarea", "ui-record-text");
+    this.recordText.readOnly = true;
+    this.recordText.tabIndex = -1;
 
     window.addEventListener("keydown", (e) => {
       if (!this.visible) return;
@@ -279,6 +289,7 @@ export class GameUi {
 
   /** The merit and records the camp booked for the run that just ended. */
   showOutcome(outcome: RunOutcome | null): void {
+    this.outcome = outcome;
     this.meritBox.replaceChildren();
     if (!outcome) return;
     const lines = el(this.meritBox, "div", "ui-merit-lines");
@@ -349,7 +360,7 @@ export class GameUi {
     this.gameOver.style.display = over ? "flex" : "none";
     if (over) {
       const won = s.state === "won";
-      this.set(this.endTitle, "end", won ? "勝利！" : s.hasRetreated ? "撤退" : "陣亡");
+      this.set(this.endTitle, "end", endTitle(s));
       this.gameOver.classList.toggle("won", won);
       const mode = s.endless ? "無盡　" : "";
       this.set(
@@ -357,9 +368,32 @@ export class GameUi {
         "summary",
         `${mode}存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}`,
       );
-      if (!this.statsShown) this.renderStats();
+      if (!this.statsShown) {
+        this.renderStats();
+        this.copyButton.textContent = COPY_LABEL;
+        this.recordText.style.display = "none";
+      }
     }
     this.statsShown = over;
+  }
+
+  /** Copy the run as text; without clipboard access, show it selected so it can be copied by hand. */
+  private async copyRecord(): Promise<void> {
+    const text = runRecord(this.session, this.outcome, {
+      version,
+      width: window.innerWidth,
+      height: window.innerHeight,
+      touch: document.documentElement.classList.contains("touch"),
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      this.copyButton.textContent = "已複製";
+    } catch {
+      this.recordText.value = text;
+      this.recordText.style.display = "block";
+      this.recordText.select();
+      this.copyButton.textContent = "請手動複製";
+    }
   }
 
   /** The end-of-run damage table: every weapon, awakening and soldier type, with time in play and DPS. */
@@ -373,7 +407,7 @@ export class GameUi {
     const head = el(el(table, "thead", ""), "tr", "");
     for (const label of ["來源", "作用時間", "總傷害", "DPS"]) el(head, "th", "", label);
     const body = el(table, "tbody", "");
-    const section = (title: string, rows: readonly MeterRow[], name: (r: MeterRow) => string) => {
+    const section = (title: string, rows: readonly MeterRow[]) => {
       if (rows.length === 0) return;
       const sum = rows.reduce((a, r) => a + r.damage, 0);
       const tr = el(body, "tr", "ui-stats-section");
@@ -384,7 +418,7 @@ export class GameUi {
       for (const r of rows) {
         const row = el(body, "tr", "ui-stats-row");
         row.style.setProperty("--share", `${(r.damage / total) * 100}%`);
-        el(row, "td", "ui-stats-name", name(r));
+        el(row, "td", "ui-stats-name", sourceName(s, r));
         el(row, "td", "", clock(r.time));
         el(row, "td", "", damageText(r.damage));
         el(row, "td", "", dpsText(dps(r)));
@@ -393,14 +427,8 @@ export class GameUi {
     const heroRows = [...meter.list("weapon"), ...meter.list("awaken"), ...meter.list("secret")].toSorted(
       (a, b) => b.damage - a.damage,
     );
-    section("英雄", heroRows, (r) => {
-      if (r.kind === "awaken") return `✧${PASSIVES[r.id as keyof typeof PASSIVES].awakening.name}`;
-      if (r.kind === "secret") return `秘・${BOONS[r.id as BoonId].name}`;
-      const id = r.id as keyof typeof WEAPONS;
-      const form = s.evolvedForm(id);
-      return form ? `✦${formInfo(id, form).name}` : WEAPONS[id].name;
-    });
-    section("兵種", meter.list("soldier"), (r) => SOLDIERS[r.id as SoldierId].name);
+    section("英雄", heroRows);
+    section("兵種", meter.list("soldier"));
   }
 
   /**
@@ -772,10 +800,6 @@ export class GameUi {
 /** A damage total: whole below a thousand, then 1.2K, 34K, 1.2M. */
 function damageText(d: number): string {
   return shortNumber(d);
-}
-
-function dpsText(v: number): string {
-  return v >= 10 ? shortNumber(v) : v.toFixed(1);
 }
 
 /** A corruption card: a curse, or the plainer card that refuses one. */
