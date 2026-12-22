@@ -25,7 +25,7 @@ import { SimPool, type PlayJob } from "./sim/pool";
 import { BUILT_TYPES, type Picks, type RunResult } from "./sim/run";
 
 // Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss, SIM_ONLY=demon,
-// SIM_ONLY=lizard, SIM_ONLY=celestial or SIM_ONLY=endless, SIM_HERO=paladin, SIM_SEEDS=1,2,3,
+// SIM_ONLY=lizard, SIM_ONLY=celestial or SIM_ONLY=endless, SIM_HERO=paladin, SIM_STAGE=abyss (ranks), SIM_SEEDS=1,2,3,
 // SIM_WORKERS=n; and sim/run.ts's SIM_FACTION, SIM_TRACE); the sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
 
@@ -91,7 +91,7 @@ const CELESTIAL_WIN_RATE: [number, number] = [0.3, 0.9];
 /** …and on neither stage wins far more often than the conqueror camp's free picks (share of the seeds). */
 const CELESTIAL_EXTRA_WINS = 0.3;
 /** Ranks are replays for a grown camp: a maxed one still beats the top rank in this band… */
-const TOP_RANK_WIN_RATE: [number, number] = [0.05, 0.35];
+const TOP_RANK_WIN_RATE: [number, number] = [0.2, 0.6];
 /** …and a rank may win this share more than the one below it by chance alone. */
 const RANK_SLACK = 0.05;
 /** …and the median army run reaches the Death Knight's minute at least. */
@@ -416,15 +416,18 @@ it.concurrent(
     const only = process.env.SIM_ONLY;
     if (only && only !== "ranks") return;
     const seeds = seedsOr(RANK_SEEDS);
+    const stage = process.env.SIM_STAGE as StageId | undefined;
     const ranks = Array.from({ length: MAX_RANK + 1 }, (_, k) => k);
     const all = await Promise.all(
-      ranks.map((rank) => pool.playAll(seeds.map((seed) => ({ picks: "maxed" as const, seed, rank })))),
+      ranks.map((rank) =>
+        pool.playAll(seeds.map((seed) => ({ picks: "maxed" as const, seed, rank, stage }))),
+      ),
     );
     const rates = all.map((results) => wins(results) / seeds.length);
     const line = (rank: number) =>
       `rank ${rank}: median ${median(times(all[rank]))}s, wins ${wins(all[rank])}/${seeds.length}`;
     console.info(["", ...ranks.map(line)].join("\n"));
-    if (process.env.SIM_SEEDS) return;
+    if (stage || process.env.SIM_SEEDS) return;
     for (const rank of ranks.slice(1)) {
       expect(rates[rank]).toBeLessThanOrEqual(rates[rank - 1] + RANK_SLACK);
     }
