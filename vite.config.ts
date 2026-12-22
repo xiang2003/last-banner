@@ -9,11 +9,20 @@ export default defineConfig({
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 1200,
-    // The game, and the effects preview page (fx-preview.html: the evolved forms' looks side by side).
-    rollupOptions: {
+    // The game, and the effects preview page (fx-preview.html: every skill's look, live).
+    rolldownOptions: {
       input: {
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
         fxPreview: fileURLToPath(new URL("./fx-preview.html", import.meta.url)),
+      },
+      output: {
+        // What an update seldom touches gets files of its own, so returning players keep them cached.
+        codeSplitting: {
+          groups: [
+            { name: "three", test: /[\\/]node_modules[\\/]three[\\/]/ },
+            { name: "pixelfx", test: /[\\/]third_party[\\/]pixelfx[\\/]/ },
+          ],
+        },
       },
     },
   },
