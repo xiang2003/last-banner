@@ -20,7 +20,12 @@ describe("Settings", () => {
   it("saves changes and loads them next time", () => {
     const store = memoryStore();
     new Settings(store).update({ volume: 0.3, muted: true, shake: false });
-    expect(new Settings(store).data).toEqual({ volume: 0.3, muted: true, shake: false, saver: false });
+    expect(new Settings(store).data).toEqual({
+      ...DEFAULT_SETTINGS,
+      volume: 0.3,
+      muted: true,
+      shake: false,
+    });
   });
 
   it("takes the device's defaults (power saver on phones) unless the player chose", () => {
@@ -38,6 +43,22 @@ describe("Settings", () => {
     expect(s.data.volume).toBe(0.3);
     s.update({ volume: -0.1 });
     expect(s.data.volume).toBe(0);
+  });
+
+  it("keeps settings saved before there was music, and gives them the default music volume", () => {
+    const old = { volume: 0.4, muted: true, shake: false, saver: true };
+    const store = memoryStore({ "lastBanner.settings": JSON.stringify(old) });
+    expect(new Settings(store).data).toEqual({ ...old, music: DEFAULT_SETTINGS.music });
+  });
+
+  it("saves the music volume apart from the main one, clamped, and ignores a broken one", () => {
+    const store = memoryStore();
+    new Settings(store).update({ music: -0.1 });
+    expect(new Settings(store).data).toEqual({ ...DEFAULT_SETTINGS, music: 0 });
+    new Settings(store).update({ music: 0.3000000004 });
+    expect(new Settings(store).data.music).toBe(0.3);
+    const odd = memoryStore({ "lastBanner.settings": JSON.stringify({ music: "loud" }) });
+    expect(new Settings(odd).data.music).toBe(DEFAULT_SETTINGS.music);
   });
 
   it("ignores broken or foreign entries", () => {

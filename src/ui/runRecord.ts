@@ -1,0 +1,78 @@
+import { SOLDIERS, type SoldierId } from "../content/army";
+import { formInfo } from "../content/evolutions";
+import { HEROES } from "../content/heroes";
+import { BOONS, type BoonId } from "../content/secrets";
+import { STAGES } from "../content/stages";
+import { PASSIVES, WEAPONS } from "../content/upgrades";
+import { dps, type MeterRow } from "../game/DamageMeter";
+import type { Session } from "../game/Session";
+import type { RunOutcome } from "../meta/Progress";
+import { shortNumber } from "../util/format";
+import { clock } from "./dom";
+
+/** The name a damage source goes by in the end-of-run table: ✦ an evolved form, ✧ an awakening. */
+export function sourceName(s: Session, r: MeterRow): string {
+  if (r.kind === "soldier") return SOLDIERS[r.id as SoldierId].name;
+  if (r.kind === "awaken") return `✧${PASSIVES[r.id as keyof typeof PASSIVES].awakening.name}`;
+  if (r.kind === "secret") return `秘・${BOONS[r.id as BoonId].name}`;
+  const id = r.id as keyof typeof WEAPONS;
+  const form = s.evolvedForm(id);
+  return form ? `✦${formInfo(id, form).name}` : WEAPONS[id].name;
+}
+
+/** How the run ended, as the end panel's title. */
+export function endTitle(s: Session): string {
+  return s.state === "won" ? "勝利！" : s.hasRetreated ? "撤退" : "陣亡";
+}
+
+/** A damage rate: whole and shortened from 10 up, one decimal below. */
+export function dpsText(v: number): string {
+  return v >= 10 ? shortNumber(v) : v.toFixed(1);
+}
+
+/** What the player ran on, which tells a phone's playtest from a desktop's. */
+export interface RunDevice {
+  version: string;
+  width: number;
+  height: number;
+  touch: boolean;
+}
+
+/**
+ * The run that just ended as plain text, to paste into a playtest note or a chat: how it went, the
+ * build it ended with and the damage table. It holds nothing about the player.
+ */
+export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDevice): string {
+  const lines = [
+    `《殘旗》${device.version}　${endTitle(s)}`,
+    `${HEROES[s.heroId].name}・${STAGES[s.stageId].name}${s.endless ? "（無盡）" : ""}`,
+    `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}${outcome ? `　戰功 ${outcome.merit}` : ""}`,
+  ];
+  const weapons = [...s.weaponLevels()].map(([id, level]) => {
+    const form = s.evolvedForm(id);
+    return form ? `✦${formInfo(id, form).name}` : `${WEAPONS[id].name} ${level}`;
+  });
+  if (weapons.length > 0) lines.push(`武器：${weapons.join("、")}`);
+  const passives = [...s.loadout.passives].map(([id, level]) =>
+    s.loadout.isAwakened(id) ? `✧${PASSIVES[id].awakening.name}` : `${PASSIVES[id].name} ${level}`,
+  );
+  if (passives.length > 0) lines.push(`被動：${passives.join("、")}`);
+  const army = s.army.list.map((x) => `${x.def.name}${"★".repeat(x.star)}`);
+  if (army.length > 0) lines.push(`軍隊：${army.join("、")}`);
+  if (s.boons.length > 0) lines.push(`秘能：${s.boons.map((b) => BOONS[b].name).join("、")}`);
+
+  const total = s.meter.total;
+  if (total > 0) {
+    lines.push("傷害：");
+    const rows = (["weapon", "awaken", "secret", "soldier"] as const)
+      .flatMap((kind) => s.meter.list(kind))
+      .filter((r) => r.damage > 0)
+      .toSorted((a, b) => b.damage - a.damage);
+    for (const r of rows) {
+      const share = Math.round((r.damage / total) * 100);
+      lines.push(`  ${sourceName(s, r)}　${shortNumber(r.damage)}（${share}%）　DPS ${dpsText(dps(r))}`);
+    }
+  }
+  lines.push(`${device.touch ? "觸控" : "鍵鼠"} ${device.width}×${device.height}`);
+  return lines.join("\n");
+}

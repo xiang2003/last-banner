@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { ENEMIES, ENEMY_CLIPS, ENEMY_IDS, type EnemyDef, type EnemyId } from "../content/enemies";
+import { ENEMIES, ENEMY_CLIPS, type EnemyDef, type EnemyId } from "../content/enemies";
 import { bakeVat, type VatData } from "../render/vat";
 import { placeholderEnemy, placeholderSkeletonWarrior, type PlaceholderEnemyLook } from "./placeholderUnit";
-import { loadUnit, requireClip, type UnitSource } from "./unitLoader";
+import { requireClip, type UnitSource } from "./unitLoader";
 
 const LOOKS: Record<Exclude<EnemyId, "skeleton">, PlaceholderEnemyLook> = {
   gravedigger: { body: 0x9c9a7a, cloth: 0x4d4436, eyes: 0xffc94a },
@@ -53,24 +53,9 @@ const LOOKS: Record<Exclude<EnemyId, "skeleton">, PlaceholderEnemyLook> = {
   archmage: { body: 0xd8c8b8, cloth: 0x5a2a8a, eyes: 0xd08aff },
 };
 
-function placeholderFor(id: EnemyId): UnitSource {
+/** The stand-in for an enemy the pack does not provide. */
+export function placeholderEnemyFor(id: EnemyId): UnitSource {
   return id === "skeleton" ? placeholderSkeletonWarrior() : placeholderEnemy(ENEMIES[id].unit, LOOKS[id]);
-}
-
-export function placeholderEnemies(): Record<EnemyId, UnitSource> {
-  const out = {} as Record<EnemyId, UnitSource>;
-  for (const id of ENEMY_IDS) out[id] = placeholderFor(id);
-  return out;
-}
-
-/** Load every enemy unit (placeholders for any the pack does not provide). */
-export async function loadEnemySources(): Promise<Record<EnemyId, UnitSource>> {
-  const loaded = await Promise.all(
-    ENEMY_IDS.map((id) => loadUnit(ENEMIES[id].unit, () => placeholderFor(id))),
-  );
-  const out = {} as Record<EnemyId, UnitSource>;
-  ENEMY_IDS.forEach((id, i) => (out[id] = loaded[i]));
-  return out;
 }
 
 /**
@@ -93,20 +78,12 @@ export function enemyClips(
 
 const ALL = { attack: true, cast: true };
 
-/** Bake the crowd animation of every enemy type the swarm draws. */
-export function bakeEnemyVats(
-  sources: Record<EnemyId, UnitSource>,
-  fps: number,
-): Partial<Record<EnemyId, VatData>> {
-  const out: Partial<Record<EnemyId, VatData>> = {};
-  for (const id of ENEMY_IDS) {
-    const def: EnemyDef = ENEMIES[id];
-    if (def.render !== "vat") continue;
-    const needs = {
-      attack: def.behavior === "shooter" || def.behavior === "charger",
-      cast: def.behavior === "summoner",
-    };
-    out[id] = bakeVat(sources[id].scene, enemyClips(sources[id], needs), fps);
-  }
-  return out;
+/** Bake the crowd animation of an enemy type the swarm draws. */
+export function bakeEnemyVat(id: EnemyId, source: UnitSource, fps: number): VatData {
+  const def: EnemyDef = ENEMIES[id];
+  const needs = {
+    attack: def.behavior === "shooter" || def.behavior === "charger",
+    cast: def.behavior === "summoner",
+  };
+  return bakeVat(source.scene, enemyClips(source, needs), fps);
 }

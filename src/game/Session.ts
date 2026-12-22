@@ -828,6 +828,19 @@ export class Session {
     return out.toSorted((a, b) => Number(b.boss) - Number(a.boss));
   }
 
+  /** The worst thing on the field: the stage's final boss, any other elite or boss, or neither. */
+  foe(): "none" | "elite" | "final" {
+    const swarm = this.parts.swarm;
+    let foe: "none" | "elite" = "none";
+    for (const uid of this.tracked) {
+      const i = swarm.indexOf(uid);
+      if (i < 0 || !swarm.isAlive(i)) continue;
+      if (swarm.kind[i] === this.finalKind) return "final";
+      foe = "elite";
+    }
+    return foe;
+  }
+
   /** Switch between shield wall and spread (only while playing). */
   toggleFormation(): void {
     if (this.state === "playing") this.parts.army.toggleFormation();

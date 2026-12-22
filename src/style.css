@@ -109,10 +109,29 @@ body {
 .loading {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  /* Made before the canvas and the menus, shown over them. */
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   font-size: 14px;
   letter-spacing: 0.1em;
+  background: #120f16;
+}
+
+.loading-track {
+  width: min(240px, 60vw);
+  height: 8px;
+  background: rgb(10 8 14 / 0.8);
+  border: 1px solid var(--ui-line);
+}
+
+.loading-fill {
+  height: 100%;
+  width: 0;
+  background: var(--ui-gold);
 }
 
 /* ---------- In-game UI (full resolution over the pixel canvas) ---------- */
@@ -1956,6 +1975,17 @@ html {
   .ui-soldier-trait {
     display: none;
   }
+
+  /* The settings side by side, so the pause menu's buttons stay on screen. */
+  .ui-pause {
+    gap: 10px;
+  }
+
+  .ui-settings {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 8px 28px;
+  }
 }
 
 /* Narrow screens (a phone held upright): the synergy column shows icons only, and both columns
@@ -2056,5 +2086,191 @@ html {
   .ending-line,
   .ending-totals {
     animation: none;
+  }
+}
+
+/* The run as text, for copying by hand where the clipboard is not available. */
+.ui-record-text {
+  display: none;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  height: 120px;
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-line);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ui-end-buttons {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Modals taller than the screen scroll from their first line. Centred content would overflow at
+   both ends, and what sticks out of the top cannot be scrolled to. */
+.ui-modal {
+  justify-content: safe center;
+  overflow-y: auto;
+}
+
+.ui-modal > * {
+  flex: none;
+}
+
+/* A phone held upright: the cards stack full width and close together, so the title, four recruits
+   and the reroll row fit on one screen. */
+@media (max-width: 600px) {
+  .ui-levelup {
+    gap: 10px;
+  }
+
+  .ui-levelup .ui-modal-title {
+    padding: 0 8px;
+    font-size: 20px;
+    letter-spacing: 0.04em;
+    text-align: center;
+  }
+
+  .ui-cards {
+    align-self: stretch;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .ui-levelup .ui-cards .ui-card {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 0;
+    gap: 4px;
+    padding: 10px 12px;
+  }
+}
+
+/* ---------- First-run hints (ui/TutorialView.ts) ---------- */
+
+.lesson {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-gold);
+}
+
+/* Low on the screen: under the hero, over the loadout rows. */
+.lesson-field {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--edge-bottom) + 136px);
+  width: max-content;
+  max-width: min(460px, calc(100vw - var(--edge-left) - var(--edge-right) - 24px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.ui-draft-note:empty {
+  display: none;
+}
+
+.lesson-draft {
+  max-width: min(460px, calc(100vw - var(--edge-left) - var(--edge-right) - 24px));
+}
+
+.lesson-title {
+  display: block;
+  color: var(--ui-gold);
+}
+
+.lesson-skip {
+  flex: none;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 11px;
+  color: inherit;
+  opacity: 0.75;
+  background: none;
+  border: 1px solid var(--ui-line);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.lesson-skip:hover {
+  opacity: 1;
+  border-color: var(--ui-gold);
+}
+
+/* The permanent controls line says the same as the hints. */
+.teaching .hint {
+  visibility: hidden;
+}
+
+/* What the hint is about lights up. */
+.teach-gems .ui-xp,
+.teach-formation .ui-formation {
+  border-color: var(--ui-gold);
+  animation: teach-glow 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes teach-glow {
+  from {
+    box-shadow: 0 0 2px var(--ui-gold);
+  }
+  to {
+    box-shadow: 0 0 14px 2px var(--ui-gold);
+  }
+}
+
+/* A phone held sideways: one line; on the battlefield along the bottom edge, where the controls
+   line was. */
+@media (max-height: 520px) {
+  .lesson {
+    max-width: calc(100vw - var(--edge-left) - var(--edge-right) - 24px);
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+
+  .lesson-field {
+    bottom: var(--edge-bottom);
+  }
+
+  .lesson-title {
+    display: inline;
+    margin-right: 8px;
+  }
+
+  .lesson-skip {
+    padding: 2px 6px;
+  }
+}
+
+/* A recruit card picked before its model has arrived. */
+.ui-card.fetching {
+  border-color: var(--ui-gold);
+}
+
+.ui-card.fetching::after {
+  content: "集結中…";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  color: var(--ui-gold);
+  background: rgb(10 8 14 / 0.75);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .teach-gems .ui-xp,
+  .teach-formation .ui-formation {
+    animation: none;
+    box-shadow: 0 0 8px var(--ui-gold);
   }
 }

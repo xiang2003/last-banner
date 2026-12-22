@@ -1,0 +1,53 @@
+import { endlessPlan } from "./endless";
+import { ENEMIES, type EnemyDef, type EnemyId } from "./enemies";
+import { STAGES, type StageId } from "./stages";
+
+/** Enemies moved by a boss controller. */
+export type ScriptedId = {
+  [K in EnemyId]: (typeof ENEMIES)[K] extends { behavior: "scripted" } ? K : never;
+}[EnemyId];
+
+/**
+ * Who each boss calls to its side (game/enemies/bosses.ts). A battlefield loads only its own
+ * enemies' models, so a boss that summons must name them here; a new boss without an entry does
+ * not compile.
+ */
+export const BOSS_SUMMONS: Readonly<Record<ScriptedId, readonly EnemyId[]>> = {
+  deathKnight: ["skeleton"],
+  lichKing: ["necromancer"],
+  abyssExecutioner: ["imp"],
+  ashDuke: ["imp"],
+  featheredChief: ["scaleWarrior"],
+  sunPriestess: ["blowgunHunter"],
+  avenger: [],
+  archangel: ["pegasusKnight", "angelApprentice"],
+  ogreMercenary: ["halberdier", "peasant"],
+  archmage: ["royalKnight", "halberdier"],
+};
+
+/** Who `id` can bring onto the field besides itself. */
+function calledBy(id: EnemyId): readonly EnemyId[] {
+  const def: EnemyDef = ENEMIES[id];
+  if (def.behavior === "scripted") return BOSS_SUMMONS[id as ScriptedId];
+  // Summoners raise skeletons unless they say otherwise (game/enemies/EnemyAI.ts).
+  if (def.behavior === "summoner") return [(def.summons ?? "skeleton") as EnemyId];
+  return [];
+}
+
+/**
+ * Every enemy a run on `stage` can meet: its waves and events, in endless mode the bosses of the
+ * other stages won, and whoever those summon. The earliest arrivals come first.
+ */
+export function stageEnemies(stage: StageId, endless = false, cleared: readonly StageId[] = []): EnemyId[] {
+  const { waves, events } = STAGES[stage];
+  const arrivals = [
+    ...waves.map((w) => ({ at: w.from, ids: Object.keys(w.weights) as EnemyId[] })),
+    ...events.map((e) => ({ at: e.at, ids: [e.enemy] })),
+  ].toSorted((a, b) => a.at - b.at);
+  const plan = endless ? endlessPlan(stage, cleared) : null;
+  const out = new Set<EnemyId>(arrivals.flatMap((a) => a.ids));
+  for (const id of [...(plan?.elites ?? []), ...(plan?.bosses ?? [])]) out.add(id);
+  // A set grows while it is walked, so whoever is called is asked in turn whom it calls.
+  for (const id of out) for (const called of calledBy(id)) out.add(called);
+  return [...out];
+}
