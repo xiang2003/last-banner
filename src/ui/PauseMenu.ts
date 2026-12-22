@@ -3,15 +3,17 @@ import { keyLabel } from "./dom";
 import type { Settings, SettingsData } from "./Settings";
 
 /**
- * Esc pauses a run in progress and shows the settings (volume, mute, camera shake) and a retreat to
- * the camp; M mutes at any time. The game loop reads `paused` and stops the world while it is true.
+ * Esc pauses a run in progress and shows the settings (volume, music, mute, camera shake) and a
+ * retreat to the camp; M mutes at any time. The game loop reads `paused` and stops the world while it is true.
  */
 export class PauseMenu {
   private readonly panel: HTMLDivElement;
   private readonly volume: HTMLSpanElement;
+  private readonly music: HTMLSpanElement;
   private readonly mute: HTMLButtonElement;
   private readonly shake: HTMLButtonElement;
   private readonly saver: HTMLButtonElement;
+  private readonly tutorial: HTMLButtonElement;
   private open = false;
   /** Only a run can be paused (not the title or the camp). */
   enabled = false;
@@ -23,6 +25,8 @@ export class PauseMenu {
     private readonly session: Session,
     private readonly settings: Settings,
     private readonly apply: (data: SettingsData, changed: keyof SettingsData | "pause") => void,
+    /** The first-run hints: whether any are left to show, and turning them on (again) or off. */
+    private readonly hints: { active: () => boolean; toggle: () => void },
   ) {
     this.panel = parent.appendChild(document.createElement("div"));
     this.panel.className = "ui-modal ui-pause";
@@ -37,13 +41,23 @@ export class PauseMenu {
     this.volume = volumeRow.appendChild(document.createElement("span"));
     this.volume.className = "ui-settings-value";
     this.button(volumeRow, "+", () => this.change({ volume: this.settings.data.volume + 0.1 }, "volume"));
-    this.mute = this.button(this.row(rows, "音效", "M"), "", () => this.toggleMute());
+    const musicRow = this.row(rows, "音樂");
+    this.button(musicRow, "−", () => this.change({ music: this.settings.data.music - 0.1 }, "music"));
+    this.music = musicRow.appendChild(document.createElement("span"));
+    this.music.className = "ui-settings-value";
+    this.button(musicRow, "+", () => this.change({ music: this.settings.data.music + 0.1 }, "music"));
+    // Mutes everything, music included.
+    this.mute = this.button(this.row(rows, "聲音", "M"), "", () => this.toggleMute());
     this.shake = this.button(this.row(rows, "鏡頭震動"), "", () =>
       this.change({ shake: !this.settings.data.shake }, "shake"),
     );
     this.saver = this.button(this.row(rows, "省電模式"), "", () =>
       this.change({ saver: !this.settings.data.saver }, "saver"),
     );
+    this.tutorial = this.button(this.row(rows, "新手教學"), "", () => {
+      this.hints.toggle();
+      this.render();
+    });
 
     const resume = this.panel.appendChild(document.createElement("button"));
     resume.className = "menu-button primary";
@@ -83,6 +97,7 @@ export class PauseMenu {
     if (!this.open && (!this.enabled || this.session.state !== "playing")) return;
     this.open = !this.open;
     this.panel.style.display = this.open ? "flex" : "none";
+    this.render();
     this.apply(this.settings.data, "pause");
   }
 
@@ -108,12 +123,16 @@ export class PauseMenu {
   private render(): void {
     const d = this.settings.data;
     this.volume.textContent = `${Math.round(d.volume * 100)}%`;
+    this.music.textContent = `${Math.round(d.music * 100)}%`;
     this.mute.textContent = d.muted ? "靜音" : "開";
     this.mute.classList.toggle("off", d.muted);
     this.shake.textContent = d.shake ? "開" : "關";
     this.shake.classList.toggle("off", !d.shake);
     this.saver.textContent = d.saver ? "開" : "關";
     this.saver.classList.toggle("off", !d.saver);
+    const teaching = this.hints.active();
+    this.tutorial.textContent = teaching ? "開" : "關";
+    this.tutorial.classList.toggle("off", !teaching);
   }
 
   private row(parent: HTMLElement, label: string, key?: string): HTMLDivElement {

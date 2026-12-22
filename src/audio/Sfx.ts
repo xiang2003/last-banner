@@ -8,6 +8,24 @@ export const dbToGain = (db: number): number => Math.pow(10, db / 20);
 /** Bus levels (dB): sounds go through their bus, both into the master. */
 const BUS_DB: Record<Bus, number> = { sfx: -4, ui: -8 };
 
+/** Buses → master → compressor → the context's output. */
+export function createMixer(ctx: BaseAudioContext): { master: GainNode; buses: Map<Bus, GainNode> } {
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14;
+  comp.ratio.value = 6;
+  comp.connect(ctx.destination);
+  const master = ctx.createGain();
+  master.connect(comp);
+  const buses = new Map<Bus, GainNode>();
+  for (const bus of Object.keys(BUS_DB) as Bus[]) {
+    const g = ctx.createGain();
+    g.gain.value = dbToGain(BUS_DB[bus]);
+    g.connect(master);
+    buses.set(bus, g);
+  }
+  return { master, buses };
+}
+
 export interface PlayOptions {
   /** -1 (left) … 1 (right). */
   pan?: number;
@@ -26,11 +44,13 @@ export interface PlayOptions {
 export class Sfx {
   private ctx?: AudioContext;
   private master?: GainNode;
-  private readonly buses = new Map<Bus, GainNode>();
+  private buses: ReadonlyMap<Bus, GainNode> = new Map();
   private noise?: AudioBuffer;
   private readonly limiter = new VoiceLimiter();
   private volume = 0.8;
   private muted = false;
+  /** Called once with the new context and the master bus: the music joins there (one volume, one mute). */
+  onReady?: (ctx: AudioContext, master: AudioNode) => void;
 
   constructor(private readonly rng: Rng = defaultRng) {}
 
@@ -38,7 +58,13 @@ export class Sfx {
   unlock(): void {
     if (typeof AudioContext === "undefined") return;
     if (!this.ctx) this.build(new AudioContext());
-    else if (this.ctx.state === "suspended") void this.ctx.resume();
+    else if (this.ctx.state !== "running") void this.ctx.resume();
+  }
+
+  /** Stop the audio clock while the page is hidden (nothing plays, nothing is computed), and go on after. */
+  setHidden(hidden: boolean): void {
+    if (hidden) void this.ctx?.suspend();
+    else void this.ctx?.resume();
   }
 
   play(id: SoundId, opts: PlayOptions = {}): void {
@@ -83,23 +109,15 @@ export class Sfx {
 
   private build(ctx: AudioContext): void {
     this.ctx = ctx;
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14;
-    comp.ratio.value = 6;
-    comp.connect(ctx.destination);
-    this.master = ctx.createGain();
-    this.master.connect(comp);
-    for (const bus of Object.keys(BUS_DB) as Bus[]) {
-      const g = ctx.createGain();
-      g.gain.value = dbToGain(BUS_DB[bus]);
-      g.connect(this.master);
-      this.buses.set(bus, g);
-    }
+    const mixer = createMixer(ctx);
+    this.master = mixer.master;
+    this.buses = mixer.buses;
     const length = ctx.sampleRate * 2;
     this.noise = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < length; i++) data[i] = this.rng() * 2 - 1;
     this.applyVolume();
+    this.onReady?.(ctx, this.master);
   }
 
   private applyVolume(): void {

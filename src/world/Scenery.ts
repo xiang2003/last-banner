@@ -115,8 +115,13 @@ export function gradeColor(rgb: Rgb, grade: SceneryGrade, tint: Rgb = [1, 1, 1])
 }
 
 /** Every mesh in the scenery file, by model name. */
-export async function loadSceneryModels(url: string): Promise<Map<string, THREE.BufferGeometry>> {
-  const gltf = await new GLTFLoader().loadAsync(url);
+export async function loadSceneryModels(
+  url: string,
+  report: (fraction: number) => void = () => {},
+): Promise<Map<string, THREE.BufferGeometry>> {
+  const gltf = await new GLTFLoader().loadAsync(url, (e) => {
+    if (e.lengthComputable) report(e.loaded / e.total);
+  });
   const models = new Map<string, THREE.BufferGeometry>();
   gltf.scene.traverse((o) => {
     if (o instanceof THREE.Mesh) models.set(o.name, o.geometry as THREE.BufferGeometry);

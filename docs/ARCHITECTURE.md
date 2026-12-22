@@ -29,8 +29,10 @@ src/
     army.ts            兵種、星級、陣形、陣營羈絆的數值
     armory.ts          局外成長：戰功計算的數值、軍備（永久加成）、解鎖、RunBoosts
     heroes.ts          英雄：模型、陣營標記、起手武器、生命與速度、被動特性
-  assets/              模型載入、替代單位、兵種外觀（soldierKit：依星級換色）、
-                       敵人模型與 VAT 烘焙（enemyKit）
+    stageEnemies.ts    一局會遇到哪些敵人（波次、事件、召喚），決定要載入哪些模型
+    tutorial.ts        新手教學每一步的文字與時間
+  assets/              模型載入（GameAssets：何時載入什麼；LoadQueue：優先序佇列）、替代單位、
+                       兵種外觀（soldierKit：依星級換色）、敵人模型與 VAT 烘焙（enemyKit）
   game/                遊戲邏輯（不碰 DOM）
     Session.ts         一局遊戲的規則與每幀順序（狀態機：playing ⇄ levelup → dead／won）
     cues.ts            遊戲對外發出的「時刻」（擊殺、命中、受傷、升級…）的名稱與介面
@@ -47,6 +49,7 @@ src/
     Hero.ts            英雄：移動、生命、受傷無敵時間
     Gems.ts            經驗寶石：掉落、吸附、拾取
     progression.ts     等級、裝備欄、升級選項（純邏輯）
+    Tutorial.ts        新手教學：只讀遊戲狀態，決定現在該顯示哪一步
     Bot.ts             簡單的玩家：平衡模擬、瀏覽器的自動遊玩（?bot=1）與效能測試共用
     weapons/           每把武器一個檔案，實作 Weapon 介面；evolved/ 是 24 種進化型態（每把武器一個檔案）
     SoulCrystals.ts    魂晶：綁定一把滿級武器的掉落物，撿到開啟進化抽卡
@@ -58,7 +61,8 @@ src/
                        像素特效（fxLibrary 清單、FxPool 預算、PixelFxLayer 疊加層）
   feel/                手感：Feel 把 cue 轉成特效、音效、震動、停頓；responses.ts 是對照表；
                        Shake（創傷值震動）、HitStop（停頓）
-  audio/               程式合成音效：Sfx（混音匯流排）、sounds（每種聲音的合成）、VoiceLimiter
+  audio/               程式合成音效：Sfx（混音匯流排）、sounds（每種聲音的合成）、VoiceLimiter；
+                       music/ 是隨戰況變化的配樂（樂譜在 content/music.ts）
   meta/                局外成長：Progress（存檔的讀寫、版本遷移、戰功、軍備與解鎖的購買、
                        紀錄與圖鑑、匯出／匯入），純邏輯，Node 可測
   ui/                  DOM 介面：血條、經驗條、升級卡片（含重抽／放逐）、結算畫面（含戰功）、
@@ -82,8 +86,8 @@ docs/                  文件
 **相依方向**：`main` → `ui` → `meta` → `game` → `render` / `assets` → `content`、`config`、`util`；`main` → `feel` → `render`、`audio`。
 
 - `game` 不知道存檔存在：`Session.restart(boosts, heroId)` 接收營地給的 `RunBoosts` 與選的英雄，一局結束時呼叫 `onEnd(RunReport)`。`main` 把報告交給 `meta/Progress` 記帳，再把結果（戰功明細、新紀錄）交給結算畫面。
-- 英雄由 `HEROES` 表決定：`restart` 依英雄設定生命、速度、起手武器、陣營標記（`Army.setHeroEmblem`）與特性；聖騎士的光環是 `Army.heroGuard`，狂暴與山岳之軀在 `Session.update` 套到移速、冷卻與減速上。四個英雄模型開場一起載入，`Hero.setModel` 換模型。
-- 畫面模式在 `main`：`title`／`camp`／`heroes` 時世界凍結（`simDt = 0`、不讀輸入、不能暫停），`run` 時才正常推進。
+- 英雄由 `HEROES` 表決定：`restart` 依英雄設定生命、速度、起手武器、陣營標記（`Army.setHeroEmblem`）與特性；聖騎士的光環是 `Army.heroGuard`，狂暴與山岳之軀在 `Session.update` 套到移速、冷卻與減速上。`Hero.setModel` 換模型（模型何時載入見「載入」）。
+- 畫面模式在 `main`：`title`／`camp`／`heroes`／`stages`／`loading` 時世界凍結（`simDt = 0`、不讀輸入、不能暫停），`run` 時才正常推進。
 
 - `game` 不知道 `feel` 存在：它只對 `Cues` 介面（`game/cues.ts`）呼叫 `emit(名稱, x, z, 大小, 數值)`，由 `main` 把 `Feel` 接上。測試可以接 `CueLog` 記錄發出了哪些 cue，或什麼都不接。
 
@@ -133,6 +137,19 @@ renderer.setAnimationLoop
 
 每幀不配置新物件（敵群狀態全在 typed array 裡，危險區域物件有物件池），避免 GC 造成卡頓。
 
+## 載入（`assets/GameAssets.ts`）
+
+模型一共約 29 MB，只在需要時載入，前面的先到：
+
+1. **標題前**：程式、場景檔、這位玩家的英雄與步兵（畫面上看得到的）。
+2. **標題後，背景下載**：上次選的戰場的敵人 → 能招募的兵種 → 已解鎖的英雄。在選單選了別的英雄或戰場，那些就插隊。敵人的 VAT 趁選單時一次烘焙一種。
+3. **開局前**：`needsOf` 列出的模型（英雄、起手兵種、`content/stageEnemies.ts` 算出的敵人）必須全部就緒，否則顯示載入畫面與進度；結束前先編譯著色器、上傳貼圖。所以戰鬥中不會烘焙，也不會看到替代模型。
+4. **招募卡**：抽卡時把卡上的兵種插隊；選了還沒到的兵種，卡片顯示「集結中…」，到了才加入（抽卡時世界本來就暫停）。
+
+- 會召喚的 Boss 必須在 `BOSS_SUMMONS` 登記召喚誰：漏了整筆編譯不會過，內容不符測試會失敗。
+- 下載遇到網路錯誤會重試兩次；檔案不存在（沒有素材包）才用替代模型。
+- 在主控台用 `__game.skip()` 快轉時不等招募的模型，剛開頁面就快轉可能看到替代兵種。
+
 ## 渲染管線
 
 1. **像素視窗**（`render/PixelView.ts`）：canvas 以約 270px 高（16:9 時）的內部解析度渲染，CSS 以整數倍、`image-rendering: pixelated` 放大。寬度隨視窗比例變化；比 16:9 窄的視窗高度跟著可視公尺數變大，每公尺的遊戲像素數不變。
@@ -179,7 +196,7 @@ renderer.setAnimationLoop
   - 巫妖王：三階段——冰環與冰彈 → 無敵並召喚 4 名原地施法的死靈法師 → 冰風暴。
   - 深淵處刑者：靠近時兩次直線劈砍、接著繞身重擊（先側閃、再退開）；每第三輪召喚小鬼。
   - 灰燼公爵：三階段——火球與隕石（一顆落在英雄身上） → 60% 熔岩湧動：走向英雄、附近所有裂口輪流噴發、身邊爆炎 → 30% 灰燼審判：十字火線（每次轉 45°）與更密的隕石。
-- **戰場**：`Session.restart(boosts, hero, stage)` 換戰場的時間表、熔岩裂口與最終 Boss；`main.ts` 的 `dressStage` 換天空、光、地面與裝飾（裝飾在第一次用到時才建）。所有戰場的敵人在開場一起載入、烘焙。
+- **戰場**：`Session.restart(boosts, hero, stage)` 換戰場的時間表、熔岩裂口與最終 Boss；`main.ts` 的 `dressStage` 換天空、光、地面與裝飾（裝飾在第一次用到時才建）。敵人只載入、烘焙這個戰場用得到的（見「載入」）。
 
 ## 戰鬥（`game/Session.ts` 與 `game/weapons/`）
 
@@ -253,7 +270,25 @@ Hero／Army／Hazards／Chests／weapons／bosses／Session
 - 沒有音檔，全部用 Web Audio 即時合成（振盪器、雜訊、包絡），每次播放隨機微調音高。
 - 匯流排：sfx（−4 dB）、ui（−8 dB）→ master（音量）→ 壓縮器 → 輸出。
 - 瀏覽器規定要使用者互動後才能出聲：第一次按鍵或點擊時 `unlock()`。
-- 設定（音量、靜音、鏡頭震動）存在 localStorage（`ui/Settings.ts`），`Esc` 暫停選單可改，`M` 靜音。
+- 設定（音量、音樂音量、靜音、鏡頭震動）存在 localStorage（`ui/Settings.ts`），`Esc` 暫停選單可改，`M` 靜音全部。
+- 分頁隱藏時暫停整個 AudioContext（`Sfx.setHidden`）。
+
+### 配樂（`audio/music/`、`content/music.ts`）
+
+```
+content/music.ts   樂譜（資料）：每個戰場一首 Song，加上營地與勝利、戰敗
+compile.ts         把文字記譜轉成查表（和弦、音高、每一步的起音）；格式錯誤會丟例外，測試抓得到
+mood.ts            Mood：經過時間、敵人數、精英／首領 → 戰況 0–5（有遲滯）；trackFor：畫面與狀態 → 哪一首
+Sequencer.ts       在音訊時鐘上一步一步走；升溫在下一小節、降溫在樂句結尾。純邏輯，不碰 Web Audio
+instruments.ts     樂器：每個音 1–2 個振盪器（音色在 PeriodicWave 裡）加一個包絡，頭尾都從 0 開始
+Music.ts           把音符變成節點：每首一個 Deck（聲道、回音），換曲淡接、壓低、同時發聲上限
+```
+
+- **新戰場的曲子**：在 `SONGS` 加一筆（鍵是 stage id），記譜法寫在檔頭。沒有的話借用墓園的。
+- **排程**：由遊戲迴圈每幀呼叫 `music.update()`，把 0.4 秒內要開始的音交給音訊時鐘；大多數的幀只比較兩個數字。卡頓超過這個長度時跳過漏掉的音，不會一次補播。
+- **亂數**只用 `Math.random`，不碰一局的亂數串流。
+- **匯流排**：music（−13 dB × 音樂音量）→ 與音效共用的 master → 壓縮器。
+- **試聽與量測**：開發伺服器的 `/music-preview.html` 可以逐一試聽每首、每個戰況；該頁主控台的 `musicLab.render([{ at: 0, stage: "swamp", heat: 5 }], 30)` 用同一個引擎離線渲染，回傳峰值、RMS、靜音長度、最大取樣跳動、頻譜與節點數。這頁不進正式建置。
 
 ## 平衡模擬（`game/balance.sim.test.ts`）
 
@@ -318,7 +353,7 @@ M13 手機效能實測（開發模式、第 8 分鐘、300 幀，[決策 41](DEC
 - 戰場地面跟著英雄移動（以貼圖格為單位），所以走多遠都有地面；墓碑與自然裝飾只散布在中央約 360 公尺見方內，走出去之後是空地。
 - `Session` 每幀把整群交給武器查詢，武器多到十幾把時可能需要共用查詢結果。
 - 敵人只追英雄，不會主動瞄準兵種；兵種受傷來自擋在路上被碰到，以及剛好落在攻擊區域或彈道上。
-- 所有戰場的敵人模型都在開場載入與烘焙（18 種）；戰場再多時，應該改成選了戰場才載入。
+- 像素特效的程式（約 400 kB，gzip 後 160 kB）仍和主程式一起在標題畫面前載入。
 - 陣形位置固定在世界座標（不隨英雄面向旋轉）。
 - 每個兵種一次繪製呼叫（12 名 = 12 次），還在預算內；兵種多到幾十名時要改成實例化。
 - 敵群的 `frustumCulled` 關閉（實例散佈全場，包圍盒每幀都會過期）；畫面外的敵人仍會被畫。400 隻時不是瓶頸。

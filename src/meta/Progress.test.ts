@@ -3,6 +3,7 @@ import { ARMORY, ARMORY_IDS, MERIT, NO_BOOSTS, UNLOCKS, boostsFor, openingDraft 
 import { FACTIONS } from "../content/army";
 import { STAGES } from "../content/stages";
 import type { RunReport } from "../game/Session";
+import { LESSON_IDS } from "../content/tutorial";
 import { ALL_FORMS, Progress, SAVE_VERSION, emptySave, meritFor, readSave, type Store } from "./Progress";
 
 function memoryStore(initial: Record<string, string> = {}): Store & { data: Record<string, string> } {
@@ -133,6 +134,26 @@ describe("Progress", () => {
 
     const again = new Progress(store);
     expect(again.data).toEqual(p.data);
+  });
+
+  it("remembers the first-run hints learned, across visits, until they are replayed", () => {
+    const store = memoryStore();
+    const p = new Progress(store);
+    p.learn(["move", "gems"]);
+    p.learn(["move"]);
+    expect(new Progress(store).learned).toEqual(["move", "gems"]);
+    // Finishing a run does not count as having learned the rest.
+    p.recordRun(report());
+    expect(new Progress(store).learned).toEqual(["move", "gems"]);
+    p.replayLessons();
+    expect(new Progress(store).learned).toEqual([]);
+  });
+
+  it("takes a save from before the tutorial as knowing it once it has runs", () => {
+    const { lessons: _, ...old } = emptySave();
+    expect(readSave(old)!.lessons).toEqual([]);
+    expect(readSave({ ...old, records: { runs: 2 } })!.lessons).toEqual(LESSON_IDS);
+    expect(readSave({ ...emptySave(), lessons: ["move", "nonsense"] })!.lessons).toEqual(["move"]);
   });
 
   it("names broken records only after the first run, and the first clear pays once", () => {

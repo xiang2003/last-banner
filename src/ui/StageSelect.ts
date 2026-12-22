@@ -19,6 +19,8 @@ export class StageSelect {
   private rank: number;
   /** When the screen opened: the Enter that opened it must not also set out. */
   private openedAt = 0;
+  /** Called whenever the highlighted stage or mode changes (main starts loading its enemies). */
+  onChoice?: (id: StageId, endless: boolean) => void;
 
   constructor(
     parent: HTMLElement,
@@ -139,6 +141,7 @@ export class StageSelect {
     this.grid.replaceChildren();
     STAGE_IDS.forEach((id, k) => this.card(id, k));
     this.startButton.disabled = !this.progress.stageOpen(this.choice);
+    if (this.progress.stageOpen(this.choice)) this.onChoice?.(this.choice, this.endlessOn);
   }
 
   private rankControl(card: HTMLElement, id: StageId): void {

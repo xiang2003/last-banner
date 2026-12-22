@@ -20,6 +20,7 @@ import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes"
 import { MAX_RANK, RANKS, RANK_MERIT } from "../content/ranks";
 import { SECRETS, SECRET_IDS, SECRET_MERIT, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, STAGE_IDS, stageDef, type StageId } from "../content/stages";
+import { LESSON_IDS, type LessonId } from "../content/tutorial";
 import type { WeaponId } from "../content/upgrades";
 import type { RunReport } from "../game/Session";
 
@@ -73,6 +74,8 @@ export interface SaveData {
   codex: { enemies: EnemyId[]; soldiers: SoldierId[]; forms: FormId[] };
   /** Battlefield secrets found at least once. */
   secrets: SecretId[];
+  /** First-run hints learned (or skipped); the tutorial shows the others. */
+  lessons: LessonId[];
   /** Heroes that have won a run. */
   heroWins: HeroId[];
   /** The highest banner rank won on each stage. */
@@ -112,6 +115,7 @@ export function emptySave(): SaveData {
     endlessBest: {},
     codex: { enemies: [], soldiers: [], forms: [] },
     secrets: [],
+    lessons: [],
     heroWins: [],
     ranks: {},
     rank: 0,
@@ -180,6 +184,9 @@ export function readSave(raw: unknown): SaveData | null {
     save.codex.forms = known(codex.forms, ALL_FORMS);
   }
   save.secrets = known(data.secrets, SECRET_IDS);
+  // Saves from before there was a tutorial: whoever has fought a run knows how to play.
+  save.lessons =
+    "lessons" in data ? known(data.lessons, LESSON_IDS) : save.records.runs > 0 ? [...LESSON_IDS] : [];
   save.heroWins = known(data.heroWins, HERO_IDS);
   save.achievements = known(data.achievements, ACHIEVEMENT_IDS);
   const ranks = (typeof data.ranks === "object" && data.ranks) as Record<string, unknown> | false;
@@ -344,6 +351,25 @@ export class Progress {
   pickEndless(on: boolean): void {
     if (this.data.endless === on) return;
     this.data.endless = on;
+    this.save();
+  }
+
+  /** The first-run hints learned so far. */
+  get learned(): readonly LessonId[] {
+    return this.data.lessons;
+  }
+
+  /** Remember first-run hints as learned. */
+  learn(ids: readonly LessonId[]): void {
+    const fresh = ids.filter((id) => !this.data.lessons.includes(id));
+    if (fresh.length === 0) return;
+    this.data.lessons.push(...fresh);
+    this.save();
+  }
+
+  /** Show the first-run hints again. */
+  replayLessons(): void {
+    this.data.lessons = [];
     this.save();
   }
 

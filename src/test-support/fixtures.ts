@@ -76,7 +76,10 @@ export function makeHero(): Hero {
 }
 
 export function makeArmy(seed = 11): Army {
-  soldierKit ??= createSoldierKit(placeholderSoldiers());
+  if (!soldierKit) {
+    const sources = placeholderSoldiers();
+    soldierKit = createSoldierKit((type) => sources[type]);
+  }
   return new Army(soldierKit, { enemyRadius: ENEMY_RADIUS, rng: seededRng(seed) });
 }
 
