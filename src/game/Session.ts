@@ -16,6 +16,7 @@ import {
   type CurseId,
 } from "../content/endless";
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
+import { FUSION_IDS, fusionDef, type FusionId } from "../content/fusions";
 import { RELICS, STAR_FALL, type RelicId } from "../content/relics";
 import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
@@ -50,6 +51,7 @@ import { Hazards } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
 import { Secrets, type SecretEvent } from "./Secrets";
+import { FusionWatch } from "./fusion";
 import { openSpot, Relics } from "./Relics";
 import { SoulCrystals } from "./SoulCrystals";
 import {
@@ -65,14 +67,15 @@ import {
 import { Tower, type TowerRecord } from "./tower/Tower";
 import { createWeapon, type CombatContext, type Weapon } from "./weapons";
 import { createEvolved } from "./weapons/evolved";
+import { createFused } from "./weapons/fused";
 
 /** The kinds of randomness a run keeps apart (see Session.seed). */
-const RUN_STREAMS = ["spawn", "hazard", "combat", "loot", "curse"] as const;
+const RUN_STREAMS = ["spawn", "hazard", "combat", "loot", "curse", "fusion"] as const;
 type RunStream = (typeof RUN_STREAMS)[number];
 export type SessionState = "playing" | "levelup" | "dead" | "won";
 
 /** The draft picking up a relic opens. */
-const RELIC_DRAFTS: Record<RelicId, DraftKind> = { generalStar: "promote" };
+const RELIC_DRAFTS: Record<RelicId, DraftKind> = { generalStar: "promote", fusionCore: "fuse" };
 
 export interface SessionParts {
   hero: Hero;
@@ -230,6 +233,10 @@ export class Session {
   private readonly evolveQueue: WeaponId[] = [];
   /** Kills since the last soul crystal while a weapon could evolve (bad-luck protection). */
   private soulKills = 0;
+  /** 融合技: which recipes are complete, and when a 融合之核 falls. */
+  private readonly fusions = new FusionWatch();
+  /** Said once the announcement on screen has gone (an awakening may complete a recipe too). */
+  private announceNext = "";
   private readonly weapons = new Map<WeaponId, Weapon>();
   /** The hero's weapon damage multiplier (endless mode's might). */
   private weaponDamageMul = 1;
@@ -307,6 +314,7 @@ export class Session {
     combat: defaultRng,
     loot: defaultRng,
     curse: defaultRng,
+    fusion: defaultRng,
   };
   /** A stable handle on stream `name`, which follows the stream when a run reseeds it. */
   private readonly stream =
@@ -341,6 +349,8 @@ export class Session {
       effects: parts.effects,
       cues: parts.cues,
       heal: (amount) => parts.hero.heal(amount),
+      gems: parts.gems,
+      hazards: this.hazards,
       heroX: 0,
       heroZ: 0,
       now: 0,
@@ -466,6 +476,8 @@ export class Session {
     this.starFell = false;
     this.evolveQueue.length = 0;
     this.soulKills = 0;
+    this.fusions.reset();
+    this.announceNext = "";
     this.evolving = null;
     army.clear();
     swarm.clear();
@@ -535,6 +547,10 @@ export class Session {
     /** The hero's own time: 時砂 slows the world, not the hero. */
     const own = dt / this.tower.pace;
     time.value += dt;
+    if (this.announceNext && time.value >= this.announceUntil) {
+      this.announce(this.announceNext);
+      this.announceNext = "";
+    }
     const now = time.value;
     const playing = this.state === "playing";
 
@@ -632,10 +648,12 @@ export class Session {
           const multi = MULTI_SHOT_WEAPONS.has(id);
           this.ctx.extraShots = multi ? this.extraShots : 0;
           swarm.damageMul = this.weaponDamageMul * heat * pride * (multi ? this.shotDamageMul : 1);
-          swarm.source = id;
+          // A fused skill has a line of its own on the damage meter.
+          const source = w.fusion ?? id;
+          swarm.source = source;
           swarm.damageType = MAGIC_WEAPONS.has(id) ? "magic" : "physical";
           w.update(own, this.ctx);
-          this.meter.tick("weapon", id, dt);
+          this.meter.tick("weapon", source, dt);
         }
         swarm.source = "";
         swarm.damageType = "physical";
@@ -689,7 +707,11 @@ export class Session {
         this.evolveQueue.push(weapon);
         this.drafts.push("evolve");
       }
-      for (const id of relics) this.drafts.push(RELIC_DRAFTS[id]);
+      for (const id of relics) {
+        // Fusing goes first: a soul crystal picked up with the core would be wasted on its weapon.
+        if (id === "fusionCore") this.drafts.unshift("fuse");
+        else this.drafts.push(RELIC_DRAFTS[id]);
+      }
       // Endless mode's corruption: every ten minutes, before anything else waiting.
       if (this.endless && this.elapsed >= this.nextCorrupt) {
         this.nextCorrupt += CORRUPTION.every;
@@ -737,7 +759,13 @@ export class Session {
       const { x, z } = this.parts.hero.position;
       this.parts.cues?.emit("evolve", x, z, 0, formsOf(offer.id).indexOf(offer.form));
     }
+    if (offer.kind === "fuse") {
+      const { x, z } = this.parts.hero.position;
+      this.announce(`融合完成：${fusionDef(offer.id).name}！`);
+      this.parts.cues?.emit("fuse", x, z, 0, FUSION_IDS.indexOf(offer.id));
+    }
     this.syncLoadout(offer.kind === "promote" ? "promote" : "merge");
+    this.tellRecipes();
     if (this.drafts.length > 0) this.openDraft();
     else {
       this.state = "playing";
@@ -755,6 +783,7 @@ export class Session {
       this.draft !== "promote" &&
       this.draft !== "tower" &&
       this.draft !== "blessing" &&
+      this.draft !== "fuse" &&
       this.rerolls > 0 &&
       this.offers[0]?.kind !== "heal"
     );
@@ -827,7 +856,7 @@ export class Session {
       curses: this.curses.length,
       enemies: [...this.seen],
       soldiers: [...this.recruited],
-      forms: [...this.loadout.evolved.values()],
+      forms: [...this.loadout.formsTaken],
       secrets: [...this.solved],
       rank: this.mode.rank,
       daily: this.mode.daily?.date ?? null,
@@ -949,6 +978,11 @@ export class Session {
   /** The form a weapon has evolved into, if it has. */
   evolvedForm(id: WeaponId): FormId | undefined {
     return this.loadout.evolved.get(id);
+  }
+
+  /** The fused skill weapon `id`'s slot holds, if it has been fused. */
+  fusedSkill(id: WeaponId): FusionId | undefined {
+    return this.loadout.fused.get(id);
   }
 
   /** A scheduled elite or boss arrives on the spawn ring. */
@@ -1185,6 +1219,7 @@ export class Session {
     if (cue === "bossDeath" && !inTower && kind !== this.finalKind && this.relics.drop("generalStar", x, z))
       this.announce(RELICS.generalStar.dropped);
     this.maybeDropSoul(x, z, elite);
+    this.maybeDropCore(x, z, cue !== "enemyDeath");
     if (def.deathFog) {
       const fog = def.deathFog;
       this.hazards.zone(this.parts.time.value, fog.seconds, fog.slow, {
@@ -1241,6 +1276,27 @@ export class Session {
     if (this.relics.drop("generalStar", x, z)) this.announce(STAR_FALL.announce);
   }
 
+  /** Tell which fusion recipes have just been completed, after whatever is being announced. */
+  private tellRecipes(): void {
+    const ready = this.fusions.completed(this.loadout);
+    if (ready.length === 0) return;
+    const names = ready.map((id) => fusionDef(id).name).join("、");
+    this.announceNext = `融合條件達成：${names}！擊倒精英可得融合之核`;
+    const { x, z } = this.parts.hero.position;
+    this.parts.cues?.emit("fusionReady", x, z);
+  }
+
+  /** Once a recipe is complete, a 融合之核 falls: for certain from an elite or boss. */
+  private maybeDropCore(x: number, z: number, great: boolean): void {
+    let waiting = 0;
+    for (let k = 0; k < this.relics.count; k++) if (this.relics.id(k) === "fusionCore") waiting++;
+    for (const kind of this.drafts) if (kind === "fuse") waiting++;
+    if (!this.fusions.drops(this.loadout, waiting, great, this.streams.fusion)) return;
+    if (!this.relics.drop("fusionCore", x, z)) return;
+    this.announce(RELICS.fusionCore.dropped);
+    this.announceNext = "";
+  }
+
   private openDraft(): void {
     const kind = this.drafts.shift()!;
     if (kind === "corrupt") {
@@ -1250,26 +1306,34 @@ export class Session {
       this.state = "levelup";
       return;
     }
-    if (kind === "rune" || kind === "promote" || kind === "tower" || kind === "blessing") {
+    if (kind === "rune" || kind === "promote" || kind === "fuse" || kind === "tower" || kind === "blessing") {
       this.evolving = null;
       this.offers =
         kind === "rune"
           ? this.loadout.runeOffers()
           : kind === "promote"
             ? this.loadout.promoteOffers()
-            : this.tower.offers(kind);
+            : kind === "fuse"
+              ? this.loadout.fuseOffers()
+              : this.tower.offers(kind);
       this.draft = kind;
       this.state = "levelup";
-      // Nothing left to raise (every passive at its max, no soldier below ★3): a chest's upgrades.
+      // Nothing left to raise (every passive at its max, no soldier below ★3) or to fuse: a chest's upgrades.
       if (this.offers.length === 0) this.roll("chest");
       return;
     }
     if (kind === "evolve") {
       const weapon = this.evolveQueue.shift()!;
+      this.state = "levelup";
+      // A fusion used the weapon up while its crystal was on the ground: a chest's upgrades.
+      if (!this.loadout.evolvable().includes(weapon)) {
+        this.evolving = null;
+        this.roll("chest");
+        return;
+      }
       this.evolving = weapon;
       this.offers = this.loadout.evolveOffers(weapon);
       this.draft = "evolve";
-      this.state = "levelup";
       return;
     }
     this.evolving = null;
@@ -1294,16 +1358,23 @@ export class Session {
 
   /** Make weapons, army and hero stats match the loadout; `how` a soldier got its new star. */
   private syncLoadout(how: "merge" | "promote" = "merge"): void {
+    // A two-weapon fusion used one up.
+    for (const [id, weapon] of this.weapons) {
+      if (this.loadout.weapons.has(id)) continue;
+      weapon.clear(this.ctx);
+      this.weapons.delete(id);
+    }
     for (const [id, level] of this.loadout.weapons) {
       const form = this.loadout.evolved.get(id);
+      const fusion = this.loadout.fused.get(id);
       let weapon = this.weapons.get(id);
-      // Evolving swaps the behaviour: whatever the old form had in flight is dropped.
-      if (weapon && weapon.form !== form) {
+      // Evolving or fusing swaps the behaviour: whatever the old form had in flight is dropped.
+      if (weapon && (weapon.form !== form || weapon.fusion !== fusion)) {
         weapon.clear(this.ctx);
         weapon = undefined;
       }
       if (!weapon) {
-        weapon = form ? createEvolved(form) : createWeapon(id);
+        weapon = fusion ? createFused(fusion) : form ? createEvolved(form) : createWeapon(id);
         this.weapons.set(id, weapon);
       }
       weapon.level = level;

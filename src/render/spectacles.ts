@@ -5,6 +5,7 @@ import { HOSTILE_FX } from "./teamColor";
 import { MARK } from "./vfx/Marks";
 import { TONES, toneOf, type Tone } from "./vfx/palette";
 import { SPARK, sparkLook, type SparkLook } from "./vfx/Sparks";
+import { FUSION_SPECTACLES } from "./fusionSpectacles";
 
 /**
  * What the skills look like on the field: for every cue, a small composition of marks, sparks,
@@ -16,7 +17,7 @@ import { SPARK, sparkLook, type SparkLook } from "./vfx/Sparks";
  */
 type Play = (fx: Effects, x: number, z: number, size: number, value: number) => void;
 
-interface Spectacle {
+export interface Spectacle {
   play: Play;
   /** Minimum seconds between two of these. */
   every?: number;
@@ -715,6 +716,9 @@ const SPRAY_WIDTH = Math.tan(EVOLUTIONS.fireball.flamethrower.stats.halfAngle);
 
 /** Everything the field shows, by cue. */
 export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
+  // The fused skills have a file of their own.
+  ...FUSION_SPECTACLES,
+
   // 旋風劍斬
   whirl: {
     play(fx, x, z, r) {

@@ -9,7 +9,7 @@ import { ARMY, BASE_FACTIONS, SOLDIERS, type SoldierDef, type SoldierId } from "
 import type { RunBoosts } from "./content/armory";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { dailyBoosts } from "./content/daily";
-import { ENEMIES, ENEMY_INDEX } from "./content/enemies";
+import { ENEMIES, ENEMY_INDEX, type EnemyId } from "./content/enemies";
 import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
 import { secretClearings } from "./content/secrets";
 import { BOSS_SUMMONS, stageEnemies } from "./content/stageEnemies";

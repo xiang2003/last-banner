@@ -241,6 +241,8 @@ export class EnemySwarm {
    */
   critChance = 0;
   critMul = 1;
+  /** Critical hits so far: a weapon that asks after each blow learns whether it was one. */
+  crits = 0;
   /** Where critical hits are rolled: a stream of their own, so crits do not move spawns. */
   critRng: Rng;
   /** Where a falling crowd's stagger is drawn, apart from spawns for the same reason as crits. */
@@ -505,6 +507,7 @@ export class EnemySwarm {
     // Rolled only with a chance to win: a run without 利刃 draws nothing extra from the RNG.
     if (this.critChance > 0 && this.critRng() < this.critChance) {
       amount *= this.critMul;
+      this.crits++;
       this.onCrit?.(i);
     }
     if (this.exposeUntil[i] > now) amount *= EXPOSE_MUL;

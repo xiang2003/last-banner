@@ -37,10 +37,11 @@ export class Trail {
   private tickTimer = 0;
   private catchTimer = 0;
 
-  /** `flameCue`: what a burning tick looks like (a form's own). */
+  /** What a burning tick and a new patch look like (a form's own). */
   constructor(
     cap: number,
     private readonly flameCue: CueName = "flame",
+    private readonly laidCue: CueName = "fireLaid",
   ) {
     this.zones = new GroundZones(cap);
   }
@@ -103,7 +104,7 @@ export class Trail {
   private lay(x: number, z: number, spec: TrailSpec, ctx: CombatContext): void {
     const radius = spec.radius * ctx.areaMul;
     this.zones.add(x, z, radius, ctx.now + spec.duration);
-    ctx.cues?.emit("fireLaid", x, z, radius, spec.duration);
+    ctx.cues?.emit(this.laidCue, x, z, radius, spec.duration);
   }
 }
 

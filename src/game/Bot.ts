@@ -2,6 +2,7 @@ import { SOLDIERS } from "../content/army";
 import { ENEMIES, type EnemyDef } from "../content/enemies";
 import type { EnemySwarm } from "./EnemySwarm";
 import type { Gems } from "./Gems";
+import { recipesInReach } from "./fusion";
 import { Hazards } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
@@ -286,9 +287,32 @@ const DEFENSIVE = new Set(["vigor", "armor", "regen"]);
  * new weapon while it has fewer than four; defence when hurt; then any weapon, any passive. (Of 將星's
  * cards the first: the highest star.)
  */
+/** With fewer weapons than this the bot arms itself before it thinks of a recipe's passive. */
+const ARMED = 2;
+
+/**
+ * The card that brings the furthest recipe the bot has the weapon for closer, or -1: its weapon at any
+ * time, its passive once the bot is armed. Only the two furthest recipes count, as a player would not
+ * chase every one at once.
+ */
+function towardFusion(offers: Offer[], session: Session): number {
+  const { loadout } = session;
+  const begun = recipesInReach(loadout).filter((r) => r.parts[0].level > 0);
+  for (const { parts } of begun.slice(0, 2)) {
+    for (const part of parts) {
+      if (part.kind === "passive" && loadout.weapons.size < ARMED) continue;
+      const k = offers.findIndex((o) => o.kind === part.kind && o.id === part.id);
+      if (k >= 0) return k;
+    }
+  }
+  return -1;
+}
+
 function pick(offers: Offer[], session: Session, seed: number): number {
   // Evolutions: each seed favours one form slot, so a run of seeds tries all three of every weapon.
   if (offers[0]?.kind === "evolve") return (seed + offers.length) % offers.length;
+  // Fusions: the most demanding recipe comes first.
+  if (offers[0]?.kind === "fuse") return 0;
   const find = (test: (o: Offer) => boolean) => offers.findIndex(test);
   const hurt = session.hero.hp < session.hero.maxHp * 0.6;
   const owned = session.loadout.weapons;
@@ -296,6 +320,7 @@ function pick(offers: Offer[], session: Session, seed: number): number {
     find((o) => o.kind === "recruit" && o.star > 1),
     bestRecruit(offers, session),
     hurt ? find((o) => o.kind === "passive" && DEFENSIVE.has(o.id)) : -1,
+    towardFusion(offers, session),
     find((o) => o.kind === "weapon" && owned.has(o.id)),
     owned.size < 4 ? find((o) => o.kind === "weapon") : -1,
     find((o) => o.kind === "passive" && DEFENSIVE.has(o.id)),

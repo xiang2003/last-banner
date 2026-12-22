@@ -1,4 +1,5 @@
 import { SOLDIERS, type SoldierId } from "../content/army";
+import { fusionDef } from "../content/fusions";
 import { formInfo } from "../content/evolutions";
 import { dailyCurseText, dailyFor } from "../content/daily";
 import { HEROES } from "../content/heroes";
@@ -14,13 +15,15 @@ import type { TowerRecord } from "../game/tower/Tower";
 import type { RunOutcome } from "../meta/Progress";
 import { shortNumber } from "../util/format";
 import { clock } from "./dom";
+import { isFusion } from "../game/fusion";
 
-/** The name a damage source goes by in the end-of-run table: ✦ an evolved form, ✧ an awakening. */
+/** The name a damage source goes by in the end-of-run table: ✦ an evolved form, ◆ a fused skill, ✧ an awakening. */
 export function sourceName(s: Session, r: MeterRow): string {
   if (r.kind === "soldier") return SOLDIERS[r.id as SoldierId].name;
   if (r.kind === "awaken") return `✧${PASSIVES[r.id as keyof typeof PASSIVES].awakening.name}`;
   if (r.id === STAR_SOURCE) return "墜星";
   if (r.kind === "secret") return `秘・${BOONS[r.id as BoonId].name}`;
+  if (isFusion(r.id)) return `◆${fusionDef(r.id).name}`;
   const id = r.id as keyof typeof WEAPONS;
   const form = s.evolvedForm(id);
   return form ? `✦${formInfo(id, form).name}` : WEAPONS[id].name;
@@ -70,6 +73,8 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   if (s.tower.record) lines.push(towerText(s.tower.record));
   if (s.mode.daily) lines.push(`詛咒：${dailyCurseText(dailyFor(s.mode.daily.date))}`);
   const weapons = [...s.weaponLevels()].map(([id, level]) => {
+    const fusion = s.fusedSkill(id);
+    if (fusion) return `◆${fusionDef(fusion).name}`;
     const form = s.evolvedForm(id);
     return form ? `✦${formInfo(id, form).name}` : `${WEAPONS[id].name} ${level}`;
   });

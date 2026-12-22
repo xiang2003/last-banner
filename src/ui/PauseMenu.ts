@@ -1,5 +1,6 @@
 import type { Session } from "../game/Session";
 import { keyLabel } from "./dom";
+import { RecipeList } from "./RecipeList";
 import type { Settings, SettingsData } from "./Settings";
 
 /**
@@ -14,6 +15,7 @@ export class PauseMenu {
   private readonly shake: HTMLButtonElement;
   private readonly saver: HTMLButtonElement;
   private readonly tutorial: HTMLButtonElement;
+  private readonly recipes: RecipeList;
   private open = false;
   /** Only a run can be paused (not the title or the camp). */
   enabled = false;
@@ -58,6 +60,8 @@ export class PauseMenu {
       this.hints.toggle();
       this.render();
     });
+
+    this.recipes = new RecipeList(this.panel, session);
 
     const resume = this.panel.appendChild(document.createElement("button"));
     resume.className = "menu-button primary";
@@ -121,6 +125,7 @@ export class PauseMenu {
   }
 
   private render(): void {
+    if (this.open) this.recipes.render();
     const d = this.settings.data;
     this.volume.textContent = `${Math.round(d.volume * 100)}%`;
     this.music.textContent = `${Math.round(d.music * 100)}%`;

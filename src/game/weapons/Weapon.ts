@@ -1,8 +1,11 @@
 import type { FormId } from "../../content/evolutions";
+import type { FusionId } from "../../content/fusions";
 import type { WeaponId } from "../../content/upgrades";
 import type { Effects } from "../../render/Effects";
 import type { Cues } from "../cues";
 import type { EnemySwarm } from "../EnemySwarm";
+import type { Gems } from "../Gems";
+import type { Hazards } from "../Hazards";
 
 /** What a weapon may read and act on during a frame. */
 export interface CombatContext {
@@ -26,6 +29,10 @@ export interface CombatContext {
   rng?: () => number;
   /** 多重施放: shots added to the weapon now firing (only MULTI_SHOT_WEAPONS get any). */
   extraShots?: number;
+  /** The experience gems on the field (晶石雷網's conductors); optional so weapons can be tested alone. */
+  gems?: Pick<Gems, "x" | "z" | "count">;
+  /** Enemy shots in the air, which some fused skills stop; optional for the same reason. */
+  hazards?: Pick<Hazards, "takeShots">;
 }
 
 /** How many shots a weapon with `count` in its stats fires now (多重施放 adds to it). */
@@ -53,6 +60,8 @@ export interface Weapon {
   readonly id: WeaponId;
   /** The evolved form this weapon fights as; absent before evolving. */
   readonly form?: FormId;
+  /** The fused skill this is (融合技); absent on every other weapon. */
+  readonly fusion?: FusionId;
   /** 1-based; set by the loadout when the weapon is levelled up. */
   level: number;
   update(dt: number, ctx: CombatContext): void;

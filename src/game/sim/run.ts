@@ -213,6 +213,8 @@ export function play(
   const taken = trackDamage(session);
   const move: MoveVector = { x: 0, z: 0 };
   const bot = new Bot(seed);
+  /** When each fused skill was made (seconds), by the weapon whose slot it took. */
+  const fusedAt = new Map<string, number>();
   bot.towerAt = towerAt;
   const floors: FloorResult[] = [];
   const { tower } = session;
@@ -231,6 +233,8 @@ export function play(
           ? session.offers.findIndex((o) => o.kind === "recruit" && BUILT_TYPES[picks].has(o.id))
           : -1;
       session.choose(built >= 0 ? built : bot.pick(session));
+      for (const id of session.loadout.fused.keys())
+        if (!fusedAt.has(id)) fusedAt.set(id, Math.round(session.elapsed));
       if (picks === "solo" && session.loadout.roster.size > 0) {
         session.loadout.roster.reset();
         session.army.sync(session.loadout.roster, hero.position.x, hero.position.z);
@@ -265,7 +269,10 @@ export function play(
     armyKills: session.army.kills,
     soldiers: session.army.list.map((s) => `${s.type}${s.star}`).join(" "),
     weapons: [...session.weaponLevels()]
-      .map(([id, l]) => `${session.evolvedForm(id) ?? `${id} ${l}`}`)
+      .map(([id, l]) => {
+        const fusion = session.fusedSkill(id);
+        return fusion ? `◆${fusion}@${fusedAt.get(id)}` : (session.evolvedForm(id) ?? `${id} ${l}`);
+      })
       .join(", "),
     weaponDamage: Object.fromEntries(
       session.meter.list("weapon").map((r) => [r.id, { damage: r.damage, time: r.time }]),

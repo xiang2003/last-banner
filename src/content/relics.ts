@@ -11,6 +11,8 @@ export interface RelicDef {
 export const RELICS = {
   /** One soldier gains a star, no copies needed. Every mini-boss carries one, and one falls (STAR_FALL). */
   generalStar: { name: "將星", dropped: "將星落下！撿起它，讓一名兵種升一星" },
+  /** Falls once a fusion recipe is complete (content/fusions.ts): makes one new skill of it. */
+  fusionCore: { name: "融合之核", dropped: "融合之核出現！撿起它，把滿級的技能融合成新技能" },
 } as const satisfies Record<string, RelicDef>;
 
 export type RelicId = keyof typeof RELICS;

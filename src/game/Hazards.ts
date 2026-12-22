@@ -367,6 +367,26 @@ export class Hazards {
     }
   }
 
+  /**
+   * Take every enemy shot within `r` of (x, z) out of the air. `fn` hears where each was and which way
+   * it flew (a unit vector). Returns how many there were.
+   */
+  takeShots(
+    x: number,
+    z: number,
+    r: number,
+    fn?: (x: number, z: number, dx: number, dz: number) => void,
+  ): number {
+    let n = 0;
+    for (let s = this.shotCount - 1; s >= 0; s--) {
+      if (Math.hypot(this.shotX[s] - x, this.shotZ[s] - z) > r) continue;
+      fn?.(this.shotX[s], this.shotZ[s], this.shotDx[s], this.shotDz[s]);
+      this.removeShot(s);
+      n++;
+    }
+    return n;
+  }
+
   private removeShot(s: number): void {
     const last = --this.shotCount;
     this.shotX[s] = this.shotX[last];
