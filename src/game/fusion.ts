@@ -114,7 +114,7 @@ export function recipesInReach(loadout: FusionLoadout): Recipe[] {
  * How much likelier the parts of the recipe the hero is furthest along with are to be drafted than a card
  * the hero has nothing of; and the passive that another weapon of theirs would fuse with.
  */
-const LEAD_WEIGHT = 7;
+const LEAD_WEIGHT = 5;
 const PARTNER_WEIGHT = 2.5;
 /** A weapon calls for its partner from this level on. */
 const PARTNER_FROM = 2;
