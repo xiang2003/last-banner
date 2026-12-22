@@ -37,7 +37,7 @@ function loadoutWith(...ids: FusionId[]): Loadout {
   return loadout;
 }
 
-function level(loadout: Loadout, kind: "weapon" | "passive", id: WeaponId | PassiveId, to: number): void {
+function raise(loadout: Loadout, kind: "weapon" | "passive", id: WeaponId | PassiveId, to: number): void {
   loadout.apply({ kind, id, level: to } as Parameters<Loadout["apply"]>[0]);
 }
 
@@ -278,8 +278,8 @@ describe("the drafts", () => {
     const loadout = new Loadout();
     loadout.reset("whirl");
     expect([...recipeWeights(loadout).keys()]).toEqual(["weapon:whirl"]);
-    level(loadout, "weapon", "whirl", 3);
-    level(loadout, "weapon", "quake", 2);
+    raise(loadout, "weapon", "whirl", 3);
+    raise(loadout, "weapon", "quake", 2);
     const weights = recipeWeights(loadout);
     expect(weights.get("passive:lifesteal")).toBe(weights.get("weapon:whirl"));
     expect(weights.get("passive:area")).toBeLessThan(weights.get("weapon:whirl")!);
@@ -292,8 +292,8 @@ describe("the drafts", () => {
   it("never push a second weapon on the hero", () => {
     const loadout = new Loadout();
     loadout.reset("fireball");
-    level(loadout, "weapon", "fireball", 5);
-    level(loadout, "passive", "multicast", 3);
+    raise(loadout, "weapon", "fireball", 5);
+    raise(loadout, "passive", "multicast", 3);
     expect(recipeWeights(loadout).size).toBe(0);
   });
 });

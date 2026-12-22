@@ -290,8 +290,9 @@ export type CueName =
   | "shotFrozen"
   /** …and the novas between (size: radius). */
   | "stillNova"
-  /** 鳳凰行跡: its fire burns someone; a loop closes (size: about how wide), a feather on its track; the
+  /** 鳳凰行跡: a patch of its trail (size: radius, value: seconds); its fire burns someone; a loop closes (size: about how wide), a feather on its track; the
    * bird flies out (size: how far, value: its heading). */
+  | "phoenixLaid"
   | "phoenixFlame"
   | "phoenixLoop"
   | "phoenixFeather"

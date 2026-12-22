@@ -132,7 +132,7 @@ export const FUSION_SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   },
   tornado: {
     play(fx, x, z, r) {
-      fx.mark(MARK.swirl, x, z, r, 0.4, TONES.blood, { param: 2.2, alpha: 0.7 });
+      fx.mark(MARK.swirl, x, z, r, 0.4, TONES.blood, { param: 2.2, alpha: 0.45 });
       fx.spiral(DROP, 5, x, z, r, 0.4, 5, 3, 0.2, 0.2);
     },
   },
@@ -231,8 +231,9 @@ export const FUSION_SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   timeStop: {
     play(fx, x, z, r, seconds) {
       fx.mark(MARK.shock, x, z, r, 0.4, TONES.frost, { from: 0.05, param: 0.1 });
-      fx.mark(MARK.rune, x, z, r, seconds, TONES.frost, { param: 0, alpha: 0.5 });
-      // A clock face: the hours stand round it in ice, the quarters taller.
+      // A clock face as long as it lasts: a thin rim, the hours in ice (the quarters taller), its hub.
+      fx.mark(MARK.shock, x, z, r, seconds, TONES.frost, { from: 0.97, param: 0.035, alpha: 0.8 });
+      fx.mark(MARK.rune, x, z, 1.8, seconds, TONES.frost, { param: 0, alpha: 0.6 });
       for (let h = 0; h < 12; h++) {
         const a = (h / 12) * TAU;
         fx.spike(
@@ -283,6 +284,13 @@ export const FUSION_SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   },
 
   // 鳳凰行跡
+  phoenixLaid: {
+    play(fx, x, z, r, seconds) {
+      // A narrow run of flames in a band of scorched ground: it lies for long and must not blind.
+      fx.mark(MARK.scorch, x, z, r, seconds, TONES.fire, { alpha: 0.55 });
+      fx.mark(MARK.fire, x, z, r * 0.45, seconds, TONES.fire);
+    },
+  },
   phoenixFlame: {
     most: 6,
     play: (fx, x, z) => fx.burst(EMBER, 4, x, 0.4, z, 1.6, 3),
@@ -296,12 +304,13 @@ export const FUSION_SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   phoenixFlight: {
     play(fx, x, z, range, heading) {
       const { wing, birdSpeed } = FUSIONS.phoenixTrail.stats;
-      // Two pairs of wings, one behind the other, and a tail of embers that flies along.
-      fx.flyingSlash(x, z, heading, wing, birdSpeed, range, TONES.fire);
-      fx.flyingSlash(x - cos(heading), z - sin(heading), heading, wing * 0.55, birdSpeed, range, TONES.holy);
-      for (let k = 0; k < 6; k++) {
-        const d = (k / 6) * range;
-        fx.fan(EMBER, 3, x + cos(heading) * d, 0.7, z + sin(heading) * d, heading, 0.5, 5, 3, d / birdSpeed);
+      const c = cos(heading);
+      const s = sin(heading);
+      // Wings with a body behind them, and a tail of embers that flies along.
+      fx.flyingSlash(x, z, heading, wing * 0.8, birdSpeed, range, TONES.fire);
+      fx.flyingSlash(x - c * 1.2, z - s * 1.2, heading, wing * 0.3, birdSpeed, range, TONES.holy);
+      for (let d = 0; d < range; d += 1.2) {
+        fx.fan(EMBER, 3, x + c * d, 0.8, z + s * d, heading, 0.4, 6, 2.5, d / birdSpeed);
       }
     },
   },
@@ -309,13 +318,8 @@ export const FUSION_SPECTACLES: Partial<Record<CueName, Spectacle>> = {
     play(fx, x, z, r) {
       fx.mark(MARK.shock, x, z, r * 1.2, 0.5, TONES.fire, { from: 0.1, param: 0.12 });
       fx.mark(MARK.scorch, x, z, r, 1.6, TONES.fire, { alpha: 0.6 });
-      // Two wings of flame unfold, and the bird goes up.
-      for (const side of [0, Math.PI]) {
-        fx.slash(x, z, side - 0.5, 0.9, r * 1.05, r * 0.36, TONES.fire, 0.5);
-        fx.fan(EMBER, 10, x, 0.6, z, side, 0.6, r * 2.6, 5);
-      }
-      fx.pillar(x, z, TONES.fire, 0.4, 0.7, 9, { alpha: 0.8 });
-      fx.rise(EMBER, 24, x, z, r * 0.9, 4, 0.5);
+      fx.pillar(x, z, TONES.fire, 0.3, 0.6, 9, { alpha: 0.8 });
+      fx.rise(EMBER, 26, x, z, r * 0.9, 4, 0.5);
     },
   },
 
@@ -387,10 +391,18 @@ export const FUSION_SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   },
   starJudgement: {
     play(fx, x, z, r) {
-      fx.pillar(x, z, TONES.holy, 0.5, 0.6, 13, { alpha: 0.75 });
-      fx.mark(MARK.rays, x, z, r, 0.55, TONES.holy, { param: 0.6, alpha: 0.6 });
-      fx.mark(MARK.shock, x, z, r * 1.2, 0.45, TONES.holy, { from: 0.1, param: 0.1 });
-      fx.rise(MOTE, 16, x, z, r * 0.9, 3, 0.4);
+      fx.pillar(x, z, TONES.holy, 0.45, 0.6, 13, { alpha: 0.75 });
+      fx.mark(MARK.rays, x, z, Math.min(r, 2.4), 0.5, TONES.holy, { param: 0.6, alpha: 0.6 });
+      fx.mark(MARK.shock, x, z, r * 1.1, 0.45, TONES.holy, { from: 0.1, param: 0.07 });
+      // Light falls on the whole figure, here and there.
+      for (let k = 0; k < 9; k++) {
+        const a = k * 2.4;
+        const d = r * 0.85 * Math.sqrt((k + 0.7) / 9.7);
+        const px = x + cos(a) * d;
+        const pz = z + sin(a) * d;
+        fx.pillar(px, pz, TONES.holy, 0.13, 0.4, 7, { alpha: 0.7, delay: 0.03 * k });
+        fx.rise(MOTE, 2, px, pz, 0.4, 3, 0.4);
+      }
     },
   },
 };

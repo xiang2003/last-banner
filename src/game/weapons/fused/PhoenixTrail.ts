@@ -23,7 +23,7 @@ export class PhoenixTrail implements Weapon {
   readonly id = "trail" as const;
   readonly fusion = "phoenixTrail" as const;
   level = 5;
-  readonly trail = new Trail(72, "phoenixFlame");
+  readonly trail = new Trail(72, "phoenixFlame", "phoenixLaid");
   private steps = 0;
   private readonly px = new Float32Array(MAX_STEPS);
   private readonly pz = new Float32Array(MAX_STEPS);

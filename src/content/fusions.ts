@@ -143,16 +143,16 @@ export const FUSIONS = {
     text: "腳下的火痕更寬更久；繞一圈踩回自己的火痕，圈住的敵人會被一次引爆，還會飛出一隻火鳳凰，撲向頭目或最密集的敵群",
     color: 0xff8a2a,
     stats: {
-      damage: 48,
-      radius: 2.4,
-      duration: 6,
+      damage: 62,
+      radius: 2,
+      duration: 7,
       tick: 0.3,
       /** The blaze inside a closed loop, and the share of it (and of the bird) that elites and bosses take. */
       loopDamage: 400,
-      eliteMul: 0.3,
+      eliteMul: 0.2,
       /** The phoenix that flies from it: what its wings do, their reach to either side, how far and fast. */
       birdDamage: 400,
-      wing: 3,
+      wing: 2.8,
       birdRange: 14,
       birdSpeed: 15,
     },
