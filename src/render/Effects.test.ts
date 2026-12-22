@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type * as THREE from "three";
 import { Effects } from "./Effects";
+import { STRIDE } from "./vfx/InstanceRing";
 import { MARK } from "./vfx/Marks";
 import { TONES } from "./vfx/palette";
 import { SPARK, sparkLook } from "./vfx/Sparks";
@@ -26,6 +27,14 @@ const HELD = 1;
 const QUICK = 2;
 const SPARKS = 4;
 
+/** The quick marks on the ground now. */
+function marksOf(effects: Effects) {
+  return Array.from({ length: drawn(effects)[QUICK] }, (_, k) => {
+    const at = record(effects, QUICK).subarray(k * STRIDE, (k + 1) * STRIDE);
+    return { x: at[0], z: at[1], radius: at[4], shape: at[10], alpha: at[13] };
+  });
+}
+
 /** What a burst of 100 sparks and one mark come to at `density`. */
 function thrown(density: number): { sparks: number; marks: number } {
   const effects = new Effects();
@@ -48,6 +57,35 @@ describe("Effects", () => {
     expect(total(effects)).toBeGreaterThan(10);
     effects.update(5);
     expect(total(effects)).toBe(0);
+  });
+
+  it("never hides the field behind one flash, however much of it a strike covers", () => {
+    const landings: Record<string, (fx: Effects) => void> = {
+      blast: (fx) => fx.blast(0, 0, 9, 0x7fd8ff),
+      lash: (fx) => fx.lash(0, 0, 1, 0, 16, 3, 0x7fd8ff),
+      storm: (fx) => fx.storm(0, 0, 15, 0x7fd8ff, [3, 0], 3),
+    };
+    for (const [name, land] of Object.entries(landings)) {
+      const effects = new Effects();
+      land(effects);
+      effects.update(0.016);
+      const marks = marksOf(effects);
+      const flashes = marks.filter((m) => m.shape === MARK.flash);
+      expect({ name, flashes: flashes.length > 0 }).toEqual({ name, flashes: true });
+      for (const f of flashes) expect(f.radius).toBeLessThanOrEqual(1.8);
+      for (const glow of marks.filter((m) => m.shape === MARK.glow))
+        expect(glow.alpha).toBeLessThanOrEqual(0.25);
+    }
+  });
+
+  it("bursts nowhere the storm left safe", () => {
+    const effects = new Effects();
+    for (let k = 0; k < 3; k++) effects.storm(0, 0, 15, 0x7fd8ff, [3, 0, -4, 2], 3);
+    effects.update(0.016);
+    for (const f of marksOf(effects).filter((m) => m.shape === MARK.flash)) {
+      expect(Math.hypot(f.x - 3, f.z)).toBeGreaterThanOrEqual(3 + f.radius - 1e-3);
+      expect(Math.hypot(f.x + 4, f.z - 2)).toBeGreaterThanOrEqual(3 + f.radius - 1e-3);
+    }
   });
 
   it("stands still while the game does", () => {

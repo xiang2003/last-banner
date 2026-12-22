@@ -53,6 +53,7 @@ src/
     Bot.ts             簡單的玩家：平衡模擬、瀏覽器的自動遊玩（?bot=1）與效能測試共用
     weapons/           每把武器一個檔案，實作 Weapon 介面；evolved/ 是 39 種進化型態（每把武器一個檔案）
     SoulCrystals.ts    魂晶：綁定一把滿級武器的掉落物，撿到開啟進化抽卡
+    Relics.ts          稀有掉落物（將星）：掉落、吸取、撿到什麼；openSpot 找敵人最少的方向
     army/              軍隊：Roster（誰在隊上，純邏輯）、Army（陣形、戰鬥、殘旗、羈絆）、
                        Soldier（單一兵種的模型與動畫）、Projectiles（箭與飛斧）
   render/              渲染：像素視窗、鏡頭、材質、VAT、隊伍顏色、陰影、

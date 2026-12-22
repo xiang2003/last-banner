@@ -87,6 +87,22 @@ describe("the looks (SPECTACLES)", () => {
     }
   });
 
+  it("keeps what comes many times a second no bigger than the enemy it struck", () => {
+    // Late in a run these land all over the crowd at once: any wider and they hide the fight.
+    for (const name of ["crit", "deadlyCrit", "drillStrike"] as const) {
+      const { fx, calls } = recorder();
+      SPECTACLES[name]!.play(fx, 0, 0, 0, 0);
+      const wide = calls.flatMap(({ kind, args }) => {
+        const n = args as number[];
+        if (kind === "thrust") return [Math.hypot(n[2] - n[0], n[3] - n[1])];
+        if (kind === "spark" || kind === "burst") return [(args[0] as { size: number }).size];
+        return [Infinity]; // marks on the ground, sweeps, pillars: none of those
+      });
+      expect({ name, wide: Math.max(...wide) <= 1.6 }).toEqual({ name, wide: true });
+      expect(SPECTACLES[name]!.most).toBeLessThanOrEqual(3);
+    }
+  });
+
   it("plays every look for real, at any size and heading, without a bad number", () => {
     const effects = new Effects();
     const spectacles = new Spectacles(effects);

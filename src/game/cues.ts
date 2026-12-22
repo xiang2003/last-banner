@@ -259,6 +259,11 @@ export type CueName =
   | "chestOpen"
   | "soulDrop"
   | "soulPickup"
+  /** A relic (content/relics.ts) falls to the ground, and is picked up. */
+  | "relicDrop"
+  | "relicPickup"
+  /** 將星 raised a soldier; value = its star now. */
+  | "promote"
   /** A weapon evolved; value = index of the form (0..2). */
   | "evolve"
   /** A passive reached its max level and awakened. */

@@ -145,7 +145,6 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   wellspring: { fx: { id: "divineShield", life: 1.5, every: 3, priority: 2 } },
   firstAid: { fx: { id: "healAoe", sizeOption: "reach", priority: 2 }, sound: "heal" },
   bloodRite: { sound: "heal" },
-  deadlyCrit: { fx: { id: "critNumber", every: 0.8, options: { text: "x3" } } },
   // Soldiers' skills: frequent, so most show on the field only, and have no sound of their own.
   dread: { fx: { id: "graspingHands", priority: 2, every: 1 } },
   pillarLight: { fx: { id: "smite", palette: GOLD, priority: 1, every: 0.3 } },
@@ -174,6 +173,9 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   chestOpen: { fx: { id: "chestOpen", priority: 4 }, sound: "chestOpen", shake: 0.1 },
   soulDrop: { fx: { id: "manaBurst", palette: VIOLET, priority: 3 }, sound: "soulDrop" },
   soulPickup: { fx: { id: "collectBurst", palette: VIOLET, priority: 3 }, sound: "soulPickup" },
+  relicDrop: { sound: "relicDrop" },
+  relicPickup: { fx: { id: "collectBurst", palette: GOLD, priority: 4 }, sound: "soulPickup" },
+  promote: { fx: { id: "levelUp", priority: 5, options: { text: "RANK UP!" } }, sound: "promote" },
   evolve: {
     fx: { id: "levelUp", priority: 5, options: { text: "EVOLVE!" } },
     sound: "evolve",

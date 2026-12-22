@@ -32,6 +32,41 @@ describe("Roster", () => {
     expect(stars(r)).toEqual(["grunt3", "grunt3"]);
   });
 
+  it("raises one soldier a star (將星), the others staying as they were", () => {
+    const r = new Roster();
+    for (let k = 0; k < 3; k++) r.recruit("footman");
+    r.recruit("archer");
+    r.recruit("archer");
+    // The highest stars first; two of the same kind are one choice.
+    expect(r.promotions()).toEqual([
+      { type: "footman", from: 2, star: 3 },
+      { type: "archer", from: 1, star: 2 },
+    ]);
+    expect(r.promote("archer", 1)).toMatchObject({ type: "archer", star: 2 });
+    expect(stars(r)).toEqual(["footman2", "archer1", "archer2"]);
+    expect(r.promote("footman", 2)?.star).toBe(3);
+    expect(stars(r)).toEqual(["archer1", "archer2", "footman3"]);
+  });
+
+  it("merges on when a raised soldier makes three", () => {
+    const r = new Roster();
+    for (let k = 0; k < 7; k++) r.recruit("grunt");
+    expect(stars(r)).toEqual(["grunt2", "grunt2", "grunt1"]);
+    expect(r.promotions()).toContainEqual({ type: "grunt", from: 1, star: 3 });
+    expect(r.promote("grunt", 1)?.star).toBe(3);
+    expect(stars(r)).toEqual(["grunt3"]);
+  });
+
+  it("has nobody to raise once all are at ★3", () => {
+    const r = new Roster();
+    expect(r.promotions()).toEqual([]);
+    for (let k = 0; k < 9; k++) r.recruit("grunt");
+    expect(r.promotions()).toEqual([]);
+    expect(r.promote("grunt", 3)).toBeNull();
+    expect(r.promote("archer", 1)).toBeNull();
+    expect(stars(r)).toEqual(["grunt3"]);
+  });
+
   it("refuses new soldiers when full, but still allows a merge", () => {
     const r = new Roster();
     const add = (type: "footman" | "archer" | "grunt" | "axe", n: number) => {

@@ -20,7 +20,6 @@ import * as implosion from "pixelfx/fx/explosions/implosion";
 import * as comboCounter from "pixelfx/fx/ui/combo-counter";
 import * as divineShield from "pixelfx/fx/holy/divine-shield";
 import * as healAoe from "pixelfx/fx/holy/heal-aoe";
-import * as critNumber from "pixelfx/fx/ui/crit-number";
 
 /**
  * The pixelfx effects the game uses: drawn from the side, on top of everything, so they are kept for
@@ -62,7 +61,6 @@ export const FX_LIBRARY = {
   comboCounter: { mod: comboCounter, cost: 0.55, cap: 1 },
   divineShield: { mod: divineShield, cost: 0.55, cap: 1 },
   healAoe: { mod: healAoe, cost: 0.45, cap: 2 },
-  critNumber: { mod: critNumber, cost: 0.65, cap: 2 },
 } as const satisfies Record<string, FxEntry>;
 
 export type FxId = keyof typeof FX_LIBRARY;

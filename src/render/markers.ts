@@ -71,6 +71,28 @@ export const CHEST_STAR_SMALL: PixelArt = {
   palette: CHEST_STAR.palette,
 };
 
+/** 將星: a gold five-pointed star, fatter than the chests' sparkle. Also its off-screen pointer. */
+export const GENERAL_STAR: PixelArt = {
+  rows: [
+    ".......k.......",
+    "......kyk......",
+    "......kyk......",
+    ".....kywyk.....",
+    ".....kywyk.....",
+    "kkkkkywwwykkkkk",
+    "kyyyywwwwwyyyyk",
+    ".kyywwwwwwwyyk.",
+    "..kyywwwwwyyk..",
+    "...kywwwwwyk...",
+    "...kyywwwyyk...",
+    "..kydyywyydyk..",
+    "..kyddkkkddyk..",
+    ".kydkk...kkdyk.",
+    ".kkk.......kkk.",
+  ],
+  palette: { k: 0x3a1c00, y: 0xffc830, w: 0xfff6c0, d: 0xe08a10 },
+};
+
 /** A small chest, for the off-screen chest pointers. */
 export const CHEST_ICON: PixelArt = {
   rows: [
