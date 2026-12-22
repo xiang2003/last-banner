@@ -79,6 +79,21 @@ export class Chests {
     this.count = 0;
   }
 
+  /** Take every chest off the field; the function returned puts them back (通天塔). */
+  putAside(): () => void {
+    const kept = Array.from({ length: this.count }, (_, k) => [this.x(k), this.z(k), this.serials[k]]);
+    this.clear();
+    return () => {
+      this.clear();
+      for (const [x, z, serial] of kept) {
+        this.serials[this.count] = serial;
+        const chest = this.meshes[this.count++];
+        chest.position.set(x, 0, z);
+        chest.visible = true;
+      }
+    };
+  }
+
   private remove(k: number): void {
     const last = --this.count;
     const chest = this.meshes[k];

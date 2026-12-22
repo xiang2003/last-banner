@@ -280,6 +280,14 @@ export type CueName =
   | "secretSolve"
   /** 冥燈 (a secret's boon) pulses around the hero; size = its radius. */
   | "soulLantern"
+  /** 通天塔 rises out of the field; the hero goes in, comes out; a floor is cleared (size = the arena's
+   *  radius, value = the floor). */
+  | "towerRise"
+  | "towerEnter"
+  | "towerLeave"
+  | "towerClear"
+  /** A star falls and bursts (墜星, 召星令); size = its radius. */
+  | "starFall"
   | "victory";
 
 export interface Cues {

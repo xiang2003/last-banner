@@ -29,6 +29,7 @@ import {
   type PassiveId,
   type WeaponId,
 } from "../content/upgrades";
+import { BLESSINGS, TOWER } from "../content/tower";
 import type { Effects } from "../render/Effects";
 import { rankEffects } from "../content/ranks";
 import { defaultRng, deriveSeed, seededRng, type Rng } from "../util/rng";
@@ -61,6 +62,7 @@ import {
   type DraftKind,
   type Offer,
 } from "./progression";
+import { Tower, type TowerRecord } from "./tower/Tower";
 import { createWeapon, type CombatContext, type Weapon } from "./weapons";
 import { createEvolved } from "./weapons/evolved";
 
@@ -137,6 +139,8 @@ export interface RunReport {
   rank: number;
   /** The date of the daily challenge it was, or null. */
   daily: string | null;
+  /** 通天塔, if the hero went in. */
+  tower?: TowerRecord;
 }
 
 /** What sets a run apart from a plain one on its stage: a banner rank, or the day's challenge. */
@@ -204,6 +208,8 @@ export class Session {
   readonly relics = new Relics();
   /** Whether this run's 將星 has fallen from the sky yet. */
   private starFell = false;
+  /** 通天塔 (the citadel's endless mode). */
+  readonly tower: Tower;
   /** Bonuses from the camp; a restart applies them. */
   boosts: RunBoosts = NO_BOOSTS;
   /** Who leads the run; a restart applies it. */
@@ -358,6 +364,29 @@ export class Session {
       banners: this.banners,
       announce: (text) => this.announce(text),
     };
+    this.tower = new Tower({
+      ...parts,
+      hazards: this.hazards,
+      chests: this.chests,
+      crystals: this.crystals,
+      relics: this.relics,
+      banners: this.banners,
+      loadout: this.loadout,
+      bosses: this.bosses,
+      met: (enemy, uid) => {
+        this.seen.add(enemy);
+        this.tracked.push(uid);
+      },
+      announce: (text) => this.announce(text),
+      draft: (kind) => this.drafts.push(kind),
+      stillWeapons: () => {
+        for (const w of this.weapons.values()) w.clear(this.ctx);
+      },
+      weapons: () => {
+        const dealt = new Map(this.meter.list("weapon").map((r) => [r.id, r.damage]));
+        return [...this.weapons.keys()].toSorted((a, b) => (dealt.get(b) ?? 0) - (dealt.get(a) ?? 0));
+      },
+    });
     parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
     parts.swarm.onBigHit = (i, amount) =>
       parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
@@ -368,7 +397,7 @@ export class Session {
       this.meter.hit(kind, id, amount);
       if (kind === "weapon") this.stolen += amount;
     };
-    parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value);
+    parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value) || this.tower.rekindle();
     parts.hero.onWings = () => this.wingsBlast();
     parts.army.warBanners = this.banners;
     this.banners.onEvent = (event, x, z) => this.onBanner(event, x, z);
@@ -429,6 +458,7 @@ export class Session {
     for (const w of this.weapons.values()) w.clear(this.ctx);
     this.weapons.clear();
     effects?.clear();
+    this.tower.reset(deriveSeed(this.runSeed, "tower"), endless && stageId === TOWER.stage);
     this.hazards.clear();
     this.chests.clear();
     this.crystals.clear();
@@ -501,6 +531,9 @@ export class Session {
   update(dt: number, move: MoveVector): void {
     if (this.state === "levelup") return;
     const { hero, army, swarm, gems, effects, time } = this.parts;
+    dt = this.tower.flow(dt, move);
+    /** The hero's own time: 時砂 slows the world, not the hero. */
+    const own = dt / this.tower.pace;
     time.value += dt;
     const now = time.value;
     const playing = this.state === "playing";
@@ -510,13 +543,17 @@ export class Session {
     hero.slowMul = 1 - slow * (steadfast ? 1 - steadfast.slowResist : 1);
     const frenzy = this.heroDef.frenzy && now < this.frenzyUntil ? this.heroDef.frenzy : null;
     hero.speedMul = this.baseSpeedMul * (frenzy?.speedMul ?? 1);
-    hero.hurtMul = (this.endless ? endlessHurtMul(this.elapsed) : 1) * this.rankHurt;
+    hero.hurtMul =
+      (this.tower.inside ? this.tower.hurt : this.endless ? endlessHurtMul(this.elapsed) : 1) * this.rankHurt;
     this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
-    hero.update(dt, playing ? move : STILL, now);
+    hero.update(own, playing ? move : STILL, now);
+    this.tower.holdHero();
     const hx = hero.position.x;
     const hz = hero.position.z;
 
-    if (playing) {
+    // Inside the tower the field and its clock stand still.
+    if (playing && this.tower.inside) this.tower.update(dt, now, hx, hz);
+    else if (playing) {
       this.elapsed += dt;
       this.director.update(dt, this.elapsed, swarm.alive, this.sink);
       const baseHp = enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
@@ -543,6 +580,7 @@ export class Session {
       );
       this.banners.update(dt, now, hx, hz, swarm, this.hazards.cues);
       this.secrets.update(dt, hx, hz);
+      this.tower.watch(now, hx, hz);
     } else {
       this.deadFor += dt;
     }
@@ -590,12 +628,13 @@ export class Session {
             ? 1 + BOON.bannerHome.weaponDamage
             : 1;
         for (const [id, w] of this.weapons) {
+          if (id === this.tower.stolen) continue;
           const multi = MULTI_SHOT_WEAPONS.has(id);
           this.ctx.extraShots = multi ? this.extraShots : 0;
           swarm.damageMul = this.weaponDamageMul * heat * pride * (multi ? this.shotDamageMul : 1);
           swarm.source = id;
           swarm.damageType = MAGIC_WEAPONS.has(id) ? "magic" : "physical";
-          w.update(dt, this.ctx);
+          w.update(own, this.ctx);
           this.meter.tick("weapon", id, dt);
         }
         swarm.source = "";
@@ -622,6 +661,7 @@ export class Session {
       }
     }
     army.update(dt, now, swarm, hero, this.state === "playing");
+    this.tower.confine();
     if (this.state === "playing") this.tickSoldiers(dt);
 
     if (this.state === "playing" && !this.starFell && this.elapsed >= STAR_FALL.at) this.dropStar(hx, hz);
@@ -685,6 +725,8 @@ export class Session {
       this.announce(`覺醒：${PASSIVES[offer.id].awakening.name}`);
       this.parts.cues?.emit("awaken", x, z);
     }
+    if (offer.kind === "tower") this.tower.answer(offer.go);
+    if (offer.kind === "blessing") this.announce(`塔之恩賜：${BLESSINGS[offer.id].name}`);
     if (offer.kind === "heal") this.parts.hero.heal(offer.amount);
     if (offer.kind === "curse") {
       this.curses.push(offer.id);
@@ -711,6 +753,8 @@ export class Session {
       this.draft !== "corrupt" &&
       this.draft !== "rune" &&
       this.draft !== "promote" &&
+      this.draft !== "tower" &&
+      this.draft !== "blessing" &&
       this.rerolls > 0 &&
       this.offers[0]?.kind !== "heal"
     );
@@ -787,6 +831,7 @@ export class Session {
       secrets: [...this.solved],
       rank: this.mode.rank,
       daily: this.mode.daily?.date ?? null,
+      tower: this.tower.record,
     };
   }
 
@@ -830,17 +875,24 @@ export class Session {
 
   /** The most important elite or boss alive, for the health bar (bosses first, then toughest). */
   bossBar(): BossBar | null {
+    return this.bossBars()[0] ?? null;
+  }
+
+  /** The same, and after it the others that hold this floor of 通天塔. */
+  bossBars(): BossBar[] {
     const swarm = this.parts.swarm;
     let best: BossBar | null = null;
+    const others: BossBar[] = [];
     for (const uid of this.tracked) {
       const i = swarm.indexOf(uid);
       if (i < 0 || !swarm.isAlive(i)) continue;
       const def = DEFS[swarm.kind[i]];
       const boss = "boss" in def && def.boss === true;
       // Bosses before elites, then the toughest.
-      if (best && (best.boss !== boss ? best.boss : best.maxHp >= swarm.maxHp[i])) continue;
-      const brain = this.bosses.find((b) => b.uid === uid);
-      best = {
+      const lesser = best && (best.boss !== boss ? best.boss : best.maxHp >= swarm.maxHp[i]);
+      if (lesser && !this.tower.inside) continue;
+      const brain = this.tower.brainOf(uid) ?? this.bosses.find((b) => b.uid === uid);
+      const bar: BossBar = {
         name: def.name,
         hp: swarm.hp[i],
         maxHp: swarm.maxHp[i],
@@ -850,8 +902,10 @@ export class Session {
         x: swarm.x[i],
         z: swarm.z[i],
       };
+      if (this.tower.inside) others.push(bar);
+      else best = bar;
     }
-    return best;
+    return best ? [best] : others;
   }
 
   /** Every elite and boss alive, bosses first (the UI points at the ones off screen). */
@@ -870,6 +924,7 @@ export class Session {
 
   /** The worst thing on the field: the stage's final boss, any other elite or boss, or neither. */
   foe(): "none" | "elite" | "final" {
+    if (this.tower.inside) return "final";
     const swarm = this.parts.swarm;
     let foe: "none" | "elite" = "none";
     for (const uid of this.tracked) {
@@ -1096,7 +1151,9 @@ export class Session {
 
   private onEnemyDeath(x: number, z: number, kind: number): void {
     this.kills++;
-    this.secrets.enemyDied(ENEMY_IDS[kind], x, z);
+    // In the tower a boss leaves only what clearing the floor wins.
+    const inTower = this.tower.inside;
+    if (!inTower) this.secrets.enemyDied(ENEMY_IDS[kind], x, z);
     // 血祭: every so many kills heal a share of the hero's life.
     if (this.loadout.isAwakened("lifesteal") && ++this.bloodKills >= AWAKEN.lifesteal.kills) {
       this.bloodKills = 0;
@@ -1123,9 +1180,9 @@ export class Session {
     }
     if (def.xp > 0) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
     const elite = "elite" in def && def.elite === true;
-    if (elite && kind !== this.finalKind) this.chests.drop(x, z);
+    if (elite && !inTower && kind !== this.finalKind) this.chests.drop(x, z);
     // A stage's mini-boss (and every boss endless mode brings back) carries 將星.
-    if (cue === "bossDeath" && kind !== this.finalKind && this.relics.drop("generalStar", x, z))
+    if (cue === "bossDeath" && !inTower && kind !== this.finalKind && this.relics.drop("generalStar", x, z))
       this.announce(RELICS.generalStar.dropped);
     this.maybeDropSoul(x, z, elite);
     if (def.deathFog) {
@@ -1149,9 +1206,10 @@ export class Session {
         color: fire.color,
       });
     }
-    if (kind === this.finalKind) {
+    if (kind === this.finalKind && !inTower) {
       // Endless mode: the stage's master falls, the tide does not stop (later ones count as bosses).
-      if (this.endless) this.announce(`${this.stage.victory}敵潮仍在湧來`);
+      if (this.tower.rise()) this.announce(`${this.stage.victory}通天塔拔地而起，隨時可以登塔`);
+      else if (this.endless) this.announce(`${this.stage.victory}敵潮仍在湧來`);
       else {
         this.won = true;
         this.announce(this.stage.victory);
@@ -1192,9 +1250,14 @@ export class Session {
       this.state = "levelup";
       return;
     }
-    if (kind === "rune" || kind === "promote") {
+    if (kind === "rune" || kind === "promote" || kind === "tower" || kind === "blessing") {
       this.evolving = null;
-      this.offers = kind === "rune" ? this.loadout.runeOffers() : this.loadout.promoteOffers();
+      this.offers =
+        kind === "rune"
+          ? this.loadout.runeOffers()
+          : kind === "promote"
+            ? this.loadout.promoteOffers()
+            : this.tower.offers(kind);
       this.draft = kind;
       this.state = "levelup";
       // Nothing left to raise (every passive at its max, no soldier below ★3): a chest's upgrades.

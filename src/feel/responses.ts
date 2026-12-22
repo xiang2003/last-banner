@@ -220,5 +220,10 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   ogreThrow: { fx: { id: "dirtExplosion", life: 0.8, priority: 2 }, sound: "axeThrow", shake: 0.08 },
   blinkOut: { fx: { id: "implosion", palette: VIOLET, priority: 3 }, sound: "soulDrop" },
   blinkIn: { fx: { id: "manaBurst", palette: VIOLET, priority: 3 }, sound: "summon" },
+  towerRise: { fx: { id: "manaBurst", palette: GOLD, priority: 4 }, sound: "bossPhase", shake: 0.3 },
+  towerEnter: { fx: { id: "implosion", palette: RUNE, priority: 4 }, sound: "evolve" },
+  towerLeave: { fx: { id: "collectBurst", palette: GOLD, priority: 4 }, sound: "chestOpen" },
+  towerClear: { fx: { id: "levelUp", priority: 5, options: { text: "FLOOR CLEAR!" } }, sound: "promote" },
+  starFall: { sound: "meteor" },
   victory: { fx: { id: "levelUp", priority: 5, options: { text: "VICTORY!" } }, sound: "victory" },
 };
