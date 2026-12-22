@@ -1223,7 +1223,7 @@ export class Session {
     const ready = this.fusions.completed(this.loadout);
     if (ready.length === 0) return;
     const names = ready.map((id) => fusionDef(id).name).join("、");
-    this.announceNext = `融合條件達成：${names}！擊倒菁英可得融合之核`;
+    this.announceNext = `融合條件達成：${names}！擊倒精英可得融合之核`;
     const { x, z } = this.parts.hero.position;
     this.parts.cues?.emit("fusionReady", x, z);
   }

@@ -24,7 +24,7 @@ export class RecipeList {
     const reach = recipesInReach(loadout);
     this.root.style.display = reach.length + loadout.fused.size > 0 ? "" : "none";
     el(this.root, "div", "ui-recipes-title", "融合配方");
-    el(this.root, "div", "ui-recipes-hint", "需要的項目全部滿級後，擊倒菁英可得融合之核");
+    el(this.root, "div", "ui-recipes-hint", "需要的項目全部滿級後，擊倒精英可得融合之核");
     for (const id of loadout.fused.values()) {
       const { name, text } = fusionDef(id);
       const row = el(this.root, "div", "ui-recipe done");
