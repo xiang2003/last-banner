@@ -662,6 +662,8 @@ body {
 }
 
 .ui-summary {
+  max-width: 92vw;
+  text-align: center;
   font-size: 16px;
 }
 
@@ -1329,6 +1331,8 @@ body {
 
 .title-buttons {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 16px;
   margin-top: auto;
 }
