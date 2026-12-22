@@ -1373,6 +1373,8 @@ body {
   max-height: 34vh;
   padding: 10px 14px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-line) transparent;
   background: var(--ui-panel);
   border: 2px solid var(--ui-line);
 }
