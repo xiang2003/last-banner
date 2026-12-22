@@ -38,16 +38,16 @@ export const FUSIONS = {
       core: 1.7,
       pull: 3.4,
       pullSpeed: 4.5,
-      grind: 23,
+      grind: 20,
       tick: 0.2,
       /** Elites and bosses stand in the middle of it all the time: they take this share. */
-      eliteMul: 0.5,
+      eliteMul: 0.47,
       /** Every kill makes it this much bigger and stronger, up to `maxGrowth`. */
       growth: 0.03,
       maxGrowth: 0.9,
       /** Life it gives back per kill when it dies down, at most `maxHeal`. */
-      heal: 0.4,
-      maxHeal: 8,
+      heal: 0.3,
+      maxHeal: 6,
     },
   },
   abyssRift: {
@@ -70,28 +70,27 @@ export const FUSIONS = {
       tick: 0.25,
       /** The crowd is swallowed below this share of its life; elites and bosses are burned harder. */
       swallow: 0.35,
-      eliteMul: 2,
+      eliteMul: 1.6,
     },
   },
   thousandBlades: {
     name: "千刃歸巢",
     needs: { weapons: ["gale"], passive: "keen" },
-    text: "每次暴擊都在敵人身後留下一把懸空的飛刃（精英與頭目 2 把）；集滿 10 把，飛刃一起穿過牠們飛回你手中，貫穿途中的一切",
+    text: "每次暴擊都在敵人身後留下一把懸空的飛刃；集滿 10 把，飛刃一起穿過牠們飛回你手中，貫穿途中的一切",
     color: 0x7affc8,
     stats: {
-      damage: 52,
+      damage: 56,
       reach: 3.5,
       cooldown: 0.38,
       slashes: 3,
-      /** Blades that call the flock home, how long the first one waits otherwise, and an elite's share. */
+      /** Blades that call the flock home, and how long the first one waits otherwise. */
       blades: 10,
       patience: 5,
-      eliteBlades: 2,
       /** How far behind the struck enemy a blade hangs. */
-      behind: 3,
-      homeDamage: 115,
+      behind: 4.5,
+      homeDamage: 160,
       homeSpeed: 24,
-      homeWidth: 1.2,
+      homeWidth: 1.6,
     },
   },
   pilgrimLight: {
@@ -113,7 +112,7 @@ export const FUSIONS = {
       burn: 40,
       tick: 0.25,
       /** All of them gather on an elite or boss, which takes this share of the burning. */
-      eliteMul: 0.36,
+      eliteMul: 0.3,
       /** Life per second while the hero stands in the light. */
       heal: 2,
     },
@@ -135,7 +134,92 @@ export const FUSIONS = {
       /** When it moves again: this share of the life lost meanwhile (from any hand), and a blow. */
       echo: 0.6,
       burst: 140,
-      eliteMul: 2.4,
+      eliteMul: 2.1,
+    },
+  },
+  phoenixTrail: {
+    name: "鳳凰行跡",
+    needs: { weapons: ["trail"], passive: "swift" },
+    text: "腳下的火痕更寬更久；繞一圈踩回自己的火痕，圈住的敵人會被一次引爆，還會飛出一隻火鳳凰，撲向頭目或最密集的敵群",
+    color: 0xff8a2a,
+    stats: {
+      damage: 48,
+      radius: 2.4,
+      duration: 6,
+      tick: 0.3,
+      /** The blaze inside a closed loop, and the share of it (and of the bird) that elites and bosses take. */
+      loopDamage: 400,
+      eliteMul: 0.3,
+      /** The phoenix that flies from it: what its wings do, their reach to either side, how far and fast. */
+      birdDamage: 400,
+      wing: 3,
+      birdRange: 14,
+      birdSpeed: 15,
+    },
+  },
+  gemStorm: {
+    name: "晶石雷網",
+    needs: { weapons: ["chain"], passive: "magnet" },
+    text: "閃電沿著地上的經驗寶石一顆接一顆奔竄，貫穿途中所有敵人；經過的寶石越多，最後劈向最強敵人的落雷越重",
+    color: 0x7ab8ff,
+    stats: {
+      damage: 60,
+      cooldown: 1,
+      /** Leaps at most, how far the first and the others go, and how wide each strikes. */
+      hops: 10,
+      range: 10,
+      hop: 6,
+      width: 1,
+      /** The last thunderbolt: its own strength, what every gem adds, how much more elites and bosses take. */
+      charge: 110,
+      chargePerGem: 18,
+      eliteMul: 2.2,
+      splash: 1.6,
+    },
+  },
+  frostfire: {
+    name: "冰火輪迴",
+    needs: { weapons: ["fireball", "frost"], passive: "multicast" },
+    text: "寒潮凍住四周的敵人，隨後火球擊碎冰凍者，碎冰再凍住並震碎鄰近的敵人，一路連鎖；頭目凍不住，但冷熱交擊讓他受到加倍傷害",
+    color: 0xffa060,
+    stats: {
+      cooldown: 2.6,
+      /** The cold: a nova that freezes. */
+      damage: 60,
+      radius: 6,
+      freeze: 1.6,
+      /** The heat, a moment later: fireballs, which hit a chilled boss `shock` times as hard. */
+      heatAfter: 0.55,
+      count: 5,
+      range: 11,
+      speed: 16,
+      heat: 50,
+      blast: 2.4,
+      shock: 2,
+      /** A shattering enemy's shards; the neighbours freeze and shatter too, up to `links` in a row. */
+      shard: 70,
+      shardReach: 2,
+      refreeze: 0.8,
+      links: 4,
+    },
+  },
+  constellation: {
+    name: "星座審判",
+    needs: { weapons: ["arcane", "holy"], passive: "learning" },
+    text: "飛彈貫穿敵人後化為一顆星；星星連成星座，湊滿 7 顆圖形閉合，審判之光落在圈住的一切上",
+    color: 0xe0c8ff,
+    stats: {
+      damage: 36,
+      count: 8,
+      cooldown: 1,
+      speed: 12,
+      range: 12,
+      /** How far behind the struck enemy the star stays, how many close the figure, how long they wait. */
+      beyond: 3.4,
+      figure: 7,
+      fade: 6,
+      judgement: 200,
+      eliteMul: 0.7,
     },
   },
 } as const satisfies Record<string, FusionDef>;
@@ -156,4 +240,4 @@ export const FUSION_CARDS = 4;
  * 融合之核: once a recipe is complete the next elite or boss leaves one for certain; any other kill
  * does with `chance`, and the `pity`th without one does too.
  */
-export const CORE = { chance: 0.0015, pity: 500 } as const;
+export const CORE = { chance: 0.0015, pity: 400 } as const;

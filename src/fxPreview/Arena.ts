@@ -177,7 +177,7 @@ export class Arena {
     const { hero, swarm, army, weapon, ctx, effects, show } = this;
     const now = (this.time.value += dt);
     if (show.runs) {
-      const a = (now * hero.speed) / LAP;
+      const a = (now * hero.speed) / (show.runs === true ? LAP : show.runs);
       this.move.x = Math.cos(a);
       this.move.z = Math.sin(a);
     }

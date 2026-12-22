@@ -386,6 +386,16 @@ export const SOUNDS = {
     tone(v, { type: "sawtooth", freq: 880, to: 55, attack: 0.01, decay: 0.6, gain: 0.1, lowpass: 1800 });
     noise(v, { filter: "highpass", freq: 5200, attack: 0.02, decay: 0.5, gain: 0.08 });
   }),
+  phoenix: sfx(1.1, 1, 0.3, (v) => {
+    // A cry over the roar of the fire.
+    tone(v, { type: "sawtooth", freq: 1100, to: 2100, attack: 0.04, decay: 0.3, gain: 0.06, lowpass: 3600 });
+    tone(v, { type: "sawtooth", freq: 1900, to: 900, at: 0.25, decay: 0.4, gain: 0.05, lowpass: 3000 });
+    boom(v, 1.2, 0.8);
+  }),
+  starLit: sfx(0.5, 3, 0.05, (v) => {
+    tone(v, { type: "sine", freq: 1568, decay: 0.4, gain: 0.05 });
+    tone(v, { type: "sine", freq: 2349, at: 0.03, decay: 0.3, gain: 0.03 });
+  }),
   timeTick: sfx(0.06, 2, 0.05, (v) => {
     tone(v, { type: "square", freq: 1900, to: 1300, decay: 0.03, gain: 0.03 });
   }),

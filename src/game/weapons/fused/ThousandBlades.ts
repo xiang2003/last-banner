@@ -67,26 +67,23 @@ export class ThousandBlades implements Weapon {
     this.timer = 0.3;
   }
 
-  /** Hang a blade (several for an elite or boss) in the air behind enemy `i`, seen from the hero. */
+  /** Hang a blade in the air behind enemy `i`, seen from the hero. */
   private leave(i: number, ctx: CombatContext): void {
+    if (this.count >= MAX_BLADES) return;
     const { swarm, heroX, heroZ } = ctx;
-    const n = swarm.kinds[swarm.kind[i]].raisable ? 1 : S.eliteBlades;
     const away = Math.atan2(swarm.z[i] - heroZ, swarm.x[i] - heroX);
-    for (let b = 0; b < n && this.count < MAX_BLADES; b++) {
-      const a = away + (b - (n - 1) / 2) * 0.5;
-      const k = this.count++;
-      this.x[k] = swarm.x[i] + Math.cos(a) * S.behind;
-      this.z[k] = swarm.z[i] + Math.sin(a) * S.behind;
-      this.doing[k] = HANGING;
-      this.prey[k] = swarm.uid[i];
-      if (this.hanging++ === 0) this.homeAt = ctx.now + S.patience;
-      const orb = ctx.effects?.acquireShot("blade", COLOR) ?? null;
-      this.orbs[k] = orb;
-      orb?.position.set(this.x[k], HEIGHT, this.z[k]);
-      // Hanging with its point down.
-      orb?.rotation.set(Math.PI / 2, a, 0);
-      ctx.cues?.emit("bladeHang", this.x[k], this.z[k], this.hanging);
-    }
+    const k = this.count++;
+    this.x[k] = swarm.x[i] + Math.cos(away) * S.behind;
+    this.z[k] = swarm.z[i] + Math.sin(away) * S.behind;
+    this.doing[k] = HANGING;
+    this.prey[k] = swarm.uid[i];
+    if (this.hanging++ === 0) this.homeAt = ctx.now + S.patience;
+    const orb = ctx.effects?.acquireShot("blade", COLOR) ?? null;
+    this.orbs[k] = orb;
+    orb?.position.set(this.x[k], HEIGHT, this.z[k]);
+    // Hanging with its point down.
+    orb?.rotation.set(Math.PI / 2, away, 0);
+    ctx.cues?.emit("bladeHang", this.x[k], this.z[k], this.hanging);
   }
 
   private callHome(ctx: CombatContext): void {

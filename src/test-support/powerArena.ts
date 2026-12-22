@@ -29,6 +29,8 @@ const HP = { crowd: 50, horde: 400 };
 const HERO_SPEED = 4;
 const WALK_RADIUS = 3;
 const WALK_SWING = 1.5;
+/** Gems lying round the hero in the boss fight (the crowd leaves its own). */
+const GEMS_ABOUT = 8;
 
 /** Damage per second `weapon` deals in `scene`, overkill left out, with `passive` at its max level. */
 export function measurePower(weapon: Weapon, scene: PowerScene, passive?: PassiveId, seed = 1): number {
@@ -75,6 +77,7 @@ export function measurePower(weapon: Weapon, scene: PowerScene, passive?: Passiv
   };
   swarm.onDeath = (x, z) => gems.drop(x, z, 1);
   if (scene === "boss") swarm.spawnAt(3, 0, 1e9, ENEMY_INDEX.deathKnight, 0, 0);
+  const scatter = seededRng(seed + 3);
   let turned = 0;
   while (ctx.now < WARM_UP + SECONDS) {
     if (scene !== "boss") while (swarm.alive < CROWD && swarm.spawn(ctx.heroX, ctx.heroZ, HP[scene]) >= 0);
@@ -82,6 +85,10 @@ export function measurePower(weapon: Weapon, scene: PowerScene, passive?: Passiv
     turned += (speed * STEP) / radius;
     ctx.heroX = Math.cos(turned) * radius;
     ctx.heroZ = Math.sin(turned) * radius;
+    if (scene === "boss" && gems.count < GEMS_ABOUT) {
+      const a = scatter() * Math.PI * 2;
+      gems.drop(ctx.heroX + Math.cos(a) * 8, ctx.heroZ + Math.sin(a) * 8, 1);
+    }
     time.value += STEP;
     ctx.now = time.value;
     weapon.level = 5;

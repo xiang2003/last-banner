@@ -1,5 +1,9 @@
 import type { FusionId } from "../../../content/fusions";
 import type { Weapon } from "../Weapon";
+import { Constellation } from "./Constellation";
+import { Frostfire } from "./Frostfire";
+import { GemStorm } from "./GemStorm";
+import { PhoenixTrail } from "./PhoenixTrail";
 import { AbyssRift } from "./AbyssRift";
 import { BloodTornado } from "./BloodTornado";
 import { PilgrimLight } from "./PilgrimLight";
@@ -19,5 +23,13 @@ export function createFused(id: FusionId): Weapon {
       return new PilgrimLight();
     case "stillTime":
       return new StillTime();
+    case "phoenixTrail":
+      return new PhoenixTrail();
+    case "gemStorm":
+      return new GemStorm();
+    case "frostfire":
+      return new Frostfire();
+    case "constellation":
+      return new Constellation();
   }
 }

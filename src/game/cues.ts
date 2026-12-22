@@ -288,6 +288,26 @@ export type CueName =
   /** Time stops (value: seconds), a shot shatters in it, an enemy bursts, time moves on. */
   | "timeStop"
   | "shotFrozen"
+  /** …and the novas between (size: radius). */
+  | "stillNova"
+  /** 鳳凰行跡: its fire burns someone; a loop closes (size: about how wide), a feather on its track; the
+   * bird flies out (size: how far, value: its heading). */
+  | "phoenixFlame"
+  | "phoenixLoop"
+  | "phoenixFeather"
+  | "phoenixFlight"
+  /** 晶石雷網: a leap of the lightning (size: how far, value: its heading); the last bolt (value: gems). */
+  | "gemArc"
+  | "gemThunder"
+  /** 冰火輪迴: the cold (size: radius), the heat, one enemy's shards (value: links down the chain). */
+  | "frostfireCold"
+  | "frostfireHeat"
+  | "frostfireShatter"
+  /** 星座審判: a star lights up, a line of the figure (size: length, value: heading), it closes. */
+  | "starLit"
+  | "starLine"
+  | "starFall"
+  | "starJudgement"
   | "timeBurst"
   | "timeFlow"
   /** A weapon evolved; value = index of the form (0..2). */

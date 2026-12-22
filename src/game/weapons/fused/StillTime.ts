@@ -65,7 +65,7 @@ export class StillTime implements Weapon {
       swarm.damage(i, S.damage, heroX, heroZ);
       swarm.chill(i, now + S.chill);
     });
-    ctx.cues?.emit("frostNova", heroX, heroZ, radius);
+    ctx.cues?.emit("stillNova", heroX, heroZ, radius);
   }
 
   /** Time stands still: remember everyone inside and how much life each has. */

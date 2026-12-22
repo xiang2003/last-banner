@@ -41,8 +41,8 @@ export interface Show {
   beats?: { every: number; list: readonly Beat[] };
   /** Enemies kept on the field. */
   crowd: number;
-  /** The hero keeps running (what trails behind them needs that). */
-  runs?: boolean;
+  /** The hero keeps running (what trails behind them needs that). (a number: this many metres wide to either side) */
+  runs?: boolean | number;
 }
 
 export interface Section {
@@ -249,8 +249,8 @@ function fusionShow(id: FusionId): Show {
     icon: FUSION_ICONS[id],
     fusion: id,
     crowd: 26,
-    // The rift opens along the way they go.
-    runs: id === "abyssRift",
+    // The rift opens along the way they go; the phoenix rises where a wide round closes.
+    runs: id === "phoenixTrail" ? 2.6 : id === "abyssRift",
   };
 }
 

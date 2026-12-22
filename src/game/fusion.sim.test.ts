@@ -4,27 +4,46 @@
  * run it after changing content/fusions.ts or content/evolutions.ts.
  */
 import { afterAll, expect, it } from "vitest";
-import { formsOf } from "../content/evolutions";
+import { formsOf, type FormId } from "../content/evolutions";
 import { FUSION_IDS, fusionDef, type FusionId } from "../content/fusions";
+import type { PassiveId, WeaponId } from "../content/upgrades";
 import { measurePower, type PowerScene } from "../test-support/powerArena";
 import { createEvolved } from "./weapons/evolved";
 import { createFused } from "./weapons/fused";
+import type { Weapon } from "./weapons/Weapon";
 
-/** Of the strongest form's damage (both weapons' together for a two-weapon fusion): from, to. */
+/** Of the strongest form's damage (for a two-weapon fusion: both strongest forms' together): from, to. */
 const ONE: [number, number] = [1.45, 2.2];
-const TWO: [number, number] = [1.15, 1.8];
+const TWO: [number, number] = [1.25, 1.9];
 const SCENES: PowerScene[] = ["horde", "boss"];
 
 const lines: string[] = [];
 afterAll(() => console.info(lines.join("\n")));
 
+/** Two weapons fighting side by side, sharing the same enemies as they would in one hero's hands. */
+function together(a: Weapon, b: Weapon): Weapon {
+  return {
+    id: a.id,
+    level: 5,
+    update(dt, ctx) {
+      a.update(dt, ctx);
+      b.update(dt, ctx);
+    },
+    clear() {},
+  };
+}
+
+function strongestForm(weapon: WeaponId, scene: PowerScene, passive: PassiveId): FormId {
+  const power = (f: FormId) => measurePower(createEvolved(f), scene, passive);
+  return formsOf(weapon).reduce((best, f) => (power(f) > power(best) ? f : best));
+}
+
 function rate(id: FusionId, scene: PowerScene): { fused: number; forms: number } {
   const { weapons, passive } = fusionDef(id).needs;
-  const best = (w: (typeof weapons)[number]) =>
-    Math.max(...formsOf(w).map((f) => measurePower(createEvolved(f), scene, passive)));
+  const [first, second] = weapons.map((w) => createEvolved(strongestForm(w, scene, passive)));
   return {
     fused: measurePower(createFused(id), scene, passive),
-    forms: weapons.reduce((sum, w) => sum + best(w), 0),
+    forms: measurePower(second ? together(first, second) : first, scene, passive),
   };
 }
 

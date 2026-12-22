@@ -31,7 +31,7 @@ import {
 } from "../content/upgrades";
 import { shuffled, weightedOrder, type Rng } from "../util/rng";
 import { Roster } from "./army/Roster";
-import { describeFusion, fuse, fusionCards } from "./fusion";
+import { describeFusion, fuse, fusionCards, recipeWeights } from "./fusion";
 
 export const MAX_WEAPONS = 6;
 export const MAX_PASSIVES = 6;
@@ -168,6 +168,8 @@ export class Loadout {
   factions: ReadonlySet<FactionId> = new Set(BASE_FACTIONS);
   /** Soldiers a stage opens on their own that have joined (the others with an `opensAfter` are left out). */
   soldiers: ReadonlySet<SoldierId> = new Set();
+  /** The weights of the cards that lead to a fused skill, for the draft being rolled (`recipeWeights`). */
+  private leaning: ReadonlyMap<string, number> = new Map();
   /** Endless mode: when upgrades run short, the draft fills with endless boosts. */
   endless = false;
   /** Endless boosts taken, and how many times each. */
@@ -311,7 +313,7 @@ export class Loadout {
     switch (offer.kind) {
       case "weapon":
       case "passive":
-        return offer.level > 1 ? OWNED_UPGRADE_WEIGHT : 1;
+        return this.leaning.get(`${offer.kind}:${offer.id}`) ?? (offer.level > 1 ? OWNED_UPGRADE_WEIGHT : 1);
       case "recruit":
         return this.roster.list().some((e) => e.type === offer.id) ? OWNED_OFFER_WEIGHT : 1;
       default:
@@ -320,6 +322,7 @@ export class Loadout {
   }
 
   private weighted(pool: Offer[], rng: Rng): Offer[] {
+    this.leaning = recipeWeights(this);
     return weightedOrder(pool, (o) => this.offerWeight(o), rng);
   }
 

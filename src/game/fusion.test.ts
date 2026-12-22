@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ENEMY_INDEX } from "../content/enemies";
+import { FUSION_ICONS } from "../content/fusionIcons";
 import { CORE, FUSIONS, FUSION_IDS, fusionDef, type FusionId } from "../content/fusions";
 import { HEROES, HERO_IDS } from "../content/heroes";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
@@ -13,6 +14,7 @@ import {
   FusionWatch,
   readyFusions,
   recipesInReach,
+  recipeWeights,
 } from "./fusion";
 import { describeOffer, Loadout, MAX_WEAPONS } from "./progression";
 import { Session } from "./Session";
@@ -35,6 +37,10 @@ function loadoutWith(...ids: FusionId[]): Loadout {
   return loadout;
 }
 
+function level(loadout: Loadout, kind: "weapon" | "passive", id: WeaponId | PassiveId, to: number): void {
+  loadout.apply({ kind, id, level: to } as Parameters<Loadout["apply"]>[0]);
+}
+
 /** The unluckiest roll there is. */
 const never = () => 1;
 
@@ -53,6 +59,14 @@ describe("fusion recipes", () => {
     // Each weapon has one recipe of its own at most (fusionsPossible counts on it).
     const single = FUSION_IDS.map((id) => fusionDef(id).needs.weapons).filter((w) => w.length === 1);
     expect(new Set(single.flat()).size).toBe(single.length);
+  });
+
+  it("have an icon: 11 by 11 dots, every colour in its palette", () => {
+    for (const id of FUSION_IDS) {
+      const { rows, palette } = FUSION_ICONS[id];
+      expect([id, rows.length, ...new Set(rows.map((r) => r.length))]).toEqual([id, 11, 11]);
+      for (const dot of rows.join("")) expect(dot === "." || dot in palette).toBe(true);
+    }
   });
 
   it("are made of a weapon that fights as the recipe says", () => {
@@ -257,4 +271,29 @@ it("every hero's own weapon has a one-weapon recipe", () => {
   );
   const missing = HERO_IDS.filter((h) => !single.has(HEROES[h].weapon));
   expect(missing).toEqual([]);
+});
+
+describe("the drafts", () => {
+  it("lean on the recipe furthest along, and less on what other weapons would fuse with", () => {
+    const loadout = new Loadout();
+    loadout.reset("whirl");
+    expect([...recipeWeights(loadout).keys()]).toEqual(["weapon:whirl"]);
+    level(loadout, "weapon", "whirl", 3);
+    level(loadout, "weapon", "quake", 2);
+    const weights = recipeWeights(loadout);
+    expect(weights.get("passive:lifesteal")).toBe(weights.get("weapon:whirl"));
+    expect(weights.get("passive:area")).toBeLessThan(weights.get("weapon:whirl")!);
+    expect(weights.has("weapon:quake")).toBe(false);
+    // Once it is complete, the next recipe takes the lead.
+    complete(loadout, "bloodTornado");
+    expect(recipeWeights(loadout).get("weapon:quake")).toBe(weights.get("weapon:whirl"));
+  });
+
+  it("never push a second weapon on the hero", () => {
+    const loadout = new Loadout();
+    loadout.reset("fireball");
+    level(loadout, "weapon", "fireball", 5);
+    level(loadout, "passive", "multicast", 3);
+    expect(recipeWeights(loadout).size).toBe(0);
+  });
 });

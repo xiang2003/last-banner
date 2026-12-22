@@ -110,6 +110,38 @@ export function recipesInReach(loadout: FusionLoadout): Recipe[] {
     .toSorted((a, b) => share(b) - share(a));
 }
 
+/**
+ * How much likelier the parts of the recipe the hero is furthest along with are to be drafted than a card
+ * the hero has nothing of; and the passive that another weapon of theirs would fuse with.
+ */
+const LEAD_WEIGHT = 7;
+const PARTNER_WEIGHT = 2.5;
+/** A weapon calls for its partner from this level on. */
+const PARTNER_FROM = 2;
+
+/**
+ * What the drafts lean toward, or nine particular cards would hardly ever turn up within ten minutes:
+ * the weights by `kind:id`. Cards that are not in it keep theirs.
+ */
+export function recipeWeights(loadout: FusionLoadout): ReadonlyMap<string, number> {
+  const weights = new Map<string, number>();
+  let lead = true;
+  for (const { parts } of recipesInReach(loadout)) {
+    if (parts.every(complete)) continue;
+    // Only the passive may still be missing, never a weapon: which ones to carry is the player's call.
+    if (parts.some((p) => p.kind === "weapon" && p.level === 0)) continue;
+    for (const p of parts) {
+      const key = `${p.kind}:${p.id}`;
+      if (lead && (p.level > 0 || parts[0].level >= PARTNER_FROM)) weights.set(key, LEAD_WEIGHT);
+      else if (p.level === 0 && parts[0].level >= PARTNER_FROM && !weights.has(key)) {
+        weights.set(key, PARTNER_WEIGHT);
+      }
+    }
+    lead = false;
+  }
+  return weights;
+}
+
 /** A weapon or passive card, as far as recipes care. */
 interface Card {
   kind: "weapon" | "passive";

@@ -73,6 +73,74 @@ export const FUSION_ICONS: Record<FusionId, PixelArt> = {
     ],
     palette: { k: OUTLINE, y: 0xffd860, w: 0xfffbe0 },
   },
+  // A bird of fire, wings spread over the ring it was walked from.
+  phoenixTrail: {
+    rows: [
+      ".....k.....",
+      "k...kyk...k",
+      "ok..kwk..ko",
+      "ook.kyk.koo",
+      "kookyyykook",
+      ".kooywyook.",
+      "..kooyook..",
+      "...kooork..",
+      ".rr.krk.rr.",
+      "r...krk...r",
+      ".rrr.k.rrr.",
+    ],
+    palette: { k: OUTLINE, o: 0xff8a2a, y: 0xffe070, w: 0xffffff, r: 0xd8481c },
+  },
+  // Lightning leaping between two gems.
+  gemStorm: {
+    rows: [
+      ".kkk.......",
+      "kggwk...yy.",
+      "kgggk..yy..",
+      ".kgkyyyy...",
+      "..k..yy....",
+      "....yy.....",
+      "...yyyy.k..",
+      "....yy.kbk.",
+      "...yy.kbwbk",
+      "..yy..kbbbk",
+      ".y.....kkk.",
+    ],
+    palette: { k: OUTLINE, g: 0x4ad87a, b: 0x4a9cff, w: 0xffffff, y: 0xffe85a },
+  },
+  // One half burning, the other frozen.
+  frostfire: {
+    rows: [
+      "....kkk....",
+      "..kkoibkk..",
+      ".kooyibbbk.",
+      ".koyyiwbbk.",
+      "kooyywiwbbk",
+      "koyywwwwibk",
+      "kooyywiwbbk",
+      ".koyyiwbbk.",
+      ".kooyibbbk.",
+      "..kkoibkk..",
+      "....kkk....",
+    ],
+    palette: { k: OUTLINE, o: 0xff6a24, y: 0xffd050, w: 0xffffff, i: 0xb8ecff, b: 0x3f9ad8 },
+  },
+  // Stars joined into a figure.
+  constellation: {
+    rows: [
+      ".....w.....",
+      "....wyw....",
+      "...p.w.p...",
+      "..p.....p..",
+      "w.p......ww",
+      "yw.......yw",
+      "w.p......p.",
+      "...p....p..",
+      "...w.pp.w..",
+      "..wyw..wyw.",
+      "...w....w..",
+    ],
+    palette: { w: 0xffffff, y: 0xffe08a, p: 0xa878f0 },
+  },
   // A clock frozen solid.
   stillTime: {
     rows: [

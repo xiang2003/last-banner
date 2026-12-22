@@ -283,7 +283,7 @@ const DEFENSIVE = new Set(["vigor", "armor", "regen"]);
  * cards the first: the highest star.)
  */
 /** With fewer weapons than this the bot arms itself before it thinks of a recipe's passive. */
-const ARMED = 3;
+const ARMED = 2;
 
 /**
  * The card that brings the furthest recipe the bot has the weapon for closer, or -1: its weapon at any

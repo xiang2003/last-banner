@@ -1,8 +1,9 @@
+import { FUSIONS } from "../content/fusions";
 import type { CueName } from "../game/cues";
 import type { Effects } from "./Effects";
 import type { Spectacle } from "./spectacles";
 import { MARK } from "./vfx/Marks";
-import { TONES } from "./vfx/palette";
+import { TONES, type Tone } from "./vfx/palette";
 import { SPARK, sparkLook } from "./vfx/Sparks";
 
 /** What the fused skills (融合技) look like; spread into SPECTACLES. */
@@ -24,6 +25,32 @@ const WISP = sparkLook({
   life: 0.8,
   size: 0.2,
   endSize: 0.04,
+});
+/** The rift: glowing lips and, over them, the dark inside. */
+const LIPS: Tone = { ...TONES.arcane, bright: 0xd8a8ff, base: 0x9a48ec };
+const DEPTH: Tone = { ...TONES.arcane, bright: 0x0a0414, base: 0x1c0a30 };
+const EMBER = sparkLook({
+  color: 0xffe890,
+  endColor: 0xff6a1a,
+  life: 0.7,
+  size: 0.18,
+  endSize: 0.04,
+  gravity: -3,
+});
+const VOLT = sparkLook({
+  color: 0xffffff,
+  endColor: TONES.storm.base,
+  life: 0.25,
+  size: 0.13,
+  endSize: 0.03,
+});
+const STAR = sparkLook({
+  shape: SPARK.star,
+  color: 0xffffff,
+  endColor: TONES.arcane.base,
+  life: 0.5,
+  size: 0.9,
+  endSize: 0.2,
 });
 const RUBBLE = sparkLook({
   color: 0xb8a48c,
@@ -128,8 +155,10 @@ export const FUSION_SPECTACLES: Partial<Record<CueName, Spectacle>> = {
     play(fx, x, z, half, heading) {
       const c = cos(heading);
       const s = sin(heading);
-      fx.rift(x, z, x + c * half, z + s * half, TONES.arcane, 0.55, 3.1);
-      fx.rift(x, z, x - c * half, z - s * half, TONES.arcane, 0.55, 3.1);
+      for (const way of [half, -half]) {
+        fx.rift(x, z, x + c * way, z + s * way, LIPS, 0.72, 3.1);
+        fx.rift(x, z, x + c * way, z + s * way, DEPTH, 0.46, 3.1);
+      }
       for (let d = 1.2, k = 0; d < half; d += 1.1, k++) {
         for (const way of [1, -1]) {
           const px = x + c * d * way;
@@ -219,6 +248,13 @@ export const FUSION_SPECTACLES: Partial<Record<CueName, Spectacle>> = {
       }
     },
   },
+  stillNova: {
+    play(fx, x, z, r) {
+      // Lighter than a plain nova: it comes far more often, and the stop between must stand out.
+      fx.mark(MARK.shock, x, z, r, 0.4, TONES.frost, { from: 0.1, param: 0.12 });
+      fx.rim(CHIP, 16, x, z, r * 0.5, r * 1.1, 2.4, 2);
+    },
+  },
   timeTick: {
     play(fx, x, z, r, angle) {
       fx.thrust(x, z, x + cos(angle) * r * 0.92, z + sin(angle) * r * 0.92, TONES.frost, 0.12, 0.32);
@@ -243,6 +279,118 @@ export const FUSION_SPECTACLES: Partial<Record<CueName, Spectacle>> = {
     play(fx, x, z, r) {
       fx.mark(MARK.shock, x, z, r * 1.1, 0.5, TONES.frost, { from: 0.2, param: 0.1 });
       fx.rim(CHIP, 26, x, z, r, 3, 4, 3);
+    },
+  },
+
+  // 鳳凰行跡
+  phoenixFlame: {
+    most: 6,
+    play: (fx, x, z) => fx.burst(EMBER, 4, x, 0.4, z, 1.6, 3),
+  },
+  phoenixFeather: {
+    play(fx, x, z, _r, outward) {
+      fx.pillar(x, z, TONES.fire, 0.16, 0.45, 3.4, { alpha: 0.8, delay: random() * 0.12 });
+      fx.fan(EMBER, 3, x, 0.4, z, outward + Math.PI, 0.7, 5, 4);
+    },
+  },
+  phoenixFlight: {
+    play(fx, x, z, range, heading) {
+      const { wing, birdSpeed } = FUSIONS.phoenixTrail.stats;
+      // Two pairs of wings, one behind the other, and a tail of embers that flies along.
+      fx.flyingSlash(x, z, heading, wing, birdSpeed, range, TONES.fire);
+      fx.flyingSlash(x - cos(heading), z - sin(heading), heading, wing * 0.55, birdSpeed, range, TONES.holy);
+      for (let k = 0; k < 6; k++) {
+        const d = (k / 6) * range;
+        fx.fan(EMBER, 3, x + cos(heading) * d, 0.7, z + sin(heading) * d, heading, 0.5, 5, 3, d / birdSpeed);
+      }
+    },
+  },
+  phoenixLoop: {
+    play(fx, x, z, r) {
+      fx.mark(MARK.shock, x, z, r * 1.2, 0.5, TONES.fire, { from: 0.1, param: 0.12 });
+      fx.mark(MARK.scorch, x, z, r, 1.6, TONES.fire, { alpha: 0.6 });
+      // Two wings of flame unfold, and the bird goes up.
+      for (const side of [0, Math.PI]) {
+        fx.slash(x, z, side - 0.5, 0.9, r * 1.05, r * 0.36, TONES.fire, 0.5);
+        fx.fan(EMBER, 10, x, 0.6, z, side, 0.6, r * 2.6, 5);
+      }
+      fx.pillar(x, z, TONES.fire, 0.4, 0.7, 9, { alpha: 0.8 });
+      fx.rise(EMBER, 24, x, z, r * 0.9, 4, 0.5);
+    },
+  },
+
+  // 晶石雷網
+  gemArc: {
+    play(fx, x, z, long, heading) {
+      const x2 = x + cos(heading) * long;
+      const z2 = z + sin(heading) * long;
+      fx.bolt(x, 0.7, z, x2, 0.5, z2, TONES.storm, 0.13, 0.3);
+      fx.mark(MARK.shock, x2, z2, 0.8, 0.3, TONES.storm, { from: 0.2, param: 0.25 });
+      fx.burst(VOLT, 3, x2, 0.5, z2, 3, 3);
+    },
+  },
+  gemThunder: {
+    play(fx, x, z, r, gems) {
+      // Every gem on the way makes it thicker.
+      fx.bolt(x, 13, z, x, 0.1, z, TONES.storm, 0.16 + 0.025 * gems, 0.38);
+      fx.mark(MARK.shock, x, z, r * 1.2, 0.4, TONES.storm, { from: 0.1, param: 0.18 });
+      fx.mark(MARK.cracks, x, z, r, 0.8, TONES.storm, { alpha: 0.7 });
+      fx.burst(VOLT, 6 + gems, x, 0.6, z, 6, 6);
+    },
+  },
+
+  // 冰火輪迴
+  frostfireCold: {
+    play(fx, x, z, r) {
+      fx.mark(MARK.shock, x, z, r, 0.45, TONES.frost, { from: 0.05, param: 0.12 });
+      fx.mark(MARK.swirl, x, z, r * 0.6, 0.6, TONES.frost, { param: -1.6, alpha: 0.5 });
+      fx.rim(CHIP, 22, x, z, r * 0.4, r * 1.3, 2.4, 3);
+    },
+  },
+  frostfireHeat: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 2.2, 0.35, TONES.fire, { from: 0.1, param: 0.2 });
+      fx.burst(EMBER, 12, x, 0.9, z, 5, 3);
+    },
+  },
+  frostfireShatter: {
+    most: 12,
+    play(fx, x, z, r, link) {
+      // Ice first, warmer with every link of the chain.
+      fx.mark(MARK.shock, x, z, r * 0.7, 0.28, link % 2 ? TONES.fire : TONES.frost, {
+        from: 0.2,
+        param: 0.22,
+      });
+      fx.spike(x, z, 0.7, random() * TAU, TONES.frost, 0.35);
+      fx.burst(CHIP, 4, x, 0.6, z, 4.5, 4);
+      fx.burst(EMBER, 2, x, 0.5, z, 3, 3);
+    },
+  },
+
+  // 星座審判
+  starLit: {
+    play(fx, x, z) {
+      fx.spark(STAR, x, 1.7, z, 0, 0, 0);
+      fx.mark(MARK.shock, x, z, 0.8, 0.35, TONES.arcane, { from: 0.2, param: 0.2 });
+    },
+  },
+  starLine: {
+    play(fx, x, z, long, heading) {
+      fx.thrust(x, z, x + cos(heading) * long, z + sin(heading) * long, TONES.arcane, 0.07, 0.5);
+    },
+  },
+  starFall: {
+    play(fx, x, z) {
+      fx.pillar(x, z, TONES.holy, 0.2, 0.5, 10, { alpha: 0.8 });
+      fx.burst(STAR, 1, x, 1, z, 1, 1);
+    },
+  },
+  starJudgement: {
+    play(fx, x, z, r) {
+      fx.pillar(x, z, TONES.holy, 0.5, 0.6, 13, { alpha: 0.75 });
+      fx.mark(MARK.rays, x, z, r, 0.55, TONES.holy, { param: 0.6, alpha: 0.6 });
+      fx.mark(MARK.shock, x, z, r * 1.2, 0.45, TONES.holy, { from: 0.1, param: 0.1 });
+      fx.rise(MOTE, 16, x, z, r * 0.9, 3, 0.4);
     },
   },
 };

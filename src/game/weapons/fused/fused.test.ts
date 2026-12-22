@@ -7,6 +7,10 @@ import type { EnemySwarm } from "../../EnemySwarm";
 import type { CombatContext, Weapon } from "../Weapon";
 import { AbyssRift } from "./AbyssRift";
 import { BloodTornado } from "./BloodTornado";
+import { Constellation } from "./Constellation";
+import { Frostfire } from "./Frostfire";
+import { GemStorm } from "./GemStorm";
+import { PhoenixTrail } from "./PhoenixTrail";
 import { PilgrimLight } from "./PilgrimLight";
 import { StillTime } from "./StillTime";
 import { ThousandBlades } from "./ThousandBlades";
@@ -216,7 +220,7 @@ describe("時停霜域", () => {
     };
     const w = new StillTime();
     const duel = new Duel(w, swarm, { hazards: { takeShots } }).run(20, undefined, () => w.until > 0);
-    expect(duel.cues.count("frostNova")).toBe(every);
+    expect(duel.cues.count("stillNova")).toBe(every);
     expect([swarm.isRooted(0), swarm.isRooted(1), swarm.isRooted(boss)]).toEqual([true, false, false]);
     expect(swarm.isChilled(boss)).toBe(true);
     expect(asked).toEqual([]);
@@ -233,10 +237,125 @@ describe("時停霜域", () => {
     // A soldier's blow, not the hero's.
     swarm.damage(0, 500, 0, 0);
     duel.run(still + 1, undefined, () => w.until === 0);
-    const novas = duel.cues.count("frostNova") - every;
+    const novas = duel.cues.count("stillNova") - every;
     const { damage } = FUSIONS.stillTime.stats;
     // The nova that stopped time counts as well.
     const again = (500 + (novas + 1) * damage) * echo + burst;
     expect(before - swarm.hp[0]).toBeCloseTo(500 + novas * damage + again, 0);
   });
+});
+
+/** Walking in a circle of radius `r`, and up and down a line. */
+const round =
+  (r: number) =>
+  (t: number): [number, number] => [Math.cos(t * 2) * r, Math.sin(t * 2) * r];
+const pace = (t: number): [number, number] => [Math.sin(t) * 5, 0];
+
+describe("鳳凰行跡", () => {
+  const { loopDamage, birdDamage } = FUSIONS.phoenixTrail.stats;
+
+  it("blows up what a loop of footprints encloses and sends the phoenix into the crowd", () => {
+    // In the middle, out of reach of the fire itself; two together outside; and one alone.
+    const swarm = arena([
+      [0, 0],
+      [9, 0],
+      [9.5, 0.5],
+      [0, 9],
+    ]);
+    const duel = new Duel(new PhoenixTrail(), swarm);
+    duel.run(4, round(4), () => duel.cues.count("phoenixLoop") > 0);
+    expect([0, 1, 2, 3].map((i) => lost(swarm, i))).toEqual([loopDamage, 0, 0, 0]);
+    duel.run(1);
+    expect([1, 2, 3].map((i) => lost(swarm, i))).toEqual([birdDamage, birdDamage, 0]);
+  });
+
+  it("takes no turning on the spot or walking up and down for a loop", () => {
+    const swarm = arena([[0, 5]]);
+    expect(new Duel(new PhoenixTrail(), swarm).run(8, pace).cues.count("phoenixLoop")).toBe(0);
+    expect(new Duel(new PhoenixTrail(), swarm).run(5, round(0.8)).cues.count("phoenixLoop")).toBe(0);
+  });
+});
+
+/** What the enemy far out loses to a few bolts with these gems about. */
+function struck(gems: [number, number][]) {
+  const swarm = arena(
+    [
+      [3, 0],
+      [12, 0],
+    ],
+    1e6,
+  );
+  const x = Float32Array.from(gems, ([gx]) => gx);
+  const z = Float32Array.from(gems, ([, gz]) => gz);
+  const duel = new Duel(new GemStorm(), swarm, { gems: { x, z, count: gems.length } }).run(0.6);
+  return { far: lost(swarm, 1, 1e6), cues: duel.cues };
+}
+
+describe("晶石雷網", () => {
+  it("runs along the gems to enemies it could not reach without them", () => {
+    expect(struck([]).far).toBe(0);
+    const { far, cues } = struck([
+      [5, 0],
+      [10, 0],
+      [14, 0],
+    ]);
+    expect(far).toBe(FUSIONS.gemStorm.stats.damage);
+    expect(cues.list.find((c) => c.name === "gemThunder")?.value).toBe(3);
+  });
+});
+
+describe("冰火輪迴", () => {
+  it("shatters the frozen in a chain that runs on past the fire", () => {
+    // A row away from the hero, each within the shards' reach of the last; and one just out of it.
+    const row = Array.from({ length: 5 }, (_, k): [number, number] => [3 + k * 1.7, 0]);
+    const swarm = arena([...row, [3 + 4 * 1.7 + 4, 0]], 1e6);
+    const w = new Frostfire();
+    new Duel(w, swarm).run(2.4);
+    expect(w.shattered).toBe(5);
+    for (let i = 0; i < 5; i++) expect(lost(swarm, i, 1e6)).toBeGreaterThan(0);
+    expect(lost(swarm, 5, 1e6)).toBe(0);
+  });
+
+  it("hits a chilled boss harder with the fire", () => {
+    const { heat, shock, damage } = FUSIONS.frostfire.stats;
+    const swarm = arena([[3, 0]], 1e6, ENEMY_INDEX.deathKnight);
+    new Duel(new Frostfire(), swarm).run(2.4);
+    expect(lost(swarm, 0, 1e6)).toBe(damage + FUSIONS.frostfire.stats.count * heat * shock);
+  });
+});
+
+describe("星座審判", () => {
+  it("lights stars round a boss until the figure closes and judges what it holds", () => {
+    const { damage, judgement, eliteMul, figure } = FUSIONS.constellation.stats;
+    const swarm = arena([[4, 0]], 1e6, ENEMY_INDEX.deathKnight);
+    const w = new Constellation();
+    const duel = new Duel(w, swarm);
+    duel.run(8, undefined, () => duel.cues.count("starJudgement") > 0);
+    expect(duel.cues.count("starFall")).toBe(figure);
+    const hits = duel.cues.count("arcaneHit");
+    expect(lost(swarm, 0, 1e6)).toBeCloseTo(hits * damage + judgement * eliteMul, 0);
+    expect(w.stars).toBe(0);
+  });
+});
+
+it("a cleared skill starts over with nothing left on the field", () => {
+  const swarm = arena(
+    [
+      [3, 0],
+      [4, 1],
+      [5, -1],
+    ],
+    1e6,
+  );
+  for (const w of [
+    new BloodTornado(),
+    new PilgrimLight(),
+    new Constellation(),
+    new AbyssRift(),
+    new ThousandBlades(),
+  ]) {
+    const duel = new Duel(w, swarm).run(3);
+    w.clear(duel.ctx);
+    expect([w.fusion, w.count]).toEqual([w.fusion, 0]);
+  }
 });
