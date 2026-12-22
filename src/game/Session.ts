@@ -914,7 +914,7 @@ export class Session {
     const out: Threat[] = [];
     for (const uid of this.tracked) {
       const i = swarm.indexOf(uid);
-      if (i < 0 || !swarm.isAlive(i)) continue;
+      if (i < 0 || !swarm.isAlive(i) || (swarm.veil > 0 && swarm.hidden(i))) continue;
       const def = DEFS[swarm.kind[i]];
       const boss = "boss" in def && def.boss === true;
       out.push({ uid, name: def.name, boss, x: swarm.x[i], z: swarm.z[i] });

@@ -12,7 +12,7 @@ import { dailyBoosts } from "./content/daily";
 import { ENEMIES, ENEMY_INDEX } from "./content/enemies";
 import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
 import { secretClearings } from "./content/secrets";
-import { stageEnemies } from "./content/stageEnemies";
+import { BOSS_SUMMONS, stageEnemies } from "./content/stageEnemies";
 import { DEFAULT_STAGE, STAGES, type StageId } from "./content/stages";
 import { FrameProfile, type ProfileSummary } from "./debug/FrameProfile";
 import { Hud } from "./debug/Hud";
@@ -34,6 +34,7 @@ import { PLAIN_RUN, Session, type RunMode } from "./game/Session";
 import { Tutorial } from "./game/Tutorial";
 import { Progress } from "./meta/Progress";
 import { BannerView } from "./render/BannerView";
+import { TowerView, VOID } from "./render/TowerView";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
 import { RelicView } from "./render/RelicView";
@@ -317,6 +318,20 @@ async function main(): Promise<void> {
   scene.add(secretView.group);
   const relicView = new RelicView(session.relics);
   scene.add(relicView.group);
+  const towerView = new TowerView(session.tower, swarm);
+  // Everything that belongs to the battlefield is out of sight inside 通天塔.
+  const outside = new THREE.Group();
+  outside.add(ground.object, ventView.group, poolView.group, pillarView.group, bannerView.group);
+  outside.add(secretView.group);
+  scene.add(outside, towerView.group);
+  session.tower.onMove = () => {
+    const { inside } = session.tower;
+    outside.visible = !inside;
+    const scenery = sceneries.get(session.stageId);
+    if (scenery) scenery.visible = !inside;
+    scene.background = inside ? VOID : sky;
+    follow.snapTo(hero.position);
+  };
   session.onRestart = () => {
     mood.reset();
     feel.clear();
@@ -555,6 +570,9 @@ async function main(): Promise<void> {
 
   const input = new Input(renderer.domElement, app);
   input.onPress("KeyH", () => hud.toggle());
+  input.onPress("KeyT", () => {
+    if (mode === "run" && session.state === "playing") session.tower.ask();
+  });
   input.onPress("Space", () => {
     if (mode === "run") session.toggleFormation();
   });
@@ -574,7 +592,13 @@ async function main(): Promise<void> {
     // Nothing of the skipped stretch is seen or heard: no effects, no sounds.
     const muted = sfx.isMuted;
     sfx.setMuted(true);
-    while (session.elapsed < until && (session.state === "playing" || session.state === "levelup")) {
+    // Inside 通天塔 the run's clock stands still.
+    const atMost = session.time + seconds + 600;
+    while (
+      session.elapsed < until &&
+      session.time < atMost &&
+      (session.state === "playing" || session.state === "levelup")
+    ) {
       if (session.state === "levelup") {
         session.choose(bot.pick(session));
         continue;
@@ -754,6 +778,7 @@ async function main(): Promise<void> {
     secretView.update(hero.position.x, hero.position.z, time.value, session.boons.includes("soulLantern"));
     chestBeacons.update(time.value);
     relicView.update(time.value);
+    towerView.update(time.value, hero.position.x, hero.position.z);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
@@ -781,6 +806,9 @@ async function main(): Promise<void> {
     bakeClock += realDt;
     if (mode !== "loading" && bakeClock >= BAKE_EVERY) {
       bakeClock = 0;
+      // The next floors' bosses, and whom they call, long before one stands on them.
+      if (session.tower.phase !== "none")
+        assets.wantEnemies(session.tower.coming.flatMap((id) => [id, ...(BOSS_SUMMONS[id] ?? [])]));
       assets.bakeAhead();
     }
 

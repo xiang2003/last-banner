@@ -107,6 +107,8 @@ export class EnemyModels {
       for (const m of view.materials) m.emissive.copy(glow);
       // Dead ones keep no marker; live ones bob (on the shared clock, so pause stills them).
       view.marker.visible = swarm.isAlive(i);
+      // 迷霧: a boss out in the mist shows only by its footsteps.
+      view.object.visible = !swarm.hidden(i);
       view.marker.position.y = MARK_Y + Math.sin(now * 3 + uid) * MARK_BOB;
       view.mixer.update(dt);
     }

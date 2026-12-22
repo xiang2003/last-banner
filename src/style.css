@@ -2385,3 +2385,74 @@ html {
     box-shadow: 0 0 8px var(--ui-gold);
   }
 }
+
+/* ---------- 通天塔 ---------- */
+
+.ui-tower {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 8px;
+  margin: 6px auto 0;
+  max-width: 92vw;
+  font-size: 12px;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-tower-floor {
+  color: var(--ui-gold);
+}
+
+.ui-tower-law {
+  padding: 0 6px;
+  background: var(--ui-panel);
+  border: 1px solid #8f78e0;
+}
+
+.ui-tower-law b {
+  color: #c9b8ff;
+}
+
+.ui-tower-status:not(:empty) {
+  margin-left: 6px;
+  opacity: 0.85;
+}
+
+.ui-tower-enter {
+  bottom: calc(var(--edge-bottom) + 84px);
+  color: #ffe6a0;
+  border-color: #8f78e0;
+}
+
+.ui-levelup.tower .ui-modal-title,
+.ui-levelup.blessing .ui-modal-title {
+  color: #c9b8ff;
+}
+
+.ui-levelup.tower .ui-card,
+.ui-levelup.blessing .ui-card {
+  border-color: #8f78e0;
+}
+
+.ui-levelup.tower .ui-card:first-child {
+  width: min(400px, 92vw);
+}
+
+.ui-levelup.tower .ui-card:hover,
+.ui-levelup.tower .ui-card:focus-visible,
+.ui-levelup.blessing .ui-card:hover,
+.ui-levelup.blessing .ui-card:focus-visible {
+  border-color: var(--ui-gold);
+}
+
+.ui-tower-line {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ui-tower-line-name {
+  color: var(--ui-gold);
+}

@@ -1,6 +1,8 @@
 import { ENEMIES } from "../content/enemies";
 import { RANKS, RANK_MERIT } from "../content/ranks";
+import { HEROES } from "../content/heroes";
 import { STAGE_IDS, stageDef, type StageId } from "../content/stages";
+import { TOWER } from "../content/tower";
 import type { SoundSink } from "../feel/Feel";
 import type { Progress } from "../meta/Progress";
 import { button, el, keyLabel } from "./dom";
@@ -186,6 +188,10 @@ export class StageSelect {
     stat("敵人生命", `×${def.hpMul}`);
     stat("戰功", `×${def.meritMul}`);
     stat("狀態", this.progress.data.cleared.includes(id) ? "已通關" : open ? "未通關" : "未開啟");
+    if (id === TOWER.stage && this.progress.data.cleared.includes(id)) {
+      const { best, holder } = this.progress.data.tower;
+      stat("通天塔", holder ? `${best[holder]} 層（${HEROES[holder].name}）` : "無盡模式中出現");
+    }
 
     if (this.progress.rankOpen(id) > 0) this.rankControl(card, id);
 

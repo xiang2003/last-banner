@@ -26,6 +26,8 @@ const feat =
 
 const highestRank = (save: SaveData) => Math.max(0, ...Object.values(save.ranks));
 
+const highestFloor = (save: SaveData) => Math.max(0, ...Object.values(save.tower.best));
+
 /** Goals across runs. Reaching one pays merit once, booked with the run that did it. */
 export const ACHIEVEMENTS: readonly Achievement[] = [
   {
@@ -156,6 +158,30 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     merit: 150,
     goal: 7,
     count: (s) => s.daily.days,
+  },
+  {
+    id: "tower3",
+    name: "初登高塔",
+    text: "一局內通過通天塔 3 層",
+    merit: 80,
+    goal: 3,
+    count: highestFloor,
+  },
+  {
+    id: "tower7",
+    name: "凌雲之志",
+    text: "一局內通過通天塔 7 層",
+    merit: 160,
+    goal: 7,
+    count: highestFloor,
+  },
+  {
+    id: "tower12",
+    name: "通天之人",
+    text: "一局內通過通天塔 12 層",
+    merit: 300,
+    goal: 12,
+    count: highestFloor,
   },
 ];
 

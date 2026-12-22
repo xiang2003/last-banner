@@ -5,10 +5,12 @@ import { HEROES } from "../content/heroes";
 import { rankName } from "../content/ranks";
 import { BOONS, type BoonId } from "../content/secrets";
 import { STAGES } from "../content/stages";
+import { BLESSINGS } from "../content/tower";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Session } from "../game/Session";
 import { STAR_SOURCE } from "../game/tower/laws";
+import type { TowerRecord } from "../game/tower/Tower";
 import type { RunOutcome } from "../meta/Progress";
 import { shortNumber } from "../util/format";
 import { clock } from "./dom";
@@ -36,6 +38,11 @@ export function modeName(s: Session): string {
   return s.mode.rank > 0 ? rankName(s.mode.rank) : "";
 }
 
+/** How far the run got in 通天塔. */
+export function towerText({ cleared, fell }: TowerRecord): string {
+  return fell > 0 ? `通天塔 第 ${fell} 層（通過 ${cleared} 層）` : `通天塔 通過 ${cleared} 層`;
+}
+
 /** A damage rate: whole and shortened from 10 up, one decimal below. */
 export function dpsText(v: number): string {
   return v >= 10 ? shortNumber(v) : v.toFixed(1);
@@ -60,6 +67,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
     `${HEROES[s.heroId].name}・${STAGES[s.stageId].name}${mode && `（${mode}）`}`,
     `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}${outcome ? `　戰功 ${outcome.merit}` : ""}`,
   ];
+  if (s.tower.record) lines.push(towerText(s.tower.record));
   if (s.mode.daily) lines.push(`詛咒：${dailyCurseText(dailyFor(s.mode.daily.date))}`);
   const weapons = [...s.weaponLevels()].map(([id, level]) => {
     const form = s.evolvedForm(id);
@@ -72,6 +80,8 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   if (passives.length > 0) lines.push(`被動：${passives.join("、")}`);
   const army = s.army.list.map((x) => `${x.def.name}${"★".repeat(x.star)}`);
   if (army.length > 0) lines.push(`軍隊：${army.join("、")}`);
+  if (s.loadout.blessings.length > 0)
+    lines.push(`塔之恩賜：${s.loadout.blessings.map((b) => BLESSINGS[b].name).join("、")}`);
   if (s.boons.length > 0) lines.push(`秘能：${s.boons.map((b) => BOONS[b].name).join("、")}`);
 
   const total = s.meter.total;

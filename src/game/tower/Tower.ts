@@ -169,6 +169,11 @@ export class Tower {
     return this.plan.at(this.floor);
   }
 
+  /** The bosses of this floor and the next (their models should be in by then). */
+  get coming(): TowerBossId[] {
+    return [...this.ahead.bosses, ...this.plan.at(this.floor + 1).bosses];
+  }
+
   get record(): TowerRecord | undefined {
     if (this.cleared === 0 && !this.inside) return undefined;
     return { cleared: this.cleared, fell: this.phase === "fight" ? this.floor : 0 };
@@ -189,6 +194,7 @@ export class Tower {
     this.lift();
     this.bosses.length = 0;
     this.brains.length = 0;
+    this.onMove?.();
   }
 
   /** The tower rises beside the hero. False where there is none, or it stands already. */

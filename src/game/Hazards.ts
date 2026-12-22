@@ -119,7 +119,13 @@ export class Hazards {
   /** The stage's fixed poison pools (set by the session). */
   pools?: Pools;
   /** The round arena everything happens in, if any (通天塔): safe circles are laid inside it. */
-  bounds: { readonly x: number; readonly z: number; readonly radius: number } | null = null;
+  bounds: {
+    readonly x: number;
+    readonly z: number;
+    readonly radius: number;
+    /** Is (x, z) off the floor, or about to be struck by something that is no hazard of ours? */
+    danger?(x: number, z: number): boolean;
+  } | null = null;
   /** Where landed strikes and enemy shots are reported as moments to feel (set by the session). */
   cues?: Cues;
 
