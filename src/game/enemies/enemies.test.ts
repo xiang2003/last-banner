@@ -727,15 +727,18 @@ describe("The fallen citadel", () => {
     // Capture the banner nearest the hero's spot, as if he had stood there.
     const b = banners.nearestRed(0, 0, 20)!;
     for (let t = 0; t < 3.1; t += DT) banners.update(DT, time.value, b.x, b.z, swarm);
-    expect(Math.hypot(b.x, b.z)).toBeLessThan(ARCHMAGE.verdictReach);
+    // Too far to run to; one of ours beside the hero is not.
+    expect(Math.hypot(b.x, b.z)).toBeGreaterThan(ARCHMAGE.verdictReach);
+    banners.gold.push({ x: 6, z: 4, progress: 1, gold: true });
     const i = spawn(swarm, "archmage", 5.5, 0, 1e6);
     const brain = new ArchmageBrain(swarm.uid[i]);
     step(ULTIMATE.first + 0.1, brain);
     const verdict = hazards.list.find((h) => h.ultimate)!;
     expect(verdict.shape).toBe("storm");
     expect(announced).toContain("王權裁決！");
-    expect([verdict.safe, verdict.safeRadius]).toEqual([[b.x, b.z], STAGES.citadel.banners!.guard]);
+    expect([verdict.safe, verdict.safeRadius]).toEqual([[6, 4], STAGES.citadel.banners!.guard]);
 
+    banners.gold.pop();
     swarm.damage(swarm.indexOf(brain.uid), 5e5 + 1, 0, 0);
     step(0.1, brain);
     expect(brain.crowned).toBe(true);
