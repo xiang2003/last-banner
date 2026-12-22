@@ -11,10 +11,13 @@ import {
   type RunBoosts,
   type UnlockId,
 } from "../content/armory";
+import { ACHIEVEMENTS, ACHIEVEMENT_IDS, type Achievement } from "../content/achievements";
+import { DAILY_MERIT } from "../content/daily";
 import { CORRUPTION } from "../content/endless";
 import { ENEMY_IDS, type EnemyId } from "../content/enemies";
 import { EVOLUTIONS, formsOf, type FormId } from "../content/evolutions";
 import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes";
+import { MAX_RANK, RANKS, RANK_MERIT } from "../content/ranks";
 import { SECRETS, SECRET_IDS, SECRET_MERIT, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, STAGE_IDS, stageDef, type StageId } from "../content/stages";
 import type { WeaponId } from "../content/upgrades";
@@ -70,6 +73,26 @@ export interface SaveData {
   codex: { enemies: EnemyId[]; soldiers: SoldierId[]; forms: FormId[] };
   /** Battlefield secrets found at least once. */
   secrets: SecretId[];
+  /** Heroes that have won a run. */
+  heroWins: HeroId[];
+  /** The highest banner rank won on each stage. */
+  ranks: Partial<Record<StageId, number>>;
+  /** The rank picked last time (0: none). */
+  rank: number;
+  /** Achievements reached. */
+  achievements: string[];
+  daily: DailyRecord;
+}
+
+/** The daily challenge: today's best attempt (for `date`), and the tally over all days. */
+export interface DailyRecord {
+  date: string;
+  seconds: number;
+  kills: number;
+  won: boolean;
+  /** Days with at least one finished attempt, and days won. */
+  days: number;
+  wins: number;
 }
 
 export const ALL_FORMS: readonly FormId[] = (Object.keys(EVOLUTIONS) as WeaponId[]).flatMap(formsOf);
@@ -89,6 +112,11 @@ export function emptySave(): SaveData {
     endlessBest: {},
     codex: { enemies: [], soldiers: [], forms: [] },
     secrets: [],
+    heroWins: [],
+    ranks: {},
+    rank: 0,
+    achievements: [],
+    daily: { date: "", seconds: 0, kills: 0, won: false, days: 0, wins: 0 },
   };
 }
 
@@ -152,6 +180,27 @@ export function readSave(raw: unknown): SaveData | null {
     save.codex.forms = known(codex.forms, ALL_FORMS);
   }
   save.secrets = known(data.secrets, SECRET_IDS);
+  save.heroWins = known(data.heroWins, HERO_IDS);
+  save.achievements = known(data.achievements, ACHIEVEMENT_IDS);
+  const ranks = (typeof data.ranks === "object" && data.ranks) as Record<string, unknown> | false;
+  if (ranks) {
+    for (const id of STAGE_IDS) {
+      const rank = Math.min(count(ranks[id]), MAX_RANK);
+      if (rank > 0) save.ranks[id] = rank;
+    }
+  }
+  save.rank = Math.min(count(data.rank), MAX_RANK);
+  const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
+  if (daily) {
+    save.daily = {
+      date: typeof daily.date === "string" && /^\d{4}-\d\d-\d\d$/.test(daily.date) ? daily.date : "",
+      seconds: count(daily.seconds),
+      kills: count(daily.kills),
+      won: daily.won === true,
+      days: count(daily.days),
+      wins: count(daily.wins),
+    };
+  }
   // Saves from before there were stages: their wins were all on the graveyard.
   save.cleared =
     "cleared" in data ? known(data.cleared, STAGE_IDS) : save.records.wins > 0 ? ["graveyard"] : [];
@@ -190,6 +239,13 @@ export function meritFor(report: RunReport, firstWin: boolean): MeritLine[] {
     const amount = Math.floor(sum * CORRUPTION.merit * report.curses);
     lines.push({ label: `腐化 ×${report.curses}`, amount });
   }
+  if (report.rank > 0) {
+    const sum = lines.reduce((total, l) => total + l.amount, 0);
+    lines.push({
+      label: `戰旗${RANKS[report.rank - 1].name}`,
+      amount: Math.floor(sum * RANK_MERIT * report.rank),
+    });
+  }
   const mul = stageDef(report.stage).meritMul;
   if (mul !== 1) {
     const sum = lines.reduce((total, l) => total + l.amount, 0);
@@ -214,6 +270,10 @@ export interface RunOutcome {
   joined: string[];
   /** Names of the secrets this run found for the first time. */
   secrets: string[];
+  /** Names of the achievements this run reached. */
+  achievements: string[];
+  /** The rank this run opened on its stage ("二階"), if any. */
+  rankOpened: string | null;
 }
 
 /** The part of `localStorage` used here, so tests can pass a plain object. */
@@ -287,6 +347,52 @@ export class Progress {
     this.save();
   }
 
+  /** The highest rank open on stage `id`: winning the stage opens the first, winning a rank the next. */
+  rankOpen(id: StageId): number {
+    if (!this.data.cleared.includes(id)) return 0;
+    return Math.min((this.data.ranks[id] ?? 0) + 1, MAX_RANK);
+  }
+
+  /** Remember the rank picked (it is capped per stage when used). */
+  pickRank(rank: number): void {
+    if (this.data.rank === rank) return;
+    this.data.rank = rank;
+    this.save();
+  }
+
+  /** The daily challenge opens with the first win. */
+  get dailyOpen(): boolean {
+    return this.data.cleared.length > 0;
+  }
+
+  /** Book a daily attempt; returns its merit lines. A retreat before a minute is not an attempt. */
+  private recordDaily(report: RunReport): MeritLine[] {
+    const lines: MeritLine[] = [];
+    const date = report.daily!;
+    if (report.retreated && report.seconds < 60) return lines;
+    let d = this.data.daily;
+    if (d.date !== date) {
+      d = this.data.daily = { ...d, date, seconds: 0, kills: 0, won: false, days: d.days + 1 };
+      lines.push({ label: "今日首次挑戰", amount: DAILY_MERIT.played });
+    }
+    if (report.won && !d.won) {
+      d.won = true;
+      d.wins++;
+      lines.push({ label: "每日挑戰獲勝", amount: DAILY_MERIT.won });
+    }
+    d.seconds = Math.max(d.seconds, Math.floor(report.seconds));
+    d.kills = Math.max(d.kills, report.kills);
+    return lines;
+  }
+
+  /** The achievements this save (with `run` just booked into it) newly reaches. */
+  private reachAchievements(run: RunReport): readonly Achievement[] {
+    const have = new Set(this.data.achievements);
+    const reached = ACHIEVEMENTS.filter((a) => !have.has(a.id) && a.count(this.data, run) >= a.goal);
+    this.data.achievements.push(...reached.map((a) => a.id));
+    return reached;
+  }
+
   /** The bonuses the next run starts with (factions opened by stages won included). */
   boosts(): RunBoosts {
     return boostsFor(this.data.armory, this.unlocked, this.data.cleared);
@@ -340,18 +446,27 @@ export class Progress {
   recordRun(report: RunReport): RunOutcome {
     const d = this.data;
     const r = d.records;
-    const lines = meritFor(report, !d.cleared.includes(report.stage));
+    // A daily run borrows its hero, stage and camp, so it opens nothing and sets no normal record.
+    const own = report.daily === null;
+    const clears = own && report.won;
+    const lines = meritFor(report, own && !d.cleared.includes(report.stage));
+    if (!own) lines.push(...this.recordDaily(report));
     const found = report.secrets.filter((id) => !d.secrets.includes(id));
     if (found.length > 0) lines.push({ label: "首次發現秘密", amount: found.length * SECRET_MERIT });
     d.secrets.push(...found);
     const closed = STAGE_IDS.filter((id) => !this.stageOpen(id));
     const before = openedFactions(d.cleared);
-    if (report.won && !d.cleared.includes(report.stage)) d.cleared.push(report.stage);
+    if (clears && !d.cleared.includes(report.stage)) d.cleared.push(report.stage);
+    if (clears && !d.heroWins.includes(report.hero)) d.heroWins.push(report.hero);
+    let rankOpened: string | null = null;
+    if (clears && report.rank > (d.ranks[report.stage] ?? 0)) {
+      d.ranks[report.stage] = report.rank;
+      rankOpened = RANKS[report.rank]?.name ?? null;
+    }
     const opened = closed.filter((id) => this.stageOpen(id)).map((id) => stageDef(id).name);
     const joined = openedFactions(d.cleared)
       .filter((id) => !before.includes(id))
       .map((id) => FACTIONS[id].name);
-    const merit = lines.reduce((sum, l) => sum + l.amount, 0);
     const records: string[] = [];
     let endless: RunOutcome["endless"] = null;
     if (report.endless) {
@@ -366,7 +481,7 @@ export class Progress {
         seconds: Math.max(best?.seconds ?? 0, seconds),
         kills: Math.max(best?.kills ?? 0, report.kills),
       };
-    } else {
+    } else if (own) {
       if (r.runs > 0 && report.seconds > r.bestSeconds) records.push("最長存活");
       if (r.runs > 0 && report.kills > r.bestKills) records.push("最多擊殺");
       r.bestSeconds = Math.max(r.bestSeconds, Math.floor(report.seconds));
@@ -376,16 +491,32 @@ export class Progress {
     r.runs++;
     if (report.won) r.wins++;
     r.totalKills += report.kills;
-    r.meritEarned += merit;
-    d.merit += merit;
     const codexBefore = d.codex.enemies.length + d.codex.soldiers.length + d.codex.forms.length;
     d.codex.enemies = [...new Set([...d.codex.enemies, ...report.enemies])];
     d.codex.soldiers = [...new Set([...d.codex.soldiers, ...report.soldiers])];
     d.codex.forms = [...new Set([...d.codex.forms, ...report.forms])];
     const after = d.codex.enemies.length + d.codex.soldiers.length + d.codex.forms.length;
+    const reached = this.reachAchievements(report);
+    if (reached.length > 0)
+      lines.push({ label: "成就", amount: reached.reduce((sum, a) => sum + a.merit, 0) });
+    const merit = lines.reduce((sum, l) => sum + l.amount, 0);
+    r.meritEarned += merit;
+    d.merit += merit;
     this.save();
+    const achievements = reached.map((a) => a.name);
     const secrets = found.map((id) => SECRETS.find((s) => s.id === id)!.name);
-    return { lines, merit, records, discovered: after - codexBefore, endless, opened, joined, secrets };
+    return {
+      lines,
+      merit,
+      records,
+      discovered: after - codexBefore,
+      endless,
+      opened,
+      joined,
+      secrets,
+      achievements,
+      rankOpened,
+    };
   }
 
   /** The save as a text code, to carry it to another browser. */

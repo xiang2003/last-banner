@@ -16,7 +16,7 @@ import { shortNumber } from "../util/format";
 import { button, clock, el, keyLabel } from "./dom";
 import { LoadoutBar, iconImage, offerIcon } from "./LoadoutBar";
 import { version } from "../../package.json";
-import { endTitle, runRecord, sourceName, dpsText } from "./runRecord";
+import { endTitle, runRecord, sourceName, dpsText, modeName } from "./runRecord";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 
 /** Seconds the death animation plays before the game-over panel appears. */
@@ -313,6 +313,8 @@ export class GameUi {
       ...outcome.opened.map((name) => `新戰場開啟：${name}`),
       ...outcome.joined.map((name) => `新陣營加入招募：${name}`),
       ...outcome.secrets.map((name) => `發現秘密：${name}`),
+      ...outcome.achievements.map((name) => `達成成就：${name}`),
+      ...(outcome.rankOpened ? [`戰旗${outcome.rankOpened}開啟`] : []),
     ];
     if (notes.length > 0) el(this.meritBox, "div", "ui-merit-notes", notes.join("　"));
   }
@@ -362,11 +364,11 @@ export class GameUi {
       const won = s.state === "won";
       this.set(this.endTitle, "end", endTitle(s));
       this.gameOver.classList.toggle("won", won);
-      const mode = s.endless ? "無盡　" : "";
+      const mode = modeName(s);
       this.set(
         this.summary,
         "summary",
-        `${mode}存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}`,
+        `${mode && `${mode}　`}存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}`,
       );
       if (!this.statsShown) {
         this.renderStats();

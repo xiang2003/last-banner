@@ -1333,6 +1333,13 @@ body {
   margin-top: auto;
 }
 
+.title-daily {
+  max-width: min(640px, 92vw);
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 .title-merit {
   min-height: 1em;
   font-size: 13px;
@@ -1556,6 +1563,17 @@ body {
   border-color: #c070ff;
   color: #e2b8ff;
   box-shadow: 0 0 8px rgb(192 112 255 / 0.45);
+}
+
+.stage-rank {
+  align-self: flex-start;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+.stage-rank.on {
+  border-color: var(--ui-gold);
+  color: var(--ui-gold);
 }
 
 .stage-endless-note {

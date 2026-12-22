@@ -24,6 +24,8 @@ export interface PlayJob {
   hero?: HeroId;
   stage?: StageId;
   endless?: boolean;
+  /** Banner rank. */
+  rank?: number;
 }
 
 interface Pending {
@@ -55,12 +57,21 @@ export class SimPool {
   }
 
   play(job: PlayJob): Promise<RunResult> {
-    const key = JSON.stringify([job.picks, job.seed, job.hero ?? null, job.stage ?? null, !!job.endless]);
+    const key = JSON.stringify([
+      job.picks,
+      job.seed,
+      job.hero ?? null,
+      job.stage ?? null,
+      !!job.endless,
+      job.rank ?? 0,
+    ]);
     let result = this.played.get(key);
     if (!result) {
       result =
         this.size === 0
-          ? Promise.resolve().then(() => play(job.picks, job.seed, job.hero, job.stage, job.endless))
+          ? Promise.resolve().then(() =>
+              play(job.picks, job.seed, job.hero, job.stage, job.endless, job.rank),
+            )
           : new Promise<RunResult>((resolve, reject) => {
               this.queue.push({ id: this.nextId++, job, resolve, reject });
               this.pump();

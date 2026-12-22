@@ -29,6 +29,7 @@ import {
   type WeaponId,
 } from "../content/upgrades";
 import type { Effects } from "../render/Effects";
+import { rankEffects } from "../content/ranks";
 import { defaultRng, deriveSeed, seededRng, type Rng } from "../util/rng";
 import type { Army } from "./army/Army";
 import { Chests } from "./Chests";
@@ -126,7 +127,19 @@ export interface RunReport {
   forms: FormId[];
   /** Battlefield secrets solved this run. */
   secrets: SecretId[];
+  /** The banner rank it was fought at (0: none). */
+  rank: number;
+  /** The date of the daily challenge it was, or null. */
+  daily: string | null;
 }
+
+/** What sets a run apart from a plain one on its stage: a banner rank, or the day's challenge. */
+export interface RunMode {
+  rank: number;
+  daily: { date: string; curse: CurseId; seed: number } | null;
+}
+
+export const PLAIN_RUN: Readonly<RunMode> = { rank: 0, daily: null };
 
 const STILL: MoveVector = { x: 0, z: 0 };
 const DEFS: readonly EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id]);
@@ -202,9 +215,13 @@ export class Session {
   private weaponDamageMul = 1;
   /** Damage, and time in play, per weapon, awakening and soldier type this run. */
   readonly meter = new DamageMeter();
+  /** The rank or daily challenge being fought. */
+  mode: Readonly<RunMode> = PLAIN_RUN;
   /** Endless mode: the curses taken this run, in order. */
   readonly curses: CurseId[] = [];
-  /** What those curses do together. */
+  /** The rank's share of `hero.hurtMul`. */
+  private rankHurt = 1;
+  /** What the curses (and the rank or daily challenge) do together. */
   private curse: Readonly<CurseEffects> = NO_CURSES;
   /** When the next corruption draft comes (endless mode). */
   private nextCorrupt: number = CORRUPTION.every;
@@ -351,8 +368,10 @@ export class Session {
     heroId: HeroId = this.heroId,
     stageId: StageId = this.stageId,
     endless: boolean = this.endless,
+    mode: Readonly<RunMode> = PLAIN_RUN,
   ): void {
     const { hero, army, swarm, gems, effects } = this.parts;
+    this.mode = mode;
     this.reseed();
     this.boosts = boosts;
     this.heroId = heroId;
@@ -444,7 +463,8 @@ export class Session {
 
   /** Give the new run its own streams, derived from the session's seed and the run's number. */
   private reseed(): void {
-    this.runSeed = deriveSeed(this.seed, `run ${++this.runs}`);
+    const own = deriveSeed(this.seed, `run ${++this.runs}`);
+    this.runSeed = this.mode.daily?.seed ?? own;
     this.draftsRolled = 0;
     this.openingsRolled = 0;
     for (const name of RUN_STREAMS) this.streams[name] = seededRng(deriveSeed(this.runSeed, name));
@@ -466,7 +486,7 @@ export class Session {
     hero.slowMul = 1 - slow * (steadfast ? 1 - steadfast.slowResist : 1);
     const frenzy = this.heroDef.frenzy && now < this.frenzyUntil ? this.heroDef.frenzy : null;
     hero.speedMul = this.baseSpeedMul * (frenzy?.speedMul ?? 1);
-    hero.hurtMul = this.endless ? endlessHurtMul(this.elapsed) : 1;
+    hero.hurtMul = (this.endless ? endlessHurtMul(this.elapsed) : 1) * this.rankHurt;
     this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
     hero.update(dt, playing ? move : STILL, now);
     const hx = hero.position.x;
@@ -729,6 +749,8 @@ export class Session {
       soldiers: [...this.recruited],
       forms: [...this.loadout.evolved.values()],
       secrets: [...this.solved],
+      rank: this.mode.rank,
+      daily: this.mode.daily?.date ?? null,
     };
   }
 
@@ -964,7 +986,10 @@ export class Session {
 
   /** Put the curses taken so far into effect wherever they act. */
   private applyCurses(): void {
-    this.curse = curseEffects(this.curses);
+    const { rank, daily } = this.mode;
+    const { hurtMul, ...ranked } = rankEffects(rank);
+    this.rankHurt = hurtMul;
+    this.curse = curseEffects(daily ? [daily.curse, ...this.curses] : this.curses, ranked);
     this.director.curse = this.curse;
     this.parts.swarm.speedMul = this.curse.speedMul;
     this.parts.hero.healMul = this.curse.healMul;

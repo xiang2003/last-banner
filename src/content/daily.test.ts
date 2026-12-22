@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { PLAIN_RUN, Session } from "../game/Session";
+import { makeArmy, makeGems, makeHero, makeSwarm } from "../test-support/fixtures";
+import { seededRng } from "../util/rng";
+import { NO_BOOSTS } from "./armory";
+import { dailyBoosts, dailyFor, dayKey } from "./daily";
+import { HERO_IDS } from "./heroes";
+import { MAX_RANK, rankEffects } from "./ranks";
+import { STAGE_IDS } from "./stages";
+
+function makeSession(seed: number): Session {
+  const { swarm, time } = makeSwarm({ capacity: 400 });
+  return new Session({
+    hero: makeHero(),
+    army: makeArmy(),
+    swarm,
+    gems: makeGems(),
+    time,
+    rng: seededRng(seed),
+  });
+}
+
+describe("daily challenge", () => {
+  it("uses the player's own calendar day", () => {
+    expect(dayKey(new Date(2027, 0, 5, 23, 59))).toBe("2027-01-05");
+  });
+
+  it("is the same all day and visits every hero and stage over time", () => {
+    expect(dailyFor("2026-12-22")).toEqual(dailyFor("2026-12-22"));
+    const days = Array.from({ length: 200 }, (_, k) => dailyFor(dayKey(new Date(2027, 0, 1 + k))));
+    expect(new Set(days.map((d) => d.hero)).size).toBe(HERO_IDS.length);
+    expect(new Set(days.map((d) => d.stage)).size).toBe(STAGE_IDS.length);
+  });
+
+  it("deals the same opening cards to everyone, on every try, with its curse on", () => {
+    const daily = dailyFor("2026-12-22");
+    const mode = { rank: 0, daily };
+    const [a, b] = [makeSession(1), makeSession(2)];
+    b.restart();
+    for (const s of [a, b]) s.restart(dailyBoosts(), daily.hero, daily.stage, false, mode);
+    expect(a.offers.length).toBeGreaterThan(0);
+    expect(a.offers).toEqual(b.offers);
+    expect(a.report().daily).toBe("2026-12-22");
+    expect(a.report().curses).toBe(0);
+    // The next plain run is free of it.
+    a.restart(NO_BOOSTS, "commander", "graveyard", false);
+    expect(a.mode).toBe(PLAIN_RUN);
+    expect(a.report().daily).toBeNull();
+  });
+});
+
+describe("banner ranks", () => {
+  it("stack, and never get easier", () => {
+    for (let r = 1; r <= MAX_RANK; r++) {
+      const [now, below] = [rankEffects(r), rankEffects(r - 1)];
+      expect(now).not.toEqual(below);
+      for (const key of ["hurtMul", "hpMul", "speedMul", "rateMul"] as const)
+        expect(now[key]).toBeGreaterThanOrEqual(below[key]);
+      expect(now.healMul).toBeLessThanOrEqual(below.healMul);
+    }
+  });
+
+  it("make blows on the hero harder, and leave with the run", () => {
+    const s = makeSession(1);
+    s.restart(NO_BOOSTS, "commander", "graveyard", false, { rank: MAX_RANK, daily: null });
+    s.update(1 / 60, { x: 0, z: 0 });
+    expect(s.hero.hurtMul).toBeCloseTo(rankEffects(MAX_RANK).hurtMul);
+    expect(s.hero.healMul).toBeCloseTo(0.7);
+    s.restart();
+    s.update(1 / 60, { x: 0, z: 0 });
+    expect(s.hero.hurtMul).toBe(1);
+    expect(s.hero.healMul).toBe(1);
+  });
+});

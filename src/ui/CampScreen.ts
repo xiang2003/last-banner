@@ -1,3 +1,4 @@
+import { ACHIEVEMENTS } from "../content/achievements";
 import { SOLDIERS, type SoldierId } from "../content/army";
 import {
   ARMORY_IDS,
@@ -18,10 +19,11 @@ import { endlessKey, type Progress } from "../meta/Progress";
 import { shortNumber } from "../util/format";
 import { button, clock, el } from "./dom";
 
-type Tab = "armory" | "unlocks" | "codex";
+type Tab = "armory" | "unlocks" | "achievements" | "codex";
 const TABS: { id: Tab; name: string }[] = [
   { id: "armory", name: "軍備" },
   { id: "unlocks", name: "解鎖" },
+  { id: "achievements", name: "成就" },
   { id: "codex", name: "圖鑑與戰績" },
 ];
 /** Seconds the reset button waits for its second press. */
@@ -139,6 +141,7 @@ export class CampScreen {
     this.body.replaceChildren();
     if (this.tab === "armory") this.renderArmory();
     else if (this.tab === "unlocks") this.renderUnlocks();
+    else if (this.tab === "achievements") this.renderAchievements();
     else this.renderCodex();
   }
 
@@ -206,6 +209,33 @@ export class CampScreen {
       this.render();
     });
     b.disabled = !afford;
+  }
+
+  private renderAchievements(): void {
+    const save = this.progress.data;
+    const have = new Set(save.achievements);
+    const done = ACHIEVEMENTS.filter((a) => have.has(a.id)).length;
+    el(this.body, "div", "camp-codex-title", `已達成　${done}/${ACHIEVEMENTS.length}`);
+    const grid = el(this.body, "div", "camp-grid");
+    for (const a of ACHIEVEMENTS) {
+      const card = el(grid, "div", "camp-card");
+      const head = el(card, "div", "camp-card-head");
+      el(head, "span", "camp-card-name", a.name);
+      el(head, "span", "camp-card-level", `${a.merit} 戰功`);
+      el(card, "div", "camp-card-text", a.text);
+      if (have.has(a.id)) {
+        el(card, "div", "camp-card-note", "已達成");
+        card.classList.add("maxed");
+      } else if (a.goal > 1) {
+        const at = Math.min(a.count(save, null), a.goal);
+        el(
+          card,
+          "div",
+          "camp-card-note",
+          `${at.toLocaleString("en-US")} / ${a.goal.toLocaleString("en-US")}`,
+        );
+      }
+    }
   }
 
   private renderCodex(): void {

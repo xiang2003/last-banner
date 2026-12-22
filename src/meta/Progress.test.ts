@@ -29,6 +29,8 @@ function report(patch: Partial<RunReport> = {}): RunReport {
     elites: 2,
     bosses: 0,
     curses: 0,
+    rank: 0,
+    daily: null,
     enemies: ["skeleton", "boneGolem"],
     soldiers: ["footman"],
     forms: [],
@@ -165,7 +167,8 @@ describe("Progress", () => {
     const abyss = p.recordRun(report({ stage: "abyss", won: true, seconds: 600 }));
     expect(abyss.lines.map((l) => l.label)).toContain("首次通關");
     const bonus = abyss.lines.find((l) => l.label === "戰場加成")!.amount;
-    const rest = total(abyss.lines) - bonus;
+    // Achievements are paid after the stage's bonus, not multiplied by it.
+    const rest = total(abyss.lines.filter((l) => l.label !== "成就")) - bonus;
     expect(bonus).toBe(Math.floor(rest * (STAGES.abyss.meritMul - 1)));
     expect(p.data.cleared).toEqual(["graveyard", "abyss"]);
     expect(abyss.joined).toEqual([FACTIONS.demon.name]);

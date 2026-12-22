@@ -1,6 +1,8 @@
 import { SOLDIERS, type SoldierId } from "../content/army";
 import { formInfo } from "../content/evolutions";
+import { dailyCurseText, dailyFor } from "../content/daily";
 import { HEROES } from "../content/heroes";
+import { rankName } from "../content/ranks";
 import { BOONS, type BoonId } from "../content/secrets";
 import { STAGES } from "../content/stages";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
@@ -25,6 +27,13 @@ export function endTitle(s: Session): string {
   return s.state === "won" ? "勝利！" : s.hasRetreated ? "撤退" : "陣亡";
 }
 
+/** What set the run apart from a plain one, or "". */
+export function modeName(s: Session): string {
+  if (s.mode.daily) return `每日挑戰 ${s.mode.daily.date}`;
+  if (s.endless) return "無盡";
+  return s.mode.rank > 0 ? rankName(s.mode.rank) : "";
+}
+
 /** A damage rate: whole and shortened from 10 up, one decimal below. */
 export function dpsText(v: number): string {
   return v >= 10 ? shortNumber(v) : v.toFixed(1);
@@ -43,11 +52,13 @@ export interface RunDevice {
  * build it ended with and the damage table. It holds nothing about the player.
  */
 export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDevice): string {
+  const mode = modeName(s);
   const lines = [
     `《殘旗》${device.version}　${endTitle(s)}`,
-    `${HEROES[s.heroId].name}・${STAGES[s.stageId].name}${s.endless ? "（無盡）" : ""}`,
+    `${HEROES[s.heroId].name}・${STAGES[s.stageId].name}${mode && `（${mode}）`}`,
     `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}${outcome ? `　戰功 ${outcome.merit}` : ""}`,
   ];
+  if (s.mode.daily) lines.push(`詛咒：${dailyCurseText(dailyFor(s.mode.daily.date))}`);
   const weapons = [...s.weaponLevels()].map(([id, level]) => {
     const form = s.evolvedForm(id);
     return form ? `✦${formInfo(id, form).name}` : `${WEAPONS[id].name} ${level}`;

@@ -26,7 +26,8 @@ import { Gems } from "./game/Gems";
 import { Hazards } from "./game/Hazards";
 import { Hero } from "./game/Hero";
 import { Input, type MoveVector } from "./game/Input";
-import { Session } from "./game/Session";
+import { dailyBoosts } from "./content/daily";
+import { Session, PLAIN_RUN, type RunMode } from "./game/Session";
 import { Progress } from "./meta/Progress";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
@@ -319,6 +320,7 @@ async function main(): Promise<void> {
     id: HeroId = session.heroId,
     stageId: StageId = session.stageId,
     endless: boolean = session.endless,
+    runMode: Readonly<RunMode> = PLAIN_RUN,
   ) => {
     mode = "run";
     title.hide();
@@ -327,7 +329,7 @@ async function main(): Promise<void> {
     stages.hide();
     wearHero(id);
     dressStage(stageId);
-    session.restart(progress.boosts(), id, stageId, endless);
+    session.restart(runMode.daily ? dailyBoosts() : progress.boosts(), id, stageId, endless, runMode);
     ui.showOutcome(null);
     ui.visible = true;
     pause.enabled = true;
@@ -353,7 +355,15 @@ async function main(): Promise<void> {
     ui.showOutcome(progress.recordRun(report));
   };
 
-  const ui = new GameUi(app, session, { again: () => startRun(), camp: () => showMenu("camp") }, sfx);
+  const ui = new GameUi(
+    app,
+    session,
+    {
+      again: () => startRun(session.heroId, session.stageId, session.endless, session.mode),
+      camp: () => showMenu("camp"),
+    },
+    sfx,
+  );
   const pause = new PauseMenu(app, session, settings, (data, changed) => {
     applySettings(data);
     if (changed === "pause" || changed === "volume") sfx.play("uiPause");
@@ -363,7 +373,11 @@ async function main(): Promise<void> {
   const title = new TitleScreen(
     app,
     progress,
-    { start: () => showMenu("heroes"), camp: () => showMenu("camp") },
+    {
+      start: () => showMenu("heroes"),
+      camp: () => showMenu("camp"),
+      daily: (d) => startRun(d.hero, d.stage, false, { rank: 0, daily: d }),
+    },
     sfx,
   );
   const camp = new CampScreen(
@@ -387,7 +401,10 @@ async function main(): Promise<void> {
   const stages = new StageSelect(
     app,
     progress,
-    { start: (id, endless) => startRun(chosenHero, id, endless), back: () => showMenu("heroes") },
+    {
+      start: (id, endless, rank) => startRun(chosenHero, id, endless, { rank, daily: null }),
+      back: () => showMenu("heroes"),
+    },
     sfx,
   );
   heroes.onChoice = (id) => {
