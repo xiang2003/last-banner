@@ -61,7 +61,8 @@ src/
                        像素特效（fxLibrary 清單、FxPool 預算、PixelFxLayer 疊加層）
   feel/                手感：Feel 把 cue 轉成特效、音效、震動、停頓；responses.ts 是對照表；
                        Shake（創傷值震動）、HitStop（停頓）
-  audio/               程式合成音效：Sfx（混音匯流排）、sounds（每種聲音的合成）、VoiceLimiter
+  audio/               程式合成音效：Sfx（混音匯流排）、sounds（每種聲音的合成）、VoiceLimiter；
+                       music/ 是隨戰況變化的配樂（樂譜在 content/music.ts）
   meta/                局外成長：Progress（存檔的讀寫、版本遷移、戰功、軍備與解鎖的購買、
                        紀錄與圖鑑、匯出／匯入），純邏輯，Node 可測
   ui/                  DOM 介面：血條、經驗條、升級卡片（含重抽／放逐）、結算畫面（含戰功）、
@@ -269,7 +270,25 @@ Hero／Army／Hazards／Chests／weapons／bosses／Session
 - 沒有音檔，全部用 Web Audio 即時合成（振盪器、雜訊、包絡），每次播放隨機微調音高。
 - 匯流排：sfx（−4 dB）、ui（−8 dB）→ master（音量）→ 壓縮器 → 輸出。
 - 瀏覽器規定要使用者互動後才能出聲：第一次按鍵或點擊時 `unlock()`。
-- 設定（音量、靜音、鏡頭震動）存在 localStorage（`ui/Settings.ts`），`Esc` 暫停選單可改，`M` 靜音。
+- 設定（音量、音樂音量、靜音、鏡頭震動）存在 localStorage（`ui/Settings.ts`），`Esc` 暫停選單可改，`M` 靜音全部。
+- 分頁隱藏時暫停整個 AudioContext（`Sfx.setHidden`）。
+
+### 配樂（`audio/music/`、`content/music.ts`）
+
+```
+content/music.ts   樂譜（資料）：每個戰場一首 Song，加上營地與勝利、戰敗
+compile.ts         把文字記譜轉成查表（和弦、音高、每一步的起音）；格式錯誤會丟例外，測試抓得到
+mood.ts            Mood：經過時間、敵人數、精英／首領 → 戰況 0–5（有遲滯）；trackFor：畫面與狀態 → 哪一首
+Sequencer.ts       在音訊時鐘上一步一步走；升溫在下一小節、降溫在樂句結尾。純邏輯，不碰 Web Audio
+instruments.ts     樂器：每個音 1–2 個振盪器（音色在 PeriodicWave 裡）加一個包絡，頭尾都從 0 開始
+Music.ts           把音符變成節點：每首一個 Deck（聲道、回音），換曲淡接、壓低、同時發聲上限
+```
+
+- **新戰場的曲子**：在 `SONGS` 加一筆（鍵是 stage id），記譜法寫在檔頭。沒有的話借用墓園的。
+- **排程**：由遊戲迴圈每幀呼叫 `music.update()`，把 0.4 秒內要開始的音交給音訊時鐘；大多數的幀只比較兩個數字。卡頓超過這個長度時跳過漏掉的音，不會一次補播。
+- **亂數**只用 `Math.random`，不碰一局的亂數串流。
+- **匯流排**：music（−13 dB × 音樂音量）→ 與音效共用的 master → 壓縮器。
+- **試聽與量測**：開發伺服器的 `/music-preview.html` 可以逐一試聽每首、每個戰況；該頁主控台的 `musicLab.render([{ at: 0, stage: "swamp", heat: 5 }], 30)` 用同一個引擎離線渲染，回傳峰值、RMS、靜音長度、最大取樣跳動、頻譜與節點數。這頁不進正式建置。
 
 ## 平衡模擬（`game/balance.sim.test.ts`）
 
