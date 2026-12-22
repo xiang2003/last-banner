@@ -39,16 +39,15 @@ export const BOT_STEP = 1 / 30;
 const FLEE_RADIUS = 1.8;
 /** When nothing is close, the bot walks to gems up to this far away, like a player would. */
 const GEM_SEEK = 10;
-/** An arrow at the screen's edge points at a relic, so the bot sees one from much further off. */
-const RELIC_SEEK = 40;
 /** A telegraphed strike landing within this many seconds makes the bot get out of it. */
 const DODGE_WITHIN = 2.5;
 
 // Candidate escape points: 16 directions at a few distances, nearest first.
+const ESCAPE_WAYS = 16;
 const ESCAPES: [number, number][] = [];
 for (const r of [1.5, 3, 5, 7.5]) {
-  for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * Math.PI * 2;
+  for (let k = 0; k < ESCAPE_WAYS; k++) {
+    const a = (k / ESCAPE_WAYS) * Math.PI * 2;
     ESCAPES.push([Math.cos(a) * r, Math.sin(a) * r]);
   }
 }
@@ -69,12 +68,31 @@ function inDanger(hazards: Hazards, x: number, z: number, now: number): boolean 
   return hazards.pools?.contains(x, z, 0.4) ?? false;
 }
 
-/** If a strike is about to land on the hero (or it stands in fire), the nearest safe spot to run to. */
-function escape(hazards: Hazards, hero: Hero, now: number): [number, number] | null {
+/**
+ * If a strike is about to land on the hero (or it stands in fire), the nearest safe spot to run to:
+ * of those equally near the one most on the way to `goal` (a direction), if the hero has one.
+ */
+function escape(
+  hazards: Hazards,
+  hero: Hero,
+  now: number,
+  goal: readonly [number, number] | null,
+): readonly [number, number] | null {
   const hx = hero.position.x;
   const hz = hero.position.z;
   if (!inDanger(hazards, hx, hz, now)) return null;
-  for (const [ox, oz] of ESCAPES) if (!inDanger(hazards, hx + ox, hz + oz, now)) return [ox, oz];
+  for (let ring = 0; ring < ESCAPES.length; ring += ESCAPE_WAYS) {
+    let best: readonly [number, number] | null = null;
+    let gain = -Infinity;
+    for (let k = ring; k < ring + ESCAPE_WAYS; k++) {
+      const [ox, oz] = ESCAPES[k];
+      const along = goal ? ox * goal[0] + oz * goal[1] : 0;
+      if (along <= gain || inDanger(hazards, hx + ox, hz + oz, now)) continue;
+      best = ESCAPES[k];
+      gain = along;
+    }
+    if (best) return best;
+  }
   return ultimateShelter(hazards, hx, hz);
 }
 
@@ -98,13 +116,73 @@ function ultimateShelter(hazards: Hazards, hx: number, hz: number): [number, num
   return best;
 }
 
+/** The courses `makeFor` weighs up, and how many enemies near a step it takes to outweigh its gain. */
+const COURSES = Array.from({ length: 16 }, (_, k): [number, number] => {
+  const a = (k / 16) * Math.PI * 2;
+  return [Math.cos(a), Math.sin(a)];
+});
+const COURSE_STEP = 2.2;
+const COURSE_LOOK = 4;
+const COURSE_DANGER = 0.2;
+
+/** The direction of the nearest relic (the arrow at the screen's edge shows it however far it is). */
+function towardRelic(session: Session): [number, number] | null {
+  const { x: hx, z: hz } = session.hero.position;
+  const relics = session.relics;
+  let way: [number, number] | null = null;
+  let nearest = Infinity;
+  for (let k = 0; k < relics.count; k++) {
+    const d = Math.hypot(relics.x(k) - hx, relics.z(k) - hz);
+    if (d >= nearest) continue;
+    nearest = d;
+    way = [(relics.x(k) - hx) / (d || 1), (relics.z(k) - hz) / (d || 1)];
+  }
+  return way;
+}
+
+/**
+ * Make for `way`: of sixteen courses the one that gains most ground for the fewest enemies met, as
+ * a player runs round a crowd and not through it. Keeping on as before counts a little, or it would
+ * dither at a crowd's corner.
+ */
+function makeFor([ox, oz]: [number, number], hero: Hero, swarm: EnemySwarm, move: MoveVector): void {
+  const { x: hx, z: hz } = hero.position;
+  const before = Math.hypot(move.x, move.z) || 1;
+  const bx = move.x / before;
+  const bz = move.z / before;
+  let best = -Infinity;
+  for (const [cx, cz] of COURSES) {
+    const px = hx + cx * COURSE_STEP;
+    const pz = hz + cz * COURSE_STEP;
+    let danger = 0;
+    for (let i = 0; i < swarm.count; i++) {
+      if (!swarm.isAlive(i)) continue;
+      const dx = swarm.x[i] - px;
+      const dz = swarm.z[i] - pz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < COURSE_LOOK * COURSE_LOOK) danger += 1 / (d2 + 0.5);
+    }
+    const score = cx * ox + cz * oz + 0.3 * (cx * bx + cz * bz) - COURSE_DANGER * danger;
+    if (score > best) {
+      best = score;
+      move.x = cx;
+      move.z = cz;
+    }
+  }
+}
+
 function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector, wander: number): void {
   const hero = session.hero;
-  const out = escape(session.hazards, hero, session.time);
+  const relic = towardRelic(session);
+  const out = escape(session.hazards, hero, session.time, relic);
   if (out) {
     const d = Math.hypot(out[0], out[1]);
     move.x = out[0] / d;
     move.z = out[1] / d;
+    return;
+  }
+  if (relic) {
+    makeFor(relic, hero, swarm, move);
     return;
   }
   let fx = 0;
@@ -133,21 +211,17 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     gx += ox * w;
     gz += oz * w;
   }
-  // Soul crystals matter more than any gem, and a relic is worth crossing the field for.
-  const headFor = (x: number, z: number, within: number) => {
-    const ox = x - hero.position.x;
-    const oz = z - hero.position.z;
-    const d = Math.hypot(ox, oz);
-    if (d === 0 || d >= within) return;
-    gx += (ox / d) * 3;
-    gz += (oz / d) * 3;
-  };
+  // Soul crystals matter more than any gem: head for them.
   for (let k = 0; k < session.crystals.count; k++) {
     const p = session.crystals.positionOf(k);
-    headFor(p.x, p.z, GEM_SEEK);
+    const ox = p.x - hero.position.x;
+    const oz = p.z - hero.position.z;
+    const d = Math.hypot(ox, oz);
+    if (d < GEM_SEEK) {
+      gx += (ox / d) * 3;
+      gz += (oz / d) * 3;
+    }
   }
-  for (let k = 0; k < session.relics.count; k++)
-    headFor(session.relics.x(k), session.relics.z(k), RELIC_SEEK);
   // A boss on the field: close in on it (or, while it is warded, on its nearest elite guard).
   const target = duelTarget(swarm, hero);
   if (target >= 0) {
@@ -202,9 +276,10 @@ const BANNER_HP = 0.5;
 const DEFENSIVE = new Set(["vigor", "armor", "regen"]);
 
 /**
- * Card choice of a sensible player: a merge first (a promotion's first card has the highest star); then the recruit that builds on the synergies it
+ * Card choice of a sensible player: a merge first; then the recruit that builds on the synergies it
  * already has (what the recruit cards' synergy badges point to); then levelling a weapon it has; a
- * new weapon while it has fewer than four; defence when hurt; then any weapon, any passive.
+ * new weapon while it has fewer than four; defence when hurt; then any weapon, any passive. (Of 將星's
+ * cards the first: the highest star.)
  */
 function pick(offers: Offer[], session: Session, seed: number): number {
   // Evolutions: each seed favours one form slot, so a run of seeds tries all three of every weapon.

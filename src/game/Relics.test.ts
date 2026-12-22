@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CueLog } from "./cues";
-import { MAX_RELICS, Relics } from "./Relics";
+import { MAX_RELICS, openSpot, Relics } from "./Relics";
 
 const STEP = 1 / 60;
 
@@ -10,6 +10,29 @@ function wait(relics: Relics, seconds: number, hx: number, hz: number, radius = 
   for (let t = 0; t < seconds; t += STEP) got.push(...relics.update(STEP, hx, hz, radius));
   return got;
 }
+
+const crowd = (at: [number, number][]) => ({
+  count: at.length,
+  x: at.map((p) => p[0]),
+  z: at.map((p) => p[1]),
+});
+
+describe("openSpot", () => {
+  it("lies where the fewest enemies stand in the way, at the distance asked for", () => {
+    // A horde on the hero's heels, all of it behind (−x).
+    const behind = Array.from({ length: 60 }, (_, k): [number, number] => [-2 - (k % 10), (k % 7) - 3]);
+    for (const turn of [0, 1, 2.5, 4]) {
+      const [x, z] = openSpot(crowd(behind), 0, 0, 16, turn);
+      expect(Math.hypot(x, z)).toBeCloseTo(16);
+      expect(x).toBeGreaterThan(-5);
+    }
+  });
+
+  it("takes the first direction when all are equally open", () => {
+    const [x, z] = openSpot(crowd([]), 3, 4, 10, 0);
+    expect([x, z]).toEqual([13, 4]);
+  });
+});
 
 describe("Relics", () => {
   it("lie where they fell until the hero comes near, then fly in", () => {

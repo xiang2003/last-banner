@@ -16,7 +16,7 @@ import {
   type CurseId,
 } from "../content/endless";
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
-import { RELICS, type RelicId } from "../content/relics";
+import { RELICS, STAR_FALL, type RelicId } from "../content/relics";
 import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
 import {
@@ -49,7 +49,7 @@ import { Hazards } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
 import { Secrets, type SecretEvent } from "./Secrets";
-import { Relics } from "./Relics";
+import { openSpot, Relics } from "./Relics";
 import { SoulCrystals } from "./SoulCrystals";
 import {
   Experience,
@@ -202,6 +202,8 @@ export class Session {
   readonly crystals: SoulCrystals;
   /** Rare things on the ground (將星). */
   readonly relics = new Relics();
+  /** Whether this run's 將星 has fallen from the sky yet. */
+  private starFell = false;
   /** Bonuses from the camp; a restart applies them. */
   boosts: RunBoosts = NO_BOOSTS;
   /** Who leads the run; a restart applies it. */
@@ -431,6 +433,7 @@ export class Session {
     this.chests.clear();
     this.crystals.clear();
     this.relics.clear();
+    this.starFell = false;
     this.evolveQueue.length = 0;
     this.soulKills = 0;
     this.evolving = null;
@@ -620,6 +623,8 @@ export class Session {
     }
     army.update(dt, now, swarm, hero, this.state === "playing");
     if (this.state === "playing") this.tickSoldiers(dt);
+
+    if (this.state === "playing" && !this.starFell && this.elapsed >= STAR_FALL.at) this.dropStar(hx, hz);
 
     const gained = gems.update(dt, now, hx, hz, this.pickupRadius);
     const opened = this.chests.update(now, hx, hz);
@@ -1167,6 +1172,15 @@ export class Session {
     this.soulKills++;
     if (!elite && this.soulKills < SOUL.pity && this.streams.loot() >= SOUL.chance) return;
     if (this.crystals.drop(x, z, weapon)) this.soulKills = 0;
+  }
+
+  /** 將星 falls from the sky, a walk away from the hero. */
+  private dropStar(hx: number, hz: number): void {
+    this.starFell = true;
+    const rng = seededRng(deriveSeed(this.runSeed, "starfall"));
+    const far = STAR_FALL.near + (STAR_FALL.far - STAR_FALL.near) * rng();
+    const [x, z] = openSpot(this.parts.swarm, hx, hz, far, rng() * Math.PI * 2);
+    if (this.relics.drop("generalStar", x, z)) this.announce(STAR_FALL.announce);
   }
 
   private openDraft(): void {
