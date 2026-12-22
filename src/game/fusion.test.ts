@@ -35,6 +35,9 @@ function loadoutWith(...ids: FusionId[]): Loadout {
   return loadout;
 }
 
+/** The unluckiest roll there is. */
+const never = () => 1;
+
 describe("fusion recipes", () => {
   it("name things that exist, each its own set of parts, and say what they do", () => {
     const seen = new Set<string>();
@@ -121,7 +124,6 @@ describe("融合之核", () => {
   it("falls for certain from the next elite, by luck or patience from the crowd, never one too many", () => {
     const loadout = loadoutWith("bloodTornado");
     const watch = new FusionWatch();
-    const never = () => 1;
     // Nothing falls before the recipe has been announced.
     expect(watch.drops(loadout, 0, true, never)).toBe(false);
     expect(watch.completed(loadout)).toEqual(["bloodTornado"]);
@@ -138,31 +140,44 @@ describe("融合之核", () => {
   });
 });
 
+function makeRun(seed = 5) {
+  const { swarm, time } = makeSwarm();
+  const cues = new CueLog();
+  const hero = makeHero();
+  const gems = makeGems();
+  const parts = { hero, army: makeArmy(), swarm, gems, time, cues, rng: seededRng(seed) };
+  const session = new Session(parts);
+  session.restart();
+  session.update(1 / 60, STILL);
+  return { session, swarm, hero, gems, cues };
+}
+
+function play(): number {
+  const { session, swarm } = makeRun(9);
+  complete(session.loadout, "bloodTornado");
+  session.loadout.apply({ kind: "fuse", id: "bloodTornado" });
+  for (let t = 0; t < 20; t += 1 / 30) {
+    if (session.state === "levelup") session.choose(0);
+    else session.update(1 / 30, { x: Math.sin(t), z: Math.cos(t) });
+  }
+  let sum = session.kills * 1e4;
+  for (let i = 0; i < swarm.count; i++) sum += swarm.x[i] * 3 + swarm.z[i] * 7 + swarm.hp[i];
+  return sum;
+}
+
+/** The commander's recipe one card short, the last card on the table. */
+function lastCard() {
+  const run = makeRun();
+  const { session } = run;
+  complete(session.loadout, "bloodTornado");
+  session.loadout.passives.set("lifesteal", 4);
+  session.state = "levelup";
+  session.draft = "upgrade";
+  session.offers = [{ kind: "passive", id: "lifesteal", level: 5 }];
+  return run;
+}
+
 describe("a run", () => {
-  function makeRun(seed = 5) {
-    const { swarm, time } = makeSwarm();
-    const cues = new CueLog();
-    const hero = makeHero();
-    const gems = makeGems();
-    const parts = { hero, army: makeArmy(), swarm, gems, time, cues, rng: seededRng(seed) };
-    const session = new Session(parts);
-    session.restart();
-    session.update(1 / 60, STILL);
-    return { session, swarm, hero, gems, cues };
-  }
-
-  /** The commander's recipe one card short, the last card on the table. */
-  function lastCard() {
-    const run = makeRun();
-    const { session } = run;
-    complete(session.loadout, "bloodTornado");
-    session.loadout.passives.set("lifesteal", 4);
-    session.state = "levelup";
-    session.draft = "upgrade";
-    session.offers = [{ kind: "passive", id: "lifesteal", level: 5 }];
-    return run;
-  }
-
   it("announces the recipe, drops one core from an elite, and fuses when it is picked up", () => {
     const { session, swarm, hero, gems, cues } = lastCard();
     session.choose(0);
@@ -216,18 +231,6 @@ describe("a run", () => {
   });
 
   it("plays out the same from the same seed", () => {
-    const play = () => {
-      const { session, swarm } = makeRun(9);
-      complete(session.loadout, "bloodTornado");
-      session.loadout.apply({ kind: "fuse", id: "bloodTornado" });
-      for (let t = 0; t < 20; t += 1 / 30) {
-        if (session.state === "levelup") session.choose(0);
-        else session.update(1 / 30, { x: Math.sin(t), z: Math.cos(t) });
-      }
-      let sum = session.kills * 1e4;
-      for (let i = 0; i < swarm.count; i++) sum += swarm.x[i] * 3 + swarm.z[i] * 7 + swarm.hp[i];
-      return sum;
-    };
     expect(play()).toBe(play());
   });
 });

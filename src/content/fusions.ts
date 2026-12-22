@@ -79,7 +79,7 @@ export const FUSIONS = {
     text: "每次暴擊都在敵人身後留下一把懸空的飛刃（精英與頭目 2 把）；集滿 10 把，飛刃一起穿過牠們飛回你手中，貫穿途中的一切",
     color: 0x7affc8,
     stats: {
-      damage: 46,
+      damage: 52,
       reach: 3.5,
       cooldown: 0.38,
       slashes: 3,
@@ -89,7 +89,7 @@ export const FUSIONS = {
       eliteBlades: 2,
       /** How far behind the struck enemy a blade hangs. */
       behind: 3,
-      homeDamage: 105,
+      homeDamage: 115,
       homeSpeed: 24,
       homeWidth: 1.2,
     },

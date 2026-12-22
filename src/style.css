@@ -378,6 +378,22 @@ body {
   border-color: #fff0b0;
 }
 
+/* A fused skill (融合技): half fire, half ice, unlike the gold of an evolution. */
+.ui-slot-fused {
+  border: 1px solid #fff;
+  border-color: #ff9a48 #5ac8ff #5ac8ff #ff9a48;
+  box-shadow:
+    -1px -1px 7px rgb(255 140 60 / 0.75),
+    1px 1px 7px rgb(80 190 255 / 0.75);
+  background: linear-gradient(135deg, rgb(110 48 14 / 0.92), rgb(14 48 92 / 0.92));
+}
+
+.ui-slot-fused .ui-slot-badge {
+  color: #1a1206;
+  background: linear-gradient(135deg, #ffb060, #8adcff);
+  border-color: #fff;
+}
+
 .ui-loadout-extra {
   font-size: 11px;
   opacity: 0.85;
@@ -821,6 +837,21 @@ body {
   color: var(--ui-gold);
 }
 
+/* Which fused skill this card leads to, and what else that takes. */
+.ui-card-fusion {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #9adcff;
+  border-top: 1px dashed rgb(154 220 255 / 0.35);
+}
+
+.ui-card-fusion.complete {
+  color: #ffc27a;
+  border-top-color: #ffc27a;
+}
+
 /* The debug overlay moves below the top bar now that the game has its own UI. */
 .hud {
   top: calc(var(--edge-top) + 56px);
@@ -1147,6 +1178,21 @@ body {
   width: 184px;
 }
 
+.ui-levelup.fuse .ui-modal-title {
+  color: #ffb870;
+  text-shadow:
+    0 2px 0 #000,
+    0 0 12px rgb(80 190 255 / 0.8);
+}
+
+.ui-levelup.fuse .ui-card {
+  width: 230px;
+  border-color: #ff9a48 #5ac8ff #5ac8ff #ff9a48;
+  box-shadow:
+    -3px -3px 14px rgb(255 140 60 / 0.35),
+    3px 3px 14px rgb(80 190 255 / 0.35);
+}
+
 .ui-levelup.corrupt .ui-modal-title {
   color: #ff6a6a;
 }
@@ -1318,6 +1364,71 @@ body {
 .ui-settings-button.off {
   color: #9a8f86;
   border-color: var(--ui-line);
+}
+
+/* The pause menu's fusion recipes. */
+.ui-recipes {
+  box-sizing: border-box;
+  width: min(640px, 94vw);
+  max-height: 34vh;
+  padding: 10px 14px;
+  overflow-y: auto;
+  background: var(--ui-panel);
+  border: 2px solid var(--ui-line);
+}
+
+.ui-recipes-title {
+  color: var(--ui-gold);
+}
+
+.ui-recipes-hint {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.ui-recipe {
+  margin-top: 8px;
+  padding-top: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  border-top: 1px solid var(--ui-line);
+}
+
+.ui-recipe-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 12px;
+}
+
+.ui-recipe-part,
+.ui-recipe-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ui-recipe-icon {
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated;
+}
+
+.ui-recipe-part.full {
+  color: #9be37a;
+}
+
+.ui-recipe-name {
+  color: #9adcff;
+}
+
+.ui-recipe.ready .ui-recipe-name,
+.ui-recipe.done .ui-recipe-name {
+  color: #ffc27a;
+}
+
+.ui-recipe-text {
+  opacity: 0.8;
 }
 
 @media (prefers-reduced-motion: reduce) {

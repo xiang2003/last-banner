@@ -56,7 +56,7 @@ const complete = (part: RecipePart): boolean => part.level >= part.max;
 
 /** The recipes whose every part is at its max level, the two-weapon ones first. */
 export function readyFusions(loadout: FusionLoadout): FusionId[] {
-  return FUSION_IDS.filter((id) => partsOf(id, loadout).every(complete)).sort(
+  return FUSION_IDS.filter((id) => partsOf(id, loadout).every(complete)).toSorted(
     (a, b) => Number(isDouble(b)) - Number(isDouble(a)),
   );
 }

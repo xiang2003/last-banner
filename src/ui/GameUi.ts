@@ -6,6 +6,7 @@ import { WEAPONS } from "../content/upgrades";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Soldier } from "../game/army/Soldier";
 import { describeOffer, type Offer } from "../game/progression";
+import { fusionHint } from "../game/fusion";
 import type { Session } from "../game/Session";
 import type { SoundSink } from "../feel/Feel";
 import { viewHeightFor } from "../render/viewFit";
@@ -377,6 +378,7 @@ export class GameUi {
       weapons: s.weaponLevels(),
       passives: s.loadout.passives,
       evolved: (id) => s.evolvedForm(id),
+      fused: (id) => s.fusedSkill(id),
       awakened: (id) => s.loadout.isAwakened(id),
       boosts: s.loadout.boostCount,
       curses: s.curses,
@@ -694,27 +696,30 @@ export class GameUi {
     const promote = s.draft === "promote";
     this.levelUpTitle.textContent = promote
       ? "將星！選一名兵種，直接升一星"
-      : s.draft === "rune"
-        ? "符文共鳴！選一個被動，直接升到滿級並覺醒"
-        : corrupt
-          ? `腐化！每接受一項詛咒，本局功勳 +${Math.round(CORRUPTION.merit * 100)}%`
-          : s.draft === "startSoldier"
-            ? "起手兵種！選擇一名"
-            : s.draft === "startSkill"
-              ? "起手技能！選擇一項"
-              : recruit
-                ? "招募！選擇一名兵種"
-                : chest
-                  ? "寶箱！選擇一項"
-                  : evolve
-                    ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
-                    : "升級！選擇一項";
+      : s.draft === "fuse"
+        ? "融合之核！把滿級的技能融合成一個"
+        : s.draft === "rune"
+          ? "符文共鳴！選一個被動，直接升到滿級並覺醒"
+          : corrupt
+            ? `腐化！每接受一項詛咒，本局功勳 +${Math.round(CORRUPTION.merit * 100)}%`
+            : s.draft === "startSoldier"
+              ? "起手兵種！選擇一名"
+              : s.draft === "startSkill"
+                ? "起手技能！選擇一項"
+                : recruit
+                  ? "招募！選擇一名兵種"
+                  : chest
+                    ? "寶箱！選擇一項"
+                    : evolve
+                      ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
+                      : "升級！選擇一項";
     this.levelUp.classList.toggle("recruit", recruit);
     this.levelUp.classList.toggle("chest", chest);
     this.levelUp.classList.toggle("evolve", evolve || s.draft === "rune");
     this.levelUp.classList.toggle("corrupt", corrupt);
     this.levelUp.classList.toggle("opening", opening);
     this.levelUp.classList.toggle("promote", promote);
+    this.levelUp.classList.toggle("fuse", s.draft === "fuse");
     this.draftShownAt = performance.now();
     this.renderTools();
     this.cards.replaceChildren();
@@ -745,6 +750,10 @@ export class GameUi {
         this.synergyRows(card, offer.id, -MERGED_AWAY * (offer.star - offer.from - 1));
       el(card, "span", "ui-card-text", d.text);
       if (d.note) el(card, "span", "ui-card-note", d.note);
+      const fusion =
+        offer.kind === "weapon" || offer.kind === "passive" ? fusionHint(offer, s.loadout) : null;
+      if (fusion)
+        el(card, "span", fusion.completes ? "ui-card-fusion complete" : "ui-card-fusion", fusion.text);
       card.addEventListener("click", () => {
         // A finger still on the screen from steering must not pick a card that just appeared under it.
         if (performance.now() - this.draftShownAt < TAP_GUARD_MS) return;

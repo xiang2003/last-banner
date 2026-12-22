@@ -1,6 +1,8 @@
 import { CURSES, type CurseId } from "../content/endless";
 import { BOONS, type BoonId } from "../content/secrets";
 import { formInfo, type FormId } from "../content/evolutions";
+import { FUSION_ICONS } from "../content/fusionIcons";
+import { fusionDef, type FusionId } from "../content/fusions";
 import type { PixelArt } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS, formIcon } from "../content/loadoutIcons";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
@@ -12,14 +14,15 @@ import { el } from "./dom";
  * - normal: still levelling.
  * - max: at its last level (a weapon now waits for a soul crystal to evolve).
  * - evolved / awakened: became something new; drawn with a gold frame.
+ * - fused: a 融合技; drawn with a two-coloured frame.
  */
-export type SlotState = "normal" | "max" | "evolved" | "awakened";
+export type SlotState = "normal" | "max" | "evolved" | "awakened" | "fused";
 
 /** One tile of the bar. */
 export interface Slot {
-  /** Which icon: "w:<weapon>", "f:<weapon>:<form>" or "p:<passive>". */
+  /** Which icon: "w:<weapon>", "f:<weapon>:<form>", "x:<fusion>" or "p:<passive>". */
   icon: string;
-  /** Corner badge: the level, MAX, ✦ (evolved) or ✧ (awakened). */
+  /** Corner badge: the level, MAX, ✦ (evolved), ✧ (awakened) or ◆ (fused). */
   badge: string;
   state: SlotState;
   /** Shown on hover. */
@@ -39,6 +42,8 @@ export interface LoadoutInput {
   weapons: ReadonlyMap<WeaponId, number>;
   passives: ReadonlyMap<PassiveId, number>;
   evolved: (id: WeaponId) => FormId | undefined;
+  /** The fused skill in a weapon's slot. */
+  fused?: (id: WeaponId) => FusionId | undefined;
   awakened: (id: PassiveId) => boolean;
   boosts: number;
   curses: readonly CurseId[];
@@ -54,6 +59,11 @@ export interface LoadoutInput {
 export function loadoutView(input: LoadoutInput): LoadoutView {
   const weapons = [...input.weapons].map(([id, level]): Slot => {
     const def = WEAPONS[id];
+    const fusion = input.fused?.(id);
+    if (fusion) {
+      const { name, text } = fusionDef(fusion);
+      return { icon: `x:${fusion}`, badge: "◆", state: "fused", title: `${name}（融合技）\n${text}` };
+    }
     const form = input.evolved(id);
     if (form) {
       const info = formInfo(id, form);
@@ -129,6 +139,8 @@ export function offerIcon(offer: Offer): { icon: string; state: SlotState } | nu
       };
     case "evolve":
       return { icon: `f:${offer.id}:${offer.form}`, state: "evolved" };
+    case "fuse":
+      return { icon: `x:${offer.id}`, state: "fused" };
     default:
       return null;
   }
@@ -139,6 +151,7 @@ function artOf(icon: string): PixelArt {
   const [kind, id, form] = icon.split(":") as [string, string, string | undefined];
   if (kind === "w") return WEAPON_ICONS[id as WeaponId];
   if (kind === "p") return PASSIVE_ICONS[id as PassiveId];
+  if (kind === "x") return FUSION_ICONS[id as FusionId];
   return formIcon(id as WeaponId, form as FormId);
 }
 

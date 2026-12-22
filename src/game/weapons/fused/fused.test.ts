@@ -53,7 +53,8 @@ class Duel {
   }
 
   run(seconds: number, path?: (t: number) => [number, number], until?: () => boolean): this {
-    for (let t = 0; t < seconds && !until?.(); t += STEP) {
+    for (let t = 0; t < seconds; t += STEP) {
+      if (until?.()) break;
       if (path) [this.ctx.heroX, this.ctx.heroZ] = path(t);
       this.ctx.now += STEP;
       this.weapon.update(STEP, this.ctx);
@@ -132,14 +133,15 @@ describe("深淵地裂", () => {
   });
 });
 
-describe("千刃歸巢", () => {
-  function crits(swarm: EnemySwarm) {
-    swarm.critChance = 1;
-    swarm.critMul = 2;
-    swarm.critRng = () => 0;
-    return new ThousandBlades();
-  }
+/** 千刃歸巢 with every blow a critical one. */
+function crits(swarm: EnemySwarm) {
+  swarm.critChance = 1;
+  swarm.critMul = 2;
+  swarm.critRng = () => 0;
+  return new ThousandBlades();
+}
 
+describe("千刃歸巢", () => {
   it("leaves a blade per critical slash behind the enemy, and none without", () => {
     const swarm = arena([[2, 0]], 1e6);
     const dull = new ThousandBlades();
