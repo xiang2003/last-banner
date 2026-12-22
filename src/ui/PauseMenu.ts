@@ -12,6 +12,7 @@ export class PauseMenu {
   private readonly mute: HTMLButtonElement;
   private readonly shake: HTMLButtonElement;
   private readonly saver: HTMLButtonElement;
+  private readonly tutorial: HTMLButtonElement;
   private open = false;
   /** Only a run can be paused (not the title or the camp). */
   enabled = false;
@@ -23,6 +24,8 @@ export class PauseMenu {
     private readonly session: Session,
     private readonly settings: Settings,
     private readonly apply: (data: SettingsData, changed: keyof SettingsData | "pause") => void,
+    /** The first-run hints: whether any are left to show, and turning them on (again) or off. */
+    private readonly hints: { active: () => boolean; toggle: () => void },
   ) {
     this.panel = parent.appendChild(document.createElement("div"));
     this.panel.className = "ui-modal ui-pause";
@@ -44,6 +47,10 @@ export class PauseMenu {
     this.saver = this.button(this.row(rows, "省電模式"), "", () =>
       this.change({ saver: !this.settings.data.saver }, "saver"),
     );
+    this.tutorial = this.button(this.row(rows, "新手教學"), "", () => {
+      this.hints.toggle();
+      this.render();
+    });
 
     const resume = this.panel.appendChild(document.createElement("button"));
     resume.className = "menu-button primary";
@@ -83,6 +90,7 @@ export class PauseMenu {
     if (!this.open && (!this.enabled || this.session.state !== "playing")) return;
     this.open = !this.open;
     this.panel.style.display = this.open ? "flex" : "none";
+    this.render();
     this.apply(this.settings.data, "pause");
   }
 
@@ -114,6 +122,9 @@ export class PauseMenu {
     this.shake.classList.toggle("off", !d.shake);
     this.saver.textContent = d.saver ? "開" : "關";
     this.saver.classList.toggle("off", !d.saver);
+    const teaching = this.hints.active();
+    this.tutorial.textContent = teaching ? "開" : "關";
+    this.tutorial.classList.toggle("off", !teaching);
   }
 
   private row(parent: HTMLElement, label: string, key?: string): HTMLDivElement {

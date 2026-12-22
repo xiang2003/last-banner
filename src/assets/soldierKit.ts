@@ -4,7 +4,7 @@ import { SOLDIERS, type SoldierId } from "../content/army";
 import { applyUnitMaterials } from "../render/materials";
 import { TEAM_HUES } from "../render/teamColor";
 import { placeholderSoldier, type PlaceholderSoldierLook } from "./placeholderUnit";
-import { loadUnit, requireClip, type UnitSource } from "./unitLoader";
+import { requireClip, type UnitSource } from "./unitLoader";
 
 /** Team trim per star: the pack's blue, then gold, then violet, so a merge is visible at a glance. */
 const STAR_HUES = [TEAM_HUES.kingdom, 45, 285];
@@ -48,14 +48,9 @@ export function placeholderSoldiers(): Record<SoldierId, UnitSource> {
   return out;
 }
 
-/** Load every recruitable unit (placeholders for any the pack does not provide). */
-export async function loadSoldierSources(): Promise<Record<SoldierId, UnitSource>> {
-  const loaded = await Promise.all(
-    SOLDIER_IDS.map((id) => loadUnit(SOLDIERS[id].unit, () => placeholderSoldier(id, PLACEHOLDER_LOOKS[id]))),
-  );
-  const out = {} as Record<SoldierId, UnitSource>;
-  SOLDIER_IDS.forEach((id, i) => (out[id] = loaded[i]));
-  return out;
+/** The stand-in for a soldier the pack does not provide. */
+export function placeholderSoldierFor(id: SoldierId): UnitSource {
+  return placeholderSoldier(id, PLACEHOLDER_LOOKS[id]);
 }
 
 function clipsOf(unit: UnitSource) {
@@ -70,18 +65,20 @@ function clipsOf(unit: UnitSource) {
 /**
  * Bodies and clips for soldiers (matches game/army's SoldierKit). One recoloured template per type
  * and star is prepared on first use; each body is a clone with its own materials, so one soldier's
- * hit flash does not light up the others.
+ * hit flash does not light up the others. `sourceOf` gives a type's model when a soldier of it first
+ * joins (the game loads them as they are needed).
  */
-export function createSoldierKit(sources: Record<SoldierId, UnitSource>) {
+export function createSoldierKit(sourceOf: (type: SoldierId) => UnitSource) {
   const templates = new Map<string, THREE.Object3D>();
-  const clips = new Map<SoldierId, ReturnType<typeof clipsOf>>();
+  const clips = new Map<UnitSource, ReturnType<typeof clipsOf>>();
 
   return {
     body(type: SoldierId, star: number): THREE.Object3D {
-      const key = `${type}:${star}`;
+      const source = sourceOf(type);
+      const key = `${type}:${star}:${source.source}`;
       let template = templates.get(key);
       if (!template) {
-        template = cloneSkinned(sources[type].scene);
+        template = cloneSkinned(source.scene);
         applyUnitMaterials(template, { teamHue: star > 1 ? STAR_HUES[star - 1] : undefined });
         templates.set(key, template);
       }
@@ -93,10 +90,11 @@ export function createSoldierKit(sources: Record<SoldierId, UnitSource>) {
       return body;
     },
     clips(type: SoldierId) {
-      let c = clips.get(type);
+      const source = sourceOf(type);
+      let c = clips.get(source);
       if (!c) {
-        c = clipsOf(sources[type]);
-        clips.set(type, c);
+        c = clipsOf(source);
+        clips.set(source, c);
       }
       return c;
     },
