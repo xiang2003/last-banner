@@ -168,6 +168,7 @@ export function play(
   heroId: HeroId = DEFAULT_HERO,
   stageId: StageId = "graveyard",
   endless = false,
+  rank = 0,
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
@@ -186,7 +187,7 @@ export function play(
             : picks === "celestial" || picks === "royal"
               ? HEAVEN_CLEARED_BOOSTS
               : NO_BOOSTS;
-  session.restart(boosts, heroId, stageId, endless);
+  session.restart(boosts, heroId, stageId, endless, { rank, daily: null });
   const giveUpAt = endless ? ENDLESS_GIVE_UP_AT : GIVE_UP_AT;
   const taken = trackDamage(session);
   const move: MoveVector = { x: 0, z: 0 };

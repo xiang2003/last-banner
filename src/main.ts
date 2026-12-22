@@ -6,7 +6,9 @@ import { Sfx } from "./audio/Sfx";
 import { GameAssets, type RunNeeds } from "./assets/GameAssets";
 import { createSoldierKit } from "./assets/soldierKit";
 import { ARMY, BASE_FACTIONS, SOLDIERS, type SoldierDef, type SoldierId } from "./content/army";
+import type { RunBoosts } from "./content/armory";
 import { BALANCE, enemyHpAt } from "./content/balance";
+import { dailyBoosts } from "./content/daily";
 import { ENEMIES, ENEMY_INDEX } from "./content/enemies";
 import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
 import { secretClearings } from "./content/secrets";
@@ -27,7 +29,7 @@ import { Gems } from "./game/Gems";
 import { Hazards } from "./game/Hazards";
 import { Hero } from "./game/Hero";
 import { Input, type MoveVector } from "./game/Input";
-import { Session } from "./game/Session";
+import { PLAIN_RUN, Session, type RunMode } from "./game/Session";
 import { Tutorial } from "./game/Tutorial";
 import { Progress } from "./meta/Progress";
 import { BannerView } from "./render/BannerView";
@@ -345,12 +347,11 @@ async function main(): Promise<void> {
     return { hero: id, enemies, soldiers: own ? [own] : [] };
   };
   /** Every soldier the next run could offer. */
-  const recruitable = (): SoldierId[] => {
-    const factions = new Set([...BASE_FACTIONS, ...progress.boosts().factions]);
-    const opened = progress.boosts().soldiers;
+  const recruitable = (boosts: RunBoosts = progress.boosts()): SoldierId[] => {
+    const factions = new Set([...BASE_FACTIONS, ...boosts.factions]);
     return (Object.keys(SOLDIERS) as SoldierId[]).filter((id) => {
       const def: SoldierDef = SOLDIERS[id];
-      return factions.has(def.faction) && (!def.opensAfter || opened.includes(id));
+      return factions.has(def.faction) && (!def.opensAfter || boosts.soldiers.includes(id));
     });
   };
   /** In the background from the title on: the last battlefield, the soldiers, the other heroes. */
@@ -374,6 +375,7 @@ async function main(): Promise<void> {
     id: HeroId = session.heroId,
     stageId: StageId = session.stageId,
     endless: boolean = session.endless,
+    runMode: Readonly<RunMode> = PLAIN_RUN,
   ) => {
     title.hide();
     camp.hide();
@@ -394,9 +396,11 @@ async function main(): Promise<void> {
     mode = "run";
     wearHero(id);
     dressStage(stageId);
-    assets.wantSoldiers(recruitable());
+    // The daily challenge brings its own camp: full, whatever the player has.
+    const boosts = runMode.daily ? dailyBoosts() : progress.boosts();
+    assets.wantSoldiers(recruitable(boosts));
     tutorial.reset();
-    session.restart(progress.boosts(), id, stageId, endless);
+    session.restart(boosts, id, stageId, endless, runMode);
     endingDue = false;
     ui.showOutcome(null);
     ui.visible = true;
@@ -423,9 +427,19 @@ async function main(): Promise<void> {
     const outcome = progress.recordRun(report);
     ui.showOutcome(outcome);
     endingDue = outcome.ending;
+    // The controls line would lie over the results on a small screen.
+    hint.style.display = "none";
   };
 
-  const ui = new GameUi(app, session, { again: () => void startRun(), camp: () => showMenu("camp") }, sfx);
+  const ui = new GameUi(
+    app,
+    session,
+    {
+      again: () => void startRun(session.heroId, session.stageId, session.endless, session.mode),
+      camp: () => showMenu("camp"),
+    },
+    sfx,
+  );
   ui.recruitModels = {
     ready: (ids) => assets.soldiersReady(ids),
     load: (ids) => assets.loadSoldiers(ids),
@@ -459,7 +473,11 @@ async function main(): Promise<void> {
   const title = new TitleScreen(
     app,
     progress,
-    { start: () => showMenu("heroes"), camp: () => showMenu("camp") },
+    {
+      start: () => showMenu("heroes"),
+      camp: () => showMenu("camp"),
+      daily: (d) => void startRun(d.hero, d.stage, false, { rank: 0, daily: d }),
+    },
     sfx,
   );
   const camp = new CampScreen(
@@ -483,7 +501,10 @@ async function main(): Promise<void> {
   const stages = new StageSelect(
     app,
     progress,
-    { start: (id, endless) => void startRun(chosenHero, id, endless), back: () => showMenu("heroes") },
+    {
+      start: (id, endless, rank) => void startRun(chosenHero, id, endless, { rank, daily: null }),
+      back: () => showMenu("heroes"),
+    },
     sfx,
   );
   /** The hero highlighted last on the hero select. */

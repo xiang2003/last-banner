@@ -259,6 +259,8 @@ describe("secrets in the save", () => {
     elites: 0,
     bosses: 0,
     curses: 0,
+    rank: 0,
+    daily: null,
     enemies: [],
     soldiers: [],
     forms: [],

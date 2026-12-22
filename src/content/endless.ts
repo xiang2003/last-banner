@@ -158,9 +158,15 @@ export const CURSES: Readonly<Record<CurseId, Curse>> = {
 
 export const CURSE_IDS = Object.keys(CURSES) as CurseId[];
 
-/** The combined effect of `taken`: multipliers (`…Mul`) multiply, the boss gap is replaced. */
-export function curseEffects(taken: readonly CurseId[]): CurseEffects {
-  const total: CurseEffects = { ...NO_CURSES };
+/**
+ * The combined effect of `taken` on top of `base`: multipliers (`…Mul`) multiply, the boss gap is
+ * replaced.
+ */
+export function curseEffects(
+  taken: readonly CurseId[],
+  base: Readonly<CurseEffects> = NO_CURSES,
+): CurseEffects {
+  const total: CurseEffects = { ...base };
   for (const id of taken) {
     const effect = CURSES[id].effect;
     for (const key of Object.keys(effect) as (keyof CurseEffects)[]) {

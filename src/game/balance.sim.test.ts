@@ -21,12 +21,14 @@
  */
 import { afterAll, it, type ExpectStatic } from "vitest";
 import { DEFAULT_HERO, HERO_IDS, HEROES, type HeroId } from "../content/heroes";
+import { MAX_RANK } from "../content/ranks";
 import type { StageId } from "../content/stages";
 import { SimPool, type PlayJob } from "./sim/pool";
 import { BUILT_TYPES, type Picks, type RunResult } from "./sim/run";
 
 // Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss, SIM_ONLY=demon,
-// SIM_ONLY=lizard, SIM_ONLY=celestial, SIM_ONLY=citadel or SIM_ONLY=endless, SIM_HERO=paladin, SIM_SEEDS=1,2,3,
+// SIM_ONLY=lizard, SIM_ONLY=celestial, SIM_ONLY=citadel, SIM_ONLY=ranks or SIM_ONLY=endless, SIM_HERO=paladin,
+// SIM_STAGE=abyss (ranks), SIM_SEEDS=1,2,3,
 // SIM_WORKERS=n; and sim/run.ts's SIM_FACTION, SIM_TRACE); the sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
 
@@ -43,6 +45,7 @@ const SEEDS = firstSeeds(20);
 const ARMY_SEEDS = firstSeeds(80);
 const SWAMP_SEEDS = firstSeeds(120);
 const ABYSS_SEEDS = firstSeeds(60);
+const RANK_SEEDS = firstSeeds(60);
 
 /** Of the army runs, at least this share beat the Lich King… */
 const ARMY_WIN_RATE: [number, number] = [0.3, 0.9];
@@ -96,6 +99,10 @@ const LIZARD_EXTRA_WINS = 0.3;
 const CELESTIAL_WIN_RATE: [number, number] = [0.3, 0.9];
 /** …and on neither stage wins far more often than the conqueror camp's free picks (share of the seeds). */
 const CELESTIAL_EXTRA_WINS = 0.3;
+/** Ranks are replays for a grown camp: a maxed one still beats the top rank in this band… */
+const TOP_RANK_WIN_RATE: [number, number] = [0.2, 0.6];
+/** …and a rank may win this share more than the one below it by chance alone. */
+const RANK_SLACK = 0.05;
 /** …and the median army run reaches the Death Knight's minute at least. */
 const ARMY_MEDIAN_MIN = 480;
 /** The army matters: recruiting buys this much more time (median) than going solo. */
@@ -136,7 +143,7 @@ it.concurrent(
   { timeout: 1_800_000 },
   async ({ expect }) => {
     const only = process.env.SIM_ONLY as
-      Picks | "heroes" | "abyss" | "swamp" | "heaven" | "citadel" | "endless" | undefined;
+      Picks | "heroes" | "abyss" | "swamp" | "heaven" | "citadel" | "endless" | "ranks" | undefined;
     if (
       only === "heroes" ||
       only === "abyss" ||
@@ -148,6 +155,7 @@ it.concurrent(
       only === "citadel" ||
       only === "veteran" ||
       only === "endless" ||
+      only === "ranks" ||
       process.env.SIM_HERO
     )
       return;
@@ -438,6 +446,33 @@ it.concurrent(
       CELESTIAL_EXTRA_WINS,
       "heavenly",
     );
+  },
+);
+
+it.concurrent(
+  "banner ranks: each is harder, and the top one can be won",
+  { timeout: 1_800_000 },
+  async ({ expect }) => {
+    const only = process.env.SIM_ONLY;
+    if (only && only !== "ranks") return;
+    const seeds = seedsOr(RANK_SEEDS);
+    const stage = process.env.SIM_STAGE as StageId | undefined;
+    const ranks = Array.from({ length: MAX_RANK + 1 }, (_, k) => k);
+    const all = await Promise.all(
+      ranks.map((rank) =>
+        pool.playAll(seeds.map((seed) => ({ picks: "maxed" as const, seed, rank, stage }))),
+      ),
+    );
+    const rates = all.map((results) => wins(results) / seeds.length);
+    const line = (rank: number) =>
+      `rank ${rank}: median ${median(times(all[rank]))}s, wins ${wins(all[rank])}/${seeds.length}`;
+    console.info(["", ...ranks.map(line)].join("\n"));
+    if (stage || process.env.SIM_SEEDS) return;
+    for (const rank of ranks.slice(1)) {
+      expect(rates[rank]).toBeLessThanOrEqual(rates[rank - 1] + RANK_SLACK);
+    }
+    expect(rates[MAX_RANK]).toBeGreaterThanOrEqual(TOP_RANK_WIN_RATE[0]);
+    expect(rates[MAX_RANK]).toBeLessThanOrEqual(TOP_RANK_WIN_RATE[1]);
   },
 );
 
