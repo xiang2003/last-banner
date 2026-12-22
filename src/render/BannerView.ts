@@ -92,14 +92,14 @@ export class BannerView {
       this.cloths.setColorAt(n, gold ? GOLD : RED);
       const light = gold ? GOLD_LIGHT : RED_LIGHT;
       const pulse = 0.85 + 0.15 * Math.sin(now * 2 + x);
-      this.disc(this.discs, n, x, z, gold ? def.guard : def.aura, 0.02, light, 0.08 * pulse);
-      this.disc(this.rims, n, x, z, gold ? def.guard : def.aura, 0.025, light, 0.4 * pulse);
+      this.disc(this.discs, n, x, z, gold ? def.guard : def.aura, 0.02, light, 0.008 * pulse);
+      this.disc(this.rims, n, x, z, gold ? def.guard : def.aura, 0.025, light, 0.05 * pulse);
       n++;
       if (gold) return;
-      this.disc(this.stands, stands++, x, z, def.captureRadius, 0.03, GOLD_LIGHT, state ? 0.9 : 0.35);
+      this.disc(this.stands, stands++, x, z, def.captureRadius, 0.03, GOLD_LIGHT, state ? 0.9 : 0.22);
       if (state) {
         const r = def.captureRadius * 0.93 * state.progress;
-        this.disc(this.fills, fills++, x, z, r, 0.03, GOLD_LIGHT, 0.4);
+        this.disc(this.fills, fills++, x, z, r, 0.03, GOLD_LIGHT, 0.25);
       }
     });
     for (const mesh of [this.poles, this.cloths, this.discs, this.rims]) mesh.count = n;

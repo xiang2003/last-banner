@@ -2022,6 +2022,8 @@ html {
   max-width: 34em;
   font-size: 15px;
   line-height: 1.7;
+  text-wrap: balance;
+  margin-bottom: 8px;
   animation: ending-in 0.9s both;
 }
 

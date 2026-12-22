@@ -98,7 +98,7 @@ npm run dev
 $env:SIM_ONLY = "army"; $env:SIM_SEEDS = "1,2,3"; $env:SIM_TRACE = "1"; npm run sim -- --silent=false
 ```
 
-- `SIM_ONLY=army|solo|maxed|heroes|abyss|swamp|heaven|demon|lizard|celestial|endless`：只跑一種玩法、只跑英雄、只跑某個戰場，或只跑某個陣營那組。
+- `SIM_ONLY=army|solo|maxed|heroes|abyss|swamp|heaven|citadel|demon|lizard|celestial|endless`：只跑一種玩法、只跑英雄、只跑某個戰場，或只跑某個陣營那組。
 - `SIM_FACTION=horde`：「惡魔」那組改成專挑這個陣營，用來和其他陣營比較。
 - `SIM_SEEDS=1,2,3`：只跑這些種子。
 - `SIM_TRACE=1`：Boss 在場時每 20 秒印出 Boss 血量、無敵狀態、與英雄的距離、場上敵人數。搭配 `SIM_WORKERS=0` 比較好讀，不然好幾局的輸出會交錯。

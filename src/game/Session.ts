@@ -920,7 +920,7 @@ export class Session {
     hero.heal(hero.maxHp * def.heal);
     effects?.ring(x, z, def.shoveRadius, BANNER_LIGHT, 0.5);
     cues?.emit("bannerCapture", x, z, def.shoveRadius);
-    this.announce("奪回戰旗！附近的兵種攻速提升");
+    this.announce("奪回戰旗！兵種攻速提升");
   }
 
   /** A step of the stage's secret: tell the player, and grant the boon once it is solved. */
@@ -944,9 +944,7 @@ export class Session {
         break;
       case "key":
         cues?.emit("secretKey", x, z);
-        this.announce(
-          p.kind === "carry" ? "拾起一面破舊的旗——它想回到出發的地方" : "拾得一把金鑰匙——它在指引某處",
-        );
+        this.announce(p.kind === "carry" ? "拾起舊旗——它想回到出發的地方" : "拾得一把金鑰匙——它在指引某處");
         break;
       case "sealed":
         cues?.emit("secretFail", x, z);
