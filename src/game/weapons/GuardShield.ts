@@ -1,6 +1,6 @@
-import type * as THREE from "three";
 import { WEAPON_COLORS } from "../../content/evolutions";
 import { WEAPONS } from "../../content/upgrades";
+import type { Shot, ShotLook } from "../../render/vfx/Shots";
 import type { CueName } from "../cues";
 import type { CombatContext, Weapon } from "./Weapon";
 
@@ -31,8 +31,11 @@ export interface ShieldSpec {
  * outward, so the crowd is kept off the hero. Shared by 守護飛盾 and its evolved forms.
  */
 export class ShieldRing {
-  /** `hitCue`: what a strike looks like (a form's own). */
-  constructor(private readonly hitCue: CueName = "shieldHit") {}
+  /** `hitCue`: what a strike looks like (a form's own); `look`: the shields themselves. */
+  constructor(
+    private readonly hitCue: CueName = "shieldHit",
+    private readonly look: ShotLook = "shield",
+  ) {}
 
   private angle = 0;
   private tick = 0;
@@ -40,7 +43,7 @@ export class ShieldRing {
   private burstLeft = 0;
   private readonly burstHits = new Uint32Array(BURST_HITS);
   private burstHitCount = 0;
-  private readonly orbs: (THREE.Mesh | null)[] = [];
+  private readonly orbs: (Shot | null)[] = [];
 
   /** Whether the shields are out on a burst right now (for tests). */
   get bursting(): boolean {
@@ -120,7 +123,7 @@ export class ShieldRing {
   }
 
   clear(ctx: Pick<CombatContext, "effects">): void {
-    for (const orb of this.orbs) if (orb) ctx.effects?.releaseOrb(orb);
+    for (const orb of this.orbs) if (orb) ctx.effects?.releaseShot(orb);
     this.orbs.length = 0;
     this.tick = 0;
     this.burstTimer = 0;
@@ -130,15 +133,13 @@ export class ShieldRing {
   private place(spec: ShieldSpec, ctx: CombatContext, color: number, orbit: number): void {
     if (!ctx.effects) return;
     while (this.orbs.length < spec.shields) {
-      const orb = ctx.effects.acquireOrb(color);
-      // A flat plate standing on edge, facing out from the hero.
-      orb?.scale.set(0.7, 2.6, 2.8);
-      this.orbs.push(orb);
+      this.orbs.push(ctx.effects.acquireShot(this.look, color));
     }
     for (let k = 0; k < this.orbs.length; k++) {
       const orb = this.orbs[k];
       if (!orb) continue;
       const [sx, sz] = this.shieldAt(k, spec.shields, ctx.heroX, ctx.heroZ, orbit);
+      // Standing on edge, its face outward.
       orb.position.set(sx, HEIGHT, sz);
       orb.rotation.set(0, -(this.angle + (k * Math.PI * 2) / spec.shields), 0);
     }

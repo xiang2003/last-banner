@@ -1,7 +1,6 @@
 import { WEAPONS } from "../../content/upgrades";
 import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
 
-const COLOR = 0xdfe8ff;
 /** First swing comes quickly so a new run feels responsive. */
 const FIRST_SWING = 0.4;
 
@@ -21,7 +20,6 @@ export class WhirlSlash implements Weapon {
     swarm.forEachAliveInRadius(heroX, heroZ, radius, (i) => {
       swarm.damage(i, stats.damage, heroX, heroZ);
     });
-    ctx.effects?.ring(heroX, heroZ, radius, COLOR, 0.22);
     ctx.cues?.emit("whirl", heroX, heroZ, radius);
   }
 

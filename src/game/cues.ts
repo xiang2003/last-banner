@@ -33,8 +33,9 @@ export type CueName =
   | "dragonTip"
   /** One of 連環槍's thrusts (size, value as lanceThrust). */
   | "flurryThrust"
-  /** 十字槍陣 strikes all four ways. */
+  /** 十字槍陣 strikes all four ways: the volley, and each of its lances (size, value as lanceThrust). */
   | "crossLances"
+  | "crossThrust"
   /** 雙刃迴旋 throws its four axes; size = the spin's radius. */
   | "twinThrow"
   /** 巨斧 cuts an enemy; value = the axe's heading. */
@@ -44,18 +45,30 @@ export type CueName =
   /** 聖盾環's and 尖刺盾's shields strike. */
   | "holyShieldHit"
   | "spikeHit"
+  /** A poison cloud settles on the ground; size = its radius, value = seconds it stays. (The same
+   *  for each evolved form, whose poison has its own colour.) */
+  | "cloudLaid"
+  | "plagueLaid"
+  | "acidLaid"
+  | "bogLaid"
+  /** A flask of 瘟疫 or 腐蝕 bursts, as flask. */
+  | "plagueFlask"
+  | "acidFlask"
   /** 瘟疫: a fallen enemy's cloud springs up. */
   | "plagueSpread"
   /** 腐蝕 eats at an enemy in a cloud. */
   | "corrode"
   /** 毒沼's flask spreads into a bog; size = its radius. */
   | "bogBurst"
+  /** Fire catches on the ground (烈焰足跡, a meteor's crater); size = its radius, value = seconds. */
+  | "fireLaid"
   /** 焦土's fire flares up where something burns. */
   | "scorch"
   /** 殘影連斬's afterimage cuts again; value = the cut's heading. */
   | "afterimageSlash"
-  /** 狂刃亂舞 reaches another five stacks. */
+  /** 狂刃亂舞 reaches another five stacks; and slashes at its height (instead of galeSlash). */
   | "frenzyStack"
+  | "frenzySlash"
   /** 劍刃風暴's blades cut; size = their orbit. */
   | "bladeStorm"
   /** 衝鋒號 sounds: the soldiers attack faster for a while. */
@@ -65,7 +78,7 @@ export type CueName =
   | "rendingWave"
   /** 血之迴旋 swings; size = its radius. */
   | "bloodWhirl"
-  /** 隕石 is called down (it lands after its warning, about as long as the fall); size = radius. */
+  /** 隕石 is called down; size = radius, value = seconds until it lands. */
   | "meteorFall"
   /** 連環爆's main fireball bursts (its bomblets send fireballBlast); size = radius. */
   | "clusterBlast"
@@ -80,15 +93,22 @@ export type CueName =
   /** 永凍領域 bites one enemy in the cold each tick; and pulses now and then at the hero. */
   | "permafrost"
   | "permafrostPulse"
-  /** A 暴風雪 is called down; size = its radius. */
+  /** A 暴風雪 is called down; size = its radius, value = seconds it rages. */
   | "blizzard"
-  /** A 分裂飛彈 missile hits and splits (its halves send arcaneHit). */
+  /** A 分裂飛彈 missile hits and splits, and one of its halves hits. */
   | "splitHit"
+  | "splinterHit"
   /** 奧術光束 burns; at the hero, size = its range, value = its heading. */
   | "arcaneBeam"
-  /** 聖光十字 lands; size = radius. */
+  /** A 虛空奇點 opens; size = how far it pulls, value = seconds until it collapses. */
+  | "singularity"
+  /** The ground is marked for a judgement; size = its radius, value = seconds until it falls. */
+  | "holyMark"
+  /** 審判之錘 is called down on a target; size = its splash, value = seconds until it lands. */
+  | "hammerFall"
+  /** 聖光十字 lands; size = radius, value = the length of its arms. */
   | "holyCross"
-  /** 聖域 consecrates the ground; size = radius. */
+  /** 聖域 consecrates the ground; size = radius, value = seconds it stays. */
   | "sanctuary"
   /** 真空刃 throws a wind blade; at the hero, size = the slash's reach, value = its heading. */
   | "vacuumBlade"
@@ -99,13 +119,14 @@ export type CueName =
   | "avalanche"
   /** 火龍捲's pillar of fire; size = radius. */
   | "firestorm"
-  /** A 流星步 meteor lands; size = radius. */
+  /** A 流星步 meteor is called down (as meteorFall), and lands; size = radius. */
+  | "starMark"
   | "shootingStar"
   | "chainHit"
   | "frostNova"
   | "arcaneHit"
   | "holyStrike"
-  /** A 疾風連斬 slash; at the middle of its cone, size = its reach. */
+  /** A 疾風連斬 slash; at the middle of its cone, size = its reach, value = its heading. */
   | "galeSlash"
   /** The 雷錘震地 hammer hits the ground, and its aftershock rolls out. */
   | "quake"
@@ -189,9 +210,14 @@ export type CueName =
   | "curse"
   /** The whisper's dread holds every enemy in it in place; size = the radius. */
   | "dread"
-  /** A soldier lays burning (or thorny, slowing) ground; size = its radius. */
+  /** A soldier lays ground that hurts (burning, thorny, venomous, hallowed); size = its radius,
+   *  value = seconds it stays. */
   | "burningGround"
   | "thornGround"
+  | "venomGround"
+  | "holyGround"
+  /** A druid's bloom heals everyone around; size = the radius. */
+  | "bloom"
   /** The demon legion's hellfire bursts where an enemy fell. */
   | "hellfire"
   /** A pillar of light starts to glow (it lights up after its warning); size = its radius. */
@@ -211,6 +237,8 @@ export type CueName =
   | "rally"
   /** A lightbearer (or the Archangel) wards the enemies around it; size = the radius. */
   | "ward"
+  /** An angel's light shields the soldiers around it; size = the radius. */
+  | "blessing"
   /** A chameleon shaman's miasma poisons the enemies around it; size = the radius. */
   | "miasma"
   /** Venom ticks on a poisoned enemy (a few per tick are shown). */

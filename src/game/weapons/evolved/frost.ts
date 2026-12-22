@@ -1,12 +1,14 @@
 import { EVOLUTIONS } from "../../../content/evolutions";
+import { MARK } from "../../../render/vfx/Marks";
+import { TONES } from "../../../render/vfx/palette";
 import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
 import { densest } from "./targeting";
 
-const ICE = 0x8ae0ff;
-const PALE = 0xd8f4ff;
 const RETRY = 0.3;
-/** The aura's big frost effect plays every this many ticks; the ring marks every tick. */
+/** The cold's pulse goes out every this many ticks; the frozen ground shows all the time. */
 const AURA_CUE_EVERY = 10;
+/** The frozen ground is always there, so it stays dim enough to see the enemies on it. */
+const AURA = { alpha: 0.6 };
 
 /**
  * 永凍領域: no bursts: the cold stays around the hero. Everything inside is slowed for as long as it
@@ -21,12 +23,13 @@ export class Permafrost implements Weapon {
 
   update(dt: number, ctx: CombatContext): void {
     const s = EVOLUTIONS.frost.permafrost.stats;
+    const radius = s.radius * ctx.areaMul;
+    ctx.effects?.aura("permafrost", MARK.frost, radius, TONES.frost, AURA);
     this.tick -= dt;
     if (this.tick > 0) return;
     const interval = s.tick * ctx.cooldownMul;
     this.tick += interval;
     const { swarm, heroX, heroZ, now } = ctx;
-    const radius = s.radius * ctx.areaMul;
     // Slowed a little past the next tick, so an enemy inside never speeds up between ticks.
     const until = now + interval + 0.3;
     let bitten = -1;
@@ -36,7 +39,6 @@ export class Permafrost implements Weapon {
       // A different enemy each tick shows the frost biting (a stride, so no RNG is needed).
       if (bitten < 0 || (i + this.ticks) % 5 === 0) bitten = i;
     });
-    ctx.effects?.ring(heroX, heroZ, radius, ICE, interval);
     if (bitten >= 0) ctx.cues?.emit("permafrost", swarm.x[bitten], swarm.z[bitten]);
     if (this.ticks++ % AURA_CUE_EVERY === 0) ctx.cues?.emit("permafrostPulse", heroX, heroZ, radius);
   }
@@ -81,7 +83,6 @@ export class Shatter implements Weapon {
       swarm.chill(i, until);
       if (swarm.damage(i, s.damage, heroX, heroZ)) this.queue(swarm.x[i], swarm.z[i]);
     });
-    ctx.effects?.blast(heroX, heroZ, radius, ICE, 0.4);
     ctx.cues?.emit("frostNova", heroX, heroZ, radius);
 
     const shard = s.shardRadius * ctx.areaMul;
@@ -93,7 +94,6 @@ export class Shatter implements Weapon {
         swarm.chill(i, until);
         if (swarm.damage(i, s.shardDamage, x, z)) this.queue(swarm.x[i], swarm.z[i]);
       });
-      ctx.effects?.blast(x, z, shard, PALE, 0.25);
       ctx.cues?.emit("shatter", x, z, shard);
     }
     this.lastShatters = this.queued;
@@ -155,7 +155,7 @@ export class Blizzard implements Weapon {
         this.sz[k] = swarm.z[t];
         this.until[k] = now + s.duration;
         this.next[k] = now;
-        ctx.cues?.emit("blizzard", this.sx[k], this.sz[k], radius);
+        ctx.cues?.emit("blizzard", this.sx[k], this.sz[k], radius, s.duration);
       }
     }
     for (let k = this.storms - 1; k >= 0; k--) {
@@ -176,9 +176,6 @@ export class Blizzard implements Weapon {
         swarm.chill(i, chill);
         swarm.damage(i, s.damage, x, z);
       });
-      // Swirling rings of different sizes read as snow whirling inside the storm.
-      const swirl = 0.45 + 0.55 * ((now * 2.3 + k) % 1);
-      ctx.effects?.ring(x, z, radius * swirl, PALE, s.tick * 2);
     }
   }
 

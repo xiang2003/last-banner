@@ -13,6 +13,7 @@ import {
   type ClassId,
   type FactionId,
   type FormationId,
+  type GroundKind,
   type SoldierDef,
   type SoldierId,
   type SynergyId,
@@ -20,7 +21,7 @@ import {
 } from "../../content/army";
 import type { Banners } from "../Banners";
 import type { Effects } from "../../render/Effects";
-import type { Cues } from "../cues";
+import type { CueName, Cues } from "../cues";
 import { AWAKEN } from "../../content/upgrades";
 import { defaultRng, type Rng } from "../../util/rng";
 import type { Blockers, EnemySwarm } from "../EnemySwarm";
@@ -60,8 +61,6 @@ export interface ArmyUpgrades {
 
 const NO_UPGRADES: ArmyUpgrades = { hpMul: 1, damageMul: 1, respawnMul: 1 };
 
-const BRACE_COLOR = 0xc8d4e8;
-
 /** A hero's aura over the army (the paladin's): soldiers near the hero take less, heals do more. */
 export interface HeroGuard {
   radius: number;
@@ -91,23 +90,20 @@ const SHOT_COLORS = {
   lizard: 0xb8e870,
   heaven: 0xfff0b0,
 } as const;
-const MELEE_HIT_COLOR = 0xfff0c0;
 const SHIELD_COLOR = 0x7fc8ff;
 const BERSERK_COLOR = 0xffa030;
-const HEAL_COLOR = 0x7dff9a;
-const DRUM_COLOR = 0xffb050;
 const CHAIN_COLOR = 0x9ad8ff;
 const SACRIFICE_COLOR = 0xffd060;
 const RUNE_COLOR = 0x8ab8ff;
-const GROVE_COLOR = 0x9aff8a;
-const BLAST_COLOR = 0xff9040;
-const RESPAWN_COLOR = 0xffe08a;
 const EMPOWER_COLOR = 0xffd27a;
 const PULSE_SHIELD_COLOR = 0x9ac8ff;
-const CURSE_COLOR = 0xb05aff;
-const VENOM_COLOR = 0x6ac83a;
-const HELLFIRE_COLOR = 0xff4a1a;
-const HOLY_COLOR = 0xffd870;
+/** The cue each kind of soldier's ground sends. */
+const GROUND_CUES = {
+  fire: "burningGround",
+  thorn: "thornGround",
+  venom: "venomGround",
+  holy: "holyGround",
+} as const satisfies Record<GroundKind, CueName>;
 /** Hellfire bursts waiting for the end of the frame (more in one frame are dropped). */
 const MAX_BURSTS = 16;
 /** Plague spreads (poisoned enemies that fell) resolved per frame; more are dropped. */
@@ -232,7 +228,6 @@ export class Army {
   private readonly zUntil = new Float32Array(MAX_ZONES);
   private readonly zNext = new Float32Array(MAX_ZONES);
   private readonly zSlow = new Uint8Array(MAX_ZONES);
-  private readonly zColor = new Uint32Array(MAX_ZONES);
   private readonly zOwner: (Soldier | null)[] = Array.from({ length: MAX_ZONES }, () => null);
   private zoneB = 0;
   // Demon hellfire bursts queued by kills, resolved after the attacks (a burst's own kills do not
@@ -362,7 +357,6 @@ export class Army {
         s.position.set(heroX + Math.cos(a) * 1.5, 0, heroZ + Math.sin(a) * 1.5);
       } else {
         s.position.set(mergeX, 0, mergeZ);
-        this.opts.effects?.ring(mergeX, mergeZ, 1.6, 0xffd060, 0.5);
         this.opts.cues?.emit("merge", mergeX, mergeZ, 0, e.star);
       }
       if (Number.isNaN(mergeX)) this.opts.cues?.emit("recruit", s.position.x, s.position.z);
@@ -481,7 +475,6 @@ export class Army {
     if (this.upgrades.brace && s.hp < s.maxHp * brace.below && now >= s.braceReadyAt) {
       s.braceUntil = now + brace.seconds;
       s.braceReadyAt = now + brace.every;
-      this.opts.effects?.ring(s.position.x, s.position.z, 0.9, BRACE_COLOR, brace.seconds);
       this.opts.cues?.emit("brace", s.position.x, s.position.z);
     }
   }
@@ -512,7 +505,6 @@ export class Army {
       if (Math.hypot(o.position.x - s.position.x, o.position.z - s.position.z) > aid.healRadius) continue;
       o.hp = Math.min(o.maxHp, o.hp + o.maxHp * aid.healShare);
     }
-    this.opts.effects?.ring(s.position.x, s.position.z, aid.healRadius, HEAL_COLOR, 0.5);
     this.opts.cues?.emit("firstAid", s.position.x, s.position.z, aid.healRadius);
   }
 
@@ -527,8 +519,7 @@ export class Army {
     this.hitRoot = 0;
     this.hitShove = 0;
     swarm.forEachAliveInRadius(x, z, SYNERGY.dwarfBlastRadius, this.hitOne);
-    this.opts.effects?.ring(x, z, SYNERGY.dwarfBlastRadius, BLAST_COLOR, 0.45);
-    this.opts.cues?.emit("fireballBlast", x, z, 0, SYNERGY.dwarfBlastRadius);
+    this.opts.cues?.emit("fireballBlast", x, z, SYNERGY.dwarfBlastRadius);
   }
 
   /** Share of damage soldier `s` takes: formation, kingdom armour, its own armour, rune auras. */
@@ -747,7 +738,6 @@ export class Army {
       const until = now + SYNERGY.lizardVenomSeconds;
       swarm.forEachAliveInRadius(x, z, SYNERGY.lizardPlagueRadius, (i) => swarm.envenom(i, dps, until, by));
       if (this.venomLive < until) this.venomLive = until;
-      this.opts.effects?.ring(x, z, SYNERGY.lizardPlagueRadius, VENOM_COLOR, 0.35);
       this.opts.cues?.emit("plague", x, z, SYNERGY.lizardPlagueRadius);
     }
     this.plagues = 0;
@@ -854,7 +844,6 @@ export class Army {
         const px = x + Math.cos(a) * s.def.splash;
         const pz = z + Math.sin(a) * s.def.splash;
         this.lifesteal(s, this.splashAt(s, px, pz, c.radius, s.damage * c.damageMul, 0, 0));
-        this.opts.effects?.blast(px, pz, c.radius, BLAST_COLOR, 0.3);
         this.opts.cues?.emit("soldierBlast", px, pz, c.radius);
       }
     }
@@ -898,7 +887,6 @@ export class Army {
       );
       this.lifesteal(s, dealt);
       if (every.selfHeal) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * every.selfHeal);
-      this.opts.effects?.blast(s.position.x, s.position.z, every.radius, EMPOWER_COLOR, 0.35);
       this.opts.cues?.emit("soldierSlam", s.position.x, s.position.z, every.radius);
       return;
     }
@@ -907,11 +895,9 @@ export class Army {
     if (s.def.splash > 0) {
       const dealt = this.splashAt(s, x, z, s.def.splash, damage, 0, shove, s.position.x, s.position.z);
       this.lifesteal(s, dealt);
-      this.opts.effects?.ring(x, z, s.def.splash, MELEE_HIT_COLOR, 0.18);
       this.opts.cues?.emit("soldierHit", x, z, s.def.splash);
     } else {
       this.lifesteal(s, this.hitEnemy(s, t, damage, s.position.x, s.position.z, 0, shove));
-      this.opts.effects?.ring(x, z, 0.5, MELEE_HIT_COLOR, 0.12);
       this.opts.cues?.emit("soldierHit", x, z, 0);
     }
   }
@@ -931,7 +917,7 @@ export class Army {
     const zone = s.fx.zone!;
     if (this.now < s.zoneReadyAt) return;
     s.zoneReadyAt = this.now + (zone.every ?? 0);
-    this.opts.cues?.emit(zone.slow ? "thornGround" : "burningGround", x, z, zone.radius);
+    this.opts.cues?.emit(GROUND_CUES[zone.kind], x, z, zone.radius, zone.seconds);
     let b = this.zones;
     if (b >= MAX_ZONES) {
       // Full: the oldest patch goes out first.
@@ -945,7 +931,6 @@ export class Army {
     this.zUntil[b] = this.now + zone.seconds;
     this.zNext[b] = this.now;
     this.zSlow[b] = zone.slow ? 1 : 0;
-    this.zColor[b] = zone.color;
     this.zOwner[b] = s;
   }
 
@@ -960,7 +945,6 @@ export class Army {
         this.zUntil[b] = this.zUntil[last];
         this.zNext[b] = this.zNext[last];
         this.zSlow[b] = this.zSlow[last];
-        this.zColor[b] = this.zColor[last];
         this.zOwner[b] = this.zOwner[last];
         this.zOwner[last] = null;
         continue;
@@ -969,7 +953,6 @@ export class Army {
       this.zNext[b] += TICK;
       this.zoneB = b;
       swarm.forEachAliveInRadius(this.zx[b], this.zz[b], this.zr[b], this.zoneOne);
-      this.opts.effects?.blast(this.zx[b], this.zz[b], this.zr[b], this.zColor[b], TICK);
     }
   }
 
@@ -1006,7 +989,6 @@ export class Army {
     if (strike && n > 0) {
       // The last jump comes down as a thunderbolt.
       dealt += this.splashAt(s, px, pz, strike.radius, damage * strike.damageMul, 0, 0);
-      this.opts.effects?.blast(px, pz, strike.radius, CHAIN_COLOR, 0.35);
       this.opts.cues?.emit("thunder", px, pz, strike.radius);
     }
     this.lifesteal(s, dealt);
@@ -1086,22 +1068,12 @@ export class Army {
     const radius = this.supportRange(s, aura.radius);
     const venom = s.def.venom;
     const ward = s.def.ward ?? 0;
-    const color = s.def.curse
-      ? CURSE_COLOR
-      : venom
-        ? VENOM_COLOR
-        : ward
-          ? HOLY_COLOR
-          : aura.damageTaken
-            ? RUNE_COLOR
-            : DRUM_COLOR;
-    this.opts.effects?.ring(x, z, radius, color, 0.5);
     const cue = s.def.curse
       ? "curse"
       : venom
         ? "miasma"
         : ward
-          ? "ward"
+          ? "blessing"
           : aura.damageTaken
             ? "runePulse"
             : "warDrum";
@@ -1136,7 +1108,6 @@ export class Army {
       // Dread: every n-th whisper holds the enemies in it in place.
       const until = now + every.root;
       swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.root(i, until));
-      this.opts.effects?.blast(x, z, radius, CURSE_COLOR, 0.35);
       this.opts.cues?.emit("dread", x, z, radius);
     }
     if (fx.pulseShield) {
@@ -1188,13 +1159,7 @@ export class Army {
       o.hp = Math.min(o.maxHp, o.hp + amount);
       if (shield > 0) o.addShield(shield);
     }
-    this.opts.effects?.ring(
-      pick.position.x,
-      pick.position.z,
-      0.9,
-      shield > 0 ? PULSE_SHIELD_COLOR : HEAL_COLOR,
-      0.4,
-    );
+    if (shield > 0) this.opts.effects?.ring(pick.position.x, pick.position.z, 0.9, PULSE_SHIELD_COLOR, 0.4);
     this.opts.cues?.emit("heal", pick.position.x, pick.position.z, 0, amount);
     return true;
   }
@@ -1220,8 +1185,7 @@ export class Army {
     if (slow && this.swarm) {
       this.swarm.forEachAliveInRadius(x, z, range, (i) => this.swarm!.chill(i, now + slow));
     }
-    this.opts.effects?.ring(x, z, range, GROVE_COLOR, 0.6);
-    this.opts.cues?.emit("heal", x, z, 0, amount);
+    this.opts.cues?.emit("bloom", x, z, range);
   }
 
   private lifesteal(s: Soldier, dealt: number): void {
@@ -1242,7 +1206,6 @@ export class Army {
     hero.hp = hero.maxHp * SYNERGY.kingdomSacrificeHp;
     this.nextSacrifice = now + SYNERGY.kingdomSacrificeEvery;
     this.opts.effects?.ring(hero.position.x, hero.position.z, 1.6, SACRIFICE_COLOR, 0.6);
-    this.opts.effects?.ring(pick.position.x, pick.position.z, 1.2, SACRIFICE_COLOR, 0.6);
     this.opts.cues?.emit("lastStand", pick.position.x, pick.position.z);
     return true;
   }
@@ -1273,7 +1236,6 @@ export class Army {
       const x = this.bx[b];
       const z = this.bz[b];
       this.lifesteal(s, this.splashAt(s, x, z, SYNERGY.demonBurstRadius, this.bDamage[b], 0, 0));
-      this.opts.effects?.blast(x, z, SYNERGY.demonBurstRadius, HELLFIRE_COLOR, 0.3);
       this.opts.cues?.emit("hellfire", x, z, SYNERGY.demonBurstRadius);
       this.bOwner[b] = null;
     }
@@ -1316,7 +1278,6 @@ export class Army {
     const z = swarm.z[pick];
     const radius = SYNERGY.heavenSmiteRadius;
     this.splashAt(by, x, z, radius, by.damage * SYNERGY.heavenSmiteDamage * this.factionDamage(), 0, 0);
-    this.opts.effects?.blast(x, z, radius, HOLY_COLOR, 0.35);
     this.opts.cues?.emit("smite", x, z, radius);
   }
 
@@ -1368,7 +1329,6 @@ export class Army {
     if (this.shieldTimer < SYNERGY.kingdomShieldEvery) return;
     this.shieldTimer -= SYNERGY.kingdomShieldEvery;
     hero.addShield(hero.maxHp * SYNERGY.kingdomShield);
-    this.opts.effects?.ring(hero.position.x, hero.position.z, 1.2, SHIELD_COLOR, 0.5);
     this.opts.cues?.emit("shieldUp", hero.position.x, hero.position.z);
     for (const s of this.soldiers) {
       if (!s.alive) continue;
@@ -1388,14 +1348,12 @@ export class Army {
       if (d <= ARMY.bannerPickupRadius && now - s.fallenAt >= ARMY.bannerArmDelay) {
         s.revive(ARMY.reviveHp);
         if (this.upgrades.medic) s.guardUntil = now + AWAKEN.medic.guardFor;
-        this.opts.effects?.ring(s.position.x, s.position.z, 1.2, 0xffd060, 0.4);
         this.opts.cues?.emit("soldierRevive", s.position.x, s.position.z);
       } else if (now >= s.respawnAt) {
         const a = this.rng() * Math.PI * 2;
         s.position.set(hero.position.x + Math.cos(a) * 1.5, 0, hero.position.z + Math.sin(a) * 1.5);
         s.revive(ARMY.respawnHp);
         if (this.upgrades.medic) s.guardUntil = now + AWAKEN.medic.guardFor;
-        this.opts.effects?.ring(s.position.x, s.position.z, 1.2, RESPAWN_COLOR, 0.5);
         this.opts.cues?.emit("soldierRevive", s.position.x, s.position.z);
       }
     }

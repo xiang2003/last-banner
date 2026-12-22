@@ -514,6 +514,9 @@ export interface Empowered {
   berserk?: number;
 }
 
+/** What a soldier's ground is made of: only looks. */
+export type GroundKind = "fire" | "thorn" | "venom" | "holy";
+
 /** Ground that hurts enemies standing on it for a while (burning, thorny). */
 export interface GroundZone {
   radius: number;
@@ -524,7 +527,7 @@ export interface GroundZone {
   slow?: boolean;
   /** One zone at most this often per soldier (seconds). */
   every?: number;
-  color: number;
+  kind: GroundKind;
 }
 
 /**
@@ -580,12 +583,6 @@ export interface StarTrait {
   text: string;
   fx: TraitFx;
 }
-
-const FIRE = 0xff8030;
-const THORN = 0x6fcf4f;
-const HELLFIRE = 0xff4a1a;
-const VENOM = 0x6ac83a;
-const HOLY = 0xffd870;
 
 /** ★2 and ★3 traits: stars change how a soldier fights, not only its numbers. */
 export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
@@ -657,7 +654,7 @@ export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
     {
       name: "燃燒彈",
       text: "爆炸處燃燒 3 秒，灼傷踏入的敵人",
-      fx: { zone: { radius: 1.8, dpsMul: 0.4, seconds: 3, color: FIRE } },
+      fx: { zone: { radius: 1.8, dpsMul: 0.4, seconds: 3, kind: "fire" } },
     },
     {
       name: "集束炸藥",
@@ -674,7 +671,7 @@ export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
     {
       name: "荊棘地",
       text: "攻擊處長出荊棘 2.5 秒，踏入的敵人受傷並減速",
-      fx: { zone: { radius: 1.3, dpsMul: 0.6, seconds: 2.5, slow: true, every: 1.5, color: THORN } },
+      fx: { zone: { radius: 1.3, dpsMul: 0.6, seconds: 2.5, slow: true, every: 1.5, kind: "thorn" } },
     },
   ],
   ranger: [
@@ -697,7 +694,7 @@ export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
     {
       name: "熔鐵矛",
       text: "攻擊處燒起獄火 2 秒，灼傷踏入的敵人",
-      fx: { zone: { radius: 1.4, dpsMul: 0.5, seconds: 2, every: 2, color: HELLFIRE } },
+      fx: { zone: { radius: 1.4, dpsMul: 0.5, seconds: 2, every: 2, kind: "fire" } },
     },
     {
       name: "獄火之牆",
@@ -709,7 +706,7 @@ export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
     {
       name: "火種",
       text: "戳中的地方留下小火堆，灼傷踏入的敵人",
-      fx: { zone: { radius: 1.1, dpsMul: 0.5, seconds: 2, every: 1.2, color: HELLFIRE } },
+      fx: { zone: { radius: 1.1, dpsMul: 0.5, seconds: 2, every: 1.2, kind: "fire" } },
     },
     {
       name: "爆燃",
@@ -750,7 +747,7 @@ export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
     {
       name: "毒沼",
       text: "飛鏢落點留下毒池 3 秒，毒傷並減速踏入的敵人",
-      fx: { zone: { radius: 1.3, dpsMul: 0.5, seconds: 3, slow: true, every: 1.5, color: VENOM } },
+      fx: { zone: { radius: 1.3, dpsMul: 0.5, seconds: 3, slow: true, every: 1.5, kind: "venom" } },
     },
   ],
   chameleonShaman: [
@@ -778,7 +775,7 @@ export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
     {
       name: "聖光地帶",
       text: "光環落點留下聖光 3 秒，灼傷並減速踏入的敵人",
-      fx: { zone: { radius: 1.3, dpsMul: 0.5, seconds: 3, slow: true, every: 1.5, color: HOLY } },
+      fx: { zone: { radius: 1.3, dpsMul: 0.5, seconds: 3, slow: true, every: 1.5, kind: "holy" } },
     },
   ],
   lightbearer: [

@@ -1,4 +1,3 @@
-import { WEAPON_COLORS } from "../../content/evolutions";
 import { WEAPONS } from "../../content/upgrades";
 import type { CueName } from "../cues";
 import { biggest, densest, segmentDistance } from "./evolved/targeting";
@@ -10,8 +9,6 @@ const FAN = 0.3;
 const RETRY = 0.25;
 /** Seconds between the thrusts of a 連環槍 flurry. */
 const REPEAT_GAP = 0.14;
-/** How long a thrust's streak stays on screen (seconds). */
-const FLASH = 0.15;
 
 /** What one thrust of lances looks like (the base weapon's levels, or an evolved form's stats). */
 export interface LanceSpec {
@@ -52,18 +49,18 @@ export class Lances {
 
   constructor(private readonly look: LanceLook = { thrust: "lanceThrust" }) {}
 
-  update(dt: number, ctx: CombatContext, spec: LanceSpec, color: number): void {
+  update(dt: number, ctx: CombatContext, spec: LanceSpec): void {
     if (this.pending > 0) {
       this.gap -= dt;
       if (this.gap <= 0) {
         this.pending--;
         this.gap += REPEAT_GAP;
-        this.volley(spec, ctx, color);
+        this.volley(spec, ctx);
       }
     }
     this.timer -= dt;
     if (this.timer <= 0) {
-      if (this.volley(spec, ctx, color)) {
+      if (this.volley(spec, ctx)) {
         this.timer += nextCooldown(ctx, spec.cooldown);
         this.pending = spec.repeat ?? 0;
         this.gap = REPEAT_GAP;
@@ -77,7 +74,7 @@ export class Lances {
     this.pending = 0;
   }
 
-  private volley(spec: LanceSpec, ctx: CombatContext, color: number): boolean {
+  private volley(spec: LanceSpec, ctx: CombatContext): boolean {
     const { swarm, heroX, heroZ } = ctx;
     const length = spec.length * ctx.areaMul;
     const n = shots(ctx, spec.count);
@@ -95,12 +92,12 @@ export class Lances {
       gap = FAN;
       aim = Math.atan2(swarm.z[t] - heroZ, swarm.x[t] - heroX) - (gap * (n - 1)) / 2;
     }
-    for (let k = 0; k < n; k++) this.thrust(aim + k * gap, length, spec, ctx, color);
+    for (let k = 0; k < n; k++) this.thrust(aim + k * gap, length, spec, ctx);
     if (this.look.volley) ctx.cues?.emit(this.look.volley, heroX, heroZ);
     return true;
   }
 
-  private thrust(angle: number, length: number, spec: LanceSpec, ctx: CombatContext, color: number): void {
+  private thrust(angle: number, length: number, spec: LanceSpec, ctx: CombatContext): void {
     const { swarm, heroX, heroZ } = ctx;
     this.thrusts++;
     const ex = heroX + Math.cos(angle) * length;
@@ -112,7 +109,6 @@ export class Lances {
       swarm.damage(i, spec.damage * (elite ? spec.eliteMul : 1), heroX, heroZ);
       ctx.cues?.emit(elite ? "lancePierce" : "lanceHit", swarm.x[i], swarm.z[i]);
     });
-    ctx.effects?.zap(heroX, heroZ, ex, ez, color, FLASH);
     if (this.look.thrust) ctx.cues?.emit(this.look.thrust, heroX, heroZ, length, angle);
     if (this.look.tip) ctx.cues?.emit(this.look.tip, ex, ez);
   }
@@ -125,7 +121,7 @@ export class BreakerLance implements Weapon {
   readonly lances = new Lances();
 
   update(dt: number, ctx: CombatContext): void {
-    this.lances.update(dt, ctx, WEAPONS.lance.levels[this.level - 1], WEAPON_COLORS.lance);
+    this.lances.update(dt, ctx, WEAPONS.lance.levels[this.level - 1]);
   }
 
   clear(): void {

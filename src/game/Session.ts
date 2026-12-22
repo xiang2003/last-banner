@@ -652,7 +652,7 @@ export class Session {
         this.onEnd?.(this.report());
       } else if (this.drafts.length > 0) this.openDraft();
     }
-    effects?.update(dt);
+    effects?.update(dt, hero.position.x, hero.position.z);
   }
 
   /** Take card `index` of the open draft. Ignored unless a draft is open. */

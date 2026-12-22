@@ -1,250 +1,581 @@
 import * as THREE from "three";
-import { GroundPatches } from "./GroundPatches";
+import { CONFIG } from "../config";
+import { vfxUniforms } from "./vfx/InstanceRing";
+import { MARK, Marks, markMaterial, type MarkOptions } from "./vfx/Marks";
+import { toneOf, type Tone } from "./vfx/palette";
+import { Shards } from "./vfx/Shards";
+import { Shots, type Shot, type ShotLook } from "./vfx/Shots";
+import { SPARK, Sparks, sparkLook, sparkMaterial, type SparkLook } from "./vfx/Sparks";
+import { Streaks, streakMaterial } from "./vfx/Streaks";
 
-/**
- * Simple pooled combat visuals: expanding rings, blasts, glowing orbs, projectiles and lightning. They stand in for the
- * pixelfx effects planned for M5 and share one interface, so weapons will not change then.
- * All meshes are created up front; nothing is allocated during play.
- */
+const TAU = Math.PI * 2;
+/** Marks that stay longer than this (seconds) are kept apart, so a flurry of quick ones cannot push them out. */
+const LASTING = 1;
+/** The height lightning and thrusts run at. */
+const CHEST = 0.9;
+/** What trails a flying slash: how far behind (m), its half angle, size and strength. */
+const ECHOES = [
+  [0.45, 1, 0.95, 0.65],
+  [0.95, 0.8, 0.85, 0.35],
+] as const;
+/** Seconds a held aura takes to come and go. */
+const AURA_FADE = 0.35;
 
-interface Burst {
-  mesh: THREE.Mesh;
-  material: THREE.MeshBasicMaterial;
-  age: number;
-  duration: number;
-  from: number;
-  to: number;
-  opacity: number;
+interface Aura {
+  shape: number;
+  radius: number;
+  tone: Tone;
+  options: MarkOptions;
+  /** Its brightness once it is all there, and how much of that shows now (0–1). */
+  strength: number;
+  shown: number;
+  held: boolean;
+  born: number;
 }
 
-const BURSTS = 64;
-const ORBS = 96;
-const BOLTS = 64;
-const ZAPS = 48;
-/** Lasting ground patches: poison clouds, fire trails. */
-const PATCHES = 96;
-const ZAP_HEIGHT = 0.9;
-const GROUND_Y = 0.05;
+/** What `ring` and `blast` throw about, made once per colour. */
+interface Debris {
+  sparks: SparkLook;
+  smoke: SparkLook;
+}
 
+/**
+ * Everything combat draws on the field: marks on the ground, sparks, lightning and blades of light,
+ * crystals, and whatever is in flight. Each kind is one pool drawn in one call (src/render/vfx), its
+ * motion worked out on the GPU, so piling effects on costs the CPU next to nothing.
+ *
+ * `ring`, `blast` and `zap` are the plain words anything may use with any colour. The rest are what
+ * the skills' own looks are composed from (src/render/spectacles.ts). Places are always the world's,
+ * also for what then follows the hero (`follow`).
+ */
 export class Effects {
   readonly group = new THREE.Group();
-  private readonly bursts: Burst[] = [];
-  private readonly orbs: THREE.Mesh[] = [];
-  private readonly freeOrbs: THREE.Mesh[] = [];
-  private readonly bolts: THREE.Mesh[] = [];
-  private readonly freeBolts: THREE.Mesh[] = [];
-  private readonly zaps: {
-    mesh: THREE.Mesh;
-    material: THREE.MeshBasicMaterial;
-    age: number;
-    duration: number;
-  }[] = [];
-  private readonly patches = new GroundPatches(PATCHES);
+  /** Share of the particles really thrown (the power saver asks for fewer). */
+  density = 1;
+
+  private readonly uniforms = vfxUniforms();
+  private readonly lasting: Marks;
+  private readonly quick: Marks;
+  private readonly held: Marks;
+  private readonly sparks: Sparks;
+  private readonly glints: Sparks;
+  private readonly cracks: Streaks;
+  private readonly streaks: Streaks;
+  private readonly shards: Shards;
+  private readonly shots: Shots;
+  private readonly auras = new Map<string, Aura>();
+  private readonly debris = new Map<number, Debris>();
+  private time = 0;
+  /** Where the hero stood at the last update: what follows them is kept relative to it. */
+  private heroX = 0;
+  private heroZ = 0;
 
   constructor() {
-    const ring = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2);
-    const disc = new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2);
-    for (let i = 0; i < BURSTS; i++) {
-      const material = new THREE.MeshBasicMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      });
-      const mesh = new THREE.Mesh(i % 2 === 0 ? ring : disc, material);
-      mesh.visible = false;
-      mesh.renderOrder = 2;
-      this.group.add(mesh);
-      this.bursts.push({ mesh, material, age: 0, duration: 0, from: 0, to: 0, opacity: 0 });
-    }
-
-    this.group.add(this.patches.mesh);
-
-    const orbGeometry = new THREE.IcosahedronGeometry(0.22, 0);
-    for (let i = 0; i < ORBS; i++) {
-      const orb = new THREE.Mesh(orbGeometry, new THREE.MeshBasicMaterial());
-      orb.visible = false;
-      this.group.add(orb);
-      this.orbs.push(orb);
-      this.freeOrbs.push(orb);
-    }
-
-    // Arrows and thrown axes: a thin stick pointing along its local −Z, like the units.
-    const boltGeometry = new THREE.BoxGeometry(0.07, 0.07, 0.55);
-    for (let i = 0; i < BOLTS; i++) {
-      const bolt = new THREE.Mesh(boltGeometry, new THREE.MeshBasicMaterial());
-      bolt.visible = false;
-      this.group.add(bolt);
-      this.bolts.push(bolt);
-      this.freeBolts.push(bolt);
-    }
-    // Lightning: a unit-long stick along local +Z, stretched between two points.
-    const zapGeometry = new THREE.BoxGeometry(0.09, 0.09, 1).translate(0, 0, 0.5);
-    for (let i = 0; i < ZAPS; i++) {
-      const material = new THREE.MeshBasicMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      });
-      const mesh = new THREE.Mesh(zapGeometry, material);
-      mesh.visible = false;
-      mesh.renderOrder = 3;
-      this.group.add(mesh);
-      this.zaps.push({ mesh, material, age: 0, duration: 0 });
-    }
+    const u = this.uniforms;
+    // One game pixel is this much ground at the default zoom: nothing is drawn thinner.
+    u.uPixel.value = CONFIG.viewHeightMeters / CONFIG.pixelHeight;
+    // Below the enemies' warnings (HazardView, 1 to 4), which must read through anything.
+    const onGround = markMaterial(u);
+    this.lasting = new Marks(onGround, 160, 0);
+    this.held = new Marks(onGround, 12, 0.2);
+    this.quick = new Marks(onGround, 224, 0.4);
+    const inAir = sparkMaterial(u);
+    this.glints = new Sparks(inAir, 640, 5.5);
+    this.sparks = new Sparks(inAir, 1600, 6);
+    this.cracks = new Streaks(streakMaterial(u, false), 32, 0.6);
+    this.streaks = new Streaks(streakMaterial(u, true), 192, 7);
+    this.shards = new Shards(u, 160, 0);
+    this.shots = new Shots(u, this.glints, this.sparks, CONFIG.cameraPitchDeg);
+    for (const pool of this.pools()) this.group.add(pool.mesh);
+    this.group.add(this.shots.group);
   }
 
-  /** A short-lived streak of light from (x1, z1) to (x2, z2), like a lightning arc. */
-  zap(x1: number, z1: number, x2: number, z2: number, color: number, duration = 0.18): void {
-    let pick = this.zaps[0];
-    for (const z of this.zaps) {
-      if (!z.mesh.visible) {
-        pick = z;
-        break;
-      }
-      if (z.age / z.duration > pick.age / pick.duration) pick = z;
-    }
-    const len = Math.hypot(x2 - x1, z2 - z1);
-    pick.mesh.position.set(x1, ZAP_HEIGHT, z1);
-    pick.mesh.rotation.set(0, Math.atan2(x2 - x1, z2 - z1), 0);
-    pick.mesh.scale.set(1, 1, Math.max(0.01, len));
-    pick.material.color.setHex(color);
-    pick.material.opacity = 1;
-    pick.age = 0;
-    pick.duration = duration;
-    pick.mesh.visible = true;
+  /** The effects' own clock (seconds): it stands still while the game does. */
+  get now(): number {
+    return this.time;
   }
 
-  /** A ring that expands from 30% to full `radius` and fades. */
+  // Plain words, in any colour.
+
+  /** A shock front racing out to `radius`. */
   ring(x: number, z: number, radius: number, color: number, duration = 0.25): void {
-    this.burst(0, x, z, radius * 0.3, radius, color, duration, 0.9);
+    const tone = toneOf(color);
+    this.mark(MARK.shock, x, z, radius, duration * 1.4, tone, { from: 0.25, param: 0.3 });
+    if (radius >= 1)
+      this.rim(this.debrisOf(color).sparks, 3 + radius * 2, x, z, radius * 0.5, radius * 2.4, 1.6);
   }
 
-  /** A filled flash plus a ring: an explosion footprint of `radius`. */
+  /** An explosion of `radius`: a flash, its shock front, sparks and smoke. */
   blast(x: number, z: number, radius: number, color: number, duration = 0.3): void {
-    this.burst(1, x, z, radius * 0.2, radius, color, duration, 0.55);
-    this.burst(0, x, z, radius * 0.5, radius * 1.05, color, duration * 1.2, 0.9);
+    const tone = toneOf(color);
+    const { sparks, smoke } = this.debrisOf(color);
+    this.mark(MARK.glow, x, z, radius * 1.7, duration * 1.5, tone);
+    this.mark(MARK.flash, x, z, radius, duration * 1.7, tone, { from: 0.35 });
+    this.mark(MARK.shock, x, z, radius * 1.12, duration * 1.6, tone, { from: 0.4, param: 0.24 });
+    this.burst(sparks, 4 + radius * 4, x, 0.3, z, 2 + radius * 2.2, 3.2);
+    this.burst(smoke, 1 + radius * 1.6, x, 0.2, z, radius * 1.3, 1.2);
+  }
+
+  /** Lightning from (x1, z1) to (x2, z2), at chest height. */
+  zap(x1: number, z1: number, x2: number, z2: number, color: number, duration = 0.18): void {
+    const tone = toneOf(color);
+    this.bolt(x1, CHEST, z1, x2, CHEST, z2, tone, 0.17, duration * 1.5);
+    this.bolt(x1, CHEST, z1, x2, CHEST, z2, tone, 0.07, duration * 1.9);
+    // It lights the ground it passes over.
+    const near = Math.max(1.2, Math.hypot(x2 - x1, z2 - z1) * 0.7);
+    this.mark(MARK.glow, (x1 + x2) / 2, (z1 + z2) / 2, near, duration * 1.6, tone, { alpha: 0.6 });
+    this.burst(this.debrisOf(color).sparks, 3, x2, CHEST, z2, 3, 2);
+  }
+
+  // Marks on the ground (MARK).
+
+  mark(
+    shape: number,
+    x: number,
+    z: number,
+    radius: number,
+    life: number,
+    tone: Tone,
+    options?: MarkOptions,
+  ): void {
+    const pool = life + (options?.delay ?? 0) > LASTING ? this.lasting : this.quick;
+    if (options?.follow) {
+      x -= this.heroX;
+      z -= this.heroZ;
+    }
+    pool.add(shape, this.time, x, z, radius, life, tone.bright, tone.base, options);
   }
 
   /**
-   * A patch of ground (poison, fire) of `radius` that stays for `duration` seconds, fading in and
-   * out. When all are in use, the one nearest its end makes room.
+   * A mark round the hero that stays for as long as this is called every frame, coming and going
+   * softly. `id` tells one from another.
    */
-  patch(x: number, z: number, radius: number, color: number, duration: number, opacity = 0.32): void {
-    this.patches.add(x, z, radius, color, duration, opacity);
-  }
-
-  /** Patches showing right now (for tests). */
-  get patchesShown(): number {
-    return this.patches.shown;
-  }
-
-  /** Take a glowing orb from the pool (null if all are in flight). */
-  acquireOrb(color = 0xffa040): THREE.Mesh | null {
-    const orb = this.freeOrbs.pop() ?? null;
-    if (orb) {
-      // Some weapons resize their orbs; every new user starts from the plain size.
-      orb.scale.set(1, 1, 1);
-      (orb.material as THREE.MeshBasicMaterial).color.setHex(color);
-      orb.visible = true;
+  aura(id: string, shape: number, radius: number, tone: Tone, options: MarkOptions = {}): void {
+    let aura = this.auras.get(id);
+    if (!aura) {
+      const seeded = { ...options, follow: true, seed: Math.random() };
+      const strength = options.alpha ?? 1;
+      aura = { shape, radius, tone, options: seeded, strength, shown: 0, held: true, born: this.time };
+      this.auras.set(id, aura);
     }
-    return orb;
+    aura.held = true;
+    aura.radius = radius;
   }
 
-  /** Return an orb to the pool. Releasing one that is already free does nothing. */
-  releaseOrb(orb: THREE.Mesh): void {
-    if (!orb.visible) return;
-    orb.visible = false;
-    this.freeOrbs.push(orb);
+  // Sparks: `count` is what is thrown at full density.
+
+  /** Throw sparks every way from one point: up to `speed` m/s outward and `up` m/s upward. */
+  burst(
+    look: SparkLook,
+    count: number,
+    x: number,
+    y: number,
+    z: number,
+    speed: number,
+    up: number,
+    delay = 0,
+  ): void {
+    this.fan(look, count, x, y, z, 0, Math.PI, speed, up, delay);
   }
 
-  /** Take a projectile stick from the pool (null if all are in flight). */
-  acquireBolt(color: number): THREE.Mesh | null {
-    const bolt = this.freeBolts.pop() ?? null;
-    if (bolt) {
-      bolt.scale.set(1, 1, 1);
-      (bolt.material as THREE.MeshBasicMaterial).color.setHex(color);
-      bolt.visible = true;
-    }
-    return bolt;
-  }
-
-  /** Return a projectile stick to the pool. Releasing one that is already free does nothing. */
-  releaseBolt(bolt: THREE.Mesh): void {
-    if (!bolt.visible) return;
-    bolt.visible = false;
-    this.freeBolts.push(bolt);
-  }
-
-  update(dt: number): void {
-    for (const b of this.bursts) {
-      if (!b.mesh.visible) continue;
-      b.age += dt;
-      const t = b.age / b.duration;
-      if (t >= 1) {
-        b.mesh.visible = false;
-        continue;
-      }
-      const ease = 1 - (1 - t) * (1 - t);
-      const s = b.from + (b.to - b.from) * ease;
-      b.mesh.scale.set(s, 1, s);
-      b.material.opacity = b.opacity * (1 - t);
-    }
-    for (const z of this.zaps) {
-      if (!z.mesh.visible) continue;
-      z.age += dt;
-      if (z.age >= z.duration) z.mesh.visible = false;
-      else z.material.opacity = 1 - z.age / z.duration;
-    }
-    this.patches.update(dt);
-  }
-
-  clear(): void {
-    for (const b of this.bursts) b.mesh.visible = false;
-    for (const z of this.zaps) z.mesh.visible = false;
-    this.patches.clear();
-    this.freeOrbs.length = 0;
-    for (const orb of this.orbs) {
-      orb.visible = false;
-      this.freeOrbs.push(orb);
-    }
-    this.freeBolts.length = 0;
-    for (const bolt of this.bolts) {
-      bolt.visible = false;
-      this.freeBolts.push(bolt);
+  /** Throw sparks along `heading`, up to `half` radians to either side. */
+  fan(
+    look: SparkLook,
+    count: number,
+    x: number,
+    y: number,
+    z: number,
+    heading: number,
+    half: number,
+    speed: number,
+    up: number,
+    delay = 0,
+  ): void {
+    const n = this.many(count);
+    for (let k = 0; k < n; k++) {
+      const a = heading + (((k + Math.random()) / n) * 2 - 1) * half;
+      const v = speed * (0.4 + Math.random() * 0.6);
+      const vy = up * (0.35 + Math.random() * 0.65);
+      this.sparks.fly(look, this.time + delay, x, y, z, Math.cos(a) * v, vy, Math.sin(a) * v);
     }
   }
 
-  /** `shape` 0 = ring, 1 = disc (bursts alternate shapes by index). */
-  private burst(
-    shape: 0 | 1,
+  /** Throw sparks off a circle: outward at `speed` (inward if negative), dragged round by `turn` m/s. */
+  rim(
+    look: SparkLook,
+    count: number,
+    x: number,
+    z: number,
+    radius: number,
+    speed: number,
+    up: number,
+    turn = 0,
+    delay = 0,
+  ): void {
+    const n = this.many(count);
+    for (let k = 0; k < n; k++) {
+      const a = ((k + Math.random()) / n) * TAU;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const v = speed * (0.6 + Math.random() * 0.4);
+      const vy = up * (0.35 + Math.random() * 0.65);
+      const born = this.time + delay;
+      this.sparks.fly(
+        look,
+        born,
+        x + c * radius,
+        0.15,
+        z + s * radius,
+        c * v - s * turn,
+        vy,
+        s * v + c * turn,
+      );
+    }
+  }
+
+  /** Let sparks rise at `up` m/s from anywhere in a circle, over `over` seconds. */
+  rise(
+    look: SparkLook,
+    count: number,
+    x: number,
+    z: number,
+    radius: number,
+    up: number,
+    over = 0,
+    follow = false,
+  ): void {
+    const n = this.many(count);
+    if (follow) {
+      x -= this.heroX;
+      z -= this.heroZ;
+    }
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * TAU;
+      const r = Math.sqrt(Math.random()) * radius;
+      const born = this.time + Math.random() * over;
+      const vy = up * (0.6 + Math.random() * 0.4);
+      this.sparks.fly(look, born, x + Math.cos(a) * r, 0.1, z + Math.sin(a) * r, 0, vy, 0, follow);
+    }
+  }
+
+  /**
+   * Send sparks round a point: from circles about `from` m wide to `to`, at `turn` radians a second,
+   * climbing `up` m/s from height `y`, over `over` seconds.
+   */
+  spiral(
+    look: SparkLook,
+    count: number,
     x: number,
     z: number,
     from: number,
     to: number,
-    color: number,
-    duration: number,
-    opacity: number,
+    turn: number,
+    up: number,
+    y = 0.2,
+    over = 0,
+    follow = false,
   ): void {
-    // Oldest-first reuse: take a free burst of the right shape, else recycle the most advanced one.
-    let pick: Burst | undefined;
-    for (let i = shape; i < this.bursts.length; i += 2) {
-      const b = this.bursts[i];
-      if (!b.mesh.visible) {
-        pick = b;
-        break;
-      }
-      if (!pick || b.age / b.duration > pick.age / pick.duration) pick = b;
+    const n = this.many(count);
+    if (follow) {
+      x -= this.heroX;
+      z -= this.heroZ;
     }
-    if (!pick) return;
-    pick.mesh.position.set(x, GROUND_Y, z);
-    pick.mesh.scale.set(from, 1, from);
-    pick.material.color.setHex(color);
-    pick.material.opacity = opacity;
-    pick.age = 0;
-    pick.duration = duration;
-    pick.from = from;
-    pick.to = to;
-    pick.opacity = opacity;
-    pick.mesh.visible = true;
+    for (let k = 0; k < n; k++) {
+      const a = ((k + Math.random() * 0.6) / n) * TAU;
+      const r = from * (0.75 + Math.random() * 0.35);
+      const born = this.time + Math.random() * over;
+      this.sparks.orbit(look, born, x, y, z, r, to, a, turn, up * (0.7 + Math.random() * 0.6), follow);
+    }
+  }
+
+  /** One spark, exactly so. */
+  spark(
+    look: SparkLook,
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    delay = 0,
+  ): void {
+    this.sparks.fly(look, this.time + delay, x, y, z, vx, vy, vz);
+  }
+
+  // Lines of light.
+
+  /** Jagged lightning between two points; `width` is half its thickness (m). */
+  bolt(
+    x1: number,
+    y1: number,
+    z1: number,
+    x2: number,
+    y2: number,
+    z2: number,
+    tone: Tone,
+    width = 0.1,
+    life = 0.25,
+  ): void {
+    this.streaks.bolt(this.time, x1, y1, z1, x2, y2, z2, width, tone.bright, tone.base, life);
+  }
+
+  /**
+   * A blade's sweep round (x, z): `radius` is how far its edge reaches, `half` radians each side of
+   * `heading` (negative sweeps the other way), `width` how much of the circle it cuts through.
+   */
+  slash(
+    x: number,
+    z: number,
+    heading: number,
+    half: number,
+    radius: number,
+    width: number,
+    tone: Tone,
+    life = 0.28,
+    options: { y?: number; alpha?: number; delay?: number; follow?: boolean; tilt?: number } = {},
+  ): void {
+    if (options.follow) {
+      x -= this.heroX;
+      z -= this.heroZ;
+    }
+    this.streaks.arc(
+      this.time + (options.delay ?? 0),
+      x,
+      options.y ?? 0.6,
+      z,
+      heading,
+      half,
+      radius,
+      width,
+      tone.bright,
+      tone.base,
+      life,
+      0,
+      options.follow,
+      options.alpha,
+      options.tilt,
+    );
+  }
+
+  /**
+   * A crescent flying from (x, z) along `heading`, `speed` m/s for `range` metres, that hits `width`
+   * metres to each side.
+   */
+  flyingSlash(
+    x: number,
+    z: number,
+    heading: number,
+    width: number,
+    speed: number,
+    range: number,
+    tone: Tone,
+  ): void {
+    // The crescent is a piece of a circle: its middle leads, `width` ahead of what it hits.
+    const r = width * 1.5;
+    const life = range / speed;
+    const ox = x - Math.cos(heading) * r * 0.6;
+    const oz = z - Math.sin(heading) * r * 0.6;
+    const { bright, base } = tone;
+    this.streaks.arc(this.time, ox, 0.6, oz, heading, 1.2, r, r * 0.75, bright, base, life, speed);
+    // Two fainter ones on its heels.
+    for (const [back, half, size, alpha] of ECHOES) {
+      const bx = ox - Math.cos(heading) * back;
+      const bz = oz - Math.sin(heading) * back;
+      const thick = r * size * 0.5;
+      this.streaks.arc(
+        this.time,
+        bx,
+        0.4,
+        bz,
+        heading,
+        half,
+        r * size,
+        thick,
+        bright,
+        base,
+        life,
+        speed,
+        false,
+        alpha,
+      );
+    }
+  }
+
+  /** A spear of light shot from one point to another. */
+  thrust(x1: number, z1: number, x2: number, z2: number, tone: Tone, width = 0.22, life = 0.24): void {
+    this.streaks.thrust(this.time, x1, CHEST * 0.8, z1, x2, z2, width, tone.bright, tone.base, life);
+  }
+
+  /** A steady beam from the hero to a point `dx`, `dz` away from them. */
+  beam(dx: number, dz: number, tone: Tone, width: number, life: number): void {
+    const y = CHEST * 0.8;
+    this.streaks.beam(this.time, 0, y, 0, dx, y, dz, width, tone.bright, tone.base, life, true);
+  }
+
+  /** A jet of fire from the hero to a point `dx`, `dz` away from them, `width` to each side there. */
+  jet(dx: number, dz: number, tone: Tone, width: number, life: number): void {
+    const y = CHEST * 0.8;
+    this.streaks.jet(this.time, 0, y, 0, dx, y * 0.5, dz, width, tone.bright, tone.base, life, true);
+  }
+
+  /** The ground torn open from one point to another. */
+  rift(x1: number, z1: number, x2: number, z2: number, tone: Tone, width: number, life: number): void {
+    this.cracks.rift(this.time, x1, z1, x2, z2, width, tone.bright, tone.base, life);
+  }
+
+  /** A shaft of light from the sky, `width` half its thickness. */
+  pillar(
+    x: number,
+    z: number,
+    tone: Tone,
+    width: number,
+    life = 0.6,
+    height = 12,
+    options: { delay?: number; alpha?: number; follow?: boolean } = {},
+  ): void {
+    const born = this.time + (options.delay ?? 0);
+    if (options.follow) {
+      x -= this.heroX;
+      z -= this.heroZ;
+    }
+    this.streaks.shaft(
+      born,
+      x,
+      z,
+      height,
+      width,
+      tone.bright,
+      tone.base,
+      life,
+      options.follow,
+      options.alpha,
+    );
+  }
+
+  // Things that stand, and things that fly.
+
+  /** A spike of ice or stone bursting out of the ground, leaning along `heading`. */
+  spike(
+    x: number,
+    z: number,
+    height: number,
+    heading: number,
+    tone: Tone,
+    life: number,
+    stone = false,
+    delay = 0,
+    lean = 0.35,
+  ): void {
+    this.shards.add(
+      this.time,
+      x,
+      z,
+      height,
+      height * (stone ? 0.36 : 0.2),
+      heading,
+      lean,
+      tone.base,
+      tone.deep,
+      life,
+      stone,
+      delay,
+    );
+  }
+
+  /** Take a thing that flies; null if too many are in the air. Its taker moves it (`position`…). */
+  acquireShot(look: ShotLook, color: number): Shot | null {
+    return this.shots.acquire(look, color);
+  }
+
+  /** Give a shot back. Giving back one that is already free does nothing. */
+  releaseShot(shot: Shot): void {
+    this.shots.release(shot);
+  }
+
+  // The frame.
+
+  /** Advance by `dt` (simulation seconds); (heroX, heroZ) is where the hero stands now. */
+  update(dt: number, heroX = 0, heroZ = 0): void {
+    this.time += dt;
+    this.heroX = heroX;
+    this.heroZ = heroZ;
+    this.uniforms.uTime.value = this.time;
+    this.uniforms.uHero.value.set(heroX, heroZ);
+    this.held.clear();
+    for (const [id, a] of this.auras) {
+      a.shown = Math.min(1, a.shown + (a.held ? dt : -dt) / AURA_FADE);
+      a.held = false;
+      if (a.shown <= 0) this.auras.delete(id);
+      else {
+        a.options.alpha = a.shown * a.strength;
+        this.held.add(a.shape, a.born, 0, 0, a.radius, 1e6, a.tone.bright, a.tone.base, a.options);
+      }
+    }
+    this.shots.update(dt, this.time, this.density);
+    for (const pool of this.pools()) pool.commit(this.time);
+  }
+
+  /** Forget all that is only there to be seen; what is in flight stays with whoever fired it. */
+  sweep(): void {
+    for (const pool of this.pools()) pool.clear();
+    this.auras.clear();
+  }
+
+  /** Back to an empty field (a new run). Anyone still holding a shot must have let go of it. */
+  clear(): void {
+    this.sweep();
+    this.shots.clear();
+    this.time = 0;
+  }
+
+  private pools(): readonly (Marks | Sparks | Streaks | Shards)[] {
+    return (this.poolList ??= [
+      this.lasting,
+      this.held,
+      this.quick,
+      this.glints,
+      this.sparks,
+      this.cracks,
+      this.streaks,
+      this.shards,
+    ]);
+  }
+  private poolList: readonly (Marks | Sparks | Streaks | Shards)[] | undefined;
+
+  /** How many of `count` to throw at this density; the odd fraction comes up now and then. */
+  private many(count: number): number {
+    return Math.floor(count * this.density + Math.random());
+  }
+
+  private debrisOf(color: number): Debris {
+    let made = this.debris.get(color);
+    if (!made) {
+      const tone = toneOf(color);
+      made = {
+        sparks: sparkLook({
+          shape: SPARK.streak,
+          color: tone.hot,
+          endColor: tone.base,
+          life: 0.38,
+          size: 0.11,
+          endSize: 0.05,
+          gravity: 9,
+          drag: 2.5,
+        }),
+        smoke: sparkLook({
+          shape: SPARK.puff,
+          color: tone.base,
+          endColor: tone.deep,
+          life: 0.5,
+          size: 0.5,
+          endSize: 0.8,
+          gravity: -1,
+          drag: 3,
+          solid: true,
+        }),
+      };
+      this.debris.set(color, made);
+    }
+    return made;
   }
 }

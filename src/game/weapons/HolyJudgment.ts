@@ -3,7 +3,6 @@ import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
 
 const MAX_MARKS = 8;
 const RANGE = 10;
-const COLOR = 0xffe08a;
 
 /**
  * 聖光審判: marks the ground under nearby enemies; a moment later a pillar of light lands on each
@@ -37,7 +36,7 @@ export class HolyJudgment implements Weapon {
         this.x[m] = swarm.x[this.targets[k]];
         this.z[m] = swarm.z[this.targets[k]];
         this.landAt[m] = ctx.now + stats.delay;
-        ctx.effects?.ring(this.x[m], this.z[m], radius, COLOR, stats.delay);
+        ctx.cues?.emit("holyMark", this.x[m], this.z[m], radius, stats.delay);
       }
     }
     for (let m = this.marks - 1; m >= 0; m--) {
@@ -45,7 +44,6 @@ export class HolyJudgment implements Weapon {
       const x = this.x[m];
       const z = this.z[m];
       ctx.swarm.forEachAliveInRadius(x, z, radius, (i) => ctx.swarm.damage(i, stats.damage, x, z));
-      ctx.effects?.blast(x, z, radius, COLOR, 0.35);
       ctx.cues?.emit("holyStrike", x, z, radius);
       const last = --this.marks;
       this.x[m] = this.x[last];

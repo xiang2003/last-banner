@@ -10,7 +10,7 @@ export class DragonLance implements Weapon {
   readonly lances = new Lances({ thrust: "dragonThrust", tip: "dragonTip" });
 
   update(dt: number, ctx: CombatContext): void {
-    this.lances.update(dt, ctx, EVOLUTIONS.lance.dragonLance.stats, 0xffb040);
+    this.lances.update(dt, ctx, EVOLUTIONS.lance.dragonLance.stats);
   }
 
   clear(): void {
@@ -26,7 +26,7 @@ export class LanceFlurry implements Weapon {
   readonly lances = new Lances({ thrust: "flurryThrust" });
 
   update(dt: number, ctx: CombatContext): void {
-    this.lances.update(dt, ctx, EVOLUTIONS.lance.lanceFlurry.stats, 0xc8f0ff);
+    this.lances.update(dt, ctx, EVOLUTIONS.lance.lanceFlurry.stats);
   }
 
   clear(): void {
@@ -39,10 +39,10 @@ export class CrossLances implements Weapon {
   readonly id = "lance" as const;
   readonly form = "crossLances" as const;
   level = 5;
-  readonly lances = new Lances({ volley: "crossLances" });
+  readonly lances = new Lances({ thrust: "crossThrust", volley: "crossLances" });
 
   update(dt: number, ctx: CombatContext): void {
-    this.lances.update(dt, ctx, EVOLUTIONS.lance.crossLances.stats, 0xffe08a);
+    this.lances.update(dt, ctx, EVOLUTIONS.lance.crossLances.stats);
   }
 
   clear(): void {

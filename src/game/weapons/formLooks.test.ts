@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ENEMY_INDEX } from "../../content/enemies";
+import { formsOf } from "../../content/evolutions";
+import { WEAPONS, type WeaponId } from "../../content/upgrades";
+import { Effects } from "../../render/Effects";
+import { SPECTACLES } from "../../render/spectacles";
 import { makeSwarm } from "../../test-support/fixtures";
 import { CueLog, type CueName } from "../cues";
 import { ArcaneBeam, SplittingMissiles } from "./evolved/arcane";
@@ -12,9 +16,11 @@ import { HolyCross, JudgmentHammer, Sanctuary } from "./evolved/holy";
 import { Avalanche, Fissure, ThunderGod } from "./evolved/quake";
 import { CrossLances, DragonLance, LanceFlurry } from "./evolved/lance";
 import { Corrosion, Miasma, Plague } from "./evolved/poison";
+import { createEvolved } from "./evolved";
 import { HolyRing, SpikedShield } from "./evolved/shield";
 import { Firestorm, Scorched } from "./evolved/trail";
 import { BladeStorm, BloodWhirl, RendingWave } from "./evolved/whirl";
+import { createWeapon } from "./index";
 import { BreakerLance } from "./Lance";
 import type { CombatContext, Weapon } from "./Weapon";
 
@@ -22,9 +28,9 @@ const STEP = 1 / 60;
 
 /**
  * Run `w` for `seconds` with the hero at (0, 0) among rings of enemies of `hp` (and an elite), and
- * return the cues it sent.
+ * return the cues it sent. With `effects`, what it draws itself (shots in flight) goes there.
  */
-function cuesOf(w: Weapon, seconds: number, hp = 1e6): CueLog {
+function cuesOf(w: Weapon, seconds: number, hp = 1e6, effects?: Effects): CueLog {
   const { swarm, time } = makeSwarm({ knockback: 0, capacity: 400 });
   for (const r of [1, 1.6, 2.2, 3, 4, 5.5, 7]) {
     for (let k = 0; k < 8; k++) {
@@ -34,13 +40,24 @@ function cuesOf(w: Weapon, seconds: number, hp = 1e6): CueLog {
   }
   swarm.spawnAt(0, -4.5, 1e6, ENEMY_INDEX.boneGolem);
   const cues = new CueLog();
-  const ctx: CombatContext = { swarm, cues, heroX: 0, heroZ: 0, now: 0, areaMul: 1, cooldownMul: 1 };
+  const ctx: CombatContext = {
+    swarm,
+    cues,
+    effects,
+    heroX: 0,
+    heroZ: 0,
+    now: 0,
+    areaMul: 1,
+    cooldownMul: 1,
+  };
   for (let t = 0; t < seconds; t += STEP) {
     ctx.now += STEP;
     time.value = ctx.now;
     w.update(STEP, ctx);
     swarm.update(0, 0, 0, 0.5, 0.25);
+    effects?.update(STEP);
   }
+  if (effects) w.clear(ctx);
   return cues;
 }
 
@@ -54,9 +71,9 @@ const forms: [string, () => Weapon, CueName[], number?][] = [
   ["斧刃風暴", () => new AxeStorm(), ["axeCircle"]],
   ["聖盾環", () => new HolyRing(), ["holyShieldHit"]],
   ["尖刺盾", () => new SpikedShield(), ["spikeHit"]],
-  ["瘟疫", () => new Plague(), ["plagueSpread"], 40],
-  ["腐蝕", () => new Corrosion(), ["corrode"]],
-  ["毒沼", () => new Miasma(), ["bogBurst"]],
+  ["瘟疫", () => new Plague(), ["plagueFlask", "plagueLaid", "plagueSpread"], 40],
+  ["腐蝕", () => new Corrosion(), ["acidFlask", "acidLaid", "corrode"]],
+  ["毒沼", () => new Miasma(), ["bogBurst", "bogLaid"]],
   ["焦土", () => new Scorched(), ["scorch"]],
   ["殘影連斬", () => new Afterimage(), ["afterimageSlash"]],
   ["狂刃亂舞", () => new FrenzyEdge(), ["frenzyStack"]],
@@ -73,17 +90,34 @@ const forms: [string, () => Weapon, CueName[], number?][] = [
   ["永凍領域", () => new Permafrost(), ["permafrost", "permafrostPulse"]],
   ["碎冰", () => new Shatter(), ["shatter"], 30],
   ["暴風雪", () => new Blizzard(), ["blizzard"]],
-  ["分裂飛彈", () => new SplittingMissiles(), ["splitHit"]],
+  ["分裂飛彈", () => new SplittingMissiles(), ["splitHit", "splinterHit"]],
   ["奧術光束", () => new ArcaneBeam(), ["arcaneBeam"]],
   ["聖光十字", () => new HolyCross(), ["holyCross"]],
   ["聖域", () => new Sanctuary(), ["sanctuary"]],
-  ["審判之錘", () => new JudgmentHammer(), ["hammer"]],
+  ["審判之錘", () => new JudgmentHammer(), ["hammerFall", "hammer"]],
   ["真空刃", () => new VacuumBlade(), ["vacuumBlade"]],
   ["地裂", () => new Fissure(), ["fissure"]],
   ["雷神之錘", () => new ThunderGod(), ["thunderGod"]],
   ["山崩", () => new Avalanche(), ["avalanche"]],
   ["火龍捲", () => new Firestorm(), ["firestorm"]],
 ];
+
+describe("every weapon on the field", () => {
+  const all = (Object.keys(WEAPONS) as WeaponId[]).flatMap((id): [string, () => Weapon][] => [
+    [id, () => createWeapon(id)],
+    ...formsOf(id).map((form): [string, () => Weapon] => [form, () => createEvolved(form)]),
+  ]);
+
+  it.each(all)("%s: whatever it announces has a look, and it takes its shots back", (_, make) => {
+    const effects = new Effects();
+    // Tough enough to be hit again and again, weak enough that some fall.
+    const cues = cuesOf(make(), 8, 400, effects);
+    const names = [...new Set(cues.list.map((c) => c.name))];
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name) => !SPECTACLES[name])).toEqual([]);
+    for (let free = 0; free < 200; free++) expect(effects.acquireShot("arrow", 0xffffff)).not.toBeNull();
+  });
+});
 
 describe("evolved forms' own looks", () => {
   it.each(forms)("%s sends its own cues", (_, make, names, hp) => {
@@ -125,8 +159,8 @@ describe("evolved forms' own looks", () => {
     // Four waves a swing, a quarter turn apart.
     const turns = waves.slice(0, 4).map((c) => c.value);
     expect(turns[1] - turns[0]).toBeCloseTo(Math.PI / 2, 5);
-    // 地裂 shows every other fissure: three rifts for its six lines.
+    // 地裂 shows every one of its six fissures.
     const fissures = cuesOf(new Fissure(), 0.9).count("fissure");
-    expect(fissures).toBe(3);
+    expect(fissures).toBe(6);
   });
 });

@@ -1,5 +1,5 @@
-import type * as THREE from "three";
 import { WEAPONS } from "../../content/upgrades";
+import type { Shot } from "../../render/vfx/Shots";
 import type { CueName } from "../cues";
 import { biggest } from "./evolved/targeting";
 import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
@@ -9,7 +9,6 @@ const MAX_FLASKS = 12;
 const RANGE = 10;
 const SPEED = 11;
 const HEIGHT = 0.9;
-export const POISON_COLOR = 0x7ad03a;
 
 /** What one throw of clouds looks like (the base weapon's levels, or an evolved form's stats). */
 export interface CloudSpec {
@@ -20,6 +19,14 @@ export interface CloudSpec {
   cooldown: number;
   tick: number;
 }
+
+/** How the clouds look: the flask's colour, and what is announced when it bursts and spreads. */
+export interface CloudLook {
+  color: number;
+  burst: CueName;
+  cloud: CueName;
+}
+const GREEN: CloudLook = { color: 0x7ad03a, burst: "flask", cloud: "cloudLaid" };
 
 /** What an evolved form adds to the clouds. */
 export interface CloudHooks {
@@ -44,12 +51,11 @@ export class Clouds {
   private readonly dx = new Float32Array(MAX_FLASKS);
   private readonly dz = new Float32Array(MAX_FLASKS);
   private readonly left = new Float32Array(MAX_FLASKS);
-  private readonly orbs: (THREE.Mesh | null)[] = Array.from({ length: MAX_FLASKS }, () => null);
+  private readonly orbs: (Shot | null)[] = Array.from({ length: MAX_FLASKS }, () => null);
 
-  /** `burstCue`: what a flask bursting looks like (a form's own). */
   constructor(
     cap: number,
-    private readonly burstCue: CueName = "flask",
+    private readonly look = GREEN,
   ) {
     this.zones = new GroundZones(cap);
   }
@@ -83,7 +89,7 @@ export class Clouds {
   /** Lay a cloud at (x, z): a flask's burst, or a spreading plague. False if there was no room. */
   cloud(x: number, z: number, radius: number, duration: number, ctx: CombatContext, evict = true): boolean {
     if (!this.zones.add(x, z, radius, ctx.now + duration, evict)) return false;
-    ctx.effects?.patch(x, z, radius, POISON_COLOR, duration, 0.24);
+    ctx.cues?.emit(this.look.cloud, x, z, radius, duration);
     return true;
   }
 
@@ -119,7 +125,7 @@ export class Clouds {
       this.dx[b] = tx / d;
       this.dz[b] = tz / d;
       this.left[b] = d;
-      this.orbs[b] = ctx.effects?.acquireOrb(POISON_COLOR) ?? null;
+      this.orbs[b] = ctx.effects?.acquireShot("flask", this.look.color) ?? null;
     }
   }
 
@@ -136,7 +142,7 @@ export class Clouds {
       const z = this.fz[b];
       const radius = spec.radius * ctx.areaMul;
       this.cloud(x, z, radius, spec.duration, ctx);
-      ctx.cues?.emit(this.burstCue, x, z, radius);
+      ctx.cues?.emit(this.look.burst, x, z, radius);
       this.remove(b, ctx);
     }
   }
@@ -155,7 +161,7 @@ export class Clouds {
 
   private releaseOrb(b: number, ctx: Pick<CombatContext, "effects">): void {
     const orb = this.orbs[b];
-    if (orb) ctx.effects?.releaseOrb(orb);
+    if (orb) ctx.effects?.releaseShot(orb);
     this.orbs[b] = null;
   }
 }

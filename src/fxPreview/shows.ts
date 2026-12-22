@@ -1,0 +1,243 @@
+import { FACTIONS, SOLDIERS, STAR_TRAITS, type SoldierId } from "../content/army";
+import { formInfo, formsOf, type FormId } from "../content/evolutions";
+import type { PixelArt } from "../content/icons";
+import { HEROES } from "../content/heroes";
+import { formIcon, PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
+import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
+import type { CueName } from "../game/cues";
+
+/**
+ * What the gallery (fx-preview.html) shows: one small battlefield per skill. Weapons and soldiers
+ * simply fight; what only happens now and then in a run (a heal, an awakening, a level-up) is
+ * announced on a loop. Names and texts come from the game's own content, so they cannot drift apart.
+ */
+
+/** A moment announced `t` seconds into a loop, `x`, `z` metres from whoever it happens to. */
+export interface Beat {
+  t: number;
+  cue: CueName;
+  /** Who it happens to: the hero, unless a soldier. */
+  on?: "soldier";
+  x?: number;
+  z?: number;
+  size?: number;
+  value?: number;
+}
+
+export interface Show {
+  id: string;
+  name: string;
+  text: string;
+  icon?: PixelArt;
+  /** The hero's weapon, at its top level. */
+  weapon?: { id: WeaponId; form?: FormId };
+  /** Who stands with the hero, each at ★3. */
+  soldiers?: readonly SoldierId[];
+  beats?: { every: number; list: readonly Beat[] };
+  /** Enemies kept on the field. */
+  crowd: number;
+  /** The hero keeps running (what trails behind them needs that). */
+  runs?: boolean;
+}
+
+export interface Section {
+  id: string;
+  name: string;
+  icon?: PixelArt;
+  shows: Show[];
+}
+
+const CROWD = 26;
+
+function weaponSection(id: WeaponId): Section {
+  const { name, describe } = WEAPONS[id];
+  const base = { crowd: CROWD, runs: id === "trail" };
+  return {
+    id,
+    name,
+    icon: WEAPON_ICONS[id],
+    shows: [
+      { ...base, id: `${id}-base`, name, text: describe(1), icon: WEAPON_ICONS[id], weapon: { id } },
+      ...formsOf(id).map((form): Show => {
+        const info = formInfo(id, form);
+        return {
+          ...base,
+          id: form,
+          name: info.name,
+          text: info.blurb,
+          icon: formIcon(id, form),
+          weapon: { id, form },
+        };
+      }),
+    ],
+  };
+}
+
+function soldierShow(id: SoldierId): Show {
+  const { name, role } = SOLDIERS[id];
+  const [two, three] = STAR_TRAITS[id];
+  return {
+    id,
+    name: `${name} ★3`,
+    text: `${two.name}：${two.text}。${three.name}：${three.text}。`,
+    // Someone for a healer or a drummer to help.
+    soldiers: role === "support" ? [id, "footman", "footman"] : [id],
+    crowd: 18,
+  };
+}
+
+/** The same moment over and over. */
+const loop = (every: number, ...list: Beat[]) => ({ every, list });
+
+function awakening(id: PassiveId, every: number, ...list: Beat[]): Show {
+  const { name, text } = PASSIVES[id].awakening;
+  return { id: `awaken-${id}`, name, text, icon: PASSIVE_ICONS[id], beats: loop(every, ...list), crowd: 12 };
+}
+
+/** 「復生：兵種倒下時…」: a bond's skill has its name before the colon. */
+const [REBIRTH, REBIRTH_TEXT] = FACTIONS.heaven.tiers[2].text.split("：");
+
+/** A quiet spot, to see a moment by itself. */
+const quiet = { crowd: 0, soldiers: ["footman"] as const };
+
+const HEALING: Section = {
+  id: "healing",
+  name: "治療",
+  shows: [
+    {
+      ...quiet,
+      id: "heal",
+      name: "治療",
+      text: "牧師替傷勢最重的人補血；光環落在被治療的人腳下。",
+      beats: loop(1.6, { t: 0.2, cue: "heal", on: "soldier" }, { t: 0.9, cue: "heal" }),
+    },
+    {
+      ...quiet,
+      id: "bloom",
+      name: "綻放",
+      text: "德魯伊回復範圍內所有兵種與英雄。",
+      beats: loop(2.2, { t: 0.2, cue: "bloom", size: 4 }),
+    },
+    {
+      ...awakening("medic", 2.4, { t: 0.2, cue: "firstAid", on: "soldier", size: 4 }),
+      ...quiet,
+      id: "firstAid",
+    },
+    {
+      ...quiet,
+      id: "soldierRevive",
+      name: "兵種復活",
+      text: "倒下的兵種回到隊伍。",
+      beats: loop(2, { t: 0.2, cue: "soldierRevive", on: "soldier" }),
+    },
+    {
+      ...quiet,
+      id: "rebirth",
+      name: REBIRTH,
+      text: `${FACTIONS.heaven.name} ${FACTIONS.heaven.tiers[2].count} 人：${REBIRTH_TEXT}`,
+      beats: loop(2, { t: 0.2, cue: "rebirth", on: "soldier" }),
+    },
+    { ...awakening("regen", 2.2, { t: 0.2, cue: "wellspring" }), ...quiet, id: "wellspring" },
+    { ...awakening("lifesteal", 2.4, { t: 0.2, cue: "bloodRite" }), ...quiet, id: "bloodRite" },
+    { ...awakening("vigor", 3.4, { t: 0.2, cue: "heroRally" }), ...quiet, id: "heroRally" },
+  ],
+};
+
+const AWAKENINGS: Section = {
+  id: "awakenings",
+  name: "被動覺醒",
+  shows: [
+    {
+      ...awakening("swift", 1.5, { t: 0.2, cue: "heroDodge", value: 0 }),
+      runs: true,
+    },
+    awakening("armor", 1.4, { t: 0.2, cue: "thorns", size: 2.2 }),
+    awakening("magnet", 2.4, { t: 0.2, cue: "gravity" }),
+    awakening("haste", 1.6, { t: 0.2, cue: "echo" }),
+    {
+      ...awakening("armory", 2, { t: 0.2, cue: "brace", on: "soldier" }),
+      soldiers: ["footman"],
+    },
+    {
+      ...awakening("drill", 1.3, { t: 0.2, cue: "drillStrike", on: "soldier", x: 0.8 }),
+      soldiers: ["footman"],
+    },
+    awakening(
+      "keen",
+      1.4,
+      { t: 0.2, cue: "deadlyCrit", x: 1.8, z: -0.4 },
+      { t: 0.9, cue: "deadlyCrit", x: -1.6, z: 0.8 },
+    ),
+    { ...awakening("warhorn", 2.6, { t: 0.2, cue: "warhorn" }), soldiers: ["footman", "footman"] },
+  ],
+};
+
+const bond = (faction: keyof typeof FACTIONS, tier: number, every: number, ...list: Beat[]): Show => ({
+  id: `bond-${faction}-${tier}`,
+  name: `${FACTIONS[faction].name} ${FACTIONS[faction].tiers[tier].count} 人`,
+  text: FACTIONS[faction].tiers[tier].text,
+  beats: loop(every, ...list),
+  crowd: 16,
+  soldiers: ["footman"],
+});
+
+const BONDS: Section = {
+  id: "bonds",
+  name: "軍隊羈絆",
+  shows: [
+    bond("kingdom", 1, 2, { t: 0.2, cue: "shieldUp" }, { t: 0.2, cue: "shieldUp", on: "soldier" }),
+    bond("kingdom", 2, 3, { t: 0.2, cue: "lastStand" }),
+    bond(
+      "demon",
+      1,
+      1.4,
+      { t: 0.2, cue: "hellfire", x: 2, z: -0.6, size: 1.6 },
+      { t: 0.7, cue: "hellfire", x: -2.2, z: 0.8, size: 1.6 },
+    ),
+    bond(
+      "lizard",
+      2,
+      1.6,
+      { t: 0.2, cue: "plague", x: 2.1, z: 0.6, size: 2.5 },
+      { t: 0.8, cue: "plague", x: -1.8, z: -0.9, size: 2.5 },
+    ),
+    bond("heaven", 1, 2, { t: 0.2, cue: "smite", x: 2.2, z: 0.4, size: 2.5 }),
+  ],
+};
+
+const FRENZY = HEROES.blademaster.trait;
+
+const moment = (cue: CueName, every: number, name: string, text: string, x = 0): Show => ({
+  id: cue,
+  name,
+  text,
+  crowd: 0,
+  beats: loop(every, { t: 0.2, cue, x }),
+});
+
+const MOMENTS: Section = {
+  id: "moments",
+  name: "關鍵時刻",
+  shows: [
+    moment("levelUp", 2.4, "升級", "經驗值滿了，選一項強化。"),
+    moment("evolve", 3.2, "武器進化", "滿級的武器吸收魂晶，換成新的型態。"),
+    moment("awaken", 3, "被動覺醒", "被動升到滿級，多出一項能力。"),
+    moment("recruit", 2.2, "招募", "新的兵種加入軍隊。"),
+    moment("merge", 2.6, "合成升星", "三名同星的兵種合成一名更強的。"),
+    moment("chestOpen", 2.4, "開啟寶箱", "擊倒精英留下的寶箱。", 1.6),
+    moment("frenzy", 2.4, FRENZY.name, FRENZY.text),
+    moment("bossDeath", 3, "擊敗首領", "整局最盛大的一幕。", 1.6),
+  ],
+};
+
+/** Everything on the page, in order. */
+export function sections(): Section[] {
+  return [
+    ...(Object.keys(WEAPONS) as WeaponId[]).map(weaponSection),
+    HEALING,
+    AWAKENINGS,
+    { id: "soldiers", name: "兵種", shows: (Object.keys(SOLDIERS) as SoldierId[]).map(soldierShow) },
+    BONDS,
+    MOMENTS,
+  ];
+}

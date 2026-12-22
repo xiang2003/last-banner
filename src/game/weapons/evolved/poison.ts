@@ -10,7 +10,11 @@ export class Plague implements Weapon {
   readonly id = "poison" as const;
   readonly form = "plague" as const;
   level = 5;
-  readonly clouds = new Clouds(EVOLUTIONS.poison.plague.stats.maxClouds);
+  readonly clouds = new Clouds(EVOLUTIONS.poison.plague.stats.maxClouds, {
+    color: 0xd8e060,
+    burst: "plagueFlask",
+    cloud: "plagueLaid",
+  });
 
   update(dt: number, ctx: CombatContext): void {
     const s = EVOLUTIONS.poison.plague.stats;
@@ -33,7 +37,7 @@ export class Corrosion implements Weapon {
   readonly id = "poison" as const;
   readonly form = "corrosion" as const;
   level = 5;
-  readonly clouds = new Clouds(16);
+  readonly clouds = new Clouds(16, { color: 0x4adcc0, burst: "acidFlask", cloud: "acidLaid" });
 
   update(dt: number, ctx: CombatContext): void {
     const s = EVOLUTIONS.poison.corrosion.stats;
@@ -55,7 +59,7 @@ export class Miasma implements Weapon {
   readonly id = "poison" as const;
   readonly form = "miasma" as const;
   level = 5;
-  readonly clouds = new Clouds(16, "bogBurst");
+  readonly clouds = new Clouds(16, { color: 0xa86ad8, burst: "bogBurst", cloud: "bogLaid" });
 
   update(dt: number, ctx: CombatContext): void {
     const s = EVOLUTIONS.poison.miasma.stats;

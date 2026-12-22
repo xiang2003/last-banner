@@ -1,10 +1,14 @@
-import type * as THREE from "three";
 import { EVOLUTIONS } from "../../../content/evolutions";
+import { MARK } from "../../../render/vfx/Marks";
+import { TONES } from "../../../render/vfx/palette";
+import type { Shot } from "../../../render/vfx/Shots";
 import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
 
 const BLADE_COLOR = 0xdfe8ff;
 const BLADE_HEIGHT = 0.8;
-const BLOOD_COLOR = 0xff5a5a;
+const BLADE_SCALE = 1.5;
+/** The wind the blades stir up: it turns with them and stays dim, for it is always there. */
+const WAKE = { alpha: 0.45, param: -1.6 };
 
 /**
  * 劍刃風暴: blades circle the hero without pause and cut whatever they pass. A wall of steel
@@ -16,7 +20,7 @@ export class BladeStorm implements Weapon {
   level = 5;
   private angle = 0;
   private tick = 0;
-  private readonly orbs: (THREE.Mesh | null)[] = [];
+  private readonly orbs: (Shot | null)[] = [];
 
   update(dt: number, ctx: CombatContext): void {
     const s = EVOLUTIONS.whirl.bladeStorm.stats;
@@ -25,14 +29,14 @@ export class BladeStorm implements Weapon {
     // Faster cooldowns spin the blades faster.
     this.angle += (s.spin / ctx.cooldownMul) * dt;
     while (ctx.effects && this.orbs.length < s.blades) {
-      const orb = ctx.effects.acquireOrb(BLADE_COLOR);
-      orb?.scale.set(1.2, 0.5, 3.2);
-      this.orbs.push(orb);
+      this.orbs.push(ctx.effects.acquireShot("blade", BLADE_COLOR));
     }
+    ctx.effects?.aura("bladeStorm", MARK.swirl, orbit + s.reach * ctx.areaMul, TONES.steel, WAKE);
     for (let b = 0; b < this.orbs.length; b++) {
       const [bx, bz] = this.bladeAt(b, s.blades, heroX, heroZ, orbit);
       const orb = this.orbs[b];
-      // Blades lie along their path, edge first.
+      orb?.scale.setScalar(BLADE_SCALE);
+      // Blades lie along their path, point first.
       orb?.position.set(bx, BLADE_HEIGHT, bz);
       orb?.rotation.set(0, -(this.angle + (b * Math.PI * 2) / s.blades), 0);
     }
@@ -55,7 +59,7 @@ export class BladeStorm implements Weapon {
   }
 
   clear(ctx: Pick<CombatContext, "effects">): void {
-    for (const orb of this.orbs) if (orb) ctx.effects?.releaseOrb(orb);
+    for (const orb of this.orbs) if (orb) ctx.effects?.releaseShot(orb);
     this.orbs.length = 0;
     this.tick = 0;
   }
@@ -69,7 +73,6 @@ export class BladeStorm implements Weapon {
 const MAX_WAVES = 32;
 /** Enemies a single wave remembers having hit (it pierces, but hits each once). */
 const WAVE_HITS = 48;
-const WAVE_HEIGHT = 0.6;
 
 /**
  * 裂地斬: every swing also throws sword waves in four directions, turning 45° each swing. They pierce
@@ -89,7 +92,6 @@ export class RendingWave implements Weapon {
   private readonly left = new Float32Array(MAX_WAVES);
   private readonly hits = new Uint32Array(MAX_WAVES * WAVE_HITS);
   private readonly hitCount = new Uint8Array(MAX_WAVES);
-  private readonly bolts: (THREE.Mesh | null)[] = Array.from({ length: MAX_WAVES }, () => null);
 
   /** Waves in flight (for tests). */
   get inFlight(): number {
@@ -106,8 +108,7 @@ export class RendingWave implements Weapon {
     this.fly(dt, ctx);
   }
 
-  clear(ctx: Pick<CombatContext, "effects">): void {
-    for (let w = 0; w < this.count; w++) this.releaseBolt(w, ctx);
+  clear(): void {
     this.count = 0;
     this.timer = 0.4;
   }
@@ -117,7 +118,6 @@ export class RendingWave implements Weapon {
     const { swarm, heroX, heroZ } = ctx;
     const radius = s.radius * ctx.areaMul;
     swarm.forEachAliveInRadius(heroX, heroZ, radius, (i) => swarm.damage(i, s.damage, heroX, heroZ));
-    ctx.effects?.ring(heroX, heroZ, radius, BLADE_COLOR, 0.22);
     ctx.cues?.emit("whirl", heroX, heroZ, radius);
     for (let k = 0; k < s.waves && this.count < MAX_WAVES; k++) {
       const a = this.turn + (k * Math.PI * 2) / s.waves;
@@ -128,10 +128,8 @@ export class RendingWave implements Weapon {
       this.dz[w] = Math.sin(a);
       this.left[w] = s.range * ctx.areaMul;
       this.hitCount[w] = 0;
-      const bolt = ctx.effects?.acquireBolt(BLADE_COLOR) ?? null;
-      bolt?.rotation.set(0, Math.atan2(-this.dx[w], -this.dz[w]), 0);
-      bolt?.scale.set(6, 1, 1.4);
-      this.bolts[w] = bolt;
+      // The wave flies straight and hits what it passes: once thrown, its look needs no steering.
+      ctx.effects?.flyingSlash(heroX, heroZ, a, s.width * ctx.areaMul, s.speed, this.left[w], TONES.steel);
       // Out along the wave's way, so the four sweeps read as a cross, not a knot on the hero.
       ctx.cues?.emit("rendingWave", heroX + this.dx[w] * 1.2, heroZ + this.dz[w] * 1.2, radius, a);
     }
@@ -149,7 +147,6 @@ export class RendingWave implements Weapon {
       this.left[w] -= step;
       const x = this.x[w];
       const z = this.z[w];
-      this.bolts[w]?.position.set(x, WAVE_HEIGHT, z);
       swarm.forEachAliveInRadius(x, z, width, (i) => {
         const uid = swarm.uid[i];
         const base = w * WAVE_HITS;
@@ -159,12 +156,11 @@ export class RendingWave implements Weapon {
         swarm.damage(i, s.waveDamage, x - this.dx[w], z - this.dz[w]);
         ctx.cues?.emit("bladeHit", swarm.x[i], swarm.z[i]);
       });
-      if (this.left[w] <= 0) this.remove(w, ctx);
+      if (this.left[w] <= 0) this.remove(w);
     }
   }
 
-  private remove(w: number, ctx: Pick<CombatContext, "effects">): void {
-    this.releaseBolt(w, ctx);
+  private remove(w: number): void {
     const last = --this.count;
     this.x[w] = this.x[last];
     this.z[w] = this.z[last];
@@ -173,14 +169,6 @@ export class RendingWave implements Weapon {
     this.left[w] = this.left[last];
     this.hits.copyWithin(w * WAVE_HITS, last * WAVE_HITS, last * WAVE_HITS + this.hitCount[last]);
     this.hitCount[w] = this.hitCount[last];
-    this.bolts[w] = this.bolts[last];
-    this.bolts[last] = null;
-  }
-
-  private releaseBolt(w: number, ctx: Pick<CombatContext, "effects">): void {
-    const bolt = this.bolts[w];
-    if (bolt) ctx.effects?.releaseBolt(bolt);
-    this.bolts[w] = null;
   }
 }
 
@@ -211,7 +199,6 @@ export class BloodWhirl implements Weapon {
     });
     if (hits > 0) ctx.heal?.(Math.min(hits, s.maxHealHits) * s.healPerHit);
     this.stacks = hits >= s.stackAt ? Math.min(s.maxStacks, this.stacks + 1) : Math.max(0, this.stacks - 1);
-    ctx.effects?.ring(heroX, heroZ, radius, BLOOD_COLOR, 0.25);
     ctx.cues?.emit("bloodWhirl", heroX, heroZ, radius);
   }
 

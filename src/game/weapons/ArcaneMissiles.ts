@@ -1,5 +1,5 @@
-import type * as THREE from "three";
 import { WEAPONS } from "../../content/upgrades";
+import type { Shot } from "../../render/vfx/Shots";
 import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
 
 const MAX_MISSILES = 32;
@@ -29,7 +29,7 @@ export class ArcaneMissiles implements Weapon {
   private readonly life = new Float32Array(MAX_MISSILES);
   /** Target by swarm uid (indices shift between frames). */
   private readonly target = new Uint32Array(MAX_MISSILES);
-  private readonly orbs: (THREE.Mesh | null)[] = Array.from({ length: MAX_MISSILES }, () => null);
+  private readonly orbs: (Shot | null)[] = Array.from({ length: MAX_MISSILES }, () => null);
 
   get inFlight(): number {
     return this.count;
@@ -67,7 +67,7 @@ export class ArcaneMissiles implements Weapon {
       this.vz[m] = Math.sin(a) * speed;
       this.life[m] = LIFETIME;
       this.target[m] = swarm.uid[t];
-      this.orbs[m] = ctx.effects?.acquireOrb(COLOR) ?? null;
+      this.orbs[m] = ctx.effects?.acquireShot("missile", COLOR) ?? null;
     }
   }
 
@@ -95,7 +95,6 @@ export class ArcaneMissiles implements Weapon {
       this.orbs[m]?.position.set(this.x[m], HEIGHT, this.z[m]);
       if (Math.hypot(swarm.x[t] - this.x[m], swarm.z[t] - this.z[m]) <= HIT_RADIUS + 0.4) {
         swarm.damage(t, damage, this.x[m], this.z[m]);
-        ctx.effects?.ring(this.x[m], this.z[m], 0.6, COLOR, 0.15);
         ctx.cues?.emit("arcaneHit", this.x[m], this.z[m]);
         this.remove(m, ctx);
       }
@@ -117,7 +116,7 @@ export class ArcaneMissiles implements Weapon {
 
   private releaseOrb(m: number, ctx: Pick<CombatContext, "effects">): void {
     const orb = this.orbs[m];
-    if (orb) ctx.effects?.releaseOrb(orb);
+    if (orb) ctx.effects?.releaseShot(orb);
     this.orbs[m] = null;
   }
 }

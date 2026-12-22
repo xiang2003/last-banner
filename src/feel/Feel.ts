@@ -106,25 +106,17 @@ export class Feel implements Cues {
     }
   }
 
-  private playFx(
-    name: CueName,
-    fx: FxResponse | readonly FxResponse[],
-    x: number,
-    z: number,
-    size: number,
-    value: number,
-  ): void {
-    const pick = Array.isArray(fx) ? pickVariant(fx as readonly FxResponse[], size) : (fx as FxResponse);
-    if (!pick || !this.parts.fx) return;
-    if (pick.every !== undefined && !this.ready(`fx:${name}`, pick.every)) return;
-    const options: FxOptions = { ...pick.options };
-    if (pick.palette) options.palette = pick.palette;
-    if (pick.sizeOption && size > 0) options[pick.sizeOption] = Math.round(size * this.parts.pixelsPerMeter);
+  private playFx(name: CueName, fx: FxResponse, x: number, z: number, size: number, value: number): void {
+    if (!this.parts.fx) return;
+    if (fx.every !== undefined && !this.ready(`fx:${name}`, fx.every)) return;
+    const options: FxOptions = { ...fx.options };
+    if (fx.palette) options.palette = fx.palette;
+    if (fx.sizeOption && size > 0) options[fx.sizeOption] = Math.round(size * this.parts.pixelsPerMeter);
     const place: FxPlacement = {};
-    if (pick.directed) place.heading = value;
-    if (pick.life !== undefined) place.life = pick.life;
-    if (pick.start !== undefined) place.start = pick.start;
-    this.parts.fx.spawn(pick.id, x, z, options, pick.priority ?? 0, place);
+    if (fx.directed) place.heading = value;
+    if (fx.life !== undefined) place.life = fx.life;
+    if (fx.start !== undefined) place.start = fx.start;
+    this.parts.fx.spawn(fx.id, x, z, options, fx.priority ?? 0, place);
   }
 
   private playSound(name: CueName, id: SoundId, x: number, z: number): void {
@@ -152,10 +144,4 @@ export class Feel implements Cues {
     this.last.set(key, this.time);
     return true;
   }
-}
-
-function pickVariant(variants: readonly FxResponse[], size: number): FxResponse | undefined {
-  let pick: FxResponse | undefined;
-  for (const v of variants) if ((v.minSize ?? 0) <= size) pick = v;
-  return pick;
 }

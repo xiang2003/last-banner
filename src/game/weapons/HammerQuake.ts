@@ -2,7 +2,6 @@ import { WEAPONS } from "../../content/upgrades";
 import type { EnemySwarm } from "../EnemySwarm";
 import { nextCooldown, type CombatContext, type Weapon } from "./Weapon";
 
-export const QUAKE_COLOR = 0xffc85a;
 /** Seconds between the slam and its aftershock. */
 export const AFTERSHOCK_DELAY = 0.3;
 const MAX_SHOCKS = 4;
@@ -50,7 +49,6 @@ export class HammerQuake implements Weapon {
       this.timer += nextCooldown(ctx, stats.cooldown);
       const radius = stats.radius * ctx.areaMul;
       slam(swarm, heroX, heroZ, radius, stats.damage, now + stats.root);
-      ctx.effects?.blast(heroX, heroZ, radius, QUAKE_COLOR, 0.3);
       ctx.cues?.emit("quake", heroX, heroZ, radius);
       if (this.shocks < MAX_SHOCKS) {
         const s = this.shocks++;
@@ -70,7 +68,6 @@ export class HammerQuake implements Weapon {
         const d = Math.hypot(swarm.x[i] - x, swarm.z[i] - z);
         if (d >= inner) swarm.damage(i, stats.shockDamage, x, z);
       });
-      ctx.effects?.ring(x, z, this.outer[s], QUAKE_COLOR, 0.3);
       ctx.cues?.emit("aftershock", x, z, this.outer[s]);
       const last = --this.shocks;
       this.sx[s] = this.sx[last];

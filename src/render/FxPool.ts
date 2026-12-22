@@ -1,5 +1,5 @@
 import { createFx, type Frame, type FxInstance, type FxOptions } from "pixelfx";
-import { FX_LIBRARY, type FxId } from "./fxLibrary";
+import { FX_LIBRARY, NO_FIGURE, type FxId } from "./fxLibrary";
 
 /** Projects a ground point (x, z) to frame pixels, writing them into `out`. */
 export type Project = (x: number, z: number, out: { x: number; y: number }) => void;
@@ -88,7 +88,7 @@ export class FxPool {
     while ((this.spent + entry.cost) * this.msPerUnit > this.budget) {
       if (!this.evict(priority)) return false;
     }
-    const fx = createFx(entry.mod, { seed: this.seed++, ...options });
+    const fx = createFx(entry.mod, { seed: this.seed++, actor: NO_FIGURE, ...options });
     if (place.start) fx.update(place.start);
     this.live.push({
       id,

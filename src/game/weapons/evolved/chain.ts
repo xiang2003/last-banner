@@ -1,9 +1,10 @@
-import type * as THREE from "three";
 import { EVOLUTIONS } from "../../../content/evolutions";
+import type { Shot } from "../../../render/vfx/Shots";
 import { nextCooldown, type CombatContext, type Weapon } from "../Weapon";
 
 const BOLT = 0x9ad8ff;
-const BRIGHT = 0xe8f6ff;
+/** 超載's lightning runs hotter. */
+const SURGE = 0xf070ff;
 const RETRY = 0.2;
 
 /**
@@ -35,9 +36,6 @@ export class Thunderstorm implements Weapon {
     const z = swarm.z[t];
     const splash = s.splash * ctx.areaMul;
     swarm.forEachAliveInRadius(x, z, splash, (i) => swarm.damage(i, s.damage, x, z));
-    // From high up and a little behind: reads as a bolt from the sky on the tilted camera.
-    ctx.effects?.zap(x + 0.6, z - 4, x, z, BRIGHT, 0.15);
-    ctx.effects?.blast(x, z, splash, BOLT, 0.2);
     ctx.cues?.emit("stormBolt", x, z, splash);
   }
 
@@ -67,7 +65,7 @@ export class BallLightning implements Weapon {
   private readonly dz = new Float32Array(MAX_BALLS);
   private readonly life = new Float32Array(MAX_BALLS);
   private readonly tick = new Float32Array(MAX_BALLS);
-  private readonly orbs: (THREE.Mesh | null)[] = Array.from({ length: MAX_BALLS }, () => null);
+  private readonly orbs: (Shot | null)[] = Array.from({ length: MAX_BALLS }, () => null);
 
   get inFlight(): number {
     return this.count;
@@ -93,7 +91,7 @@ export class BallLightning implements Weapon {
           this.dz[b] = Math.sin(a);
           this.life[b] = s.life;
           this.tick[b] = 0;
-          this.orbs[b] = ctx.effects?.acquireOrb(BRIGHT) ?? null;
+          this.orbs[b] = ctx.effects?.acquireShot("storm", BOLT) ?? null;
         }
       }
     }
@@ -142,7 +140,7 @@ export class BallLightning implements Weapon {
 
   private releaseOrb(b: number, ctx: Pick<CombatContext, "effects">): void {
     const orb = this.orbs[b];
-    if (orb) ctx.effects?.releaseOrb(orb);
+    if (orb) ctx.effects?.releaseShot(orb);
     this.orbs[b] = null;
   }
 }
@@ -179,10 +177,9 @@ export class Overload implements Weapon {
     while (target >= 0 && n <= s.jumps && n < MAX_HITS) {
       const tx = swarm.x[target];
       const tz = swarm.z[target];
-      ctx.effects?.zap(px, pz, tx, tz, BOLT);
+      ctx.effects?.zap(px, pz, tx, tz, SURGE);
       swarm.damage(target, s.damage, px, pz);
       swarm.forEachAliveInRadius(tx, tz, burst, (i) => swarm.damage(i, s.burstDamage, tx, tz));
-      ctx.effects?.blast(tx, tz, burst, BRIGHT, 0.2);
       ctx.cues?.emit("overload", tx, tz, burst);
       this.hit[n++] = target;
       px = tx;
