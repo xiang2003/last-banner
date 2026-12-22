@@ -736,11 +736,7 @@ async function main(): Promise<void> {
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
     for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
-    for (let i = 0; i < swarm.count; i++) {
-      if (swarm.hidden(i)) continue;
-      shadows.set(shadow++, swarm.x[i], swarm.z[i], swarm.kinds[swarm.kind[i]].radius * 1.9);
-    }
-    shadows.commit(shadow);
+    shadows.commit(shadows.crowd(shadow, swarm, time.value));
     shake.update(frozen ? 0 : dt);
     follow.setShake(shake.x, shake.y);
     follow.update(hero.position, dt);
