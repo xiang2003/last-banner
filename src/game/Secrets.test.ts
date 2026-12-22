@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { NO_BOOSTS } from "../content/armory";
 import { ENEMY_INDEX } from "../content/enemies";
-import { BOON, SECRETS, secretFor, secretSites, type SecretDef } from "../content/secrets";
+import { BOON, SECRETS, secretFor, secretSites, type SecretDef, type Spot } from "../content/secrets";
 import { STAGES, STAGE_IDS, type StageId } from "../content/stages";
 import { PASSIVES } from "../content/upgrades";
 import { Progress, type Store } from "../meta/Progress";
 import { makeArmy, makeGems, makeHero, makeSwarm, place } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
+import { Banners } from "./Banners";
 import { CueLog } from "./cues";
 import { Eruptions } from "./Eruptions";
 import { Pillars } from "./Pillars";
@@ -43,14 +44,19 @@ describe("secret content", () => {
       pools.use(stage.pools);
       const pillars = new Pillars();
       pillars.use(stage.pillars);
+      const banners = new Banners();
+      banners.use(stage.banners);
       for (const [x, z] of secretSites(s)) {
-        expect(Math.hypot(x, z)).toBeGreaterThanOrEqual(20);
+        // A carried banner's home is by the start: only the place it is found at is far.
+        const home = s.puzzle.kind === "carry" && x === s.puzzle.home[0] && z === s.puzzle.home[1];
+        expect(home || Math.hypot(x, z) >= 20, `${s.id} at ${x}, ${z}`).toBe(true);
         let near = 0;
         vents.forEachVent(x, z, 5, () => near++);
         pools.forEachPool(x, z, 8, (px, pz, r) => {
           if (Math.hypot(px - x, pz - z) - r < 3) near++;
         });
         pillars.forEachPillar(x, z, 4, () => near++);
+        banners.forEachBanner(x, z, 4, () => near++);
         expect(near, `${s.id} at ${x}, ${z}`).toBe(0);
       }
     }
@@ -114,6 +120,20 @@ describe("Secrets", () => {
     expect(secrets.hasKey).toBe(true);
     stand(p.site[0], p.site[1], 0.1);
     expect(secrets.solved).toBe(true);
+  });
+
+  it("the old banner is picked up where it lies and carried home", () => {
+    const { secrets, events, stand } = tracked("citadel");
+    const p = def("citadel").puzzle as { from: Spot; home: Spot };
+    expect(secrets.keyOnGround).toBe(true);
+    stand(p.home[0], p.home[1], 0.2);
+    expect(events).toEqual(["sealed"]);
+    stand(p.from[0], p.from[1], 0.1);
+    expect([secrets.keyOnGround, secrets.hasKey]).toEqual([false, true]);
+    stand(p.home[0], p.home[1], 0.1);
+    expect(events).toEqual(["sealed", "key", "solved"]);
+    secrets.use(def("citadel"));
+    expect([secrets.keyOnGround, secrets.hasKey, secrets.solved]).toEqual([true, false, false]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ARMORY, ARMORY_IDS, MERIT, NO_BOOSTS, UNLOCKS, boostsFor, openingDraft } from "../content/armory";
-import { FACTIONS } from "../content/army";
+import { FACTIONS, SOLDIERS } from "../content/army";
 import { STAGES } from "../content/stages";
 import type { RunReport } from "../game/Session";
 import { LESSON_IDS } from "../content/tutorial";
@@ -204,8 +204,21 @@ describe("Progress", () => {
     p.pickStage("heaven");
     const heaven = p.recordRun(report({ stage: "heaven", won: true, seconds: 600 }));
     expect(heaven.joined).toEqual([FACTIONS.heaven.name]);
-    expect(heaven.opened).toEqual([]);
+    expect(heaven.opened).toEqual([STAGES.citadel.name]);
     expect(p.boosts().factions).toEqual(["demon", "lizard", "heaven"]);
+    expect(p.boosts().soldiers).toEqual([]);
+    expect([p.endingSeen, heaven.ending]).toEqual([false, false]);
+    p.pickStage("citadel");
+    expect(p.recordRun(report({ stage: "citadel", won: false })).ending).toBe(false);
+    const citadel = p.recordRun(report({ stage: "citadel", won: true, seconds: 600 }));
+    expect(citadel.ending).toBe(true);
+    expect(citadel.opened).toEqual([]);
+    expect(citadel.joined).toEqual([SOLDIERS.halberdier.name, SOLDIERS.crossbowman.name]);
+    expect(p.boosts().soldiers).toEqual(["halberdier", "crossbowman"]);
+    expect(p.endingSeen).toBe(true);
+    // The ending comes up by itself only once.
+    const again = p.recordRun(report({ stage: "citadel", won: true, seconds: 600 }));
+    expect([again.ending, again.joined]).toEqual([false, []]);
   });
 
   it("opens the gate of heaven only once every earlier battlefield is won", () => {

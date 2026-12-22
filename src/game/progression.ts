@@ -5,6 +5,7 @@ import {
   SOLDIERS,
   STAR_TRAITS,
   type FactionId,
+  type SoldierDef,
   type SoldierId,
 } from "../content/army";
 import { xpToNext } from "../content/balance";
@@ -145,6 +146,8 @@ export class Loadout {
   startSkillDraftSize = 0;
   /** Factions whose soldiers can be recruited (a faction opened by a stage joins after its win). */
   factions: ReadonlySet<FactionId> = new Set(BASE_FACTIONS);
+  /** Soldiers a stage opens on their own that have joined (the others with an `opensAfter` are left out). */
+  soldiers: ReadonlySet<SoldierId> = new Set();
   /** Endless mode: when upgrades run short, the draft fills with endless boosts. */
   endless = false;
   /** Endless boosts taken, and how many times each. */
@@ -220,6 +223,7 @@ export class Loadout {
     const out: Offer[] = [];
     for (const id of Object.keys(SOLDIERS) as SoldierId[]) {
       if (this.banished.has(`recruit:${id}`) || !this.factions.has(SOLDIERS[id].faction)) continue;
+      if ((SOLDIERS[id] as SoldierDef).opensAfter && !this.soldiers.has(id)) continue;
       const preview = this.roster.preview(id);
       if (preview) out.push({ kind: "recruit", id, ...preview });
     }

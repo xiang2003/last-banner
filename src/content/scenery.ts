@@ -191,3 +191,46 @@ export const ABYSS_SCENERY: ScenerySet = {
   grade: { desaturate: 0.85, tint: [0.95, 0.55, 0.48] },
   clearRadius: 4,
 };
+
+/**
+ * The fifth battlefield, the outskirts of the fallen citadel: burnt trees and felled logs, broken
+ * grey stone in heaps, a little ashen grass.
+ */
+export const CITADEL_SCENERY: ScenerySet = {
+  kinds: [
+    {
+      models: [...range("DeadTree", 10), ...range("CommonTree_Dead", 5)],
+      density: 2.5,
+      height: [2.4, 3.8],
+      spacing: 4,
+      clump: { size: [1, 3], radius: 5 },
+      tint: [0.5, 0.5, 0.55],
+    },
+    {
+      models: ["TreeStump", "WoodLog"],
+      density: 5,
+      height: [0.4, 0.7],
+      spacing: 2.2,
+      tint: [0.55, 0.5, 0.5],
+    },
+    {
+      models: range("Rock", 7),
+      density: 20,
+      height: [0.35, 1.1],
+      spacing: 1.2,
+      tilt: 0.35,
+      clump: { size: [3, 7], radius: 2.6 },
+      tint: [0.95, 1, 1.1],
+    },
+    {
+      models: ["Grass_Short", "Grass"],
+      density: 14,
+      height: [0.2, 0.45],
+      spacing: 0,
+      tint: [1.3, 1.3, 1.2],
+      clump: { size: [3, 6], radius: 1.6 },
+    },
+  ],
+  grade: { desaturate: 0.8, tint: [0.88, 0.95, 1.1] },
+  clearRadius: 4,
+};

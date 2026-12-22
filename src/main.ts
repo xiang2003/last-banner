@@ -5,7 +5,7 @@ import { Music } from "./audio/music/Music";
 import { Sfx } from "./audio/Sfx";
 import { GameAssets, type RunNeeds } from "./assets/GameAssets";
 import { createSoldierKit } from "./assets/soldierKit";
-import { ARMY, BASE_FACTIONS, SOLDIERS, type SoldierId } from "./content/army";
+import { ARMY, BASE_FACTIONS, SOLDIERS, type SoldierDef, type SoldierId } from "./content/army";
 import type { RunBoosts } from "./content/armory";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { dailyBoosts } from "./content/daily";
@@ -32,6 +32,7 @@ import { Input, type MoveVector } from "./game/Input";
 import { PLAIN_RUN, Session, type RunMode } from "./game/Session";
 import { Tutorial } from "./game/Tutorial";
 import { Progress } from "./meta/Progress";
+import { BannerView } from "./render/BannerView";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
 import { Effects } from "./render/Effects";
@@ -48,7 +49,8 @@ import { SecretView } from "./render/SecretView";
 import { VentView } from "./render/VentView";
 import { CampScreen } from "./ui/CampScreen";
 import { watchTouch } from "./ui/dom";
-import { GameUi, recruitsIn } from "./ui/GameUi";
+import { EndingScreen } from "./ui/EndingScreen";
+import { GAME_OVER_DELAY, GameUi, recruitsIn } from "./ui/GameUi";
 import { HeroSelect } from "./ui/HeroSelect";
 import { LoadingScreen } from "./ui/LoadingScreen";
 import { PauseMenu } from "./ui/PauseMenu";
@@ -296,6 +298,8 @@ async function main(): Promise<void> {
   scene.add(poolView.group);
   const pillarView = new PillarView(session.pillars);
   scene.add(pillarView.group);
+  const bannerView = new BannerView(session.banners);
+  scene.add(bannerView.group);
   const secretView = new SecretView(session.secrets);
   scene.add(secretView.group);
   session.onRestart = () => {
@@ -345,7 +349,10 @@ async function main(): Promise<void> {
   /** Every soldier the next run could offer. */
   const recruitable = (boosts: RunBoosts = progress.boosts()): SoldierId[] => {
     const factions = new Set([...BASE_FACTIONS, ...boosts.factions]);
-    return (Object.keys(SOLDIERS) as SoldierId[]).filter((id) => factions.has(SOLDIERS[id].faction));
+    return (Object.keys(SOLDIERS) as SoldierId[]).filter((id) => {
+      const def: SoldierDef = SOLDIERS[id];
+      return factions.has(def.faction) && (!def.opensAfter || boosts.soldiers.includes(id));
+    });
   };
   /** In the background from the title on: the last battlefield, the soldiers, the other heroes. */
   const loadAhead = () => {
@@ -359,6 +366,8 @@ async function main(): Promise<void> {
   let mode: "title" | "camp" | "heroes" | "stages" | "loading" | "run" = "title";
   /** Where Esc on the hero select goes back to. */
   let heroesFrom: "title" | "camp" = "title";
+  /** The run just won ends the story: its screen comes up in place of the results, which follow it. */
+  let endingDue = false;
   /** The hero picked on the hero select, waiting for a stage. */
   let chosenHero: HeroId = session.heroId;
   /** Start a run: at once when its models are in, else behind a loading screen. */
@@ -392,6 +401,7 @@ async function main(): Promise<void> {
     assets.wantSoldiers(recruitable(boosts));
     tutorial.reset();
     session.restart(boosts, id, stageId, endless, runMode);
+    endingDue = false;
     ui.showOutcome(null);
     ui.visible = true;
     pause.enabled = true;
@@ -414,7 +424,9 @@ async function main(): Promise<void> {
   };
   session.onEnd = (report) => {
     // A retreat shows the same end panel as a death: the damage table and the merit earned.
-    ui.showOutcome(progress.recordRun(report));
+    const outcome = progress.recordRun(report);
+    ui.showOutcome(outcome);
+    endingDue = outcome.ending;
   };
 
   const ui = new GameUi(
@@ -469,7 +481,7 @@ async function main(): Promise<void> {
   const camp = new CampScreen(
     app,
     progress,
-    { start: () => showMenu("heroes"), back: () => showMenu("title") },
+    { start: () => showMenu("heroes"), back: () => showMenu("title"), ending: () => ending.show() },
     sfx,
   );
   const heroes = new HeroSelect(
@@ -506,6 +518,7 @@ async function main(): Promise<void> {
     });
   };
   stages.onChoice = (id, endless) => assets.wantEnemies(needsOf(chosenHero, id, endless).enemies);
+  const ending = new EndingScreen(app, progress, sfx);
   const hud = new Hud(app, CONFIG.showHud);
   watchTouch();
   const hint = app.appendChild(document.createElement("div"));
@@ -714,6 +727,7 @@ async function main(): Promise<void> {
     ventView.update(hero.position.x, hero.position.z, time.value);
     poolView.update(hero.position.x, hero.position.z, time.value);
     pillarView.update(hero.position.x, hero.position.z, time.value);
+    bannerView.update(hero.position.x, hero.position.z, time.value);
     secretView.update(hero.position.x, hero.position.z, time.value, session.boons.includes("soulLantern"));
     chestBeacons.update(time.value);
 
@@ -735,6 +749,10 @@ async function main(): Promise<void> {
     profile.mark("render");
     fxLayer.render();
     profile.mark("fx");
+    if (endingDue && session.deadFor >= GAME_OVER_DELAY) {
+      endingDue = false;
+      ending.show();
+    }
     ui.update();
     lessons.show(mode === "run" && !autoplay ? tutorial.update(dt, tutorialScene()) : null);
     updateMusic(simDt);

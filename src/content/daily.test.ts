@@ -3,10 +3,9 @@ import { PLAIN_RUN, Session } from "../game/Session";
 import { makeArmy, makeGems, makeHero, makeSwarm } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
 import { NO_BOOSTS } from "./armory";
-import { dailyBoosts, dailyFor, dayKey } from "./daily";
+import { DAILY_STAGES, dailyBoosts, dailyFor, dayKey } from "./daily";
 import { HERO_IDS } from "./heroes";
 import { MAX_RANK, rankEffects } from "./ranks";
-import { STAGE_IDS } from "./stages";
 
 function makeSession(seed: number): Session {
   const { swarm, time } = makeSwarm({ capacity: 400 });
@@ -25,11 +24,11 @@ describe("daily challenge", () => {
     expect(dayKey(new Date(2027, 0, 5, 23, 59))).toBe("2027-01-05");
   });
 
-  it("is the same all day and visits every hero and stage over time", () => {
+  it("is the same all day and visits every hero and stage but the last over time", () => {
     expect(dailyFor("2026-12-22")).toEqual(dailyFor("2026-12-22"));
     const days = Array.from({ length: 200 }, (_, k) => dailyFor(dayKey(new Date(2027, 0, 1 + k))));
     expect(new Set(days.map((d) => d.hero)).size).toBe(HERO_IDS.length);
-    expect(new Set(days.map((d) => d.stage)).size).toBe(STAGE_IDS.length);
+    expect(new Set(days.map((d) => d.stage)).size).toBe(DAILY_STAGES.length);
   });
 
   it("deals the same opening cards to everyone, on every try, with its curse on", () => {

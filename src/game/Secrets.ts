@@ -5,8 +5,8 @@ import { secretSites, type SecretDef } from "../content/secrets";
  * What happened to the stage's secret this frame, for the session to announce:
  * - step: a site lit (value = sites lit so far), or the channel woke (value = 0);
  * - fail: a sequence was lit out of order (value 1: lit sites went out; 0: nothing was lit);
- * - keyDrop / key: the key fell where its keeper died / the hero picked it up;
- * - sealed: the hero stands on a key site without the key;
+ * - keyDrop / key: the key fell where its keeper died / the hero picked it (or the thing to carry) up;
+ * - sealed: the hero stands on a key site (or an empty home) without what it wants;
  * - solved: done (the session grants the boon).
  */
 export type SecretEvent = "step" | "fail" | "keyDrop" | "key" | "sealed" | "solved";
@@ -26,7 +26,10 @@ export class Secrets {
   private inside = -1;
   /** Channel: 0..1. */
   progress = 0;
-  /** Key: whether its keeper has dropped it yet, whether it lies on the ground, where. */
+  /**
+   * Key: whether its keeper has dropped it yet, whether it lies on the ground, where. A thing to
+   * carry uses the same fields: it lies there from the start.
+   */
   keyDropped = false;
   keyOnGround = false;
   keyX = 0;
@@ -50,6 +53,11 @@ export class Secrets {
     this.keyOnGround = false;
     this.hasKey = false;
     this.solved = false;
+    if (def?.puzzle.kind === "carry") {
+      this.keyDropped = true;
+      this.keyOnGround = true;
+      [this.keyX, this.keyZ] = def.puzzle.from;
+    }
   }
 
   /** Sites lit so far. */
@@ -117,18 +125,20 @@ export class Secrets {
         }
         break;
       }
-      case "key": {
+      case "key":
+      case "carry": {
         if (this.keyOnGround && (this.keyX - hx) ** 2 + (this.keyZ - hz) ** 2 <= p.pickup * p.pickup) {
           this.keyOnGround = false;
           this.hasKey = true;
           this.emit("key", hx, hz, 0);
         }
-        const here = on(p.site, p.radius) ? 0 : -1;
+        const goal = p.kind === "key" ? p.site : p.home;
+        const here = on(goal, p.radius) ? 0 : -1;
         const entered = here === 0 && this.inside !== 0;
         this.inside = here;
         if (here !== 0) break;
         if (this.hasKey) this.solve(hx, hz);
-        else if (entered) this.emit("sealed", p.site[0], p.site[1], 0);
+        else if (entered) this.emit("sealed", goal[0], goal[1], 0);
         break;
       }
     }

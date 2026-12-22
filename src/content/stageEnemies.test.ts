@@ -1,3 +1,4 @@
+import { Banners } from "../game/Banners";
 import { describe, expect, it } from "vitest";
 import { createBossBrain, type BossContext } from "../game/enemies/bosses";
 import { Eruptions } from "../game/Eruptions";
@@ -38,6 +39,7 @@ function calledIn(boss: ScriptedId, seconds: number): Set<EnemyId> {
       eruptions,
       pools,
       pillars,
+      banners: new Banners(),
       rng,
       dt,
       now: time.value,

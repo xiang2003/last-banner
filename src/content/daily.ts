@@ -2,10 +2,13 @@ import { deriveSeed, seededRng } from "../util/rng";
 import { ARMORY_IDS, UNLOCK_IDS, armoryDef, boostsFor, type RunBoosts } from "./armory";
 import { CURSES, type CurseId } from "./endless";
 import { HERO_IDS, type HeroId } from "./heroes";
-import { STAGE_IDS, type StageId } from "./stages";
+import { LAST_STAGE, STAGE_IDS, type StageId } from "./stages";
 
 /** The curses that change a normal run (the others only touch endless mode's elites and bosses). */
 export const DAILY_CURSES = ["frenzy", "horde", "tough", "wither", "brutal"] as const satisfies CurseId[];
+
+/** The last battlefield stays out: a borrowed run should not give the ending away. */
+export const DAILY_STAGES: readonly StageId[] = STAGE_IDS.filter((id) => id !== LAST_STAGE);
 
 /** Merit for the day's first finished attempt, and for its first win. */
 export const DAILY_MERIT = { played: 30, won: 60 } as const;
@@ -32,7 +35,7 @@ export function dailyFor(date: string): Daily {
   const seed = deriveSeed(0x1a57ba2e, date);
   const rng = seededRng(seed);
   const pick = <T>(items: readonly T[]): T => items[Math.floor(rng() * items.length)];
-  return { date, hero: pick(HERO_IDS), stage: pick(STAGE_IDS), curse: pick(DAILY_CURSES), seed };
+  return { date, hero: pick(HERO_IDS), stage: pick(DAILY_STAGES), curse: pick(DAILY_CURSES), seed };
 }
 
 /** The camp every daily run starts from, whatever the player's own: full armory, every faction. */

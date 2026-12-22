@@ -46,6 +46,8 @@ export interface LoadoutInput {
   boons?: readonly BoonId[];
   /** Carrying a secret's key. */
   key?: boolean;
+  /** What is carried is a banner, not a key (淪陷王城). */
+  carried?: "key" | "banner";
 }
 
 /** The bar's contents for a loadout (no DOM: the rules are tested apart from the drawing). */
@@ -103,7 +105,9 @@ export function loadoutView(input: LoadoutInput): LoadoutView {
     text: `秘・${BOONS[id].name}`,
     title: `${BOONS[id].name}（戰場秘密）\n${BOONS[id].text}`,
   }));
-  if (input.key) boons.push({ text: "鑰匙", title: "金鑰匙\n它在指引某處：跟著金色的光點走" });
+  if (input.key && input.carried === "banner")
+    boons.push({ text: "舊旗", title: "無主的舊旗\n它想回到出發的地方：跟著金色的光點走" });
+  else if (input.key) boons.push({ text: "鑰匙", title: "金鑰匙\n它在指引某處：跟著金色的光點走" });
   return { weapons, passives, extras, boons };
 }
 

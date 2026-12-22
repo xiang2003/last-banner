@@ -12,6 +12,8 @@
  * camp's free picks on the graveyard and the swamp). M12d's: the same for the heavenly host once the
  * gate of heaven is cleared ("celestial", against the "conqueror" camp's free picks on the graveyard
  * and the gate).
+ * The citadel's: a camp that won the first four stages can finish it, and never more often than the
+ * same camp finishes the gate of heaven ("royal").
  * M11's: endless mode ("endless": a maxed camp that has won both stages, on the graveyard) reports how
  * long a run lasts; the goal is a median of 18–25 minutes, asserted once the mode is tuned.
  * The games run on worker threads (sim/pool.ts). Still minutes, so it is not part of `npm test`; run it with `npm run sim` after changing
@@ -25,7 +27,8 @@ import { SimPool, type PlayJob } from "./sim/pool";
 import { BUILT_TYPES, type Picks, type RunResult } from "./sim/run";
 
 // Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss, SIM_ONLY=demon,
-// SIM_ONLY=lizard, SIM_ONLY=celestial or SIM_ONLY=endless, SIM_HERO=paladin, SIM_STAGE=abyss (ranks), SIM_SEEDS=1,2,3,
+// SIM_ONLY=lizard, SIM_ONLY=celestial, SIM_ONLY=citadel, SIM_ONLY=ranks or SIM_ONLY=endless, SIM_HERO=paladin,
+// SIM_STAGE=abyss (ranks), SIM_SEEDS=1,2,3,
 // SIM_WORKERS=n; and sim/run.ts's SIM_FACTION, SIM_TRACE); the sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
 
@@ -74,6 +77,12 @@ const ORDER_SLACK = 2 / 60;
 // The floor is the swamp's: the same camp wins the swamp about a third of the time, and the last
 // stage should be harder than that, not squeezed between 30% and the swamp's own rate (decision 52).
 const HEAVEN_WIN_RATE: [number, number] = [0.25, 0.9];
+/**
+ * On the citadel, a camp that has won the first four stages ("royal", free picks) wins in this band
+ * (the target is about 30%), and never more often than the same camp at the gate of heaven: the last
+ * stage gets no slack.
+ */
+const CITADEL_WIN_RATE: [number, number] = [0.2, 0.9];
 /**
  * Built around demons, a maxed camp wins the graveyard in this band… (The abyss is hard for any build
  * that skips the commander's own kingdom: over 20 seeds the bot built around horde won 2, dwarf 0,
@@ -134,7 +143,7 @@ it.concurrent(
   { timeout: 1_800_000 },
   async ({ expect }) => {
     const only = process.env.SIM_ONLY as
-      Picks | "heroes" | "abyss" | "swamp" | "heaven" | "endless" | "ranks" | undefined;
+      Picks | "heroes" | "abyss" | "swamp" | "heaven" | "citadel" | "endless" | "ranks" | undefined;
     if (
       only === "heroes" ||
       only === "abyss" ||
@@ -143,6 +152,7 @@ it.concurrent(
       only === "lizard" ||
       only === "celestial" ||
       only === "heaven" ||
+      only === "citadel" ||
       only === "veteran" ||
       only === "endless" ||
       only === "ranks" ||
@@ -305,6 +315,36 @@ it.concurrent(
     expect(wins(heaven) / n).toBeGreaterThanOrEqual(HEAVEN_WIN_RATE[0]);
     expect(wins(heaven) / n).toBeLessThanOrEqual(HEAVEN_WIN_RATE[1]);
     expect(wins(heaven)).toBeLessThanOrEqual(wins(swamp) + Math.round(ORDER_SLACK * n));
+  },
+);
+
+it.concurrent(
+  "the citadel is the last battle: a camp that won the first four can finish it, no easier than heaven",
+  { timeout: 3_600_000 },
+  async ({ expect }) => {
+    const only = process.env.SIM_ONLY;
+    if (only !== undefined && only !== "citadel") return;
+    const seeds = seedsOr(SWAMP_SEEDS);
+    const n = seeds.length;
+    const [heaven, citadel] = await Promise.all([
+      process.env.SIM_SEEDS ? Promise.resolve([]) : pool.playAll(grid(["royal"], seeds, "heaven")),
+      pool.playAll(grid(["royal"], seeds, "citadel")),
+    ]);
+    const rows = [
+      ...heaven.map((r, k) => row("heaven royal", seeds[k], r)),
+      ...citadel.map((r, k) => row("citadel royal", seeds[k], r)),
+    ];
+    console.info(
+      [
+        "",
+        ...rows,
+        `citadel median ${median(times(citadel))}s; wins ${wins(citadel)}/${n} (heaven ${wins(heaven)}/${n})`,
+      ].join("\n"),
+    );
+    if (process.env.SIM_SEEDS) return;
+    expect(wins(citadel) / n).toBeGreaterThanOrEqual(CITADEL_WIN_RATE[0]);
+    expect(wins(citadel) / n).toBeLessThanOrEqual(CITADEL_WIN_RATE[1]);
+    expect(wins(citadel)).toBeLessThanOrEqual(wins(heaven));
   },
 );
 

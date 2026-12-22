@@ -101,6 +101,8 @@ const RELAX = 0.5;
 const CORPSE_FRICTION = 6;
 const SINK_TIME = 0.4;
 const SINK_DEPTH = 1.0;
+/** How high a thrown enemy flies at the top of its arc. */
+const TOSS_HEIGHT = 3;
 const MAX_NEAREST = 64;
 /** Speed multiplier while chilled (frost weapons). */
 const CHILL_SLOW = 0.5;
@@ -192,6 +194,13 @@ export class EnemySwarm {
   readonly resistType: Uint8Array;
   /** A killing blow leaves it at 1 HP instead (a boss that rises again decides what happens next). */
   readonly undying: Uint8Array;
+  /** Roused by a red war banner until then: it moves `rouseHaste` × and hits `rouseDamage` ×. */
+  readonly rousedUntil: Float32Array;
+  /** Thrown through the air (by the ogre): until when, for how long in all, and where it lands. */
+  readonly tossUntil: Float32Array;
+  private readonly tossSeconds: Float32Array;
+  private readonly tossX: Float32Array;
+  private readonly tossZ: Float32Array;
   readonly animSpeed: Float32Array;
   private readonly animLoop: Uint8Array;
   private readonly grid: SpatialHash;
@@ -221,6 +230,9 @@ export class EnemySwarm {
   summonCap = Infinity;
   /** Walking speed of every enemy (endless mode's corruption raises it; dashes are not touched). */
   speedMul = 1;
+  /** What a red war banner does to the enemies it rouses (set from the stage's BannerDef). */
+  rouseHaste = 1;
+  rouseDamage = 1;
   /** Multiplies every hit while set (endless mode's might, around the hero's weapons). */
   damageMul = 1;
   /**
@@ -296,6 +308,11 @@ export class EnemySwarm {
     this.resistUntil = f32();
     this.resistType = u8();
     this.undying = u8();
+    this.rousedUntil = f32();
+    this.tossUntil = f32();
+    this.tossSeconds = f32();
+    this.tossX = f32();
+    this.tossZ = f32();
     this.animSpeed = f32();
     this.animLoop = u8();
     this.hits = new Int32Array(cap);
@@ -340,6 +357,11 @@ export class EnemySwarm {
       this.resistUntil,
       this.resistType,
       this.undying,
+      this.rousedUntil,
+      this.tossUntil,
+      this.tossSeconds,
+      this.tossX,
+      this.tossZ,
       this.animSpeed,
       this.animLoop,
     ];
@@ -419,6 +441,8 @@ export class EnemySwarm {
     this.rallied[i] = 0;
     this.resistUntil[i] = 0;
     this.undying[i] = 0;
+    this.rousedUntil[i] = 0;
+    this.tossUntil[i] = 0;
     this.flashUntil[i] = 0;
     // Start the walk cycle at a random point so the crowd does not march in lockstep.
     this.walk(i, this.rng());
@@ -571,6 +595,35 @@ export class EnemySwarm {
   resisting(i: number): DamageType | null {
     if (this.resistUntil[i] <= this.time.value) return null;
     return this.resistType[i] === RESIST_CODE.magic ? "magic" : "physical";
+  }
+
+  /** Rouse enemy `i` until `until` (a red war banner near it). */
+  rouse(i: number, until: number): void {
+    if (this.rousedUntil[i] < until) this.rousedUntil[i] = until;
+  }
+
+  isRoused(i: number): boolean {
+    return this.rousedUntil[i] > this.time.value;
+  }
+
+  /** What enemy `i`'s attacks are multiplied by (a red war banner's courage). */
+  mightOf(i: number): number {
+    return this.isRoused(i) ? this.rouseDamage : 1;
+  }
+
+  /**
+   * Throw enemy `i` through the air to land at (x, z) after `seconds`: it touches nobody on the way,
+   * lies for `daze` seconds where it lands, then gets up and goes on.
+   */
+  toss(i: number, x: number, z: number, seconds: number, daze: number): void {
+    const now = this.time.value;
+    this.tossUntil[i] = now + seconds;
+    this.tossSeconds[i] = seconds;
+    this.tossX[i] = x;
+    this.tossZ[i] = z;
+    this.vx[i] = 0;
+    this.vz[i] = 0;
+    this.root(i, now + seconds + daze);
   }
 
   isWarded(i: number): boolean {
@@ -759,6 +812,13 @@ export class EnemySwarm {
         z[i] += vz[i] * dt;
         continue;
       }
+      if (this.tossUntil[i] > now) {
+        // In the air: straight for where it lands (writeInstances lifts it along an arc).
+        const share = Math.min(1, dt / (this.tossUntil[i] - now + dt));
+        x[i] += (this.tossX[i] - x[i]) * share;
+        z[i] += (this.tossZ[i] - z[i]) * share;
+        continue;
+      }
       const k = kinds[kind[i]];
       const r = k.radius;
       let dx = hx - x[i];
@@ -778,6 +838,8 @@ export class EnemySwarm {
       dx /= dist;
       dz /= dist;
 
+      const roused = this.rousedUntil[i] > now;
+      const contactDamage = roused ? k.contactDamage * this.rouseDamage : k.contactDamage;
       const slow =
         (this.rootUntil[i] > now
           ? 0
@@ -785,7 +847,9 @@ export class EnemySwarm {
             ? CHILL_SLOW
             : this.staggerUntil[i] > now
               ? STAGGER_SLOW
-              : 1) * this.speedMul;
+              : 1) *
+        this.speedMul *
+        (roused ? this.rouseHaste : 1);
       let wantX = 0;
       let wantZ = 0;
       let faceX = dx;
@@ -858,10 +922,10 @@ export class EnemySwarm {
       }
       const touch = keepOut + contactReach;
       if (hd2 <= touch * touch) {
-        if (k.contactDamage > touchDamage) touchDamage = k.contactDamage;
+        if (contactDamage > touchDamage) touchDamage = contactDamage;
         if ((k.contactBurn ?? 0) > touchBurn) touchBurn = k.contactBurn!;
       }
-      if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach, k.contactDamage);
+      if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach, contactDamage);
 
       // Face the hero rather than the jittery velocity, so a jammed crowd still reads as "coming at you".
       if (faceX !== 0 || faceZ !== 0) yaw[i] = turnToward(yaw[i], yawToward(faceX, faceZ), turn);
@@ -897,9 +961,12 @@ export class EnemySwarm {
     return (this.x[i] - this.heroX) ** 2 + (this.z[i] - this.heroZ) ** 2 > stealth * stealth;
   }
 
-  /** How far below the ground enemy `i` is drawn (corpses sink before they vanish). */
+  /** How far below the ground enemy `i` is drawn (corpses sink before they vanish), or above it (thrown). */
   sinkOffset(i: number, now: number): number {
-    if (this.state[i] !== DYING) return 0;
+    if (this.state[i] !== DYING) {
+      const left = this.tossUntil[i] - now;
+      return left > 0 ? Math.sin((left / this.tossSeconds[i]) * Math.PI) * TOSS_HEIGHT : 0;
+    }
     const sink = (now - (this.corpseUntil[i] - SINK_TIME)) / SINK_TIME;
     return sink > 0 ? -Math.min(1, sink) * SINK_DEPTH : 0;
   }
@@ -1030,8 +1097,15 @@ export class EnemySwarm {
       a[slot * 4 + 2] = this.animT0[i];
       a[slot * 4 + 3] = this.animSpeed[i];
       const f = mesh.geometry.attributes[VAT_FX_ATTRIBUTE].array as Float32Array;
-      // Loop flag plus a tint: 2 = warded (gold), 4 = poisoned (green).
-      const tint = this.wardUntil[i] > now && this.wardHp[i] > 0 ? 2 : this.venomUntil[i] > now ? 4 : 0;
+      // Loop flag plus a tint: 2 = warded (gold), 4 = poisoned (green), 6 = roused (red).
+      const tint =
+        this.wardUntil[i] > now && this.wardHp[i] > 0
+          ? 2
+          : this.venomUntil[i] > now
+            ? 4
+            : this.rousedUntil[i] > now
+              ? 6
+              : 0;
       f[slot * 2] = this.animLoop[i] + tint;
       f[slot * 2 + 1] = this.flashUntil[i];
     }

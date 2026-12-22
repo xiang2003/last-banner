@@ -58,5 +58,14 @@
   "pegasus-knight": { "file": "rts-units-pegasus-knight.glb", "role": "enemy" },
   "archangel": { "file": "rts-units-archangel.glb", "role": "enemy" },
   "scale-oracle": { "file": "rts-units-scale-oracle.glb", "role": "enemy" },
-  "avenger": { "file": "rts-units-avenger.glb", "role": "enemy" }
+  "avenger": { "file": "rts-units-avenger.glb", "role": "enemy" },
+  "peasant": { "file": "rts-units-peasant.glb", "role": "enemy" },
+  "halberdier": { "file": "rts-units-halberdier.glb", "role": "enemy" },
+  "crossbowman": { "file": "rts-units-crossbowman.glb", "role": "enemy" },
+  "horse-archer": { "file": "rts-units-horse-archer.glb", "role": "enemy" },
+  "knight-mounted": { "file": "rts-units-knight-mounted.glb", "role": "enemy" },
+  "armored-giant": { "file": "rts-units-armored-giant.glb", "role": "enemy" },
+  "plague-doctor": { "file": "rts-units-plague-doctor.glb", "role": "enemy" },
+  "ogre-mercenary": { "file": "rts-units-ogre-mercenary.glb", "role": "enemy" },
+  "archmage": { "file": "rts-units-archmage.glb", "role": "enemy" }
 }

@@ -5,7 +5,7 @@
  * made inside a run.
  */
 
-import { FACTIONS, type FactionId } from "./army";
+import { FACTIONS, SOLDIERS, type FactionId, type SoldierDef, type SoldierId } from "./army";
 import type { StageId } from "./stages";
 
 /** What the camp hands to the next run. Multipliers (`…Mul`) start at 1, counts at 0. */
@@ -30,6 +30,8 @@ export interface RunBoosts {
   startSoldierChoices: number;
   /** Factions opened by stages won, whose soldiers join the recruit pool. */
   factions: readonly FactionId[];
+  /** Soldiers of an open faction that a stage won has added to the recruit pool. */
+  soldiers: readonly SoldierId[];
   /** Stages won: their bosses join endless mode's rotation. */
   cleared: readonly StageId[];
 }
@@ -48,6 +50,7 @@ export const NO_BOOSTS: RunBoosts = {
   startSoldierPicks: 0,
   startSoldierChoices: 0,
   factions: [],
+  soldiers: [],
   cleared: [],
 };
 
@@ -241,7 +244,12 @@ export function boostsFor(
   unlocked: ReadonlySet<UnlockId>,
   cleared: readonly StageId[] = [],
 ): RunBoosts {
-  const b: RunBoosts = { ...NO_BOOSTS, factions: openedFactions(cleared), cleared: [...cleared] };
+  const b: RunBoosts = {
+    ...NO_BOOSTS,
+    factions: openedFactions(cleared),
+    soldiers: openedSoldiers(cleared),
+    cleared: [...cleared],
+  };
   for (const id of UNLOCK_IDS) if (unlocked.has(id)) unlockDef(id).apply(b);
   for (const id of ARMORY_IDS) {
     const def = armoryDef(id);
@@ -256,6 +264,14 @@ export function boostsFor(
 export function openedFactions(cleared: readonly StageId[]): FactionId[] {
   return (Object.keys(FACTIONS) as FactionId[]).filter((id) => {
     const after = FACTIONS[id].opensAfter;
+    return after !== undefined && cleared.includes(after);
+  });
+}
+
+/** The soldiers that stages won have added to the recruit pool on their own (not with a faction). */
+export function openedSoldiers(cleared: readonly StageId[]): SoldierId[] {
+  return (Object.keys(SOLDIERS) as SoldierId[]).filter((id) => {
+    const after = (SOLDIERS[id] as SoldierDef).opensAfter;
     return after !== undefined && cleared.includes(after);
   });
 }

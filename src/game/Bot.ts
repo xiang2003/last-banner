@@ -153,10 +153,27 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
       gz = oz / d;
     }
   }
+  // A red war banner close by is worth taking: walk to it and stand there, while healthy enough. With
+  // a boss up only one right beside the fight, for the shelter it gives.
+  const reach = target >= 0 ? BANNER_SEEK_DUEL : BANNER_SEEK;
+  const banner =
+    hero.hp > hero.maxHp * BANNER_HP
+      ? session.banners.nearestRed(hero.position.x, hero.position.z, reach)
+      : null;
+  let roam = 0.3;
+  if (banner) {
+    gx = banner.x - hero.position.x;
+    gz = banner.z - hero.position.z;
+    if (Math.hypot(gx, gz) < session.banners.def!.captureRadius * 0.6) {
+      gx = 0;
+      gz = 0;
+      roam = 0.1;
+    }
+  }
   const pull = Math.hypot(gx, gz);
   const push = Math.hypot(fx, fz);
-  let mx = Math.cos(wander) * 0.3;
-  let mz = Math.sin(wander) * 0.3;
+  let mx = Math.cos(wander) * roam;
+  let mz = Math.sin(wander) * roam;
   if (pull > 0) {
     mx += gx / pull;
     mz += gz / pull;
@@ -170,6 +187,11 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
   move.x = mx / len;
   move.z = mz / len;
 }
+
+/** The bot goes for a red war banner this near (nearer with a boss up), above this HP share. */
+const BANNER_SEEK = 14;
+const BANNER_SEEK_DUEL = 4;
+const BANNER_HP = 0.5;
 
 const DEFENSIVE = new Set(["vigor", "armor", "regen"]);
 

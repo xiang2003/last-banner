@@ -25,7 +25,9 @@ export type Puzzle =
    * The first `dropFrom` slain drops a key where it fell; walking onto the site with the key opens it.
    * Without the key the site only says it is sealed.
    */
-  | { kind: "key"; dropFrom: EnemyId; site: Spot; radius: number; pickup: number };
+  | { kind: "key"; dropFrom: EnemyId; site: Spot; radius: number; pickup: number }
+  /** Something lies at `from` from the start; carry it to the site `home` (near the start). */
+  | { kind: "carry"; from: Spot; home: Spot; radius: number; pickup: number };
 
 /**
  * What hints at a secret from the start:
@@ -33,10 +35,12 @@ export type Puzzle =
  * - trail: glowing specks on the ground leading from near the start toward the sites;
  * - fireflies: motes drifting from the start toward the site, over and over;
  * - glow: only the site's own glow (a key secret: the key, once held, sends glints toward it).
+ *
+ * The empty home of a carried thing, standing by the start, is a clue of its own.
  */
 export type Clue = "compass" | "trail" | "fireflies" | "glow";
 
-export type BoonId = "soulLantern" | "magmaHeart" | "runeResonance" | "angelWings";
+export type BoonId = "soulLantern" | "magmaHeart" | "runeResonance" | "angelWings" | "bannerHome";
 
 export interface BoonDef {
   name: string;
@@ -54,11 +58,14 @@ export const BOON = {
   runeResonance: { fallbackChests: 2 },
   /** 天使之翼: once a run, rise from a killing blow, with a holy blast. */
   angelWings: { hpShare: 0.5, invulnerable: 3, radius: 5, damage: 60, knockback: 8 },
+  /** 殘旗歸位: war banners fall `captureMul` × as fast, and near a gold one weapons hit harder. */
+  bannerHome: { captureMul: 2, weaponDamage: 0.2 },
 } as const satisfies Record<BoonId, object>;
 
 const L = BOON.soulLantern;
 const M = BOON.magmaHeart;
 const W = BOON.angelWings;
+const B = BOON.bannerHome;
 
 export const BOONS: Readonly<Record<BoonId, BoonDef>> = {
   soulLantern: {
@@ -77,12 +84,16 @@ export const BOONS: Readonly<Record<BoonId, BoonDef>> = {
     name: "天使之翼",
     text: `每局一次：生命歸零時以 ${W.hpShare * 100}% 生命站起、${W.invulnerable} 秒無敵，放出聖光衝擊（${W.radius} 公尺內 ${W.damage} 傷害並擊退）`,
   },
+  bannerHome: {
+    name: "殘旗歸位",
+    text: `奪旗快一倍；站在金旗旁時，武器傷害 +${Math.round(B.weaponDamage * 100)}%`,
+  },
 };
 
 /** War merit for finding a secret the first time. */
 export const SECRET_MERIT = 50;
 
-export type SecretId = "graveAltars" | "abyssBraziers" | "swampRune" | "heavenReliquary";
+export type SecretId = "graveAltars" | "abyssBraziers" | "swampRune" | "heavenReliquary" | "citadelStandard";
 
 export interface SecretDef {
   id: SecretId;
@@ -163,6 +174,18 @@ export const SECRETS: readonly SecretDef[] = [
     riddle: "巨像守著的，不只是寶箱。",
     how: "撿起第一尊大理石巨像掉落的鑰匙，打開北方的聖匣",
   },
+  {
+    id: "citadelStandard",
+    stage: "citadel",
+    name: "無主的舊旗",
+    // An empty socket stands by the start; the trail leads from it to the banner it is missing.
+    puzzle: { kind: "carry", from: [-27, -19], home: [0, -4.5], radius: 1.4, pickup: 1.3 },
+    clue: "trail",
+    boon: "bannerHome",
+    color: 0xffc860,
+    riddle: "旗子記得它出發的地方。",
+    how: "撿起西北方的舊旗，插回起點旁的空旗座",
+  },
 ];
 
 export const SECRET_IDS: readonly SecretId[] = SECRETS.map((s) => s.id);
@@ -178,8 +201,12 @@ export function secretClearings(id: StageId): { x: number; z: number; r: number 
   return def ? secretSites(def).map(([x, z]) => ({ x, z, r: 3 })) : [];
 }
 
-/** Every site of a secret, in order (for drawing, and for keeping scenery off them). */
+/**
+ * Every site of a secret, in order (for drawing, and for keeping scenery off them). A carried
+ * thing's home comes first, then where it lies.
+ */
 export function secretSites(def: SecretDef): readonly Spot[] {
   const p = def.puzzle;
-  return p.kind === "altars" || p.kind === "sequence" ? p.sites : [p.site];
+  if (p.kind === "altars" || p.kind === "sequence") return p.sites;
+  return p.kind === "carry" ? [p.home, p.from] : [p.site];
 }
