@@ -382,7 +382,10 @@ export class Hazards {
       this.cues.emit("strike", h.x + h.dirX * half, h.z + h.dirZ * half, h.width * 2, h.damage);
     } else if (h.shape === "arc") {
       const half = h.radius * 0.5;
-      this.cues.emit("strike", h.x + h.dirX * half, h.z + h.dirZ * half, h.radius, h.damage);
+      this.cues.emit("strike", h.x + h.dirX * half, h.z + h.dirZ * half, half, h.damage);
+    } else if (h.shape === "storm") {
+      // It came down everywhere: nothing marks the middle (which may well be a safe place).
+      this.cues.emit("strike", h.x, h.z, 1, h.damage);
     } else {
       this.cues.emit("strike", h.x, h.z, h.radius, h.damage);
     }
@@ -395,18 +398,17 @@ export class Hazards {
         effects.blast(h.x, h.z, h.radius, h.color);
         break;
       case "line":
-        effects.blast(h.x + h.dirX * h.length * 0.5, h.z + h.dirZ * h.length * 0.5, h.width * 2, h.color);
+        effects.lash(h.x, h.z, h.dirX, h.dirZ, h.length, h.width, h.color);
         break;
       case "arc":
-        effects.blast(h.x + h.dirX * h.radius * 0.5, h.z + h.dirZ * h.radius * 0.5, h.radius * 0.6, h.color);
+        effects.cleave(h.x, h.z, h.dirX, h.dirZ, h.halfAngle, h.radius, h.color);
         break;
       case "ring":
         effects.ring(h.x, h.z, h.radius, h.color, 0.35);
         effects.ring(h.x, h.z, (h.radius + h.inner) / 2, h.color, 0.3);
         break;
       case "storm":
-        effects.ring(h.x, h.z, h.radius, h.color, 0.4);
-        effects.blast(h.x, h.z, h.radius * 0.8, h.color, 0.4);
+        effects.storm(h.x, h.z, h.radius, h.color, h.safe, h.safeRadius);
         break;
     }
   }

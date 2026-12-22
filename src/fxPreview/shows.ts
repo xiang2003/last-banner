@@ -3,6 +3,7 @@ import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import type { PixelArt } from "../content/icons";
 import { HEROES } from "../content/heroes";
 import { formIcon, PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
+import { RELICS } from "../content/relics";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
 import type { CueName } from "../game/cues";
 
@@ -224,6 +225,8 @@ const MOMENTS: Section = {
     moment("awaken", 3, "被動覺醒", "被動升到滿級，多出一項能力。"),
     moment("recruit", 2.2, "招募", "新的兵種加入軍隊。"),
     moment("merge", 2.6, "合成升星", "三名同星的兵種合成一名更強的。"),
+    moment("relicDrop", 2.2, `${RELICS.generalStar.name}墜落`, "小頭目倒下時留下的將星。", 1.6),
+    moment("promote", 2.8, "軍功晉升", "撿起將星，一名兵種直接升一星。"),
     moment("chestOpen", 2.4, "開啟寶箱", "擊倒精英留下的寶箱。", 1.6),
     moment("frenzy", 2.4, FRENZY.name, FRENZY.text),
     moment("eliteDeath", 2.6, "擊倒精英", "精英倒下時的爆散與靈光。", 1.6),

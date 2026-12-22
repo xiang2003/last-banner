@@ -124,6 +124,9 @@ const PULSE_SLOW = 1.5;
 const MAX_ZONES = 32;
 /** Slots in the first ring; each further ring holds this many more. */
 const RING_SLOTS = 6;
+/** A soldier sets off once it is this far from where it should be, and has arrived this close to it (m). */
+const SET_OFF = 0.15;
+const ARRIVED = 1e-3;
 
 /**
  * Slot offsets (x, z pairs) around the hero for `n` soldiers in a formation: rings of 6, 12, …
@@ -332,9 +335,9 @@ export class Army {
 
   /**
    * Make the soldiers match `roster`: drop the ones no longer in it (merged away) and create new
-   * ones. A soldier born from a merge appears where the merged ones stood.
+   * ones. A soldier born from a merge (or raised by 將星: `how`) appears where the old ones stood.
    */
-  sync(roster: Roster, heroX: number, heroZ: number): void {
+  sync(roster: Roster, heroX: number, heroZ: number, how: "merge" | "promote" = "merge"): void {
     this.roster = roster;
     const keep = new Set(roster.list().map((e) => e.uid));
     let mergeX = Number.NaN;
@@ -357,7 +360,7 @@ export class Army {
         s.position.set(heroX + Math.cos(a) * 1.5, 0, heroZ + Math.sin(a) * 1.5);
       } else {
         s.position.set(mergeX, 0, mergeZ);
-        this.opts.cues?.emit("merge", mergeX, mergeZ, 0, e.star);
+        this.opts.cues?.emit(how, mergeX, mergeZ, 0, e.star);
       }
       if (Number.isNaN(mergeX)) this.opts.cues?.emit("recruit", s.position.x, s.position.z);
       this.group.add(s.object);
@@ -641,18 +644,10 @@ export class Army {
       }
     }
 
-    const gx = goalX - s.position.x;
-    const gz = goalZ - s.position.z;
-    const gd = Math.hypot(gx, gz);
-    const moving = gd > 0.15;
-    if (moving) {
-      const step = Math.min(gd, speed * dt);
-      s.position.x += (gx / gd) * step;
-      s.position.z += (gz / gd) * step;
-    }
+    const chasing = melee && t >= 0;
+    this.walk(s, goalX, goalZ, speed * dt, chasing, t < 0 ? dt : 0);
     this.keepClear(s, hero);
     if (t >= 0) s.face(tx - s.position.x, tz - s.position.z, dt);
-    else if (moving) s.face(gx, gz, dt);
 
     const attackSpeed = this.attackSpeed(s, now);
     s.cooldown -= dt * attackSpeed;
@@ -669,7 +664,7 @@ export class Army {
       else if (def.chainJumps) this.chain(s, t, def.chainJumps, damage, swarm);
       else this.volley(s, t, damage, reach, swarm);
     }
-    s.animate(dt, now, moving);
+    s.animate(dt, now, s.walking);
   }
 
   /**
@@ -995,6 +990,24 @@ export class Army {
   }
 
   /**
+   * Take soldier `s` up to `step` metres toward (x, z), turning that way for `turn` seconds (0: it
+   * looks elsewhere). It sets off once it is SET_OFF away. Keeping to its slot it then walks until
+   * it stands right on it: the slot moves with the hero every frame, so a soldier content to be
+   * near it would start and stop many times a second. Closing in on a foe (`chasing`), near will do.
+   */
+  private walk(s: Soldier, x: number, z: number, step: number, chasing: boolean, turn: number): void {
+    const dx = x - s.position.x;
+    const dz = z - s.position.z;
+    const d = Math.hypot(dx, dz);
+    s.walking = d > (s.walking && !chasing ? ARRIVED : SET_OFF);
+    if (!s.walking) return;
+    const share = Math.min(1, step / d);
+    s.position.x += dx * share;
+    s.position.z += dz * share;
+    if (turn > 0) s.face(dx, dz, turn);
+  }
+
+  /**
    * Push soldier `s` out of the hero's clearance circle. A soldier heading past the hero slides
    * round the circle (its step toward the goal keeps only the sideways part), and one the hero
    * walks into is shoved aside: the hero is never held up by its own army.
@@ -1023,16 +1036,7 @@ export class Army {
     sx: number,
     sz: number,
   ): void {
-    const gx = sx - s.position.x;
-    const gz = sz - s.position.z;
-    const gd = Math.hypot(gx, gz);
-    const moving = gd > 0.15;
-    if (moving) {
-      const step = Math.min(gd, speed * dt);
-      s.position.x += (gx / gd) * step;
-      s.position.z += (gz / gd) * step;
-      s.face(gx, gz, dt);
-    }
+    this.walk(s, sx, sz, speed * dt, false, dt);
     this.keepClear(s, hero);
     s.cooldown -= dt * (s.def.class === "mystic" && this.classAt(s, 2) ? SYNERGY.mysticHaste : 1);
     if (s.cooldown <= 0) {
@@ -1055,7 +1059,7 @@ export class Army {
         this.pulse(s, now);
       }
     }
-    s.animate(dt, now, moving);
+    s.animate(dt, now, s.walking);
   }
 
   /** A drum beat or rune pulse: the aura ring, plus what the soldier's stars add to it. */

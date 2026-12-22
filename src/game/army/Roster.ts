@@ -18,6 +18,15 @@ export interface RecruitPreview {
 
 const MAX_STAR = ARMY.starMul.length;
 
+/** A soldier 將星 can raise, and what becomes of it. */
+export interface Promotion {
+  type: SoldierId;
+  /** Its star now. */
+  from: number;
+  /** The star it ends up at: one more, or two when that completes a merge. */
+  star: number;
+}
+
 /**
  * Who is in the army: pure bookkeeping, no positions or HP. Recruiting a soldier when two of the
  * same type and star are already there merges the three into one of the next star, and merges
@@ -57,8 +66,31 @@ export class Roster {
 
   /** Add one soldier of `type`, merging as far as it goes. Returns the resulting entry, or null if full. */
   recruit(type: SoldierId): RosterEntry | null {
-    if (!this.preview(type)) return null;
-    let star = 1;
+    return this.preview(type) ? this.enlist(type, 1) : null;
+  }
+
+  /** Every kind of soldier that could still gain a star, the highest first (then as they joined). */
+  promotions(): Promotion[] {
+    const out: Promotion[] = [];
+    for (const { type, star: from } of this.entries) {
+      if (from >= MAX_STAR || out.some((p) => p.type === type && p.from === from)) continue;
+      // One of three already at the next star: the merge takes it one further.
+      let star = from + 1;
+      while (star < MAX_STAR && this.count(type, star) >= ARMY.mergeCount - 1) star++;
+      out.push({ type, from, star });
+    }
+    return out.toSorted((a, b) => b.from - a.from);
+  }
+
+  /** Raise one soldier of `type` at star `from` by one star, merging if that makes three. */
+  promote(type: SoldierId, from: number): RosterEntry | null {
+    if (from >= MAX_STAR || this.count(type, from) === 0) return null;
+    this.removeSome(type, from, 1);
+    return this.enlist(type, from + 1);
+  }
+
+  /** Add a soldier at `star`, merging as far as it goes. */
+  private enlist(type: SoldierId, star: number): RosterEntry {
     while (star < MAX_STAR && this.count(type, star) >= ARMY.mergeCount - 1) {
       this.removeSome(type, star, ARMY.mergeCount - 1);
       star++;

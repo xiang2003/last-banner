@@ -139,6 +139,16 @@ const LOOK = {
     endSize: 0.5,
     vary: 0.15,
   }),
+  /** A blow that comes many times a second: the same star, small and gone. */
+  glint: sparkLook({
+    shape: SPARK.star,
+    color: 0xffffff,
+    endColor: 0xffb43c,
+    life: 0.16,
+    size: 1,
+    endSize: 0.3,
+    vary: 0.1,
+  }),
   /** A firework's stars: out in a dome, then raining down. */
   fireStar: sparkLook({
     shape: SPARK.star,
@@ -482,6 +492,8 @@ const NECRO_MOTE = dyed(LOOK.voidMote, 0xe8fff4, 0x45c4a0);
 
 const WIND_FLASH = dyed(LOOK.hitFlash, 0xffffff, TONES.wind.bright);
 const FURY_FLASH = dyed(LOOK.hitFlash, 0xffffff, TONES.blood.bright);
+const DEADLY_GLINT = dyed(LOOK.glint, 0xffffff, TONES.blood.bright);
+const DEADLY_SPARK = dyed(LOOK.goldSpark, 0xffffff, TONES.blood.base);
 const SURGE_SPARK = dyed(LOOK.voltSpark, 0xffffff, TONES.surge.base);
 const ROSE_STAR = dyed(LOOK.violetStar, TONES.rose.hot, TONES.rose.base);
 const ROSE_FLASH = dyed(LOOK.violetFlash, 0xffffff, TONES.rose.bright);
@@ -1323,22 +1335,23 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   },
 
   // Passives' awakenings and the hero.
+  // A grown build crits many times a second, so a crit is a glint on the enemy it struck, no wider
+  // than the enemy and gone at once: a bigger look would lie over the whole fight.
   crit: {
-    most: 5,
+    most: 3,
     play(fx, x, z) {
-      fx.spark(LOOK.hitFlash, x, 0.9, z, 0, 0, 0);
-      fx.mark(MARK.rays, x, z, 1.1, 0.25, TONES.earth);
-      fx.burst(LOOK.goldSpark, 4, x, 0.9, z, 6, 4);
+      fx.spark(LOOK.glint, x, 1, z, 0, 0, 0);
+      fx.burst(LOOK.goldSpark, 3, x, 0.9, z, 5, 3);
     },
   },
   deadlyCrit: {
-    most: 3,
+    most: 2,
     play(fx, x, z) {
-      fx.mark(MARK.rays, x, z, 2, 0.4, TONES.blood, { param: 1 });
-      fx.mark(MARK.flash, x, z, 1, 0.3, TONES.blood, { from: 0.4 });
-      fx.slash(x, z, 0.8, 1.4, 1.6, 0.5, TONES.blood, 0.26);
-      fx.slash(x, z, 0.8 + Math.PI, 1.4, 1.6, 0.5, TONES.blood, 0.26, { delay: 0.04 });
-      fx.burst(LOOK.goldSpark, 8, x, 0.9, z, 9, 5);
+      // Two small cuts, crossed.
+      fx.thrust(x - 0.6, z - 0.45, x + 0.6, z + 0.45, TONES.blood, 0.1, 0.18);
+      fx.thrust(x + 0.6, z - 0.45, x - 0.6, z + 0.45, TONES.blood, 0.1, 0.18);
+      fx.spark(DEADLY_GLINT, x, 1, z, 0, 0, 0);
+      fx.burst(DEADLY_SPARK, 4, x, 0.9, z, 6, 3.5);
     },
   },
   warhorn: {
@@ -1576,11 +1589,10 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
     },
   },
   drillStrike: {
-    most: 4,
+    most: 3,
     play(fx, x, z) {
-      fx.spark(LOOK.hitFlash, x, 0.9, z, 0, 0, 0);
-      fx.mark(MARK.rays, x, z, 1.3, 0.3, TONES.holy);
-      fx.burst(LOOK.goldSpark, 5, x, 0.8, z, 7, 4);
+      fx.spark(LOOK.glint, x, 1, z, 0, 0, 0);
+      fx.burst(LOOK.goldSpark, 4, x, 0.8, z, 6, 3.5);
     },
   },
   recruit: {
@@ -1598,7 +1610,31 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
     },
   },
 
+  promote: {
+    play(fx, x, z) {
+      fx.pillar(x, z, TONES.holy, 0.7, 1.1, 10, { alpha: 0.75 });
+      runes(fx, x, z, 2.4, TONES.holy, 1.6);
+      fx.mark(MARK.shock, x, z, 3.4, 0.6, TONES.holy, { from: 0.1, param: 0.14 });
+      fx.spiral(LOOK.holyStar, 18, x, z, 2.2, 0.4, 5, 2.6, 0.2, 0.6);
+      fx.rise(LOOK.goldPlus, 8, x, z, 0.9, 2.2, 0.8);
+    },
+  },
+
   // Great moments of a run.
+  relicDrop: {
+    play(fx, x, z) {
+      fx.pillar(x, z, TONES.holy, 0.5, 0.9, 12, { alpha: 0.7 });
+      fx.mark(MARK.shock, x, z, 2.6, 0.5, TONES.holy, { from: 0.1, param: 0.16 });
+      fx.burst(LOOK.goldSpark, 14, x, 0.5, z, 5, 6);
+      fx.burst(LOOK.holyStar, 5, x, 0.6, z, 4, 3);
+    },
+  },
+  relicPickup: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 2, 0.4, TONES.holy, { from: 0.1, param: 0.2 });
+      fx.spiral(LOOK.holyMote, 14, x, z, 1.4, 0.3, 6, 2.6, 0.2, 0.3, true);
+    },
+  },
   levelUp: {
     play(fx, x, z) {
       fx.pillar(x, z, TONES.holy, 0.9, 1, 9, { follow: true, alpha: 0.75 });

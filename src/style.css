@@ -644,6 +644,22 @@ body {
   filter: drop-shadow(0 0 1px #000);
 }
 
+/* A relic is worth crossing the field for: the same arrow, larger and gold. */
+.ui-chest-pointer.relic {
+  opacity: 1;
+}
+
+.ui-chest-pointer.relic .ui-chest-pointer-arrow {
+  width: 20px;
+  height: 20px;
+  background: var(--ui-gold);
+}
+
+.ui-chest-pointer.relic .ui-chest-pointer-icon {
+  width: 26px;
+  height: 26px;
+}
+
 /* A single small pop when a chest's pointer first appears. */
 .ui-chest-pointer.ping .ui-chest-pointer-icon {
   animation: chest-pointer-pop 0.45s ease-out;
@@ -963,11 +979,56 @@ body {
   }
 }
 
-/* Faction and class on a recruit card, with how the count changes. */
+/* Faction and class on a recruit card: how the count changes, and under it, in words, what that
+   does (switches an effect on or off, or how many more it takes). */
 .ui-card-traits {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 6px;
+}
+
+.ui-card-synergy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.ui-card-effect {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #b9b3c2;
+}
+
+.ui-card-effect b {
+  margin-right: 5px;
+  padding: 0 4px;
+  font-weight: normal;
+  color: #d8d2e0;
+  background: rgb(255 255 255 / 0.12);
+}
+
+.ui-card-synergy.gain .ui-card-trait {
+  border-color: var(--ui-gold);
+  color: var(--ui-gold);
+}
+
+.ui-card-synergy.gain .ui-card-effect {
+  color: #ffe9b0;
+}
+
+.ui-card-synergy.gain .ui-card-effect b {
+  color: #1c1206;
+  background: var(--ui-gold);
+}
+
+.ui-card-synergy.lose .ui-card-effect {
+  color: #ffb0a0;
+}
+
+.ui-card-synergy.lose .ui-card-effect b {
+  color: #fff;
+  background: #b03a2c;
 }
 
 .ui-card-trait {
@@ -978,15 +1039,6 @@ body {
   font-size: 11px;
   border: 1px solid var(--ui-line);
   background: rgb(10 8 14 / 0.6);
-}
-
-.ui-card-trait.up {
-  border-color: var(--ui-gold);
-  color: var(--ui-gold);
-}
-
-.ui-card-trait.down {
-  opacity: 0.6;
 }
 
 .ui-card-trait-img {
@@ -1081,8 +1133,18 @@ body {
   color: #9be37a;
 }
 
+.ui-levelup.promote .ui-modal-title {
+  color: #ffd050;
+}
+
+.ui-levelup.promote .ui-card {
+  border-color: #c8901c;
+  box-shadow: 0 0 12px rgb(255 208 80 / 0.25);
+}
+
+/* Wide enough for the synergies' words; five still fit across a small laptop. */
 .ui-levelup.recruit .ui-card {
-  width: 170px;
+  width: 184px;
 }
 
 .ui-levelup.corrupt .ui-modal-title {
@@ -2170,6 +2232,33 @@ html {
     min-height: 0;
     gap: 4px;
     padding: 10px 12px;
+  }
+
+  /* A recruit's words are many: the tag moves up beside its name, each synergy's effect beside its
+     count. */
+  .ui-levelup.recruit .ui-card-tag {
+    position: absolute;
+    right: 28px;
+    top: 14px;
+  }
+
+  .ui-levelup.recruit .ui-card-traits {
+    gap: 4px;
+  }
+
+  .ui-levelup.recruit .ui-card-synergy {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .ui-levelup.recruit .ui-card-trait {
+    flex: none;
+    box-sizing: border-box;
+    width: 116px;
+  }
+
+  .ui-levelup.recruit .ui-card-effect {
+    align-self: center;
   }
 }
 

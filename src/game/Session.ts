@@ -16,6 +16,7 @@ import {
   type CurseId,
 } from "../content/endless";
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
+import { RELICS, type RelicId } from "../content/relics";
 import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
 import {
@@ -48,6 +49,7 @@ import { Hazards } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
 import { Secrets, type SecretEvent } from "./Secrets";
+import { Relics } from "./Relics";
 import { SoulCrystals } from "./SoulCrystals";
 import {
   Experience,
@@ -66,6 +68,9 @@ import { createEvolved } from "./weapons/evolved";
 const RUN_STREAMS = ["spawn", "hazard", "combat", "loot", "curse"] as const;
 type RunStream = (typeof RUN_STREAMS)[number];
 export type SessionState = "playing" | "levelup" | "dead" | "won";
+
+/** The draft picking up a relic opens. */
+const RELIC_DRAFTS: Record<RelicId, DraftKind> = { generalStar: "promote" };
 
 export interface SessionParts {
   hero: Hero;
@@ -195,6 +200,8 @@ export class Session {
   readonly hazards: Hazards;
   readonly chests: Chests;
   readonly crystals: SoulCrystals;
+  /** Rare things on the ground (將星). */
+  readonly relics = new Relics();
   /** Bonuses from the camp; a restart applies them. */
   boosts: RunBoosts = NO_BOOSTS;
   /** Who leads the run; a restart applies it. */
@@ -318,6 +325,7 @@ export class Session {
     this.hazards.pools = this.pools;
     this.chests.cues = parts.cues;
     this.crystals.cues = parts.cues;
+    this.relics.cues = parts.cues;
     parts.hero.cues = parts.cues;
     parts.army.setCues(parts.cues);
     this.ctx = {
@@ -422,6 +430,7 @@ export class Session {
     this.hazards.clear();
     this.chests.clear();
     this.crystals.clear();
+    this.relics.clear();
     this.evolveQueue.length = 0;
     this.soulKills = 0;
     this.evolving = null;
@@ -615,6 +624,7 @@ export class Session {
     const gained = gems.update(dt, now, hx, hz, this.pickupRadius);
     const opened = this.chests.update(now, hx, hz);
     const souls = this.crystals.update(dt, now, hx, hz, this.pickupRadius);
+    const relics = this.relics.update(dt, hx, hz, this.pickupRadius);
     if (this.state === "playing") {
       const levels = gained > 0 ? this.xp.add(gained * this.xpMul) : 0;
       if (gained > 0) this.parts.cues?.emit("gemPickup", hx, hz, 0, gained);
@@ -634,6 +644,7 @@ export class Session {
         this.evolveQueue.push(weapon);
         this.drafts.push("evolve");
       }
+      for (const id of relics) this.drafts.push(RELIC_DRAFTS[id]);
       // Endless mode's corruption: every ten minutes, before anything else waiting.
       if (this.endless && this.elapsed >= this.nextCorrupt) {
         this.nextCorrupt += CORRUPTION.every;
@@ -679,7 +690,7 @@ export class Session {
       const { x, z } = this.parts.hero.position;
       this.parts.cues?.emit("evolve", x, z, 0, formsOf(offer.id).indexOf(offer.form));
     }
-    this.syncLoadout();
+    this.syncLoadout(offer.kind === "promote" ? "promote" : "merge");
     if (this.drafts.length > 0) this.openDraft();
     else {
       this.state = "playing";
@@ -687,13 +698,14 @@ export class Session {
     }
   }
 
-  /** Whether the open draft can be rerolled (an evolution always shows every form). */
+  /** Whether the open draft can be rerolled (the others always show the same cards). */
   get canReroll(): boolean {
     return (
       this.state === "levelup" &&
       this.draft !== "evolve" &&
       this.draft !== "corrupt" &&
       this.draft !== "rune" &&
+      this.draft !== "promote" &&
       this.rerolls > 0 &&
       this.offers[0]?.kind !== "heal"
     );
@@ -728,10 +740,11 @@ export class Session {
     return true;
   }
 
-  /** Pull every gem and soul crystal on the field in (引力場, a chest opening). */
+  /** Pull every gem, soul crystal and relic on the field in (引力場, a chest opening). */
   private magnetAll(): void {
     this.parts.gems.magnetAll();
     this.crystals.magnetAll();
+    this.relics.magnetAll();
   }
 
   /** The run was ended from the pause menu rather than by death or victory. */
@@ -1106,6 +1119,9 @@ export class Session {
     if (def.xp > 0) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
     const elite = "elite" in def && def.elite === true;
     if (elite && kind !== this.finalKind) this.chests.drop(x, z);
+    // A stage's mini-boss (and every boss endless mode brings back) carries 將星.
+    if (cue === "bossDeath" && kind !== this.finalKind && this.relics.drop("generalStar", x, z))
+      this.announce(RELICS.generalStar.dropped);
     this.maybeDropSoul(x, z, elite);
     if (def.deathFog) {
       const fog = def.deathFog;
@@ -1162,12 +1178,12 @@ export class Session {
       this.state = "levelup";
       return;
     }
-    if (kind === "rune") {
+    if (kind === "rune" || kind === "promote") {
       this.evolving = null;
-      this.offers = this.loadout.runeOffers();
-      this.draft = "rune";
+      this.offers = kind === "rune" ? this.loadout.runeOffers() : this.loadout.promoteOffers();
+      this.draft = kind;
       this.state = "levelup";
-      // Every passive maxed since it was granted: a chest's upgrades instead.
+      // Nothing left to raise (every passive at its max, no soldier below ★3): a chest's upgrades.
       if (this.offers.length === 0) this.roll("chest");
       return;
     }
@@ -1199,8 +1215,8 @@ export class Session {
     this.draft = kind === "recruit" && this.offers[0]?.kind !== "recruit" ? "upgrade" : kind;
   }
 
-  /** Make weapons and hero stats match the loadout. */
-  private syncLoadout(): void {
+  /** Make weapons, army and hero stats match the loadout; `how` a soldier got its new star. */
+  private syncLoadout(how: "merge" | "promote" = "merge"): void {
     for (const [id, level] of this.loadout.weapons) {
       const form = this.loadout.evolved.get(id);
       let weapon = this.weapons.get(id);
@@ -1217,7 +1233,7 @@ export class Session {
     }
     const stats = this.loadout.passiveStats();
     const { hero, army } = this.parts;
-    army.sync(this.loadout.roster, hero.position.x, hero.position.z);
+    army.sync(this.loadout.roster, hero.position.x, hero.position.z, how);
     army.setUpgrades({
       hpMul: stats.soldierHpMul * this.boosts.soldierHpMul,
       damageMul:

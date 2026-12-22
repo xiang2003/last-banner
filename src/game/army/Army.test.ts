@@ -96,6 +96,40 @@ describe("Army", () => {
     }
   });
 
+  // The slot moves with the hero every frame. A soldier that stops short of it, and only sets off
+  // again once it is a step behind, starts and stops many times a second: it shook as it walked.
+  it.each([1 / 60, 1 / 144, 1 / 240])("keeps pace with a walking hero without a hitch (step %f)", (dt) => {
+    const { swarm, hero, army, time } = battle(["footman", "archer", "priest", "mage"]);
+    const walk = (seconds: number, speed: number, watch?: (moved: number[]) => void) => {
+      for (let t = 0; t < seconds; t += dt) {
+        const before = army.list.map((s) => s.position.x);
+        time.value += dt;
+        hero.position.x += speed * dt;
+        army.update(dt, time.value, swarm, hero, true);
+        watch?.(army.list.map((s, i) => s.position.x - before[i]));
+      }
+    };
+    // In formation first, then a moment to catch up with a hero who has set off.
+    walk(3, 0);
+    walk(1.5, hero.speed);
+    walk(1, hero.speed, (moved) => {
+      for (const d of moved) expect(d).toBeCloseTo(hero.speed * dt, 5);
+    });
+    // Slowed to a crawl (a slowing fog) they still walk rather than hop.
+    walk(1, hero.speed * 0.4);
+    walk(1, hero.speed * 0.4, (moved) => {
+      for (const d of moved) expect(d).toBeCloseTo(hero.speed * 0.4 * dt, 5);
+    });
+    for (const s of army.list) expect(s.walking).toBe(true);
+    // They come to rest with the hero, and a nudge does not stir them.
+    walk(0.5, 0);
+    for (const s of army.list) expect(s.walking).toBe(false);
+    hero.position.x += 0.1;
+    walk(0.2, 0, (moved) => {
+      for (const d of moved) expect(d).toBe(0);
+    });
+  });
+
   it("spreads out when the formation is toggled", () => {
     const { army, step } = battle(["footman"]);
     step(2);

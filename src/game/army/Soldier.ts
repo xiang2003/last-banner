@@ -145,6 +145,8 @@ export class Soldier {
   zoneReadyAt = 0;
   /** Index in the formation's slot list (set by the army each frame). */
   slot = 0;
+  /** On its way to its slot or its foe (set by the army each frame). */
+  walking = false;
   private readonly body: THREE.Object3D;
   private readonly banner: THREE.Object3D;
   /** The ally ring under a soldier in an enemy's model (see RINGED), if it has one. */

@@ -36,6 +36,7 @@ import { Progress } from "./meta/Progress";
 import { BannerView } from "./render/BannerView";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
+import { RelicView } from "./render/RelicView";
 import { Effects } from "./render/Effects";
 import { EnemyModels } from "./render/EnemyModels";
 import { FollowCamera } from "./render/FollowCamera";
@@ -314,6 +315,8 @@ async function main(): Promise<void> {
   scene.add(bannerView.group);
   const secretView = new SecretView(session.secrets);
   scene.add(secretView.group);
+  const relicView = new RelicView(session.relics);
+  scene.add(relicView.group);
   session.onRestart = () => {
     mood.reset();
     feel.clear();
@@ -750,6 +753,7 @@ async function main(): Promise<void> {
     bannerView.update(hero.position.x, hero.position.z, time.value);
     secretView.update(hero.position.x, hero.position.z, time.value, session.boons.includes("soulLantern"));
     chestBeacons.update(time.value);
+    relicView.update(time.value);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);

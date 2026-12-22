@@ -1,7 +1,6 @@
 import {
   ARMY,
   BASE_FACTIONS,
-  FACTIONS,
   SOLDIERS,
   STAR_TRAITS,
   type FactionId,
@@ -19,6 +18,7 @@ import {
   type EndlessBoostId,
 } from "../content/endless";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
+import { PROMOTION_CARDS } from "../content/relics";
 import {
   AWAKEN,
   NO_PASSIVES,
@@ -51,10 +51,10 @@ export const OWNED_UPGRADE_WEIGHT = 1.7;
  * A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. An
  * elite's chest offers upgrades too. The camp's opening drafts come before the first enemy: a new
  * soldier (startSoldier), a new weapon or passive (startSkill). A rune draft (the swamp's secret)
- * raises one passive to its max level at once.
+ * raises one passive to its max level at once; a promotion (將星) raises one soldier a star.
  */
 export type DraftKind =
-  "upgrade" | "recruit" | "chest" | "evolve" | "corrupt" | "startSoldier" | "startSkill" | "rune";
+  "upgrade" | "recruit" | "chest" | "evolve" | "corrupt" | "startSoldier" | "startSkill" | "rune" | "promote";
 
 /** Whether `kind` is one of the camp's opening drafts. */
 export function isOpeningDraft(kind: DraftKind): kind is "startSoldier" | "startSkill" {
@@ -73,6 +73,8 @@ export type Offer =
   /** `star` is the star the new soldier ends up as (> 1 when the card completes a merge). */
   | { kind: "recruit"; id: SoldierId; star: number; isNew: boolean }
   | { kind: "heal"; amount: number }
+  /** 將星: a soldier at star `from` gains one; `star` is where it ends up (one more, or a merge's). */
+  | { kind: "promote"; id: SoldierId; from: number; star: number }
   /** Evolve a max-level weapon into one of its forms (a soul crystal's draft). */
   | { kind: "evolve"; id: WeaponId; form: FormId }
   /** Endless mode, everything maxed: a small boost that stacks; `stacks` is the count after taking it. */
@@ -213,6 +215,14 @@ export class Loadout {
     return out;
   }
 
+  /** 將星's cards: who can gain a star, the highest stars first (none when nobody can). */
+  promoteOffers(): Offer[] {
+    return this.roster
+      .promotions()
+      .slice(0, PROMOTION_CARDS)
+      .map(({ type, from, star }) => ({ kind: "promote", id: type, from, star }));
+  }
+
   /** The cards of a soul crystal bound to `weapon`: its three forms. */
   evolveOffers(weapon: WeaponId): Offer[] {
     return formsOf(weapon).map((form) => ({ kind: "evolve", id: weapon, form }));
@@ -291,6 +301,7 @@ export class Loadout {
     if (offer.kind === "weapon") this.weapons.set(offer.id, offer.level);
     else if (offer.kind === "passive") this.passives.set(offer.id, offer.level);
     else if (offer.kind === "recruit") this.roster.recruit(offer.id);
+    else if (offer.kind === "promote") this.roster.promote(offer.id, offer.from);
     else if (offer.kind === "evolve") this.evolved.set(offer.id, offer.form);
     else if (offer.kind === "endless") this.boosts.set(offer.id, offer.stacks);
   }
@@ -369,7 +380,25 @@ export function describeOffer(offer: Offer): {
       offer.star > 1
         ? `★${offer.star}「${gained.name}」${gained.text}`
         : `升星：★2 ${two.name}／★3 ${three.name}`;
-    return { title: `招募：${def.name}`, tag, text: `${FACTIONS[def.faction].name}・${def.blurb}`, note };
+    return { title: `招募：${def.name}`, tag, text: def.blurb, note };
+  }
+  if (offer.kind === "promote") {
+    // What each new star brings, in full: there is nothing else on the card to weigh.
+    const gained = STAR_TRAITS[offer.id].slice(offer.from - 1, offer.star - 1);
+    const merged = offer.star > offer.from + 1;
+    const grows = (what: string, mul: readonly number[]) =>
+      `${what} ×${mul[offer.from - 1]} → ×${mul[offer.star - 1]}`;
+    const def: SoldierDef = SOLDIERS[offer.id];
+    const heals = def.heal || def.healAll;
+    return {
+      title: def.name,
+      tag: `★${offer.from} → ★${offer.star}${merged ? "（湊滿 3 名，直接合成）" : ""}`,
+      text: gained.map((t) => `「${t.name}」${t.text}`).join("；"),
+      note:
+        def.role === "support"
+          ? grows("生命", ARMY.starMul) + (heals ? `，${grows("治療", ARMY.healStarMul)}` : "")
+          : grows("生命與傷害", ARMY.starMul),
+    };
   }
   const def = offer.kind === "weapon" ? WEAPONS[offer.id] : PASSIVES[offer.id];
   const tag = offer.level === 1 ? (offer.kind === "weapon" ? "新武器" : "新能力") : `Lv ${offer.level}`;

@@ -273,6 +273,7 @@ describe("Feel", () => {
       "fireballBlast",
       "flask",
       "crit",
+      "deadlyCrit",
       "axeHit",
       "shieldHit",
       "lancePierce",
@@ -306,15 +307,7 @@ describe("Feel", () => {
   });
 
   it("the awakenings' pixel effects are their own, none of the generic ones", () => {
-    const cues = [
-      "heroDodge",
-      "heroRally",
-      "gravity",
-      "echo",
-      "wellspring",
-      "firstAid",
-      "deadlyCrit",
-    ] as const;
+    const cues = ["heroDodge", "heroRally", "gravity", "echo", "wellspring", "firstAid"] as const;
     const { feel, fx } = feelWithFakes();
     for (const cue of cues) feel.emit(cue, 0, 0, 2);
     const ids = fx.spawned.map((s) => s.id);

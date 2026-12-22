@@ -1,8 +1,8 @@
 import { ARMY, FORMATIONS, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
 import { CORRUPTION } from "../content/endless";
 import { FLAME_ICON } from "../content/icons";
+import { RELICS, type RelicId } from "../content/relics";
 import { WEAPONS } from "../content/upgrades";
-import { tierFor } from "../game/army/Army";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Soldier } from "../game/army/Soldier";
 import { describeOffer, type Offer } from "../game/progression";
@@ -12,11 +12,13 @@ import { viewHeightFor } from "../render/viewFit";
 import { CONFIG } from "../config";
 import type { RunOutcome } from "../meta/Progress";
 import { CHEST_ICON, drawPixelArt } from "../render/markers";
+import { RELIC_ART } from "../render/RelicView";
 import { shortNumber } from "../util/format";
 import { button, clock, el, keyLabel } from "./dom";
 import { LoadoutBar, iconImage, offerIcon } from "./LoadoutBar";
 import { version } from "../../package.json";
 import { endTitle, runRecord, sourceName, dpsText, modeName } from "./runRecord";
+import { synergyChange } from "./synergyChange";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 
 /** Seconds the death animation plays before the game-over panel appears. */
@@ -43,10 +45,14 @@ const POINTER_LABEL = 34;
 const MAX_POINTERS = 4;
 /** A pointer closer than this (CSS px) to one already placed gives way: they point the same way. */
 const POINTER_CROWD = 56;
-/** At most this many chest pointers at once (the nearest chests), after the boss pointers. */
+/** At most this many pointers toward relics and chests at once, after the boss pointers. */
+const MAX_DROP_POINTERS = 3;
+/** Of those, at most this many toward chests (the nearest ones). */
 const MAX_CHEST_POINTERS = 2;
-/** How far (CSS px) the chest icon sits inward from its arrow. */
-const CHEST_ICON_INSET = 20;
+/** Soldiers a merge takes away beyond the one it makes. */
+const MERGED_AWAY = ARMY.mergeCount - 1;
+/** How far (CSS px) a drop's icon sits inward from its arrow. */
+const DROP_ICON_INSET = 20;
 const SIN_PITCH = Math.sin((CONFIG.cameraPitchDeg * Math.PI) / 180);
 
 /**
@@ -81,12 +87,30 @@ interface BossPointer {
   uid: number;
 }
 
-/** One small edge arrow toward a chest off screen, and which drop it shows (-1 while hidden). */
-interface ChestPointer {
+/** One small edge arrow toward a relic or a chest off screen, and which one it shows (empty: none). */
+interface DropPointer {
   root: HTMLDivElement;
   arrow: HTMLDivElement;
   icon: HTMLImageElement;
-  serial: number;
+  key: string;
+}
+
+/** A relic (or, with none, a chest) off screen: `dx`, `dy` CSS px from the screen centre, `d` away. */
+interface OffScreenDrop {
+  key: string;
+  relic: RelicId | null;
+  dx: number;
+  dy: number;
+  d: number;
+}
+
+const dropIcons = new Map<RelicId | null, string>();
+
+/** The icon on a pointer toward `relic`, or toward a chest (painted once). */
+function dropIconUrl(relic: RelicId | null): string {
+  let url = dropIcons.get(relic);
+  if (!url) dropIcons.set(relic, (url = drawPixelArt(relic ? RELIC_ART[relic] : CHEST_ICON).toDataURL()));
+  return url;
 }
 
 /** Soldiers' models, which load in the background: a card can come up before its model is in. */
@@ -127,9 +151,9 @@ export class GameUi {
   private readonly pointers: BossPointer[] = [];
   /** Enemies whose pointer has played its arrival ping (cleared when a new run starts). */
   private readonly pinged = new Set<number>();
-  private readonly chestPointers: ChestPointer[] = [];
-  /** Chest drops (by serial) whose pointer has already popped in. */
-  private readonly chestsPinged = new Set<number>();
+  private readonly dropPointers: DropPointer[] = [];
+  /** Relics and chests (by key) whose pointer has already popped in. */
+  private readonly dropsPinged = new Set<string>();
   private lastTime = 0;
   /** An empty box covering the screen inside the UI's edge margins. */
   private readonly safe: HTMLDivElement;
@@ -224,14 +248,11 @@ export class GameUi {
       const label = el(root, "div", "ui-boss-pointer-label");
       this.pointers.push({ root, arrow, label, uid: -1 });
     }
-    const chestIcon = drawPixelArt(CHEST_ICON).toDataURL();
-    for (let k = 0; k < MAX_CHEST_POINTERS; k++) {
+    for (let k = 0; k < MAX_DROP_POINTERS; k++) {
       const root = el(this.root, "div", "ui-chest-pointer");
       const arrow = el(root, "div", "ui-chest-pointer-arrow");
       const icon = el(root, "img", "ui-chest-pointer-icon");
-      icon.src = chestIcon;
-      icon.alt = "寶箱";
-      this.chestPointers.push({ root, arrow, icon, serial: -1 });
+      this.dropPointers.push({ root, arrow, icon, key: "" });
     }
     this.announce = el(this.root, "div", "ui-announce");
 
@@ -498,7 +519,7 @@ export class GameUi {
     const s = this.session;
     if (s.time < this.lastTime) {
       this.pinged.clear();
-      this.chestsPinged.clear();
+      this.dropsPinged.clear();
     }
     this.lastTime = s.time;
     const hero = s.hero.position;
@@ -506,7 +527,7 @@ export class GameUi {
     const sized = window.innerWidth > 0 && window.innerHeight > 0;
     const playing = s.state === "playing" && sized;
     const threats = playing ? s.threats() : [];
-    const chests = playing ? s.chests.count : 0;
+    const drops = playing ? s.chests.count + s.relics.count : 0;
     const aspect = window.innerWidth / window.innerHeight;
     const metres = viewHeightFor(aspect, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
     const pxPerMeter = window.innerHeight / metres;
@@ -514,7 +535,7 @@ export class GameUi {
     const halfH = window.innerHeight / 2;
     // Stop at the UI's edge margins (wider on phones), below the timer and boss bar and above
     // the HP bar, measured from the screen centre.
-    const box = threats.length > 0 || chests > 0 ? this.pointerBox() : null;
+    const box = threats.length > 0 || drops > 0 ? this.pointerBox() : null;
     let used = 0;
     const placed: { x: number; y: number }[] = [];
     for (const t of threats) {
@@ -550,57 +571,65 @@ export class GameUi {
       p.root.style.display = "none";
       p.uid = -1;
     }
-    this.updateChestPointers(box, placed, pxPerMeter, halfW, halfH);
+    this.updateDropPointers(box, placed, pxPerMeter, halfW, halfH);
   }
 
   /**
-   * Small, quiet arrows toward the nearest chests off screen (decision 59): no glow, label or
-   * pulse, and they give way to any boss pointer standing where they would.
+   * Small, quiet arrows toward what lies off screen to be picked up: every relic, then the nearest
+   * chests (decision 59). No label or pulse, and they give way to any boss pointer standing where
+   * they would.
    */
-  private updateChestPointers(
+  private updateDropPointers(
     box: { left: number; right: number; top: number; bottom: number } | null,
     placed: { x: number; y: number }[],
     pxPerMeter: number,
     halfW: number,
     halfH: number,
   ): void {
-    const s = this.session;
-    const chests = s.chests;
-    const hero = s.hero.position;
-    const off: { k: number; dx: number; dy: number; d: number }[] = [];
-    const count = box ? chests.count : 0;
-    for (let k = 0; k < count; k++) {
-      const dx = (chests.x(k) - hero.x) * pxPerMeter;
-      const dy = (chests.z(k) - hero.z) * SIN_PITCH * pxPerMeter;
-      if (Math.max(Math.abs(dx) / halfW, Math.abs(dy) / halfH) <= POINTER_SHOW) continue;
-      off.push({ k, dx, dy, d: Math.hypot(dx, dy) });
+    const { chests, relics, hero } = this.session;
+    const off: OffScreenDrop[] = [];
+    /** Note thing `k` of `things` if it is off screen; `relic`: which one it is, if it is one. */
+    const note = (things: typeof chests | typeof relics, k: number, relic: RelicId | null) => {
+      const dx = (things.x(k) - hero.position.x) * pxPerMeter;
+      const dy = (things.z(k) - hero.position.z) * SIN_PITCH * pxPerMeter;
+      if (Math.max(Math.abs(dx) / halfW, Math.abs(dy) / halfH) <= POINTER_SHOW) return;
+      off.push({ key: `${relic ?? "chest"}:${things.serial(k)}`, relic, dx, dy, d: Math.hypot(dx, dy) });
+    };
+    if (box) {
+      for (let k = 0; k < relics.count; k++) note(relics, k, relics.id(k));
+      for (let k = 0; k < chests.count; k++) note(chests, k, null);
     }
-    off.sort((a, b) => a.d - b.d);
+    off.sort((a, b) => Number(b.relic !== null) - Number(a.relic !== null) || a.d - b.d);
     let used = 0;
-    for (const { k, dx, dy, d } of off) {
-      if (used === MAX_CHEST_POINTERS || !box) break;
+    let toChests = 0;
+    for (const { key, relic, dx, dy, d } of off) {
+      if (used === MAX_DROP_POINTERS || !box) break;
+      if (!relic && toChests === MAX_CHEST_POINTERS) break;
       const { x: px, y: py } = edgePoint(box, halfW, halfH, dx, dy);
       if (placed.some((q) => Math.hypot(q.x - px, q.y - py) < POINTER_CROWD)) continue;
       placed.push({ x: px, y: py });
-      const p = this.chestPointers[used++];
+      if (!relic) toChests++;
+      const p = this.dropPointers[used++];
       p.root.style.display = "block";
       p.root.style.transform = `translate(${px}px, ${py}px)`;
       p.arrow.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(dx, -dy)}rad)`;
-      p.icon.style.transform = `translate(-50%, -50%) translate(${(-dx / d) * CHEST_ICON_INSET}px, ${(-dy / d) * CHEST_ICON_INSET}px)`;
-      const serial = chests.serial(k);
-      if (p.serial !== serial) {
-        p.serial = serial;
+      p.icon.style.transform = `translate(-50%, -50%) translate(${(-dx / d) * DROP_ICON_INSET}px, ${(-dy / d) * DROP_ICON_INSET}px)`;
+      if (p.key !== key) {
+        p.key = key;
+        p.root.classList.toggle("relic", relic !== null);
+        p.icon.src = dropIconUrl(relic);
+        p.icon.alt = relic ? RELICS[relic].name : "寶箱";
         p.root.classList.remove("ping");
-        if (!this.chestsPinged.has(serial)) {
-          this.chestsPinged.add(serial);
+        if (!this.dropsPinged.has(key)) {
+          this.dropsPinged.add(key);
           replay(p.root, "ping");
         }
       }
     }
-    for (let k = used; k < MAX_CHEST_POINTERS; k++) {
-      const p = this.chestPointers[k];
+    for (let k = used; k < MAX_DROP_POINTERS; k++) {
+      const p = this.dropPointers[k];
       p.root.style.display = "none";
-      p.serial = -1;
+      p.key = "";
     }
     this.pointing = placed.length > 0;
   }
@@ -662,8 +691,10 @@ export class GameUi {
     const chest = s.draft === "chest";
     const evolve = s.draft === "evolve" && s.evolving !== null;
     const corrupt = s.draft === "corrupt";
-    this.levelUpTitle.textContent =
-      s.draft === "rune"
+    const promote = s.draft === "promote";
+    this.levelUpTitle.textContent = promote
+      ? "將星！選一名兵種，直接升一星"
+      : s.draft === "rune"
         ? "符文共鳴！選一個被動，直接升到滿級並覺醒"
         : corrupt
           ? `腐化！每接受一項詛咒，本局功勳 +${Math.round(CORRUPTION.merit * 100)}%`
@@ -683,6 +714,7 @@ export class GameUi {
     this.levelUp.classList.toggle("evolve", evolve || s.draft === "rune");
     this.levelUp.classList.toggle("corrupt", corrupt);
     this.levelUp.classList.toggle("opening", opening);
+    this.levelUp.classList.toggle("promote", promote);
     this.draftShownAt = performance.now();
     this.renderTools();
     this.cards.replaceChildren();
@@ -707,7 +739,10 @@ export class GameUi {
         el(card, "span", "ui-card-title", d.title);
       }
       el(card, "span", "ui-card-tag", d.tag);
-      if (offer.kind === "recruit") this.recruitBadges(card, offer.id, offer.star);
+      // A merge takes soldiers away (three become one), so the counts can drop.
+      if (offer.kind === "recruit") this.synergyRows(card, offer.id, 1 - MERGED_AWAY * (offer.star - 1));
+      else if (offer.kind === "promote" && offer.star > offer.from + 1)
+        this.synergyRows(card, offer.id, -MERGED_AWAY * (offer.star - offer.from - 1));
       el(card, "span", "ui-card-text", d.text);
       if (d.note) el(card, "span", "ui-card-note", d.note);
       card.addEventListener("click", () => {
@@ -719,23 +754,23 @@ export class GameUi {
   }
 
   /**
-   * The soldier's faction and class on its recruit card, with what taking it does to each count.
-   * A merge takes soldiers away (three become one), so the count can drop.
+   * The soldier's faction and class on its card: what taking it does to each count (`delta` more
+   * soldiers of its kind), and in words the effect that brings or costs.
    */
-  private recruitBadges(card: HTMLElement, type: SoldierId, star: number): void {
+  private synergyRows(card: HTMLElement, type: SoldierId, delta: number): void {
     const army = this.session.army;
     const def = SOLDIERS[type];
-    const delta = 1 - (ARMY.mergeCount - 1) * (star - 1);
-    const row = el(card, "div", "ui-card-traits");
+    const list = el(card, "div", "ui-card-traits");
     for (const id of [def.faction, def.class] as const) {
       const now = army.synergyCount(id);
-      const after = now + delta;
-      const was = tierFor(id, now);
-      const will = tierFor(id, after);
-      const change = will > was ? "up" : will < was ? "down" : "";
-      const badge = el(row, "span", `ui-card-trait ${tierStyle(id, will)} ${change}`);
+      const change = synergyChange(id, now, now + delta);
+      const row = el(list, "div", `ui-card-synergy ${change.kind}`);
+      const badge = el(row, "span", `ui-card-trait ${tierStyle(id, change.tier)}`);
       badge.append(synergyIcon(id, "ui-card-trait-img"));
-      el(badge, "span", "", `${synergyDef(id).name} ${now}→${after}`);
+      el(badge, "span", "", `${synergyDef(id).name} ${now}→${now + delta}`);
+      const effect = el(row, "span", "ui-card-effect");
+      el(effect, "b", "", change.label);
+      effect.append(change.text);
     }
   }
 

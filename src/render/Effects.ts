@@ -13,6 +13,10 @@ const TAU = Math.PI * 2;
 const LASTING = 1;
 /** The height lightning and thrusts run at. */
 const CHEST = 0.9;
+/** A blast's white-hot heart is never wider than this (m), however far the blast reaches. */
+const HEART = 1.8;
+/** Bursts a strike over the whole field comes down as (about a third of them on screen). */
+const STORM_BURSTS = 44;
 /** What trails a flying slash: how far behind (m), its half angle, size and strength. */
 const ECHOES = [
   [0.45, 1, 0.95, 0.65],
@@ -44,8 +48,8 @@ interface Debris {
  * crystals, and whatever is in flight. Each kind is one pool drawn in one call (src/render/vfx), its
  * motion worked out on the GPU, so piling effects on costs the CPU next to nothing.
  *
- * `ring`, `blast` and `zap` are the plain words anything may use with any colour. The rest are what
- * the skills' own looks are composed from (src/render/spectacles.ts). Places are always the world's,
+ * `ring`, `blast`, `lash`, `cleave`, `storm` and `zap` are the plain words anything may use with any
+ * colour. The rest are what the skills' own looks are composed from (src/render/spectacles.ts). Places are always the world's,
  * also for what then follows the hero (`follow`).
  */
 export class Effects {
@@ -105,15 +109,85 @@ export class Effects {
       this.rim(this.debrisOf(color).sparks, 3 + radius * 2, x, z, radius * 0.5, radius * 2.4, 1.6);
   }
 
-  /** An explosion of `radius`: a flash, its shock front, sparks and smoke. */
+  /**
+   * An explosion of `radius`: a flash, its shock front, sparks and smoke. Only its heart burns white:
+   * the front shows how far it reached.
+   */
   blast(x: number, z: number, radius: number, color: number, duration = 0.3): void {
     const tone = toneOf(color);
     const { sparks, smoke } = this.debrisOf(color);
-    this.mark(MARK.glow, x, z, radius * 1.7, duration * 1.5, tone);
-    this.mark(MARK.flash, x, z, radius, duration * 1.7, tone, { from: 0.35 });
+    this.mark(MARK.glow, x, z, radius * 1.7, duration * 1.5, tone, { alpha: Math.min(1, HEART / radius) });
+    this.mark(MARK.flash, x, z, Math.min(radius, HEART), duration * 1.7, tone, { from: 0.35 });
     this.mark(MARK.shock, x, z, radius * 1.12, duration * 1.6, tone, { from: 0.4, param: 0.24 });
     this.burst(sparks, 4 + radius * 4, x, 0.3, z, 2 + radius * 2.2, 3.2);
     this.burst(smoke, 1 + radius * 1.6, x, 0.2, z, radius * 1.3, 1.2);
+  }
+
+  /** A strike down a line from (x, z), `width` to each side: the ground splits, bursting as it goes. */
+  lash(x: number, z: number, dirX: number, dirZ: number, length: number, width: number, color: number): void {
+    const tone = toneOf(color);
+    const { sparks } = this.debrisOf(color);
+    this.rift(x, z, x + dirX * length, z + dirZ * length, tone, Math.min(width, 0.5), 0.5);
+    const n = Math.min(6, Math.max(1, Math.round(length / 2)));
+    for (let k = 0; k < n; k++) {
+      const d = ((k + 0.5) / n) * length;
+      const delay = k * 0.025;
+      this.mark(MARK.flash, x + dirX * d, z + dirZ * d, Math.min(width * 1.2, 0.9), 0.34, tone, {
+        from: 0.4,
+        delay,
+      });
+      this.burst(sparks, 3, x + dirX * d, 0.3, z + dirZ * d, 3, 3, delay);
+    }
+  }
+
+  /** A blow sweeping `half` radians to each side of (dirX, dirZ), out to `radius`. */
+  cleave(
+    x: number,
+    z: number,
+    dirX: number,
+    dirZ: number,
+    half: number,
+    radius: number,
+    color: number,
+  ): void {
+    const heading = Math.atan2(dirZ, dirX);
+    this.slash(x, z, heading, half, radius, radius * 0.45, toneOf(color), 0.32);
+    this.fan(this.debrisOf(color).sparks, 4 + radius * 2, x, 0.4, z, heading, half, radius * 2.4, 2);
+  }
+
+  /**
+   * A strike over a whole field but for its safe circles (`safe`: x, z pairs, `safeRadius` each).
+   * One flash that wide would blind the player, so its light is only a tint, and it comes down as a
+   * scatter of small bursts wherever it hurt.
+   */
+  storm(
+    x: number,
+    z: number,
+    radius: number,
+    color: number,
+    safe: readonly number[],
+    safeRadius: number,
+  ): void {
+    const tone = toneOf(color);
+    const { sparks } = this.debrisOf(color);
+    this.mark(MARK.glow, x, z, radius, 0.6, tone, { alpha: 0.25 });
+    this.mark(MARK.shock, x, z, radius, 0.6, tone, { from: 0.1, param: 0.06, alpha: 0.7 });
+    const turn = Math.random() * TAU;
+    for (let k = 0; k < STORM_BURSTS; k++) {
+      // Sunflower seeds: evenly spread, in no visible order.
+      const r = Math.sqrt((k + 0.5) / STORM_BURSTS) * radius;
+      const a = turn + k * 2.39996;
+      const bx = x + Math.cos(a) * r;
+      const bz = z + Math.sin(a) * r;
+      const size = 0.5 + Math.random() * 0.4;
+      let spared = false;
+      for (let q = 0; q < safe.length; q += 2)
+        spared ||= Math.hypot(bx - safe[q], bz - safe[q + 1]) < safeRadius + size;
+      if (spared) continue;
+      const delay = Math.random() * 0.14;
+      this.mark(MARK.flash, bx, bz, size, 0.4, tone, { from: 0.4, delay });
+      this.burst(sparks, 3, bx, 0.3, bz, 2.5, 4, delay);
+    }
   }
 
   /** Lightning from (x1, z1) to (x2, z2), at chest height. */

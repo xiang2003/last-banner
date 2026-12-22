@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Chests } from "../game/Chests";
-import { beamLevel, dropRing } from "./ChestBeacons";
+import { beamLevel, dropRing } from "./Beacons";
 
 describe("chest beacon", () => {
   it("breathes but never goes dark", () => {

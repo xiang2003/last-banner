@@ -379,6 +379,17 @@ export const SOUNDS = {
   soulPickup: sfx(0.7, 1, 0.2, (v) => {
     arpeggio(v, "sine", [784, 1175, 1568, 2349], 0.05, 0.45, 0.1);
   }),
+  relicDrop: sfx(1.1, 1, 0.4, (v) => {
+    arpeggio(v, "sine", [2637, 2093, 1568, 1046], 0.06, 0.35, 0.12);
+    tone(v, { type: "triangle", freq: 523.3, to: 261.6, at: 0.22, decay: 0.7, gain: 0.16 });
+  }),
+  promote: sfx(1.2, 1, 0.4, (v) => {
+    // A short fanfare: two pickups and a held chord.
+    tone(v, { type: "sawtooth", freq: 392, decay: 0.12, gain: 0.1, lowpass: 1800 });
+    tone(v, { type: "sawtooth", freq: 392, at: 0.12, decay: 0.12, gain: 0.1, lowpass: 1800 });
+    for (const f of [523.3, 659.3, 784])
+      tone(v, { type: "sawtooth", freq: f, at: 0.24, attack: 0.02, decay: 0.8, gain: 0.07, lowpass: 2200 });
+  }),
   evolve: sfx(1.8, 1, 0.5, (v) => {
     arpeggio(v, "triangle", [C5, G5, C6, E6, G5 * 2], 0.07, 0.4, 0.2);
     tone(v, { type: "sawtooth", freq: 130.8, attack: 0.05, decay: 1.6, gain: 0.12, lowpass: 900 });

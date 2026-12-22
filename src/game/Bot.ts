@@ -39,6 +39,8 @@ export const BOT_STEP = 1 / 30;
 const FLEE_RADIUS = 1.8;
 /** When nothing is close, the bot walks to gems up to this far away, like a player would. */
 const GEM_SEEK = 10;
+/** An arrow at the screen's edge points at a relic, so the bot sees one from much further off. */
+const RELIC_SEEK = 40;
 /** A telegraphed strike landing within this many seconds makes the bot get out of it. */
 const DODGE_WITHIN = 2.5;
 
@@ -131,17 +133,21 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     gx += ox * w;
     gz += oz * w;
   }
-  // Soul crystals matter more than any gem: head for them.
+  // Soul crystals matter more than any gem, and a relic is worth crossing the field for.
+  const headFor = (x: number, z: number, within: number) => {
+    const ox = x - hero.position.x;
+    const oz = z - hero.position.z;
+    const d = Math.hypot(ox, oz);
+    if (d === 0 || d >= within) return;
+    gx += (ox / d) * 3;
+    gz += (oz / d) * 3;
+  };
   for (let k = 0; k < session.crystals.count; k++) {
     const p = session.crystals.positionOf(k);
-    const ox = p.x - hero.position.x;
-    const oz = p.z - hero.position.z;
-    const d = Math.hypot(ox, oz);
-    if (d < GEM_SEEK) {
-      gx += (ox / d) * 3;
-      gz += (oz / d) * 3;
-    }
+    headFor(p.x, p.z, GEM_SEEK);
   }
+  for (let k = 0; k < session.relics.count; k++)
+    headFor(session.relics.x(k), session.relics.z(k), RELIC_SEEK);
   // A boss on the field: close in on it (or, while it is warded, on its nearest elite guard).
   const target = duelTarget(swarm, hero);
   if (target >= 0) {
@@ -196,7 +202,7 @@ const BANNER_HP = 0.5;
 const DEFENSIVE = new Set(["vigor", "armor", "regen"]);
 
 /**
- * Card choice of a sensible player: a merge first; then the recruit that builds on the synergies it
+ * Card choice of a sensible player: a merge first (a promotion's first card has the highest star); then the recruit that builds on the synergies it
  * already has (what the recruit cards' synergy badges point to); then levelling a weapon it has; a
  * new weapon while it has fewer than four; defence when hurt; then any weapon, any passive.
  */
