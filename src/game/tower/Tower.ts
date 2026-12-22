@@ -1,5 +1,6 @@
 import { ARMY } from "../../content/army";
 import { ENEMIES, ENEMY_INDEX } from "../../content/enemies";
+import { fusionDef } from "../../content/fusions";
 import {
   BLESSED,
   BLESSING_IDS,
@@ -12,7 +13,7 @@ import {
   type Floor,
   type TowerBossId,
 } from "../../content/tower";
-import type { WeaponId } from "../../content/upgrades";
+import { WEAPONS, type WeaponId } from "../../content/upgrades";
 import { defaultRng, deriveSeed, seededRng, shuffled, type Rng } from "../../util/rng";
 import type { Banners } from "../Banners";
 import type { Chests } from "../Chests";
@@ -156,6 +157,10 @@ export class Tower {
         host.stillWeapons(weapon);
       },
       weapons: () => host.weapons(),
+      title: (id) => {
+        const fused = host.loadout.fused.get(id);
+        return fused ? fusionDef(fused).name : WEAPONS[id].name;
+      },
       say: (text) => host.announce(text),
     };
   }

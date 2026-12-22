@@ -393,8 +393,10 @@ export class Session {
         for (const [id, w] of this.weapons) if (!only || id === only) w.clear(this.ctx);
       },
       weapons: () => {
-        const dealt = new Map(this.meter.list("weapon").map((r) => [r.id, r.damage]));
-        return [...this.weapons.keys()].toSorted((a, b) => (dealt.get(b) ?? 0) - (dealt.get(a) ?? 0));
+        const dealt = new Map<string, number>(this.meter.list("weapon").map((r) => [r.id, r.damage]));
+        // A fused skill's damage is metered under its own name.
+        const by = (id: WeaponId) => (dealt.get(id) ?? 0) + (dealt.get(this.fusedSkill(id) ?? "") ?? 0);
+        return [...this.weapons.keys()].toSorted((a, b) => by(b) - by(a));
       },
     });
     parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);

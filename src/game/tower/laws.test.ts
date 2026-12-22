@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
+import { ENEMY_INDEX } from "../../content/enemies";
 import { TOWER, type LawId, type TowerBossId } from "../../content/tower";
-import { DT, STILL, goIn, makeRun, rise, slay, step, wait, type Run } from "../../test-support/towerRun";
+import { fusionDef } from "../../content/fusions";
+import {
+  DT,
+  STILL,
+  goIn,
+  makeRun,
+  rise,
+  slay,
+  step,
+  wait,
+  type Run,
+  complete,
+} from "../../test-support/towerRun";
 import type { MoveVector } from "../Input";
 
 /** A run on a floor of the tower that `boss` holds under `laws`, at the moment they set in. */
@@ -295,5 +308,38 @@ describe("時砂", () => {
     expect(time.value - start).toBeCloseTo(4, 1);
     for (let k = 0; k < 30; k++) step(run, { x: -1, z: 0 });
     expect(session.tower.pace).toBe(1);
+  });
+});
+
+/** The tower with a hero whose fused skill and frost have both dealt damage, `best` the most. */
+const robbed = (best: "frost" | "bloodTornado") => {
+  const run = makeRun();
+  rise(run);
+  complete(run, "bloodTornado");
+  const { session, swarm } = run;
+  session.loadout.apply({ kind: "fuse", id: "bloodTornado" });
+  session.loadout.apply({ kind: "weapon", id: "frost", level: 1 });
+  for (const source of ["frost", "bloodTornado"]) {
+    swarm.source = source;
+    swarm.damage(swarm.spawnAt(9, 9, 5000, ENEMY_INDEX.boneGolem), source === best ? 900 : 90, 0, 0);
+  }
+  swarm.source = "";
+  Reflect.set(session.tower, "plan", {
+    at: () => ({ n: 2, bosses: ["ogreMercenary"], laws: ["theft"] }),
+  });
+  goIn(run);
+  wait(run, TOWER.overture + 0.1);
+  return session.tower;
+};
+
+describe("竊技 and a fused skill", () => {
+  it("leaves it alone while it is the best one, under whatever name its damage is counted", () => {
+    expect(robbed("bloodTornado").stolen).toBe("frost");
+  });
+
+  it("calls it by the name the player knows", () => {
+    const tower = robbed("frost");
+    expect(tower.stolen).toBe("whirl");
+    expect(tower.laws[0].status).toContain(fusionDef("bloodTornado").name);
   });
 });

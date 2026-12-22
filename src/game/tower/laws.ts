@@ -1,6 +1,6 @@
 import { ENEMIES, ENEMY_IDS } from "../../content/enemies";
 import { TOWER, TOWER_BOSSES, type LawId, type TowerBossId } from "../../content/tower";
-import { WEAPONS, type WeaponId } from "../../content/upgrades";
+import type { WeaponId } from "../../content/upgrades";
 import type { Army } from "../army/Army";
 import type { Cues } from "../cues";
 import type { BossContext } from "../enemies/bosses";
@@ -29,6 +29,8 @@ export interface LawContext extends BossContext {
   steal(weapon: WeaponId): void;
   /** The hero's weapons, the one that has dealt the most damage first. */
   weapons(): WeaponId[];
+  /** What the player knows a weapon as: a fused skill has a name of its own. */
+  title(id: WeaponId): string;
   say(text: string): void;
 }
 
@@ -341,12 +343,12 @@ class Theft implements Law {
       if (owned.length > 1) {
         this.weapon = owned[1 + Math.floor(rng() * (owned.length - 1))];
         c.steal(this.weapon);
-        c.say(`竊技！「${WEAPONS[this.weapon].name}」被奪走，擊倒首領就會歸還`);
-        this.status = `${WEAPONS[this.weapon].name}被奪走`;
+        c.say(`竊技！「${c.title(this.weapon)}」被奪走，擊倒首領就會歸還`);
+        this.status = `${c.title(this.weapon)}被奪走`;
       } else {
         // A hero with a single weapon keeps it, and meets it in the boss's hands as well.
         this.weapon = owned[0] ?? "fireball";
-        this.status = `模仿${WEAPONS[this.weapon].name}`;
+        this.status = `模仿${c.title(this.weapon)}`;
       }
       this.next = now + THEFT.every[c.tier - 1];
     }

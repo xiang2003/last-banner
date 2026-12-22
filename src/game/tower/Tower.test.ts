@@ -15,6 +15,7 @@ import {
   wait,
   win,
   type Run,
+  complete,
 } from "../../test-support/towerRun";
 
 /** What lies and stands on the field. */
@@ -347,5 +348,19 @@ describe("塔之恩賜", () => {
     step(run);
     expect(run.cues.count("starFall")).toBe(1);
     expect(hp - swarm.hp[i]).toBeGreaterThan(hp * 0.02);
+  });
+});
+
+describe("the tower and skill fusion", () => {
+  it("lets its bosses leave a fusion core, which is used before the next panel", () => {
+    const run = makeRun();
+    rise(run);
+    complete(run, "bloodTornado");
+    goIn(run);
+    wait(run, TOWER.overture + 0.1);
+    win(run);
+    expect(toPanel(run)).toContain("fuse");
+    expect(run.session.fusedSkill("whirl")).toBe("bloodTornado");
+    expect(run.session.draft).toBe("tower");
   });
 });

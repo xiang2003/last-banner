@@ -1,6 +1,8 @@
 import { NO_BOOSTS } from "../content/armory";
 import { ENEMY_INDEX } from "../content/enemies";
 import type { StageId } from "../content/stages";
+import { fusionDef, type FusionId } from "../content/fusions";
+import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { CueLog } from "../game/cues";
 import type { MoveVector } from "../game/Input";
 import { Session } from "../game/Session";
@@ -86,4 +88,12 @@ export function toPanel(run: Run): string[] {
     step(run);
   }
   throw new Error("the panel did not open");
+}
+
+/** Give the hero everything fusion `id` asks for. */
+export function complete(run: Run, id: FusionId): void {
+  const { weapons, passive } = fusionDef(id).needs;
+  const { loadout } = run.session;
+  for (const w of weapons) loadout.apply({ kind: "weapon", id: w, level: WEAPONS[w].levels.length });
+  loadout.apply({ kind: "passive", id: passive, level: PASSIVES[passive].levels.length });
 }
