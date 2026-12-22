@@ -3,6 +3,7 @@ import { ENEMIES, ENEMY_INDEX } from "../../content/enemies";
 import { makeHero, makeSwarm } from "../../test-support/fixtures";
 import { seededRng } from "../../util/rng";
 import { MODE, RESIST_MUL, type EnemySwarm } from "../EnemySwarm";
+import { Banners } from "../Banners";
 import { Hazards } from "../Hazards";
 import { STAGES } from "../../content/stages";
 import { Eruptions, LAVA_COLOR } from "../Eruptions";
@@ -11,7 +12,9 @@ import { Pools } from "../Pools";
 import {
   ARCHANGEL,
   AVENGER,
+  ARCHMAGE,
   ArchangelBrain,
+  ArchmageBrain,
   AvengerBrain,
   ASH_DUKE,
   AbyssExecutionerBrain,
@@ -25,6 +28,8 @@ import {
   EXECUTIONER,
   LICH_KING,
   LichKingBrain,
+  OGRE,
+  OgreMercenaryBrain,
   ULTIMATE,
   type BossContext,
 } from "./bosses";
@@ -44,6 +49,8 @@ function world() {
   pools.use(STAGES.swamp.pools);
   const pillars = new Pillars();
   pillars.use(STAGES.heaven.pillars);
+  const banners = new Banners();
+  banners.use(STAGES.citadel.banners);
   const announced: string[] = [];
   const step = (seconds: number, brain?: { update(c: BossContext, i: number): void; uid: number }) => {
     const ctx: BossContext = {
@@ -52,6 +59,7 @@ function world() {
       eruptions,
       pools,
       pillars,
+      banners,
       rng: seededRng(4),
       dt: DT,
       now: 0,
@@ -72,7 +80,7 @@ function world() {
       hazards.update(DT, time.value, hero, undefined, true);
     }
   };
-  return { swarm, hazards, hero, step, time, pools, pillars, announced };
+  return { swarm, hazards, hero, step, time, pools, pillars, banners, announced };
 }
 
 function spawn(swarm: EnemySwarm, id: keyof typeof ENEMY_INDEX, x: number, z: number, hp = 1000): number {
@@ -650,5 +658,92 @@ describe("Ultimates", () => {
     expect(eclipse?.safeRadius).toBe(Math.min(...expected.map(([, , , r]) => r)));
     expect(announced).toContain("日蝕！");
     expect(brain.status).toBe("日蝕");
+  });
+});
+
+function strikes(hazards: Hazards, shape: string) {
+  return hazards.list.filter((h) => h.role === "strike" && h.shape === shape && !h.ultimate);
+}
+
+describe("The fallen citadel", () => {
+  it("the ogre taunts, leaps onto the hero, then throws a peasant that gets up again", () => {
+    const { swarm, hazards, step } = world();
+    const i = spawn(swarm, "ogreMercenary", 7, 0, 1e6);
+    const near = spawn(swarm, "halberdier", 10, 4);
+    const walk = swarm.speedOf(near);
+    const brain = new OgreMercenaryBrain(swarm.uid[i]);
+    step(OGRE.every + 0.1, brain);
+    expect(brain.status).toBe("嘲諷");
+    expect(swarm.speedOf(near)).toBeCloseTo(walk * OGRE.tauntHaste);
+    step(OGRE.every, brain);
+    expect(strikes(hazards, "circle")[0].radius).toBe(OGRE.leapRadius);
+    step(OGRE.leapWarn + 0.1, brain);
+    const o = swarm.indexOf(brain.uid);
+    expect(Math.hypot(swarm.x[o], swarm.z[o])).toBeLessThan(1.5);
+    // With no peasant about he drags one out himself.
+    expect(aliveOf(swarm, "peasant")).toBe(0);
+    step(OGRE.every - OGRE.leapWarn, brain);
+    expect(brain.status).toBe("擲人");
+    expect(aliveOf(swarm, "peasant")).toBe(1);
+    expect(strikes(hazards, "circle")[0].radius).toBe(OGRE.throwRadius);
+    step(OGRE.liftTime + OGRE.flight + 0.1, brain);
+    expect(aliveOf(swarm, "peasant")).toBe(1);
+  });
+
+  it("the ogre rages below half HP: his moves come sooner", () => {
+    const { swarm, step } = world();
+    const i = spawn(swarm, "ogreMercenary", 7, 0, 1000);
+    const brain = new OgreMercenaryBrain(swarm.uid[i]);
+    step(0.1, brain);
+    const walk = swarm.speedOf(swarm.indexOf(brain.uid));
+    swarm.damage(swarm.indexOf(brain.uid), 501, 0, 0);
+    step(0.1, brain);
+    expect(brain.raging).toBe(true);
+    expect(swarm.speedOf(swarm.indexOf(brain.uid))).toBeCloseTo(walk * OGRE.rageHaste);
+  });
+
+  it("the usurper fires fans, calls the royal guard, and blinks away from a hero beside him", () => {
+    const { swarm, hazards, step } = world();
+    const i = spawn(swarm, "archmage", 5.5, 0, 1e6);
+    const brain = new ArchmageBrain(swarm.uid[i]);
+    step(ARCHMAGE.missileEvery + 0.05, brain);
+    expect(hazards.shotCount).toBe(ARCHMAGE.missiles);
+    step(ARCHMAGE.summonEvery * 0.4 - ARCHMAGE.missileEvery + 0.1, brain);
+    expect(aliveOf(swarm, "royalKnight")).toBe(ARCHMAGE.summonKnights);
+    hazards.clear();
+    const k = swarm.indexOf(brain.uid);
+    swarm.moveTo(k, 2, 0);
+    step(0.1, brain);
+    const [burst] = strikes(hazards, "circle");
+    expect(burst.radius).toBe(ARCHMAGE.blinkRadius);
+    expect(Math.hypot(burst.x - 2, burst.z)).toBeLessThan(0.5);
+    step(ARCHMAGE.blinkWarn, brain);
+    const after = swarm.indexOf(brain.uid);
+    expect(Math.hypot(swarm.x[after], swarm.z[after])).toBeGreaterThan(ARCHMAGE.blinkDistance - 0.5);
+  });
+
+  it("at half HP the usurper takes the banners back; his verdict spares only gold ground", () => {
+    const { swarm, hazards, step, banners, announced, time } = world();
+    // Capture the banner nearest the hero's spot, as if he had stood there.
+    const b = banners.nearestRed(0, 0, 20)!;
+    for (let t = 0; t < 3.1; t += DT) banners.update(DT, time.value, b.x, b.z, swarm);
+    expect(Math.hypot(b.x, b.z)).toBeLessThan(ARCHMAGE.verdictReach);
+    const i = spawn(swarm, "archmage", 5.5, 0, 1e6);
+    const brain = new ArchmageBrain(swarm.uid[i]);
+    step(ULTIMATE.first + 0.1, brain);
+    const verdict = hazards.list.find((h) => h.ultimate)!;
+    expect(verdict.shape).toBe("storm");
+    expect(announced).toContain("王權裁決！");
+    expect([verdict.safe, verdict.safeRadius]).toEqual([[b.x, b.z], STAGES.citadel.banners!.guard]);
+
+    swarm.damage(swarm.indexOf(brain.uid), 5e5 + 1, 0, 0);
+    step(0.1, brain);
+    expect(brain.crowned).toBe(true);
+    expect(banners.gold).toHaveLength(0);
+    hazards.clear();
+    step(ULTIMATE.every, brain);
+    const second = hazards.list.find((h) => h.ultimate)!;
+    expect(second.safeRadius).toBe(ARCHMAGE.verdictFallbackRadius);
+    expect(Math.hypot(second.safe[0], second.safe[1])).toBeCloseTo(ARCHMAGE.verdictFallback, 1);
   });
 });

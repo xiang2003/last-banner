@@ -513,7 +513,7 @@ const CITADEL: Stage = {
     drain: 0.5,
     heal: 0.1,
     shoveRadius: 6,
-    shove: 9,
+    shove: 20,
     guard: 6,
     guardSpeed: 1.2,
   },
