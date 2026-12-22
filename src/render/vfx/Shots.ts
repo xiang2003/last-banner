@@ -15,7 +15,7 @@ const BODIES = 96;
 /** Where a shot waits before its first placing, out of sight. */
 const NOWHERE = -50;
 
-type Body = "arrow" | "axe" | "shield" | "spiked" | "blade" | "flask";
+type Body = "arrow" | "axe" | "shield" | "spiked" | "blade" | "flask" | "tornado";
 
 interface ShotStyle {
   /** A solid shape, turned and sized by whoever flies it. */
@@ -73,6 +73,8 @@ export const SHOTS = {
   shield: { body: "shield", halo: 1.3, trail: 0.42, span: 0.24 },
   spikedShield: { body: "spiked", halo: 1.3, trail: 0.46, span: 0.2 },
   blade: { body: "blade", halo: 1, trail: 0.3, span: 0.26 },
+  /** 噬血龍捲's funnel, standing on the ground (about 1.7 m across at scale 1). */
+  tornado: { body: "tornado", halo: 3, trail: 0, span: 0.2, shed: ember, every: 0.35, painted: true },
   /** A soldier's arrow, axe or bullet. */
   arrow: { body: "arrow", halo: 0, trail: 0.07, span: 0.12 },
 } as const satisfies Record<string, ShotStyle>;
@@ -176,7 +178,17 @@ function shieldParts(spiked: boolean): THREE.BufferGeometry[] {
   return parts;
 }
 
+/** Open hoops, wider the higher they hang and each turned against the last: a funnel once it spins. */
+function funnel(): THREE.BufferGeometry[] {
+  return Array.from({ length: 7 }, (_, k) => {
+    const hoop = new THREE.TorusGeometry(0.3 + 0.2 * k, 0.05 + 0.012 * k, 4, 12, 4.6);
+    hoop.rotateX(Math.PI / 2 + 0.09).rotateY(k * 2.1);
+    return paint(hoop.translate(0, 0.12 + 0.36 * k, 0), k % 3 === 1 ? 0xffc8b8 : k % 3 ? 0xe0484c : 0xa82838);
+  });
+}
+
 const BODY: Record<Body, () => THREE.BufferGeometry> = {
+  tornado: () => merge(funnel()),
   // Along its local −Z, like the units.
   arrow: () =>
     merge([

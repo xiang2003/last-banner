@@ -2,10 +2,13 @@ import type * as THREE from "three";
 import type { RelicId } from "../content/relics";
 import { MAX_RELICS, type Relics } from "../game/Relics";
 import { Beacons } from "./Beacons";
-import { GENERAL_STAR, markerSprite, type PixelArt } from "./markers";
+import { FUSION_CORE, GENERAL_STAR, markerSprite, type PixelArt } from "./markers";
 
 /** What each relic looks like, on the ground and on its off-screen pointer. */
-export const RELIC_ART: Record<RelicId, PixelArt> = { generalStar: GENERAL_STAR };
+export const RELIC_ART: Record<RelicId, PixelArt> = {
+  generalStar: GENERAL_STAR,
+  fusionCore: FUSION_CORE,
+};
 
 /** A relic hovers this high (m), bobbing. */
 const HEIGHT = 0.9;

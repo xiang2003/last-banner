@@ -66,6 +66,23 @@ describe("loadoutView", () => {
   });
 });
 
+describe("a fused skill", () => {
+  it("stands in its weapon's slot under its own name and icon", () => {
+    const { weapons } = loadoutView({
+      weapons: new Map([["whirl", 5]]),
+      passives: new Map(),
+      evolved: () => undefined,
+      fused: (id) => (id === "whirl" ? "bloodTornado" : undefined),
+      awakened: () => false,
+      boosts: 0,
+      curses: [],
+    });
+    expect(weapons).toEqual([
+      { icon: "x:bloodTornado", badge: "◆", state: "fused", title: expect.stringContaining("噬血龍捲") },
+    ]);
+  });
+});
+
 describe("offerIcon", () => {
   it("gives weapon, passive and evolve cards the icon they will have in the bar", () => {
     expect(offerIcon({ kind: "weapon", id: "chain", level: 1 })).toEqual({
@@ -80,6 +97,10 @@ describe("offerIcon", () => {
     expect(offerIcon({ kind: "evolve", id: "whirl", form: "bloodWhirl" })).toEqual({
       icon: "f:whirl:bloodWhirl",
       state: "evolved",
+    });
+    expect(offerIcon({ kind: "fuse", id: "bloodTornado" })).toEqual({
+      icon: "x:bloodTornado",
+      state: "fused",
     });
     expect(offerIcon({ kind: "heal", amount: 30 })).toBeNull();
   });

@@ -216,6 +216,12 @@ renderer.setAnimationLoop
 - **武器進化**（`content/evolutions.ts`、`weapons/evolved/`）：
   - `Loadout.evolvable()` 列出滿級且未進化的武器。Session 在擊殺時（`maybeDropSoul`）為其中第一把「還沒有魂晶在路上」的武器擲骰：精英與 Boss 必掉、一般敵人 0.4%、250 次擊殺保底。
   - 魂晶（`SoulCrystals`）記得綁定的武器；撿到時排入 `evolve` 抽卡，卡片是該武器的 3 種型態（`Offer` 的 `evolve` 種類）。
+  - 技能融合：
+    - `src/content/fusions.ts`：配方、文字、數值與融合之核的掉落率。`src/content/fusionIcons.ts`：圖示。
+    - `src/game/fusion.ts`：規則（純函式）：哪些配方達成、消耗什麼、卡片提示、抽卡權重、融合之核何時掉。`Session.ts` 只負責公告、掉落與開啟選單。
+    - `src/game/weapons/fused/`：每種融合技一個檔案，由 `createFused(id)` 建立；`Weapon.fusion` 標明它是融合技。
+    - `src/render/fusionSpectacles.ts`：融合技的畫面，併入 `SPECTACLES`。`src/ui/RecipeList.ts`：暫停選單的配方表。
+    - `src/game/fusion.sim.test.ts` 與 `src/test-support/powerArena.ts`：威力測量，屬於 `npm run sim`。
   - 選定後 `Loadout.evolved` 記下型態，`syncLoadout` 發現 `weapon.form` 不同就 `clear()` 舊武器、用 `createEvolved(form)` 換上新的。進化後的武器仍實作同一個 `Weapon` 介面，Session 不需要分辨。
   - 型態的共用工具在 `evolved/targeting.ts`：`densest`（敵群最密處，給隕石、暴風雪、黑洞）、`toughest`（精英與 Boss 優先，給審判之錘）、`segmentDistance`（光束）、`turnToward`（會轉向的噴火與光束）。
   - 需要回血的型態（血之迴旋、聖域）透過 `CombatContext.heal` 回呼，不直接持有英雄。
