@@ -183,6 +183,7 @@ export class StageSelect {
       const row = el(stats, "div", "hero-stat");
       el(row, "span", "hero-stat-label", label);
       el(row, "span", "hero-stat-value", value);
+      return row;
     };
     stat("首領", ENEMIES[def.finalBoss].name);
     stat("敵人生命", `×${def.hpMul}`);
@@ -190,7 +191,8 @@ export class StageSelect {
     stat("狀態", this.progress.data.cleared.includes(id) ? "已通關" : open ? "未通關" : "未開啟");
     if (id === TOWER.stage && this.progress.data.cleared.includes(id)) {
       const { best, holder } = this.progress.data.tower;
-      stat("通天塔", holder ? `${best[holder]} 層（${HEROES[holder].name}）` : "無盡模式中出現");
+      const text = holder ? `最高 ${best[holder]} 層（${HEROES[holder].name}）` : "在無盡模式中出現";
+      stat("通天塔", text).classList.add("wide");
     }
 
     if (this.progress.rankOpen(id) > 0) this.rankControl(card, id);

@@ -203,6 +203,16 @@ function together(order: readonly LawId[], count: number, taken: readonly LawId[
  * Bosses come in shuffled rounds of all ten; a floor's laws are drawn from those that suit its bosses
  * and each other, first from those the floor below did not have.
  */
+/** Whether bosses handed out in this order from floor `n` on never meet themselves or a second master. */
+function pairsWell(line: readonly TowerBossId[], n: number): boolean {
+  for (let k = 0; k < line.length; k += bossCount(n++)) {
+    if (bossCount(n) === 1 || k + 1 === line.length) continue;
+    const [a, b] = [line[k], line[k + 1]];
+    if (a === b || (MASTERS.includes(a) && MASTERS.includes(b))) return false;
+  }
+  return true;
+}
+
 export class FloorPlan {
   private readonly floors: Floor[] = [];
   /** Bosses still to come, in order. */
@@ -218,25 +228,29 @@ export class FloorPlan {
   }
 
   private build(n: number): Floor {
-    const bosses = [this.next(() => true)];
-    if (bossCount(n) === 2)
-      bosses.push(this.next((b) => b !== bosses[0] && !(MASTERS.includes(b) && MASTERS.includes(bosses[0]))));
+    if (this.line.length < bossCount(n)) this.line.push(...this.round(n));
+    const bosses = this.line.splice(0, bossCount(n));
     const before = this.floors.at(-1)?.laws ?? [];
     const order = shuffled(LAW_IDS, this.rng(`laws ${n}`)).filter((l) => suits(l, bosses));
     const fresh = [...order.filter((l) => !before.includes(l)), ...order.filter((l) => before.includes(l))];
     return { n, bosses, laws: together(fresh, lawCount(n)) ?? [] };
   }
 
-  /** The first boss in line that `fits`; another round joins the line when none does. */
-  private next(fits: (b: TowerBossId) => boolean): TowerBossId {
-    let k = this.line.findIndex(fits);
-    while (k < 0) {
-      const round = shuffled(TOWER_BOSSES, this.rng(`round ${this.rounds++}`));
-      const first = this.rounds > 1 ? [] : round.filter((b) => !MASTERS.includes(b)).slice(0, TOWER.easy);
-      this.line.push(...first, ...round.filter((b) => !first.includes(b)));
-      k = this.line.findIndex(fits);
+  /**
+   * All bosses once more, to follow those in line from floor `n` on: shuffled until every pair among
+   * them may share a floor, so that nobody has to come out of turn.
+   */
+  private round(n: number): TowerBossId[] {
+    const rng = this.rng(`round ${this.rounds++}`);
+    for (let tries = 1; ; tries++) {
+      let round = shuffled(TOWER_BOSSES, rng);
+      if (this.rounds === 1) {
+        const first = round.filter((b) => !MASTERS.includes(b)).slice(0, TOWER.easy);
+        round = [...first, ...round.filter((b) => !first.includes(b))];
+      }
+      // About every second shuffle will do; the limit only makes sure that this ends.
+      if (tries >= 200 || pairsWell([...this.line, ...round], n)) return round;
     }
-    return this.line.splice(k, 1)[0];
   }
 
   private rng(tag: string): Rng {

@@ -2456,3 +2456,42 @@ html {
 .ui-tower-line-name {
   color: var(--ui-gold);
 }
+
+/* Its record takes a whole row of the stage card. */
+.hero-stat.wide {
+  grid-column: 1 / -1;
+}
+
+.ui-levelup.tower .ui-card.fetching::after {
+  content: "首領趕來中…";
+}
+
+/* The second card is only a way out: no taller than its words. */
+.ui-levelup.tower .ui-card {
+  min-height: 0;
+}
+
+/* On a phone the army list begins right under the boss bar: the second bar is a thin line beneath the
+   first, and the laws stand above the hero's HP. */
+@media (max-width: 600px) {
+  .ui-levelup.tower .ui-card:first-child {
+    width: 100%;
+  }
+
+  .ui-bossbar.second {
+    margin-top: 3px;
+  }
+
+  .ui-bossbar.second .ui-bossbar-head {
+    display: none;
+  }
+
+  .ui-tower {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(var(--edge-bottom) + 142px);
+    margin: 0;
+    max-width: none;
+  }
+}

@@ -45,10 +45,9 @@ describe("tower floors", () => {
   });
 
   it("show every boss once before any comes again", () => {
-    // A pair may bring a boss of the next round forward, so only the first nine are sure to differ.
     for (const seed of SEEDS) {
-      const met = floors(seed, 10).flatMap((f) => f.bosses);
-      expect(new Set(met.slice(0, 9)).size).toBe(9);
+      const met = floors(seed, 30).flatMap((f) => f.bosses);
+      for (let k = 0; k + 10 <= met.length; k += 10) expect(new Set(met.slice(k, k + 10)).size).toBe(10);
     }
   });
 
@@ -62,6 +61,13 @@ describe("tower floors", () => {
     expect([1, 5, 6, 7, 8, 9, 10].map(bossCount)).toEqual([1, 1, 2, 1, 2, 1, 2]);
     for (const seed of SEEDS)
       for (const { n, bosses } of floors(seed, 24)) expect(new Set(bosses).size).toBe(bossCount(n));
+  });
+
+  it("never have two masters at once", () => {
+    const masters = new Set<string>(Object.values(STAGES).map((s) => s.finalBoss));
+    for (const seed of SEEDS)
+      for (const { bosses } of floors(seed, 40))
+        expect(bosses.filter((b) => masters.has(b)).length).toBeLessThanOrEqual(1);
   });
 
   it("grow harder with every floor, in damage more than in HP", () => {

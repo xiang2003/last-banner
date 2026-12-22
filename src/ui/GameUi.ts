@@ -3,6 +3,7 @@ import { CORRUPTION } from "../content/endless";
 import { FLAME_ICON } from "../content/icons";
 import { RELICS, type RelicId } from "../content/relics";
 import { WEAPONS } from "../content/upgrades";
+import type { Floor } from "../content/tower";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Soldier } from "../game/army/Soldier";
 import { describeOffer, type Offer } from "../game/progression";
@@ -202,6 +203,8 @@ export class GameUi {
   private readonly vignette: HTMLDivElement;
   /** Set by main; without it every model counts as ready. */
   recruitModels?: RecruitModels;
+  /** Set by main: fetches the models a tower floor needs; null when they are in. */
+  floorModels?: (floor: Floor) => Promise<void> | null;
   /** An arrow on the screen edge points at something. */
   pointing = false;
   private readonly shown = new Map<string, string>();
@@ -807,18 +810,23 @@ export class GameUi {
   }
 
   /**
-   * A soldier picked before its model has arrived (a slow connection): the card says so and is
-   * taken as soon as the model is in. The draft has stopped the world, so nothing is missed.
+   * A soldier or a tower floor picked before its models have arrived (a slow connection): the card
+   * says so and is taken as soon as they are in. The draft has stopped the world, so nothing is missed.
    */
   private awaitModel(index: number): boolean {
     const offers = this.session.offers;
+    const offer = offers[index];
     const models = this.recruitModels;
-    const ids = recruitsIn([offers[index]]);
-    if (!models || models.ready(ids)) return false;
+    const ids = recruitsIn([offer]);
     const card = this.cards.children[index];
     if (card.classList.contains("fetching")) return true;
+    const loading =
+      offer.kind === "tower"
+        ? offer.go && this.floorModels?.(offer.floor)
+        : models && !models.ready(ids) && models.load(ids);
+    if (!loading) return false;
     for (const c of this.cards.children) c.classList.toggle("fetching", c === card);
-    void models.load(ids).then(() => {
+    void loading.then(() => {
       const waiting = card.classList.contains("fetching");
       card.classList.remove("fetching");
       if (waiting && this.session.offers === offers) this.pick(index);

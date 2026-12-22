@@ -328,7 +328,7 @@ export class TowerView {
     const post = mergeGeometries(
       [
         part(new THREE.CylinderGeometry(0.3, 0.42, 1, 6), SHADE, 0.5),
-        part(new THREE.OctahedronGeometry(0.26).toNonIndexed(), GOLD, 1.25),
+        part(new THREE.OctahedronGeometry(0.26), GOLD, 1.25),
       ].map((g) => (g.index ? g.toNonIndexed() : g)),
     )!;
     const posts = new THREE.InstancedMesh(post, new THREE.MeshLambertMaterial({ vertexColors: true }), 16);

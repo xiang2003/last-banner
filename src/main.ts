@@ -13,6 +13,7 @@ import { ENEMIES, ENEMY_INDEX } from "./content/enemies";
 import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
 import { secretClearings } from "./content/secrets";
 import { BOSS_SUMMONS, stageEnemies } from "./content/stageEnemies";
+import type { TowerBossId } from "./content/tower";
 import { DEFAULT_STAGE, STAGES, type StageId } from "./content/stages";
 import { FrameProfile, type ProfileSummary } from "./debug/FrameProfile";
 import { Hud } from "./debug/Hud";
@@ -129,6 +130,11 @@ declare global {
       gpuProbe(n?: number): number;
     };
   }
+}
+
+/** A tower floor's bosses and whom they call. */
+function callers(ids: readonly TowerBossId[]): EnemyId[] {
+  return ids.flatMap((id) => [id, ...BOSS_SUMMONS[id]]);
 }
 
 /** Run `step` `n` times, one per trip through the event loop. */
@@ -475,6 +481,10 @@ async function main(): Promise<void> {
     ready: (ids) => assets.soldiersReady(ids),
     load: (ids) => assets.loadSoldiers(ids),
   };
+  ui.floorModels = ({ bosses }) => {
+    const needs = { hero: session.heroId, soldiers: [], enemies: callers(bosses) };
+    return assets.ready(needs) ? null : assets.prepare(needs);
+  };
   const tutorial = new Tutorial(progress);
   const lessons = new TutorialView(app, ui.draftNote, () => {
     sfx.play("uiMove");
@@ -806,9 +816,8 @@ async function main(): Promise<void> {
     bakeClock += realDt;
     if (mode !== "loading" && bakeClock >= BAKE_EVERY) {
       bakeClock = 0;
-      // The next floors' bosses, and whom they call, long before one stands on them.
-      if (session.tower.phase !== "none")
-        assets.wantEnemies(session.tower.coming.flatMap((id) => [id, ...(BOSS_SUMMONS[id] ?? [])]));
+      // The next floors' bosses long before one stands on them.
+      if (session.tower.phase !== "none") assets.wantEnemies(callers(session.tower.coming));
       assets.bakeAhead();
     }
 
