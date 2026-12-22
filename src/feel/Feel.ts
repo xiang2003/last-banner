@@ -115,7 +115,6 @@ export class Feel implements Cues {
     const place: FxPlacement = {};
     if (fx.directed) place.heading = value;
     if (fx.life !== undefined) place.life = fx.life;
-    if (fx.start !== undefined) place.start = fx.start;
     this.parts.fx.spawn(fx.id, x, z, options, fx.priority ?? 0, place);
   }
 

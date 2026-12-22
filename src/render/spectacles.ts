@@ -129,6 +129,27 @@ const LOOK = {
     endSize: 0.7,
     vary: 0.1,
   }),
+  /** A clean hit flares: a four-pointed star where the blow lands. */
+  hitFlash: sparkLook({
+    shape: SPARK.star,
+    color: 0xffffff,
+    endColor: 0xffb43c,
+    life: 0.2,
+    size: 1.8,
+    endSize: 0.5,
+    vary: 0.15,
+  }),
+  /** A firework's stars: out in a dome, then raining down. */
+  fireStar: sparkLook({
+    shape: SPARK.star,
+    color: 0xfff4c0,
+    endColor: 0xff7a24,
+    life: 0.85,
+    size: 0.55,
+    endSize: 0.14,
+    gravity: 9,
+    drag: 1.8,
+  }),
   smoke: sparkLook({
     shape: SPARK.puff,
     color: 0x6a4a44,
@@ -454,6 +475,13 @@ const PLAGUE = brewOf(TONES.plague);
 const ACID = brewOf(TONES.acid);
 const MURK = brewOf(TONES.murk);
 
+/** What rises where the dead are called: a sickly green, the enemy's own magic. */
+const NECRO = toneOf(0x23907f);
+const NECRO_WISP = dyed(LOOK.fume, NECRO.base, NECRO.deep);
+const NECRO_MOTE = dyed(LOOK.voidMote, 0xe8fff4, 0x45c4a0);
+
+const WIND_FLASH = dyed(LOOK.hitFlash, 0xffffff, TONES.wind.bright);
+const FURY_FLASH = dyed(LOOK.hitFlash, 0xffffff, TONES.blood.bright);
 const SURGE_SPARK = dyed(LOOK.voltSpark, 0xffffff, TONES.surge.base);
 const ROSE_STAR = dyed(LOOK.violetStar, TONES.rose.hot, TONES.rose.base);
 const ROSE_FLASH = dyed(LOOK.violetFlash, 0xffffff, TONES.rose.bright);
@@ -461,17 +489,17 @@ const ROSE_FLASH = dyed(LOOK.violetFlash, 0xffffff, TONES.rose.bright);
 // Pieces several skills are put together from.
 
 /** An explosion of radius `r`; `power` (about 1) scales how much it throws about. */
-function explode(fx: Effects, x: number, z: number, r: number, power: number, heat = FIRE): void {
+function explode(fx: Effects, x: number, z: number, r: number, power: number, heat = FIRE, delay = 0): void {
   const { tone } = heat;
-  fx.mark(MARK.glow, x, z, r * 2.1, 0.45, tone);
-  fx.mark(MARK.flash, x, z, r * 1.08, 0.5, tone, { from: 0.35 });
-  fx.mark(MARK.shock, x, z, r * 1.3, 0.42, tone, { from: 0.4, param: 0.2 });
-  fx.mark(MARK.scorch, x, z, r * 0.95, 1.8, tone);
-  if (r >= 1) fx.spark(heat.flash, x, 0.7, z, 0, 0, 0);
-  fx.rim(heat.flame, 5 * power, x, z, r * 0.6, r * 0.9, 1.2);
-  fx.burst(heat.ball, 5 * power, x, 0.4, z, r * 2.6, 3.4);
-  fx.burst(heat.ember, 9 * power, x, 0.3, z, r * 3, 5.5);
-  fx.burst(LOOK.smoke, 4 * power, x, 0.4, z, r * 1.5, 2.2, 0.08);
+  fx.mark(MARK.glow, x, z, r * 2.1, 0.45, tone, { delay });
+  fx.mark(MARK.flash, x, z, r * 1.08, 0.5, tone, { from: 0.35, delay });
+  fx.mark(MARK.shock, x, z, r * 1.3, 0.42, tone, { from: 0.4, param: 0.2, delay });
+  fx.mark(MARK.scorch, x, z, r * 0.95, 1.8, tone, { delay });
+  if (r >= 1) fx.spark(heat.flash, x, 0.7, z, 0, 0, 0, delay);
+  fx.rim(heat.flame, 5 * power, x, z, r * 0.6, r * 0.9, 1.2, 0, delay);
+  fx.burst(heat.ball, 5 * power, x, 0.4, z, r * 2.6, 3.4, delay);
+  fx.burst(heat.ember, 9 * power, x, 0.3, z, r * 3, 5.5, delay);
+  fx.burst(LOOK.smoke, 4 * power, x, 0.4, z, r * 1.5, 2.2, delay + 0.08);
 }
 
 /** A twister: rings of torn air (or fire) piled up to `height`, each wider than the one below. */
@@ -753,6 +781,9 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
       explode(fx, x, z, r, 1.3);
       fx.mark(MARK.rays, x, z, r * 1.4, 0.35, TONES.fire);
       fx.burst(LOOK.goldSpark, 12, x, 0.5, z, r * 4, 7);
+      // Goes up like a firework.
+      fx.burst(LOOK.fireStar, 14, x, 0.8, z, r * 3.6, 8);
+      fx.burst(LOOK.fireStar, 8, x, 1.2, z, r * 2, 10, 0.1);
     },
   },
   flamethrower: {
@@ -855,6 +886,12 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
       ]) {
         const n = 13 * seconds * share;
         fx.spiral(LOOK.snow, n, x, z, r * share, r * share * 0.55, 3.4, 0.5, y, seconds - 0.4);
+      }
+      // The eye of it: a column of torn ice, wider at the top.
+      for (let t = 0, k = 0; t < seconds - 0.4; t += 0.14, k = (k + 1) % 5) {
+        const out = r * (0.16 + 0.09 * k);
+        const options = { alpha: 0.9, delay: t, y: 0.3 + 0.75 * k };
+        fx.slash(x, z, random() * TAU, 2.7, out, out * 0.5, TONES.frost, 0.6, options);
       }
       for (let t = 0; t < seconds - 0.3; t += 0.3) {
         const a = random() * TAU;
@@ -995,6 +1032,7 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
       const ox = x - cos(heading) * reach * 0.6;
       const oz = z - sin(heading) * reach * 0.6;
       cut(fx, ox, oz, heading, reach, TONES.wind);
+      fx.spark(WIND_FLASH, x, 0.8, z, 0, 0, 0);
       fx.fan(LOOK.gust, 4, ox, 0.7, oz, heading, 0.8, reach * 5, 0.8);
       fx.fan(LOOK.leaf, 1.6, ox, 0.6, oz, heading, 0.8, reach * 2.4, 2.4);
     },
@@ -1021,6 +1059,7 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
       const oz = z - sin(heading) * reach * 0.6;
       cut(fx, ox, oz, heading, reach * 1.08, TONES.blood);
       cut(fx, ox, oz, heading, reach * 0.75, TONES.fire, 0.7);
+      fx.spark(FURY_FLASH, x, 0.8, z, 0, 0, 0);
       fx.fan(LOOK.goldSpark, 4, ox, 0.7, oz, heading, 0.9, reach * 4, 2);
     },
   },
@@ -1235,8 +1274,11 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   crossLances: {
     play(fx, x, z) {
       runes(fx, x, z, 1.9, TONES.holy, 0.6);
+      fx.mark(MARK.glow, x, z, 3.4, 0.4, TONES.holy);
       fx.mark(MARK.rays, x, z, 2.6, 0.4, TONES.holy);
+      fx.pillar(x, z, TONES.holy, 0.5, 0.4, 3.5, { alpha: 0.6 });
       fx.spark(LOOK.holyFlash, x, 0.7, z, 0, 0, 0);
+      fx.burst(LOOK.holyStar, 6, x, 0.8, z, 5, 4);
     },
   },
   dragonThrust: {
@@ -1273,6 +1315,7 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   },
   lancePierce: {
     play(fx, x, z) {
+      fx.spark(LOOK.hitFlash, x, 0.9, z, 0, 0, 0);
       fx.mark(MARK.rays, x, z, 1.6, 0.35, TONES.holy);
       fx.mark(MARK.shock, x, z, 1.4, 0.3, TONES.holy, { from: 0.3, param: 0.24 });
       fx.burst(LOOK.goldSpark, 8, x, 0.9, z, 8, 4);
@@ -1283,6 +1326,7 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   crit: {
     most: 5,
     play(fx, x, z) {
+      fx.spark(LOOK.hitFlash, x, 0.9, z, 0, 0, 0);
       fx.mark(MARK.rays, x, z, 1.1, 0.25, TONES.earth);
       fx.burst(LOOK.goldSpark, 4, x, 0.9, z, 6, 4);
     },
@@ -1522,12 +1566,19 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   brace: {
     play(fx, x, z) {
       runes(fx, x, z, 1.1, TONES.steel, 0.9);
-      fx.pillar(x, z, TONES.steel, 0.5, 0.5, 2.6, { alpha: 0.5 });
+      fx.pillar(x, z, TONES.steel, 0.6, 0.9, 2.4, { alpha: 0.6 });
+      // Three bands of steel close round the soldier.
+      for (let k = 0; k < 3; k++) {
+        const options = { y: 0.3 + 0.55 * k, delay: 0.08 * k };
+        fx.slash(x, z, random() * TAU, 3, 0.85, 0.22, TONES.steel, 0.5, options);
+      }
+      fx.rim(LOOK.steelSpark, 6, x, z, 0.8, 2, 3);
     },
   },
   drillStrike: {
     most: 4,
     play(fx, x, z) {
+      fx.spark(LOOK.hitFlash, x, 0.9, z, 0, 0, 0);
       fx.mark(MARK.rays, x, z, 1.3, 0.3, TONES.holy);
       fx.burst(LOOK.goldSpark, 5, x, 0.8, z, 7, 4);
     },
@@ -1596,6 +1647,17 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
     },
   },
 
+  // The dead are called up round (x, z).
+  summon: {
+    play(fx, x, z) {
+      runes(fx, x, z, 1.9, NECRO, 1);
+      fx.mark(MARK.swirl, x, z, 2.2, 0.9, NECRO, { param: -1.4, alpha: 0.8 });
+      fx.pillar(x, z, NECRO, 0.7, 0.8, 5, { alpha: 0.6 });
+      fx.rise(NECRO_WISP, 6, x, z, 1.5, 1.6, 0.3);
+      fx.spiral(NECRO_MOTE, 18, x, z, 1.6, 0.5, 4, 2.6, 0.1, 0.4);
+    },
+  },
+
   // An enemy's blow lands and breaks the ground: the one look here in the enemy's red.
   strike: {
     most: 5,
@@ -1619,14 +1681,41 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   },
   eliteDeath: {
     play(fx, x, z) {
-      fx.mark(MARK.rays, x, z, 3.2, 0.6, TONES.holy, { param: 0.8 });
+      // What held it together blows apart…
+      fx.mark(MARK.glow, x, z, 5.5, 0.7, TONES.arcane);
+      fx.mark(MARK.flash, x, z, 2.6, 0.55, TONES.arcane, { from: 0.2 });
+      fx.mark(MARK.rays, x, z, 4.2, 0.7, TONES.holy, { param: 0.8 });
       fx.mark(MARK.shock, x, z, 4, 0.6, TONES.holy, { from: 0.1, param: 0.16 });
+      fx.mark(MARK.shock, x, z, 5.2, 0.8, TONES.shadow, { from: 0.1, param: 0.14, delay: 0.1 });
+      fx.mark(MARK.scorch, x, z, 2.2, 2.6, TONES.shadow);
+      fx.spark(LOOK.holyFlash, x, 1, z, 0, 0, 0);
       fx.burst(LOOK.goldSpark, 20, x, 0.8, z, 9, 7);
+      fx.burst(LOOK.violetStar, 14, x, 1, z, 8, 6);
+      fx.burst(LOOK.voidWisp, 9, x, 0.6, z, 4, 3);
       fx.rim(LOOK.ash, 10, x, z, 0.8, 4, 1.4);
+      // … and the soul in it goes up.
+      fx.pillar(x, z, TONES.arcane, 0.8, 0.9, 9, { alpha: 0.8 });
+      fx.spiral(LOOK.voidMote, 26, x, z, 1.1, 0.3, 6, 5, 0.3, 0.6);
     },
   },
   bossDeath: {
     play(fx, x, z) {
+      // It blows up where it stood…
+      explode(fx, x, z, 3.4, 3);
+      fx.mark(MARK.cracks, x, z, 4.6, 5, TONES.fire);
+      fx.burst(LOOK.fireStar, 26, x, 1, z, 11, 11);
+      fx.burst(LOOK.stoneChip, 18, x, 0.4, z, 7, 10);
+      // … and again and again round the wreck, which burns on.
+      for (let k = 0; k < 7; k++) {
+        const a = k * 2.4 + random();
+        const out = 1 + 0.35 * k;
+        const r = 1.1 + random() * 0.6;
+        explode(fx, x + cos(a) * out, z + sin(a) * out, r, 1, FIRE, 0.3 + 0.17 * k);
+      }
+      fx.mark(MARK.fire, x, z, 2.6, 3.4, TONES.fire);
+      fx.rise(LOOK.flame, 40, x, z, 2.2, 1.6, 2.6);
+      fx.rise(LOOK.risingEmber, 44, x, z, 2.6, 3, 3);
+      fx.rise(LOOK.smoke, 22, x, z, 1.8, 2.4, 2.4);
       fx.pillar(x, z, TONES.holy, 2, 1.6, 14);
       fx.mark(MARK.rays, x, z, 7, 1.2, TONES.holy, { param: 0.6 });
       for (let k = 0; k < 3; k++)

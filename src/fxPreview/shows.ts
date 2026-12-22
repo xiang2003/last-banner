@@ -226,6 +226,7 @@ const MOMENTS: Section = {
     moment("merge", 2.6, "合成升星", "三名同星的兵種合成一名更強的。"),
     moment("chestOpen", 2.4, "開啟寶箱", "擊倒精英留下的寶箱。", 1.6),
     moment("frenzy", 2.4, FRENZY.name, FRENZY.text),
+    moment("eliteDeath", 2.6, "擊倒精英", "精英倒下時的爆散與靈光。", 1.6),
     moment("bossDeath", 3, "擊敗首領", "整局最盛大的一幕。", 1.6),
   ],
 };

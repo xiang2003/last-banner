@@ -6,8 +6,10 @@ import type { SoundId } from "../audio/sounds";
 import { FxPool, type FxPlacement } from "../render/FxPool";
 import { FX_LIBRARY, type FxId } from "../render/fxLibrary";
 import { seededRng } from "../util/rng";
+import type { CueName } from "../game/cues";
 import { Feel, type FxSink, type SoundSink } from "./Feel";
 import { HitStop } from "./HitStop";
+import { RESPONSES } from "./responses";
 import { Shake } from "./Shake";
 
 class FakeFx implements FxSink {
@@ -192,8 +194,8 @@ describe("FxPool", () => {
 
   it("turns a directional effect to its ground heading as the camera sees it", () => {
     const pool = new FxPool(10);
-    pool.spawn("uppercut", 0, 0, {}, 0, { heading: Math.PI / 4 });
-    pool.spawn("uppercut", 0, 0);
+    pool.spawn("poof", 0, 0, {}, 0, { heading: Math.PI / 4 });
+    pool.spawn("poof", 0, 0);
     pool.update(0.05);
     // A camera looking down at a slant: a metre along z is half as many pixels as one along x.
     pool.draw(testFrame(), (x, z, out) => {
@@ -207,7 +209,7 @@ describe("FxPool", () => {
 
   it("tells an effect to end once its life is up, and lets it fade out", () => {
     const pool = new FxPool(10);
-    pool.spawn("sunburst", 0, 0, {}, 0, { life: 0.5 });
+    pool.spawn("haste", 0, 0, {}, 0, { life: 0.5 });
     pool.update(0.4);
     expect(pool.count).toBe(1);
     pool.update(0.2);
@@ -215,13 +217,6 @@ describe("FxPool", () => {
     pool.update(0.4);
     expect(pool.count).toBe(0);
     expect(pool.cost).toBe(0);
-  });
-
-  it("starts an effect partway in, past its wind-up", () => {
-    const pool = new FxPool(10);
-    pool.spawn("fireworkBurst", 0, 0, {}, 0, { start: 0.6 });
-    const [live] = (pool as unknown as { live: { fx: { t: number } }[] }).live;
-    expect(live.fx.t).toBeCloseTo(0.6);
   });
 
   it("no effect draws pixelfx's stand-in character", () => {
@@ -253,24 +248,53 @@ describe("FxPool", () => {
 describe("Feel", () => {
   it("answers a cue with its effect, sound, shake and hit-stop", () => {
     const { feel, fx, sound, shake, hitStop } = feelWithFakes();
-    feel.emit("eliteDeath", 2, 3);
+    feel.emit("bossPhase", 2, 3);
     expect(fx.spawned.map((s) => s.id)).toEqual(["darkExplosion"]);
     expect(fx.spawned[0]).toMatchObject({ x: 2, z: 3 });
-    expect(sound.played.map((s) => s.id)).toEqual(["eliteDeath"]);
+    expect(sound.played.map((s) => s.id)).toEqual(["bossPhase"]);
     expect(shake.level).toBeGreaterThan(0);
     expect(hitStop.step(0.016)).toBe(0);
   });
 
-  it("points a directed effect along the cue's heading, cuts long ones short and skips wind-ups", () => {
+  it("points a directed effect along the cue's heading and cuts long ones short", () => {
     const { feel, fx } = feelWithFakes();
     feel.emit("heroDodge", 1, 2, 0, 0.7);
     expect(fx.spawned[0]).toMatchObject({ id: "haste", x: 1, z: 2, place: { heading: 0.7, life: 0.8 } });
-    feel.emit("dragonTip", 0, 0);
-    expect(fx.spawned[1].place).toEqual({ life: 1.2 });
-    feel.emit("clusterBlast", 0, 0, 2);
-    expect(fx.spawned[2].place).toEqual({ start: 0.45, life: 1.4 });
+    feel.emit("heroRally", 0, 0);
+    expect(fx.spawned[1].place).toEqual({ life: 2.5 });
     feel.emit("firstAid", 0, 0, 4);
-    expect(fx.spawned[3].place).toEqual({});
+    expect(fx.spawned[2].place).toEqual({});
+  });
+
+  it("draws no weapon's blows on the CPU", () => {
+    // They land many times a second: pixel effects on them ate the layer's whole budget.
+    const blows: CueName[] = [
+      "whirl",
+      "fireballBlast",
+      "flask",
+      "crit",
+      "axeHit",
+      "shieldHit",
+      "lancePierce",
+      "dragonTip",
+      "crossLances",
+      "clusterBlast",
+      "blizzard",
+      "stormBolt",
+      "chainHit",
+      "arcaneHit",
+      "holyStrike",
+      "galeSlash",
+      "frenzySlash",
+      "frenzyStack",
+      "quake",
+      "firestorm",
+      "hellfire",
+      "thornGround",
+      "brace",
+      "drillStrike",
+    ];
+    for (const cue of blows) expect({ cue, fx: RESPONSES[cue]?.fx }).toEqual({ cue, fx: undefined });
   });
 
   it("leaves to the field what the field shows, and only sounds it", () => {
@@ -287,10 +311,7 @@ describe("Feel", () => {
       "heroRally",
       "gravity",
       "echo",
-      "thorns",
       "wellspring",
-      "brace",
-      "drillStrike",
       "firstAid",
       "deadlyCrit",
     ] as const;
@@ -299,8 +320,7 @@ describe("Feel", () => {
     const ids = fx.spawned.map((s) => s.id);
     expect(ids).toHaveLength(cues.length);
     expect(new Set(ids).size).toBe(cues.length);
-    for (const generic of ["manaBurst", "critHit", "smite", "groundSlam", "collectBurst", "heal"])
-      expect(ids).not.toContain(generic);
+    for (const generic of ["manaBurst", "smite", "collectBurst", "heal"]) expect(ids).not.toContain(generic);
   });
 
   it("sizes effects from the cue's size in game pixels", () => {
@@ -319,10 +339,10 @@ describe("Feel", () => {
 
   it("rate-limits what comes in crowds", () => {
     const { feel, fx } = feelWithFakes();
-    for (let k = 0; k < 20; k++) feel.emit("hellfire", k, 0);
+    for (let k = 0; k < 20; k++) feel.emit("heal", k, 0);
     expect(fx.spawned).toHaveLength(1);
-    feel.update(0.25, 0, 0);
-    feel.emit("hellfire", 0, 0);
+    feel.update(0.35, 0, 0);
+    feel.emit("heal", 0, 0);
     expect(fx.spawned).toHaveLength(2);
   });
 

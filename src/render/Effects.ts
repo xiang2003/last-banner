@@ -83,7 +83,7 @@ export class Effects {
     this.glints = new Sparks(inAir, 640, 5.5);
     this.sparks = new Sparks(inAir, 1600, 6);
     this.cracks = new Streaks(streakMaterial(u, false), 32, 0.6);
-    this.streaks = new Streaks(streakMaterial(u, true), 192, 7);
+    this.streaks = new Streaks(streakMaterial(u, true), 256, 7);
     this.shards = new Shards(u, 160, 0);
     this.shots = new Shots(u, this.glints, this.sparks, CONFIG.cameraPitchDeg);
     for (const pool of this.pools()) this.group.add(pool.mesh);
