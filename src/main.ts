@@ -427,6 +427,8 @@ async function main(): Promise<void> {
     const outcome = progress.recordRun(report);
     ui.showOutcome(outcome);
     endingDue = outcome.ending;
+    // The controls line would lie over the results on a small screen.
+    hint.style.display = "none";
   };
 
   const ui = new GameUi(

@@ -327,7 +327,7 @@ export class GameUi {
       ...outcome.opened.map((name) => `新戰場開啟：${name}`),
       ...outcome.joined.map((name) => `加入招募：${name}`),
       ...outcome.secrets.map((name) => `發現秘密：${name}`),
-      ...outcome.achievements.map((name) => `達成成就：${name}`),
+      ...(outcome.achievements.length > 0 ? [`達成成就：${outcome.achievements.join("、")}`] : []),
       ...(outcome.rankOpened ? [`戰旗${outcome.rankOpened}開啟`] : []),
     ];
     if (notes.length > 0) el(this.meritBox, "div", "ui-merit-notes", notes.join("　"));
