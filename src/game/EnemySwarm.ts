@@ -14,7 +14,10 @@ import type { MeterKind } from "./DamageMeter";
 /** One enemy type as the swarm sees it (built from content/enemies.ts by game/enemies/kinds.ts). */
 export interface EnemyKind {
   name: string;
-  /** Baked clips to draw it with the crowd; null for types drawn elsewhere (elites, bosses). */
+  /**
+   * Baked clips to draw it with the crowd; null for types drawn elsewhere (elites, bosses), or not
+   * loaded yet (see `dress`).
+   */
   vat: VatData | null;
   radius: number;
   speedMin: number;
@@ -341,10 +344,19 @@ export class EnemySwarm {
       this.animLoop,
     ];
 
-    this.clips = kinds.map((k) => (k.vat ? this.clipTable(k) : null));
+    this.clips = kinds.map((k) => (k.vat ? this.clipTable(k.name, k.vat) : null));
     this.meshes = kinds.map((k) => (k.vat ? this.createMesh(k.vat, cap) : null));
     for (const mesh of this.meshes) if (mesh) this.group.add(mesh);
     this.drawn = new Int32Array(kinds.length);
+  }
+
+  /** Give a crowd-drawn kind the look it was built without (its model loaded later). */
+  dress(kind: number, vat: VatData): void {
+    if (this.meshes[kind]) return;
+    this.clips[kind] = this.clipTable(this.kinds[kind].name, vat);
+    const mesh = this.createMesh(vat, this.opts.capacity);
+    this.meshes[kind] = mesh;
+    this.group.add(mesh);
   }
 
   get capacity(): number {
@@ -928,12 +940,12 @@ export class EnemySwarm {
     this.animLoop[i] = 0;
   }
 
-  private clipTable(k: EnemyKind): VatClip[] {
-    const clips = k.vat!.clips;
+  private clipTable(name: string, vat: VatData): VatClip[] {
+    const clips = vat.clips;
     const { walkClip, attackClip, castClip, deathClip } = this.opts;
     const walk = clips.get(walkClip);
     const death = clips.get(deathClip);
-    if (!walk || !death) throw new Error(`EnemySwarm: ${k.name} lacks ${walkClip} / ${deathClip}`);
+    if (!walk || !death) throw new Error(`EnemySwarm: ${name} lacks ${walkClip} / ${deathClip}`);
     const attack = clips.get(attackClip) ?? walk;
     const cast = clips.get(castClip) ?? attack;
     const table: VatClip[] = [];

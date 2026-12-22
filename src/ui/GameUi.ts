@@ -89,6 +89,13 @@ interface ChestPointer {
   serial: number;
 }
 
+/** Soldiers' models, which load in the background: a card can come up before its model is in. */
+export interface RecruitModels {
+  ready(ids: readonly SoldierId[]): boolean;
+  /** Fetch these ahead of anything else. */
+  load(ids: readonly SoldierId[]): Promise<void>;
+}
+
 /** What the end panel's buttons do. */
 export interface EndActions {
   again: () => void;
@@ -142,6 +149,8 @@ export class GameUi {
   private armyRows: { soldier: Soldier; fill: HTMLDivElement; status: HTMLSpanElement }[] = [];
   private armyKey = "";
   private readonly levelUp: HTMLDivElement;
+  /** Between a draft's title and its cards: the tutorial's hints go here. */
+  readonly draftNote: HTMLDivElement;
   private readonly cards: HTMLDivElement;
   private readonly levelUpTitle: HTMLDivElement;
   private readonly levelUpHint: HTMLDivElement;
@@ -164,6 +173,10 @@ export class GameUi {
   /** The damage table is filled once per ended run. */
   private statsShown = false;
   private readonly vignette: HTMLDivElement;
+  /** Set by main; without it every model counts as ready. */
+  recruitModels?: RecruitModels;
+  /** An arrow on the screen edge points at something. */
+  pointing = false;
   private readonly shown = new Map<string, string>();
   private shownOffers: readonly Offer[] | null = null;
   private lastHp = 0;
@@ -244,6 +257,7 @@ export class GameUi {
 
     this.levelUp = el(this.root, "div", "ui-modal ui-levelup");
     this.levelUpTitle = el(this.levelUp, "div", "ui-modal-title");
+    this.draftNote = el(this.levelUp, "div", "ui-draft-note");
     this.cards = el(this.levelUp, "div", "ui-cards");
     this.tools = el(this.levelUp, "div", "ui-tools");
     this.rerollButton = button(this.tools, "menu-button small", "", () => this.reroll());
@@ -585,6 +599,7 @@ export class GameUi {
       p.root.style.display = "none";
       p.serial = -1;
     }
+    this.pointing = placed.length > 0;
   }
 
   /** Where the boss pointers may stand: inside the edge margins, between the top rows and the HP bar. */
@@ -638,6 +653,7 @@ export class GameUi {
   private renderCards(): void {
     const s = this.session;
     this.shownOffers = s.offers;
+    void this.recruitModels?.load(recruitsIn(s.offers));
     const opening = s.draft === "startSoldier" || s.draft === "startSkill";
     const recruit = s.draft === "recruit" || s.draft === "startSoldier";
     const chest = s.draft === "chest";
@@ -728,8 +744,29 @@ export class GameUi {
       this.sound?.play("uiPause");
       return;
     }
+    if (this.awaitModel(index)) return;
     this.sound?.play("uiPick");
     this.session.choose(index);
+  }
+
+  /**
+   * A soldier picked before its model has arrived (a slow connection): the card says so and is
+   * taken as soon as the model is in. The draft has stopped the world, so nothing is missed.
+   */
+  private awaitModel(index: number): boolean {
+    const offers = this.session.offers;
+    const models = this.recruitModels;
+    const ids = recruitsIn([offers[index]]);
+    if (!models || models.ready(ids)) return false;
+    const card = this.cards.children[index];
+    if (card.classList.contains("fetching")) return true;
+    for (const c of this.cards.children) c.classList.toggle("fetching", c === card);
+    void models.load(ids).then(() => {
+      const waiting = card.classList.contains("fetching");
+      card.classList.remove("fetching");
+      if (waiting && this.session.offers === offers) this.pick(index);
+    });
+    return true;
   }
 
   private reroll(): void {
@@ -795,6 +832,11 @@ export class GameUi {
     this.shown.set(key, text);
     target.textContent = text;
   }
+}
+
+/** The soldiers `offers` would recruit. */
+export function recruitsIn(offers: readonly Offer[]): SoldierId[] {
+  return offers.flatMap((o) => (o.kind === "recruit" ? [o.id] : []));
 }
 
 /** A damage total: whole below a thousand, then 1.2K, 34K, 1.2M. */
