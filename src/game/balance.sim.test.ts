@@ -23,11 +23,13 @@ import { afterAll, it, type ExpectStatic } from "vitest";
 import { DEFAULT_HERO, HERO_IDS, HEROES, type HeroId } from "../content/heroes";
 import { MAX_RANK } from "../content/ranks";
 import type { StageId } from "../content/stages";
+import { LAWS, LAW_IDS } from "../content/tower";
 import { SimPool, type PlayJob } from "./sim/pool";
 import { BUILT_TYPES, type Picks, type RunResult } from "./sim/run";
 
 // Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss, SIM_ONLY=demon,
-// SIM_ONLY=lizard, SIM_ONLY=celestial, SIM_ONLY=citadel, SIM_ONLY=ranks or SIM_ONLY=endless, SIM_HERO=paladin,
+// SIM_ONLY=lizard, SIM_ONLY=celestial, SIM_ONLY=citadel, SIM_ONLY=ranks, SIM_ONLY=endless or SIM_ONLY=tower,
+// SIM_HERO=paladin, SIM_ENTRY=720 (tower: the run's time at which it goes in),
 // SIM_STAGE=abyss (ranks), SIM_SEEDS=1,2,3,
 // SIM_WORKERS=n; and sim/run.ts's SIM_FACTION, SIM_TRACE); the sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
@@ -143,7 +145,7 @@ it.concurrent(
   { timeout: 1_800_000 },
   async ({ expect }) => {
     const only = process.env.SIM_ONLY as
-      Picks | "heroes" | "abyss" | "swamp" | "heaven" | "citadel" | "endless" | "ranks" | undefined;
+      Picks | "heroes" | "abyss" | "swamp" | "heaven" | "citadel" | "endless" | "ranks" | "tower" | undefined;
     if (
       only === "heroes" ||
       only === "abyss" ||
@@ -156,6 +158,7 @@ it.concurrent(
       only === "veteran" ||
       only === "endless" ||
       only === "ranks" ||
+      only === "tower" ||
       process.env.SIM_HERO
     )
       return;
@@ -489,4 +492,83 @@ it.concurrent("endless mode: how long a grown camp lasts", { timeout: 3_600_000 
   // The target: a grown camp lasts 18–25 minutes (the bot takes every curse offered).
   expect(median(seconds)).toBeGreaterThanOrEqual(18 * 60);
   expect(median(seconds)).toBeLessThanOrEqual(25 * 60);
+});
+
+/** When the climbers go in (s), and the floors their median should clear. */
+const CLIMBS: readonly { at: number; floors: readonly [number, number] }[] = [
+  { at: 720, floors: [4, 7] },
+  { at: 1080, floors: [5, 10] },
+];
+/** No build climbs for ever. */
+const HIGHEST_FLOOR = 20;
+
+it.concurrent("the tower: how high each hero climbs", { timeout: 3_600_000 }, async ({ expect }) => {
+  if (process.env.SIM_ONLY !== "tower") return;
+  // About half of the runs fall before the gate rises, so it takes a good many seeds.
+  const seeds = seedsOr(firstSeeds(10));
+  const heroes = HERO_IDS.filter((id) => !process.env.SIM_HERO || id === process.env.SIM_HERO);
+  const entries = CLIMBS.filter(({ at }) => !process.env.SIM_ENTRY || at === Number(process.env.SIM_ENTRY));
+  const lines: string[] = [""];
+  /** Per law: floors fought under it, falls, seconds and HP lost there. */
+  const laws = new Map(LAW_IDS.map((id) => [id, { fought: 0, fell: 0, seconds: 0, lost: 0 }]));
+  const medians: number[] = [];
+  let highest = 0;
+  const jobs = entries.flatMap(({ at }) =>
+    heroes.flatMap((hero) =>
+      seeds.map((seed) => ({
+        picks: "royal" as const,
+        seed,
+        hero,
+        stage: "citadel" as const,
+        endless: true,
+        towerAt: at,
+      })),
+    ),
+  );
+  const results = await pool.playAll(jobs);
+  for (const { at } of entries) {
+    const all: number[] = [];
+    for (const hero of heroes) {
+      const runs = results.filter((_, k) => jobs[k].towerAt === at && jobs[k].hero === hero);
+      for (const [k, { floors, seconds, end }] of runs.entries()) {
+        const last = floors.at(-1);
+        // A hero who fell outside, before the gate, says nothing about the tower.
+        if (!last) {
+          lines.push(`${at}s ${hero} #${seeds[k]}: fell outside at ${seconds}s (${end})`);
+          continue;
+        }
+        const cleared = floors.filter((f) => f.cleared).length;
+        all.push(cleared);
+        highest = Math.max(highest, cleared);
+        for (const f of floors)
+          for (const id of f.laws) {
+            const l = laws.get(id)!;
+            l.fought++;
+            l.seconds += f.seconds;
+            l.lost += f.lost;
+            if (!f.cleared) l.fell++;
+          }
+        const pace = floors.map((f) => `${Math.round(f.seconds)}s/${Math.round(f.lost * 100)}%`).join(" ");
+        const by = `${last.bosses.join("+")} [${last.laws.join(" ")}]`;
+        lines.push(
+          `${at}s ${hero} #${seeds[k]}: ${cleared} floors, ${last.cleared ? "cut off" : by} | ${pace}`,
+        );
+      }
+    }
+    medians.push(median(all));
+    lines.push(`entering at ${at}s: median ${median(all)} (${all.toSorted((a, b) => a - b).join(" ")})`);
+  }
+  for (const [id, l] of laws) {
+    const per = Math.max(1, l.fought);
+    lines.push(
+      `${LAWS[id].name} ${id}: fell ${l.fell} of ${l.fought}, ${Math.round(l.seconds / per)}s and ${Math.round((l.lost / per) * 100)}% HP a floor`,
+    );
+  }
+  console.info(lines.join("\n"));
+  if (process.env.SIM_SEEDS) return;
+  entries.forEach(({ floors }, k) => {
+    expect(medians[k]).toBeGreaterThanOrEqual(floors[0]);
+    expect(medians[k]).toBeLessThanOrEqual(floors[1]);
+  });
+  expect(highest).toBeLessThanOrEqual(HIGHEST_FLOOR);
 });

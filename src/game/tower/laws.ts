@@ -171,14 +171,14 @@ class Shrink implements Law {
 
 export const STAR_RING = {
   /** Radians per second. */
-  turn: [0.3, 0.34, 0.38] as Tiers,
+  turn: [0.26, 0.3, 0.34] as Tiers,
   /** Half the width of an arm, and of its gap (m). */
   width: 0.45,
   gap: 1.6,
   nearest: 4.5,
   farthest: 10,
   warn: 2,
-  damage: 16,
+  damage: 13,
 };
 
 /** 星環: arms of light turn round the middle like the hands of a clock, each with a gap in it. */
