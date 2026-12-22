@@ -1,7 +1,9 @@
 /** Player preferences kept between visits. */
 export interface SettingsData {
-  /** 0–1. */
+  /** Everything, 0–1. */
   volume: number;
+  /** The background music, on top of `volume`, 0–1. */
+  music: number;
   muted: boolean;
   /** Camera shake on/off (some players get motion sick). */
   shake: boolean;
@@ -9,7 +11,16 @@ export interface SettingsData {
   saver: boolean;
 }
 
-export const DEFAULT_SETTINGS: SettingsData = { volume: 0.8, muted: false, shake: true, saver: false };
+export const DEFAULT_SETTINGS: SettingsData = {
+  volume: 0.8,
+  music: 0.7,
+  muted: false,
+  shake: true,
+  saver: false,
+};
+
+/** Sliders move in tenths between 0 and 1. */
+const tenths = (n: number): number => Math.max(0, Math.min(1, Math.round(n * 10) / 10));
 
 const KEY = "lastBanner.settings";
 
@@ -38,6 +49,10 @@ export class Settings {
       if (typeof saved.volume === "number" && Number.isFinite(saved.volume)) {
         this.data.volume = Math.max(0, Math.min(1, saved.volume));
       }
+      // Absent from settings saved before there was music: the default stands.
+      if (typeof saved.music === "number" && Number.isFinite(saved.music)) {
+        this.data.music = Math.max(0, Math.min(1, saved.music));
+      }
       if (typeof saved.muted === "boolean") this.data.muted = saved.muted;
       if (typeof saved.shake === "boolean") this.data.shake = saved.shake;
       if (typeof saved.saver === "boolean") this.data.saver = saved.saver;
@@ -48,7 +63,8 @@ export class Settings {
 
   update(patch: Partial<SettingsData>): void {
     this.data = { ...this.data, ...patch };
-    this.data.volume = Math.max(0, Math.min(1, Math.round(this.data.volume * 10) / 10));
+    this.data.volume = tenths(this.data.volume);
+    this.data.music = tenths(this.data.music);
     try {
       this.store?.setItem(KEY, JSON.stringify(this.data));
     } catch {

@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { CONFIG } from "./config";
+import { Mood, trackFor } from "./audio/music/mood";
+import { Music } from "./audio/music/Music";
 import { Sfx } from "./audio/Sfx";
 import { GameAssets, type RunNeeds } from "./assets/GameAssets";
 import { createSoldierKit } from "./assets/soldierKit";
@@ -85,6 +87,8 @@ declare global {
       army: Army;
       /** Cues go here: `__game.feel.emit("eliteDeath", x, z)` plays a moment by hand. */
       feel: Feel;
+      /** Background music: `__game.music.stats()`. */
+      music: Music;
       fx: FxPool;
       /** Spawn `n` extra enemies around the hero (stress testing). */
       spawn(n: number): void;
@@ -211,6 +215,9 @@ async function main(): Promise<void> {
   fitLayers(view.width, view.height);
 
   const sfx = new Sfx();
+  const music = new Music();
+  const mood = new Mood();
+  sfx.onReady = (ctx, master) => music.connect(ctx, master);
   const shake = new Shake();
   const hitStop = new HitStop();
   const feel = new Feel({
@@ -226,6 +233,7 @@ async function main(): Promise<void> {
   const unlockAudio = () => sfx.unlock();
   window.addEventListener("keydown", unlockAudio);
   window.addEventListener("pointerdown", unlockAudio);
+  document.addEventListener("visibilitychange", () => sfx.setHidden(document.hidden));
 
   await titleModels;
   let heroAsset = assets.hero(titleHero);
@@ -289,6 +297,7 @@ async function main(): Promise<void> {
   const secretView = new SecretView(session.secrets);
   scene.add(secretView.group);
   session.onRestart = () => {
+    mood.reset();
     feel.clear();
     fxPool.clear();
     shake.clear();
@@ -310,6 +319,7 @@ async function main(): Promise<void> {
   const applySettings = (data: SettingsData) => {
     sfx.setVolume(data.volume);
     sfx.setMuted(data.muted);
+    music.setVolume(data.music, !data.muted && data.volume > 0);
     shake.enabled = data.shake;
     fxPool.budget = CONFIG.fxBudget * (data.saver ? SAVER_FX : 1);
     pacer.minFrameMs = data.saver ? 1000 / SAVER_FPS : 0;
@@ -601,6 +611,7 @@ async function main(): Promise<void> {
     swarm,
     army,
     feel,
+    music,
     fx: fxPool,
     spawn,
     stats: () => ({
@@ -629,6 +640,19 @@ async function main(): Promise<void> {
   loadAhead();
 
   let bakeClock = 0;
+  /** Tell the music how the fight goes (cheap: it acts only when something is due). */
+  const updateMusic = (simDt: number) => {
+    const playing = session.state === "playing";
+    const heat = mood.update(playing ? simDt : 0, {
+      elapsed: session.elapsed,
+      bossAt: session.stage.bossAt,
+      alive: swarm.alive,
+      foe: session.foe(),
+    });
+    const duck = mode === "run" && (pause.paused || session.state === "levelup");
+    music.update(trackFor(mode === "run", session.state), session.stageId, heat, duck);
+  };
+
   const move: MoveVector = { x: 0, z: 0 };
   const timer = new THREE.Timer();
   timer.connect(document);
@@ -693,6 +717,7 @@ async function main(): Promise<void> {
     profile.mark("fx");
     ui.update();
     lessons.show(mode === "run" && !autoplay ? tutorial.update(dt, tutorialScene()) : null);
+    updateMusic(simDt);
     profile.mark("ui");
 
     bakeClock += realDt;

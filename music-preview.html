@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>配樂試聽 · Last Banner</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 24px;
+        background: #14111a;
+        color: #ece4d4;
+        font:
+          15px/1.6 "Noto Sans TC",
+          "Microsoft JhengHei",
+          system-ui,
+          sans-serif;
+      }
+      h1 {
+        font-size: 22px;
+        color: #f2c84a;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin: 12px 0;
+      }
+      .row > span {
+        width: 4em;
+        color: #a89c8a;
+      }
+      button {
+        background: #1f1a26;
+        color: inherit;
+        border: 1px solid #3a3146;
+        padding: 6px 14px;
+        font: inherit;
+        cursor: pointer;
+      }
+      button[aria-pressed="true"] {
+        border-color: #f2c84a;
+        color: #f2c84a;
+      }
+      pre {
+        color: #a89c8a;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>配樂試聽</h1>
+    <p>
+      用遊戲裡同一個配樂引擎播放。換戰場或結局在下一拍淡接，升高戰況在下一小節切入，降低戰況等樂句結束。開發與審聽用，不在正式版裡。
+    </p>
+    <div id="controls"></div>
+    <pre id="status">按任一個按鈕開始</pre>
+    <script type="module" src="/src/musicPreview/main.ts"></script>
+  </body>
+</html>
