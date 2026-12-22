@@ -3,12 +3,13 @@ import { keyLabel } from "./dom";
 import type { Settings, SettingsData } from "./Settings";
 
 /**
- * Esc pauses a run in progress and shows the settings (volume, mute, camera shake) and a retreat to
- * the camp; M mutes at any time. The game loop reads `paused` and stops the world while it is true.
+ * Esc pauses a run in progress and shows the settings (volume, music, mute, camera shake) and a
+ * retreat to the camp; M mutes at any time. The game loop reads `paused` and stops the world while it is true.
  */
 export class PauseMenu {
   private readonly panel: HTMLDivElement;
   private readonly volume: HTMLSpanElement;
+  private readonly music: HTMLSpanElement;
   private readonly mute: HTMLButtonElement;
   private readonly shake: HTMLButtonElement;
   private readonly saver: HTMLButtonElement;
@@ -37,7 +38,13 @@ export class PauseMenu {
     this.volume = volumeRow.appendChild(document.createElement("span"));
     this.volume.className = "ui-settings-value";
     this.button(volumeRow, "+", () => this.change({ volume: this.settings.data.volume + 0.1 }, "volume"));
-    this.mute = this.button(this.row(rows, "音效", "M"), "", () => this.toggleMute());
+    const musicRow = this.row(rows, "音樂");
+    this.button(musicRow, "−", () => this.change({ music: this.settings.data.music - 0.1 }, "music"));
+    this.music = musicRow.appendChild(document.createElement("span"));
+    this.music.className = "ui-settings-value";
+    this.button(musicRow, "+", () => this.change({ music: this.settings.data.music + 0.1 }, "music"));
+    // Mutes everything, music included.
+    this.mute = this.button(this.row(rows, "聲音", "M"), "", () => this.toggleMute());
     this.shake = this.button(this.row(rows, "鏡頭震動"), "", () =>
       this.change({ shake: !this.settings.data.shake }, "shake"),
     );
@@ -108,6 +115,7 @@ export class PauseMenu {
   private render(): void {
     const d = this.settings.data;
     this.volume.textContent = `${Math.round(d.volume * 100)}%`;
+    this.music.textContent = `${Math.round(d.music * 100)}%`;
     this.mute.textContent = d.muted ? "靜音" : "開";
     this.mute.classList.toggle("off", d.muted);
     this.shake.textContent = d.shake ? "開" : "關";
