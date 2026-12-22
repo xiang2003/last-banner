@@ -7,16 +7,18 @@ import type { Tower } from "../game/tower/Tower";
 
 /** Seconds the tower takes to rise, and from how far below. */
 const RISE = 2.5;
-const DEPTH = 11;
+const DEPTH = 8;
 /** Who walks behind the tower is seen through it: this far behind, and to either side (m). */
-const BEHIND = 6.5;
-const BESIDE = 2.6;
+const BEHIND = 5;
+const BESIDE = 1.9;
 
 /** What lies around the arena. */
 export const VOID = new THREE.Color(0x0a0c18);
 const EDGE = new THREE.Color(0xffd36a);
 const SLOW = new THREE.Color(0x7fc4ff);
 const FAST = new THREE.Color(0xff9a4a);
+const DOOR = new THREE.Color(0x6fb8ff);
+const DOOR_BRIGHT = new THREE.Color(0xe6f6ff);
 
 const flat = (g: THREE.BufferGeometry) => g.rotateX(-Math.PI / 2);
 const glow = (color: number | THREE.Color, opacity: number) =>
@@ -52,19 +54,19 @@ const drum = (top: number, bottom: number, height: number) =>
 /** Three storeys on a stepped base, gold between them, under a pointed roof. */
 function towerGeometry(): THREE.BufferGeometry {
   return mergeGeometries([
-    part(drum(2, 2.3, 0.35), SHADE, 0.17),
-    part(drum(1.7, 1.9, 0.35), STONE, 0.5),
-    part(drum(1.2, 1.45, 2.9), STONE, 2.1),
-    part(drum(1.45, 1.3, 0.25), GOLD, 3.65),
-    part(drum(0.92, 1.1, 2.3), STONE, 4.9),
-    part(drum(1.15, 1, 0.22), GOLD, 6.1),
-    part(drum(0.66, 0.82, 1.7), STONE, 7),
-    part(drum(0.9, 0.74, 0.2), GOLD, 7.9),
-    part(new THREE.ConeGeometry(0.85, 1.7, 8), ROOF, 8.8),
+    part(drum(1.5, 1.7, 0.2), SHADE, 0.1),
+    part(drum(1.25, 1.4, 0.2), STONE, 0.3),
+    part(drum(0.92, 1.05, 2.3), STONE, 1.55),
+    part(drum(1.12, 0.98, 0.2), GOLD, 2.8),
+    part(drum(0.66, 0.78, 1.6), STONE, 3.7),
+    part(drum(0.84, 0.72, 0.18), GOLD, 4.59),
+    part(drum(0.46, 0.56, 1.2), STONE, 5.28),
+    part(drum(0.64, 0.52, 0.16), GOLD, 5.96),
+    part(new THREE.ConeGeometry(0.62, 1.3, 8), ROOF, 6.69),
     // The frame of the door.
-    part(new THREE.BoxGeometry(1.5, 0.25, 0.5), GOLD, 2.55, 1.45),
-    part(new THREE.BoxGeometry(0.24, 2, 0.5).translate(-0.63, 0, 0), GOLD, 1.5, 1.45),
-    part(new THREE.BoxGeometry(0.24, 2, 0.5).translate(0.63, 0, 0), GOLD, 1.5, 1.45),
+    part(new THREE.BoxGeometry(1.3, 0.2, 0.4), GOLD, 2.35, 1.02),
+    part(new THREE.BoxGeometry(0.2, 1.9, 0.4).translate(-0.55, 0, 0), GOLD, 1.35, 1.02),
+    part(new THREE.BoxGeometry(0.2, 1.9, 0.4).translate(0.55, 0, 0), GOLD, 1.35, 1.02),
   ])!;
 }
 
@@ -124,7 +126,8 @@ export class TowerView {
   private built = false;
 
   private readonly stone = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
-  private readonly door = glow(0xbfe4ff, 0.8);
+  /** The doorway and the crystal on the roof are solid light. */
+  private readonly door = new THREE.MeshBasicMaterial();
   private readonly halo = glow(0xffd36a, 0.6);
   private readonly rings: THREE.Mesh[] = [];
 
@@ -170,10 +173,10 @@ export class TowerView {
     const hides = dz < -0.3 && dz > -BEHIND && Math.abs(dx) < BESIDE;
     this.stone.opacity += ((hides ? 0.35 : 1) - this.stone.opacity) * 0.15;
     this.stone.depthWrite = !hides;
-    this.door.opacity = 0.65 + Math.sin(now * 3) * 0.2;
+    this.door.color.copy(DOOR).lerp(DOOR_BRIGHT, 0.5 + Math.sin(now * 3) * 0.5);
     this.rings.forEach((ring, k) => {
       ring.rotation.y = now * (k ? -0.5 : 0.7);
-      ring.position.y = 4.2 + k * 2.4 + Math.sin(now * 1.3 + k * 2) * 0.25;
+      ring.position.y = 3.6 + k * 1.7 + Math.sin(now * 1.3 + k * 2) * 0.2;
     });
   }
 
@@ -249,8 +252,8 @@ export class TowerView {
       bubble.visible = true;
       bubble.position.set(swarm.x[i] - tower.x, 1.1, swarm.z[i] - tower.z);
       bubble.rotation.y = now * 0.6;
-      bubble.scale.setScalar(1.5 + swarm.kinds[swarm.kind[i]].radius * 0.6);
-      bubble.material.opacity = 0.2 + 0.5 * (shield.hp / shield.max);
+      bubble.scale.setScalar(1.1 + swarm.kinds[swarm.kind[i]].radius * 0.6);
+      bubble.material.opacity = 0.12 + 0.36 * (shield.hp / shield.max);
     });
   }
 
@@ -258,17 +261,17 @@ export class TowerView {
     this.built = true;
     const { gate, arena } = this;
     gate.add(new THREE.Mesh(towerGeometry(), this.stone));
-    const door = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.95), this.door);
-    door.position.set(0, 1.5, 1.72);
-    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.34), glow(0xffe9b0, 0.95));
-    crystal.position.y = 10;
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.85), this.door);
+    door.position.set(0, 1.33, 1.2);
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.28), this.door);
+    crystal.position.y = 7.6;
     // The light the door throws on the ground marks where to walk in.
     const mat = new THREE.Mesh(flat(new THREE.RingGeometry(1.35, 1.5, 24)), this.halo);
-    mat.position.set(0, 0.06, 0.4);
-    mat.scale.setScalar(1.9);
+    mat.position.set(0, 0.06, 0);
+    mat.scale.setScalar(1.35);
     gate.add(door, crystal, mat);
-    for (const r of [2, 1.6]) {
-      const ring = new THREE.Mesh(flat(new THREE.RingGeometry(r, r + 0.12, 6)), this.halo);
+    for (const r of [1.35, 1]) {
+      const ring = new THREE.Mesh(flat(new THREE.RingGeometry(r, r + 0.1, 6)), this.halo);
       this.rings.push(ring);
       gate.add(ring);
     }
@@ -309,9 +312,9 @@ export class TowerView {
       arena.add(mesh);
     }
     for (let k = 0; k < BUBBLES; k++) {
-      const material = glow(0xffd36a, 0.5);
+      const material = glow(0xffb83a, 0.4);
       material.wireframe = true;
-      this.bubbles.push(add(new THREE.IcosahedronGeometry(1, 1), material, 1));
+      this.bubbles.push(add(new THREE.IcosahedronGeometry(1, 0), material, 1));
     }
 
     this.fog = new THREE.Group();
