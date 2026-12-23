@@ -19,8 +19,8 @@ import { Bot, BOT_STEP } from "../Bot";
 import { Session } from "../Session";
 
 // SIM_FACTION=horde builds the "demon" runs around another faction; SIM_TRACE=1 logs boss fights
-// every 20 s; SIM_OMENS=none plays without 天降異象, SIM_OMENS=twins with that one every time. The sim
-// runs under Node.
+// every 20 s; SIM_OMENS=none plays without 天降異象, SIM_OMENS=twins with that one every time;
+// SIM_COLOSSUS=none plays without 萬軍化身. The sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
 
 /**
@@ -107,6 +107,20 @@ export interface RunResult {
   omens: OmenResult[];
   /** 殘旗遺志, for a run on a field with a fallen banner. */
   legacy?: LegacyResult;
+  /** 萬軍化身: every one the army was called into (SIM_COLOSSUS=none: a run without). */
+  colossi: ColossusResult[];
+  /** Their share of all damage dealt. */
+  colossusShare: number;
+}
+
+export interface ColossusResult {
+  faction: string;
+  /** When 軍勢 was full, and when it was called (seconds of the run). */
+  full: number;
+  at: number;
+  /** HP the hero lost while it stood (share of max HP), and whether they fell then. */
+  lost: number;
+  died: boolean;
 }
 
 /** One omen of a run: what the hero lost and slew while it ruled. */
@@ -238,6 +252,11 @@ export function play(
   const calm = wanted === "none";
   if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => id === wanted);
   session.restart(boosts, heroId, stageId, endless, { rank, daily: null, calm }, banner);
+  const { colossus } = session;
+  colossus.enabled = process.env.SIM_COLOSSUS !== "none";
+  const colossi: ColossusResult[] = [];
+  let fullAt = 0;
+  let colossusLost = 0;
   const giveUpAt = endless ? ENDLESS_GIVE_UP_AT : GIVE_UP_AT;
   const taken = trackDamage(session);
   const move: MoveVector = { x: 0, z: 0 };
@@ -285,7 +304,18 @@ export function play(
     if (session.elapsed >= towerAt) tower.rise();
     // A player goes in when they are well.
     if (hero.immortal && session.elapsed >= towerAt) hero.hp = hero.maxHp;
+    if (colossus.stands && colossi.length < colossus.called.length) {
+      colossi.push({ faction: colossus.faction, full: fullAt, at: session.elapsed, lost: 0, died: false });
+      colossusLost = lostSoFar();
+    }
+    const stood = colossus.stands;
     session.update(STEP, move);
+    if (stood) {
+      const giant = colossi.at(-1)!;
+      giant.lost = (lostSoFar() - colossusLost) / hero.maxHp;
+      giant.died = !hero.alive;
+    }
+    if (colossus.gauge < 1) fullAt = session.elapsed;
     if (legacy.woken) begunAt ??= Math.round(session.elapsed);
     if (legacy.raising) lastAt = session.elapsed;
     if (legacy.raised) raisedAt ??= Math.round(session.elapsed);
@@ -335,6 +365,9 @@ export function play(
     alive: swarm.alive,
     floors,
     omens,
+    colossi,
+    colossusShare:
+      session.meter.list("colossus").reduce((sum, r) => sum + r.damage, 0) / Math.max(1, session.meter.total),
     legacy: banner
       ? {
           begunAt,

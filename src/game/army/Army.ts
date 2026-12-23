@@ -148,6 +148,14 @@ export function formationSlots(n: number, formation: FormationId, out: Float32Ar
   }
 }
 
+/** The giant the whole army is in for a while (萬軍化身): where it is, how wide, how high in the air. */
+export interface GiantBody {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+  readonly lift: number;
+}
+
 /**
  * The hero's soldiers. Follows the roster (who is recruited) and simulates the rest: formation
  * slots, chasing and hitting enemies, arrows, contact damage, banners and faction synergies.
@@ -189,6 +197,8 @@ export class Army {
   private hornUntil = -Infinity;
   /** 靜默: every soldier's attack speed is multiplied by this while the omen holds. */
   fury = 1;
+  /** 萬軍化身: the giant the soldiers are in now. They are nowhere on the field, and nothing hurts them. */
+  private within: GiantBody | null = null;
   /** The banner aura, drawn (the ring around the hero and the marks under soldiers it reaches). */
   readonly aura = new BannerAura();
   /** Where the hero stood last frame (for the guard and banner auras). */
@@ -318,6 +328,11 @@ export class Army {
     });
   }
 
+  /** What the hero's passives multiply the soldiers' damage by. */
+  get damageMul(): number {
+    return this.upgrades.damageMul;
+  }
+
   /** The faction the hero counts as (it changes with the hero). */
   setHeroEmblem(faction: FactionId): void {
     this.opts.heroEmblem = faction;
@@ -371,7 +386,37 @@ export class Army {
     for (const id of SYNERGY_IDS) this.tier[id] = tierFor(id, this.synergyCount(id));
     this.applyMultipliers();
     for (const s of this.soldiers) s.fx = mergeFx(s.baseFx, this.classFx(s.def.class));
+    if (this.within) this.stow(this.within);
     this.writeBlockers();
+  }
+
+  /** 萬軍化身: every soldier goes into `giant`, the fallen too (in it they are back on their feet). */
+  gather(giant: GiantBody): void {
+    this.within = giant;
+    for (const s of this.soldiers) if (s.fallen) s.revive(ARMY.reviveHp);
+    this.stow(giant);
+    this.writeBlockers();
+  }
+
+  /** They step out of the giant, round the hero at (x, z); whoever fell in it gets up. */
+  release(x: number, z: number): void {
+    this.within = null;
+    for (const s of this.soldiers) {
+      if (s.fallen) s.revive(ARMY.reviveHp);
+      s.object.visible = true;
+    }
+    this.layoutSlots();
+    for (const s of this.soldiers)
+      s.position.set(x + this.slots[s.slot * 2], 0, z + this.slots[s.slot * 2 + 1]);
+    this.writeBlockers();
+  }
+
+  /** Out of sight, and wherever the giant goes. */
+  private stow({ x, z }: GiantBody): void {
+    for (const s of this.soldiers) {
+      s.object.visible = false;
+      s.position.set(x, 0, z);
+    }
   }
 
   /** The hero's army passives (the session sets them whenever the loadout changes). */
@@ -425,6 +470,7 @@ export class Army {
   }
 
   clear(): void {
+    this.within = null;
     this.hornAt = 0;
     this.hornUntil = -Infinity;
     for (const s of this.soldiers) this.group.remove(s.object);
@@ -510,7 +556,7 @@ export class Army {
 
   /** Damage that got past formation and armour, through the awakenings (戰地急救, 鋼鐵方陣). */
   private wound(s: Soldier, amount: number, now: number): void {
-    if (now < s.guardUntil) return;
+    if (this.within || now < s.guardUntil) return;
     const brace = AWAKEN.armory;
     if (now < s.braceUntil) amount *= brace.damageMul;
     if (s.takeDamage(amount, now)) {
@@ -599,10 +645,13 @@ export class Army {
     this.heroX = hero.position.x;
     this.heroZ = hero.position.z;
     if (playing) {
-      this.soundHorn(now, hero);
+      if (!this.within) this.soundHorn(now, hero);
       this.updateShield(dt, hero);
-      this.updateBanners(now, hero);
-      this.layoutSlots();
+      if (this.within) this.stow(this.within);
+      else {
+        this.updateBanners(now, hero);
+        this.layoutSlots();
+      }
       const speed = hero.speed * hero.speedMul * ARMY.speedOverHero;
       const grove = this.tier.sylvan >= 3;
       this.pact = this.tier.demon >= 3 && hero.alive && hero.hp < hero.maxHp * SYNERGY.demonPactBelow;
@@ -614,7 +663,11 @@ export class Army {
         let regen = now - s.hurtAt >= ARMY.regenDelay ? ARMY.regenPerSecond : 0;
         if (grove) regen = Math.max(regen, SYNERGY.sylvanRegen);
         if (regen > 0) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * regen * dt);
-        this.updateSoldier(s, dt, now, swarm, hero, speed);
+        if (!this.within) this.updateSoldier(s, dt, now, swarm, hero, speed);
+        else if (s.def.heal || s.def.healAll || s.def.curse) {
+          // From within the giant the healers go on healing, and the whisperers whispering.
+          this.updateSupport(s, dt, now, hero, 0, s.position.x, s.position.z);
+        }
       }
       this.projectiles.update(dt, swarm, this.shotHooks);
       this.updateZones(now, swarm);
@@ -632,7 +685,10 @@ export class Army {
   private readonly bannered = (s: { alive: boolean; position: { x: number; z: number } }): boolean => {
     const banner = this.heroBanner;
     return (
-      !!banner && s.alive && Math.hypot(s.position.x - this.heroX, s.position.z - this.heroZ) <= banner.radius
+      !!banner &&
+      !this.within &&
+      s.alive &&
+      Math.hypot(s.position.x - this.heroX, s.position.z - this.heroZ) <= banner.radius
     );
   };
 
@@ -1380,7 +1436,7 @@ export class Army {
     for (const s of this.soldiers) {
       if (!s.alive) continue;
       s.addShield(s.maxHp * SYNERGY.kingdomShield);
-      this.opts.effects?.ring(s.position.x, s.position.z, 0.8, SHIELD_COLOR, 0.5);
+      if (!this.within) this.opts.effects?.ring(s.position.x, s.position.z, 0.8, SHIELD_COLOR, 0.5);
     }
   }
 
@@ -1416,15 +1472,19 @@ export class Army {
 
   private writeBlockers(): void {
     const b = this.blockers;
+    const giant = this.within;
     let k = 0;
     for (const s of this.soldiers) {
       if (!s.alive) continue;
       b.x[k] = s.position.x;
       b.z[k] = s.position.z;
+      b.radius[k] = giant?.radius ?? ARMY.radius;
       this.blockerOwner[k] = s;
       k++;
+      if (giant) break;
     }
-    b.count = k;
+    // The giant is one body, and in nobody's way while it is in the air.
+    b.count = giant && giant.lift > 0 ? 0 : k;
   }
 }
 

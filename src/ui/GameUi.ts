@@ -487,7 +487,7 @@ export class GameUi {
       (a, b) => b.damage - a.damage,
     );
     section("英雄", heroRows);
-    section("兵種", meter.list("soldier"));
+    section("兵種", [...meter.list("soldier"), ...meter.list("colossus")]);
     section(
       "天象",
       meter.list("omen").filter((r) => r.damage > 0),

@@ -31,7 +31,7 @@ import {
   type PassiveId,
   type WeaponId,
 } from "../content/upgrades";
-import { BLESSINGS, TOWER } from "../content/tower";
+import { BLESSINGS, floorHp, TOWER } from "../content/tower";
 import type { OmenId } from "../content/omens";
 import type { Effects } from "../render/Effects";
 import { rankEffects } from "../content/ranks";
@@ -54,6 +54,7 @@ import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
 import { Secrets, type SecretEvent } from "./Secrets";
 import { FusionWatch } from "./fusion";
+import { Colossus } from "./colossus/Colossus";
 import { Omens } from "./omens/Omens";
 import type { InheritOffer } from "./inheritance";
 import { Legacy, type LegacyRecord } from "./Legacy";
@@ -226,6 +227,8 @@ export class Session {
   readonly tower: Tower;
   /** 天降異象: the heavens change the rules for a while. */
   readonly omens: Omens;
+  /** 萬軍化身: the giant the army melts into when it is called. */
+  readonly colossus: Colossus;
   /** 殘旗遺志: the banner of the army that fell on this field before. */
   readonly legacy: Legacy;
   /** Bonuses from the camp; a restart applies them. */
@@ -437,6 +440,21 @@ export class Session {
       announce: (text) => this.announce(text),
       draft: () => this.drafts.push("inherit"),
     });
+    this.colossus = new Colossus({
+      ...parts,
+      meter: this.meter,
+      tower: this.tower,
+      baseHp: () =>
+        this.tower.inside
+          ? floorHp(this.tower.floor)
+          : enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul,
+      playing: () => this.state === "playing",
+      tell: (text) => {
+        if (parts.time.value < this.announceUntil) return false;
+        this.announce(text);
+        return true;
+      },
+    });
     parts.swarm.onDeath = (x, z, kind, i) => {
       this.omens.died(x, z, kind, i);
       this.onEnemyDeath(x, z, kind, parts.swarm.shade[i] === 1);
@@ -449,6 +467,7 @@ export class Session {
     parts.swarm.onDamage = (kind, id, amount) => {
       this.meter.hit(kind, id, amount);
       if (kind === "weapon") this.stolen += amount;
+      else if (kind === "soldier") this.colossus.feed(amount);
     };
     parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value) || this.tower.rekindle();
     parts.hero.onWings = () => this.wingsBlast();
@@ -490,6 +509,7 @@ export class Session {
     swarm.rouseDamage = this.stage.banners?.damage ?? 1;
     this.secrets.use(secretFor(stageId));
     this.legacy.reset(mode.daily ? null : banner, stageId, deriveSeed(this.runSeed, "legacy"));
+    this.colossus.reset();
     this.boons.length = 0;
     this.solved.length = 0;
     this.lanternAt = 0;
@@ -652,6 +672,7 @@ export class Session {
     } else {
       this.deadFor += dt;
       this.omens.stop();
+      this.colossus.end();
     }
 
     // Soldiers block the swarm; the swarm reports who it touches.
@@ -738,9 +759,10 @@ export class Session {
         }
       }
     }
+    if (this.state === "playing") this.colossus.update(dt, now);
     army.update(dt, now, swarm, hero, this.state === "playing");
     this.tower.confine();
-    if (this.state === "playing") this.tickSoldiers(dt);
+    if (this.state === "playing" && !this.colossus.stands) this.tickSoldiers(dt);
 
     if (this.state === "playing" && !this.starFell && this.elapsed >= STAR_FALL.at) this.dropStar(hx, hz);
 
