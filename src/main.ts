@@ -602,7 +602,7 @@ async function main(): Promise<void> {
     if (mode === "run" && session.state === "playing") session.tower.ask();
   });
   input.onPress("KeyF", () => {
-    if (mode === "run") session.colossus.call();
+    if (mode === "run" && !pause.paused) session.colossus.call();
   });
   input.onPress("Space", () => {
     if (mode === "run") session.toggleFormation();

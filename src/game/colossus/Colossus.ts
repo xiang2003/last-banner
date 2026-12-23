@@ -42,6 +42,8 @@ const BURN_TICK = 0.5;
 /** It sets off once it is this far from its place, and has arrived this close to it (m). */
 const SET_OFF = 0.5;
 const ARRIVED = 0.05;
+/** Too far from the hero, it is drawn in at this many times their speed. */
+const DRAWN_IN = 4;
 /** An enemy this near the hero is thrown back from the hero, not from the giant behind (m). */
 const NEAR_HERO = 3;
 
@@ -399,8 +401,10 @@ export class Colossus implements Giant {
     }
     const off = Math.hypot(this.x - hx, this.z - hz);
     if (off > leash) {
-      this.x = hx + ((this.x - hx) / off) * leash;
-      this.z = hz + ((this.z - hz) / off) * leash;
+      // After a leap it may be farther out: it is drawn in quickly, not all at once.
+      const to = Math.max(leash, off - hero.speed * hero.speedMul * DRAWN_IN * dt);
+      this.x = hx + ((this.x - hx) / off) * to;
+      this.z = hz + ((this.z - hz) / off) * to;
     }
     this.keepIn(this);
     if (this.act !== "none" || !this.hasPrey) return;

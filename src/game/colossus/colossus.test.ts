@@ -402,6 +402,14 @@ describe("the great moves", () => {
       BLOWS.lizard.leash + 0.01,
     );
     expect(colossus.lift).toBe(0);
+    // Back at the hero's side in no time, but not from one frame to the next.
+    const { x } = colossus;
+    step(run);
+    expect(Math.abs(colossus.x - x)).toBeLessThan(1);
+    wait(run, 0.8);
+    expect(Math.hypot(colossus.x - position.x, colossus.z - position.z)).toBeLessThanOrEqual(
+      COLOSSUS.leash + 1e-6,
+    );
   });
 
   it("光翼聖像 calls light on the strongest around", () => {
