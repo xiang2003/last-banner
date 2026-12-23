@@ -216,6 +216,11 @@ renderer.setAnimationLoop
 - **武器進化**（`content/evolutions.ts`、`weapons/evolved/`）：
   - `Loadout.evolvable()` 列出滿級且未進化的武器。Session 在擊殺時（`maybeDropSoul`）為其中第一把「還沒有魂晶在路上」的武器擲骰：精英與 Boss 必掉、一般敵人 0.4%、250 次擊殺保底。
   - 魂晶（`SoulCrystals`）記得綁定的武器；撿到時排入 `evolve` 抽卡，卡片是該武器的 3 種型態（`Offer` 的 `evolve` 種類）。
+  - 天降異象：
+    - 規則：`src/content/omens.ts`（時間、文字、數值）、`src/game/omens/`（`OmenSchedule` 決定何時和哪一種，`Omens` 負責預告、進行、在塔裡暫停和還原，每種異象一個檔案）。`Session` 只問它四件事：`steer`（移動）、`pace`（敵人的時間）、`silent`（武器）、`died`（有人倒下）；`RunMode.calm` 是不放異象的一局。
+    - 敵群的鉤子：`EnemySwarm` 的 `mark`（每個敵人一格備註）、`heading`（追擊方向）、`blind`（看不見英雄的距離）、`lookOf`（借用模型）；`Army.fury`（兵種攻速）。見過的異象存在 `SaveData.omens`，舊存檔讀成空的。
+    - 畫面和聲音：`src/render/OmenView.ts`（天色、薄幕、浮塵、圓環、眼睛、光線、金塊）、`GhostCrowd.ts`（鬼魂）、`omenSpectacles.ts`、`src/feel/omenResponses.ts`、`src/ui/OmenHud.ts`（預告和標籤）、`src/fxPreview/OmenShow.ts`（圖鑑）。
+    - 模擬：`SIM_OMENS=none` 不放異象，`SIM_OMENS=twins` 每次都放那一種；`RunResult.omens` 記下每次異象期間失去的生命、擊殺數和是否陣亡。
   - 殘旗遺志：
     - `src/content/legacy.ts`：所有數值、殘旗的資料格式、旗色與圖示。`src/game/Legacy.ts`：場上的規則（位置、升旗、亡魂、代數、留下什麼）。`src/game/inheritance.ts`：一局最好的東西、繼承的卡片、效果與文字。
     - `src/render/LegacyView.ts` 畫旗、武器、圈與光柱，並藏起擋住它的樹石；`src/render/legacySpectacles.ts` 是三個時刻的特效；亡魂的顏色在 `vat.ts`（人群）與 `EnemyModels.ts`（精英）。

@@ -1,0 +1,28 @@
+import type { OmenId } from "../../content/omens";
+import { Eclipse } from "./eclipse";
+import { Ghosts } from "./ghosts";
+import { Giants } from "./giants";
+import { Gold } from "./gold";
+import { Gravity } from "./gravity";
+import { Meteors } from "./meteors";
+import { Mountain } from "./mountain";
+import type { Omen } from "./Omen";
+import { Silence } from "./silence";
+import { Twins } from "./twins";
+
+const MAKERS: Readonly<Record<OmenId, () => Omen>> = {
+  mountain: () => new Mountain(),
+  gravity: () => new Gravity(),
+  ghosts: () => new Ghosts(),
+  eclipse: () => new Eclipse(),
+  gold: () => new Gold(),
+  giants: () => new Giants(),
+  twins: () => new Twins(),
+  silence: () => new Silence(),
+  meteors: () => new Meteors(),
+};
+
+/** The rules of omen `id`, fresh. */
+export function createOmen(id: OmenId): Omen {
+  return MAKERS[id]();
+}

@@ -26,6 +26,7 @@ import { endTitle, runRecord, sourceName, dpsText, modeName, towerText } from ".
 import { synergyChange } from "./synergyChange";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 import { TOWER_ICON, TowerHud, towerLines, towerTitle } from "./TowerHud";
+import { OmenHud } from "./OmenHud";
 
 /** Seconds the death animation plays before the game-over panel appears. */
 export const GAME_OVER_DELAY = 1.4;
@@ -179,6 +180,7 @@ export class GameUi {
   private readonly synergies: SynergyPanel;
   private readonly formation: HTMLButtonElement;
   private readonly tower: TowerHud;
+  private readonly omen: OmenHud;
   private armyRows: { soldier: Soldier; fill: HTMLDivElement; status: HTMLSpanElement }[] = [];
   private armyKey = "";
   private readonly levelUp: HTMLDivElement;
@@ -287,6 +289,7 @@ export class GameUi {
     this.formation.tabIndex = -1;
     this.formation.addEventListener("mousedown", (e) => e.preventDefault());
     this.tower = new TowerHud(this.root, this.bossBar, this.session);
+    this.omen = new OmenHud(this.root, this.countdown, this.session);
 
     this.levelUp = el(this.root, "div", "ui-modal ui-levelup");
     this.levelUpTitle = el(this.levelUp, "div", "ui-modal-title");
@@ -485,6 +488,10 @@ export class GameUi {
     );
     section("英雄", heroRows);
     section("兵種", meter.list("soldier"));
+    section(
+      "天象",
+      meter.list("omen").filter((r) => r.damage > 0),
+    );
   }
 
   /**
@@ -518,6 +525,7 @@ export class GameUi {
       this.bossBar.classList.toggle("warded", bar.invulnerable);
     }
     this.tower.update();
+    this.omen.update();
     this.updateBossPointers();
 
     const showing = s.time < s.announceUntil && s.announcement !== "";

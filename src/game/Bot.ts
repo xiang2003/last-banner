@@ -7,6 +7,7 @@ import { recipesInReach } from "./fusion";
 import { Hazards } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
+import { Mountain } from "./omens/mountain";
 import type { Offer } from "./progression";
 import type { Session } from "./Session";
 
@@ -201,6 +202,10 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     move.z = out[1] / d;
     return;
   }
+  if (gathers(session, swarm)) {
+    move.x = move.z = 0;
+    return;
+  }
   if (relic) {
     makeFor(relic, hero, swarm, move);
     return;
@@ -299,6 +304,16 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
   move.x = mx / len;
   move.z = mz / len;
 }
+
+/** 不動如山: with enemies this near (m), stand until the mountain's might is full; the next step frees it. */
+const GATHER_NEAR = 6;
+
+function gathers(session: Session, swarm: EnemySwarm): boolean {
+  const { omens, hero } = session;
+  if (omens.ruling !== "mountain" || !(omens.rule instanceof Mountain) || omens.rule.might >= 1) return false;
+  return swarm.nearestAlive(hero.position.x, hero.position.z, 1, GATHER_NEAR, NEAREST) > 0;
+}
+const NEAREST = new Int32Array(1);
 
 /** The bot goes for a red war banner this near (nearer with a boss up), above this HP share. */
 const BANNER_SEEK = 14;

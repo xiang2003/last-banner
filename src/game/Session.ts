@@ -32,6 +32,7 @@ import {
   type WeaponId,
 } from "../content/upgrades";
 import { BLESSINGS, TOWER } from "../content/tower";
+import type { OmenId } from "../content/omens";
 import type { Effects } from "../render/Effects";
 import { rankEffects } from "../content/ranks";
 import { defaultRng, deriveSeed, seededRng, type Rng } from "../util/rng";
@@ -53,6 +54,7 @@ import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
 import { Secrets, type SecretEvent } from "./Secrets";
 import { FusionWatch } from "./fusion";
+import { Omens } from "./omens/Omens";
 import type { InheritOffer } from "./inheritance";
 import { Legacy, type LegacyRecord } from "./Legacy";
 import { openSpot, Relics } from "./Relics";
@@ -147,6 +149,8 @@ export interface RunReport {
   daily: string | null;
   /** 通天塔, if the hero went in. */
   tower?: TowerRecord;
+  /** 天降異象 seen this run. */
+  omens?: OmenId[];
   /** 殘旗遺志: the banner that stood there, whether it was raised, and the one left behind. */
   legacy?: LegacyRecord;
 }
@@ -155,6 +159,8 @@ export interface RunReport {
 export interface RunMode {
   rank: number;
   daily: { date: string; curse: CurseId; seed: number } | null;
+  /** Without 天降異象: a new save's first run, while the lessons show. */
+  calm?: boolean;
 }
 
 export const PLAIN_RUN: Readonly<RunMode> = { rank: 0, daily: null };
@@ -218,6 +224,8 @@ export class Session {
   private starFell = false;
   /** 通天塔 (the citadel's endless mode). */
   readonly tower: Tower;
+  /** 天降異象: the heavens change the rules for a while. */
+  readonly omens: Omens;
   /** 殘旗遺志: the banner of the army that fell on this field before. */
   readonly legacy: Legacy;
   /** Bonuses from the camp; a restart applies them. */
@@ -406,6 +414,13 @@ export class Session {
         return [...this.weapons.keys()].toSorted((a, b) => by(b) - by(a));
       },
     });
+    this.omens = new Omens({
+      ...parts,
+      hazards: this.hazards,
+      stillWeapons: () => {
+        for (const w of this.weapons.values()) w.clear(this.ctx);
+      },
+    });
     this.legacy = new Legacy({
       swarm: parts.swarm,
       cues: parts.cues,
@@ -422,7 +437,10 @@ export class Session {
       announce: (text) => this.announce(text),
       draft: () => this.drafts.push("inherit"),
     });
-    parts.swarm.onDeath = (x, z, kind, i) => this.onEnemyDeath(x, z, kind, parts.swarm.shade[i] === 1);
+    parts.swarm.onDeath = (x, z, kind, i) => {
+      this.omens.died(x, z, kind, i);
+      this.onEnemyDeath(x, z, kind, parts.swarm.shade[i] === 1);
+    };
     parts.swarm.onBigHit = (i, amount) =>
       parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
     // 致命一擊 (利刃 awakened) shows its triple-damage crits apart from the ordinary ones.
@@ -461,6 +479,8 @@ export class Session {
     this.heroId = heroId;
     this.stageId = stageId;
     this.endless = endless;
+    // First of all: an omen of the last run may still hold.
+    this.omens.reset(deriveSeed(this.runSeed, "omens"), this.stage, endless, mode.calm ?? false);
     this.finalKind = ENEMY_INDEX[this.stage.finalBoss];
     this.eruptions.use(this.stage.eruptions);
     this.pools.use(this.stage.pools);
@@ -590,7 +610,7 @@ export class Session {
     hero.hurtMul =
       (this.tower.inside ? this.tower.hurt : this.endless ? endlessHurtMul(this.elapsed) : 1) * this.rankHurt;
     this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
-    hero.update(own, playing ? move : STILL, now);
+    hero.update(own, playing ? this.omens.steer(move, own, this.tower.inside) : STILL, now);
     this.tower.holdHero();
     const hx = hero.position.x;
     const hz = hero.position.z;
@@ -601,8 +621,11 @@ export class Session {
       this.elapsed += dt;
       this.director.update(dt, this.elapsed, swarm.alive, this.sink);
       const baseHp = enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
-      this.ai.update(dt, now, hx, hz, baseHp);
-      this.updateBosses(dt, now, hx, hz, baseHp);
+      this.omens.update(dt, now, this.elapsed, baseHp, this.endless ? this.director.nextBossAt : undefined);
+      if (this.omens.ruling) this.meter.tick("omen", this.omens.ruling, dt);
+      const theirs = dt * this.omens.pace;
+      this.ai.update(theirs, now, hx, hz, baseHp);
+      this.updateBosses(theirs, now, hx, hz, baseHp);
       this.eruptions.update(
         dt,
         now,
@@ -628,10 +651,18 @@ export class Session {
       this.tower.watch(now, hx, hz);
     } else {
       this.deadFor += dt;
+      this.omens.stop();
     }
 
     // Soldiers block the swarm; the swarm reports who it touches.
-    const contact = swarm.update(dt, hx, hz, BALANCE.hero.radius, BALANCE.enemy.contactReach, army.blockers);
+    const contact = swarm.update(
+      dt * this.omens.pace,
+      hx,
+      hz,
+      BALANCE.hero.radius,
+      BALANCE.enemy.contactReach,
+      army.blockers,
+    );
 
     if (playing) {
       army.applyContacts(dt, now);
@@ -673,7 +704,7 @@ export class Session {
             ? 1 + BOON.bannerHome.weaponDamage
             : 1;
         for (const [id, w] of this.weapons) {
-          if (id === this.tower.stolen) continue;
+          if (id === this.tower.stolen || this.omens.silent) continue;
           const multi = MULTI_SHOT_WEAPONS.has(id);
           this.ctx.extraShots = multi ? this.extraShots : 0;
           swarm.damageMul = this.weaponDamageMul * heat * pride * (multi ? this.shotDamageMul : 1);
@@ -896,6 +927,7 @@ export class Session {
       rank: this.mode.rank,
       daily: this.mode.daily?.date ?? null,
       tower: this.tower.record,
+      omens: [...this.omens.seen],
       legacy: this.legacy.record(
         this.state === "dead" && !this.retreated && !this.mode.daily
           ? { hero: this.heroId, seconds: this.elapsed }

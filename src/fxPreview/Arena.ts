@@ -24,6 +24,7 @@ import { PixelFxLayer } from "../render/PixelFxLayer";
 import { Spectacles } from "../render/spectacles";
 import type { VatData } from "../render/vat";
 import { viewHeightFor } from "../render/viewFit";
+import { OmenShow } from "./OmenShow";
 import type { Beat, Show } from "./shows";
 
 /** Game pixels per metre, as in a run. */
@@ -68,6 +69,7 @@ export class Arena {
   private readonly shadows: BlobShadows;
   private readonly army?: Army;
   private readonly weapon?: Weapon;
+  private readonly omen?: OmenShow;
   private readonly ctx: CombatContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
   private follow!: FollowCamera;
@@ -96,7 +98,10 @@ export class Arena {
       ...gameSwarmOptions(),
       capacity: 120,
     });
-    this.swarm.onDeath = (x, z, kind) => this.cues.emit("enemyDeath", x, z, 0, kind);
+    this.swarm.onDeath = (x, z, kind, i) => {
+      this.omen?.omens.died(x, z, kind, i);
+      this.cues.emit("enemyDeath", x, z, 0, kind);
+    };
     this.shadows = new BlobShadows(160);
     this.group.add(this.hero.object, this.swarm.group, this.shadows.mesh, this.effects.group);
 
@@ -126,6 +131,11 @@ export class Arena {
       this.feel.clear();
       this.pool.clear();
       this.effects.sweep();
+    }
+    if (show.omen && this.army) {
+      const { hero, swarm, army, effects, cues, time } = this;
+      this.omen = new OmenShow(show.omen, { hero, swarm, army, effects, cues, time }, 120);
+      this.group.add(this.omen.group);
     }
     this.ctx = {
       swarm: this.swarm,
@@ -174,17 +184,25 @@ export class Arena {
   }
 
   update(dt: number): void {
-    const { hero, swarm, army, weapon, ctx, effects, show } = this;
+    const { hero, swarm, army, weapon, omen, ctx, effects, show } = this;
     const now = (this.time.value += dt);
     if (show.runs) {
       const a = (now * hero.speed) / (show.runs === true ? LAP : show.runs);
       this.move.x = Math.cos(a);
       this.move.z = Math.sin(a);
     }
-    hero.update(dt, this.move, now);
+    hero.update(dt, omen?.steer(this.move, dt, now) ?? this.move, now);
     const { x, z } = hero.position;
     this.refill(x, z);
-    swarm.update(dt, x, z, BALANCE.hero.radius, BALANCE.enemy.contactReach, army?.blockers);
+    omen?.update(dt, now, enemyHpAt(HP_AT));
+    swarm.update(
+      dt * (omen?.omens.pace ?? 1),
+      x,
+      z,
+      BALANCE.hero.radius,
+      BALANCE.enemy.contactReach,
+      army?.blockers,
+    );
     ctx.heroX = x;
     ctx.heroZ = z;
     ctx.now = now;
@@ -218,7 +236,7 @@ export class Arena {
     this.group.removeFromParent();
     this.group.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
+      if (!mesh.isMesh && !(o instanceof THREE.Points || o instanceof THREE.LineSegments)) return;
       if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
       mesh.geometry.dispose();
       for (const m of [mesh.material].flat()) m.dispose();

@@ -36,6 +36,7 @@ import { Tutorial } from "./game/Tutorial";
 import { Progress } from "./meta/Progress";
 import { BannerView } from "./render/BannerView";
 import { TowerView, VOID } from "./render/TowerView";
+import { OmenView } from "./render/OmenView";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
 import { LegacyView } from "./render/LegacyView";
@@ -327,6 +328,14 @@ async function main(): Promise<void> {
   const relicView = new RelicView(session.relics);
   scene.add(relicView.group);
   const towerView = new TowerView(session.tower, swarm);
+  const omenView = new OmenView(
+    session.omens,
+    swarm,
+    { sky, ambient, sun },
+    () => STAGES[dressed!].look,
+    CONFIG.enemyCapacity,
+  );
+  scene.add(omenView.group);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
   const outside = new THREE.Group();
   outside.add(ground.object, ventView.group, poolView.group, pillarView.group, bannerView.group);
@@ -342,6 +351,7 @@ async function main(): Promise<void> {
   };
   session.onRestart = () => {
     mood.reset();
+    omenView.reset();
     feel.clear();
     fxPool.clear();
     shake.clear();
@@ -439,7 +449,9 @@ async function main(): Promise<void> {
     const boosts = runMode.daily ? dailyBoosts() : progress.boosts();
     assets.wantSoldiers(recruitable(boosts));
     tutorial.reset();
-    session.restart(boosts, id, stageId, endless, runMode, progress.data.legacies[stageId]);
+    // A new save's first run has the lessons to teach: no 天降異象 yet.
+    const calm = !runMode.daily && progress.data.records.runs === 0;
+    session.restart(boosts, id, stageId, endless, { ...runMode, calm }, progress.data.legacies[stageId]);
     legacyView.clear(sceneries.get(stageId));
     endingDue = false;
     ui.showOutcome(null);
@@ -782,7 +794,7 @@ async function main(): Promise<void> {
     feel.update(session.state === "levelup" ? 0 : simDt, hero.position.x, hero.position.z);
     fxPool.update(hitStop.frozen || frozen ? 0 : dt);
     profile.mark("feel");
-    models.update(swarm, session.state === "levelup" ? 0 : simDt, time.value);
+    models.update(swarm, session.state === "levelup" ? 0 : simDt * session.omens.pace, time.value);
     hazardView.update(time.value);
     ventView.update(hero.position.x, hero.position.z, time.value);
     poolView.update(hero.position.x, hero.position.z, time.value);
@@ -793,6 +805,7 @@ async function main(): Promise<void> {
     relicView.update(time.value);
     legacyView.update(hero.position.x, hero.position.z, time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
+    omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);

@@ -5,6 +5,8 @@ import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import type { PixelArt } from "../content/icons";
 import { HEROES } from "../content/heroes";
 import { formIcon, PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
+import { OMEN_ICONS } from "../content/omenIcons";
+import { OMEN_IDS, OMENS, type OmenId } from "../content/omens";
 import { RELICS } from "../content/relics";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
 import type { CueName } from "../game/cues";
@@ -36,6 +38,8 @@ export interface Show {
   weapon?: { id: WeaponId; form?: FormId };
   /** Or a fused skill of theirs. */
   fusion?: FusionId;
+  /** An omen that holds here, over and over (it needs soldiers too). */
+  omen?: OmenId;
   /** Who stands with the hero, each at ★3. */
   soldiers?: readonly SoldierId[];
   beats?: { every: number; list: readonly Beat[] };
@@ -272,6 +276,22 @@ function fusionShow(id: FusionId): Show {
   };
 }
 
+function omenShow(id: OmenId): Show {
+  const { name, text, advice } = OMENS[id];
+  return {
+    id: `omen-${id}`,
+    name,
+    text: `${text}。${advice}。`,
+    icon: OMEN_ICONS[id],
+    omen: id,
+    // Under 靜默 it would only hang there.
+    weapon: id === "silence" ? undefined : { id: "whirl" },
+    soldiers: ["footman"],
+    crowd: 40,
+    runs: true,
+  };
+}
+
 export function sections(): Section[] {
   return [
     ...(Object.keys(WEAPONS) as WeaponId[]).map(weaponSection),
@@ -280,6 +300,7 @@ export function sections(): Section[] {
     AWAKENINGS,
     { id: "soldiers", name: "兵種", shows: (Object.keys(SOLDIERS) as SoldierId[]).map(soldierShow) },
     BONDS,
+    { id: "omens", name: "天降異象", icon: OMEN_ICONS.eclipse, shows: OMEN_IDS.map(omenShow) },
     MOMENTS,
   ];
 }

@@ -1,0 +1,164 @@
+import type { PixelArt } from "./icons";
+import type { OmenId } from "./omens";
+
+const OUTLINE = 0x140d08;
+
+/** 天降異象's icons, for the chip and the notice on the HUD. */
+export const OMEN_ICONS: Readonly<Record<OmenId, PixelArt>> = {
+  // A snow-capped mountain.
+  mountain: {
+    rows: [
+      ".....k.....",
+      "....kwk....",
+      "...kwwwk...",
+      "...kwwgk...",
+      "..kwwggsk..",
+      "..kwggssk..",
+      ".kggggsssk.",
+      ".kgggssssk.",
+      "kggggssssdk",
+      "kgggssssddk",
+      "kkkkkkkkkkk",
+    ],
+    palette: { k: OUTLINE, w: 0xf4f2e8, g: 0xb8a98a, s: 0x8a7658, d: 0x5f4e38 },
+  },
+  // Stones falling up.
+  gravity: {
+    rows: [
+      ".....k.....",
+      "....kvk....",
+      "...kvvvk...",
+      "..kvvlvvk..",
+      ".kkkvlvkkk.",
+      "...kvlvk...",
+      "...kvvvk...",
+      "...kkkkk...",
+      ".kk.....kk.",
+      "kvvk.k.kvvk",
+      "kvvkkvkkvvk",
+      ".kk..k..kk.",
+    ],
+    palette: { k: OUTLINE, v: 0x9a7bf0, l: 0xe0d2ff },
+  },
+  // A ghost.
+  ghosts: {
+    rows: [
+      "...kkkkk...",
+      "..kwwwwwk..",
+      ".kwwwwwwwk.",
+      ".kwkwwwkwk.",
+      "kwwkwwwkwwk",
+      "kwwwwwwwwwk",
+      "kwwwkkkwwwk",
+      "kwwwwwwwwwk",
+      "kbwwwwwwwbk",
+      "kbbwbwbwbbk",
+      ".kbkbkbkbk.",
+      "..k.k.k.k..",
+    ],
+    palette: { k: OUTLINE, w: 0xd8fff4, b: 0x6fd8c4 },
+  },
+  // A black sun in its corona.
+  eclipse: {
+    rows: [
+      ".....y.....",
+      ".y..yyy..y.",
+      "..yyoooyy..",
+      "..yokkkoy..",
+      ".yokkkkkoy.",
+      "yyokkkkkoyy",
+      ".yokkkkkoy.",
+      "..yokkkoy..",
+      "..yyoooyy..",
+      ".y..yyy..y.",
+      ".....y.....",
+    ],
+    palette: { k: 0x120c1c, y: 0xffc65a, o: 0xfff0c0 },
+  },
+  // Falling gold.
+  gold: {
+    rows: [
+      ".y....y....",
+      ".y..y.y..y.",
+      "....y....y.",
+      "...kkkkk...",
+      "..kywyyok..",
+      ".kywwyyyok.",
+      ".kywyyyyok.",
+      ".kyyyyyook.",
+      ".koyyyoook.",
+      "..kooookk..",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, y: 0xffcf4a, w: 0xfff6c8, o: 0xc8861e },
+  },
+  // A great foot over small ones.
+  giants: {
+    rows: [
+      "..kkkkk....",
+      "..krrrk....",
+      "..krrrk....",
+      "..krrrkkkk.",
+      "..krrrrrrrk",
+      "..kdrrrrrrk",
+      "..kdddddddk",
+      "..kkkkkkkkk",
+      "...........",
+      ".g.g..g.g.g",
+      "ggggggggggg",
+    ],
+    palette: { k: OUTLINE, r: 0xe08a4a, d: 0x9a5226, g: 0x8a7658 },
+  },
+  // Two of them on one thread.
+  twins: {
+    rows: [
+      ".kkk...kkk.",
+      "kpppk.kbbbk",
+      "kpppk.kbbbk",
+      ".kpk...kbk.",
+      "kpppkwkbbbk",
+      "kpppwwwbbbk",
+      "kpppkwkbbbk",
+      ".kpk...kbk.",
+      ".kpk...kbk.",
+      ".kpk...kbk.",
+      ".kkk...kkk.",
+    ],
+    palette: { k: OUTLINE, p: 0xff86c0, b: 0x7ac0ff, w: 0xffffff },
+  },
+  // A sword in its sheath, barred.
+  silence: {
+    rows: [
+      "r.........r",
+      ".r..kkk..r.",
+      "..r.ksk.r..",
+      "...rksrr...",
+      "....rrk....",
+      "....rrk....",
+      "...rksrr...",
+      "..rkksk.r..",
+      ".rkggggk.r.",
+      "r..kkgk...r",
+      "....kgk....",
+      "....kkk....",
+    ],
+    palette: { k: OUTLINE, s: 0xc8d0dc, g: 0x9a8a5a, r: 0x9fb2cc },
+  },
+  // A meteor and its tail.
+  meteors: {
+    rows: [
+      ".........y.",
+      "......y.yo.",
+      ".....yoyo..",
+      "....yooo...",
+      "...kkkoo.y.",
+      "..kwwokkyo.",
+      ".kwwoodkoy.",
+      ".kwooddko..",
+      ".koodddk...",
+      "..kdddk....",
+      "...kkk.....",
+    ],
+    palette: { k: OUTLINE, y: 0xffe680, o: 0xff9a3a, w: 0xfff2d0, d: 0x8a3c1c },
+  },
+};

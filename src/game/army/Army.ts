@@ -187,6 +187,8 @@ export class Army {
   /** 衝鋒號: when the horn sounds next, and until when the soldiers attack faster. */
   private hornAt = 0;
   private hornUntil = -Infinity;
+  /** 靜默: every soldier's attack speed is multiplied by this while the omen holds. */
+  fury = 1;
   /** The banner aura, drawn (the ring around the hero and the marks under soldiers it reaches). */
   readonly aura = new BannerAura();
   /** Where the hero stood last frame (for the guard and banner auras). */
@@ -1342,6 +1344,7 @@ export class Army {
     if (this.warBanners?.guards(s.position.x, s.position.z)) mul *= this.warBanners.def!.guardSpeed;
     mul *= this.upgrades.attackSpeedMul ?? 1;
     if (now < this.hornUntil) mul *= AWAKEN.warhorn.attackSpeedMul;
+    mul *= this.fury;
     return mul * this.auraBonus(s, "attackSpeed");
   }
 

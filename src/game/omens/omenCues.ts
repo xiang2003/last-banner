@@ -1,0 +1,25 @@
+/** Moments of 天降異象, for the looks and sounds (CueName takes them in). */
+export type OmenCue =
+  /** An omen is announced, its rules set in (value = its place in OMEN_IDS), and all is as before again. */
+  | "omenComing"
+  | "omenBegin"
+  | "omenEnd"
+  /** 不動如山: the gathered might breaks loose; size = its radius, value = how much of it (0–1). */
+  | "omenQuake"
+  /** 顛倒重力: a body comes down on the others; size = how wide. */
+  | "omenFall"
+  /** 亡者倒戈: a ghost rises (value 1: a fallen soldier's, against the hero). */
+  | "omenGhost"
+  /** 日蝕: an enemy steps into the light and sees the hero. */
+  | "omenSeen"
+  /** 黃金雨: an enemy eats a nugget; value = how many it has in it now. */
+  | "omenEaten"
+  /** 黃金雨, 巨人之夢: treasure bursts out of the fallen; size = how wide, value = how many pieces. */
+  | "omenTreasure"
+  /** 巨人之夢: an enemy begins to grow; a giant's foot comes down (size = its radius). */
+  | "omenGiant"
+  | "omenStep"
+  /** 雙生命運: an enemy has lost its twin. */
+  | "omenAlone"
+  /** 靜默: the hero runs into the crowd; size = how far it reaches, value = how many it throws. */
+  | "omenRam";

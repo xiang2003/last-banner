@@ -6,6 +6,7 @@ import { HEROES } from "../content/heroes";
 import { rankName } from "../content/ranks";
 import { BOONS, type BoonId } from "../content/secrets";
 import { STAGES } from "../content/stages";
+import { OMENS, type OmenId } from "../content/omens";
 import { BLESSINGS } from "../content/tower";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { dps, type MeterRow } from "../game/DamageMeter";
@@ -20,6 +21,7 @@ import { isFusion } from "../game/fusion";
 /** The name a damage source goes by in the end-of-run table: ✦ an evolved form, ◆ a fused skill, ✧ an awakening. */
 export function sourceName(s: Session, r: MeterRow): string {
   if (r.kind === "soldier") return SOLDIERS[r.id as SoldierId].name;
+  if (r.kind === "omen") return `象・${OMENS[r.id as OmenId].name}`;
   if (r.kind === "awaken") return `✧${PASSIVES[r.id as keyof typeof PASSIVES].awakening.name}`;
   if (r.id === STAR_SOURCE) return "墜星";
   if (r.kind === "secret") return `秘・${BOONS[r.id as BoonId].name}`;
@@ -92,7 +94,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   const total = s.meter.total;
   if (total > 0) {
     lines.push("傷害：");
-    const rows = (["weapon", "awaken", "secret", "soldier"] as const)
+    const rows = (["weapon", "awaken", "secret", "soldier", "omen"] as const)
       .flatMap((kind) => s.meter.list(kind))
       .filter((r) => r.damage > 0)
       .toSorted((a, b) => b.damage - a.damage);

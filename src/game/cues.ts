@@ -1,3 +1,5 @@
+import type { OmenCue } from "./omens/omenCues";
+
 /**
  * Moments the player should feel: the game logic announces them, and the feel layer (src/feel)
  * turns them into pixel effects, sounds, camera shake and hit-stop. The game never knows what a cue
@@ -347,6 +349,7 @@ export type CueName =
   | "shieldBreak"
   | "mistStep"
   | "arenaSpring"
+  | OmenCue
   | "victory";
 
 export interface Cues {

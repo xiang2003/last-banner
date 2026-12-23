@@ -74,6 +74,12 @@ export interface Blockers {
   pressure: Float32Array;
 }
 
+/** Which way a chasing enemy goes: a direction as long as the share of its speed it walks at. */
+export interface Heading {
+  x: number;
+  z: number;
+}
+
 /** Animation slots every kind has (missing clips fall back to walk). */
 export const ANIM = { walk: 0, attack: 1, cast: 2, death: 3 } as const;
 export type AnimSlot = (typeof ANIM)[keyof typeof ANIM];
@@ -113,6 +119,9 @@ const CHILL_SLOW = 0.5;
  */
 const STAGGER_SLOW = 0.7;
 const STAGGER_TIME = 0.5;
+/** An enemy drawn this many times its kind's size is a giant (巨人之夢), and yields this little to pushes. */
+const GIANT_FROM = 1.7;
+const GIANT_GIVE = 0.12;
 /** Damage multiplier on an exposed enemy (soldiers' armour-breaking hits). */
 export const EXPOSE_MUL = 1.25;
 /**
@@ -205,6 +214,8 @@ export class EnemySwarm {
   private readonly tossZ: Float32Array;
   readonly animSpeed: Float32Array;
   private readonly animLoop: Uint8Array;
+  /** A free note of the omen at work (0: none); see game/omens. */
+  readonly mark: Float32Array;
   private readonly grid: SpatialHash;
   /** Per kind: VAT clip per animation slot (null for kinds not drawn here). */
   private readonly clips: (VatClip[] | null)[];
@@ -266,6 +277,11 @@ export class EnemySwarm {
   guard?: (i: number, amount: number) => number;
   /** Nothing farther than this from the hero is seen (通天塔's 迷霧; 0: no fog). */
   veil = 0;
+  /** Enemies farther than this from the hero do not see it (日蝕; 0: all do). */
+  blind = 0;
+  /** Turns a chasing enemy elsewhere than to the hero: `way` comes in pointing at it (omens). */
+  heading?: (i: number, way: Heading) => void;
+  private readonly way: Heading = { x: 0, z: 0 };
 
   constructor(
     kinds: readonly EnemyKind[],
@@ -324,6 +340,7 @@ export class EnemySwarm {
     this.tossZ = f32();
     this.animSpeed = f32();
     this.animLoop = u8();
+    this.mark = f32();
     this.hits = new Int32Array(cap);
     this.stamp = new Uint32Array(cap);
     // Cells as large as the widest pair of bodies, so separation only needs the 3×3 neighbourhood.
@@ -374,6 +391,7 @@ export class EnemySwarm {
       this.tossZ,
       this.animSpeed,
       this.animLoop,
+      this.mark,
     ];
 
     this.clips = kinds.map((k) => (k.vat ? this.clipTable(k.name, k.vat) : null));
@@ -455,6 +473,7 @@ export class EnemySwarm {
     this.shade[i] = 0;
     this.tossUntil[i] = 0;
     this.flashUntil[i] = 0;
+    this.mark[i] = 0;
     // Start the walk cycle at a random point so the crowd does not march in lockstep.
     this.walk(i, this.rng());
     this.alive++;
@@ -541,7 +560,7 @@ export class EnemySwarm {
 
     const kind = this.kinds[this.kind[i]];
     if (kind.staggers && this.extraKnockback > 0) this.staggerUntil[i] = now + STAGGER_TIME;
-    const push = (this.opts.knockback + this.extraKnockback) * kind.knockback;
+    const push = (this.opts.knockback + this.extraKnockback) * this.give(i);
     if (push > 0) {
       const dx = this.x[i] - fromX;
       const dz = this.z[i] - fromZ;
@@ -696,12 +715,18 @@ export class EnemySwarm {
     if (!this.isAlive(i)) return;
     const kind = this.kinds[this.kind[i]];
     if (kind.staggers && speed > 0) this.staggerUntil[i] = this.time.value + STAGGER_TIME;
-    const push = speed * kind.knockback;
+    const push = speed * this.give(i);
     const dx = this.x[i] - fromX;
     const dz = this.z[i] - fromZ;
     const d = Math.hypot(dx, dz) || 1;
     this.vx[i] += (dx / d) * push;
     this.vz[i] += (dz / d) * push;
+  }
+
+  /** How much enemy `i` gives way to a push: one an omen has swollen to a giant hardly does. */
+  private give(i: number): number {
+    const kind = this.kinds[this.kind[i]];
+    return this.scale[i] > kind.scale * GIANT_FROM ? kind.knockback * GIANT_GIVE : kind.knockback;
   }
 
   /** True while enemy `i` is slowed. */
@@ -909,6 +934,14 @@ export class EnemySwarm {
       let steerRate = STEER_RATE;
       const m = mode[i];
       if (m === MODE.chase) {
+        if (this.heading) {
+          const { way } = this;
+          way.x = dx;
+          way.z = dz;
+          this.heading(i, way);
+          dx = faceX = way.x;
+          dz = faceZ = way.z;
+        }
         wantX = dx * speed[i] * slow;
         wantZ = dz * speed[i] * slow;
       } else if (m === MODE.dash) {
@@ -986,6 +1019,19 @@ export class EnemySwarm {
     this.writeInstances(now);
     this.contactBurn = touchBurn;
     return touchDamage;
+  }
+
+  /** True while enemy `i` cannot see the hero (日蝕). */
+  isBlind(i: number): boolean {
+    if (this.blind <= 0) return false;
+    return (this.x[i] - this.heroX) ** 2 + (this.z[i] - this.heroZ) ** 2 > this.blind * this.blind;
+  }
+
+  /** How the crowd kind `kind` is drawn and walks, for a view that draws more like it; null until its model is in. */
+  lookOf(kind: number): { mesh: THREE.InstancedMesh; walk: VatClip } | null {
+    const mesh = this.meshes[kind];
+    const walk = this.clips[kind]?.[ANIM.walk];
+    return mesh && walk ? { mesh, walk } : null;
   }
 
   /** Enemy `i`'s walking speed (m/s). */
