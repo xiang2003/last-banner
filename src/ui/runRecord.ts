@@ -53,8 +53,8 @@ export function endTitle(s: Session): string {
 /** What set the run apart from a plain one, or "". */
 export function modeName(s: Session): string {
   if (s.mode.daily) return `每日挑戰 ${s.mode.daily.date}`;
-  if (s.endless) return "無盡";
-  return s.mode.rank > 0 ? rankName(s.mode.rank) : "";
+  const flags = s.mode.rank > 0 ? [rankName(s.mode.rank)] : [];
+  return [...(s.endless ? ["無盡"] : []), ...flags].join("・");
 }
 
 /** How far the run got in 通天塔. */

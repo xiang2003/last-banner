@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
+import { NO_BOOSTS } from "../content/armory";
 import { Session } from "../game/Session";
 import { makeArmy, makeGems, makeHero, makeSwarm } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
-import { riftText, runRecord } from "./runRecord";
+import { modeName, riftText, runRecord } from "./runRecord";
 
 const DEVICE = { version: "0.16.0", width: 375, height: 812, touch: true };
 
@@ -10,9 +11,9 @@ it("tells how a visit to another world went", () => {
   expect(riftText({ id: "lilliput", score: 168, stars: 2 })).toBe("異界・小人國 ★★☆　踩扁 168");
 });
 
-it("writes a run down with its result, build, damage shares and screen", () => {
+function makeSession() {
   const { swarm, time } = makeSwarm({ capacity: 400 });
-  const session = new Session({
+  return new Session({
     hero: makeHero(),
     army: makeArmy(),
     swarm,
@@ -20,6 +21,22 @@ it("writes a run down with its result, build, damage shares and screen", () => {
     time,
     rng: seededRng(3),
   });
+}
+
+it("names a run by all that set it apart: endless mode, a banner rank, or both", () => {
+  const session = makeSession();
+  const named = (endless: boolean, rank: number) => {
+    session.restart(NO_BOOSTS, "commander", "graveyard", endless, { rank, daily: null });
+    return modeName(session);
+  };
+  expect(named(false, 0)).toBe("");
+  expect(named(true, 0)).toBe("無盡");
+  expect(named(false, 3)).toBe("戰旗三階");
+  expect(named(true, 3)).toBe("無盡・戰旗三階");
+});
+
+it("writes a run down with its result, build, damage shares and screen", () => {
+  const session = makeSession();
   session.update(1 / 60, { x: 0, z: 0 });
   session.meter.clear();
   session.meter.hit("weapon", "whirl", 750);

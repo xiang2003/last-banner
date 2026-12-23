@@ -49,17 +49,17 @@ export interface Records {
   meritEarned: number;
 }
 
-/** An endless run's best, for one hero on one stage. */
+/** An endless run's best, for one hero on one stage at one banner rank. */
 export interface EndlessBest {
   seconds: number;
   kills: number;
 }
 
-/** The key of a hero × stage endless record. */
-export type EndlessKey = `${HeroId}/${StageId}`;
+/** The key of a hero × stage endless record; one fought under banners names their rank as well. */
+export type EndlessKey = `${HeroId}/${StageId}` | `${HeroId}/${StageId}/${number}`;
 
-export function endlessKey(hero: HeroId, stage: StageId): EndlessKey {
-  return `${hero}/${stage}`;
+export function endlessKey(hero: HeroId, stage: StageId, rank = 0): EndlessKey {
+  return rank > 0 ? `${hero}/${stage}/${rank}` : `${hero}/${stage}`;
 }
 
 /** Everything kept between visits. Plain JSON: it is stored and exported as is. */
@@ -78,7 +78,7 @@ export interface SaveData {
   unlocked: UnlockId[];
   /** Records of normal runs (endless runs count in runs and totals only). */
   records: Records;
-  /** Endless mode: the longest run, and the most kills, per hero × stage. */
+  /** Endless mode: the longest run, and the most kills, per hero × stage × banner rank. */
   endlessBest: Partial<Record<EndlessKey, EndlessBest>>;
   /** What the player has met: enemies fought, soldiers recruited, weapon forms evolved. */
   codex: { enemies: EnemyId[]; soldiers: SoldierId[]; forms: FormId[] };
@@ -218,10 +218,12 @@ export function readSave(raw: unknown): SaveData | null {
   if (best) {
     for (const hero of HERO_IDS) {
       for (const stage of STAGE_IDS) {
-        const key = endlessKey(hero, stage);
-        const entry = (typeof best[key] === "object" && best[key]) as Record<string, unknown> | false;
-        if (entry && count(entry.seconds) > 0) {
-          save.endlessBest[key] = { seconds: count(entry.seconds), kills: count(entry.kills) };
+        for (let rank = 0; rank <= MAX_RANK; rank++) {
+          const key = endlessKey(hero, stage, rank);
+          const entry = (typeof best[key] === "object" && best[key]) as Record<string, unknown> | false;
+          if (entry && count(entry.seconds) > 0) {
+            save.endlessBest[key] = { seconds: count(entry.seconds), kills: count(entry.kills) };
+          }
         }
       }
     }
@@ -319,6 +321,13 @@ export function meritFor(report: RunReport, firstWin: boolean): MeritLine[] {
     lines.push({ label: "戰場加成", amount: Math.floor(sum * (mul - 1)) });
   }
   return lines.filter((l) => l.amount > 0);
+}
+
+/** The ways to fight a stage again once it is won. */
+export interface StageMode {
+  endless: boolean;
+  /** The banner rank (0: none). */
+  rank: number;
 }
 
 /** What `recordRun` reports back to the end screen. */
@@ -459,6 +468,12 @@ export class Progress {
     this.save();
   }
 
+  /** How stage `id` would be fought, by the last picks: endless mode and a banner rank go together. */
+  picked(id: StageId): StageMode {
+    const { endless, rank } = this.data;
+    return { endless: endless && this.endlessOpen(id), rank: Math.min(rank, this.rankOpen(id)) };
+  }
+
   /** The daily challenge opens with the first win. */
   get dailyOpen(): boolean {
     return this.data.cleared.length > 0;
@@ -569,7 +584,9 @@ export class Progress {
     if (clears && !d.cleared.includes(report.stage)) d.cleared.push(report.stage);
     if (clears && !d.heroWins.includes(report.hero)) d.heroWins.push(report.hero);
     let rankOpened: string | null = null;
-    if (clears && report.rank > (d.ranks[report.stage] ?? 0)) {
+    // An endless run never ends in a win: there, the fall of the stage's master passes the rank.
+    const passes = clears || (own && report.endless && report.fieldTaken === true);
+    if (passes && report.rank > (d.ranks[report.stage] ?? 0)) {
       d.ranks[report.stage] = report.rank;
       rankOpened = RANKS[report.rank]?.name ?? null;
     }
@@ -583,8 +600,8 @@ export class Progress {
     const records: string[] = [];
     let endless: RunOutcome["endless"] = null;
     if (report.endless) {
-      // Endless runs keep their own records, per hero and stage: they would swamp the normal ones.
-      const key = endlessKey(report.hero, report.stage);
+      // Endless runs keep their own records, per hero, stage and rank: they would swamp the normal ones.
+      const key = endlessKey(report.hero, report.stage, report.rank);
       const best = d.endlessBest[key] ?? null;
       const seconds = Math.floor(report.seconds);
       endless = { seconds, kills: report.kills, best: best && { ...best } };

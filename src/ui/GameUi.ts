@@ -395,7 +395,7 @@ export class GameUi {
       const best = run.best
         ? `　最佳 ${clock(run.best.seconds)}・擊殺 ${shortNumber(run.best.kills)}`
         : "　首次紀錄";
-      el(this.meritBox, "div", "ui-merit-endless", `無盡紀錄　${now}${best}`);
+      el(this.meritBox, "div", "ui-merit-endless", `${modeName(this.session)}紀錄　${now}${best}`);
     }
     if (outcome.tower) {
       const best = outcome.tower.best > 0 ? `　先前最高 ${outcome.tower.best} 層` : "";

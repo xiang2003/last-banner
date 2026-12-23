@@ -52,6 +52,47 @@ describe("banner ranks", () => {
     expect(sum(1)).toBeGreaterThan(sum(0));
     expect(sum(5)).toBe(sum(0) * 2);
   });
+
+  it("go together with endless mode: picking one leaves the other as it is", () => {
+    const p = new Progress(undefined);
+    p.pickEndless(true);
+    p.pickRank(3);
+    // Neither is open on a stage that is not won.
+    expect(p.picked("graveyard")).toEqual({ endless: false, rank: 0 });
+    p.recordRun(report({ won: true }));
+    // The first rank is all that is open there so far.
+    expect(p.picked("graveyard")).toEqual({ endless: true, rank: 1 });
+    p.pickEndless(false);
+    expect(p.picked("graveyard")).toEqual({ endless: false, rank: 1 });
+    p.pickEndless(true);
+    p.pickRank(0);
+    expect(p.picked("graveyard")).toEqual({ endless: true, rank: 0 });
+  });
+
+  it("are passed in an endless run once the stage's master has fallen", () => {
+    const p = new Progress(undefined);
+    p.recordRun(report({ won: true }));
+    const run = { endless: true, rank: 1 };
+    expect(p.recordRun(report({ ...run, fieldTaken: false })).rankOpened).toBeNull();
+    expect(p.recordRun(report({ ...run, rank: 0, fieldTaken: true })).rankOpened).toBeNull();
+    expect(p.recordRun(report({ ...run, fieldTaken: true })).rankOpened).toBe("二階");
+    expect(p.rankOpen("graveyard")).toBe(2);
+    // In a normal run only the win counts: the hero may still fall beside the master.
+    expect(p.recordRun(report({ rank: 2, fieldTaken: true })).rankOpened).toBeNull();
+  });
+
+  it("keep endless records of their own, which a save holds on to", () => {
+    const p = new Progress(undefined);
+    p.recordRun(report({ endless: true, seconds: 1300, kills: 9000 }));
+    const flagged = p.recordRun(report({ endless: true, rank: 3, seconds: 700, kills: 4000 }));
+    expect(flagged.endless!.best).toBeNull();
+    expect(p.recordRun(report({ endless: true, rank: 3, seconds: 800 })).records).toEqual(["無盡最長存活"]);
+    expect(p.data.endlessBest).toEqual({
+      "commander/graveyard": { seconds: 1300, kills: 9000 },
+      "commander/graveyard/3": { seconds: 800, kills: 4000 },
+    });
+    expect(readSave(JSON.parse(JSON.stringify(p.data)))!.endlessBest).toEqual(p.data.endlessBest);
+  });
 });
 
 describe("daily challenge", () => {

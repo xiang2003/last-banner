@@ -38,7 +38,7 @@ import { BLESSINGS, floorHp, TOWER } from "../content/tower";
 import type { OmenId } from "../content/omens";
 import { RIFT } from "../content/rifts";
 import type { Effects } from "../render/Effects";
-import { rankEffects } from "../content/ranks";
+import { rankEffects, rankName } from "../content/ranks";
 import { defaultRng, deriveSeed, seededRng, type Rng } from "../util/rng";
 import type { Army } from "./army/Army";
 import { Banners, type BannerEvent } from "./Banners";
@@ -137,6 +137,8 @@ export interface RunReport {
   /** Endless mode: no victory, the run lasts as long as the hero does. */
   endless: boolean;
   won: boolean;
+  /** The stage's master has fallen: a normal run is won by it, an endless one goes on. */
+  fieldTaken?: boolean;
   /** The player walked away from the pause menu. */
   retreated: boolean;
   seconds: number;
@@ -1067,6 +1069,7 @@ export class Session {
       stage: this.stageId,
       endless: this.endless,
       won: this.state === "won",
+      fieldTaken: this.legacy.fieldTaken,
       retreated: this.retreated,
       seconds: this.elapsed,
       kills: this.kills,
@@ -1537,6 +1540,8 @@ export class Session {
       });
     }
     if (kind === this.finalKind && !inTower) {
+      const { rank } = this.mode;
+      if (this.endless && rank > 0 && !this.legacy.fieldTaken) this.announceNext = `${rankName(rank)}通過！`;
       this.legacy.fieldTaken = true;
       // Endless mode: the stage's master falls, the tide does not stop (later ones count as bosses).
       if (this.tower.rise()) this.announce(`${this.stage.victory}通天塔拔地而起，隨時可以登塔`);

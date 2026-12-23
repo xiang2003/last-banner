@@ -7,7 +7,7 @@ import { MAX_RANK, RANKS, RANK_MERIT } from "../content/ranks";
 import { STAGE_IDS, stageDef, type StageId } from "../content/stages";
 import { TOWER } from "../content/tower";
 import type { SoundSink } from "../feel/Feel";
-import type { Progress } from "../meta/Progress";
+import type { Progress, StageMode } from "../meta/Progress";
 import type { PortraitSource } from "../render/Portraits";
 import { artImage, chip, portrait } from "./art";
 import { button, el } from "./dom";
@@ -16,8 +16,8 @@ import { bannerWaiting } from "./legacyUi";
 /**
  * Pick the battlefield, after the hero. Each is the likeness of the boss at its end, a silhouette while it
  * is locked; only the chosen one is described, and lies behind the menu. ←/→ (or A/D, or 1–9) move the
- * choice, E toggles endless mode and R steps through the banner ranks (on a stage already won), Enter sets
- * out, Esc goes back to the heroes. The picks are remembered.
+ * choice, E toggles endless mode and R steps through the banner ranks (on a stage already won; the two go
+ * together), Enter sets out, Esc goes back to the heroes. The picks are remembered.
  */
 export class StageSelect {
   private readonly root: HTMLDivElement;
@@ -26,8 +26,6 @@ export class StageSelect {
   private readonly card: HTMLDivElement;
   private readonly startButton: HTMLButtonElement;
   private choice: StageId;
-  private endless: boolean;
-  private rank: number;
   /** When the screen opened: the Enter that opened it must not also set out. */
   private openedAt = 0;
   /** Called whenever the highlighted stage or mode changes (main dresses it and loads its enemies). */
@@ -44,8 +42,6 @@ export class StageSelect {
     private readonly sound?: SoundSink,
   ) {
     this.choice = progress.data.stage;
-    this.endless = progress.data.endless;
-    this.rank = progress.data.rank;
     this.root = el(parent, "div", "menu menu-pick menu-stages");
     const head = el(this.root, "div", "pick-head");
     button(head, "menu-button", "返回", () => this.back(), "Esc");
@@ -61,7 +57,8 @@ export class StageSelect {
       if (e.code === "Enter") this.start();
       else if (e.code === "Escape") this.back();
       else if (e.code === "KeyE") this.toggleEndless();
-      else if (e.code === "KeyR") this.setRank((this.rankOn + 1) % (this.progress.rankOpen(this.choice) + 1));
+      else if (e.code === "KeyR")
+        this.setRank((this.mode.rank + 1) % (this.progress.rankOpen(this.choice) + 1));
       else if (e.code === "ArrowLeft" || e.code === "KeyA") this.step(-1);
       else if (e.code === "ArrowRight" || e.code === "KeyD") this.step(1);
       else if (/^Digit[1-9]$/.test(e.code)) {
@@ -79,8 +76,6 @@ export class StageSelect {
   show(): void {
     const last = this.progress.data.stage;
     this.choice = this.progress.stageOpen(last) ? last : STAGE_IDS[0];
-    this.endless = this.progress.data.endless;
-    this.rank = this.progress.data.rank;
     this.root.style.display = "flex";
     this.openedAt = performance.now();
     this.row.replaceChildren();
@@ -105,24 +100,14 @@ export class StageSelect {
     this.render();
   }
 
-  /** Endless mode is on for the chosen stage (picked, and open there). */
-  private get endlessOn(): boolean {
-    return this.endless && this.progress.endlessOpen(this.choice);
+  /** How the chosen stage would be fought. */
+  private get mode(): StageMode {
+    return this.progress.picked(this.choice);
   }
 
-  /** The rank the chosen stage would be fought at (endless mode has none). */
-  private get rankOn(): number {
-    return this.endlessOn ? 0 : Math.min(this.rank, this.progress.rankOpen(this.choice));
-  }
-
-  /** Fight at `rank` (0: none). Picking one leaves endless mode. */
+  /** Fight at `rank` (0: none). */
   private setRank(rank: number): void {
-    if (rank === this.rankOn || rank > this.progress.rankOpen(this.choice)) return;
-    this.rank = rank;
-    if (this.endlessOn) {
-      this.endless = false;
-      this.progress.pickEndless(false);
-    }
+    if (rank === this.mode.rank || rank > this.progress.rankOpen(this.choice)) return;
     this.sound?.play("uiMove");
     this.progress.pickRank(rank);
     this.render();
@@ -130,16 +115,16 @@ export class StageSelect {
 
   private toggleEndless(): void {
     if (!this.progress.endlessOpen(this.choice)) return;
-    this.endless = !this.endlessOn;
     this.sound?.play("uiMove");
-    this.progress.pickEndless(this.endless);
+    this.progress.pickEndless(!this.mode.endless);
     this.render();
   }
 
   private start(): void {
     if (!this.progress.stageOpen(this.choice)) return;
     this.sound?.play("uiPick");
-    this.actions.start(this.choice, this.endlessOn, this.rankOn);
+    const { endless, rank } = this.mode;
+    this.actions.start(this.choice, endless, rank);
   }
 
   private back(): void {
@@ -172,7 +157,7 @@ export class StageSelect {
     for (const [id, tile] of this.tiles) tile.classList.toggle("on", id === this.choice);
     this.startButton.disabled = !this.progress.stageOpen(this.choice);
     this.describe(this.choice);
-    this.onChoice?.(this.choice, this.endlessOn);
+    this.onChoice?.(this.choice, this.mode.endless);
   }
 
   /** The chosen battlefield in words. */
@@ -210,34 +195,40 @@ export class StageSelect {
   /** The ways to fight it again: a row of flags for the ranks, and endless mode. */
   private modes(side: HTMLElement, id: StageId): void {
     const ranks = this.progress.rankOpen(id);
-    const endless = this.progress.endlessOpen(id);
-    if (ranks === 0 && !endless) {
+    const endlessOpen = this.progress.endlessOpen(id);
+    if (ranks === 0 && !endlessOpen) {
       el(side, "div", "pick-text", "擊敗首領後，開啟下一個戰場，以及這裡的無盡模式與戰旗階級。");
       return;
     }
+    const { mode } = this;
     const row = el(side, "div", "pick-modes");
     const flags = el(row, "div", "pick-ranks");
     for (let k = 1; k <= MAX_RANK; k++) {
       // Pressing the rank it already has lowers the flag again.
-      const flag = button(flags, "pick-rank", "", () => this.setRank(k === this.rankOn ? 0 : k));
+      const flag = button(flags, "pick-rank", "", () => this.setRank(k === mode.rank ? 0 : k));
       flag.append(artImage(MENU_ICONS.flag, "pick-flag"));
-      flag.classList.toggle("on", k <= this.rankOn);
+      flag.classList.toggle("on", k <= mode.rank);
       flag.disabled = k > ranks;
       flag.title = `戰旗${RANKS[k - 1].name}：${RANKS[k - 1].text}`;
       flag.setAttribute("aria-label", flag.title);
     }
     const loop = button(row, "menu-button small pick-endless", "無盡", () => this.toggleEndless());
     loop.prepend(artImage(MENU_ICONS.infinity, "chip-icon"));
-    loop.classList.toggle("on", this.endlessOn);
-    loop.disabled = !endless;
-
-    const rank = this.rankOn;
-    const effects = RANKS.slice(0, rank).map((r) => r.text);
-    const text = this.endlessOn
-      ? "沒有終點：首領倒下後敵潮繼續，每 5 分鐘一個首領，活越久戰功越多。"
-      : rank > 0
-        ? `${effects.join("；")}。戰功 +${Math.round(RANK_MERIT * rank * 100)}%`
-        : "插上戰旗可提高難度，換取更多戰功。";
-    el(side, "div", "pick-text", text);
+    loop.classList.toggle("on", mode.endless);
+    loop.disabled = !endlessOpen;
+    for (const line of modeText(mode)) el(side, "div", "pick-text", line);
   }
+}
+
+/** What the picked ways to fight a stage again mean, a line each. */
+export function modeText({ endless, rank }: StageMode): string[] {
+  const lines: string[] = [];
+  if (rank > 0) {
+    const effects = RANKS.slice(0, rank).map((r) => r.text);
+    lines.push(`${effects.join("；")}。戰功 +${Math.round(RANK_MERIT * rank * 100)}%`);
+  }
+  if (endless && rank > 0) lines.push("首領倒下就算通過這一階，之後敵潮繼續，活越久戰功越多。");
+  else if (endless) lines.push("沒有終點：首領倒下後敵潮繼續，每 5 分鐘一個首領，活越久戰功越多。");
+  if (lines.length === 0) lines.push("戰旗提高難度、換取更多戰功；無盡沒有終點。兩者可以同時開。");
+  return lines;
 }
