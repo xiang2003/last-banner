@@ -259,6 +259,30 @@ describe("Omens", () => {
     wait(run, 5);
     expect(session.omens.phase).toBe("idle");
   });
+
+  it("announces nothing while the panel of 通天塔 is open, at its gate or between two floors", () => {
+    const run = makeRun("citadel", true, 3);
+    rise(run);
+    const { session, cues } = run;
+    session.tower.ask();
+    toPanel(run);
+    // Due the moment the panel opens.
+    session.elapsed = scheduleOf(run).at - OMEN.lead + 0.1;
+    const linger = () => {
+      for (let k = 0; k < 60; k++) step(run);
+      return [session.draft, session.omens.phase, cues.count("omenComing")];
+    };
+    expect(linger()).toEqual(["tower", "idle", 0]);
+    session.choose(0);
+    win(run);
+    toPanel(run);
+    expect(linger()).toEqual(["tower", "idle", 0]);
+    // Outside again it comes, with all the warning it should give.
+    session.choose(1);
+    step(run);
+    expect(session.omens.phase).toBe("coming");
+    expect(session.omens.left).toBeGreaterThan(OMEN.lead - 0.3);
+  });
 });
 
 describe("不動如山", () => {

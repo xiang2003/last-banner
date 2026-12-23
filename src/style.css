@@ -2741,10 +2741,10 @@ html {
   }
 }
 
-/* A phone held sideways: under the bars at the top, in fewer lines. */
+/* A phone held sideways: right under the chip and the boss bar, in fewer lines. */
 @media (max-height: 520px) {
   .ui-omen-notice {
-    top: calc(var(--edge-top) + 74px);
+    top: calc(var(--edge-top) + 118px);
     max-width: 56vw;
     padding: 4px 12px 5px 8px;
   }
