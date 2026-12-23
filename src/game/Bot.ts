@@ -217,6 +217,8 @@ const MOUNT_NEAR = 3.5;
 const MOUNT_HP = 0.25;
 /** It lets a crowd turn it aside less than on other ways. */
 const MOUNT_WILL = 4;
+/** As near as it goes to a general on his knee (m). */
+const BESIDE = 1;
 
 /** The direction of the giant on its knees, if it still waits long enough. */
 function towardMount({ mounts, hero }: Session): [number, number] | null {
@@ -327,6 +329,18 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     if (near) [move.x, move.z] = beast;
     else makeFor(beast, hero, swarm, move, MOUNT_WILL);
     return;
+  }
+  const { offer } = session.generals;
+  if (offer) {
+    // 降將: stand by him until he has given his word.
+    const dx = offer.x - hero.position.x;
+    const dz = offer.z - hero.position.z;
+    const d = Math.hypot(dx, dz) || 1;
+    if (d < offer.left * hero.speed * 0.7 && hero.hp >= hero.maxHp * MOUNT_HP) {
+      if (d < MOUNT_NEAR) [move.x, move.z] = d < BESIDE ? [0, 0] : [dx / d, dz / d];
+      else makeFor([dx / d, dz / d], hero, swarm, move, MOUNT_WILL);
+      return;
+    }
   }
   const duel = duelTarget(swarm, hero) >= 0;
   const chest = towardChest(session, duel);

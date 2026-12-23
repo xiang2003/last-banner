@@ -101,6 +101,15 @@ export interface Wave {
 /** What may be thrown high through the air. */
 export type Thrown = "arrow" | "flask" | "rock";
 
+/** A body the enemies' blows can meet, besides the hero and the soldiers. */
+export interface Guest {
+  readonly stands: boolean;
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+  hurt(amount: number): void;
+}
+
 /** How a shot looks. */
 export const SHOT_LOOKS = ["orb", "arrow", "spine", "dart", "ring"] as const;
 export type EnemyShotLook = (typeof SHOT_LOOKS)[number];
@@ -144,6 +153,8 @@ export class Hazards {
   readonly shotLook = new Uint8Array(MAX_SHOTS);
   /** Rings on their way outward (read-only outside). */
   readonly waves: Wave[] = [];
+  /** Somebody besides the hero and the army whom a blow may meet (降將). */
+  guest: Guest | null = null;
   /** Whose blows are being laid down now: the look of every mark that does not say its own. */
   mood: HazardLook = "plain";
 
@@ -316,6 +327,8 @@ export class Hazards {
               }
             }
           }
+          const guest = this.guest;
+          if (guest?.stands && Hazards.contains(h, guest.x, guest.z, guest.radius)) guest.hurt(h.damage);
         }
         this.landEffect(h, effects);
         this.strikeCue(h);
@@ -364,6 +377,7 @@ export class Hazards {
         for (const s of army?.list ?? []) {
           if (s.alive && passes(s.position.x, s.position.z)) army!.hurt(s, w.damage, now);
         }
+        if (this.guest?.stands && passes(this.guest.x, this.guest.z)) this.guest.hurt(w.damage);
       }
       if (w.front >= w.radius) this.waves.splice(k, 1);
     }

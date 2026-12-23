@@ -426,11 +426,14 @@ export class Army {
     this.applyMultipliers();
   }
 
+  /** 亡者聽令 (降將): the fallen are down for this share of the time. */
+  recall = 1;
+
   /** Seconds a soldier that has now fallen `falls` times stays down: longer every time. */
   respawnTime(falls = 1): number {
     const synergy = this.tier.dwarf >= 2 ? SYNERGY.dwarfRespawn : 1;
     const wait = Math.min(ARMY.maxRespawnTime, ARMY.respawnTime + ARMY.respawnStep * (falls - 1));
-    return Math.max(ARMY.minRespawnTime, wait * this.upgrades.respawnMul * synergy);
+    return Math.max(ARMY.minRespawnTime, wait * this.upgrades.respawnMul * synergy * this.recall);
   }
 
   /** What a class's synergy tier adds to its soldiers' traits. */

@@ -22,7 +22,7 @@ import { tryOut } from "./tuning";
 
 // SIM_FACTION=horde builds the "demon" runs around another faction; SIM_TRACE=1 logs boss fights
 // every 20 s; SIM_OMENS=none plays without 天降異象, SIM_OMENS=twins with that one every time;
-// SIM_COLOSSUS=none plays without 萬軍化身, SIM_MOUNTS=none without 坐騎; SIM_TRY tries other numbers
+// SIM_COLOSSUS=none plays without 萬軍化身, SIM_MOUNTS=none without 坐騎, SIM_GENERALS=none without 降將; SIM_TRY tries other numbers
 // (./tuning.ts). The sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
 
@@ -279,6 +279,7 @@ export function play(
   const { colossus, mounts } = session;
   colossus.enabled = process.env.SIM_COLOSSUS !== "none";
   mounts.enabled = !onFoot && process.env.SIM_MOUNTS !== "none";
+  session.generals.enabled = process.env.SIM_GENERALS !== "none";
   const beasts: MountResult[] = [];
   const falls = new Map<number, number>();
   let chests = 0;

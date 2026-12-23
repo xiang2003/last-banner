@@ -36,13 +36,26 @@ export class Chests {
     }
   }
 
-  drop(x: number, z: number): void {
-    if (this.count >= MAX_CHESTS) return;
+  /** A chest at (x, z). Its serial, or 0 when there is no room for another. */
+  drop(x: number, z: number): number {
+    if (this.count >= MAX_CHESTS) return 0;
     this.cues?.emit("chestDrop", x, z);
     this.serials[this.count] = ++this.drops;
     const chest = this.meshes[this.count++];
     chest.position.set(x, 0, z);
     chest.visible = true;
+    return this.drops;
+  }
+
+  /** Is the chest of this serial still there? */
+  has(serial: number): boolean {
+    return this.find(serial) >= 0;
+  }
+
+  /** The chest of this serial is gone, unopened (降將: it was the price of a life). */
+  take(serial: number): void {
+    const k = this.find(serial);
+    if (k >= 0) this.remove(k);
   }
 
   /** Bob the chests and open those the hero reaches. Returns how many were opened. */
@@ -92,6 +105,11 @@ export class Chests {
         chest.visible = true;
       }
     };
+  }
+
+  private find(serial: number): number {
+    for (let k = 0; k < this.count; k++) if (this.serials[k] === serial) return k;
+    return -1;
   }
 
   private remove(k: number): void {

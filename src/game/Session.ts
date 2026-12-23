@@ -19,6 +19,7 @@ import {
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
 import { FUSION_IDS, fusionDef, REMNANT, type FusionId } from "../content/fusions";
 import type { FallenBanner } from "../content/legacy";
+import { isGeneral, type GeneralId } from "../content/generals";
 import { MOUNT, type MountId } from "../content/mounts";
 import { RELICS, STAR_FALL, type RelicId } from "../content/relics";
 import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
@@ -58,6 +59,7 @@ import { wading } from "./squeeze";
 import { Secrets, type SecretEvent } from "./Secrets";
 import { FusionWatch, type Remnant } from "./fusion";
 import { Colossus } from "./colossus/Colossus";
+import { Generals } from "./generals/Generals";
 import { Mounts } from "./mounts/Mounts";
 import { Omens } from "./omens/Omens";
 import type { InheritOffer } from "./inheritance";
@@ -160,6 +162,8 @@ export interface RunReport {
   colossi?: FactionId[];
   /** 坐騎: the giants the hero rode. */
   mounts?: MountId[];
+  /** 降將 taken into service. */
+  generals?: GeneralId[];
   /** 殘旗遺志: the banner that stood there, whether it was raised, and the one left behind. */
   legacy?: LegacyRecord;
 }
@@ -238,6 +242,7 @@ export class Session {
   /** 萬軍化身: the giant the army melts into when it is called. */
   readonly colossus: Colossus;
   readonly mounts: Mounts;
+  readonly generals: Generals;
   /** 殘旗遺志: the banner of the army that fell on this field before. */
   readonly legacy: Legacy;
   /** Bonuses from the camp; a restart applies them. */
@@ -471,10 +476,20 @@ export class Session {
     };
     this.colossus = new Colossus(giants);
     this.mounts = new Mounts(giants);
+    this.generals = new Generals({
+      ...giants,
+      chests: this.chests,
+      loot: (x, z, kind, share) => parts.gems.drop(x, z, DEFS[kind].xp * BALANCE.xp.gemValue * share),
+    });
+    this.hazards.guest = this.generals;
     parts.swarm.onDeath = (x, z, kind, i) => {
       this.omens.died(x, z, kind, i);
       const shade = parts.swarm.shade[i] === 1;
-      const kneels = !shade && this.mounts.fell(ENEMY_IDS[kind], x, z, parts.swarm.yaw[i]);
+      const id = ENEMY_IDS[kind];
+      const fallen = shade || kind === this.finalKind ? null : id;
+      const { yaw } = parts.swarm;
+      const kneels =
+        fallen !== null && (this.mounts.fell(id, x, z, yaw[i]) || this.generals.fell(id, x, z, yaw[i]));
       if (kneels) parts.swarm.vanish(i);
       this.onEnemyDeath(x, z, kind, shade, kneels);
     };
@@ -530,6 +545,7 @@ export class Session {
     this.legacy.reset(mode.daily ? null : banner, stageId, deriveSeed(this.runSeed, "legacy"));
     this.colossus.reset();
     this.mounts.reset();
+    this.generals.reset();
     this.boons.length = 0;
     this.solved.length = 0;
     this.lanternAt = 0;
@@ -792,6 +808,7 @@ export class Session {
     if (this.state === "playing") {
       this.colossus.update(dt, now);
       this.mounts.update(dt, now);
+      this.generals.update(dt, now);
     }
     army.room = this.mounts.riding ? MOUNT.room : 0;
     army.update(dt, now, swarm, hero, this.state === "playing");
@@ -990,6 +1007,7 @@ export class Session {
       omens: [...this.omens.seen],
       colossi: [...new Set(this.colossus.called)],
       mounts: [...new Set(this.mounts.ridden)],
+      generals: [...new Set(this.generals.served)],
       legacy: this.legacy.record(
         this.state === "dead" && !this.retreated && !this.mode.daily
           ? { hero: this.heroId, seconds: this.elapsed }
@@ -1128,6 +1146,7 @@ export class Session {
   private arrive(ev: StageEvent, hp: number): void {
     const { swarm, hero } = this.parts;
     if (ev.clearsField) swarm.crumble();
+    this.generals.meets(ev.enemy, ENEMY_INDEX[ev.enemy]);
     this.seen.add(ev.enemy);
     for (let k = 0; k < ev.count; k++) {
       const i = swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[ev.enemy]);
@@ -1372,8 +1391,15 @@ export class Session {
     if (elite && !inTower && kind !== this.finalKind) {
       // One on its knees has pushed its chest behind it, out of the way of whoever comes to ride it.
       const { x: hx, z: hz } = this.parts.hero.position;
-      const far = kneels ? MOUNT.chestAside / (Math.hypot(x - hx, z - hz) || 1) : 0;
-      this.chests.drop(x + (x - hx) * far, z + (z - hz) * far);
+      const { offer } = this.generals;
+      if (kneels && offer && isGeneral(ENEMY_IDS[kind])) {
+        // A mini-boss on his knee: his treasure or himself.
+        const spot = this.generals.treasure();
+        offer.chest = this.chests.drop(spot.x, spot.z);
+      } else {
+        const far = kneels ? MOUNT.chestAside / (Math.hypot(x - hx, z - hz) || 1) : 0;
+        this.chests.drop(x + (x - hx) * far, z + (z - hz) * far);
+      }
     }
     // A stage's mini-boss (and every boss endless mode brings back) carries 將星.
     if (cue === "bossDeath" && !inTower && kind !== this.finalKind && this.relics.drop("generalStar", x, z))

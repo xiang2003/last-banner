@@ -1,4 +1,5 @@
 import type { ColossusCue } from "./colossus/colossusCues";
+import type { GeneralCue } from "./generals/generalCues";
 import type { MountCue } from "./mounts/mountCues";
 import type { OmenCue } from "./omens/omenCues";
 
@@ -354,6 +355,7 @@ export type CueName =
   | OmenCue
   | ColossusCue
   | MountCue
+  | GeneralCue
   | "victory";
 
 export interface Cues {
