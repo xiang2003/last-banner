@@ -109,6 +109,8 @@ $env:SIM_ONLY = "army"; $env:SIM_SEEDS = "1,2,3"; $env:SIM_TRACE = "1"; npm run 
 - `SIM_SEEDS=1,2,3`：只跑這些種子。
 - `SIM_TRACE=1`：Boss 在場時每 20 秒印出 Boss 血量、無敵狀態、與英雄的距離、場上敵人數。搭配 `SIM_WORKERS=0` 比較好讀，不然好幾局的輸出會交錯。
 - `SIM_WORKERS=n`：用幾個執行緒（預設核心數 − 1）；`0` 表示全部在測試自己的執行緒裡跑。
+- `SIM_OMENS=none`、`SIM_COLOSSUS=none`、`SIM_MOUNTS=none`：關掉異象、化身或坐騎，看它們各自值多少。
+- `SIM_TRY='{"ARMY":{"respawnStep":6}}'`：不改檔案就試別的數值。可以改的表列在 `src/game/sim/tuning.ts`，名稱和 `src/content` 裡的常數相同；寫錯名稱會直接報錯。
 
 ## Git 慣例
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enemyHpAt } from "../../content/balance";
+import { BALANCE, enemyHpAt } from "../../content/balance";
 import { ENEMIES, ENEMY_INDEX, type EnemyId } from "../../content/enemies";
 import { isMount, MOUNT, MOUNT_IDS, MOUNTS, STRIDES, TRAMPLE, type MountId } from "../../content/mounts";
 import { STAGE_IDS } from "../../content/stages";
@@ -201,7 +201,7 @@ describe("riding", () => {
     hero.hp = hero.maxHp;
     expect(hero.takeDamage(hero.maxHp * 0.5, time.value)).toBe(false);
     expect(hero.hp).toBe(hero.maxHp);
-    expect(mounts.strength).toBeCloseTo(strength - 0.5 * MOUNT.blow, 2);
+    expect(mounts.strength).toBeCloseTo(strength - 0.5 * BALANCE.hero.hurt * MOUNT.blow, 2);
     // Neither does fire take hold.
     hero.ignite(5, time.value);
     session.update(DT, { x: 0, z: 0 });
