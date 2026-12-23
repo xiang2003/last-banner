@@ -557,6 +557,8 @@ export class GameUi {
   private updateStage(): void {
     const s = this.session;
     const bossIn = s.tower.inside || s.rift.inside ? 0 : s.bossIn;
+    // The army waits outside: there is nothing for its buttons to do.
+    this.root.classList.toggle("armyless", s.rift.inside);
     this.countdown.style.display = bossIn > 0 ? "" : "none";
     // Who comes is worth words only once it is near.
     const time = clock(Math.ceil(bossIn));

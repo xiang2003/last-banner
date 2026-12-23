@@ -19,6 +19,12 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "1.17.1",
+    date: "2026-12-24",
+    name: "裂縫裡不再誤觸",
+    news: [{ art: RIFT_ICON, text: "裂縫裡用不到的 F 和空白鍵會停用，軍勢不再白花" }],
+  },
+  {
     version: "1.17.0",
     date: "2026-12-24",
     name: "寶箱大升級",

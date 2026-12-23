@@ -487,7 +487,7 @@ export class Session {
         this.tower.inside
           ? floorHp(this.tower.floor)
           : enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul,
-      playing: () => this.state === "playing",
+      commanding: () => this.commanding,
       announce: (text: string) => this.announce(text),
       tell: (text: string) => {
         if (parts.time.value < this.announceUntil) return false;
@@ -1213,9 +1213,14 @@ export class Session {
     return foe;
   }
 
-  /** Switch between shield wall and spread (only while playing). */
+  /** The army is at hand: nothing is being chosen, and the hero is in no world that it waits outside of. */
+  get commanding(): boolean {
+    return this.state === "playing" && !this.rift.inside;
+  }
+
+  /** Switch between shield wall and spread (only while the army is at hand). */
   toggleFormation(): void {
-    if (this.state === "playing") this.parts.army.toggleFormation();
+    if (this.commanding) this.parts.army.toggleFormation();
   }
 
   /** Weapons the hero has, for the UI. */

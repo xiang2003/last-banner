@@ -114,7 +114,7 @@ export class ColossusShow implements GiantShow {
       ...parts,
       meter: new DamageMeter(),
       tower: { inside: false, x: 0, z: 0, radius: 0 },
-      playing: () => true,
+      commanding: () => true,
       tell: () => true,
     });
     this.view = new ColossusView(this.colossus, parts.hero, () => source);

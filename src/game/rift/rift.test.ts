@@ -144,6 +144,28 @@ describe("異界裂縫", () => {
     expect(Math.abs(soldier.position.x - run.hero.position.x)).toBeGreaterThan(1000);
   });
 
+  it.each(RIFT_IDS)("%s: the army can be neither called nor ordered about from in there", (id) => {
+    const run = quiet();
+    const { session } = run;
+    for (const soldier of ["footman", "archer", "grunt"] as const) session.loadout.roster.recruit(soldier);
+    session.army.sync(session.loadout.roster, 0, 0);
+    const { formation } = session.army;
+    through(id, run);
+    session.colossus.gauge = 1;
+    expect(session.colossus.ready).toBe(true);
+    expect(session.colossus.call()).toBe(false);
+    session.toggleFormation();
+    expect(session.colossus).toMatchObject({ gauge: 1, phase: "none" });
+    expect(session.army.formation).toBe(formation);
+
+    // Back on the battlefield both work as ever.
+    play(run, RIFT.seconds + 2);
+    expect(session.rift.inside).toBe(false);
+    session.toggleFormation();
+    expect(session.army.formation).not.toBe(formation);
+    expect(session.colossus.call()).toBe(true);
+  });
+
   it("an omen that rules lets go in there, and takes hold again afterwards", () => {
     const run = quiet();
     const { session, swarm } = run;

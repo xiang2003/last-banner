@@ -1161,6 +1161,10 @@ body {
   cursor: pointer;
 }
 
+.armyless .ui-dial {
+  display: none;
+}
+
 .ui-dial:active {
   transform: translateY(1px);
 }
