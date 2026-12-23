@@ -1,0 +1,71 @@
+import * as THREE from "three";
+import { BALANCE } from "../content/balance";
+import type { OmenId } from "../content/omens";
+import { Gems } from "../game/Gems";
+import { Hazards } from "../game/Hazards";
+import type { MoveVector } from "../game/Input";
+import type { OmenHost } from "../game/omens/Omen";
+import { Omens } from "../game/omens/Omens";
+import { HazardView } from "../render/HazardView";
+import { OmenView } from "../render/OmenView";
+
+/** Seconds of quiet between two of the same omen. */
+const QUIET = 1.5;
+/** 不動如山: the hero stands, then takes a few steps, over and over (seconds). */
+const STAND = 2.8;
+const STEPS = 0.6;
+
+/** An omen on a gallery's battlefield, again and again: its rules, what they need of a run, its looks. */
+export class OmenShow {
+  readonly group = new THREE.Group();
+  readonly omens: Omens;
+  private readonly hazards = new Hazards();
+  private readonly hazardView = new HazardView(this.hazards);
+  private readonly gems = new Gems({
+    capacity: 200,
+    magnetSpeed: BALANCE.xp.magnetSpeed,
+    collectRadius: BALANCE.xp.collectRadius,
+  });
+  private readonly view: OmenView;
+  private quiet = QUIET;
+
+  constructor(
+    private readonly id: OmenId,
+    private readonly parts: Omit<OmenHost, "hazards" | "gems" | "stillWeapons">,
+    capacity: number,
+  ) {
+    const { hazards, gems } = this;
+    this.omens = new Omens({ ...parts, hazards, gems, stillWeapons: () => undefined });
+    // The page's battlefields share their light: here the film over the ground has to do.
+    const world = {
+      sky: new THREE.Color(),
+      ambient: new THREE.HemisphereLight(),
+      sun: new THREE.DirectionalLight(),
+    };
+    const own = { sky: 0, ambient: [0, 0], sun: 0 } as const;
+    this.view = new OmenView(this.omens, parts.swarm, world, () => own, capacity);
+    this.group.add(this.hazardView.group, gems.mesh, this.view.group);
+    parts.hero.immortal = true;
+  }
+
+  /** What becomes of the hero's `move`. */
+  steer(move: MoveVector, dt: number, now: number): MoveVector {
+    if (this.id === "mountain" && now % (STAND + STEPS) < STAND) move.x = move.z = 0;
+    return this.omens.steer(move, dt, false);
+  }
+
+  /** Before the enemies move. */
+  update(dt: number, now: number, baseHp: number): void {
+    const { omens, parts, hazards, gems } = this;
+    if (omens.phase === "idle" && (this.quiet += dt) >= QUIET) {
+      this.quiet = 0;
+      omens.summon(this.id);
+    }
+    omens.update(dt, now, 0, baseHp);
+    const { x, z } = parts.hero.position;
+    hazards.update(dt, now, parts.hero, parts.army, true, parts.effects);
+    gems.update(dt, now, x, z, BALANCE.hero.pickupRadius);
+    this.hazardView.update(now);
+    this.view.update(dt, now, x, z);
+  }
+}

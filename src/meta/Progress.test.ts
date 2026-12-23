@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ARMORY, ARMORY_IDS, MERIT, NO_BOOSTS, UNLOCKS, boostsFor, openingDraft } from "../content/armory";
 import { FACTIONS, SOLDIERS } from "../content/army";
+import { OMEN_IDS } from "../content/omens";
 import { STAGES } from "../content/stages";
 import type { RunReport } from "../game/Session";
 import { LESSON_IDS } from "../content/tutorial";
@@ -424,5 +425,26 @@ describe("records of the tower", () => {
       holder: "commander",
     });
     expect(readSave({ ...emptySave(), tower: 7 })!.tower).toEqual({ best: {}, holder: null });
+  });
+});
+
+describe("the omens seen", () => {
+  it("add up over the runs, and all of them make an achievement", () => {
+    const store = memoryStore();
+    const p = new Progress(store);
+    const [last, ...others] = OMEN_IDS;
+    expect(p.recordRun(report({ omens: others })).achievements).not.toContain("觀天者");
+    expect(p.recordRun(report()).achievements).not.toContain("觀天者");
+    expect(p.recordRun(report({ omens: [last, others[0]] })).achievements).toContain("觀天者");
+    expect(new Progress(store).data.omens).toHaveLength(OMEN_IDS.length);
+  });
+
+  it("are none in a save from before the omens, and mended in a broken one", () => {
+    const old: Record<string, unknown> = { ...emptySave() };
+    delete old.omens;
+    expect(readSave(old)!.omens).toEqual([]);
+    expect(readSave({ ...emptySave(), omens: ["eclipse", "nope", "eclipse", 3] })!.omens).toEqual([
+      "eclipse",
+    ]);
   });
 });

@@ -58,27 +58,29 @@ export class OmenHud {
     const over = state === "dead" || state === "won";
     const id = omens.showing && !over ? omens.id : null;
     if (id !== this.shown) this.show(id);
-    // coming: the notice alone; new: both; on: the chip alone.
+    // on: the chip alone (a draft covers the field, and the words wait for its end).
     const stage = !id
       ? ""
-      : omens.phase === "coming"
-        ? "coming"
-        : omens.ruled < OMEN.noticeFor
-          ? "new"
-          : "on";
+      : state !== "playing"
+        ? "on"
+        : omens.phase === "coming"
+          ? "coming"
+          : omens.ruled < OMEN.noticeFor
+            ? "new"
+            : "on";
     if (stage !== this.stage) {
       this.stage = stage;
       this.notice.classList.toggle("show", stage === "coming" || stage === "new");
-      this.notice.classList.toggle("ruling", stage === "new");
       this.chip.classList.toggle("show", id !== null);
       this.chip.classList.toggle("coming", stage === "coming");
       // The boss countdown gives its line to the chip.
       this.countdown.classList.toggle("behind", id !== null);
     }
     if (!id) return;
-    const time = stage === "coming" ? `${Math.ceil(omens.left)} 秒後` : clock(Math.ceil(omens.left));
+    const coming = omens.phase === "coming";
+    const time = coming ? `${Math.ceil(omens.left)} 秒後` : clock(Math.ceil(omens.left));
     if (this.chipTime.textContent !== time) this.chipTime.textContent = time;
-    const share = stage === "coming" ? 1 : omens.left / OMEN.seconds;
+    const share = coming ? 1 : omens.left / OMEN.seconds;
     this.chipFill.style.transform = `scaleX(${Math.max(0, share).toFixed(3)})`;
   }
 

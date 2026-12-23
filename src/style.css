@@ -2686,6 +2686,8 @@ html {
     transform 0.3s,
     visibility 0s 0.3s;
   pointer-events: none;
+  /* On a phone it lies over the two lists. */
+  z-index: 1;
 }
 
 .ui-omen-notice.show {

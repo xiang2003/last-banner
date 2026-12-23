@@ -1,6 +1,7 @@
 import type { RunReport } from "../game/Session";
 import type { SaveData } from "../meta/Progress";
 import { HERO_IDS } from "./heroes";
+import { OMEN_IDS } from "./omens";
 import { MAX_RANK } from "./ranks";
 import { SECRET_IDS } from "./secrets";
 import { STAGE_IDS, stageDef } from "./stages";
@@ -61,6 +62,14 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     merit: 150,
     goal: SECRET_IDS.length,
     count: (s) => s.secrets.length,
+  },
+  {
+    id: "allOmens",
+    name: "觀天者",
+    text: "見過每一種天降異象",
+    merit: 100,
+    goal: OMEN_IDS.length,
+    count: (s) => s.omens.length,
   },
   {
     id: "kills10k",

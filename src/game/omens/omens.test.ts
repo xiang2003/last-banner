@@ -14,6 +14,7 @@ import {
   win,
   type Run,
 } from "../../test-support/towerRun";
+import { Bot } from "../Bot";
 import type { Ghosts } from "./ghosts";
 import type { Giants } from "./giants";
 import type { Gold } from "./gold";
@@ -280,6 +281,24 @@ describe("不動如山", () => {
     expect(rule.might).toBe(0);
     expect(run.session.meter.list("omen").map((r) => r.id)).toEqual(["mountain"]);
     expect(run.session.meter.list("weapon").every((r) => r.damage === 0)).toBe(true);
+  });
+});
+
+describe("the bot in 不動如山", () => {
+  it("stands until the might is full, then takes the step that frees it", () => {
+    const run = quiet();
+    const bot = new Bot(1);
+    run.session.omens.summon("mountain");
+    for (let k = 0; k < 6; k++) enemy(run, 3 + k * 0.3, 1);
+    const move = { x: 0, z: 0 };
+    let stood = 0;
+    for (let t = 0; t < MOUNTAIN.full + 0.5 && run.cues.count("omenQuake") === 0; t += DT) {
+      bot.steer(run.session, run.swarm, run.gems, move, DT);
+      if (move.x === 0 && move.z === 0) stood += DT;
+      step(run, move);
+    }
+    expect(stood).toBeGreaterThan(MOUNTAIN.full - 0.1);
+    expect(run.cues.count("omenQuake")).toBe(1);
   });
 });
 
