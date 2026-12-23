@@ -51,7 +51,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
  * every tier's effect.
  */
 export class SynergyPanel {
-  private readonly root: HTMLDivElement;
+  readonly root: HTMLDivElement;
   private key = "";
 
   constructor(parent: HTMLElement) {
