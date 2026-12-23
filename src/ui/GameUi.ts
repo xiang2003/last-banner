@@ -386,7 +386,7 @@ export class GameUi {
       ...(outcome.rankOpened ? [`戰旗${outcome.rankOpened}開啟`] : []),
     ];
     if (notes.length > 0) el(this.meritBox, "div", "ui-merit-notes", notes.join("　"));
-    bannerLeft(this.meritBox, outcome.legacy, this.session.stage.name);
+    bannerLeft(this.meritBox, outcome.legacy, this.session.stage.name, this.portraits);
   }
 
   update(): void {

@@ -60,7 +60,8 @@ src/
                        精英與 Boss 的骨骼模型（EnemyModels）、危險區域外觀（HazardView）、
                        熔岩裂口（VentView）、毒池（PoolView）、光柱（PillarView）、
                        場上特效（spectacles 是 cue → 畫面的對照表，Effects 是積木，vfx/ 是 GPU 實例池）、
-                       像素特效（fxLibrary 清單、FxPool 預算、PixelFxLayer 疊加層）
+                       像素特效（fxLibrary 清單、FxPool 預算、PixelFxLayer 疊加層）、
+                       單位肖像（Portraits）與選單的鏡頭（MenuCamera）
   feel/                手感：Feel 把 cue 轉成特效、音效、震動、停頓；responses.ts 是對照表；
                        Shake（鏡頭震動，不累加）、HitStop（停頓）
   audio/               程式合成音效：Sfx（混音匯流排）、sounds（每種聲音的合成）、VoiceLimiter；
@@ -68,7 +69,7 @@ src/
   meta/                局外成長：Progress（存檔的讀寫、版本遷移、戰功、軍備與解鎖的購買、
                        紀錄與圖鑑、匯出／匯入），純邏輯，Node 可測
   ui/                  DOM 介面：血條、經驗條、升級卡片（含重抽／放逐）、結算畫面（含戰功）、
-                       暫停選單、設定（localStorage）、標題畫面（TitleScreen）、營地（CampScreen）、
+                       暫停選單、設定（localStorage）、標題畫面（TitleScreen）、營地（CampScreen 與 camp/）、
                        英雄選擇（HeroSelect）、戰場選擇（StageSelect）；dom.ts 的 watchTouch 在觸控時
                        給 <html> 加 `touch`，按鍵提示（`key` 類別）隱藏、觸控提示（`touch-only`）顯示
   world/               場景：Ground（依戰場換色的地面與石頭）、Scenery（自然裝飾的擺放、調色，合成一個 BatchedMesh）
@@ -216,6 +217,12 @@ renderer.setAnimationLoop
 - **武器進化**（`content/evolutions.ts`、`weapons/evolved/`）：
   - `Loadout.evolvable()` 列出滿級且未進化的武器。Session 在擊殺時（`maybeDropSoul`）為其中第一把「還沒有魂晶在路上」的武器擲骰：精英與 Boss 必掉、一般敵人 0.4%、250 次擊殺保底。
   - 魂晶（`SoulCrystals`）記得綁定的武器；撿到時排入 `evolve` 抽卡，卡片是該武器的 3 種型態（`Offer` 的 `evolve` 種類）。
+  - 選單與卡片：
+    - `src/render/Portraits.ts`：頭像。介面只認得 `PortraitSource.paint(img, 誰)`，模型載入後才畫，一幀最多一張。模型由 `GameAssets.unitOf` 取得，`LoadQueue.arrival` 等它載入。
+    - `src/render/MenuCamera.ts`：選單後面的鏡頭。`menuPose` 決定英雄在每個畫面站哪裡；要出現在選單背景的物件得打開 `MENU_LAYER`（`main.ts` 的 `inMenus`）。
+    - `src/ui/art.ts`：圖示、頭像、小格、標籤四個積木。`src/ui/draftCard.ts`：一張抽卡。`src/ui/camp/`：`Showcase`（圖示格加說明欄）與五個分頁的內容。
+    - `src/content/menuIcons.ts`、`cardIcons.ts`：選單與卡片的圖示；`mainColour` 取一張圖的主色當底色。
+    - 樣式分三個檔：`src/style.css`（戰鬥畫面與共用外框）、`src/menus.css`（選單）、`src/cards.css`（抽卡）。每個檔案最後依序是窄螢幕（寬 600 以下）與矮螢幕（高 520 以下）的排法。
   - 萬軍化身：
     - `src/content/colossi.ts`：所有數值、七尊的名稱與說明。`src/game/colossus/Colossus.ts`：軍勢、呼叫、走位、出手、結束；`greatMoves.ts`：七個大招，各是一個小函式；`colossusCues.ts`：提示名稱。
     - `src/game/army/Army.ts` 的 `gather`／`release`：士兵進入與離開巨像。`Session` 只轉交傷害、更新與重置。

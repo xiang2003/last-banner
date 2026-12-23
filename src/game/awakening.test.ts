@@ -67,9 +67,8 @@ describe("passive awakenings", () => {
     expect(loadout.awakened()).toEqual(["magnet"]);
 
     const last = describeOffer({ kind: "passive", id: "swift", level: PASSIVES.swift.levels.length });
-    expect(last.awaken).toBe(true);
     expect(last.note).toContain(PASSIVES.swift.awakening.name);
-    expect(describeOffer({ kind: "passive", id: "swift", level: 4 }).awaken).toBeUndefined();
+    expect(describeOffer({ kind: "passive", id: "swift", level: 4 }).note).toBeUndefined();
   });
 
   it("taking the last level announces the awakening", () => {

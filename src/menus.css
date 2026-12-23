@@ -1905,3 +1905,56 @@
     bottom: auto;
   }
 }
+
+/* The smallest phones held sideways. */
+@media (max-height: 520px) and (max-width: 760px) {
+  .title-daily {
+    gap: 10px;
+  }
+
+  .title-daily-face {
+    width: 40px;
+    height: 40px;
+  }
+
+  .title-daily-curse {
+    height: 25px;
+  }
+
+  .title-daily-name {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+
+  .title-daily-line {
+    font-size: 12px;
+  }
+
+  .title-daily-best {
+    padding-left: 10px;
+    font-size: 14px;
+  }
+
+  /* The name on one line, what they are good at under it. */
+  .pick-name {
+    flex-wrap: wrap;
+    gap: 3px 8px;
+    font-size: 19px;
+  }
+
+  .pick-go {
+    width: 70px;
+  }
+
+  .pick-ranks {
+    gap: 2px;
+  }
+
+  .pick-rank {
+    padding: 4px 2px;
+  }
+
+  .pick-flag {
+    height: 17px;
+  }
+}

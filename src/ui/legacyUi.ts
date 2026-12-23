@@ -35,10 +35,10 @@ export function legacyFoot(card: HTMLElement, whose = ""): void {
 }
 
 /** One thing a banner holds: its picture and its name. */
-function gift(parent: HTMLElement, { what, id, name }: Bequest, portraits?: PortraitSource): void {
+function gift(parent: HTMLElement, { what, id, name }: Bequest, portraits: PortraitSource): void {
   const chip = el(parent, "span", "ui-legacy-gift");
-  if (what !== "soldier") chip.append(iconImage(`${what[0]}:${id}`, "ui-legacy-icon", ""));
-  else if (portraits) portrait(chip, portraits, { kind: "soldier", id }, "ui-legacy-icon");
+  if (what === "soldier") portrait(chip, portraits, { kind: "soldier", id }, "ui-legacy-icon");
+  else chip.append(iconImage(`${what[0]}:${id}`, "ui-legacy-icon", ""));
   el(chip, "span", "", name);
 }
 
@@ -56,7 +56,12 @@ export function bannerWaiting(
 }
 
 /** After a defeat: the banner that stays behind, and what the next army can take from it. */
-export function bannerLeft(parent: HTMLElement, banner: FallenBanner | null, stage: string): void {
+export function bannerLeft(
+  parent: HTMLElement,
+  banner: FallenBanner | null,
+  stage: string,
+  portraits: PortraitSource,
+): void {
   parent.classList.toggle("legacy", banner !== null);
   if (!banner) return;
   const box = el(parent, "div", "ui-legacy");
@@ -67,5 +72,5 @@ export function bannerLeft(parent: HTMLElement, banner: FallenBanner | null, sta
   const picks = banner.generation >= LEGACY.twoFrom ? "兩項" : "一項";
   el(box, "div", "ui-legacy-text", `下次在這裡出征，找到它、升起它，就能繼承其中${picks}：`);
   const gifts = el(box, "div", "ui-legacy-gifts");
-  for (const g of bequest(banner)) gift(gifts, g);
+  for (const g of bequest(banner)) gift(gifts, g, portraits);
 }

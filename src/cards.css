@@ -47,11 +47,15 @@
   display: none;
 }
 
+/* A row; on a tablet held upright, two. */
 .ui-cards {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: stretch;
   gap: 16px;
+  box-sizing: border-box;
+  max-width: 100%;
   padding: 0 12px;
 }
 
@@ -551,7 +555,7 @@
 @media (max-width: 600px) {
   /* The title lies over the clock here: darker, so that only one of them is read. */
   .ui-levelup {
-    gap: 10px;
+    gap: 8px;
     background: rgb(8 6 12 / 0.84);
   }
 
@@ -572,8 +576,8 @@
 
   .ui-cards {
     align-self: stretch;
-    flex-direction: column;
-    gap: 7px;
+    flex-flow: column nowrap;
+    gap: 6px;
     padding: 0 4px;
   }
 
@@ -603,8 +607,8 @@
   .ui-card-words {
     align-items: flex-start;
     justify-content: center;
-    gap: 5px;
-    padding: 8px 11px 9px;
+    gap: 4px;
+    padding: 7px 11px 8px;
   }
 
   .ui-card-title {
@@ -688,7 +692,7 @@
 /* A phone held sideways: little height, so the pictures are low and the words small. */
 @media (max-height: 520px) {
   .ui-levelup {
-    gap: 7px;
+    gap: 6px;
     background: rgb(8 6 12 / 0.84);
   }
 
@@ -710,13 +714,32 @@
     font-size: 12px;
   }
 
+  /* One row: five recruits get narrower, and on the smallest phones the row slides. The padding is
+     for the glow around a card. */
   .ui-cards {
+    flex-wrap: nowrap;
+    justify-content: safe center;
     gap: 9px;
-    padding: 0;
+    padding: 4px;
+    overflow-x: auto;
+  }
+
+  /* Beside the title: a row of their own would push the cards off the screen. */
+  .ui-levelup .ui-tools {
+    position: absolute;
+    top: var(--edge-top);
+    right: calc(var(--edge-right) + 4px);
+    gap: 8px;
+  }
+
+  .ui-tools .menu-button {
+    padding: 5px 12px;
+    font-size: 13px;
   }
 
   .ui-card {
     width: 182px;
+    min-width: 142px;
   }
 
   .ui-levelup .ui-cards .ui-card-art {

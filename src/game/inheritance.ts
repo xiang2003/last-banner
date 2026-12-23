@@ -127,7 +127,6 @@ export function describeHeirloom(offer: InheritOffer): {
   tag: string;
   text: string;
   note: string;
-  awaken?: boolean;
   lines?: { name: string; text: string }[];
 } {
   const { before, after, from } = offer;
@@ -162,7 +161,6 @@ export function describeHeirloom(offer: InheritOffer): {
     tag: awaken ? `${tag}・覺醒` : tag,
     text: after - before > 1 && !each.includes("；") ? `每級：${each}` : each,
     note,
-    awaken,
     lines: awaken ? [{ name: `覺醒「${awakening.name}」`, text: awakening.text }] : undefined,
   };
 }

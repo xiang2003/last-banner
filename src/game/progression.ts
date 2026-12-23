@@ -410,12 +410,6 @@ export function describeOffer(offer: Offer): {
   tag: string;
   text: string;
   note?: string;
-  /** The card awakens a passive (its last level). */
-  awaken?: boolean;
-  /** An endless boost. */
-  endless?: boolean;
-  /** A corruption card (a curse, or refusing one). */
-  curse?: boolean;
   /** Further lines, each with a name (通天塔's laws). */
   lines?: { name: string; text: string }[];
 } {
@@ -453,15 +447,15 @@ export function describeOffer(offer: Offer): {
   if (offer.kind === "curse") {
     const curse = CURSES[offer.id];
     const merit = Math.round(CORRUPTION.merit * 100);
-    return { title: curse.name, tag: `腐化・功勳 +${merit}%`, text: curse.text, curse: true };
+    return { title: curse.name, tag: `腐化・功勳 +${merit}%`, text: curse.text };
   }
   if (offer.kind === "refuse") {
-    return { title: "拒絕腐化", tag: "維持現狀", text: "不接受詛咒，功勳也不加成", curse: true };
+    return { title: "拒絕腐化", tag: "維持現狀", text: "不接受詛咒，功勳也不加成" };
   }
   if (offer.kind === "heal") return { title: "急救", tag: "回復", text: `回復 ${offer.amount} 生命` };
   if (offer.kind === "endless") {
     const boost = ENDLESS_BOOSTS[offer.id];
-    return { title: boost.name, tag: `無盡強化 ×${offer.stacks}`, text: boost.text, endless: true };
+    return { title: boost.name, tag: `無盡強化 ×${offer.stacks}`, text: boost.text };
   }
   if (offer.kind === "evolve") {
     const form = formInfo(offer.id, offer.form);
@@ -507,7 +501,6 @@ export function describeOffer(offer: Offer): {
       tag: `Lv ${offer.level}・覺醒`,
       text: def.describe(offer.level),
       note: `覺醒「${awakening.name}」${awakening.text}`,
-      awaken: true,
     };
   }
   return { title: def.name, tag, text: def.describe(offer.level) };

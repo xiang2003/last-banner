@@ -1976,6 +1976,10 @@ html {
   border-color: var(--ui-gold);
 }
 
+.ui-card.fetching .ui-card-words {
+  opacity: 0.35;
+}
+
 .ui-card.fetching::after {
   content: "集結中…";
   position: absolute;
