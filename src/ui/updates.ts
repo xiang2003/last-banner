@@ -1,0 +1,84 @@
+import { HUD_ICONS, type PixelArt } from "../content/icons";
+import { PASSIVE_ICONS } from "../content/loadoutIcons";
+import { MENU_ICONS } from "../content/menuIcons";
+import { OMEN_ICONS } from "../content/omenIcons";
+import { RIFT_ICON, RIFT_ICONS } from "../content/riftIcons";
+import { CHEST_ICON } from "../render/markers";
+
+/** One released version, as its players are told of it: a line and a picture for each thing worth a look. */
+export interface Update {
+  version: string;
+  date: string;
+  name: string;
+  news: readonly { art: PixelArt; text: string }[];
+}
+
+/**
+ * 更新日誌, newest first. The first one is the version being shipped (a test holds it to package.json), so
+ * every release writes its own; CHANGELOG.md has the details.
+ */
+export const UPDATES: readonly Update[] = [
+  {
+    version: "1.17.0",
+    date: "2026-12-24",
+    name: "寶箱大升級",
+    news: [
+      { art: CHEST_ICON, text: "寶箱直接升級你已有的技能，一次 1～3 項" },
+      { art: MENU_ICONS.scroll, text: "首頁新增更新日誌，有新版本時會自動打開" },
+    ],
+  },
+  {
+    version: "1.16.0",
+    date: "2026-12-24",
+    name: "插旗闖無盡",
+    news: [
+      { art: MENU_ICONS.flag, text: "戰旗和無盡可以同時開" },
+      { art: MENU_ICONS.trophy, text: "在無盡裡打倒首領，也算通過那一階" },
+    ],
+  },
+  {
+    version: "1.15.0",
+    date: "2026-12-24",
+    name: "鬼影迷宮",
+    news: [{ art: RIFT_ICONS.maze, text: "第六個異界：吃光點、躲鬼魂，吃到大光球就換你追" }],
+  },
+  {
+    version: "1.14.0",
+    date: "2026-12-24",
+    name: "雪球與棋盤",
+    news: [
+      { art: RIFT_ICONS.snowball, text: "踩著雪球滾，把敵人黏在球上" },
+      { art: RIFT_ICONS.chess, text: "走上棋盤，敵人照西洋棋的走法移動" },
+    ],
+  },
+  {
+    version: "1.13.0",
+    date: "2026-12-24",
+    name: "異界裂縫",
+    news: [{ art: RIFT_ICON, text: "戰鬥中途空氣裂開，走進去用另一套規則玩半分鐘" }],
+  },
+  {
+    version: "1.12.0",
+    date: "2026-12-24",
+    name: "另一個你",
+    news: [{ art: OMEN_ICONS.mirror, text: "兩種新天象：鏡子裡的倒影，和兩秒前的你" }],
+  },
+  {
+    version: "1.11.0",
+    date: "2026-12-24",
+    name: "叫陣與降將",
+    news: [{ art: HUD_ICONS.crown, text: "小頭目前來單挑；打倒之後可以收他為將" }],
+  },
+  {
+    version: "1.10.0",
+    date: "2026-12-23",
+    name: "百般招式",
+    news: [{ art: HUD_ICONS.skull, text: "十四種敵人和所有首領都有了自己的招式" }],
+  },
+  {
+    version: "1.9.0",
+    date: "2026-12-23",
+    name: "駕馭巨獸",
+    news: [{ art: PASSIVE_ICONS.haste, text: "打倒會衝鋒的巨獸，就能騎上去橫衝直撞" }],
+  },
+];

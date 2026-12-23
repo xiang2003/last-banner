@@ -5,6 +5,23 @@ const STONE = { k: OUTLINE, g: 0xa8a4b4, h: 0x767084, y: 0xffd878 };
 
 /** What the menus and cards show in place of words. */
 export const MENU_ICONS = {
+  /** 更新日誌. */
+  scroll: {
+    rows: [
+      ".oooooooooo.",
+      "opppppppppdo",
+      "opppppppppdo",
+      ".opiiiiipo..",
+      ".opppppppo..",
+      ".opiiiiipo..",
+      ".opppppppo..",
+      ".opiiipppo..",
+      ".opppppppooo",
+      ".oppppppppdo",
+      "..oooooooooo",
+    ],
+    palette: { o: 0x5a3a1c, p: 0xf0dcae, d: 0xc9a86a, i: 0x8a6a40 },
+  },
   /** 戰功. */
   medal: {
     rows: [

@@ -102,6 +102,8 @@ export interface SaveData {
   ranks: Partial<Record<StageId, number>>;
   /** The rank picked last time (0: none). */
   rank: number;
+  /** The version up to which 更新日誌 keeps quiet, as the player asked ("": it opens by itself). */
+  news: string;
   /** Achievements reached. */
   achievements: string[];
   daily: DailyRecord;
@@ -154,6 +156,7 @@ export function emptySave(): SaveData {
     heroWins: [],
     ranks: {},
     rank: 0,
+    news: "",
     achievements: [],
     daily: { date: "", seconds: 0, kills: 0, won: false, days: 0, wins: 0 },
     tower: { best: {}, holder: null },
@@ -258,6 +261,7 @@ export function readSave(raw: unknown): SaveData | null {
     }
   }
   save.rank = Math.min(count(data.rank), MAX_RANK);
+  if (typeof data.news === "string") save.news = data.news.slice(0, 16);
   save.legacies = readBanners(data.legacies);
   const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
   if (daily) {
@@ -465,6 +469,18 @@ export class Progress {
   pickRank(rank: number): void {
     if (this.data.rank === rank) return;
     this.data.rank = rank;
+    this.save();
+  }
+
+  /** Whether there is an update to `version` to tell of: a newcomer has nothing to compare it with. */
+  newsWaiting(version: string): boolean {
+    return this.data.records.runs > 0 && this.data.news !== version;
+  }
+
+  /** Keep 更新日誌 from opening by itself as long as the game is at `version` ("": let it). */
+  muteNews(version: string): void {
+    if (this.data.news === version) return;
+    this.data.news = version;
     this.save();
   }
 

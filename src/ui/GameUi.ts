@@ -47,6 +47,8 @@ const KILL_POP = 100;
 const COPY_LABEL = "複製本局紀錄";
 /** Seconds between card entrances. */
 const CARD_STAGGER = 0.06;
+/** A chest's upgrades come out one by one. */
+const GIFT_STAGGER = 0.2;
 /** Card taps this soon (ms) after a draft opens are ignored. */
 const TAP_GUARD_MS = 350;
 /** A boss pointer shows only when the enemy is further out than this share of the half-screen. */
@@ -216,6 +218,7 @@ export class GameUi {
   private formationIcon: HTMLImageElement;
   private readonly levelUpHint: HTMLDivElement;
   private readonly tools: HTMLDivElement;
+  private readonly takeButton: HTMLButtonElement;
   private readonly rerollButton: HTMLButtonElement;
   private readonly banishButton: HTMLButtonElement;
   /** The next card picked is banished instead of taken. */
@@ -336,6 +339,7 @@ export class GameUi {
     this.draftNote = el(this.levelUp, "div", "ui-draft-note");
     this.cards = el(this.levelUp, "div", "ui-cards");
     this.tools = el(this.levelUp, "div", "ui-tools");
+    this.takeButton = button(this.tools, "menu-button primary", "收下", () => this.takeAll(), "Enter");
     this.rerollButton = button(this.tools, "menu-button small", "", () => this.reroll());
     this.banishButton = button(this.tools, "menu-button small", "", () => this.toggleBanish());
     this.levelUpHint = el(this.levelUp, "div", "ui-modal-hint");
@@ -359,6 +363,7 @@ export class GameUi {
       const digit = /^Digit([1-9])$/.exec(e.code);
       if (this.session.state === "levelup") {
         if (digit) this.pick(Number(digit[1]) - 1);
+        else if (e.code === "Enter" || e.code === "Space") this.takeAll();
         else if (e.code === "KeyR") this.reroll();
         else if (e.code === "KeyB") this.toggleBanish();
       } else if (this.ended && e.code === "Enter") {
@@ -856,7 +861,7 @@ export class GameUi {
                 : recruit
                   ? "招募！選擇一名兵種"
                   : chest
-                    ? "寶箱！選擇一項"
+                    ? `寶箱！${s.offers.length > 1 ? `${s.offers.length} 項技能一起升級` : "一項技能升級"}`
                     : evolve
                       ? evolveTitle(s, s.evolving!)
                       : "升級！選擇一項";
@@ -879,7 +884,7 @@ export class GameUi {
     this.cards.replaceChildren();
     s.offers.forEach((offer, i) => {
       const card = draftCard(this.cards, offer, i, s, this.portraits);
-      card.style.animationDelay = `${i * CARD_STAGGER}s`;
+      card.style.animationDelay = `${i * (chest ? GIFT_STAGGER : CARD_STAGGER)}s`;
       card.addEventListener("mouseenter", () => this.sound?.play("uiMove"));
       card.addEventListener("click", () => {
         // A finger still on the screen from steering must not pick a card that just appeared under it.
@@ -927,6 +932,12 @@ export class GameUi {
     return true;
   }
 
+  /** A chest's upgrades leave nothing to choose: one press takes them all. */
+  private takeAll(): void {
+    if (this.session.draft !== "chest" || performance.now() - this.draftShownAt < TAP_GUARD_MS) return;
+    this.pick(0);
+  }
+
   private reroll(): void {
     if (!this.session.reroll()) return;
     this.banishing = false;
@@ -945,11 +956,13 @@ export class GameUi {
   private renderTools(): void {
     const s = this.session;
     const { rerolls, banishes } = s.boosts;
-    this.tools.style.display = rerolls > 0 || banishes > 0 ? "flex" : "none";
-    this.rerollButton.style.display = rerolls > 0 ? "" : "none";
+    const gift = s.draft === "chest";
+    this.tools.style.display = gift || rerolls > 0 || banishes > 0 ? "flex" : "none";
+    this.takeButton.style.display = gift ? "" : "none";
+    this.rerollButton.style.display = rerolls > 0 && !gift ? "" : "none";
     toolLabel(this.rerollButton, MENU_ICONS.dice, `重抽 ×${s.rerolls}`, "R");
     this.rerollButton.disabled = !s.canReroll;
-    this.banishButton.style.display = banishes > 0 ? "" : "none";
+    this.banishButton.style.display = banishes > 0 && !gift ? "" : "none";
     toolLabel(this.banishButton, MENU_ICONS.banish, this.banishing ? "取消放逐" : `放逐 ×${s.banishes}`, "B");
     this.banishButton.disabled = !this.banishing && !s.offers.some((_, i) => s.canBanish(i));
     this.banishButton.classList.toggle("danger", this.banishing);

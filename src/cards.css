@@ -436,6 +436,29 @@
   color: #ffb84a;
 }
 
+/* A chest's upgrades are not a choice: they jump out one by one, and none has a number. */
+.ui-levelup.chest .ui-card {
+  animation: ui-gift 0.45s cubic-bezier(0.2, 1.3, 0.5, 1) backwards;
+}
+
+.ui-levelup.chest .ui-card-key {
+  display: none;
+}
+
+@keyframes ui-gift {
+  from {
+    opacity: 0;
+    transform: translateY(34px) scale(0.55);
+    filter: brightness(2.6);
+  }
+
+  55% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.06);
+    filter: brightness(1.5);
+  }
+}
+
 .ui-levelup.opening .ui-modal-title {
   color: #a5ea86;
 }

@@ -75,6 +75,7 @@ import {
   curseOffers,
   draftKindAt,
   isOpeningDraft,
+  isRaise,
   offerKey,
   type DraftKind,
   type Offer,
@@ -944,18 +945,22 @@ export class Session {
     effects?.update(dt, hero.position.x, hero.position.z);
   }
 
-  /** Take card `index` of the open draft. Ignored unless a draft is open. */
+  /** Take card `index` of the open draft; whichever it is, a chest's are all taken. Ignored unless one is open. */
   choose(index: number): void {
     if (this.state !== "levelup") return;
     const offer = this.offers[index];
     if (!offer) return;
-    this.loadout.apply(offer);
+    const gains = this.draft === "chest" ? this.offers : [offer];
+    for (const gain of gains) this.loadout.apply(gain);
     if (offer.kind === "recruit") this.recruited.add(offer.id);
     if (this.draft === "startSoldier") this.predrawn.recruit++;
     if (this.draft === "startSkill") this.predrawn.upgrade++;
-    if (offer.kind === "passive" && this.loadout.isAwakened(offer.id)) {
+    const awakened = gains.flatMap((o) =>
+      o.kind === "passive" && this.loadout.isAwakened(o.id) ? [PASSIVES[o.id].awakening.name] : [],
+    );
+    if (awakened.length > 0) {
       const { x, z } = this.parts.hero.position;
-      this.announce(`覺醒：${PASSIVES[offer.id].awakening.name}`);
+      this.announce(`覺醒：${awakened.join("、")}`);
       this.parts.cues?.emit("awaken", x, z);
     }
     if (offer.kind === "tower") this.tower.answer(offer.go);
@@ -997,6 +1002,7 @@ export class Session {
   get canReroll(): boolean {
     return (
       this.state === "levelup" &&
+      this.draft !== "chest" &&
       this.draft !== "evolve" &&
       this.draft !== "corrupt" &&
       this.draft !== "rune" &&
@@ -1023,6 +1029,7 @@ export class Session {
     const offer = this.offers[index];
     return (
       this.state === "levelup" &&
+      this.draft !== "chest" &&
       this.draft !== "rune" &&
       this.banishes > 0 &&
       offer !== undefined &&
@@ -1663,7 +1670,11 @@ export class Session {
     const draft = seededRng(deriveSeed(this.runSeed, stream));
     this.offers = this.loadout.rollOffers(draft, kind);
     // A recruit draft with nobody to recruit falls back to upgrades.
-    this.draft = kind === "recruit" && this.offers[0]?.kind !== "recruit" ? "upgrade" : kind;
+    const [first] = this.offers;
+    // So does a chest that finds nothing of the hero's to raise.
+    const falls =
+      kind === "recruit" ? first?.kind !== "recruit" : kind === "chest" && !(first && isRaise(first));
+    this.draft = falls ? "upgrade" : kind;
   }
 
   /** One weapon's turn, `mul` times as strong; what it does is booked as `source`'s. */

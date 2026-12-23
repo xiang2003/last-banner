@@ -54,8 +54,8 @@ describe("the duel and the generals", () => {
     // (Sixty runs tell to about ±9 points.)
     expect(gain).toBeGreaterThanOrEqual(-10);
     expect(gain).toBeLessThanOrEqual(25);
-    // He comes in nearly every run, and is there to be beaten.
-    expect(duels.length).toBeGreaterThan(runs.length * 0.8);
+    // He comes in nearly every run (on the swamp in five of six, by twice as many), and is there to be beaten.
+    expect(duels.length).toBeGreaterThan(runs.length * 0.72);
     expect(ended("won")).toBeGreaterThan(duels.length * 0.45);
     // One of many who fight, not the one who does it all.
     expect(share).toBeGreaterThan(0.05);
