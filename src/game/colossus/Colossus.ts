@@ -22,8 +22,8 @@ export interface ColossusHost {
   tower: Pick<Tower, "inside" | "x" | "z" | "radius">;
   /** HP of a common enemy, here and now. */
   baseHp(): number;
-  /** The run is on: nothing is being chosen, and it is neither won nor lost. */
-  playing(): boolean;
+  /** The army can be called: the run is on, nothing is being chosen, and it is not waiting elsewhere. */
+  commanding(): boolean;
   /** Announce something. False when something else is being announced: try again later. */
   tell(text: string): boolean;
 }
@@ -188,7 +188,7 @@ export class Colossus implements Giant {
 
   /** Call the army together. False when it is not the time for it. */
   call(): boolean {
-    if (!this.ready || !this.host.playing()) return false;
+    if (!this.ready || !this.host.commanding()) return false;
     const { hero, army, cues } = this.host;
     const { x: hx, z: hz } = hero.position;
     this.faction = this.next;
