@@ -147,7 +147,7 @@ function dataTexture(
 export const VAT_ANIM_ATTRIBUTE = "aAnim";
 /**
  * Per-instance effects: x = 1 to loop the clip, 0 to hold its last frame, plus 2 × a tint (1 =
- * warded, gold; 2 = poisoned, green; 3 = roused, red); y = flash until (s).
+ * warded, gold; 2 = poisoned, green; 3 = roused, red; 4 = a shade, cold and pale); y = flash until (s).
  */
 export const VAT_FX_ATTRIBUTE = "aFx";
 
@@ -214,8 +214,9 @@ varying float vVatTint;`,
       .replace(
         "#include <emissivemap_fragment>",
         /* glsl */ `#include <emissivemap_fragment>
+if (vVatTint > 3.5) diffuseColor.rgb = vec3(0.3, 0.5, 0.78) * (0.3 + dot(diffuseColor.rgb, vec3(0.5)));
 totalEmissiveRadiance += vec3(0.85) * vVatFlash;
-totalEmissiveRadiance += vVatTint > 2.5 ? vec3(0.38, 0.04, 0.03) : vVatTint > 1.5 ? vec3(0.08, 0.35, 0.04) : vVatTint > 0.5 ? vec3(0.45, 0.34, 0.08) : vec3(0.0);`,
+totalEmissiveRadiance += vVatTint > 3.5 ? vec3(0.05, 0.16, 0.3) : vVatTint > 2.5 ? vec3(0.38, 0.04, 0.03) : vVatTint > 1.5 ? vec3(0.08, 0.35, 0.04) : vVatTint > 0.5 ? vec3(0.45, 0.34, 0.08) : vec3(0.0);`,
       );
   };
   material.customProgramCacheKey = () => "vat-toon-fx";

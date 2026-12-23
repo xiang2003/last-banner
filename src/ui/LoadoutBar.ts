@@ -141,6 +141,10 @@ export function offerIcon(offer: Offer): { icon: string; state: SlotState } | nu
       return { icon: `f:${offer.id}:${offer.form}`, state: "evolved" };
     case "fuse":
       return { icon: `x:${offer.id}`, state: "fused" };
+    case "inherit": {
+      const { what: kind, id, after: level } = offer;
+      return kind === "soldier" ? null : offerIcon({ kind, id, level } as Offer);
+    }
     default:
       return null;
   }
