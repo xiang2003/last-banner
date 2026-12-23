@@ -134,13 +134,14 @@ export const ENEMY_ARTS: Partial<Record<EnemyId, Art>> = {
   // 亡者墓園
   boneArcher: {
     name: "箭雨",
+    share: 2,
     kind: "rain",
     look: "bone",
     thrown: "arrow",
     reach: 8.5,
     stand: 0.8,
-    every: 4,
-    damage: 6,
+    every: 3.4,
+    damage: 9,
     count: 3,
     spread: 1.5,
     radius: 0.75,
@@ -153,8 +154,8 @@ export const ENEMY_ARTS: Partial<Record<EnemyId, Art>> = {
     look: "bone",
     reach: 6.5,
     stand: 1,
-    every: 3.2,
-    damage: 12,
+    every: 2.4,
+    damage: 16,
     rows: 3,
     fan: 0.9,
     length: 6.5,
@@ -168,8 +169,8 @@ export const ENEMY_ARTS: Partial<Record<EnemyId, Art>> = {
     look: "bone",
     reach: 9,
     stand: 0.9,
-    every: 3,
-    damage: 10,
+    every: 2.4,
+    damage: 14,
     inner: 1.15,
     radius: 2.5,
     warn: 1.35,
@@ -317,4 +318,18 @@ export const ENEMY_ARTS: Partial<Record<EnemyId, Art>> = {
     inner: 1.55,
     radius: 4.5,
   },
+};
+
+/** How the blows of a boss land. Its ultimates keep the spectacle they have. */
+export const BOSS_LOOKS: Partial<Record<EnemyId, HazardLook>> = {
+  deathKnight: "shadow",
+  lichKing: "bone",
+  abyssExecutioner: "fire",
+  ashDuke: "fire",
+  featheredChief: "venom",
+  sunPriestess: "holy",
+  avenger: "steel",
+  archangel: "holy",
+  ogreMercenary: "steel",
+  archmage: "shadow",
 };

@@ -189,7 +189,7 @@ renderer.setAnimationLoop
 
 ## 危險區域與 Boss（`game/Hazards.ts`、`game/enemies/`）
 
-- **招式**：`content/enemyArts.ts` 的 `ENEMY_ARTS` 決定誰會哪一招；`EnemyAI` 決定何時出招（`swarm.turns` 輪流），`enemies/arts.ts` 的 `begin` 鋪上預告、`release` 放出飛刃與環。危險區塊帶 `look`（陣營的樣子）與 `thrown`（飛過來的東西），只有畫面會讀。
+- **招式**：`content/enemyArts.ts` 的 `ENEMY_ARTS` 決定誰會哪一招；`EnemyAI` 決定何時出招（`swarm.turns` 輪流），`enemies/arts.ts` 的 `begin` 鋪上預告、`release` 放出飛刃與環。危險區塊帶 `look`（陣營的樣子）與 `thrown`（飛過來的東西），只有畫面會讀。首領的標記不必一一指定：`Session.updateBosses` 依 `BOSS_LOOKS` 設好 `hazards.mood`，沒有自帶樣子的標記就用它（終極招式與風暴除外）。同時出招的上限在 `ARTS_AT_ONCE` 與 `BALANCE.enemy.thrusts`。
 - **畫面**：`render/HazardView` 畫標記，`render/EnemyShots` 畫飛行物、擴散的環與標記長滿的部分，`render/vfx/landings.ts` 畫落地。
 
 - **原則：先預告，再傷害。** 所有敵方攻擊都經過 `Hazards`：

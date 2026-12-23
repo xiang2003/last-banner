@@ -144,6 +144,8 @@ export class Hazards {
   readonly shotLook = new Uint8Array(MAX_SHOTS);
   /** Rings on their way outward (read-only outside). */
   readonly waves: Wave[] = [];
+  /** Whose blows are being laid down now: the look of every mark that does not say its own. */
+  mood: HazardLook = "plain";
 
   /** Hero speed multiplier from zones this frame (1 = none). */
   heroSlow = 1;
@@ -561,7 +563,7 @@ export class Hazards {
     h.share = spec.share ?? 0;
     h.ultimate = spec.ultimate ?? false;
     h.color = spec.color ?? 0xff4a3a;
-    h.look = spec.look ?? "plain";
+    h.look = spec.look ?? (spec.ultimate || spec.shape === "storm" ? "plain" : this.mood);
     h.thrown = spec.thrown ?? null;
     h.fromX = spec.fromX ?? h.x;
     h.fromZ = spec.fromZ ?? h.z;

@@ -33,12 +33,12 @@ const chips = (tone: Tone) =>
 const glow = (tone: Tone) =>
   sparkLook({ color: tone.bright, endColor: tone.deep, life: 0.5, size: 0.17, endSize: 0.04, gravity: -1.5 });
 
-/** Points spread evenly over the shape of `h`, about `gap` metres apart, at most `most` of them. */
-export function spots(h: Hazard, gap: number, most: number): [number, number, number][] {
+/** Points spread evenly over the shape of `h`, about `near` metres apart, at most `most` of them. */
+export function spots(h: Hazard, near: number, most: number): [number, number, number][] {
   const out: [number, number, number][] = [];
   const add = (r: number, a: number) => out.push([h.x + Math.cos(a) * r, h.z + Math.sin(a) * r, a]);
   if (h.shape === "line") {
-    const n = Math.min(most, Math.max(1, Math.floor(h.length / gap)));
+    const n = Math.min(most, Math.max(1, Math.floor(h.length / near)));
     const heading = Math.atan2(h.dirZ, h.dirX);
     for (let k = 1; k <= n; k++) {
       const d = (h.length * k) / n;
@@ -49,6 +49,8 @@ export function spots(h: Hazard, gap: number, most: number): [number, number, nu
   const middle = Math.atan2(h.dirZ, h.dirX);
   const half = h.shape === "arc" ? h.halfAngle : Math.PI;
   const inner = h.shape === "ring" ? h.inner : 0;
+  // A wide one is covered by the same number, farther apart: never only its middle.
+  const gap = Math.max(near, Math.sqrt((half * (h.radius ** 2 - inner ** 2)) / most));
   const rows = Math.max(1, Math.round((h.radius - inner) / gap));
   for (let row = 0; row < rows; row++) {
     const r = inner + ((h.radius - inner) * (row + 0.6)) / rows;

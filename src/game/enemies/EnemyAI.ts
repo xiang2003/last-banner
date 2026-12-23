@@ -46,6 +46,7 @@ const DEFS: readonly EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id]);
 const ARTS: readonly (Art | undefined)[] = ENEMY_IDS.map((id) => ENEMY_ARTS[id]);
 /** Per kind: what its shots look like, when they are no plain orbs. */
 const SHOTS: Partial<Record<EnemyId, EnemyShotLook>> = {
+  boneArcher: "arrow",
   spineHurler: "spine",
   horseArcher: "arrow",
 };
@@ -183,7 +184,9 @@ export class EnemyAI {
     const dz = hz - s.z[i];
     const d = Math.hypot(dx, dz) || 1;
     if (s.phase[i] === APPROACH) {
-      const art = ARTS[s.kind[i]];
+      const own = ARTS[s.kind[i]];
+      // Some of them may know it, and the others shoot straight.
+      const art = own && s.uid[i] % (own.share ?? 1) === 0 ? own : undefined;
       if (art && s.timer[i] <= 0 && d <= art.reach) {
         this.start(i, art, now, hx, hz);
       } else if (!art && d <= range && s.timer[i] <= 0) {
