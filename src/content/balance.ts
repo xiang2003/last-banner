@@ -111,6 +111,9 @@ export const BALANCE = {
   chest: {
     /** Share of max HP an opened chest heals (it also pulls in every gem on the field). */
     heal: 0.25,
+    /** How often it raises two, and three, of the hero's skills at once (else one). */
+    two: 0.3,
+    three: 0.1,
   },
   xp: {
     gemValue: 1,

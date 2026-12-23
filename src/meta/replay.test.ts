@@ -143,6 +143,20 @@ describe("achievements", () => {
   });
 });
 
+it("tells of an update on every visit until the player waves it off, and of the next one again", () => {
+  const p = new Progress(undefined);
+  expect(p.newsWaiting("1.17.0")).toBe(false);
+  p.recordRun(report());
+  expect(p.newsWaiting("1.17.0")).toBe(true);
+  p.muteNews("1.17.0");
+  expect(p.newsWaiting("1.17.0")).toBe(false);
+  expect(p.newsWaiting("1.18.0")).toBe(true);
+  expect(readSave(JSON.parse(JSON.stringify(p.data)))!.news).toBe("1.17.0");
+  p.muteNews("");
+  expect(p.newsWaiting("1.17.0")).toBe(true);
+  expect(readSave({ version: 1, news: 7 })!.news).toBe("");
+});
+
 it("a save keeps the new fields and drops bad ones; an older save reads as empty ones", () => {
   const p = new Progress(undefined);
   p.recordRun(report({ won: true }));

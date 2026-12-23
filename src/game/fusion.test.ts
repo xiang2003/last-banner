@@ -363,11 +363,14 @@ describe("a run", () => {
     session.crystals.drop(0, 5, "whirl");
     session.relics.drop("fusionCore", 0, 6);
     hero.position.set(0, 0, 5);
+    const drafts: string[] = [];
     for (let picked = 0; picked < 2; picked++) {
       for (let t = 0; t < 2 && session.state === "playing"; t += 1 / 60) session.update(1 / 60, STILL);
-      expect(session.draft).toBe("chest");
+      drafts.push(session.draft);
       session.choose(0);
     }
+    // At first nothing of the hero's is left to raise: a new skill is dealt, which the next chest raises.
+    expect(drafts).toEqual(["upgrade", "chest"]);
   });
 
   it("plays out the same from the same seed", () => {

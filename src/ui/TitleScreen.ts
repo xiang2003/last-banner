@@ -9,12 +9,17 @@ import type { Progress } from "../meta/Progress";
 import type { PortraitSource } from "../render/Portraits";
 import { artImage, chip, portrait } from "./art";
 import { button, clock, el } from "./dom";
+import { UpdateLog } from "./UpdateLog";
 
-/** The first screen: the name, set out on a run (Enter), visit the camp (C) or fight the daily challenge (D). */
+/**
+ * The first screen: the name, set out on a run (Enter), visit the camp (C) or fight the daily challenge (D).
+ * 更新日誌 opens over it after an update, and from its corner at any time.
+ */
 export class TitleScreen {
   private readonly root: HTMLDivElement;
   private readonly merit: HTMLDivElement;
   private readonly dailyButton: HTMLButtonElement;
+  private readonly updates: UpdateLog;
 
   constructor(
     parent: HTMLElement,
@@ -33,6 +38,12 @@ export class TitleScreen {
     camp.prepend(artImage(MENU_ICONS.tent, "title-icon"));
     this.dailyButton = button(this.root, "menu-button title-daily", "", () => this.daily());
     this.merit = el(this.root, "div", "title-merit");
+    this.updates = new UpdateLog(parent, progress, sound);
+    const log = button(this.root, "menu-button small title-news", "更新日誌", () => {
+      sound?.play("uiMove");
+      this.updates.open();
+    });
+    log.prepend(artImage(MENU_ICONS.scroll, "chip-icon"));
 
     window.addEventListener("keydown", (e) => {
       if (!this.visible) return;
@@ -57,6 +68,7 @@ export class TitleScreen {
     }
     this.showDaily();
     this.root.style.display = "flex";
+    this.updates.offer();
   }
 
   hide(): void {

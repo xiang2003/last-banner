@@ -13,7 +13,7 @@ import { makeArmy, makeGems, makeHero, makeSwarm, place } from "../test-support/
 import { seededRng } from "../util/rng";
 import type { MoveVector } from "./Input";
 import { CueLog } from "./cues";
-import { offerKey } from "./progression";
+import { isRaise, offerKey } from "./progression";
 import { Session, type RunReport } from "./Session";
 
 const STILL: MoveVector = { x: 0, z: 0 };
@@ -225,6 +225,42 @@ describe("Session", () => {
     expect(session.offers.every((o) => o.kind === "weapon" || o.kind === "passive")).toBe(true);
     session.choose(0);
     expect(session.state).toBe("playing");
+  });
+
+  it("a chest raises one to three of the hero's own skills, all of them at once", () => {
+    const { session, hero } = makeSession();
+    const { loadout } = session;
+    for (const id of ["haste", "vigor", "learning"] as const) loadout.passives.set(id, 1);
+    const sizes = new Set<number>();
+    for (let seed = 0; seed < 200; seed++) {
+      const gains = loadout.rollOffers(seededRng(seed), "chest");
+      sizes.add(gains.length);
+      expect(gains.every(isRaise)).toBe(true);
+      expect(new Set(gains.map(offerKey)).size).toBe(gains.length);
+    }
+    expect([...sizes].toSorted((a, b) => a - b)).toEqual([1, 2, 3]);
+
+    const levels = () =>
+      [...loadout.weapons.values(), ...loadout.passives.values()].reduce((a, b) => a + b, 0);
+    const open = () => {
+      session.chests.drop(hero.position.x, hero.position.z);
+      session.update(1 / 60, STILL);
+    };
+    open();
+    let most = 0;
+    for (let k = 0; k < 40 && session.draft === "chest"; k++) {
+      expect([session.canReroll, session.canBanish(0)]).toEqual([false, false]);
+      const before = levels();
+      const gains = session.offers.length;
+      session.choose(gains - 1);
+      expect(levels()).toBe(before + gains);
+      most = Math.max(most, gains);
+      open();
+    }
+    expect(most).toBeGreaterThan(1);
+    // Nothing of the hero's is left to raise: a draft like a level-up's, with something new.
+    expect(session.draft).toBe("upgrade");
+    expect(session.offers.some(isRaise)).toBe(false);
   });
 
   describe("將星 (what the mini-boss leaves behind)", () => {

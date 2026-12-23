@@ -15,7 +15,7 @@ declare const process: { env: Record<string, string | undefined> };
 // (mounts.sim.test.ts). SIM_MOUNTS=all brings them in.
 process.env.SIM_MOUNTS ??= "none";
 
-const SEEDS = Array.from({ length: 20 }, (_, k) => k + 1);
+const SEEDS = Array.from({ length: 60 }, (_, k) => k + 1);
 
 const banner = (generation: number): FallenBanner => ({
   hero: "commander",
@@ -49,8 +49,8 @@ afterAll(async () => {
 
 describe("a fallen banner", () => {
   it.each([
-    { generation: 1, from: -2, to: 17 },
-    { generation: 3, from: 2, to: 24 },
+    { generation: 1, from: 2, to: 20 },
+    { generation: 3, from: 8, to: 27 },
   ])(
     "of generation $generation helps without deciding the run",
     { timeout: 1_800_000 },
@@ -63,7 +63,7 @@ describe("a fallen banner", () => {
         `banner, generation ${generation}: ${winRate(plain)}% → ${winRate(runs)}% won, ` +
           `raised in ${raised.length} of ${runs.length} (median ${raised[raised.length >> 1]} s), ${fell} died trying`,
       );
-      // (Two runs in three are won or lost by a hair, so a hundred of them tell to about ±7 points.)
+      // (Two runs in three are won or lost by a hair, so three hundred of them tell to about ±4 points.)
       expect(gain).toBeGreaterThanOrEqual(from);
       expect(gain).toBeLessThanOrEqual(to);
       expect(raised.length).toBeGreaterThan(runs.length * 0.45);

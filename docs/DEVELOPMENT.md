@@ -129,6 +129,7 @@ $env:SIM_ONLY = "army"; $env:SIM_SEEDS = "1,2,3"; $env:SIM_TRACE = "1"; npm run 
 npm run deploy:pages
 ```
 
+- 改版本號時，在 `src/ui/updates.ts` 最上面加一筆給玩家看的更新重點；版本號和 `package.json` 不同，測試就不會過。
 - 在**本機**建置，因為素材包不在 Git 裡，GitHub Actions 只拿得到替代單位。授權允許把模型包在遊戲裡發佈（見 [ASSETS.md](ASSETS.md)）。
 - 腳本會檢查 `vendor/rts-units` 存在、`dist/units` 有模型，否則中止，不會發佈只有替代單位的版本。
 - 工作樹有未提交的變更時會中止（`-- --allow-dirty` 可略過，部署紀錄會標 `+dirty`）；`-- --dry-run` 只建置不推送。

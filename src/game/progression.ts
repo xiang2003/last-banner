@@ -7,7 +7,7 @@ import {
   type SoldierDef,
   type SoldierId,
 } from "../content/army";
-import { xpToNext } from "../content/balance";
+import { BALANCE, xpToNext } from "../content/balance";
 import {
   CORRUPTION,
   CURSES,
@@ -55,7 +55,8 @@ export const OWNED_UPGRADE_WEIGHT = 1.7;
 
 /**
  * A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. An
- * elite's chest offers upgrades too. The camp's opening drafts come before the first enemy: a new
+ * elite's chest is no choice: it raises one to three of the skills the hero has, a level each (with
+ * nothing to raise, it is a level-up). The camp's opening drafts come before the first enemy: a new
  * soldier (startSoldier), a new weapon or passive (startSkill). A rune draft (the swamp's secret)
  * raises one passive to its max level at once; a promotion (將星) raises one soldier a star; a fusion
  * (融合之核) makes one new skill of a complete recipe. 通天塔 asks whether to go in or on (tower) and
@@ -167,6 +168,11 @@ export function offerKey(offer: Offer): string | null {
 }
 
 /** What the hero carries: weapon and passive levels, and who is in the army. */
+/** Whether `offer` raises a weapon or passive the hero already has. */
+export function isRaise(offer: Offer): boolean {
+  return (offer.kind === "weapon" || offer.kind === "passive") && offer.level > 1;
+}
+
 export class Loadout {
   readonly weapons = new Map<WeaponId, number>();
   readonly passives = new Map<PassiveId, number>();
@@ -331,6 +337,10 @@ export class Loadout {
         return draft;
       }
     }
+    if (kind === "chest") {
+      const gains = this.chestOffers(rng);
+      if (gains.length > 0) return gains;
+    }
     const pool = this.upgradeCandidates();
     const size = this.upgradeDraftSize;
     if (this.endless && pool.length < size) {
@@ -339,6 +349,14 @@ export class Loadout {
     }
     if (pool.length === 0) return [{ kind: "heal", amount: HEAL_OFFER_AMOUNT }];
     return this.weighted(pool, rng).slice(0, size);
+  }
+
+  /** What a chest raises, a level each: up to three of the weapons and passives the hero has. */
+  private chestOffers(rng: Rng): Offer[] {
+    const { two, three } = BALANCE.chest;
+    const luck = rng();
+    const count = luck < three ? 3 : luck < three + two ? 2 : 1;
+    return this.weighted(this.upgradeCandidates().filter(isRaise), rng).slice(0, count);
   }
 
   /** Cards in an upgrade draft: one more once 學識 has awakened (博學). */
