@@ -23,7 +23,7 @@ export class PauseMenu {
   onRetreat?: () => void;
 
   constructor(
-    parent: HTMLElement,
+    private readonly parent: HTMLElement,
     private readonly session: Session,
     private readonly settings: Settings,
     private readonly apply: (data: SettingsData, changed: keyof SettingsData | "pause") => void,
@@ -101,6 +101,7 @@ export class PauseMenu {
     if (!this.open && (!this.enabled || this.session.state !== "playing")) return;
     this.open = !this.open;
     this.panel.style.display = this.open ? "flex" : "none";
+    this.parent.classList.toggle("paused", this.open);
     this.render();
     this.apply(this.settings.data, "pause");
   }

@@ -198,11 +198,6 @@ function together(order: readonly LawId[], count: number, taken: readonly LawId[
   return null;
 }
 
-/**
- * The floors of one run's tower, from its seed alone: whenever a floor is reached it is the same.
- * Bosses come in shuffled rounds of all ten; a floor's laws are drawn from those that suit its bosses
- * and each other, first from those the floor below did not have.
- */
 /** Whether bosses handed out in this order from floor `n` on never meet themselves or a second master. */
 function pairsWell(line: readonly TowerBossId[], n: number): boolean {
   for (let k = 0; k < line.length; k += bossCount(n++)) {
@@ -213,6 +208,11 @@ function pairsWell(line: readonly TowerBossId[], n: number): boolean {
   return true;
 }
 
+/**
+ * The floors of one run's tower, from its seed alone: whenever a floor is reached it is the same.
+ * Bosses come in shuffled rounds of all ten; a floor's laws are drawn from those that suit its bosses
+ * and each other, first from those the floor below did not have.
+ */
 export class FloorPlan {
   private readonly floors: Floor[] = [];
   /** Bosses still to come, in order. */
@@ -278,7 +278,7 @@ export const BLESSED = {
   mirrorShield: { every: 8, share: 0.15 },
 } as const;
 
-/** 塔之恩賜: one of three, every fifth floor, for the rest of the run. */
+/** 塔之恩賜: one of three, every fifth floor and for every 塔印 brought in, for the rest of the run. */
 export const BLESSINGS: Readonly<Record<BlessingId, Blessing>> = {
   skyward: {
     name: "步步登天",

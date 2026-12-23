@@ -243,13 +243,13 @@ export const TIDE = {
   /** Seconds it pulls or pushes, and of calm before each. */
   flow: 4,
   calm: 1.2,
-  speed: [2, 2.4, 2.8] as Tiers,
+  speed: [1.9, 2.2, 2.5] as Tiers,
   /** Enemies are this much heavier. */
   enemies: 0.4,
   /** The whirl in the middle hurts while it pulls, the rim while it pushes (m). */
   eye: 2,
   rim: 1.3,
-  damage: 12,
+  damage: 10,
 };
 
 /** 潮汐: the floor pulls everyone to the middle, then pushes them to the rim. */
@@ -306,10 +306,10 @@ type Trick = "ring" | "fan" | "line" | "rain";
 
 const THEFT = {
   every: [3.6, 3.2, 2.8] as Tiers,
-  ring: { radius: 3.6, warn: 1, damage: 20 },
-  fan: { shots: 5, spread: 0.24, speed: 7, damage: 12, range: 16 },
-  line: { length: 15, width: 1.7, warn: 1, damage: 22 },
-  rain: { drops: 3, radius: 1.6, apart: 3, warn: 1.1, damage: 18 },
+  ring: { radius: 3.6, warn: 1, damage: 17 },
+  fan: { shots: 5, spread: 0.24, speed: 7, damage: 10, range: 16 },
+  line: { length: 15, width: 1.7, warn: 1, damage: 18 },
+  rain: { drops: 3, radius: 1.6, apart: 3, warn: 1.1, damage: 15 },
 };
 
 /** How a boss uses each weapon against the hero, and the colour it is drawn in. */
@@ -403,7 +403,7 @@ class Theft implements Law {
 
 const LEGION = {
   /** The shield's strength as a share of the boss's HP. */
-  share: [0.07, 0.09, 0.11] as Tiers,
+  share: [0.06, 0.075, 0.09] as Tiers,
   /** What the hero's own blows do to it while soldiers stand. */
   hero: 0.3,
   exposed: 6,

@@ -2431,8 +2431,10 @@ html {
   border-color: var(--ui-gold);
 }
 
-/* The permanent controls line says the same as the hints. */
-.teaching .hint {
+/* The permanent controls line says the same as the hints, and on a phone it lies under the pause
+   menu's last button. */
+.teaching .hint,
+.paused .hint {
   visibility: hidden;
 }
 
