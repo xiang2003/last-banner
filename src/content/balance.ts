@@ -9,7 +9,7 @@ export const BALANCE = {
     radius: 0.5,
     pickupRadius: 3,
     /** Every blow and burn takes this many times as much off the hero: the one number for how hard it all is. */
-    hurt: 1.2,
+    hurt: 1.15,
     /** Invulnerability after being hit, so a crowd cannot delete the hero in one frame. */
     invulnerableFor: 0.5,
     /** HP regained per second without any passive. */

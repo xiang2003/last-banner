@@ -9,6 +9,10 @@ import type { FallenBanner } from "../content/legacy";
 import type { RunResult } from "./sim/run";
 import { SimPool } from "./sim/pool";
 
+// On foot: the bot never misses a giant to ride, people do. What a ride is worth has a test of its own
+// (mounts.sim.test.ts). SIM_MOUNTS=all brings them in.
+process.env.SIM_MOUNTS ??= "none";
+
 const SEEDS = Array.from({ length: 20 }, (_, k) => k + 1);
 
 const banner = (generation: number): FallenBanner => ({

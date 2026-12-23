@@ -124,18 +124,18 @@ export const FUSIONS = {
     text: "每第 4 次新星讓周圍的時間停住：小兵與飛彈定在原地，頭目變慢；期間他們失去的生命，在時間恢復時再爆發一次",
     color: 0x9ae4ff,
     stats: {
-      damage: 42,
-      radius: 5.6,
+      damage: 48,
+      radius: 6.2,
       cooldown: 1.5,
       chill: 2.6,
       /** Every how many novas time stops, how far and for how long. */
       every: 4,
       stillRadius: 7,
-      still: 2,
+      still: 1.6,
       /** When it moves again: this share of the life lost meanwhile (from any hand), and a blow. */
       echo: 0.6,
-      burst: 140,
-      eliteMul: 2.1,
+      burst: 180,
+      eliteMul: 1.6,
     },
   },
   phoenixTrail: {
