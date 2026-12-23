@@ -498,6 +498,8 @@ it.concurrent("endless mode: how long a grown camp lasts", { timeout: 3_600_000 
 const CLIMBS: readonly { at: number; floors: readonly [number, number] }[] = [
   { at: 720, floors: [4, 7] },
   { at: 1080, floors: [5, 10] },
+  // Three bosses later (one at 15:00, two at 20:00): three 塔印.
+  { at: 1380, floors: [6, 12] },
 ];
 /** No build climbs for ever. */
 const HIGHEST_FLOOR = 20;

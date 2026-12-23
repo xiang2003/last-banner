@@ -102,7 +102,7 @@ export type Offer =
   | { kind: "curse"; id: CurseId }
   | { kind: "refuse" }
   /** 通天塔: into `floor` (or on up to it, `inside`), or not. */
-  | { kind: "tower"; go: boolean; floor: Floor; inside: boolean }
+  | { kind: "tower"; go: boolean; floor: Floor; inside: boolean; seals: number }
   /** 塔之恩賜. */
   | { kind: "blessing"; id: BlessingId };
 
@@ -414,14 +414,21 @@ export function describeOffer(offer: Offer): {
         ? {
             title: "離開高塔",
             tag: "回到門前",
-            text: "戰場從你離開的那一刻繼續。之後隨時能回來，從這一層打起",
+            text: "戰場從你離開的那一刻繼續。在塔外擊倒首領可得塔印，回來時從這一層打起",
           }
-        : { title: "稍後", tag: "留在戰場", text: "高塔會一直在這裡，隨時都能登塔" };
+        : {
+            title: "稍後",
+            tag: "留在戰場",
+            text: "高塔會一直在這裡。在塔外每擊倒一名首領得到一枚塔印，登塔時各換一個塔之恩賜",
+          };
     return {
       title: offer.inside ? "繼續往上" : "進入",
       tag: `第 ${n} 層・${bosses.map((b) => ENEMIES[b].name).join("＋")}`,
       text: "塔裡的時間不影響塔外。開打後，擊敗首領之前不能離開",
       lines: [
+        ...(offer.seals > 0 && !offer.inside
+          ? [{ name: `塔印 ×${offer.seals}`, text: `入塔時先選 ${offer.seals} 次塔之恩賜` }]
+          : []),
         ...laws.map((id) => ({ name: `塔律「${LAWS[id].name}」`, text: LAWS[id].text })),
         { name: "通過獎勵", text: floorRewards(n).join("、") },
       ],

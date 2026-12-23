@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_BOOSTS } from "../../content/armory";
 import { describeOffer } from "../progression";
-import { ENEMIES, ENEMY_IDS } from "../../content/enemies";
+import { ENEMIES, ENEMY_IDS, ENEMY_INDEX } from "../../content/enemies";
 import { BLESSED, TOWER, floorHp, type LawId } from "../../content/tower";
 import {
   DT,
@@ -32,6 +32,10 @@ const field = ({ session, swarm, gems, hero }: Run) => ({
 });
 
 const bossHp = ({ swarm, session }: Run) => swarm.maxHp[swarm.indexOf(session.tower.bosses[0])];
+
+/** A boss falls beside the hero. */
+const bossFalls = ({ swarm, hero }: Run) =>
+  swarm.onDeath?.(hero.position.x, hero.position.z, ENEMY_INDEX.avenger, -1);
 
 /** The farthest anyone stands from the middle of the arena. */
 function farthest({ session, hero, army, swarm }: Run): number {
@@ -128,6 +132,52 @@ describe("the tower's gate", () => {
     step(run);
     walkIn();
     expect(session.state).toBe("levelup");
+  });
+});
+
+describe("塔印", () => {
+  it("trades every boss felled on the field for a blessing on the way in", () => {
+    const run = makeRun();
+    const { session } = run;
+    const { tower } = session;
+    // Nothing for those who fall before the tower stands, nor for the usurper whose fall raises it.
+    bossFalls(run);
+    rise(run);
+    expect(tower.seals).toBe(0);
+    bossFalls(run);
+    bossFalls(run);
+    expect(tower.seals).toBe(2);
+    const [go, later] = tower.offers("tower").map(describeOffer);
+    expect(go.lines![0].name).toBe("塔印 ×2");
+    expect(later.text).toContain("塔印");
+
+    goIn(run);
+    // (Level-ups from what the bosses dropped may come first.)
+    const choices: number[] = [];
+    for (; session.state === "levelup"; session.choose(0))
+      if (session.draft === "blessing") choices.push(session.offers.length);
+    expect(choices).toEqual([TOWER.blessingChoices, TOWER.blessingChoices]);
+    expect(tower.phase).toBe("fight");
+    expect(new Set(session.loadout.blessings).size).toBe(2);
+    expect(tower.seals).toBe(0);
+    // The floor's own words come once the blessing's have been read.
+    expect(session.announcement).toContain("塔之恩賜");
+    wait(run, 3.7);
+    expect(session.announcement).toContain("第 1 層");
+  });
+
+  it("earns none inside, and forgets them with the run", () => {
+    const run = inTower();
+    const { session } = run;
+    win(run);
+    toPanel(run);
+    session.choose(1);
+    expect(session.tower.phase).toBe("gate");
+    expect(session.tower.seals).toBe(0);
+    bossFalls(run);
+    expect(session.tower.seals).toBe(1);
+    session.restart();
+    expect(session.tower.seals).toBe(0);
   });
 });
 

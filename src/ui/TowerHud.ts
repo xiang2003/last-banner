@@ -94,7 +94,7 @@ export class TowerHud {
   update(): void {
     const { tower, state } = this.session;
     this.enter.style.display = tower.phase === "gate" && state === "playing" ? "" : "none";
-    write(this.enterLabel, `登塔・第 ${tower.floor} 層`);
+    write(this.enterLabel, `登塔・第 ${tower.floor} 層${tower.seals > 0 ? `・塔印 ${tower.seals}` : ""}`);
 
     this.strip.style.display = tower.inside ? "" : "none";
     const second = tower.inside ? this.session.bossBars()[1] : undefined;

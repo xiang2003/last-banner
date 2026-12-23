@@ -750,7 +750,11 @@ export class Session {
       this.parts.cues?.emit("awaken", x, z);
     }
     if (offer.kind === "tower") this.tower.answer(offer.go);
-    if (offer.kind === "blessing") this.announce(`塔之恩賜：${BLESSINGS[offer.id].name}`);
+    if (offer.kind === "blessing") {
+      this.announce(`塔之恩賜：${BLESSINGS[offer.id].name}`);
+      // Chosen on the way in: the floor's own words are still to be read.
+      if (this.tower.heading) this.announceNext = this.tower.heading;
+    }
     if (offer.kind === "heal") this.parts.hero.heal(offer.amount);
     if (offer.kind === "curse") {
       this.curses.push(offer.id);
@@ -1222,6 +1226,8 @@ export class Session {
       this.announce(RELICS.generalStar.dropped);
     this.maybeDropSoul(x, z, elite);
     this.maybeDropCore(x, z, cue !== "enemyDeath");
+    if (cue === "bossDeath" && !inTower && this.tower.earnSeal())
+      this.announceNext = "得到一枚塔印：登塔時可換一個塔之恩賜";
     if (def.deathFog) {
       const fog = def.deathFog;
       this.hazards.zone(this.parts.time.value, fog.seconds, fog.slow, {
