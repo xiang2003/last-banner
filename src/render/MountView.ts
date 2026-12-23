@@ -5,6 +5,7 @@ import type { EnemyId } from "../content/enemies";
 import { isMount, MOUNT, type MountId } from "../content/mounts";
 import type { Hero } from "../game/Hero";
 import type { Kneeling, Mounts } from "../game/mounts/Mounts";
+import { drawArc, groundRing, lightMaterial } from "./groundLight";
 import { markerSprite, MOUNT_ARROW } from "./markers";
 import { applyUnitMaterials } from "./materials";
 
@@ -39,7 +40,6 @@ const HEAT = new THREE.Color(0.3, 0.09, 0.01);
 const SHEEN = new THREE.Color(0.01, 0.015, 0.035);
 /** Its strength is running out: the ring blinks. */
 const LAST = 0.25;
-const ARC_PARTS = 72;
 /** The ring of its strength, and the light it stands in (m). */
 const FEET = 1.9;
 const POOL = 2.7;
@@ -56,26 +56,13 @@ interface Beast {
 
 type Phase = "none" | "knees" | "ridden" | "leaving";
 
-const light = (opacity: number) =>
-  new THREE.MeshBasicMaterial({
-    transparent: true,
-    opacity,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-
-/** A flat ring of radius 1, from its far side round: an arc of it starts at the top on screen. */
-const circle = (inner: number) =>
-  new THREE.RingGeometry(inner, 1, ARC_PARTS, 1, Math.PI / 2, -Math.PI * 2).rotateX(-Math.PI / 2);
-
 /** A flat disc of radius 1 in the player's blue, fading to nothing at its rim. */
 function pool(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
   const disc = new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2);
   const colors = new Float32Array(disc.getAttribute("position").count * 3);
   colors.set([0.05, 0.16, 0.5]);
   disc.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  const material = light(0.55);
+  const material = lightMaterial(0.55);
   material.vertexColors = true;
   return new THREE.Mesh(disc, material);
 }
@@ -90,8 +77,8 @@ export class MountView {
   /** Its shadow (null: there is none), for whoever draws the shadows. */
   readonly shadow = { x: 0, z: 0, size: 0 };
   private readonly beasts = new Map<MountId, Beast>();
-  private readonly ring = new THREE.Mesh(circle(0.95), light(0.5));
-  private readonly arc = new THREE.Mesh(circle(0.92), light(1));
+  private readonly ring = groundRing(0.95, 0.5);
+  private readonly arc = groundRing(0.92, 1);
   private readonly pool = pool();
   private readonly marker = markerSprite(MOUNT_ARROW, 1);
   private beast: Beast | null = null;
@@ -293,7 +280,7 @@ export class MountView {
       .copy(LOW)
       .lerp(GOLD, Math.min(1, share / 0.45))
       .multiplyScalar(level);
-    this.arc.geometry.setDrawRange(0, 6 * Math.ceil(Math.max(0, share) * ARC_PARTS));
+    drawArc(this.arc, share);
   }
 
   private shadowAt(x: number, z: number, size: number): void {

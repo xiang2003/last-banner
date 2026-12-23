@@ -5,7 +5,14 @@ import { Music } from "./audio/music/Music";
 import { Sfx } from "./audio/Sfx";
 import { GameAssets, type RunNeeds } from "./assets/GameAssets";
 import { createSoldierKit } from "./assets/soldierKit";
-import { ARMY, BASE_FACTIONS, SOLDIERS, type SoldierDef, type SoldierId } from "./content/army";
+import {
+  ARMY,
+  BASE_FACTIONS,
+  SOLDIERS,
+  type FactionId,
+  type SoldierDef,
+  type SoldierId,
+} from "./content/army";
 import type { RunBoosts } from "./content/armory";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { dailyBoosts } from "./content/daily";
@@ -357,8 +364,19 @@ async function main(): Promise<void> {
     CONFIG.enemyCapacity,
   );
   scene.add(omenView.group);
-  const colossusView = new ColossusView(session.colossus, hero);
+  const colossusView = new ColossusView(session.colossus, hero, (id) => assets.colossus(id));
   scene.add(colossusView.group);
+  let nextColossus: FactionId | null = null;
+  /** The giant the army would become now is loaded and drawn once out of sight, before it is called. */
+  const foreseeColossus = () => {
+    const { next } = session.colossus;
+    if (next === nextColossus || army.list.length === 0) return;
+    nextColossus = next;
+    void assets.unitOf({ kind: "colossus", id: next }).then(() => {
+      colossusView.prepare(next);
+      return renderer.compileAsync(colossusView.group, follow.camera, scene);
+    });
+  };
   const mountView = new MountView(session.mounts, hero);
   scene.add(mountView.group);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
@@ -857,6 +875,7 @@ async function main(): Promise<void> {
     legacyView.update(hero.position.x, hero.position.z, time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
     omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
+    foreseeColossus();
     colossusView.update(time.value);
     mountView.update(time.value);
 

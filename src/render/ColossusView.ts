@@ -1,214 +1,81 @@
 import * as THREE from "three";
+import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { CLIPS, requireClip, type UnitSource } from "../assets/unitLoader";
 import type { FactionId } from "../content/army";
 import { BLOWS, COLOSSUS } from "../content/colossi";
-import { SYNERGY_ICONS } from "../content/icons";
 import { turnToward, yawToward } from "../game/angles";
-import type { Colossus } from "../game/colossus/Colossus";
+import { ACT_SECONDS, type Colossus } from "../game/colossus/Colossus";
 import type { Hero } from "../game/Hero";
-import { FIGURES, JOINTS, MAX_BLOCKS, type Figure, type Joint } from "./colossusFigures";
-import { drawPixelArt } from "./markers";
+import { COLOSSUS_LOOKS, shareAt, type Swing } from "./colossusLooks";
+import { drawArc, groundRing } from "./groundLight";
+import { applyUnitMaterials } from "./materials";
 
-/** A soldier's height (m); the giant's is `colossus.size` of them, and the figures are ten units tall. */
+/** A soldier's height (m); the giant's is `colossus.size` of them. */
 const SOLDIER = 1.7;
-const UNITS = 10;
 /** How solid it looks, and when the hero would be behind it. */
-const SOLID = 0.86;
-const FAINT = 0.28;
+const SOLID = 0.94;
+const FAINT = 0.3;
 /** Seconds it takes to burst into light. */
 const BURST = 0.4;
-/** How fast a joint follows its pose (per second), and what a blow does. */
-const EASE = 13;
-const SNAP = 26;
+/** Seconds into a blow and out of it again. */
+const TAKES = 0.07;
+const LETS_GO = 0.22;
+/** What a turn of the walk covers, in heights of the giant. */
+const STRIDE = 1.05;
+/** The ring at its feet: how wide next to its body; it blinks over the last seconds. */
+const FEET = 1.35;
+const LAST = 2.5;
 
-/** One angle (radians) or shift per way the figure moves. */
-interface Pose {
-  lean: number;
-  twist: number;
-  nod: number;
-  armR: number;
-  armL: number;
-  /** The arms away from the body. */
-  openR: number;
-  openL: number;
-  held: number;
-  legR: number;
-  legL: number;
-  wings: number;
-  bob: number;
-}
-const REST: Readonly<Pose> = {
-  lean: 0,
-  twist: 0,
-  nod: 0,
-  armR: 0.5,
-  armL: 0.15,
-  openR: 0.18,
-  openL: 0.18,
-  held: 0.35,
-  legR: 0,
-  legL: 0,
-  wings: 0,
-  bob: 0,
-};
-const KEYS = Object.keys(REST) as (keyof Pose)[];
+const LIGHT = new THREE.Color();
+const HSL = { h: 0, s: 0, l: 0 };
 
-/** Swung back (0) and through (1) at `t` seconds into a blow, and how much of the blow is left in the pose. */
-const drawn = (t: number) => Math.min(1, t / (COLOSSUS.windup * 0.75));
-const struck = (t: number) => Math.min(1, Math.max(0, (t - COLOSSUS.windup * 0.75) / 0.14));
-
-/** The great moves, as poses: `back` (0–1) is how far it has drawn back, `down` (0–1) the blow itself. */
-const GREAT: Readonly<Record<FactionId, (p: Pose, back: number, down: number) => void>> = {
-  kingdom: chop,
-  dwarf: chop,
-  horde: (p, _back, down) => {
-    p.armR = 1.5;
-    p.armL = 1.2;
-    p.openR = p.openL = 0.5 + 0.7 * down;
-    p.held = -1.3;
-    p.lean = 0.15;
-  },
-  sylvan: (p, back, down) => {
-    p.armR = p.armL = 2.7 * back - 1.9 * down;
-    p.held = -1 * down;
-    p.lean = 0.5 * down - 0.15 * back;
-    p.bob = -0.5 * down;
-  },
-  demon: (p, back, down) => {
-    p.lean = 0.65 * down - 0.3 * back;
-    p.nod = 0.35 * back - 0.5 * down;
-    p.openR = p.openL = 0.5 + 0.5 * down;
-    p.armR = p.armL = -0.5 * back;
-    p.wings = 0.6 * down;
-  },
-  lizard: (p, back, down) => {
-    p.bob = -1.2 * back + 1.2 * down;
-    p.armR = 2.4 * back - 1.1 * down;
-    p.lean = 0.5 * back;
-    p.legR = 0.9 * down;
-    p.legL = -0.7 * down;
-  },
-  heaven: (p, back) => {
-    p.armR = 2.7 * back;
-    p.armL = 1.1 * back;
-    p.openL = 0.5;
-    p.held = 0.3;
-    p.wings = 0.75 * back;
-    p.bob = 0.6 * back;
-  },
-};
-
-/** Over the head with both hands, and down. */
-function chop(p: Pose, back: number, down: number): void {
-  p.armR = 2.8 * back - 1.7 * down;
-  p.armL = 2.4 * back - 1.4 * down;
-  p.held = 0.2 - 1.5 * down;
-  p.lean = 0.55 * down - 0.2 * back;
-  p.openL = 0;
+interface Body {
+  object: THREE.Object3D;
+  mixer: THREE.AnimationMixer;
+  idle: THREE.AnimationAction;
+  walk: THREE.AnimationAction;
+  /** Its blows, by the clip they are taken from (a stand-in has none of them). */
+  blows: Map<string, THREE.AnimationAction>;
+  materials: THREE.MeshToonMaterial[];
+  /** Its own height (m). */
+  height: number;
 }
 
 /**
- * 萬軍化身 on the field: a figure of blocks in its faction's colours, see-through and with edges of light,
- * that rises out of the ground, walks, and swings what it holds. It is drawn in three calls: its depth
- * (so that one sees through the figure, not into it), its blocks and the emblem on chest and back.
- * Reads `Colossus` only.
+ * 萬軍化身 on the field: its faction's model, several times a soldier's size, with edges of light. It
+ * rises out of the ground, walks, strikes with what it holds, and bursts into light. The ring at its
+ * feet shows how long it still stands. Reads `Colossus` only.
  */
 export class ColossusView {
   readonly group = new THREE.Group();
-  private readonly blocks: THREE.InstancedMesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
-  private readonly depth: THREE.InstancedMesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
-  private readonly emblem: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly bodies = new Map<UnitSource, Body>();
+  private readonly ring = groundRing(0.95, 0.4);
+  private readonly arc = groundRing(0.9, 1);
   private readonly shine = { value: new THREE.Color() };
-  private readonly line = { value: 0.1 };
-  private readonly emblems = new Map<FactionId, THREE.Texture>();
-  private readonly joints = Object.fromEntries(
-    Object.keys(JOINTS).map((id) => [id, new THREE.Matrix4()]),
-  ) as Record<Joint, THREE.Matrix4>;
-  private readonly boxes: { joint: Joint; at: THREE.Matrix4 }[] = [];
-  private shown: FactionId | null = null;
-  private readonly pose: Pose = { ...REST };
-  private readonly goal: Pose = { ...REST };
+  private body: Body | null = null;
   private yaw = 0;
-  private stride = 0;
+  /** How much of it walks (0–1), and where it was. */
+  private walks = 0;
+  private x = 0;
+  private z = 0;
   private alpha = SOLID;
   /** Seconds since it burst. */
   private gone = BURST;
   private last = 0;
 
+  /** `sourceOf` gives a faction's model as far as it is there. */
   constructor(
     private readonly colossus: Colossus,
     private readonly hero: Hero,
+    private readonly sourceOf: (faction: FactionId) => UnitSource,
   ) {
-    const box = new THREE.BoxGeometry(1, 1, 1);
-    const material = new THREE.MeshBasicMaterial({ transparent: true });
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.uShine = this.shine;
-      shader.uniforms.uLine = this.line;
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          "#include <common>",
-          /* glsl */ `#include <common>
-varying vec3 vSpot;
-varying vec3 vSize;
-varying vec3 vFacing;`,
-        )
-        .replace(
-          "void main() {",
-          /* glsl */ `void main() {
-vSize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
-vSpot = position;
-vFacing = normalize(mat3(instanceMatrix) * (normal / vSize));`,
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "#include <common>",
-          /* glsl */ `#include <common>
-uniform vec3 uShine;
-uniform float uLine;
-varying vec3 vSpot;
-varying vec3 vSize;
-varying vec3 vFacing;`,
-        )
-        .replace(
-          "#include <opaque_fragment>",
-          /* glsl */ `
-// Lit from above and in front; the edges of every block are light.
-float lit = 0.5 + 0.55 * max(0.0, dot(normalize(vFacing), vec3(0.33, 0.8, 0.5)));
-vec3 off = (0.5 - abs(vSpot)) * vSize;
-float edge = max(min(off.x, off.y), min(max(off.x, off.y), off.z));
-outgoingLight = outgoingLight * lit + uShine * (1.0 - smoothstep(0.0, uLine, edge));
-#include <opaque_fragment>`,
-        );
-    };
-    this.blocks = new THREE.InstancedMesh(box, material, MAX_BLOCKS);
-    this.blocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.blocks.setColorAt(0, new THREE.Color());
-    this.depth = new THREE.InstancedMesh(
-      box,
-      new THREE.MeshBasicMaterial({ transparent: true, colorWrite: false }),
-      MAX_BLOCKS,
-    );
-    this.depth.instanceMatrix = this.blocks.instanceMatrix;
-
-    // The emblem twice: on its chest, and on its back.
-    const front = new THREE.PlaneGeometry(1.9, 2.05).rotateY(Math.PI);
-    const back = new THREE.PlaneGeometry(1.9, 2.05);
-    const quads = new THREE.BufferGeometry();
-    for (const name of ["position", "uv"] as const) {
-      const [a, b] = [front.attributes[name], back.attributes[name]];
-      const both = new Float32Array([...a.array, ...b.array]);
-      quads.setAttribute(name, new THREE.BufferAttribute(both, a.itemSize));
-    }
-    quads.setIndex([...front.index!.array, ...[...back.index!.array].map((k) => k + 4)]);
-    this.emblem = new THREE.Mesh(quads, new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.05 }));
-    this.emblem.matrixAutoUpdate = false;
-
-    // Above the warnings on the ground, below sparks.
-    [this.depth, this.blocks, this.emblem].forEach((mesh, k) => {
-      mesh.frustumCulled = false;
-      mesh.renderOrder = 4.4 + 0.02 * k;
-      this.group.add(mesh);
-    });
+    this.group.add(this.ring, this.arc);
     this.group.visible = false;
+  }
+
+  /** Have the giant of `faction` ready before it is called. */
+  prepare(faction: FactionId): void {
+    this.bodyOf(faction);
   }
 
   update(now: number): void {
@@ -217,139 +84,167 @@ outgoingLight = outgoingLight * lit + uShine * (1.0 - smoothstep(0.0, uLine, edg
     const dt = Math.min(0.1, Math.max(0, now - this.last));
     const restarted = now < this.last;
     this.last = now;
+    const arrives = colossus.stands && !this.group.visible;
     if (colossus.stands) this.gone = 0;
     else this.gone = restarted ? BURST : this.gone + dt;
     this.group.visible = this.gone < BURST;
     if (!this.group.visible) return;
 
-    const { faction, phase } = colossus;
-    if (this.shown !== faction) this.dress(faction);
-    const risen = phase === "rising" ? 1 - Math.max(0, colossus.left) / COLOSSUS.rise : 1;
+    const { faction, phase, left } = colossus;
+    if (arrives) this.appear(faction);
+    const { body } = this;
+    if (!body) return;
+    const risen = phase === "rising" ? 1 - Math.max(0, left) / COLOSSUS.rise : 1;
     const burst = this.gone / BURST;
-
-    this.move(dt, now, risen);
-    this.place(risen, burst);
+    this.move(body, dt, risen);
+    this.place(body, dt, risen, burst);
 
     // Seen through where the hero would be behind it, and as it comes and goes.
     const clear = this.covers() ? FAINT : SOLID;
     this.alpha += (clear - this.alpha) * (1 - Math.exp(-dt * 9));
-    const alpha = this.alpha * (0.35 + 0.65 * risen) * (1 - burst);
-    this.blocks.material.opacity = this.emblem.material.opacity = alpha;
-    const light = 0.5 + 0.08 * Math.sin(now * 5) + 1.2 * (1 - risen) + 2 * burst;
-    this.shine.value.set(FIGURES[faction].light).multiplyScalar(light);
+    const alpha = this.alpha * (1 - burst);
+    const flare = (1 - risen) ** 1.5 + 1.3 * burst;
+    const { light } = COLOSSUS_LOOKS[faction];
+    this.shine.value.set(light).multiplyScalar(0.62 + 0.1 * Math.sin(now * 4) + 0.6 * flare);
+    for (const material of body.materials) {
+      material.opacity = alpha;
+      material.emissive.set(light).multiplyScalar(0.02 + 0.75 * flare);
+    }
+    this.circle(now, light, phase === "standing" ? left / COLOSSUS.seconds : risen, 1 - burst);
   }
 
-  /** Put on the figure of `faction`. */
-  private dress(faction: FactionId): void {
-    this.shown = faction;
-    const figure: Figure = FIGURES[faction];
-    const color = new THREE.Color();
-    this.boxes.length = 0;
-    figure.blocks.forEach(([joint, x, y, z, w, h, d, paint, glow = 1], k) => {
-      this.boxes.push({ joint, at: new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z) });
-      this.blocks.setColorAt(k, color.set(paint).multiplyScalar(glow));
-    });
-    this.blocks.count = this.depth.count = figure.blocks.length;
-    this.blocks.instanceColor!.needsUpdate = true;
-
-    const { position } = this.emblem.geometry.attributes;
-    for (let v = 0; v < 8; v++) position.setZ(v, v < 4 ? -1.24 : figure.back);
-    position.needsUpdate = true;
-    let map = this.emblems.get(faction);
-    if (!map) {
-      map = new THREE.CanvasTexture(drawPixelArt(SYNERGY_ICONS[faction]));
-      map.magFilter = map.minFilter = THREE.NearestFilter;
-      map.generateMipmaps = false;
-      map.colorSpace = THREE.SRGBColorSpace;
-      this.emblems.set(faction, map);
-    }
-    this.emblem.material.map = map;
-    this.emblem.material.needsUpdate = true;
-    Object.assign(this.pose, REST);
+  /** It is called: the body of `faction`, as it stands at rest. */
+  private appear(faction: FactionId): void {
+    if (this.body) this.body.object.visible = false;
+    this.body = this.bodyOf(faction);
+    this.body.object.visible = true;
     this.yaw = this.heading();
+    this.walks = 0;
+    this.alpha = SOLID;
+    this.x = this.colossus.x;
+    this.z = this.colossus.z;
+  }
+
+  private bodyOf(faction: FactionId): Body {
+    const source = this.sourceOf(faction);
+    let body = this.bodies.get(source);
+    if (body) return body;
+    const object = cloneSkinned(source.scene);
+    // Its trim is of the light it is made of: it is nobody's soldier.
+    const { h } = LIGHT.set(COLOSSUS_LOOKS[faction].light).getHSL(HSL);
+    applyUnitMaterials(object, { teamHue: h * 360 });
+    const materials: THREE.MeshToonMaterial[] = [];
+    const meshes: THREE.Mesh[] = [];
+    object.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+    });
+    for (const mesh of meshes) {
+      const material = mesh.material as THREE.MeshToonMaterial;
+      edged(material, this.shine);
+      materials.push(material);
+      mesh.renderOrder = 4.42;
+      mesh.frustumCulled = false;
+      // Its depth first, so that one sees through the whole of it, not into it.
+      const depth = twin(mesh);
+      depth.renderOrder = 4.4;
+      depth.frustumCulled = false;
+      mesh.parent!.add(depth);
+    }
+    const mixer = new THREE.AnimationMixer(object);
+    const start = (clip: THREE.AnimationClip) => mixer.clipAction(clip).setEffectiveWeight(0).play();
+    const idle = start(requireClip(source, CLIPS.idle)).setEffectiveWeight(1);
+    const walk = start(requireClip(source, CLIPS.walk));
+    walk.paused = true;
+    const { sweeps, great } = COLOSSUS_LOOKS[faction];
+    const blows = new Map<string, THREE.AnimationAction>();
+    for (const { clip: name } of [...sweeps, great]) {
+      const clip = THREE.AnimationClip.findByName(source.animations, name);
+      if (!clip || blows.has(name)) continue;
+      const action = start(clip);
+      action.paused = true;
+      blows.set(name, action);
+    }
+    mixer.update(0);
+    object.updateMatrixWorld(true);
+    const height = new THREE.Box3().setFromObject(object, true).max.y;
+    object.visible = false;
+    this.group.add(object);
+    body = { object, mixer, idle, walk, blows, materials, height };
+    this.bodies.set(source, body);
+    return body;
   }
 
   private heading(): number {
     return yawToward(Math.cos(this.colossus.aim), Math.sin(this.colossus.aim));
   }
 
-  /** The pose of this moment; the joints follow it. */
-  private move(dt: number, now: number, risen: number): void {
-    const { act, actFor, swing, walking, faction, lift } = this.colossus;
-    const p = Object.assign(this.goal, REST);
-    this.stride += dt * (walking ? 7 : 0);
-    const step = walking ? Math.sin(this.stride) : 0;
-    p.legR = 0.55 * step;
-    p.legL = -0.55 * step;
-    p.armL += -0.3 * step;
-    p.bob = walking ? 0.18 * Math.abs(Math.cos(this.stride)) : 0.08 * Math.sin(now * 2.2);
-    p.wings = 0.12 * Math.sin(now * 3);
-    // It spreads its arms as it comes up.
-    p.openR += 0.8 * (1 - risen);
-    p.openL += 0.8 * (1 - risen);
+  /** What it does at this moment: it stands, walks as far as it gets, and strikes. */
+  private move(body: Body, dt: number, risen: number): void {
+    const { act, actFor, swing, walking, faction, lift, x, z } = this.colossus;
+    const { sweeps, great } = COLOSSUS_LOOKS[faction];
+    const { idle, walk, blows } = body;
+    let blow: Swing | null = null;
+    let share = 0;
+    let strikes = 0;
     if (act !== "none") {
-      const left = act === "sweep" ? 0.85 - actFor : 1.15 - actFor;
-      // The pose lets go of the blow over its last 0.3 s.
-      const k = Math.min(1, Math.max(0, left / 0.3));
-      const back = drawn(actFor) * k;
-      const down = struck(actFor) * k;
-      if (act === "sweep") {
-        p.armR = REST.armR + 0.95 * back;
-        p.held = REST.held - 1.7 * back;
-        p.twist = swing * (0.95 * back - 2.1 * down);
-        p.openR = 0.4 * back;
-        p.lean = 0.2 * down;
-      } else {
-        GREAT[faction](p, back, down);
-        if (faction === "horde" && actFor > COLOSSUS.windup) {
-          const turn = BLOWS.horde.cuts * BLOWS.horde.every;
-          p.twist = Math.min(1, (actFor - COLOSSUS.windup) / turn) * Math.PI * 4;
-          // Whole turns: at the end it stands as it did before them.
-          this.pose.twist = p.twist;
-          if (p.twist >= Math.PI * 4) p.twist = this.pose.twist = 0;
-        }
-      }
+      blow = act === "great" ? great : sweeps[swing > 0 ? 0 : 1];
+      const seconds = ACT_SECONDS[act];
+      share = shareAt(blow, actFor, seconds);
+      strikes = Math.min(1, actFor / TAKES, Math.max(0, seconds - actFor) / LETS_GO);
+    } else if (risen < 1) {
+      // It comes up with its arm raised for the first blow.
+      blow = great;
+      share = blow.from + (blow.lands - blow.from) * 0.7 * Math.sin(risen * Math.PI * 0.75);
+      strikes = Math.min(1, (1 - risen) / 0.25);
     }
-    if (lift > 0) p.bob = 0;
-    const follow = 1 - Math.exp(-dt * (act === "none" ? EASE : SNAP));
-    for (const key of KEYS) this.pose[key] += (p[key] - this.pose[key]) * follow;
+    for (const [clip, action] of blows) {
+      const on = blow?.clip === clip;
+      action.setEffectiveWeight(on ? strikes : 0);
+      if (on) action.time = share * action.getClip().duration;
+    }
+    if (!blow || !blows.has(blow.clip)) strikes = 0;
+    this.walks += ((walking ? 1 : 0) - this.walks) * (1 - Math.exp(-dt * 10));
+    walk.setEffectiveWeight(this.walks * (1 - strikes));
+    idle.setEffectiveWeight((1 - this.walks) * (1 - strikes));
+    // Its feet go with the ground.
+    const { duration } = walk.getClip();
+    const far = lift > 0 ? 0 : Math.hypot(x - this.x, z - this.z);
+    walk.time = (walk.time + (far / (STRIDE * SOLDIER * this.colossus.size)) * duration) % duration;
+    this.x = x;
+    this.z = z;
+    body.mixer.update(dt);
+  }
+
+  private place(body: Body, dt: number, risen: number, burst: number): void {
+    const { x, z, lift, size, faction, act, actFor } = this.colossus;
+    const high = SOLDIER * size;
     this.yaw = turnToward(this.yaw, this.heading(), 1 - Math.exp(-dt * 14));
-  }
-
-  /** Every block where the pose has it. */
-  private place(risen: number, burst: number): void {
-    const { colossus, pose, joints } = this;
-    const scale = ((SOLDIER * colossus.size) / UNITS) * (1 + 0.3 * burst);
+    // 血斧旋風: twice round while the axes cut.
+    const { cuts, every } = BLOWS.horde;
+    const whirls = faction === "horde" && act === "great" && actFor > COLOSSUS.windup;
+    const round = whirls ? Math.min(1, (actFor - COLOSSUS.windup) / (cuts * every)) * Math.PI * 4 : 0;
+    const { hovers = 0 } = COLOSSUS_LOOKS[faction];
+    const floats = hovers * (1 + 0.35 * Math.sin(this.last * 2.2));
     // Out of the ground, quickly at first.
-    const under = (1 - risen) ** 2 * -UNITS * scale;
-    joints.root
-      .makeRotationY(this.yaw)
-      .scale(V.setScalar(scale))
-      .setPosition(colossus.x, under + colossus.lift + pose.bob * scale, colossus.z);
-    // A joint after the one it hangs on.
-    this.turn("legR", pose.legR, 0, 0);
-    this.turn("legL", pose.legL, 0, 0);
-    this.turn("body", -pose.lean, pose.twist, 0);
-    this.turn("head", pose.nod + 0.6 * pose.lean, -0.4 * Math.max(-1, Math.min(1, pose.twist)), 0);
-    this.turn("armR", pose.armR, 0, pose.openR);
-    this.turn("armL", pose.armL, 0, -pose.openL);
-    this.turn("held", pose.held, 0, 0);
-    this.turn("wingR", 0, -0.35 - pose.wings, 0.1 + 0.3 * pose.wings);
-    this.turn("wingL", 0, 0.35 + pose.wings, -0.1 - 0.3 * pose.wings);
-    this.turn("tail", 0, 0.5 * Math.sin(this.last * 2.4), 0);
-    this.boxes.forEach(({ joint, at }, k) =>
-      this.blocks.setMatrixAt(k, M.multiplyMatrices(joints[joint], at)),
-    );
-    this.blocks.instanceMatrix.needsUpdate = true;
-    this.line.value = 0.14 * scale;
-    this.emblem.matrix.copy(joints.body).multiply(M.makeTranslation(0, 2.62, 0));
-    this.emblem.matrixWorldNeedsUpdate = true;
+    const under = (1 - risen) ** 2 * high;
+    body.object.position.set(x, lift + floats - under, z);
+    body.object.rotation.y = this.yaw + round;
+    body.object.scale.setScalar((high / body.height) * (1 + 0.3 * burst));
   }
 
-  private turn(id: Exclude<Joint, "root">, x: number, y: number, z: number): void {
-    const [parent, px, py, pz] = JOINTS[id];
-    M.makeRotationFromEuler(E.set(x, y, z)).setPosition(px, py, pz);
-    this.joints[id].multiplyMatrices(this.joints[parent], M);
+  /** The ring at its feet, and as much of it bright as it has time left. */
+  private circle(now: number, light: number, share: number, level: number): void {
+    const { x, z, radius, phase, left } = this.colossus;
+    const blink = phase === "standing" && left < LAST ? 0.55 + 0.45 * Math.sin(now * 14) : 1;
+    for (const [ring, y, bright] of [
+      [this.ring, 0.03, 0.4],
+      [this.arc, 0.04, blink],
+    ] as const) {
+      ring.position.set(x, y, z);
+      ring.scale.setScalar(radius * FEET);
+      ring.material.color.set(light).multiplyScalar(bright * level);
+    }
+    drawArc(this.arc, share);
   }
 
   /** Whether the hero is behind it, as the camera sees them. */
@@ -362,6 +257,36 @@ outgoingLight = outgoingLight * lit + uShine * (1.0 - smoothstep(0.0, uLine, edg
   }
 }
 
-const M = new THREE.Matrix4();
-const V = new THREE.Vector3();
-const E = new THREE.Euler(0, 0, 0, "YXZ");
+/** Let `material` be seen through, with light along the edges of the body. */
+function edged(material: THREE.MeshToonMaterial, shine: { value: THREE.Color }): void {
+  material.transparent = true;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uShine = shine;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uShine;")
+      .replace(
+        "#include <opaque_fragment>",
+        /* glsl */ `
+float edge = 1.0 - max(0.0, dot(normal, geometryViewDir));
+outgoingLight += uShine * smoothstep(0.7, 0.95, edge);
+#include <opaque_fragment>`,
+      );
+  };
+}
+
+/** The same mesh moving with it, that leaves nothing but its depth. */
+function twin(mesh: THREE.Mesh): THREE.Mesh {
+  const material = new THREE.MeshBasicMaterial({ transparent: true, colorWrite: false });
+  let same: THREE.Mesh;
+  if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+    const { skeleton, bindMatrix, bindMode } = mesh as THREE.SkinnedMesh;
+    const skinned = new THREE.SkinnedMesh(mesh.geometry, material);
+    skinned.bindMode = bindMode;
+    skinned.bind(skeleton, bindMatrix);
+    same = skinned;
+  } else same = new THREE.Mesh(mesh.geometry, material);
+  same.position.copy(mesh.position);
+  same.quaternion.copy(mesh.quaternion);
+  same.scale.copy(mesh.scale);
+  return same;
+}

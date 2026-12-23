@@ -187,7 +187,7 @@ function loreShelves(progress: Progress, portraits: PortraitSource): Shelf[] {
     data.omens.includes(id) ? omenTile(id) : unknown(`omen:${id}`, "出征途中偶爾降臨"),
   );
   const colossi = COLOSSUS_IDS.map((id) => {
-    if (data.colossi.includes(id)) return colossusTile(id);
+    if (data.colossi.includes(id)) return colossusTile(id, portraits);
     return unknown(`colossus:${id}`, `軍勢集滿時，隊伍以${FACTIONS[id].name}居多就會化身成它`, {
       faction: id,
     });
@@ -220,9 +220,10 @@ function omenTile(id: OmenId): Exhibit {
   };
 }
 
-function colossusTile(id: FactionId): Exhibit {
+/** The giant an army of `id` became. */
+function colossusTile(id: FactionId, portraits: PortraitSource): Exhibit {
   const { name, move, text } = COLOSSI[id];
-  const picture = (face: HTMLElement) => face.append(artImage(SYNERGY_ICONS[id], "camp-icon"));
+  const picture = (face: HTMLElement) => portrait(face, portraits, { kind: "colossus", id });
   return {
     id: `colossus:${id}`,
     name,

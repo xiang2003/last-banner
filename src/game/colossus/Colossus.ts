@@ -33,7 +33,7 @@ export type ColossusPhase = "none" | "rising" | "standing";
 export type ColossusAct = "none" | "sweep" | "great";
 
 /** Seconds each act takes from the start of its swing (the blow lands after COLOSSUS.windup). */
-const ACT_SECONDS = { none: 0, sweep: 0.85, great: 1.15 } as const;
+export const ACT_SECONDS = { none: 0, sweep: 0.85, great: 1.15 } as const;
 /** How often it looks round for whom to strike (s). */
 const LOOK = 0.2;
 /** How fast it turns (per second). */

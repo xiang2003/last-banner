@@ -44,8 +44,8 @@ export interface Show {
   omen?: OmenId;
   /** A giant that kneels here and is ridden, over and over (it needs soldiers too). */
   mount?: MountId;
-  /** The soldiers melt into their giant, over and over. */
-  colossus?: true;
+  /** The soldiers melt into their faction's giant, over and over. */
+  colossus?: FactionId;
   /** Who stands with the hero, each at ★3. */
   soldiers?: readonly SoldierId[];
   beats?: { every: number; list: readonly Beat[] };
@@ -323,7 +323,7 @@ function colossusShow(id: FactionId): Show {
     name,
     text: `每第三擊「${move}」：${text}。`,
     icon: SYNERGY_ICONS[id],
-    colossus: true,
+    colossus: id,
     soldiers: fighters.slice(0, 3),
     crowd: 34,
   };

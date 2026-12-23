@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { createSoldierKit } from "../assets/soldierKit";
 import type { UnitSource } from "../assets/unitLoader";
 import { CONFIG } from "../config";
+import type { FactionId } from "../content/army";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES } from "../content/enemies";
 import type { MountId } from "../content/mounts";
@@ -40,6 +41,8 @@ const INFLOW = 1;
 const FX_BUDGET = 1.6;
 /** The running hero's circle (m). */
 const LAP = 3.4;
+/** A giant the soldiers become stands behind the hero: the camera looks this far past the hero (m). */
+const LOOKS_PAST = 2.6;
 /** Seconds a show may take to get going before the curtain rises. */
 const WARM_UP = 6;
 /** What goes on all the time, and is not what a show is about. */
@@ -53,7 +56,7 @@ export interface ArenaKit {
   enemy: VatData;
   soldiers: ReturnType<typeof createSoldierKit>;
   /** The giants loaded so far: a show's own is, before its curtain rises. */
-  giants: ReadonlyMap<MountId, UnitSource>;
+  giants: ReadonlyMap<MountId | FactionId, UnitSource>;
 }
 
 /**
@@ -78,6 +81,7 @@ export class Arena {
   private readonly ctx: CombatContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
   private follow!: FollowCamera;
+  private readonly seen = new THREE.Vector3();
   private layer!: PixelFxLayer;
   private width = 0;
   private height = 0;
@@ -142,11 +146,12 @@ export class Arena {
       this.omen = new OmenShow(show.omen, { hero, swarm, army, effects, cues, time }, 120);
       this.group.add(this.omen.group);
     }
-    if ((show.mount || show.colossus) && this.army) {
+    const giant = show.mount ?? show.colossus;
+    const source = giant && kit.giants.get(giant);
+    if (source && this.army) {
       const { hero, swarm, army, cues } = this;
       const parts = { hero, swarm, army, cues, baseHp: () => enemyHpAt(HP_AT) };
-      const source = show.mount && kit.giants.get(show.mount);
-      this.giant = show.mount && source ? new MountShow(show.mount, source, parts) : new ColossusShow(parts);
+      this.giant = show.mount ? new MountShow(show.mount, source, parts) : new ColossusShow(source, parts);
       this.group.add(this.giant.group);
     }
     this.ctx = {
@@ -182,7 +187,7 @@ export class Arena {
     const base = height / PPM / viewHeightFor(width / height, 1, cameraPitchDeg);
     this.follow = new FollowCamera(base, cameraPitchDeg, cameraDistance, cameraFollowRate);
     this.follow.setViewport(width, height);
-    this.follow.snapTo(this.hero.position);
+    this.follow.snapTo(this.sight());
     this.layer = new PixelFxLayer(document.createElement("div"), this.pool, this.follow.camera);
     this.layer.resize(width, height, "", "");
   }
@@ -225,8 +230,15 @@ export class Arena {
     this.feel.update(dt, x, z);
     this.pool.update(dt);
     effects.update(dt, x, z);
-    this.follow.update(hero.position, dt);
+    this.follow.update(this.sight(), dt);
     this.placeShadows();
+  }
+
+  /** Where the camera looks. */
+  private sight(): THREE.Vector3 {
+    this.seen.copy(this.hero.position);
+    if (this.show.colossus) this.seen.z -= LOOKS_PAST;
+    return this.seen;
   }
 
   /** Draw into the top left corner of `renderer`'s canvas, then onto `out`. */

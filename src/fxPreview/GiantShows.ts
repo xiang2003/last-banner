@@ -109,7 +109,7 @@ export class ColossusShow implements GiantShow {
   private readonly view: ColossusView;
   private quiet = QUIET / 2;
 
-  constructor(parts: GiantParts) {
+  constructor(source: UnitSource, parts: GiantParts) {
     this.colossus = new Colossus({
       ...parts,
       meter: new DamageMeter(),
@@ -117,7 +117,7 @@ export class ColossusShow implements GiantShow {
       playing: () => true,
       tell: () => true,
     });
-    this.view = new ColossusView(this.colossus, parts.hero);
+    this.view = new ColossusView(this.colossus, parts.hero, () => source);
   }
 
   get group(): THREE.Group {

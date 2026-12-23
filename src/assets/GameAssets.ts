@@ -1,5 +1,6 @@
-import type { SoldierId } from "../content/army";
+import type { FactionId, SoldierId } from "../content/army";
 import { SOLDIERS } from "../content/army";
+import { COLOSSI } from "../content/colossi";
 import { ENEMIES, type EnemyId } from "../content/enemies";
 import { heroDef, type HeroId } from "../content/heroes";
 import type { UnitId } from "../content/units";
@@ -14,6 +15,20 @@ import { fetchUnit, type UnitSource } from "./unitLoader";
 const PARALLEL = 4;
 /** What baking an enemy counts for on the progress bar, next to 1 for downloading a model. */
 const BAKE_WEIGHT = 0.25;
+
+/** Anyone there is a model of. */
+export type Someone =
+  | { kind: "hero"; id: HeroId }
+  | { kind: "soldier"; id: SoldierId }
+  | { kind: "enemy" | "mount"; id: EnemyId }
+  | { kind: "colossus"; id: FactionId };
+
+function unitIdOf(who: Someone): UnitId {
+  if (who.kind === "hero") return heroDef(who.id).unit;
+  if (who.kind === "soldier") return SOLDIERS[who.id].unit;
+  if (who.kind === "colossus") return COLOSSI[who.id].unit;
+  return ENEMIES[who.id].unit;
+}
 
 /** What has to be ready before a run may start. */
 export interface RunNeeds {
@@ -65,15 +80,22 @@ export class GameAssets {
     );
   }
 
+  /** The model of the giant an army of `id` becomes (萬軍化身; a stand-in as long as it is not loaded). */
+  colossus(id: FactionId): UnitSource {
+    const soldier = (Object.keys(SOLDIERS) as SoldierId[]).find((s) => SOLDIERS[s].faction === id)!;
+    return (
+      this.units.get(COLOSSI[id].unit) ?? this.standIn(`colossus:${id}`, () => placeholderSoldierFor(soldier))
+    );
+  }
+
   /** Anyone's model once it has arrived (a portrait's; it waits its turn behind what a run needs). */
-  async unitOf(who: { kind: "hero" | "soldier" | "enemy" | "mount"; id: string }): Promise<UnitSource> {
-    const id = who.id as HeroId & SoldierId & EnemyId;
-    const def = who.kind === "hero" ? heroDef(id) : who.kind === "soldier" ? SOLDIERS[id] : ENEMIES[id];
-    const loaded = await this.units.arrival(def.unit);
+  async unitOf(who: Someone): Promise<UnitSource> {
+    const loaded = await this.units.arrival(unitIdOf(who));
     if (loaded) return loaded;
-    if (who.kind === "hero") return this.hero(id);
-    if (who.kind === "soldier") return this.soldier(id);
-    return this.standIn(`enemy:${id}`, () => placeholderEnemyFor(id));
+    if (who.kind === "hero") return this.hero(who.id);
+    if (who.kind === "soldier") return this.soldier(who.id);
+    if (who.kind === "colossus") return this.colossus(who.id);
+    return this.standIn(`enemy:${who.id}`, () => placeholderEnemyFor(who.id));
   }
 
   soldiersReady(ids: readonly SoldierId[]): boolean {

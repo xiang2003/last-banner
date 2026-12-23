@@ -1,4 +1,5 @@
 import type { FactionId } from "./army";
+import type { UnitId } from "./units";
 
 /**
  * 萬軍化身 (colossi): what the soldiers do fills 軍勢, and a full one lets the whole army melt into one
@@ -68,6 +69,8 @@ export const BLOWS = {
 
 export interface ColossusDef {
   name: string;
+  /** The model it wears, several times a soldier's size. */
+  unit: UnitId;
   /** Its great move, and what that does. */
   move: string;
   text: string;
@@ -76,19 +79,38 @@ export interface ColossusDef {
 }
 
 export const COLOSSI: Readonly<Record<FactionId, ColossusDef>> = {
-  kingdom: { name: "聖王像", move: "聖劍", text: "聖劍劈出一道長長的光，貫穿前方所有敵人", magic: true },
-  horde: { name: "戰神像", move: "血斧旋風", text: "掄斧旋轉，把身邊的敵人捲著走，再一口氣甩飛" },
-  dwarf: { name: "熔爐巨像", move: "開山錘", text: "巨錘砸地，接連掀起兩圈震波" },
+  kingdom: {
+    name: "聖王像",
+    unit: "lord-commander",
+    move: "聖劍",
+    text: "聖劍劈出一道長長的光，貫穿前方所有敵人",
+    magic: true,
+  },
+  horde: {
+    name: "戰神像",
+    unit: "orc-warlord",
+    move: "血斧旋風",
+    text: "掄斧旋轉，把身邊的敵人捲著走，再一口氣甩飛",
+  },
+  dwarf: { name: "熔爐巨像", unit: "steam-golem", move: "開山錘", text: "巨錘砸地，接連掀起兩圈震波" },
   sylvan: {
     name: "古樹之王",
+    unit: "treant",
     move: "萬根纏縛",
     text: "樹根纏住周圍的敵人 1.5 秒，英雄回復少許生命",
     magic: true,
   },
-  demon: { name: "深淵魔像", move: "獄炎吐息", text: "噴出一片烈焰，地面繼續燃燒", magic: true },
-  lizard: { name: "太陽巨蜥", move: "日墜", text: "躍向最密的敵群，重重落下" },
+  demon: {
+    name: "深淵魔像",
+    unit: "magma-colossus",
+    move: "獄炎吐息",
+    text: "噴出一片烈焰，地面繼續燃燒",
+    magic: true,
+  },
+  lizard: { name: "太陽巨蜥", unit: "feathered-chief", move: "日墜", text: "躍向最密的敵群，重重落下" },
   heaven: {
     name: "光翼聖像",
+    unit: "archangel",
     move: "天光審判",
     text: "光柱接連落在最強的敵人身上",
     magic: true,
