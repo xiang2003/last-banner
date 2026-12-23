@@ -49,7 +49,7 @@ function after(record: LegacyRecord | undefined, patch: Partial<RunReport> = {})
 
 /** Which of the feature's achievements such a run reaches. */
 const feats = (record: LegacyRecord | undefined, won: boolean) =>
-  after(record, { won }).outcome.achievements.filter((name) => /薪火相傳|不倒的旗/.test(name));
+  after(record, { won }).outcome.achievements.filter((name) => /薪火相傳|捲土重來/.test(name));
 
 const json = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
 
@@ -110,6 +110,12 @@ describe("a run that ends", () => {
     expect(outcome.legacy).toBeNull();
   });
 
+  it("uses nothing up in a run that was over before its third minute", () => {
+    const { legacies, outcome } = after({ found: BANNER, raised: true, left: null }, { seconds: 170 });
+    expect(legacies).toEqual({ graveyard: BANNER, abyss: BANNER });
+    expect(outcome.legacy).toEqual(BANNER);
+  });
+
   it("leaves a banner standing that nobody raised", () => {
     for (const record of [undefined, { found: BANNER, raised: false, left: null }])
       for (const won of [true, false])
@@ -121,10 +127,10 @@ describe("a run that ends", () => {
     expect(legacies).toEqual({ graveyard: BANNER, abyss: BANNER });
   });
 
-  it("reaches 薪火相傳 with the first banner raised, and 不倒的旗 with a victory in such a run", () => {
+  it("reaches 薪火相傳 with the first banner raised, and 捲土重來 with a victory in such a run", () => {
     const raised = { found: BANNER, raised: true, left: null };
     expect(feats(raised, false)).toEqual(["薪火相傳"]);
-    expect(feats(raised, true)).toEqual(["薪火相傳", "不倒的旗"]);
+    expect(feats(raised, true)).toEqual(["薪火相傳", "捲土重來"]);
     expect(feats({ found: BANNER, raised: false, left: LEFT }, false)).toEqual([]);
     expect(feats(undefined, true)).toEqual([]);
   });

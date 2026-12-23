@@ -1366,6 +1366,21 @@ body {
   border-color: var(--ui-line);
 }
 
+/* Thin, dark scroll bars wherever something is taller than the screen. */
+:root {
+  scrollbar-color: var(--ui-line) transparent;
+}
+
+.camp-body,
+.heroes-grid,
+.stages-grid,
+.ui-stats,
+.ui-recipes,
+.ui-modal,
+.menu.menu-ending {
+  scrollbar-width: thin;
+}
+
 /* The pause menu's fusion recipes. */
 .ui-recipes {
   box-sizing: border-box;
@@ -1373,8 +1388,6 @@ body {
   max-height: 34vh;
   padding: 10px 14px;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ui-line) transparent;
   background: var(--ui-panel);
   border: 2px solid var(--ui-line);
 }

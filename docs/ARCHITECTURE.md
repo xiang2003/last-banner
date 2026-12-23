@@ -216,6 +216,11 @@ renderer.setAnimationLoop
 - **武器進化**（`content/evolutions.ts`、`weapons/evolved/`）：
   - `Loadout.evolvable()` 列出滿級且未進化的武器。Session 在擊殺時（`maybeDropSoul`）為其中第一把「還沒有魂晶在路上」的武器擲骰：精英與 Boss 必掉、一般敵人 0.4%、250 次擊殺保底。
   - 魂晶（`SoulCrystals`）記得綁定的武器；撿到時排入 `evolve` 抽卡，卡片是該武器的 3 種型態（`Offer` 的 `evolve` 種類）。
+  - 殘旗遺志：
+    - `src/content/legacy.ts`：所有數值、殘旗的資料格式、旗色與圖示。`src/game/Legacy.ts`：場上的規則（位置、升旗、亡魂、代數、留下什麼）。`src/game/inheritance.ts`：一局最好的東西、繼承的卡片、效果與文字。
+    - `src/render/LegacyView.ts` 畫旗、武器、圈與光柱，並藏起擋住它的樹石；`src/render/legacySpectacles.ts` 是三個時刻的特效；亡魂的顏色在 `vat.ts`（人群）與 `EnemyModels.ts`（精英）。
+    - `src/ui/legacyUi.ts`：標題、卡片下半、戰場選擇與陣亡畫面的文字。`src/meta/fallenBanners.ts`：存檔欄位 `legacies`（每個戰場一面，預設空物件，舊存檔可直接讀）。
+    - 模擬器：`play(…, banner)` 可以放一面殘旗；`src/game/legacy.sim.test.ts` 量第 1 代與第 3 代的價值（`npx vitest run --mode sim src/game/legacy.sim.test.ts`，4 個行程約一分半）。
   - 通天塔：
     - `src/content/tower.ts`：數值、塔律、恩賜，以及由種子排出樓層的 `FloorPlan`。
     - `src/game/tower/Tower.ts`：塔的流程（升起、進出、開戰、休息、獎勵）。`src/game/tower/laws.ts`：每條塔律一個類別。`Session` 只留掛鉤。

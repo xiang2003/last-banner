@@ -1,7 +1,7 @@
 /** The banners fallen armies left, one a battlefield (殘旗遺志): how the save keeps them. */
 import { ARMY, SOLDIERS } from "../content/army";
 import { HERO_IDS } from "../content/heroes";
-import type { FallenBanner } from "../content/legacy";
+import { LEGACY, type FallenBanner } from "../content/legacy";
 import { STAGE_IDS, type StageId } from "../content/stages";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
 import type { LegacyRecord } from "../game/Legacy";
@@ -46,12 +46,18 @@ export function readBanners(raw: unknown): FallenBanners {
   return out;
 }
 
-/** What a run on `stage` changes: a raised banner is gone, and the one left behind takes the field. */
+/**
+ * What a run of `seconds` on `stage` changes: a raised banner is gone, and the one left behind takes the
+ * field. A run that was over in no time uses nothing up: what was raised in it stands there again.
+ * Gives the banner to tell of when the run is over.
+ */
 export function bookBanner(
   banners: FallenBanners,
   stage: StageId,
   record: LegacyRecord | undefined,
+  seconds: number,
 ): FallenBanner | null {
+  if (record?.raised && seconds < LEGACY.minSeconds) return record.found;
   if (record?.raised) delete banners[stage];
   if (record?.left) banners[stage] = record.left;
   return record?.left ?? null;

@@ -169,7 +169,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   },
   {
     id: "legacyWin",
-    name: "不倒的旗",
+    name: "捲土重來",
     text: "在升起殘旗的那一局獲勝",
     merit: 120,
     goal: 1,

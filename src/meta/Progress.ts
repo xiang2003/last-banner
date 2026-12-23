@@ -564,7 +564,7 @@ export class Progress {
         records.push("通天塔最高層");
       }
     }
-    const legacy = bookBanner(d.legacies, report.stage, report.legacy);
+    const legacy = bookBanner(d.legacies, report.stage, report.legacy, report.seconds);
     r.runs++;
     if (report.won) r.wins++;
     r.totalKills += report.kills;
