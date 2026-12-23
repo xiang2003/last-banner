@@ -659,8 +659,9 @@ export class Army {
       if (grove && hero.alive) hero.heal(SYNERGY.sylvanHeroRegen * dt);
       for (const s of this.soldiers) {
         if (!s.alive) continue;
-        // Out of combat soldiers patch themselves up; the grove heals them even while fighting.
-        let regen = now - s.hurtAt >= ARMY.regenDelay ? ARMY.regenPerSecond : 0;
+        // Out of combat soldiers patch themselves up (in the giant they fight); the grove heals them
+        // even while fighting.
+        let regen = !this.within && now - s.hurtAt >= ARMY.regenDelay ? ARMY.regenPerSecond : 0;
         if (grove) regen = Math.max(regen, SYNERGY.sylvanRegen);
         if (regen > 0) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * regen * dt);
         if (!this.within) this.updateSoldier(s, dt, now, swarm, hero, speed);

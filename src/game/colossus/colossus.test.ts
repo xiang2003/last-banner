@@ -185,6 +185,8 @@ describe("while it stands", () => {
     wait(run, COLOSSUS.seconds - 4);
     expect(session.colossus.phase).toBe("none");
     expect(army.list.every((s) => s.alive && s.object.visible)).toBe(true);
+    // Who had fallen has about half their HP now (a moment of rest has passed since).
+    expect(down.hp / down.maxHp).toBeLessThan(ARMY.reviveHp + 0.1);
     for (const s of army.list)
       expect(Math.hypot(s.position.x - hero.position.x, s.position.z - hero.position.z)).toBeLessThan(5);
     expect(army.blockers.count).toBe(4);
