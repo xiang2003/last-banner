@@ -302,6 +302,16 @@ describe("the inheritance", () => {
     expect(run.session.loadout.weapons.get("fireball")).toBe(4);
   });
 
+  it("may be a weapon only another hero starts with", () => {
+    for (const id of ["gale", "quake"] as const) {
+      const run = start({ ...BANNER, weapon: { id, level: 5 } });
+      raise(run);
+      run.session.choose(0);
+      for (let t = 0; t < 5; t += DT) step(run);
+      expect(run.session.weaponLevels().get(id)).toBe(3);
+    }
+  });
+
   it("cannot be drawn again", () => {
     const run = start(BANNER);
     run.session.rerolls = 3;
