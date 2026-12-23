@@ -98,7 +98,8 @@ export class EchoView {
   private drawWay(echo: Echo, now: number, rules: boolean): void {
     const { dots, m, c } = this;
     let n = 0;
-    for (let k = 1; rules && k < DOTS; k++) {
+    const lit = rules ? DOTS : 0;
+    for (let k = 1; k < lit; k++) {
       const t = echo.clock - ECHO.lag + k * EVERY;
       if (t <= 0) continue;
       // They stay where they are while the echo comes up to them.

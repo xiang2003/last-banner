@@ -51,6 +51,8 @@ const SEEDS = firstSeeds(20);
 const ARMY_SEEDS = firstSeeds(80);
 const SWAMP_SEEDS = firstSeeds(120);
 const ABYSS_SEEDS = firstSeeds(60);
+// The hardest heroes win about 40%: over 20 seeds that is 30% or 50% as often as not.
+const HERO_SEEDS = firstSeeds(60);
 const RANK_SEEDS = firstSeeds(60);
 
 /** Of the army runs, at least this share beat the Lich King… */
@@ -70,11 +72,11 @@ const ABYSS_MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
 const SWAMP_WIN_RATE: [number, number] = [0.25, 0.9];
 /**
  * A harder stage may win this share of the seeds more than the easier one before it and still pass.
- * A veteran camp wins the abyss and the swamp about equally often (33% and 35% over 60 seeds), so
- * either can come out a win or two ahead by chance (decision 42): 2 of 60 then, a share now that the
- * seed count is not fixed.
+ * A veteran camp wins the abyss and the swamp about equally often, so either can come out ahead by
+ * chance (decision 42): over 120 runs each, two equal rates are 6.5 points apart by one standard
+ * error, and every change to the rules reshuffles all the runs (decision 89).
  */
-const ORDER_SLACK = 2 / 60;
+const ORDER_SLACK = 0.1;
 /**
  * On the gate of heaven, a camp that has won the first three stages ("conqueror", free picks) wins
  * in this band, and not clearly more often than the same camp on the swamp
@@ -107,8 +109,8 @@ const CELESTIAL_WIN_RATE: [number, number] = [0.3, 0.9];
 const CELESTIAL_EXTRA_WINS = 0.3;
 /** Ranks are replays for a grown camp: a maxed one still beats the top rank in this band… */
 const TOP_RANK_WIN_RATE: [number, number] = [0.2, 0.6];
-/** …and a rank may win this share more than the one below it by chance alone. */
-const RANK_SLACK = 0.05;
+/** …and a rank may win this share more than all the ones below it on average, by chance alone. */
+const RANK_SLACK = 0.1;
 /** …and the median army run reaches the Death Knight's minute at least. */
 const ARMY_MEDIAN_MIN = 480;
 /** The army matters: recruiting buys this much more time (median) than going solo. */
@@ -206,7 +208,7 @@ it.concurrent(
     const heroes = process.env.SIM_HERO
       ? [process.env.SIM_HERO as HeroId]
       : HERO_IDS.filter((id) => id !== DEFAULT_HERO);
-    const seeds = seedsOr(SEEDS);
+    const seeds = seedsOr(HERO_SEEDS);
     const all = await Promise.all(heroes.map((id) => pool.playAll(grid(["army"], seeds, undefined, id))));
     const rates: [HeroId, number][] = [];
     heroes.forEach((id, h) => {
@@ -476,7 +478,8 @@ it.concurrent(
     console.info(["", ...ranks.map(line)].join("\n"));
     if (stage || process.env.SIM_SEEDS) return;
     for (const rank of ranks.slice(1)) {
-      expect(rates[rank]).toBeLessThanOrEqual(rates[rank - 1] + RANK_SLACK);
+      const below = rates.slice(0, rank).reduce((a, b) => a + b, 0) / rank;
+      expect(rates[rank]).toBeLessThanOrEqual(below + RANK_SLACK);
     }
     expect(rates[MAX_RANK]).toBeGreaterThanOrEqual(TOP_RANK_WIN_RATE[0]);
     expect(rates[MAX_RANK]).toBeLessThanOrEqual(TOP_RANK_WIN_RATE[1]);

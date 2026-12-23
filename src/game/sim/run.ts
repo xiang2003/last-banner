@@ -292,7 +292,7 @@ export function play(
                 : NO_BOOSTS;
   const wanted = process.env.SIM_OMENS;
   const calm = wanted === "none";
-  if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => id === wanted);
+  if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => wanted.split(",").includes(id));
   session.restart(boosts, heroId, stageId, endless, { rank, daily: null, calm }, banner);
   const { colossus, mounts } = session;
   colossus.enabled = process.env.SIM_COLOSSUS !== "none";
