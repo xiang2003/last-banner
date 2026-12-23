@@ -5,7 +5,6 @@ import type { PlayOptions } from "../audio/Sfx";
 import type { SoundId } from "../audio/sounds";
 import { FxPool, type FxPlacement } from "../render/FxPool";
 import { FX_LIBRARY, type FxId } from "../render/fxLibrary";
-import { seededRng } from "../util/rng";
 import type { CueName } from "../game/cues";
 import { Feel, type FxSink, type SoundSink } from "./Feel";
 import { HitStop } from "./HitStop";
@@ -56,7 +55,7 @@ class FakeSound implements SoundSink {
 function feelWithFakes() {
   const fx = new FakeFx();
   const sound = new FakeSound();
-  const shake = new Shake(5, 1.8, seededRng(1));
+  const shake = new Shake();
   const hitStop = new HitStop();
   const feel = new Feel({ fx, sound, shake, hitStop, pixelsPerMeter: 20 });
   return { feel, fx, sound, shake, hitStop };
@@ -83,39 +82,101 @@ describe("HitStop", () => {
     stop.step(0.11);
     stop.trigger(0.1);
     expect(stop.step(0.016)).toBeCloseTo(0.016);
+    // A bigger moment breaks through.
+    stop.trigger(0.2);
+    expect(stop.step(0.21)).toBe(0);
     stop.step(0.3);
     stop.trigger(0.1);
     expect(stop.step(0.016)).toBe(0);
   });
 });
 
+/** How far off the picture is, frame by frame, over so many seconds. */
+const watch = (shake: Shake, seconds: number, each?: (frame: number) => void) =>
+  Array.from({ length: Math.round(seconds * 60) }, (_, k) => {
+    each?.(k);
+    shake.update(1 / 60);
+    expect(Number.isInteger(shake.x) && Number.isInteger(shake.y)).toBe(true);
+    return Math.max(Math.abs(shake.x), Math.abs(shake.y));
+  });
+
 describe("Shake", () => {
-  it("throws the picture by whole pixels, harder with more trauma, and settles", () => {
-    const shake = new Shake(5, 1.8, seededRng(2));
-    shake.add(0.2);
-    let small = 0;
-    for (let k = 0; k < 10; k++) {
-      shake.update(0);
-      small = Math.max(small, Math.abs(shake.x), Math.abs(shake.y));
-    }
-    shake.add(0.8);
-    let big = 0;
-    for (let k = 0; k < 10; k++) {
-      shake.update(0);
-      big = Math.max(big, Math.abs(shake.x), Math.abs(shake.y));
-      expect(Number.isInteger(shake.x) && Number.isInteger(shake.y)).toBe(true);
-    }
-    expect(big).toBeGreaterThan(small);
-    shake.update(1);
+  it("throws the picture once by whole pixels, farther for a bigger blow, and settles", () => {
+    const shake = new Shake(4, 0.3, 1);
+    shake.add(0.3);
+    const small = Math.max(...watch(shake, 2));
+    shake.add(1);
+    const big = watch(shake, 1);
+    expect(small).toBeGreaterThan(0);
+    expect(Math.max(...big)).toBe(4);
+    expect(Math.max(...big.slice(18))).toBe(0);
     expect([shake.x, shake.y, shake.level]).toEqual([0, 0, 0]);
   });
 
-  it("stays still when turned off", () => {
-    const shake = new Shake(5, 1.8, seededRng(2));
+  it("does not add blows up, and rests after one unless a stronger one lands", () => {
+    const shake = new Shake(4, 0.3, 1);
+    // Ten blows a second: one short throw, then quiet until the rest is over.
+    const off = watch(shake, 1.2, (k) => k % 6 === 0 && shake.add(0.5));
+    expect(Math.max(...off)).toBe(2);
+    expect(Math.max(...off.slice(18))).toBe(0);
+    shake.add(1);
+    expect(watch(shake, 0.1)[0]).toBe(4);
+  });
+
+  it("stays still when turned off, and at once when cleared", () => {
+    const shake = new Shake();
     shake.enabled = false;
     shake.add(1);
-    shake.update(0.01);
-    expect([shake.x, shake.y]).toEqual([0, 0]);
+    expect(Math.max(...watch(shake, 0.3))).toBe(0);
+    const paused = new Shake();
+    paused.add(1);
+    paused.update(1 / 60);
+    paused.clear();
+    expect(Math.max(...watch(paused, 0.3))).toBe(0);
+  });
+
+  it("is for rare, big moments: no skill, no strike and no common hit shakes the picture", () => {
+    const shaking = (Object.keys(RESPONSES) as CueName[]).filter((name) => RESPONSES[name]?.shake);
+    expect(shaking.toSorted()).toEqual(
+      [
+        "awaken",
+        "bannerCapture",
+        "bossArrive",
+        "bossDeath",
+        "bossPhase",
+        "colossusRise",
+        "eliteDeath",
+        "evolve",
+        "fuse",
+        "heroDeath",
+        "heroRally",
+        "heroWings",
+        "lastStand",
+        "legacyRaised",
+        "secretSolve",
+        "towerRise",
+        "ultimate",
+      ].toSorted(),
+    );
+  });
+
+  it("leaves the picture at rest through the fiercest fight", () => {
+    const { feel, shake } = feelWithFakes();
+    // Times a second, as in a late boss fight with evolved skills.
+    const rates: [CueName, number][] = [
+      ["thunder", 10],
+      ["strike", 8],
+      ["fireballBlast", 4],
+      ["heroHurt", 1],
+      ["meteor", 1],
+      ["eliteDeath", 0.5],
+      ["ultimate", 0.1],
+    ];
+    const off = watch(shake, 60, (k) => {
+      for (const [name, rate] of rates) if (k % Math.round(60 / rate) === 0) feel.emit(name, 0, 0, 1, 30);
+    });
+    expect(off.filter((d) => d > 0).length / off.length).toBeLessThan(0.06);
+    expect(Math.max(...off)).toBeLessThanOrEqual(1);
   });
 });
 
@@ -322,12 +383,12 @@ describe("Feel", () => {
     expect(fx.spawned[0].options?.reach).toBe(80);
   });
 
-  it("only shakes and stops for hero hits that hurt", () => {
-    const { feel, shake } = feelWithFakes();
+  it("only stops for hero hits that hurt", () => {
+    const { feel, hitStop } = feelWithFakes();
     feel.emit("heroHurt", 0, 0, 0, 3);
-    expect(shake.level).toBe(0);
-    feel.emit("heroHurt", 0, 0, 0, 20);
-    expect(shake.level).toBeGreaterThan(0);
+    expect(hitStop.frozen).toBe(false);
+    feel.emit("heroHurt", 0, 0, 0, 30);
+    expect(hitStop.frozen).toBe(true);
   });
 
   it("rate-limits what comes in crowds", () => {

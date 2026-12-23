@@ -62,7 +62,7 @@ src/
                        場上特效（spectacles 是 cue → 畫面的對照表，Effects 是積木，vfx/ 是 GPU 實例池）、
                        像素特效（fxLibrary 清單、FxPool 預算、PixelFxLayer 疊加層）
   feel/                手感：Feel 把 cue 轉成特效、音效、震動、停頓；responses.ts 是對照表；
-                       Shake（創傷值震動）、HitStop（停頓）
+                       Shake（鏡頭震動，不累加）、HitStop（停頓）
   audio/               程式合成音效：Sfx（混音匯流排）、sounds（每種聲音的合成）、VoiceLimiter；
                        music/ 是隨戰況變化的配樂（樂譜在 content/music.ts）
   meta/                局外成長：Progress（存檔的讀寫、版本遷移、戰功、軍備與解鎖的購買、
@@ -216,6 +216,10 @@ renderer.setAnimationLoop
 - **武器進化**（`content/evolutions.ts`、`weapons/evolved/`）：
   - `Loadout.evolvable()` 列出滿級且未進化的武器。Session 在擊殺時（`maybeDropSoul`）為其中第一把「還沒有魂晶在路上」的武器擲骰：精英與 Boss 必掉、一般敵人 0.4%、250 次擊殺保底。
   - 魂晶（`SoulCrystals`）記得綁定的武器；撿到時排入 `evolve` 抽卡，卡片是該武器的 3 種型態（`Offer` 的 `evolve` 種類）。
+  - 萬軍化身：
+    - `src/content/colossi.ts`：所有數值、七尊的名稱與說明。`src/game/colossus/Colossus.ts`：軍勢、呼叫、走位、出手、結束；`greatMoves.ts`：七個大招，各是一個小函式；`colossusCues.ts`：提示名稱。
+    - `src/game/army/Army.ts` 的 `gather`／`release`：士兵進入與離開巨像。`Session` 只轉交傷害、更新與重置。
+    - `src/render/colossusFigures.ts`（方塊表）與 `ColossusView.ts`（姿勢與繪製，三次繪製呼叫）；`colossusSpectacles.ts`、`src/feel/colossusResponses.ts` 是特效與音效；`src/ui/ColossusButton.ts` 是按鈕兼量表。
   - 天降異象：
     - 規則：`src/content/omens.ts`（時間、文字、數值）、`src/game/omens/`（`OmenSchedule` 決定何時和哪一種，`Omens` 負責預告、進行、在塔裡暫停和還原，每種異象一個檔案）。`Session` 只問它四件事：`steer`（移動）、`pace`（敵人的時間）、`silent`（武器）、`died`（有人倒下）；`RunMode.calm` 是不放異象的一局。
     - 敵群的鉤子：`EnemySwarm` 的 `mark`（每個敵人一格備註）、`heading`（追擊方向）、`blind`（看不見英雄的距離）、`lookOf`（借用模型）；`Army.fury`（兵種攻速）。見過的異象存在 `SaveData.omens`，舊存檔讀成空的。
@@ -275,11 +279,11 @@ Hero／Army／Hazards／Chests／weapons／bosses／Session
        └─ Feel（feel/Feel.ts）查 responses.ts 的對照表
             ├─ FxPool.spawn       像素特效：稀有時刻、文字與數字（CPU，有預算）
             ├─ Sfx.play           程式合成音效（依與英雄的距離算聲像與音量）
-            ├─ Shake.add          創傷值（震動幅度 = 創傷值²）
+            ├─ Shake.add          晃一下就停，休息中只有更強的能打斷
             └─ HitStop.trigger    停頓（冷卻中忽略，一大群同時死只停一次）
 ```
 
-- **兩張對照表**：場上看到什麼改 `render/spectacles.ts`；像素特效、音效、震動、停頓與 `minValue`（例如英雄受傷 10 以下不震）改 `feel/responses.ts`。兩邊聽同一個 cue，互不知道對方存在。
+- **兩張對照表**：場上看到什麼改 `render/spectacles.ts`；像素特效、音效、震動、停頓與 `minValue`（例如英雄受傷 25 以下不停頓）改 `feel/responses.ts`。兩邊聽同一個 cue，互不知道對方存在。
 - **節流**：`every` 讓密集的 cue 每隔一段時間才出一次；`SPECTACLES` 另有 `most`：一次打中一大群時，同一刻（0.1 秒）最多畫幾個。聲音另外由 `VoiceLimiter` 限制同時播放數與最小間隔。
 - **傷害數字**：只顯示精英與 Boss 受到的傷害（雜兵太多，數字會蓋滿畫面）。同一目標 0.3 秒內的傷害加總成一個數字。
 - **寶石拾取**：0.5 秒內連續撿到時音高每次升一個半音（最多 12），停下來就從頭開始。

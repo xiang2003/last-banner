@@ -1,4 +1,5 @@
-import { SOLDIERS, type SoldierId } from "../content/army";
+import { SOLDIERS, type FactionId, type SoldierId } from "../content/army";
+import { COLOSSI } from "../content/colossi";
 import { fusionDef } from "../content/fusions";
 import { formInfo } from "../content/evolutions";
 import { dailyCurseText, dailyFor } from "../content/daily";
@@ -22,6 +23,7 @@ import { isFusion } from "../game/fusion";
 export function sourceName(s: Session, r: MeterRow): string {
   if (r.kind === "soldier") return SOLDIERS[r.id as SoldierId].name;
   if (r.kind === "omen") return `象・${OMENS[r.id as OmenId].name}`;
+  if (r.kind === "colossus") return `化身・${COLOSSI[r.id as FactionId].name}`;
   if (r.kind === "awaken") return `✧${PASSIVES[r.id as keyof typeof PASSIVES].awakening.name}`;
   if (r.id === STAR_SOURCE) return "墜星";
   if (r.kind === "secret") return `秘・${BOONS[r.id as BoonId].name}`;
@@ -94,7 +96,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   const total = s.meter.total;
   if (total > 0) {
     lines.push("傷害：");
-    const rows = (["weapon", "awaken", "secret", "soldier", "omen"] as const)
+    const rows = (["weapon", "awaken", "secret", "soldier", "omen", "colossus"] as const)
       .flatMap((kind) => s.meter.list(kind))
       .filter((r) => r.damage > 0)
       .toSorted((a, b) => b.damage - a.damage);

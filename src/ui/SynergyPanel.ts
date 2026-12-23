@@ -2,6 +2,7 @@ import { HERO_EMBLEM, isFaction, synergyDef, type SynergyId } from "../content/a
 import { SYNERGY_ICONS } from "../content/icons";
 import type { SynergyState } from "../game/army/Army";
 import { drawPixelArt } from "../render/markers";
+import { colossusText } from "./ColossusButton";
 
 const iconUrls = new Map<SynergyId, string>();
 
@@ -51,7 +52,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
  * every tier's effect.
  */
 export class SynergyPanel {
-  private readonly root: HTMLDivElement;
+  readonly root: HTMLDivElement;
   private key = "";
 
   constructor(parent: HTMLElement) {
@@ -113,5 +114,6 @@ export class SynergyPanel {
     }
     if (next !== undefined) el(tip, "div", "ui-trait-tip-note", `再 ${next - count} 名升到下一級`);
     if (id === emblem) el(tip, "div", "ui-trait-tip-note", "英雄本身算 1 名");
+    if (isFaction(id)) el(tip, "div", "ui-trait-tip-note", colossusText(id));
   }
 }

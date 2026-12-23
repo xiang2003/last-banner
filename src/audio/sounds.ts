@@ -478,6 +478,51 @@ export const SOUNDS = {
     0,
   ),
   omenThud: sfx(0.25, 3, 0.1, (v) => boom(v, 0.7, 0.32)),
+
+  // 萬軍化身: the army called together, the giant's coming, its blows, and its end.
+  colossusCall: sfx(
+    0.9,
+    1,
+    0.5,
+    (v) => {
+      for (const [k, f] of [293.7, 440, 587.3, 880].entries())
+        tone(v, { type: "triangle", freq: f, at: k * 0.12, attack: 0.02, decay: 0.45, gain: 0.12 });
+      noise(v, { filter: "bandpass", freq: 700, to: 3600, q: 1.4, attack: 0.3, decay: 0.45, gain: 0.12 });
+    },
+    0,
+  ),
+  colossusRise: sfx(1.1, 1, 0.5, (v) => {
+    boom(v, 1.8, 0.8);
+    noise(v, { filter: "lowpass", freq: 420, to: 60, attack: 0.02, decay: 0.6, gain: 0.26 });
+    for (const f of [146.8, 220, 293.7])
+      tone(v, { type: "sawtooth", freq: f, attack: 0.05, decay: 0.8, gain: 0.07, lowpass: 1400 });
+  }),
+  colossusSweep: sfx(
+    0.22,
+    2,
+    0.2,
+    (v) => {
+      noise(v, { filter: "bandpass", freq: 300, to: 1100, q: 1.6, attack: 0.04, decay: 0.14, gain: 0.2 });
+      tone(v, { type: "sine", freq: 130, to: 60, decay: 0.12, gain: 0.14 });
+    },
+    0.12,
+  ),
+  colossusGreat: sfx(0.8, 2, 0.3, (v) => {
+    boom(v, 1.4, 0.6);
+    noise(v, { filter: "bandpass", freq: 900, to: 200, q: 0.9, attack: 0.01, decay: 0.35, gain: 0.2 });
+    tone(v, { type: "triangle", freq: 440, to: 587, attack: 0.01, decay: 0.5, gain: 0.1 });
+  }),
+  colossusFall: sfx(
+    1.3,
+    1,
+    0.5,
+    (v) => {
+      for (const [k, f] of [1174.7, 880, 698.5, 587.3].entries())
+        tone(v, { type: "sine", freq: f, at: k * 0.09, decay: 0.7, gain: 0.09 });
+      noise(v, { filter: "highpass", freq: 3000, attack: 0.02, decay: 0.5, gain: 0.1 });
+    },
+    0,
+  ),
   omenGulp: sfx(0.2, 2, 0.12, (v) => {
     tone(v, { type: "sine", freq: 170, to: 330, attack: 0.02, decay: 0.12, gain: 0.2 });
   }),

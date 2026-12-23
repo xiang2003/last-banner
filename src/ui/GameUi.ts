@@ -24,8 +24,10 @@ import { LoadoutBar, iconImage, offerIcon } from "./LoadoutBar";
 import { version } from "../../package.json";
 import { endTitle, runRecord, sourceName, dpsText, modeName, towerText } from "./runRecord";
 import { synergyChange } from "./synergyChange";
+import { edgePoint, type PointerBox } from "./edgePointer";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 import { TOWER_ICON, TowerHud, towerLines, towerTitle } from "./TowerHud";
+import { ColossusButton } from "./ColossusButton";
 import { OmenHud } from "./OmenHud";
 
 /** Seconds the death animation plays before the game-over panel appears. */
@@ -40,9 +42,7 @@ const COPY_LABEL = "複製本局紀錄";
 const CARD_STAGGER = 0.06;
 /** Card taps this soon (ms) after a draft opens are ignored. */
 const TAP_GUARD_MS = 350;
-/** The boss pointers keep this many CSS pixels from the screen edge (or the HUD rows)… */
-const POINTER_MARGIN = 34;
-/** …and show only when the enemy is further out than this share of the half-screen. */
+/** A boss pointer shows only when the enemy is further out than this share of the half-screen. */
 const POINTER_SHOW = 0.92;
 /** Closer than this many half-screens, a pointer pulses fast: it is about to walk in. */
 const POINTER_NEAR = 1.45;
@@ -61,23 +61,6 @@ const MERGED_AWAY = ARMY.mergeCount - 1;
 /** How far (CSS px) a drop's icon sits inward from its arrow. */
 const DROP_ICON_INSET = 20;
 const SIN_PITCH = Math.sin((CONFIG.cameraPitchDeg * Math.PI) / 180);
-
-/**
- * Where a pointer toward a point `dx`, `dy` CSS px from the screen centre stands: on the line to
- * it, `POINTER_MARGIN` inside `box`.
- */
-function edgePoint(
-  box: { left: number; right: number; top: number; bottom: number },
-  halfW: number,
-  halfH: number,
-  dx: number,
-  dy: number,
-): { x: number; y: number } {
-  const roomX = (dx > 0 ? box.right - halfW : halfW - box.left) - POINTER_MARGIN;
-  const roomY = (dy > 0 ? box.bottom - halfH : halfH - box.top) - POINTER_MARGIN;
-  const k = Math.min(Math.max(roomX, 0) / Math.abs(dx || 1e-6), Math.max(roomY, 0) / Math.abs(dy || 1e-6));
-  return { x: halfW + dx * k, y: halfH + dy * k };
-}
 
 /** Restart a one-shot CSS animation by removing and re-adding its class. */
 function replay(e: HTMLElement, className: string): void {
@@ -181,6 +164,7 @@ export class GameUi {
   private readonly formation: HTMLButtonElement;
   private readonly tower: TowerHud;
   private readonly omen: OmenHud;
+  private readonly colossus: ColossusButton;
   private armyRows: { soldier: Soldier; fill: HTMLDivElement; status: HTMLSpanElement }[] = [];
   private armyKey = "";
   private readonly levelUp: HTMLDivElement;
@@ -290,6 +274,7 @@ export class GameUi {
     this.formation.addEventListener("mousedown", (e) => e.preventDefault());
     this.tower = new TowerHud(this.root, this.bossBar, this.session);
     this.omen = new OmenHud(this.root, this.countdown, this.session);
+    this.colossus = new ColossusButton(this.root, this.session);
 
     this.levelUp = el(this.root, "div", "ui-modal ui-levelup");
     this.levelUpTitle = el(this.levelUp, "div", "ui-modal-title");
@@ -487,7 +472,7 @@ export class GameUi {
       (a, b) => b.damage - a.damage,
     );
     section("英雄", heroRows);
-    section("兵種", meter.list("soldier"));
+    section("兵種", [...meter.list("soldier"), ...meter.list("colossus")]);
     section(
       "天象",
       meter.list("omen").filter((r) => r.damage > 0),
@@ -526,6 +511,7 @@ export class GameUi {
     }
     this.tower.update();
     this.omen.update();
+    this.colossus.update();
     this.updateBossPointers();
 
     const showing = s.time < s.announceUntil && s.announcement !== "";
@@ -608,7 +594,7 @@ export class GameUi {
    * they would.
    */
   private updateDropPointers(
-    box: { left: number; right: number; top: number; bottom: number } | null,
+    box: PointerBox | null,
     placed: { x: number; y: number }[],
     pxPerMeter: number,
     halfW: number,
@@ -672,7 +658,7 @@ export class GameUi {
   }
 
   /** Where the boss pointers may stand: inside the edge margins, between the top rows and the HP bar. */
-  private pointerBox(): { left: number; right: number; top: number; bottom: number } {
+  private pointerBox(): PointerBox {
     const safe = this.safe.getBoundingClientRect();
     const rows = this.topRows.getBoundingClientRect();
     const hp = this.hpBar.getBoundingClientRect();
@@ -681,6 +667,9 @@ export class GameUi {
       right: safe.right,
       top: rows.height > 0 ? Math.max(safe.top, rows.bottom) : safe.top,
       bottom: hp.height > 0 ? Math.min(safe.bottom, hp.top) : safe.bottom,
+      panels: [this.synergies.root, this.armyList, this.loadout.root, this.formation, this.colossus.root].map(
+        (panel) => panel.getBoundingClientRect(),
+      ),
     };
   }
 
