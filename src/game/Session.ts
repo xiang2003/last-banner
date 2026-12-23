@@ -17,6 +17,7 @@ import {
 } from "../content/endless";
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
 import { FUSION_IDS, fusionDef, type FusionId } from "../content/fusions";
+import type { FallenBanner } from "../content/legacy";
 import { RELICS, STAR_FALL, type RelicId } from "../content/relics";
 import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
@@ -52,6 +53,8 @@ import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
 import { Secrets, type SecretEvent } from "./Secrets";
 import { FusionWatch } from "./fusion";
+import type { InheritOffer } from "./inheritance";
+import { Legacy, type LegacyRecord } from "./Legacy";
 import { openSpot, Relics } from "./Relics";
 import { SoulCrystals } from "./SoulCrystals";
 import {
@@ -144,6 +147,8 @@ export interface RunReport {
   daily: string | null;
   /** 通天塔, if the hero went in. */
   tower?: TowerRecord;
+  /** 殘旗遺志: the banner that stood there, whether it was raised, and the one left behind. */
+  legacy?: LegacyRecord;
 }
 
 /** What sets a run apart from a plain one on its stage: a banner rank, or the day's challenge. */
@@ -213,6 +218,8 @@ export class Session {
   private starFell = false;
   /** 通天塔 (the citadel's endless mode). */
   readonly tower: Tower;
+  /** 殘旗遺志: the banner of the army that fell on this field before. */
+  readonly legacy: Legacy;
   /** Bonuses from the camp; a restart applies them. */
   boosts: RunBoosts = NO_BOOSTS;
   /** Who leads the run; a restart applies it. */
@@ -399,7 +406,23 @@ export class Session {
         return [...this.weapons.keys()].toSorted((a, b) => by(b) - by(a));
       },
     });
-    parts.swarm.onDeath = (x, z, kind) => this.onEnemyDeath(x, z, kind);
+    this.legacy = new Legacy({
+      swarm: parts.swarm,
+      cues: parts.cues,
+      loadout: this.loadout,
+      meter: this.meter,
+      eruptions: this.eruptions,
+      pools: this.pools,
+      pillars: this.pillars,
+      banners: this.banners,
+      met: (enemy, uid) => {
+        this.seen.add(enemy);
+        this.tracked.push(uid);
+      },
+      announce: (text) => this.announce(text),
+      draft: () => this.drafts.push("inherit"),
+    });
+    parts.swarm.onDeath = (x, z, kind, i) => this.onEnemyDeath(x, z, kind, parts.swarm.shade[i] === 1);
     parts.swarm.onBigHit = (i, amount) =>
       parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
     // 致命一擊 (利刃 awakened) shows its triple-damage crits apart from the ordinary ones.
@@ -420,7 +443,8 @@ export class Session {
   /**
    * Start a new run, with the camp's `boosts`, a hero, a stage and a mode (by default the ones the
    * last run had). The hero's model and the stage's scenery are the caller's business; this sets the
-   * hero's stats, weapon, emblem and trait, and the stage's timeline and vents.
+   * hero's stats, weapon, emblem and trait, and the stage's timeline and vents. `banner` is the one an
+   * army left on this battlefield (the caller remembers it); the day's challenge has none.
    */
   restart(
     boosts: RunBoosts = this.boosts,
@@ -428,6 +452,7 @@ export class Session {
     stageId: StageId = this.stageId,
     endless: boolean = this.endless,
     mode: Readonly<RunMode> = PLAIN_RUN,
+    banner: FallenBanner | null = null,
   ): void {
     const { hero, army, swarm, gems, effects } = this.parts;
     this.mode = mode;
@@ -444,6 +469,7 @@ export class Session {
     swarm.rouseHaste = this.stage.banners?.haste ?? 1;
     swarm.rouseDamage = this.stage.banners?.damage ?? 1;
     this.secrets.use(secretFor(stageId));
+    this.legacy.reset(mode.daily ? null : banner, stageId, deriveSeed(this.runSeed, "legacy"));
     this.boons.length = 0;
     this.solved.length = 0;
     this.lanternAt = 0;
@@ -598,6 +624,7 @@ export class Session {
       );
       this.banners.update(dt, now, hx, hz, swarm, this.hazards.cues);
       this.secrets.update(dt, hx, hz);
+      this.legacy.update(dt, now, this.elapsed, hx, hz, baseHp);
       this.tower.watch(now, hx, hz);
     } else {
       this.deadFor += dt;
@@ -770,7 +797,8 @@ export class Session {
       this.announce(`融合完成：${fusionDef(offer.id).name}！`);
       this.parts.cues?.emit("fuse", x, z, 0, FUSION_IDS.indexOf(offer.id));
     }
-    this.syncLoadout(offer.kind === "promote" ? "promote" : "merge");
+    if (offer.kind === "inherit") this.inherited(offer);
+    this.syncLoadout(offer.kind === "promote" || offer.kind === "inherit" ? "promote" : "merge");
     this.tellRecipes();
     if (this.drafts.length > 0) this.openDraft();
     else {
@@ -790,6 +818,7 @@ export class Session {
       this.draft !== "tower" &&
       this.draft !== "blessing" &&
       this.draft !== "fuse" &&
+      this.draft !== "inherit" &&
       this.rerolls > 0 &&
       this.offers[0]?.kind !== "heal"
     );
@@ -867,6 +896,11 @@ export class Session {
       rank: this.mode.rank,
       daily: this.mode.daily?.date ?? null,
       tower: this.tower.record,
+      legacy: this.legacy.record(
+        this.state === "dead" && !this.retreated && !this.mode.daily
+          ? { hero: this.heroId, seconds: this.elapsed }
+          : null,
+      ),
     };
   }
 
@@ -1130,6 +1164,17 @@ export class Session {
     }
   }
 
+  /** A card of the fallen banner was taken: tell what it changes, and open it again if more may be. */
+  private inherited(offer: InheritOffer): void {
+    if (offer.what === "soldier") this.recruited.add(offer.id);
+    if (offer.what === "passive" && this.loadout.isAwakened(offer.id)) {
+      const { x, z } = this.parts.hero.position;
+      this.announce(`覺醒：${PASSIVES[offer.id].awakening.name}`);
+      this.parts.cues?.emit("awaken", x, z);
+    }
+    if (this.legacy.took(offer)) this.drafts.unshift("inherit");
+  }
+
   /** Count `dt` seconds for every soldier type in the army (once per type, fallen ones too). */
   private tickSoldiers(dt: number): void {
     const seen = this.soldierTypes;
@@ -1189,11 +1234,11 @@ export class Session {
     this.parts.hero.heal(heal);
   }
 
-  private onEnemyDeath(x: number, z: number, kind: number): void {
+  private onEnemyDeath(x: number, z: number, kind: number, shade = false): void {
     this.kills++;
     // In the tower a boss leaves only what clearing the floor wins.
     const inTower = this.tower.inside;
-    if (!inTower) this.secrets.enemyDied(ENEMY_IDS[kind], x, z);
+    if (!inTower && !shade) this.secrets.enemyDied(ENEMY_IDS[kind], x, z);
     // 血祭: every so many kills heal a share of the hero's life.
     if (this.loadout.isAwakened("lifesteal") && ++this.bloodKills >= AWAKEN.lifesteal.kills) {
       this.bloodKills = 0;
@@ -1250,6 +1295,7 @@ export class Session {
       });
     }
     if (kind === this.finalKind && !inTower) {
+      this.legacy.fieldTaken = true;
       // Endless mode: the stage's master falls, the tide does not stop (later ones count as bosses).
       if (this.tower.rise()) this.announce(`${this.stage.victory}通天塔拔地而起，隨時可以登塔`);
       else if (this.endless) this.announce(`${this.stage.victory}敵潮仍在湧來`);
@@ -1312,6 +1358,15 @@ export class Session {
       this.offers = curseOffers(this.curses, this.streams.curse);
       this.draft = "corrupt";
       this.state = "levelup";
+      return;
+    }
+    if (kind === "inherit") {
+      this.evolving = null;
+      this.offers = this.legacy.offers();
+      this.draft = kind;
+      this.state = "levelup";
+      // Nothing of it is of use to this hero: a chest's upgrades.
+      if (this.offers.length === 0) this.roll("chest");
       return;
     }
     if (kind === "rune" || kind === "promote" || kind === "fuse" || kind === "tower" || kind === "blessing") {

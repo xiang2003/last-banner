@@ -1,6 +1,7 @@
 import { ARMY, FORMATIONS, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
 import { CORRUPTION } from "../content/endless";
 import { FLAME_ICON } from "../content/icons";
+import { TORN_FLAG } from "../content/legacy";
 import { RELICS, type RelicId } from "../content/relics";
 import { WEAPONS } from "../content/upgrades";
 import type { Floor } from "../content/tower";
@@ -8,6 +9,7 @@ import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Soldier } from "../game/army/Soldier";
 import { describeOffer, type Offer } from "../game/progression";
 import { fusionHint } from "../game/fusion";
+import { describeHeirloom } from "../game/inheritance";
 import type { Session } from "../game/Session";
 import type { SoundSink } from "../feel/Feel";
 import { viewHeightFor } from "../render/viewFit";
@@ -17,6 +19,7 @@ import { CHEST_ICON, drawPixelArt } from "../render/markers";
 import { RELIC_ART } from "../render/RelicView";
 import { shortNumber } from "../util/format";
 import { button, clock, el, keyLabel } from "./dom";
+import { bannerLeft, legacyCard, legacyTitle } from "./legacyUi";
 import { LoadoutBar, iconImage, offerIcon } from "./LoadoutBar";
 import { version } from "../../package.json";
 import { endTitle, runRecord, sourceName, dpsText, modeName, towerText } from "./runRecord";
@@ -101,7 +104,7 @@ interface DropPointer {
 /** A relic (or, with none, a chest) off screen: `dx`, `dy` CSS px from the screen centre, `d` away. */
 interface OffScreenDrop {
   key: string;
-  relic: RelicId | "gate" | null;
+  relic: RelicId | "gate" | "banner" | null;
   dx: number;
   dy: number;
   d: number;
@@ -109,10 +112,11 @@ interface OffScreenDrop {
 
 const dropIcons = new Map<OffScreenDrop["relic"], string>();
 
-/** The icon on a pointer toward `relic`, toward a chest or toward 通天塔 (painted once). */
+/** The icon on a pointer toward `relic`, a chest, 通天塔 or a fallen army's banner (painted once). */
 function dropIconUrl(relic: OffScreenDrop["relic"]): string {
   let url = dropIcons.get(relic);
-  const art = relic === "gate" ? TOWER_ICON : relic ? RELIC_ART[relic] : CHEST_ICON;
+  const art =
+    relic === "gate" ? TOWER_ICON : relic === "banner" ? TORN_FLAG : relic ? RELIC_ART[relic] : CHEST_ICON;
   if (!url) dropIcons.set(relic, (url = drawPixelArt(art).toDataURL()));
   return url;
 }
@@ -364,6 +368,7 @@ export class GameUi {
       ...(outcome.rankOpened ? [`戰旗${outcome.rankOpened}開啟`] : []),
     ];
     if (notes.length > 0) el(this.meritBox, "div", "ui-merit-notes", notes.join("　"));
+    bannerLeft(this.meritBox, outcome.legacy, this.session.stage.name);
   }
 
   update(): void {
@@ -541,7 +546,8 @@ export class GameUi {
     const sized = window.innerWidth > 0 && window.innerHeight > 0;
     const playing = s.state === "playing" && sized;
     const threats = playing ? s.threats() : [];
-    const drops = playing ? s.chests.count + s.relics.count + (s.tower.phase === "gate" ? 1 : 0) : 0;
+    const spots = Number(s.tower.phase === "gate") + Number(s.legacy.pointed);
+    const drops = playing ? s.chests.count + s.relics.count + spots : 0;
     const aspect = window.innerWidth / window.innerHeight;
     const metres = viewHeightFor(aspect, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
     const pxPerMeter = window.innerHeight / metres;
@@ -600,7 +606,7 @@ export class GameUi {
     halfW: number,
     halfH: number,
   ): void {
-    const { chests, relics, hero, tower } = this.session;
+    const { chests, relics, hero, tower, legacy } = this.session;
     const off: OffScreenDrop[] = [];
     /** Note thing `k` of `things` if it is off screen; `relic`: which one it is, if it is one. */
     const note = (
@@ -616,6 +622,8 @@ export class GameUi {
     if (box) {
       for (let k = 0; k < relics.count; k++) note(relics, k, relics.id(k));
       if (tower.phase === "gate") note({ x: () => tower.x, z: () => tower.z, serial: () => 1 }, 0, "gate");
+      if (legacy.pointed && !tower.inside)
+        note({ x: () => legacy.x, z: () => legacy.z, serial: () => 1 }, 0, "banner");
       for (let k = 0; k < chests.count; k++) note(chests, k, null);
     }
     off.sort((a, b) => Number(b.relic !== null) - Number(a.relic !== null) || a.d - b.d);
@@ -637,7 +645,9 @@ export class GameUi {
         p.key = key;
         p.root.classList.toggle("relic", relic !== null);
         p.icon.src = dropIconUrl(relic);
-        p.icon.alt = relic === "gate" ? "通天塔" : relic ? RELICS[relic].name : "寶箱";
+        p.icon.alt =
+          relic === "gate" ? "通天塔" : relic === "banner" ? "殘旗" : relic ? RELICS[relic].name : "寶箱";
+        p.root.classList.toggle("banner", relic === "banner");
         p.root.classList.remove("ping");
         if (!this.dropsPinged.has(key)) {
           this.dropsPinged.add(key);
@@ -730,8 +740,8 @@ export class GameUi {
                     : evolve
                       ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
                       : "升級！選擇一項";
-    const tower = towerTitle(s);
-    if (tower) this.levelUpTitle.textContent = tower;
+    const own = towerTitle(s) ?? legacyTitle(s);
+    if (own) this.levelUpTitle.textContent = own;
     this.levelUp.classList.toggle("tower", s.draft === "tower");
     this.levelUp.classList.toggle("blessing", s.draft === "blessing");
     this.levelUp.classList.toggle("recruit", recruit);
@@ -741,6 +751,7 @@ export class GameUi {
     this.levelUp.classList.toggle("opening", opening);
     this.levelUp.classList.toggle("promote", promote);
     this.levelUp.classList.toggle("fuse", s.draft === "fuse");
+    this.levelUp.classList.toggle("inherit", s.draft === "inherit");
     this.draftShownAt = performance.now();
     this.renderTools();
     this.cards.replaceChildren();
@@ -769,9 +780,12 @@ export class GameUi {
       if (offer.kind === "recruit") this.synergyRows(card, offer.id, 1 - MERGED_AWAY * (offer.star - 1));
       else if (offer.kind === "promote" && offer.star > offer.from + 1)
         this.synergyRows(card, offer.id, -MERGED_AWAY * (offer.star - offer.from - 1));
-      if (d.lines) towerLines(card, d.lines);
+      else if (offer.kind === "inherit" && offer.what === "soldier" && offer.before === 0)
+        this.synergyRows(card, offer.id, 1);
+      if (d.lines && offer.kind !== "inherit") towerLines(card, d.lines);
       el(card, "span", "ui-card-text", d.text);
-      if (d.note) el(card, "span", "ui-card-note", d.note);
+      if (offer.kind === "inherit") legacyCard(card, describeHeirloom(offer));
+      else if (d.note) el(card, "span", "ui-card-note", d.note);
       const fusion =
         offer.kind === "weapon" || offer.kind === "passive" ? fusionHint(offer, s.loadout) : null;
       if (fusion)
@@ -910,7 +924,9 @@ export class GameUi {
 
 /** The soldiers `offers` would recruit. */
 export function recruitsIn(offers: readonly Offer[]): SoldierId[] {
-  return offers.flatMap((o) => (o.kind === "recruit" ? [o.id] : []));
+  return offers.flatMap((o) =>
+    o.kind === "recruit" || (o.kind === "inherit" && o.what === "soldier") ? [o.id] : [],
+  );
 }
 
 /** A damage total: whole below a thousand, then 1.2K, 34K, 1.2M. */

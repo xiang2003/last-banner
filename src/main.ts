@@ -38,6 +38,7 @@ import { BannerView } from "./render/BannerView";
 import { TowerView, VOID } from "./render/TowerView";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
+import { LegacyView } from "./render/LegacyView";
 import { RelicView } from "./render/RelicView";
 import { Effects } from "./render/Effects";
 import { EnemyModels } from "./render/EnemyModels";
@@ -322,13 +323,14 @@ async function main(): Promise<void> {
   scene.add(bannerView.group);
   const secretView = new SecretView(session.secrets);
   scene.add(secretView.group);
+  const legacyView = new LegacyView(session.legacy);
   const relicView = new RelicView(session.relics);
   scene.add(relicView.group);
   const towerView = new TowerView(session.tower, swarm);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
   const outside = new THREE.Group();
   outside.add(ground.object, ventView.group, poolView.group, pillarView.group, bannerView.group);
-  outside.add(secretView.group);
+  outside.add(secretView.group, legacyView.group);
   scene.add(outside, towerView.group);
   session.tower.onMove = () => {
     const { inside } = session.tower;
@@ -437,7 +439,8 @@ async function main(): Promise<void> {
     const boosts = runMode.daily ? dailyBoosts() : progress.boosts();
     assets.wantSoldiers(recruitable(boosts));
     tutorial.reset();
-    session.restart(boosts, id, stageId, endless, runMode);
+    session.restart(boosts, id, stageId, endless, runMode, progress.data.legacies[stageId]);
+    legacyView.clear(sceneries.get(stageId));
     endingDue = false;
     ui.showOutcome(null);
     ui.visible = true;
@@ -788,6 +791,7 @@ async function main(): Promise<void> {
     secretView.update(hero.position.x, hero.position.z, time.value, session.boons.includes("soulLantern"));
     chestBeacons.update(time.value);
     relicView.update(time.value);
+    legacyView.update(hero.position.x, hero.position.z, time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
 
     let shadow = 0;

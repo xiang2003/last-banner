@@ -7,6 +7,8 @@ export interface Beaconed {
   z(k: number): number;
   /** A number new for every drop, so a fresh one can be told from one moved by a removal. */
   serial(k: number): number;
+  /** How bright its beam is, 0..1 (1 when left out). */
+  level?(k: number): number;
 }
 
 export interface BeaconLook {
@@ -114,7 +116,7 @@ export class Beacons {
       const z = things.z(k);
       m.makeTranslation(x, 0, z);
       this.beams.setMatrixAt(k, m);
-      this.beams.setColorAt(k, c.copy(this.beamColor).multiplyScalar(level));
+      this.beams.setColorAt(k, c.copy(this.beamColor).multiplyScalar(level * (things.level?.(k) ?? 1)));
 
       const serial = things.serial(k);
       if (serial > this.lastSerial) {

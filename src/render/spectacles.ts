@@ -6,6 +6,7 @@ import { MARK } from "./vfx/Marks";
 import { TONES, toneOf, type Tone } from "./vfx/palette";
 import { SPARK, sparkLook, type SparkLook } from "./vfx/Sparks";
 import { FUSION_SPECTACLES } from "./fusionSpectacles";
+import { LEGACY_SPECTACLES } from "./legacySpectacles";
 
 /**
  * What the skills look like on the field: for every cue, a small composition of marks, sparks,
@@ -718,6 +719,7 @@ const SPRAY_WIDTH = Math.tan(EVOLUTIONS.fireball.flamethrower.stats.halfAngle);
 export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   // The fused skills have a file of their own.
   ...FUSION_SPECTACLES,
+  ...LEGACY_SPECTACLES,
 
   // 旋風劍斬
   whirl: {

@@ -1366,6 +1366,21 @@ body {
   border-color: var(--ui-line);
 }
 
+/* Thin, dark scroll bars wherever something is taller than the screen. */
+:root {
+  scrollbar-color: var(--ui-line) transparent;
+}
+
+.camp-body,
+.heroes-grid,
+.stages-grid,
+.ui-stats,
+.ui-recipes,
+.ui-modal,
+.menu.menu-ending {
+  scrollbar-width: thin;
+}
+
 /* The pause menu's fusion recipes. */
 .ui-recipes {
   box-sizing: border-box;
@@ -1373,8 +1388,6 @@ body {
   max-height: 34vh;
   padding: 10px 14px;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ui-line) transparent;
   background: var(--ui-panel);
   border: 2px solid var(--ui-line);
 }
@@ -2608,5 +2621,124 @@ html {
     bottom: calc(var(--edge-bottom) + 142px);
     margin: 0;
     max-width: none;
+  }
+}
+
+/* 殘旗遺志: the banner of a fallen army, in the cold blue of its light. */
+.ui-chest-pointer.relic.banner .ui-chest-pointer-arrow {
+  background: #bfe4ff;
+}
+
+.ui-levelup.inherit .ui-modal-title {
+  color: #cfe6ff;
+  text-shadow:
+    0 2px 0 #000,
+    0 0 12px rgb(90 168 240 / 0.8);
+}
+
+.ui-levelup.inherit .ui-card {
+  width: 196px;
+  border-color: #6f9cd0;
+  box-shadow:
+    inset 0 0 18px rgb(90 168 240 / 0.14),
+    0 0 12px rgb(90 168 240 / 0.3);
+}
+
+.ui-card-from {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  color: #a9cdf4;
+}
+
+.ui-card-from-flag,
+.stage-legacy-flag,
+.ui-legacy-flag {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+}
+
+.stage-legacy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #cfe6ff;
+  background: rgb(90 168 240 / 0.12);
+  border-left: 2px solid #6f9cd0;
+}
+
+.stage-legacy-words {
+  display: flex;
+  flex-direction: column;
+}
+
+.stage-legacy-holds {
+  color: #a9cdf4;
+}
+
+/* Narrow enough to stay beside the table of damage on a small laptop: the panel grows by this much. */
+.ui-merit.legacy {
+  max-width: 340px;
+  text-align: center;
+}
+
+.ui-legacy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  align-self: stretch;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ui-line);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ui-legacy-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #cfe6ff;
+}
+
+.ui-legacy-text {
+  opacity: 0.85;
+}
+
+.ui-legacy-gifts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+}
+
+.ui-legacy-gift {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ui-gold);
+}
+
+.ui-legacy-icon {
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated;
+}
+
+@media (max-width: 600px) {
+  .ui-levelup.inherit .ui-card {
+    width: 100%;
   }
 }
