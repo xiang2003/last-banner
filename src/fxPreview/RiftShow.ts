@@ -6,7 +6,8 @@ import type { EnemySwarm } from "../game/EnemySwarm";
 import { Hazards } from "../game/Hazards";
 import type { Hero } from "../game/Hero";
 import type { MoveVector } from "../game/Input";
-import { createWorld, type RiftContext, type World } from "../game/rift/worlds";
+import type { RiftContext, World } from "../game/rift/world";
+import { createWorld } from "../game/rift/worlds";
 import { EnemyModels } from "../render/EnemyModels";
 import { HazardView } from "../render/HazardView";
 import { RiftView } from "../render/RiftView";
@@ -51,7 +52,7 @@ export class RiftShow {
     hero.immortal = true;
     if (dreamer && !dreamer.look.vat) this.models.add(dreamer.id, dreamer.look.source);
     this.sight = { phase: "inside", inside: true, id, x: 0, z: 0, waits: 0, world: createWorld(id) };
-    this.view = new RiftView(this.sight, swarm);
+    this.view = new RiftView(this.sight, swarm, hero);
     this.ground = createGround(RIFTS[id].look);
     this.ground.object.position.y = 0.004;
     this.group.add(this.ground.object, this.hazardView.group, this.models.group, this.view.group);

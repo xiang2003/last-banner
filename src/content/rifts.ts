@@ -7,7 +7,7 @@ import type { StageLook } from "./stages";
  * battlefield stands still meanwhile. What goes on there is in game/rift, how it looks in
  * render/RiftView.
  */
-export type RiftId = "lilliput" | "hunt" | "dream";
+export type RiftId = "lilliput" | "hunt" | "dream" | "snowball" | "chess";
 
 export const RIFT = {
   /** When it tears open (s), give or take `jitter`; in endless mode again after so long. */
@@ -47,6 +47,8 @@ export interface RiftDef {
   marks: readonly [number, number, number];
   look: StageLook;
   scenery: ScenerySet;
+  /** The battlefield's own master is in it: not to be entered before he can be drawn. */
+  master?: true;
 }
 
 const range = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}_${i + 1}`);
@@ -131,6 +133,7 @@ export const RIFTS: Readonly<Record<RiftId, RiftDef>> = {
     name: "王的夢境",
     goal: "他在夢裡醒著！別被碰到，偷走他的心火",
     counts: "心火",
+    master: true,
     marks: [4, 8, 12],
     look: {
       sky: 0x0a0618,
@@ -154,9 +157,110 @@ export const RIFTS: Readonly<Record<RiftId, RiftDef>> = {
       clearRadius: 5,
     },
   },
+  snowball: {
+    name: "滾雪球",
+    goal: "踩著雪球滾過去，碰到就黏住！小心營火",
+    counts: "黏住",
+    marks: [30, 50, 72],
+    look: {
+      sky: 0xbcd4ea,
+      ambient: [0xf8fbff, 0xb4c4e0],
+      sun: 0xfff6ee,
+      floor: ["#cfdcee", "#c5d4e8", "#d9e4f2", "#b9cbe1", "#e8f0fa"],
+      specks: ["#ffffff", "#b4c8dc"],
+      stones: { color: 0xc4d2e0, shape: "slab" },
+    },
+    scenery: {
+      kinds: [
+        {
+          models: [...range("BirchTree_Dead", 5), ...range("CommonTree_Dead", 5)],
+          density: 5,
+          height: [2.6, 4.2],
+          spacing: 5,
+          tint: [1.5, 1.6, 1.8],
+        },
+        { models: ROCKS, density: 12, height: [0.3, 0.9], spacing: 1.4, tilt: 0.3, tint: [2.2, 2.4, 2.8] },
+      ],
+      grade: { desaturate: 0.75, tint: [1.1, 1.2, 1.36] },
+      clearRadius: 4,
+    },
+  },
+  chess: {
+    name: "棋盤王國",
+    goal: "踩上棋子就吃掉它！別站在發亮的格子裡",
+    counts: "吃下",
+    master: true,
+    marks: [16, 30, 45],
+    look: {
+      sky: 0x2c2740,
+      ambient: [0xf4f0ff, 0x6a6490],
+      sun: 0xffeed4,
+      floor: ["#3b3452", "#352e4a", "#423a5c", "#2f2943", "#4a4168"],
+      specks: ["#6a5e8e", "#2a243e"],
+      stones: null,
+    },
+    scenery: { kinds: [], grade: { desaturate: 0, tint: [1, 1, 1] }, clearRadius: 4 },
+  },
 };
 
 export const RIFT_IDS = Object.keys(RIFTS) as RiftId[];
+
+/** 棋盤王國: the board, and the beat its pieces move to. */
+export const CHESS = {
+  /** So many squares a side, this wide (m). */
+  side: 8,
+  cell: 2.2,
+  /** So many pieces besides the king; kinds at least this big (m, radius) are knights. */
+  pieces: 15,
+  rides: 0.55,
+  /** After so many seconds, and then every so many, half of them light up the squares they go to. */
+  first: 0.6,
+  beat: 1.5,
+  moves: 7,
+  /** They land so long after that, and are in the air so long before it (s). */
+  warn: 1.05,
+  hop: 0.32,
+  /** How little they care for the shortest way (squares). */
+  whim: 1.3,
+  /** Taken, or taking: thrown for so long (s), so high (m), at least so many squares back. */
+  fling: 0.5,
+  high: 2.4,
+  back: 3,
+  /** So many of the taken stand in a file beside the board. */
+  file: 11,
+  /** The king: comes after so many seconds, and again; how many he counts for. */
+  king: { first: 4, every: 3, worth: 4 },
+} as const;
+
+/** 滾雪球: the ball, and those who sit round their fires in the snow. */
+export const SNOW = {
+  /** How big the ball is at first and at most (m, its radius); its square grows by this for every body. */
+  start: 0.75,
+  most: 1.9,
+  grows: 0.03,
+  /** Rolling so far (m) picks up as much snow as a body is worth. */
+  trail: 3,
+  /** Whoever is this near to it sticks (m); so many of them are drawn. */
+  sticks: 0.35,
+  shown: 60,
+  /** So many fires, this near and this far (m), this far apart, each with so many guests in a ring (m). */
+  camps: 6,
+  near: 7,
+  far: 13,
+  apart: 6.5,
+  lost: 24,
+  guests: 11,
+  ring: [1.7, 2.9] as [number, number],
+  /** With no more than so many guests left, a fire is not worth keeping once it is out of sight. */
+  few: 3,
+  /** They see the ball coming (m), and run (m/s). */
+  sees: 2.6,
+  runs: 2.4,
+  /** A fire this big (m) goes out under the ball (at this share of its width), and takes so much of it. */
+  fire: 0.5,
+  sinks: 0.75,
+  melts: 0.35,
+} as const;
 
 /** 小人國: the enemies of the hour, at a fraction of their size. */
 export const LILLIPUT = {

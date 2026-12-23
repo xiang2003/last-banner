@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ENEMY_INDEX } from "../../content/enemies";
-import { DREAM, HUNT, LILLIPUT, RIFT, RIFT_IDS, RIFTS, type RiftId } from "../../content/rifts";
+import { CHESS, DREAM, HUNT, LILLIPUT, RIFT, RIFT_IDS, RIFTS, SNOW, type RiftId } from "../../content/rifts";
 import { DT, makeRun, step, STILL, type Run } from "../../test-support/towerRun";
+import { CHESS_HALF, type Chess } from "./Chess";
+import type { Snowball } from "./Snowball";
 import { Dream, type Hunt } from "./worlds";
 
 const UP = { x: 0, z: -1 };
@@ -204,6 +206,128 @@ describe("異界裂縫", () => {
     expect(t).toBeLessThan(RIFT.seconds - 3);
     expect(low).toBeGreaterThan(0);
     expect(low).toBeLessThan(hero.maxHp * 0.7);
+  });
+
+  it("滾雪球: whoever it meets sticks to it, and it grows; a fire takes some of it, not of the count", () => {
+    const run = through("snowball");
+    const { session, swarm, hero } = run;
+    const { rift } = session;
+    const ball = rift.world as Snowball;
+    expect(ball.camps).toHaveLength(SNOW.camps);
+    expect(ball.r).toBeCloseTo(SNOW.start, 5);
+    for (let t = 0; t < 8; t += DT) step(run, chase(run));
+    expect(rift.score).toBeGreaterThan(8);
+    expect(ball.stuck.length).toBeGreaterThan(0);
+    expect(ball.stuck.length).toBeLessThanOrEqual(rift.score);
+    expect(ball.r).toBeGreaterThan(SNOW.start);
+    expect(ball.r).toBeLessThanOrEqual(SNOW.most);
+    expect(ball.turn.length()).toBeCloseTo(1, 6);
+    // Nobody is left where the ball is.
+    for (let i = 0; i < swarm.count; i++)
+      expect(Math.hypot(swarm.x[i] - hero.position.x, swarm.z[i] - hero.position.z)).toBeGreaterThan(ball.r);
+    const { r } = ball;
+    const { score } = rift;
+    ball.camps[0].x = hero.position.x;
+    ball.camps[0].z = hero.position.z;
+    ball.camps[0].lit = true;
+    step(run, STILL);
+    expect(ball.camps[0].lit).toBe(false);
+    expect(ball.r).toBeLessThan(r);
+    expect(rift.score).toBeGreaterThanOrEqual(score);
+  });
+
+  it("棋盤王國: whoever the hero steps on is taken off the board, and the king counts for more", () => {
+    const run = through("chess");
+    const { session, swarm, hero } = run;
+    const { rift } = session;
+    const board = rift.world as Chess;
+    expect(board.pieces).toHaveLength(CHESS.pieces);
+    expect(new Set(board.pieces.map((p) => p.on)).size).toBe(CHESS.pieces);
+    play(run, RIFT.overture + 0.05);
+    const [first] = board.pieces;
+    const spot = board.middle(first.on);
+    hero.position.x = spot.x;
+    hero.position.z = spot.z;
+    step(run, STILL);
+    expect(rift.score).toBe(1);
+    expect(board.pieces.some((p) => p.uid === first.uid)).toBe(false);
+    play(run, CHESS.fling + 0.1);
+    // It stands beside the board now.
+    const i = swarm.indexOf(first.uid);
+    expect(Math.abs(swarm.x[i] - board.x)).toBeGreaterThan(CHESS_HALF);
+    board["kingAt"] = 0;
+    for (let t = 0; t < 4 && !board.pieces.some((p) => p.rank === "king"); t += DT) step(run, STILL);
+    const king = board.pieces.find((p) => p.rank === "king")!;
+    const { score } = rift;
+    play(run, CHESS.fling);
+    king.to = -1;
+    const throne = board.middle(king.on);
+    hero.position.x = throne.x;
+    hero.position.z = throne.z;
+    board.thrown = null;
+    step(run, STILL);
+    expect(rift.score).toBeGreaterThanOrEqual(score + CHESS.king.worth);
+  });
+
+  it("棋盤王國: whoever stands where a piece lands goes back to the rim, and nobody leaves the board", () => {
+    const run = through("chess");
+    const { session, hero } = run;
+    const { rift } = session;
+    const board = rift.world as Chess;
+    for (let t = 0; t < 12 && !board.thrown; t += DT) step(run, STILL);
+    expect(board.thrown).not.toBeNull();
+    const { score } = rift;
+    const from = { ...board.thrown!.from };
+    play(run, CHESS.fling + 0.05);
+    expect(board.thrown).toBeNull();
+    expect(rift.score).toBeGreaterThanOrEqual(score);
+    expect(Math.hypot(hero.position.x - from.x, hero.position.z - from.z)).toBeGreaterThan(CHESS.cell);
+    for (let t = 0; t < 5; t += DT) step(run, { x: 1, z: 0 });
+    expect(hero.position.x - board.x).toBeLessThan(CHESS_HALF);
+  });
+
+  it("棋盤王國: every piece moves by its own rules, and only to squares that lit up before", () => {
+    const run = through("chess");
+    const board = run.session.rift.world as Chess;
+    const was = new Map<number, { on: number; to: number }>();
+    const wrong: string[] = [];
+    let moved = 0;
+    for (let t = 0; t < 9; t += DT) {
+      step(run, STILL);
+      for (const { uid, on, to, rank } of board.pieces) {
+        const last = was.get(uid);
+        was.set(uid, { on, to });
+        if (!last || last.on === on) continue;
+        moved++;
+        const wide = Math.abs((on % CHESS.side) - (last.on % CHESS.side));
+        const deep = Math.abs(Math.floor(on / CHESS.side) - Math.floor(last.on / CHESS.side));
+        const fair = {
+          pawn: wide + deep === 1,
+          rook: wide === 0 || deep === 0,
+          bishop: wide === deep,
+          knight: wide * deep === 2,
+          king: Math.max(wide, deep) === 1,
+        }[rank];
+        if (last.to !== on || !fair) wrong.push(`${rank} ${wide} ${deep}`);
+      }
+    }
+    expect(moved).toBeGreaterThan(20);
+    expect(wrong).toEqual([]);
+  });
+
+  it("a world the battlefield's master is in says so, for he has to be loaded first", () => {
+    const met = RIFT_IDS.filter((id) => {
+      const run = through(id);
+      const { session, swarm } = run;
+      const { master } = session.rift["c"];
+      let there = false;
+      for (let t = 0; t < 8; t += DT) {
+        step(run, chase(run));
+        for (let i = 0; i < swarm.count; i++) there ||= swarm.kind[i] === master;
+      }
+      return there;
+    });
+    expect(met).toEqual(RIFT_IDS.filter((id) => RIFTS[id].master));
   });
 
   it("every flame stolen in his dream weakens the battlefield's master when he comes", () => {

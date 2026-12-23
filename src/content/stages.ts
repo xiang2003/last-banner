@@ -41,7 +41,8 @@ export interface StageLook {
   floor: readonly string[];
   /** Sparse specks on the floor (dry grass and pebbles, embers and ash). */
   specks: readonly [string, string];
-  stones: { color: number; shape: "slab" | "shard" };
+  /** null: none lie about. */
+  stones: { color: number; shape: "slab" | "shard" } | null;
 }
 
 /**

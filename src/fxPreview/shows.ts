@@ -311,14 +311,14 @@ function omenShow(id: OmenId): Show {
 }
 
 function riftShow(id: RiftId): Show {
-  const { name, goal, counts, marks } = RIFTS[id];
+  const { name, goal, counts, marks, master } = RIFTS[id];
   return {
     id: `rift-${id}`,
     name,
     text: `${goal}。${counts} ${marks.join("、")} 各得一顆星。`,
     icon: RIFT_ICONS[id],
     rift: id,
-    foe: id === "dream" ? "lichKing" : undefined,
+    foe: master ? "lichKing" : undefined,
     crowd: 0,
     runs: true,
   };

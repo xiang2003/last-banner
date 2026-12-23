@@ -508,6 +508,17 @@ export const SOUNDS = {
     tone(v, { type: "sine", freq: 880, to: 220, attack: 0.03, decay: 0.7, gain: 0.1 });
   }),
 
+  // The pieces are set down together, wood on stone; one is picked up and knocked aside.
+  riftClack: sfx(0.18, 2, 0.1, (v) => {
+    noise(v, { filter: "bandpass", freq: 1500, to: 700, q: 3, decay: 0.045, gain: 0.2 });
+    tone(v, { type: "triangle", freq: 330, to: 190, decay: 0.07, gain: 0.12 });
+  }),
+  riftPiece: sfx(0.3, 4, 0.06, (v) => {
+    noise(v, { filter: "bandpass", freq: 2400, to: 1200, q: 4, decay: 0.035, gain: 0.2 });
+    tone(v, { type: "triangle", freq: 620, to: 930, decay: 0.09, gain: 0.13 });
+    tone(v, { type: "sine", freq: 1240, at: 0.06, decay: 0.14, gain: 0.06 });
+  }),
+
   // 萬軍化身: the army called together, the giant's coming, its blows, and its end.
   colossusCall: sfx(
     0.9,

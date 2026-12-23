@@ -85,7 +85,9 @@ export interface Ground {
   use(look: StageLook): void;
 }
 
-const STONE_SHAPES: Record<StageLook["stones"]["shape"], () => THREE.BufferGeometry> = {
+type StoneShape = NonNullable<StageLook["stones"]>["shape"];
+
+const STONE_SHAPES: Record<StoneShape, () => THREE.BufferGeometry> = {
   slab: () => new THREE.BoxGeometry(0.55, 0.8, 0.16).translate(0, 0.4, 0),
   shard: () => new THREE.ConeGeometry(0.22, 0.9, 4).translate(0, 0.4, 0),
 };
@@ -113,7 +115,7 @@ export function createGround(look: StageLook): Ground {
     } while (pos.lengthSq() < 9);
   };
   const stones = new Map<string, THREE.InstancedMesh>();
-  const stonesFor = (shape: StageLook["stones"]["shape"]) => {
+  const stonesFor = (shape: StoneShape) => {
     let mesh = stones.get(shape);
     if (!mesh) {
       mesh = scatter(STONE_SHAPES[shape](), 0xffffff, 420, mulberry32(4242), (m, r) => {
@@ -133,6 +135,7 @@ export function createGround(look: StageLook): Ground {
     material.map = floorTexture(next, mulberry32(1337));
     material.needsUpdate = true;
     for (const mesh of stones.values()) mesh.visible = false;
+    if (!next.stones) return;
     const mesh = stonesFor(next.stones.shape);
     mesh.visible = true;
     (mesh.material as THREE.MeshLambertMaterial).color.setHex(next.stones.color);

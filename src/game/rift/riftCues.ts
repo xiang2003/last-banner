@@ -16,4 +16,13 @@ export type RiftCue =
   /** 王的夢境: a flame is stolen; he is about to step out of the dark (size = how wide); his blow lands. */
   | "riftFlame"
   | "riftLeap"
-  | "riftBlow";
+  | "riftBlow"
+  /** 滾雪球: it rolls on (size = how big it is); one more sticks to it; a fire goes out under it. */
+  | "riftRoll"
+  | "riftStick"
+  | "riftMelt"
+  /** 棋盤王國: the pieces land; one is taken; the king is; the hero is, and flies back. */
+  | "riftHop"
+  | "riftTake"
+  | "riftKing"
+  | "riftCaught";

@@ -413,7 +413,7 @@ async function main(): Promise<void> {
     follow.snapTo(hero.position);
   };
   // 異界裂縫: another floor, light and scenery, far off from the battlefield.
-  const riftView = new RiftView(session.rift, swarm);
+  const riftView = new RiftView(session.rift, swarm, hero);
   scene.add(riftView.group);
   const worlds = new Map<RiftId, THREE.Object3D>();
   /** What stands in world `id`; built while the rift to it is open. */
@@ -430,7 +430,7 @@ async function main(): Promise<void> {
     }
     return object;
   };
-  session.rift.ready = (id) => id !== "dream" || assets.hasEnemy(session.stage.finalBoss);
+  session.rift.ready = (id) => !RIFTS[id].master || assets.hasEnemy(session.stage.finalBoss);
   let elsewhere = false;
   session.rift.onMove = () => {
     const { inside, id, def } = session.rift;
@@ -940,7 +940,7 @@ async function main(): Promise<void> {
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
-    for (const cast of [mountView.shadow, ...generalView.shadows])
+    for (const cast of [mountView.shadow, riftView.shadow, ...generalView.shadows])
       if (cast.size > 0) shadows.set(shadow++, cast.x, cast.z, cast.size);
     const menu = mode === "run" || mode === "loading" ? null : mode;
     const giant = session.colossus;
