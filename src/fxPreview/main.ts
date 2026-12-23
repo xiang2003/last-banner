@@ -12,7 +12,7 @@ import { DEFAULT_STAGE, STAGES } from "../content/stages";
 import { drawPixelArt } from "../render/markers";
 import type { VatData } from "../render/vat";
 import { createGround } from "../world/Ground";
-import { Arena, type ArenaKit } from "./Arena";
+import { Arena, FIELD, type ArenaKit } from "./Arena";
 import type { FoeLook } from "./FoeShow";
 import { sections, type Show } from "./shows";
 
@@ -114,7 +114,9 @@ function stage(): THREE.Scene {
   scene.add(new THREE.HemisphereLight(look.ambient[0], look.ambient[1], 1.4));
   const sun = new THREE.DirectionalLight(look.sun, 2.2);
   sun.position.set(-4, 10, 6);
-  scene.add(sun, createGround(look).object);
+  const field = createGround(look).object;
+  field.name = FIELD;
+  scene.add(sun, field);
   return scene;
 }
 

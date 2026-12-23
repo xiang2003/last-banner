@@ -7,7 +7,7 @@ import type { StageLook } from "./stages";
  * battlefield stands still meanwhile. What goes on there is in game/rift, how it looks in
  * render/RiftView.
  */
-export type RiftId = "lilliput" | "hunt" | "dream" | "snowball" | "chess";
+export type RiftId = "lilliput" | "hunt" | "dream" | "snowball" | "chess" | "maze";
 
 export const RIFT = {
   /** When it tears open (s), give or take `jitter`; in endless mode again after so long. */
@@ -190,7 +190,7 @@ export const RIFTS: Readonly<Record<RiftId, RiftDef>> = {
     goal: "踩上棋子就吃掉它！別站在發亮的格子裡",
     counts: "吃下",
     master: true,
-    marks: [16, 30, 45],
+    marks: [16, 30, 50],
     look: {
       sky: 0x2c2740,
       ambient: [0xf4f0ff, 0x6a6490],
@@ -201,9 +201,49 @@ export const RIFTS: Readonly<Record<RiftId, RiftDef>> = {
     },
     scenery: { kinds: [], grade: { desaturate: 0, tint: [1, 1, 1] }, clearRadius: 4 },
   },
+  maze: {
+    name: "鬼影迷宮",
+    goal: "吃光點，躲鬼魂！吃到大光球就換你追牠們",
+    counts: "光點",
+    marks: [20, 40, 60],
+    look: {
+      sky: 0x0a0a1e,
+      ambient: [0xc0c6ff, 0x3a3668],
+      sun: 0xc8ccff,
+      floor: ["#15152e", "#111128", "#1a1a38", "#0e0e22", "#1f1f40"],
+      specks: ["#2c2c5a", "#09091c"],
+      stones: null,
+    },
+    scenery: { kinds: [], grade: { desaturate: 0, tint: [1, 1, 1] }, clearRadius: 4 },
+  },
 };
 
 export const RIFT_IDS = Object.keys(RIFTS) as RiftId[];
+
+/** 鬼影迷宮: the maze, its lights and its four ghosts. */
+export const MAZE = {
+  /** So many cells, this wide (m); the hero keeps this far from the edge of one that is walled off. */
+  wide: 9,
+  deep: 7,
+  cell: 2.7,
+  near: 0.6,
+  /** How often a cell has a way out more than it needs. */
+  gaps: 0.18,
+  /** A light this near is picked up (m). */
+  reach: 0.8,
+  /** The ghosts' pace after the hero and away from them (m/s), and how near is near enough (m). */
+  haunts: 3.5,
+  flees: 2.6,
+  touch: 0.85,
+  /** How little each of them cares for the shortest way (cells). */
+  whims: [0.5, 2.5, 5, 9],
+  /** They are afraid for so long after a big light (s); one eaten counts for so many, and is gone so long (s). */
+  fear: 5,
+  worth: 6,
+  gone: 4,
+  /** The hero, caught, is in the air for so long (s). */
+  fling: 0.6,
+} as const;
 
 /** 棋盤王國: the board, and the beat its pieces move to. */
 export const CHESS = {

@@ -519,6 +519,20 @@ export const SOUNDS = {
     tone(v, { type: "sine", freq: 1240, at: 0.06, decay: 0.14, gain: 0.06 });
   }),
 
+  // A light picked up in the maze, one after another; a big one, going up.
+  riftBlip: sfx(
+    0.1,
+    3,
+    0.05,
+    (v) => tone(v, { type: "triangle", freq: 720, to: 960, decay: 0.05, gain: 0.06 }),
+    0.12,
+  ),
+  riftGlow: sfx(0.5, 1, 0.2, (v) => {
+    [523.3, 659.3, 784, 1046.5].forEach((freq, k) =>
+      tone(v, { type: "triangle", freq, at: k * 0.06, decay: 0.16, gain: 0.09 }),
+    );
+  }),
+
   // 萬軍化身: the army called together, the giant's coming, its blows, and its end.
   colossusCall: sfx(
     0.9,

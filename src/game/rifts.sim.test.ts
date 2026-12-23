@@ -63,7 +63,7 @@ describe("the worlds behind the rifts", () => {
   );
 
   it("each have a star for whoever tries, and a third that has to be earned", () => {
-    for (const id of RIFT_IDS) {
+    const all = RIFT_IDS.map((id) => {
       const visits = past.filter((v) => v.id === id);
       const stars = (n: number) => visits.filter((v) => v.stars >= n).length / visits.length;
       const scores = visits.map((v) => v.score).toSorted((a, b) => a - b);
@@ -72,10 +72,14 @@ describe("the worlds behind the rifts", () => {
           `half of them ${scores[visits.length >> 1]} or more; ` +
           `stars ${[1, 2, 3].map((n) => `${Math.round(100 * stars(n))}%`).join(" / ")}`,
       );
-      expect(stars(1)).toBeGreaterThan(0.8);
-      expect(stars(2)).toBeGreaterThan(0.3);
-      expect(stars(3)).toBeGreaterThan(0.05);
-      expect(stars(3)).toBeLessThan(0.6);
+      return [1, 2, 3].map(stars);
+    });
+    // (All of them are told before any of them is judged.)
+    for (const [one, two, three] of all) {
+      expect(one).toBeGreaterThan(0.8);
+      expect(two).toBeGreaterThan(0.3);
+      expect(three).toBeGreaterThan(0.05);
+      expect(three).toBeLessThan(0.6);
     }
   });
 });
