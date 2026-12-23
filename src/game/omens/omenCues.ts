@@ -22,4 +22,10 @@ export type OmenCue =
   /** 雙生命運: an enemy has lost its twin. */
   | "omenAlone"
   /** 靜默: the hero runs into the crowd; size = how far it reaches, value = how many it throws. */
-  | "omenRam";
+  | "omenRam"
+  /** 鏡中之我: the reflection raises a weapon; it breaks (size = how far the
+   *  shards fly, value = where the mirror stands, as its z). */
+  | "omenGlass"
+  | "omenShatter"
+  /** 時光殘影: one who fell stands up again. */
+  | "omenRise";

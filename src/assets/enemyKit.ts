@@ -51,6 +51,7 @@ const LOOKS: Record<Exclude<EnemyId, "skeleton">, PlaceholderEnemyLook> = {
   plagueDoctor: { body: 0x3a3a3a, cloth: 0x2a2a30, eyes: 0x9aff5a },
   ogreMercenary: { body: 0x8a9a5a, cloth: 0x6a4a2a, eyes: 0xffc040 },
   archmage: { body: 0xd8c8b8, cloth: 0x5a2a8a, eyes: 0xd08aff },
+  reflection: { body: 0xb8c8e0, cloth: 0x2a3a5a, eyes: 0xffffff },
 };
 
 /** The stand-in for an enemy the pack does not provide. */

@@ -1,5 +1,8 @@
+import type { EnemyId } from "../../content/enemies";
 import type { OmenId } from "../../content/omens";
+import type { WeaponId } from "../../content/upgrades";
 import type { Rng } from "../../util/rng";
+import type { CueName } from "../cues";
 import type { Heading } from "../EnemySwarm";
 import type { MoveVector } from "../Input";
 import type { SessionParts } from "../Session";
@@ -10,6 +13,10 @@ export interface OmenHost extends Omit<SessionParts, "hazards" | "chests" | "cry
   hazards: Hazards;
   /** Drop whatever the hero's weapons have in flight. */
   stillWeapons(): void;
+  /** The hero's weapons, in the order it took them. */
+  arms(): readonly WeaponId[];
+  /** Put an elite on the field with a bar of its own. Its uid (-1: there was no room). */
+  send(id: EnemyId, x: number, z: number, hp: number): number;
 }
 
 /** The same, and the step being taken. */
@@ -41,6 +48,8 @@ export interface Omen {
   readonly silent?: boolean;
   /** How fast time runs for the enemies. */
   readonly pace?: number;
+  /** It has done all it came for, before its time is up. */
+  readonly over?: boolean;
   start?(c: OmenContext): void;
   /** A step, before the enemies move. */
   update(c: OmenContext): void;
@@ -53,6 +62,8 @@ export interface Omen {
   guard?(c: OmenContext, i: number, amount: number): number;
   /** Where chasing enemy `i` turns instead of to the hero. */
   heading?(i: number, way: Heading): void;
+  /** The hero's weapons have made a moment to see and hear. */
+  heard?(c: OmenContext, name: CueName, x: number, z: number, size: number, value: number): void;
   /** Enemy `i` has fallen. */
   died?(c: OmenContext, x: number, z: number, kind: number, i: number): void;
 }

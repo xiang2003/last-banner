@@ -2,6 +2,7 @@ import { OMEN, OMEN_IDS, type OmenId } from "../../content/omens";
 import type { Stage } from "../../content/stages";
 import { ENEMIES } from "../../content/enemies";
 import { defaultRng, deriveSeed, seededRng } from "../../util/rng";
+import type { CueName } from "../cues";
 import type { MoveVector } from "../Input";
 import type { Omen, OmenContext, OmenHost } from "./Omen";
 import { OmenSchedule } from "./OmenSchedule";
@@ -137,7 +138,7 @@ export class Omens {
     c.minutes = elapsed / 60;
     if (this.phase === "ruling") {
       this.left -= dt;
-      if (this.left <= 0 || this.bossNear(elapsed)) {
+      if (this.left <= 0 || this.rule!.over || this.bossNear(elapsed)) {
         c.cues?.emit("omenEnd", c.hx, c.hz);
         this.stop();
         return;
@@ -169,6 +170,11 @@ export class Omens {
   /** Enemy `i` has fallen at (x, z). */
   died(x: number, z: number, kind: number, i: number): void {
     this.force?.died?.(this.c, x, z, kind, i);
+  }
+
+  /** The hero's weapons have made a moment to see and hear. */
+  heard(name: CueName, x = 0, z = 0, size = 0, value = 0): void {
+    this.force?.heard?.(this.c, name, x, z, size, value);
   }
 
   /** Bring omen `id` down now, whatever the schedule says (tests, the gallery, the console). */

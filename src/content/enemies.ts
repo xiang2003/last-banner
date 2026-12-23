@@ -49,6 +49,8 @@ export interface EnemyDef {
   boss?: boolean;
   /** Multiplies knock-back from hits (default 1; heavy units shrug it off). */
   knockback?: number;
+  /** It is moved from outside and nothing bumps into it. */
+  bodiless?: boolean;
   /** The clip a skinned elite or boss plays when casting, if not the pack's "Cast1". */
   castClip?: string;
 
@@ -1017,6 +1019,25 @@ export const ENEMIES = {
     contactDamage: 12,
     xp: 0,
     clipSpeed: 1.4,
+  },
+  // 天降異象「鏡中之我」: the hero's reflection. It belongs to no battlefield; omens/mirror.ts moves it and
+  // render/MirrorView draws it, in the shape of whoever the hero is.
+  reflection: {
+    name: "鏡中之我",
+    unit: "lord-commander",
+    render: "skinned",
+    behavior: "scripted",
+    knockback: 0,
+    elite: true,
+    hpMul: 60,
+    speedMin: 0,
+    speedMax: 0,
+    radius: 0.5,
+    scale: 1,
+    contactDamage: 0,
+    bodiless: true,
+    xp: 20,
+    clipSpeed: 1,
   },
 } as const satisfies Record<string, EnemyDef>;
 

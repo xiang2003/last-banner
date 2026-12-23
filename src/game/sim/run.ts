@@ -169,6 +169,8 @@ export interface OmenResult {
   lost: number;
   kills: number;
   died: boolean;
+  /** How long it ruled (鏡中之我 is over once the reflection is broken). */
+  seconds: number;
 }
 
 /** How a run went about the fallen banner it found: seconds of its clock, or null if it never did. */
@@ -290,7 +292,7 @@ export function play(
                 : NO_BOOSTS;
   const wanted = process.env.SIM_OMENS;
   const calm = wanted === "none";
-  if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => id === wanted);
+  if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => wanted.split(",").includes(id));
   session.restart(boosts, heroId, stageId, endless, { rank, daily: null, calm }, banner);
   const { colossus, mounts } = session;
   colossus.enabled = process.env.SIM_COLOSSUS !== "none";
@@ -428,7 +430,7 @@ export function play(
     const ruling = calm ? (calmSpell() ? "none" : null) : session.omens.ruling;
     if (!ruling) omen = null;
     else if (!omen) {
-      omens.push((omen = { id: ruling, lost: 0, kills: 0, died: false }));
+      omens.push((omen = { id: ruling, lost: 0, kills: 0, died: false, seconds: 0 }));
       omenLost = lostSoFar();
       omenKills = session.kills;
     }
@@ -436,6 +438,7 @@ export function play(
       omen.lost = (lostSoFar() - omenLost) / hero.maxHp;
       omen.kills = session.kills - omenKills;
       omen.died = !hero.alive;
+      omen.seconds += STEP;
     }
     if (process.env.SIM_TRACE && crossed(session.time, 20)) traceBoss(session, swarm, hero);
   }

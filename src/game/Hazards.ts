@@ -30,6 +30,14 @@ export type HazardShape = "circle" | "line" | "arc" | "ring" | "storm";
  */
 export type HazardRole = "strike" | "zone" | "warning";
 
+/** One whose blows strike the crowd as well as the hero. */
+export interface Crossfire {
+  /** Its `uid` (0: nobody now). */
+  readonly by: number;
+  /** A blow of its has come down: on everybody within `reach` of (x, z) of whom `hits` says so. */
+  strike(x: number, z: number, reach: number, hits: (px: number, pz: number, r: number) => boolean): void;
+}
+
 export interface Hazard {
   /** Unique per activation (pooled objects are reused). */
   id: number;
@@ -127,6 +135,9 @@ export type HazardSpec = Partial<Omit<Hazard, "id" | "born" | "at" | "safe">> & 
 
 const MAX_SHOTS = 96;
 const SHOT_RADIUS = 0.3;
+/** 鏡中之我: a shot of its cuts whoever is so near (m), this often (s). */
+const SHOT_CUTS = 0.7;
+const CUT = 0.12;
 const HERO_RADIUS = 0.5;
 const SOLDIER_RADIUS = 0.45;
 const BURN = BALANCE.burn;
@@ -155,6 +166,8 @@ export class Hazards {
   /** How fast it turns (radians a second), and its place in SHOT_LOOKS. */
   private readonly shotTurn = new Float32Array(MAX_SHOTS);
   readonly shotLook = new Uint8Array(MAX_SHOTS);
+  /** The `uid` of whoever threw it (0: somebody who is not named). */
+  private readonly shotBy = new Uint32Array(MAX_SHOTS);
   /** Rings on their way outward (read-only outside). */
   readonly waves: Wave[] = [];
   /** Somebody besides the hero and the army whom a blow may meet (降將). */
@@ -189,6 +202,9 @@ export class Hazards {
   } | null = null;
   /** Where landed strikes and enemy shots are reported as moments to feel (set by the session). */
   cues?: Cues;
+
+  /** Whose blows strike the crowd as well (鏡中之我). */
+  crossfire: Crossfire | null = null;
 
   /** Announce a strike landing after `warn` seconds. */
   strike(now: number, warn: number, damage: number, spec: HazardSpec): Hazard {
@@ -259,6 +275,7 @@ export class Hazards {
     this.shotColor[s] = color;
     this.shotTurn[s] = turn;
     this.shotLook[s] = SHOT_LOOKS.indexOf(look);
+    this.shotBy[s] = this.actor;
   }
 
   /** True when a body of radius `r` at (px, pz) is inside hazard `h`. */
@@ -339,6 +356,10 @@ export class Hazards {
           const guest = this.guest;
           if (guest?.stands && Hazards.contains(h, guest.x, guest.z, guest.radius)) guest.hurt(h.damage);
         }
+        if (harmful && this.crosses(h.by))
+          this.crossfire!.strike(h.x, h.z, h.shape === "line" ? h.length + h.width : h.radius, (px, pz, r) =>
+            Hazards.contains(h, px, pz, r),
+          );
         this.landEffect(h, effects);
         this.strikeCue(h);
         if (h.pool > 0) this.poison(now, h.pool, { shape: "circle", x: h.x, z: h.z, radius: h.radius });
@@ -387,9 +408,15 @@ export class Hazards {
           if (s.alive && passes(s.position.x, s.position.z)) army!.hurt(s, w.damage, now);
         }
         if (this.guest?.stands && passes(this.guest.x, this.guest.z)) this.guest.hurt(w.damage);
+        if (this.crosses(w.by)) this.crossfire!.strike(w.x, w.z, Math.min(w.front, w.radius), passes);
       }
       if (w.front >= w.radius) this.waves.splice(k, 1);
     }
+  }
+
+  /** Do the blows of `by` strike the crowd as well? */
+  private crosses(by: number): boolean {
+    return by !== 0 && this.crossfire?.by === by;
   }
 
   /** One fire tick for the soldiers standing in burning ground `h`. */
@@ -454,6 +481,9 @@ export class Hazards {
       this.shotLeft[s] -= step;
       const x = this.shotX[s];
       const z = this.shotZ[s];
+      // (It cuts its way through the crowd, a few times a second.)
+      if (harmful && Math.floor(now / CUT) > Math.floor((now - dt) / CUT) && this.crosses(this.shotBy[s]))
+        this.crossfire!.strike(x, z, SHOT_CUTS, () => true);
       let hit = false;
       if ((x - hx) ** 2 + (z - hz) ** 2 <= heroReach) {
         if (harmful) {
@@ -515,6 +545,7 @@ export class Hazards {
     this.shotColor[s] = this.shotColor[last];
     this.shotTurn[s] = this.shotTurn[last];
     this.shotLook[s] = this.shotLook[last];
+    this.shotBy[s] = this.shotBy[last];
   }
 
   /** Report a landed strike at its middle, sized by its reach. */

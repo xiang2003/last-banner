@@ -161,4 +161,39 @@ export const OMEN_ICONS: Readonly<Record<OmenId, PixelArt>> = {
     ],
     palette: { k: OUTLINE, y: 0xffe680, o: 0xff9a3a, w: 0xfff2d0, d: 0x8a3c1c },
   },
+  // One of them, and the same upside down beneath the line.
+  mirror: {
+    rows: [
+      "...kkkkk...",
+      "...kwwwk...",
+      "...kwwwk...",
+      ".kkkwwwkkk.",
+      ".kwwwwwwwk.",
+      "lllllllllll",
+      ".kbbbbbbbk.",
+      ".kkkbbbkkk.",
+      "...kbbbk...",
+      "...kbbbk...",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, w: 0xf0f4ff, b: 0x6f8fc8, l: 0xbfe6ff },
+  },
+  // An hourglass.
+  echo: {
+    rows: [
+      "kkkkkkkkkkk",
+      "kgggggggggk",
+      ".kwwwwwwwk.",
+      ".kwssssswk.",
+      "..kwssswk..",
+      "...kwswk...",
+      "...kwswk...",
+      "..kwwswwk..",
+      ".kwwsssswk.",
+      ".kwssssswk.",
+      "kgggggggggk",
+      "kkkkkkkkkkk",
+    ],
+    palette: { k: OUTLINE, g: 0xd0a850, w: 0xd8f4f0, s: 0x4fc8b4 },
+  },
 };

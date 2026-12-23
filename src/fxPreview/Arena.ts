@@ -151,7 +151,7 @@ export class Arena {
     }
     if (show.omen && this.army) {
       const { hero, swarm, army, effects, cues, time } = this;
-      this.omen = new OmenShow(show.omen, { hero, swarm, army, effects, cues, time }, 120);
+      this.omen = new OmenShow(show.omen, { hero, swarm, army, effects, cues, time }, kit.hero, 120);
       this.group.add(this.omen.group);
     }
     const giant = show.mount ?? show.general ?? show.colossus;
@@ -172,7 +172,12 @@ export class Arena {
     this.ctx = {
       swarm: this.swarm,
       effects: this.effects,
-      cues: this.cues,
+      cues: {
+        emit: (...moment) => {
+          this.cues.emit(...moment);
+          this.omen?.omens.heard(...moment);
+        },
+      },
       heroX: 0,
       heroZ: 0,
       now: 0,

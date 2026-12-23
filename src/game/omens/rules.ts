@@ -1,10 +1,12 @@
 import type { OmenId } from "../../content/omens";
+import { Echo } from "./echo";
 import { Eclipse } from "./eclipse";
 import { Ghosts } from "./ghosts";
 import { Giants } from "./giants";
 import { Gold } from "./gold";
 import { Gravity } from "./gravity";
 import { Meteors } from "./meteors";
+import { Mirror } from "./mirror";
 import { Mountain } from "./mountain";
 import type { Omen } from "./Omen";
 import { Silence } from "./silence";
@@ -20,6 +22,8 @@ const MAKERS: Readonly<Record<OmenId, () => Omen>> = {
   twins: () => new Twins(),
   silence: () => new Silence(),
   meteors: () => new Meteors(),
+  mirror: () => new Mirror(),
+  echo: () => new Echo(),
 };
 
 /** The rules of omen `id`, fresh. */

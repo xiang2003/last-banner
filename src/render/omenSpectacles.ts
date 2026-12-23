@@ -21,6 +21,8 @@ const OMEN_TONES: Readonly<Record<OmenId, Tone>> = {
   twins: TONES.rose,
   silence: TONES.steel,
   meteors: TONES.fire,
+  mirror: TONES.steel,
+  echo: TONES.wind,
 };
 
 /** The light of the omen at `index` in OMEN_IDS. */
@@ -92,6 +94,15 @@ const DREAM = sparkLook({
   size: 0.18,
   endSize: 0.05,
   gravity: -2,
+});
+const SHARD = sparkLook({
+  shape: SPARK.star,
+  color: 0xffffff,
+  endColor: 0x7ea6d8,
+  life: 0.7,
+  size: 0.42,
+  endSize: 0.12,
+  gravity: 7,
 });
 const GUST = sparkLook({
   color: 0xffffff,
@@ -201,6 +212,32 @@ export const OMEN_SPECTACLES: Record<OmenCue, Spectacle> = {
     most: 6,
     play(fx, x, z) {
       fx.spark(TORN, x, 1.7, z, 0, 0.7, 0);
+    },
+  },
+  omenGlass: {
+    play(fx, x, z) {
+      fx.spark(ALARM, x, 2.1, z, 0, 0.6, 0);
+      fx.mark(MARK.shock, x, z, 1.1, 0.3, TONES.steel, { from: 0.3, param: 0.14, alpha: 0.7 });
+    },
+  },
+  omenShatter: {
+    play(fx, x, z, r, line) {
+      // The whole mirror goes, from where it stood outward.
+      for (let k = -14; k <= 14; k++) {
+        const at = x + k * 0.7 + random() * 0.4;
+        fx.spark(SHARD, at, 0.2, line, (random() - 0.5) * 2, 2 + random() * 4, (random() - 0.5) * 3);
+      }
+      fx.mark(MARK.shock, x, z, r, 0.55, TONES.steel, { from: 0.08, param: 0.12 });
+      fx.mark(MARK.cracks, x, z, r * 0.7, 1.2, TONES.steel, { alpha: 0.9 });
+      fx.burst(SHARD, 26, x, 1.1, z, 8, 5);
+      fx.rim(SHARD, 18, x, z, 0.8, r * 1.5, 3);
+      fx.pillar(x, z, TONES.steel, 0.7, 0.5, 6, { alpha: 0.7 });
+    },
+  },
+  omenRise: {
+    most: 8,
+    play(fx, x, z) {
+      fx.rise(SOUL, 4, x, z, 0.4, 1.8, 0.12);
     },
   },
   omenRam: {

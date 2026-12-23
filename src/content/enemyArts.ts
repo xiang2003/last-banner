@@ -27,7 +27,8 @@ export type Art = ArtBase &
     | {
         /** Things thrown high, coming down round the hero, one after another. */
         kind: "rain";
-        thrown: "arrow" | "flask" | "rock";
+        /** What is seen flying there (nothing, if it strikes from above). */
+        thrown?: "arrow" | "flask" | "rock";
         count: number;
         /** How far from the hero they fall (m), how wide each strikes (m). */
         spread: number;

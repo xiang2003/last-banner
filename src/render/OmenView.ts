@@ -3,13 +3,18 @@ import { ECLIPSE, GHOSTS, GOLD, MOUNTAIN, SILENCE, TWINS, type OmenId } from "..
 import { BALANCE } from "../content/balance";
 import type { EnemySwarm } from "../game/EnemySwarm";
 import type { Omens } from "../game/omens/Omens";
+import type { UnitSource } from "../assets/unitLoader";
+import { Echo } from "../game/omens/echo";
 import { Eclipse } from "../game/omens/eclipse";
 import { Ghosts } from "../game/omens/ghosts";
 import { Gold } from "../game/omens/gold";
+import { Mirror } from "../game/omens/mirror";
 import { Mountain } from "../game/omens/mountain";
 import { Silence } from "../game/omens/silence";
 import { Twins } from "../game/omens/twins";
+import { EchoView } from "./EchoView";
 import { GhostCrowd } from "./GhostCrowd";
+import { MirrorView } from "./MirrorView";
 import { HOSTILE_FX } from "./teamColor";
 import { COMMON } from "./vfx/shaders";
 
@@ -153,6 +158,28 @@ const LOOKS: Readonly<Record<OmenId, Look>> = {
     far: 0.44,
     motes: { color: 0xffc890, size: 2, share: 0.25, rise: -11, drift: -8, streak: 11 },
   },
+  mirror: {
+    sky: 0x33415a,
+    above: 0xdfe9ff,
+    below: 0x4c5d7e,
+    sun: 0xf0f6ff,
+    bright: 1.02,
+    film: 0x8fa8d0,
+    near: 0.03,
+    far: 0.26,
+    motes: { color: 0xeaf4ff, size: 2, share: 0.45, rise: 0.3, drift: 0.2 },
+  },
+  echo: {
+    sky: 0x1d3f3a,
+    above: 0xc6f4e4,
+    below: 0x35695e,
+    sun: 0xe2fff4,
+    bright: 0.98,
+    film: 0x3c9484,
+    near: 0.05,
+    far: 0.34,
+    motes: { color: 0x9ff0d8, size: 2, share: 0.8, rise: -0.8, drift: 0.05 },
+  },
 };
 
 /** Seconds the world takes to change, and to change back; and how far it goes while one is announced. */
@@ -235,6 +262,8 @@ export class OmenView {
   private readonly nuggets: THREE.InstancedMesh;
   private readonly beams: THREE.InstancedMesh;
   private readonly ghosts: GhostCrowd;
+  private readonly mirror: MirrorView;
+  private readonly echo = new EchoView();
   /** The kind the ghosts of fallen soldiers are drawn as. */
   private foeKind = -1;
 
@@ -338,7 +367,14 @@ export class OmenView {
     }
 
     this.ghosts = new GhostCrowd(swarm, GHOSTS.most + 16);
-    this.group.add(this.ghosts.group);
+    this.mirror = new MirrorView(swarm);
+    this.group.add(this.ghosts.group, this.mirror.group, this.echo.group);
+  }
+
+  /** Whose reflection and echo there would be: the hero's model. */
+  wear(source: UnitSource): void {
+    this.mirror.wear(source);
+    this.echo.wear(source);
   }
 
   /** The battlefield as it is, at once: a new run, or into 通天塔. */
@@ -373,6 +409,9 @@ export class OmenView {
     this.drawThreads();
     this.drawGold(now);
     this.drawGhosts(now);
+    const { rule } = omens;
+    this.mirror.update(rule instanceof Mirror ? rule : null, now, hx, hz);
+    this.echo.update(rule instanceof Echo ? rule : null, now, hx, hz);
   }
 
   /** Turn the light `k` of the way from the battlefield's own to the omen's. */

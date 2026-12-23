@@ -159,6 +159,8 @@ function build(): Card[] {
     { rootMargin: "-30% 0px -65% 0px" },
   );
   for (const section of links.keys()) seen.observe(section);
+  // An address with a section in it: the browser looked for that before there was any.
+  document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
   return cards;
 }
 

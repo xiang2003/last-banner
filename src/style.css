@@ -2288,11 +2288,12 @@ html {
   opacity: 0.4;
 }
 
-/* What is coming and what to do: above the hero, below the announcements. */
+/* What is coming and what to do. */
 .ui-omen-notice {
   position: absolute;
   left: 50%;
-  top: 29%;
+  /* Below the hero: whatever an omen brings comes from farther up. */
+  bottom: 17%;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2356,6 +2357,8 @@ html {
 
 @media (max-width: 600px) {
   .ui-omen-notice {
+    /* Above three rows of skills. */
+    bottom: calc(var(--edge-bottom) + 178px);
     width: calc(100vw - var(--edge-left) - var(--edge-right) - 16px);
     max-width: none;
     padding: 7px 10px 8px 8px;
@@ -2367,10 +2370,10 @@ html {
   }
 }
 
-/* A phone held sideways: right under the chip and the boss bar, in fewer lines. */
+/* A phone held sideways: beside the skills, above the life, in fewer lines. */
 @media (max-height: 520px) {
   .ui-omen-notice {
-    top: calc(var(--edge-top) + 118px);
+    bottom: calc(var(--edge-bottom) + 46px);
     max-width: 56vw;
     padding: 4px 12px 5px 8px;
   }
