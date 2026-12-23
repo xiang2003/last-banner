@@ -18,7 +18,8 @@ export interface ColossusHost {
   swarm: EnemySwarm;
   cues?: Cues;
   meter: DamageMeter;
-  tower: Tower;
+  /** Its walls, while the army is inside. */
+  tower: Pick<Tower, "inside" | "x" | "z" | "radius">;
   /** HP of a common enemy, here and now. */
   baseHp(): number;
   /** The run is on: nothing is being chosen, and it is neither won nor lost. */

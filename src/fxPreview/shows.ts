@@ -1,10 +1,12 @@
 import { FUSION_ICONS } from "../content/fusionIcons";
 import { FUSION_IDS, fusionDef, type FusionId } from "../content/fusions";
-import { FACTIONS, SOLDIERS, STAR_TRAITS, type SoldierId } from "../content/army";
+import { FACTIONS, SOLDIERS, STAR_TRAITS, type FactionId, type SoldierId } from "../content/army";
+import { COLOSSI, COLOSSUS_IDS } from "../content/colossi";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
-import type { PixelArt } from "../content/icons";
+import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../content/icons";
 import { HEROES } from "../content/heroes";
 import { formIcon, PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
+import { HORSESHOE, MOUNT_IDS, mountName, MOUNTS, type MountId } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
 import { OMEN_IDS, OMENS, type OmenId } from "../content/omens";
 import { RELICS } from "../content/relics";
@@ -40,6 +42,10 @@ export interface Show {
   fusion?: FusionId;
   /** An omen that holds here, over and over (it needs soldiers too). */
   omen?: OmenId;
+  /** A giant that kneels here and is ridden, over and over (it needs soldiers too). */
+  mount?: MountId;
+  /** The soldiers melt into their giant, over and over. */
+  colossus?: true;
   /** Who stands with the hero, each at ★3. */
   soldiers?: readonly SoldierId[];
   beats?: { every: number; list: readonly Beat[] };
@@ -292,6 +298,37 @@ function omenShow(id: OmenId): Show {
   };
 }
 
+function mountShow(id: MountId): Show {
+  const { trait, text } = MOUNTS[id];
+  return {
+    id: `mount-${id}`,
+    name: `${mountName(id)}・${trait}`,
+    text: `${text}。`,
+    icon: HORSESHOE,
+    mount: id,
+    soldiers: ["footman"],
+    crowd: 24,
+    // Wide enough for 衝鋒 to come up to speed.
+    runs: 9,
+  };
+}
+
+function colossusShow(id: FactionId): Show {
+  const { name, move, text } = COLOSSI[id];
+  const fighters = (Object.keys(SOLDIERS) as SoldierId[]).filter(
+    (s) => SOLDIERS[s].faction === id && SOLDIERS[s].role !== "support",
+  );
+  return {
+    id: `colossus-${id}`,
+    name,
+    text: `每第三擊「${move}」：${text}。`,
+    icon: SYNERGY_ICONS[id],
+    colossus: true,
+    soldiers: fighters.slice(0, 3),
+    crowd: 34,
+  };
+}
+
 export function sections(): Section[] {
   return [
     ...(Object.keys(WEAPONS) as WeaponId[]).map(weaponSection),
@@ -300,6 +337,8 @@ export function sections(): Section[] {
     AWAKENINGS,
     { id: "soldiers", name: "兵種", shows: (Object.keys(SOLDIERS) as SoldierId[]).map(soldierShow) },
     BONDS,
+    { id: "colossi", name: "萬軍化身", icon: HUD_ICONS.wall, shows: COLOSSUS_IDS.map(colossusShow) },
+    { id: "mounts", name: "坐騎", icon: HORSESHOE, shows: MOUNT_IDS.map(mountShow) },
     { id: "omens", name: "天降異象", icon: OMEN_ICONS.eclipse, shows: OMEN_IDS.map(omenShow) },
     MOMENTS,
   ];

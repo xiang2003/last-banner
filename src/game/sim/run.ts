@@ -7,6 +7,7 @@ import { ARMORY, ARMORY_IDS, UNLOCK_IDS, boostsFor, NO_BOOSTS, type RunBoosts } 
 import { BALANCE } from "../../content/balance";
 import { DEFAULT_HERO, type HeroId } from "../../content/heroes";
 import type { FallenBanner } from "../../content/legacy";
+import type { MountId } from "../../content/mounts";
 import type { StageId } from "../../content/stages";
 import { OMEN, OMEN_IDS, type OmenId } from "../../content/omens";
 import type { LawId } from "../../content/tower";
@@ -20,7 +21,7 @@ import { Session } from "../Session";
 
 // SIM_FACTION=horde builds the "demon" runs around another faction; SIM_TRACE=1 logs boss fights
 // every 20 s; SIM_OMENS=none plays without 天降異象, SIM_OMENS=twins with that one every time;
-// SIM_COLOSSUS=none plays without 萬軍化身. The sim runs under Node.
+// SIM_COLOSSUS=none plays without 萬軍化身, SIM_MOUNTS=none without 坐騎. The sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
 
 /**
@@ -111,6 +112,19 @@ export interface RunResult {
   colossi: ColossusResult[];
   /** Their share of all damage dealt. */
   colossusShare: number;
+  /** 坐騎: every giant that knelt; and the share of all damage the ridden ones dealt. */
+  mounts: MountResult[];
+  mountShare: number;
+}
+
+export interface MountResult {
+  id: MountId;
+  /** When it knelt (seconds of the run), and how long it was ridden (0: it was left waiting). */
+  at: number;
+  seconds: number;
+  /** What the hero slew on it, and what they lost of their max HP. */
+  kills: number;
+  lost: number;
 }
 
 export interface ColossusResult {
@@ -226,6 +240,7 @@ export function play(
   rank = 0,
   towerAt = Infinity,
   banner: FallenBanner | null = null,
+  onFoot = false,
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
@@ -252,8 +267,12 @@ export function play(
   const calm = wanted === "none";
   if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => id === wanted);
   session.restart(boosts, heroId, stageId, endless, { rank, daily: null, calm }, banner);
-  const { colossus } = session;
+  const { colossus, mounts } = session;
   colossus.enabled = process.env.SIM_COLOSSUS !== "none";
+  mounts.enabled = !onFoot && process.env.SIM_MOUNTS !== "none";
+  const beasts: MountResult[] = [];
+  let mountLost = 0;
+  let mountKills = 0;
   const colossi: ColossusResult[] = [];
   let fullAt = 0;
   let colossusLost = 0;
@@ -309,7 +328,20 @@ export function play(
       colossusLost = lostSoFar();
     }
     const stood = colossus.stands;
+    const { kneeling, riding } = mounts;
     session.update(STEP, move);
+    if (mounts.kneeling && mounts.kneeling !== kneeling)
+      beasts.push({ id: mounts.kneeling.id, at: Math.round(session.elapsed), seconds: 0, kills: 0, lost: 0 });
+    if (mounts.riding && !riding) {
+      mountLost = lostSoFar();
+      mountKills = session.kills;
+    }
+    if (mounts.riding) {
+      const beast = beasts.at(-1)!;
+      beast.seconds = mounts.rode;
+      beast.kills = session.kills - mountKills;
+      beast.lost = (lostSoFar() - mountLost) / hero.maxHp;
+    }
     // A hero who is nowhere cannot be hurt, and hurts nobody: such a run must not count as one.
     if (!Number.isFinite(hero.position.x + hero.position.z))
       throw new Error(`the hero is nowhere at ${session.elapsed}s (${heroId}, ${stageId}, seed ${seed})`);
@@ -371,6 +403,9 @@ export function play(
     colossi,
     colossusShare:
       session.meter.list("colossus").reduce((sum, r) => sum + r.damage, 0) / Math.max(1, session.meter.total),
+    mounts: beasts,
+    mountShare:
+      session.meter.list("mount").reduce((sum, r) => sum + r.damage, 0) / Math.max(1, session.meter.total),
     legacy: banner
       ? {
           begunAt,

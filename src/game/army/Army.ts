@@ -130,14 +130,14 @@ const ARRIVED = 1e-3;
 
 /**
  * Slot offsets (x, z pairs) around the hero for `n` soldiers in a formation: rings of 6, 12, …
- * The first slot sits behind the hero (+Z is toward the camera).
+ * The first slot sits behind the hero (+Z is toward the camera). Nobody stands within `room` metres.
  */
-export function formationSlots(n: number, formation: FormationId, out: Float32Array): void {
+export function formationSlots(n: number, formation: FormationId, out: Float32Array, room = 0): void {
   const f = FORMATIONS[formation];
   let placed = 0;
   for (let ring = 0; placed < n; ring++) {
     const inRing = Math.min(n - placed, RING_SLOTS * (ring + 1));
-    const radius = f.ringRadius + f.ringStep * ring;
+    const radius = Math.max(f.ringRadius, room) + f.ringStep * ring;
     // Stagger alternate rings so outer soldiers stand in the gaps of the inner ones.
     const offset = Math.PI / 2 + (ring % 2) * (Math.PI / inRing);
     for (let k = 0; k < inRing; k++, placed++) {
@@ -172,6 +172,8 @@ export class Army {
     pressure: new Float32Array(ARMY.maxSoldiers),
   };
   formation: FormationId = STARTING_FORMATION;
+  /** Metres round the hero that the soldiers keep clear (what it rides needs them); set by the session. */
+  room = 0;
   /** Enemies killed by soldiers this run. */
   kills = 0;
   private soldiers: Soldier[] = [];
@@ -1468,7 +1470,7 @@ export class Army {
     let n = 0;
     for (const s of this.soldiers) if (s.alive && s.def.role === "melee") s.slot = n++;
     for (const s of this.soldiers) if (s.alive && s.def.role !== "melee") s.slot = n++;
-    formationSlots(n, this.formation, this.slots);
+    formationSlots(n, this.formation, this.slots, this.room);
   }
 
   private writeBlockers(): void {

@@ -31,6 +31,8 @@ export interface PlayJob {
   towerAt?: number;
   /** 殘旗遺志: the banner of the army that fell there before. */
   banner?: FallenBanner;
+  /** No giant kneels (坐騎). */
+  onFoot?: boolean;
 }
 
 interface Pending {
@@ -71,13 +73,24 @@ export class SimPool {
       job.rank ?? 0,
       job.towerAt ?? null,
       job.banner ?? null,
+      !!job.onFoot,
     ]);
     let result = this.played.get(key);
     if (!result) {
       result =
         this.size === 0
           ? Promise.resolve().then(() =>
-              play(job.picks, job.seed, job.hero, job.stage, job.endless, job.rank, job.towerAt, job.banner),
+              play(
+                job.picks,
+                job.seed,
+                job.hero,
+                job.stage,
+                job.endless,
+                job.rank,
+                job.towerAt,
+                job.banner,
+                job.onFoot,
+              ),
             )
           : new Promise<RunResult>((resolve, reject) => {
               this.queue.push({ id: this.nextId++, job, resolve, reject });

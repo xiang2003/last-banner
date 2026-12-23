@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { GameAssets } from "../assets/GameAssets";
 import { createSoldierKit } from "../assets/soldierKit";
 import { CONFIG } from "../config";
+import type { UnitSource } from "../assets/unitLoader";
 import type { PixelArt } from "../content/icons";
+import type { MountId } from "../content/mounts";
 import { DEFAULT_STAGE, STAGES } from "../content/stages";
 import { drawPixelArt } from "../render/markers";
 import type { VatData } from "../render/vat";
@@ -164,10 +166,12 @@ async function main(): Promise<void> {
   const assets = new GameAssets(CONFIG.vatFps, (_id, _source, vat) => (enemy = vat));
   await assets.prepare({ hero: "commander", enemies: ["skeleton"], soldiers: [] });
   if (!enemy) throw new Error("the gallery's enemy has no crowd animation");
+  const giants = new Map<MountId, UnitSource>();
   const kit: ArenaKit = {
     hero: assets.hero("commander"),
     enemy,
     soldiers: createSoldierKit((id) => assets.soldier(id)),
+    giants,
   };
   status.remove();
 
@@ -190,7 +194,9 @@ async function main(): Promise<void> {
       standing.push(...standing.splice(standing.indexOf(card), 1));
       return;
     }
-    if (card.show.soldiers) await assets.loadSoldiers(card.show.soldiers);
+    const { soldiers, mount } = card.show;
+    if (soldiers) await assets.loadSoldiers(soldiers);
+    if (mount) giants.set(mount, await assets.unitOf({ kind: "mount", id: mount }));
     waiting.add(card);
   };
 

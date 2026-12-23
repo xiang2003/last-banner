@@ -13,6 +13,7 @@ import { EVOLUTIONS, formInfo, formsOf, type FormId } from "../../content/evolut
 import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../../content/loadoutIcons";
 import { MENU_ICONS } from "../../content/menuIcons";
+import { MOUNT_IDS, MOUNTS, mountName, type MountId } from "../../content/mounts";
 import { OMEN_ICONS } from "../../content/omenIcons";
 import { OMENS, OMEN_IDS, type OmenId } from "../../content/omens";
 import { BOONS, SECRETS, type SecretDef } from "../../content/secrets";
@@ -40,7 +41,7 @@ export function codexShelves(book: BookId, progress: Progress, portraits: Portra
   if (book === "enemies") return enemyShelves(progress, portraits);
   if (book === "soldiers") return soldierShelves(progress, portraits);
   if (book === "forms") return formShelves(progress);
-  return loreShelves(progress);
+  return loreShelves(progress, portraits);
 }
 
 const tally = (exhibits: readonly Exhibit[]) =>
@@ -180,7 +181,7 @@ function formShelves({ data }: Progress): Shelf[] {
   return [{ title: "武器型態", count: tally(exhibits), exhibits }];
 }
 
-function loreShelves(progress: Progress): Shelf[] {
+function loreShelves(progress: Progress, portraits: PortraitSource): Shelf[] {
   const { data } = progress;
   const omens = OMEN_IDS.map((id) =>
     data.omens.includes(id) ? omenTile(id) : unknown(`omen:${id}`, "出征途中偶爾降臨"),
@@ -191,10 +192,16 @@ function loreShelves(progress: Progress): Shelf[] {
       faction: id,
     });
   });
+  const mounts = MOUNT_IDS.map((id) =>
+    data.mounts.includes(id)
+      ? mountTile(id, portraits)
+      : unknown(`mount:${id}`, "打倒菁英巨獸，趁牠跪著時走過去，就能騎上牠"),
+  );
   const secrets = SECRETS.map((s) => secretTile(s, progress));
   return [
     { title: "天降異象", count: tally(omens), exhibits: omens },
     { title: "萬軍化身", count: tally(colossi), exhibits: colossi },
+    { title: "坐騎", count: tally(mounts), exhibits: mounts },
     { title: "戰場秘密", count: tally(secrets), exhibits: secrets },
   ];
 }
@@ -227,6 +234,24 @@ function colossusTile(id: FactionId): Exhibit {
       const row = el(panel, "div", "camp-trait");
       const words = el(row, "div", "");
       el(words, "b", "", move);
+      el(words, "span", "", text);
+    },
+  };
+}
+
+/** A giant that was ridden, in the player's colours. */
+function mountTile(id: MountId, portraits: PortraitSource): Exhibit {
+  const { trait, text } = MOUNTS[id];
+  const picture = (face: HTMLElement) => portrait(face, portraits, { kind: "mount", id });
+  return {
+    id: `mount:${id}`,
+    name: mountName(id),
+    picture,
+    describe: (panel) => {
+      heading(panel, mountName(id), "坐騎", picture);
+      const row = el(panel, "div", "camp-trait");
+      const words = el(row, "div", "");
+      el(words, "b", "", trait);
       el(words, "span", "", text);
     },
   };

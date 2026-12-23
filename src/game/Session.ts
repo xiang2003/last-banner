@@ -18,6 +18,7 @@ import {
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
 import { FUSION_IDS, fusionDef, type FusionId } from "../content/fusions";
 import type { FallenBanner } from "../content/legacy";
+import { MOUNT, type MountId } from "../content/mounts";
 import { RELICS, STAR_FALL, type RelicId } from "../content/relics";
 import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
@@ -55,6 +56,7 @@ import type { MoveVector } from "./Input";
 import { Secrets, type SecretEvent } from "./Secrets";
 import { FusionWatch } from "./fusion";
 import { Colossus } from "./colossus/Colossus";
+import { Mounts } from "./mounts/Mounts";
 import { Omens } from "./omens/Omens";
 import type { InheritOffer } from "./inheritance";
 import { Legacy, type LegacyRecord } from "./Legacy";
@@ -154,6 +156,8 @@ export interface RunReport {
   omens?: OmenId[];
   /** 萬軍化身: whose giants the army became. */
   colossi?: FactionId[];
+  /** 坐騎: the giants the hero rode. */
+  mounts?: MountId[];
   /** 殘旗遺志: the banner that stood there, whether it was raised, and the one left behind. */
   legacy?: LegacyRecord;
 }
@@ -231,6 +235,7 @@ export class Session {
   readonly omens: Omens;
   /** 萬軍化身: the giant the army melts into when it is called. */
   readonly colossus: Colossus;
+  readonly mounts: Mounts;
   /** 殘旗遺志: the banner of the army that fell on this field before. */
   readonly legacy: Legacy;
   /** Bonuses from the camp; a restart applies them. */
@@ -344,8 +349,10 @@ export class Session {
   private readonly sink: DirectorSink = {
     spawn: (enemy, hp) => {
       const { swarm, hero } = this.parts;
+      const { mounts } = this;
       this.seen.add(enemy);
-      swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[enemy]);
+      const half = mounts.moving ? MOUNT.rush.half : undefined;
+      swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[enemy], mounts.heading, half);
     },
     event: (ev, hp) => this.arrive(ev, hp),
   };
@@ -442,7 +449,7 @@ export class Session {
       announce: (text) => this.announce(text),
       draft: () => this.drafts.push("inherit"),
     });
-    this.colossus = new Colossus({
+    const giants = {
       ...parts,
       meter: this.meter,
       tower: this.tower,
@@ -451,15 +458,21 @@ export class Session {
           ? floorHp(this.tower.floor)
           : enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul,
       playing: () => this.state === "playing",
-      tell: (text) => {
+      announce: (text: string) => this.announce(text),
+      tell: (text: string) => {
         if (parts.time.value < this.announceUntil) return false;
         this.announce(text);
         return true;
       },
-    });
+    };
+    this.colossus = new Colossus(giants);
+    this.mounts = new Mounts(giants);
     parts.swarm.onDeath = (x, z, kind, i) => {
       this.omens.died(x, z, kind, i);
-      this.onEnemyDeath(x, z, kind, parts.swarm.shade[i] === 1);
+      const shade = parts.swarm.shade[i] === 1;
+      const kneels = !shade && this.mounts.fell(ENEMY_IDS[kind], x, z, parts.swarm.yaw[i]);
+      if (kneels) parts.swarm.vanish(i);
+      this.onEnemyDeath(x, z, kind, shade, kneels);
     };
     parts.swarm.onBigHit = (i, amount) =>
       parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
@@ -512,6 +525,7 @@ export class Session {
     this.secrets.use(secretFor(stageId));
     this.legacy.reset(mode.daily ? null : banner, stageId, deriveSeed(this.runSeed, "legacy"));
     this.colossus.reset();
+    this.mounts.reset();
     this.boons.length = 0;
     this.solved.length = 0;
     this.lanternAt = 0;
@@ -626,9 +640,10 @@ export class Session {
 
     const steadfast = this.heroDef.steadfast;
     const slow = 1 - this.hazards.heroSlow;
-    hero.slowMul = 1 - slow * (steadfast ? 1 - steadfast.slowResist : 1);
+    // A giant wades through whatever slows a man.
+    hero.slowMul = this.mounts.riding ? 1 : 1 - slow * (steadfast ? 1 - steadfast.slowResist : 1);
     const frenzy = this.heroDef.frenzy && now < this.frenzyUntil ? this.heroDef.frenzy : null;
-    hero.speedMul = this.baseSpeedMul * (frenzy?.speedMul ?? 1);
+    hero.speedMul = this.baseSpeedMul * (frenzy?.speedMul ?? 1) * this.mounts.pace;
     hero.hurtMul =
       (this.tower.inside ? this.tower.hurt : this.endless ? endlessHurtMul(this.elapsed) : 1) * this.rankHurt;
     this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
@@ -641,7 +656,13 @@ export class Session {
     if (playing && this.tower.inside) this.tower.update(dt, now, hx, hz);
     else if (playing) {
       this.elapsed += dt;
-      this.director.update(dt, this.elapsed, swarm.alive, this.sink);
+      this.director.update(
+        dt,
+        this.elapsed,
+        swarm.alive,
+        this.sink,
+        this.mounts.riding ? MOUNT.rush.rate : 1,
+      );
       const baseHp = enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
       this.omens.update(dt, now, this.elapsed, baseHp, this.endless ? this.director.nextBossAt : undefined);
       if (this.omens.ruling) this.meter.tick("omen", this.omens.ruling, dt);
@@ -682,7 +703,7 @@ export class Session {
       dt * this.omens.pace,
       hx,
       hz,
-      BALANCE.hero.radius,
+      this.mounts.riding ? MOUNT.radius : BALANCE.hero.radius,
       BALANCE.enemy.contactReach,
       army.blockers,
     );
@@ -761,7 +782,11 @@ export class Session {
         }
       }
     }
-    if (this.state === "playing") this.colossus.update(dt, now);
+    if (this.state === "playing") {
+      this.colossus.update(dt, now);
+      this.mounts.update(dt, now);
+    }
+    army.room = this.mounts.riding ? MOUNT.room : 0;
     army.update(dt, now, swarm, hero, this.state === "playing");
     this.tower.confine();
     if (this.state === "playing" && !this.colossus.stands) this.tickSoldiers(dt);
@@ -953,6 +978,7 @@ export class Session {
       tower: this.tower.record,
       omens: [...this.omens.seen],
       colossi: [...new Set(this.colossus.called)],
+      mounts: [...new Set(this.mounts.ridden)],
       legacy: this.legacy.record(
         this.state === "dead" && !this.retreated && !this.mode.daily
           ? { hero: this.heroId, seconds: this.elapsed }
@@ -1291,7 +1317,7 @@ export class Session {
     this.parts.hero.heal(heal);
   }
 
-  private onEnemyDeath(x: number, z: number, kind: number, shade = false): void {
+  private onEnemyDeath(x: number, z: number, kind: number, shade = false, kneels = false): void {
     this.kills++;
     // In the tower a boss leaves only what clearing the floor wins.
     const inTower = this.tower.inside;
@@ -1322,7 +1348,12 @@ export class Session {
     }
     if (def.xp > 0) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
     const elite = "elite" in def && def.elite === true;
-    if (elite && !inTower && kind !== this.finalKind) this.chests.drop(x, z);
+    if (elite && !inTower && kind !== this.finalKind) {
+      // One on its knees has pushed its chest behind it, out of the way of whoever comes to ride it.
+      const { x: hx, z: hz } = this.parts.hero.position;
+      const far = kneels ? MOUNT.chestAside / (Math.hypot(x - hx, z - hz) || 1) : 0;
+      this.chests.drop(x + (x - hx) * far, z + (z - hz) * far);
+    }
     // A stage's mini-boss (and every boss endless mode brings back) carries 將星.
     if (cue === "bossDeath" && !inTower && kind !== this.finalKind && this.relics.drop("generalStar", x, z))
       this.announce(RELICS.generalStar.dropped);

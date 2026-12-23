@@ -523,6 +523,62 @@ export const SOUNDS = {
     },
     0,
   ),
+  // 坐騎: a giant goes down, the horn of whoever mounts it, its feet, what it runs into, and its end.
+  mountKneel: sfx(
+    1.4,
+    1,
+    0.5,
+    (v) => {
+      boom(v, 1.2, 0.5);
+      noise(v, { filter: "lowpass", freq: 300, to: 70, at: 0.05, decay: 0.6, gain: 0.2 });
+      for (const [k, f] of [392, 493.9, 587.3].entries())
+        tone(v, { type: "triangle", freq: f, at: 0.35 + k * 0.13, attack: 0.02, decay: 0.55, gain: 0.13 });
+    },
+    0,
+  ),
+  mountGone: sfx(0.9, 1, 0.5, (v) => {
+    tone(v, { type: "triangle", freq: 330, to: 165, attack: 0.03, decay: 0.7, gain: 0.12 });
+    noise(v, { filter: "lowpass", freq: 260, to: 60, decay: 0.5, gain: 0.16 });
+  }),
+  mountUp: sfx(
+    1.2,
+    1,
+    0.5,
+    (v) => {
+      boom(v, 1.4, 0.6);
+      for (const [k, f] of [294, 392, 587.3].entries()) {
+        const at = k < 2 ? k * 0.13 : 0.28;
+        const decay = k < 2 ? 0.18 : 0.7;
+        tone(v, { type: "sawtooth", freq: f, at, attack: 0.02, decay, gain: 0.12, lowpass: 1900 });
+        tone(v, { type: "triangle", freq: f, at, attack: 0.02, decay, gain: 0.1 });
+      }
+    },
+    0,
+  ),
+  mountStep: sfx(
+    0.2,
+    2,
+    0.14,
+    (v) => {
+      tone(v, { type: "sine", freq: 92, to: 44, decay: 0.13, gain: 0.26 });
+      noise(v, { filter: "lowpass", freq: 340, to: 120, decay: 0.08, gain: 0.1 });
+    },
+    0.1,
+  ),
+  mountRam: sfx(0.4, 2, 0.2, (v) => {
+    boom(v, 0.9, 0.5);
+    noise(v, { filter: "bandpass", freq: 1900, to: 500, q: 1.2, decay: 0.16, gain: 0.22 });
+  }),
+  mountCharge: sfx(0.6, 1, 0.8, (v) => {
+    noise(v, { filter: "bandpass", freq: 400, to: 2600, q: 1.3, attack: 0.22, decay: 0.3, gain: 0.18 });
+    tone(v, { type: "sawtooth", freq: 147, to: 294, attack: 0.2, decay: 0.3, gain: 0.09, lowpass: 1500 });
+  }),
+  mountFall: sfx(1.2, 1, 0.5, (v) => {
+    boom(v, 1.8, 0.8);
+    noise(v, { filter: "lowpass", freq: 900, to: 90, attack: 0.01, decay: 0.8, gain: 0.26 });
+    for (const [k, at] of [0.12, 0.22, 0.36, 0.5].entries())
+      noise(v, { filter: "bandpass", freq: 700 - k * 110, q: 2, at, decay: 0.09, gain: 0.14 });
+  }),
   omenGulp: sfx(0.2, 2, 0.12, (v) => {
     tone(v, { type: "sine", freq: 170, to: 330, attack: 0.02, decay: 0.12, gain: 0.2 });
   }),

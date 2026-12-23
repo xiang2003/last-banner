@@ -38,6 +38,7 @@ import { BannerView } from "./render/BannerView";
 import { TowerView, VOID } from "./render/TowerView";
 import { OmenView } from "./render/OmenView";
 import { ColossusView } from "./render/ColossusView";
+import { MountView } from "./render/MountView";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
 import { LegacyView } from "./render/LegacyView";
@@ -172,7 +173,10 @@ async function main(): Promise<void> {
   // Only what the title shows is loaded before it; the rest follows as it is needed (GameAssets).
   const assets = new GameAssets(CONFIG.vatFps, (id, source, vat) => {
     if (vat) swarm.dress(ENEMY_INDEX[id], vat);
-    else models.add(id, source);
+    else {
+      models.add(id, source);
+      mountView.add(id, source);
+    }
   });
   const titleHero = progress.heroOpen(progress.data.hero) ? progress.data.hero : HERO_IDS[0];
   const titleNeeds: RunNeeds = { hero: titleHero, enemies: [], soldiers: TITLE_SOLDIERS };
@@ -305,7 +309,7 @@ async function main(): Promise<void> {
   );
   scene.add(army.group);
 
-  const shadows = new BlobShadows(CONFIG.enemyCapacity + ARMY.maxSoldiers + 1);
+  const shadows = new BlobShadows(CONFIG.enemyCapacity + ARMY.maxSoldiers + 2);
   scene.add(shadows.mesh);
   inMenus(shadows.mesh);
 
@@ -355,6 +359,8 @@ async function main(): Promise<void> {
   scene.add(omenView.group);
   const colossusView = new ColossusView(session.colossus, hero);
   scene.add(colossusView.group);
+  const mountView = new MountView(session.mounts, hero);
+  scene.add(mountView.group);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
   const outside = new THREE.Group();
   outside.add(ground.object, ventView.group, poolView.group, pillarView.group, bannerView.group);
@@ -852,9 +858,12 @@ async function main(): Promise<void> {
     towerView.update(time.value, hero.position.x, hero.position.z);
     omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
     colossusView.update(time.value);
+    mountView.update(time.value);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
+    const beast = mountView.shadow;
+    if (beast.size > 0) shadows.set(shadow++, beast.x, beast.z, beast.size);
     const menu = mode === "run" || mode === "loading" ? null : mode;
     const giant = session.colossus;
     if (menu) shadows.commit(shadow);

@@ -4,6 +4,7 @@ import type { UnitSource } from "../assets/unitLoader";
 import { CONFIG } from "../config";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES } from "../content/enemies";
+import type { MountId } from "../content/mounts";
 import { CRIT, PASSIVES } from "../content/upgrades";
 import { Feel } from "../feel/Feel";
 import { Army } from "../game/army/Army";
@@ -24,6 +25,7 @@ import { PixelFxLayer } from "../render/PixelFxLayer";
 import { Spectacles } from "../render/spectacles";
 import type { VatData } from "../render/vat";
 import { viewHeightFor } from "../render/viewFit";
+import { ColossusShow, MountShow, type GiantShow } from "./GiantShows";
 import { OmenShow } from "./OmenShow";
 import type { Beat, Show } from "./shows";
 
@@ -50,6 +52,8 @@ export interface ArenaKit {
   hero: UnitSource;
   enemy: VatData;
   soldiers: ReturnType<typeof createSoldierKit>;
+  /** The giants loaded so far: a show's own is, before its curtain rises. */
+  giants: ReadonlyMap<MountId, UnitSource>;
 }
 
 /**
@@ -70,6 +74,7 @@ export class Arena {
   private readonly army?: Army;
   private readonly weapon?: Weapon;
   private readonly omen?: OmenShow;
+  private readonly giant?: GiantShow;
   private readonly ctx: CombatContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
   private follow!: FollowCamera;
@@ -137,6 +142,13 @@ export class Arena {
       this.omen = new OmenShow(show.omen, { hero, swarm, army, effects, cues, time }, 120);
       this.group.add(this.omen.group);
     }
+    if ((show.mount || show.colossus) && this.army) {
+      const { hero, swarm, army, cues } = this;
+      const parts = { hero, swarm, army, cues, baseHp: () => enemyHpAt(HP_AT) };
+      const source = show.mount && kit.giants.get(show.mount);
+      this.giant = show.mount && source ? new MountShow(show.mount, source, parts) : new ColossusShow(parts);
+      this.group.add(this.giant.group);
+    }
     this.ctx = {
       swarm: this.swarm,
       effects: this.effects,
@@ -184,14 +196,14 @@ export class Arena {
   }
 
   update(dt: number): void {
-    const { hero, swarm, army, weapon, omen, ctx, effects, show } = this;
+    const { hero, swarm, army, weapon, omen, giant, ctx, effects, show } = this;
     const now = (this.time.value += dt);
     if (show.runs) {
       const a = (now * hero.speed) / (show.runs === true ? LAP : show.runs);
       this.move.x = Math.cos(a);
       this.move.z = Math.sin(a);
     }
-    hero.update(dt, omen?.steer(this.move, dt, now) ?? this.move, now);
+    hero.update(dt, omen?.steer(this.move, dt, now) ?? giant?.steer(this.move) ?? this.move, now);
     const { x, z } = hero.position;
     this.refill(x, z);
     omen?.update(dt, now, enemyHpAt(HP_AT));
@@ -207,6 +219,7 @@ export class Arena {
     ctx.heroZ = z;
     ctx.now = now;
     weapon?.update(dt, ctx);
+    giant?.update(dt, now);
     army?.update(dt, now, swarm, hero, true);
     this.announce(dt);
     this.feel.update(dt, x, z);
@@ -270,10 +283,12 @@ export class Arena {
   }
 
   private placeShadows(): void {
-    const { shadows, hero, swarm } = this;
+    const { shadows, hero, swarm, giant } = this;
     let k = 0;
     shadows.set(k++, hero.position.x, hero.position.z, 1);
-    for (const s of this.army?.list ?? []) shadows.set(k++, s.position.x, s.position.z, 0.85);
+    if (giant) k = giant.shade(shadows, k);
+    if (!giant?.holdsArmy)
+      for (const s of this.army?.list ?? []) shadows.set(k++, s.position.x, s.position.z, 0.85);
     shadows.commit(shadows.crowd(k, swarm, this.time.value));
   }
 }

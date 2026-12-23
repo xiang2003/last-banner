@@ -109,6 +109,8 @@ const SINK_TIME = 0.4;
 const SINK_DEPTH = 1.0;
 /** How high a thrown enemy flies at the top of its arc. */
 const TOSS_HEIGHT = 3;
+/** …when it flies this long (s); on a shorter flight it does not get so high. */
+const TOSS_FULL = 0.8;
 const MAX_NEAREST = 64;
 /** Speed multiplier while chilled (frost weapons). */
 const CHILL_SLOW = 0.5;
@@ -428,10 +430,14 @@ export class EnemySwarm {
     return -1;
   }
 
-  /** Add one enemy of `kind` on the spawn ring around (cx, cz). Returns its index, or -1 when full. */
-  spawn(cx: number, cz: number, hp: number, kind = 0): number {
+  /**
+   * Add one enemy of `kind` on the spawn ring around (cx, cz): anywhere on it, or within `half` of
+   * `heading` (radians). Returns its index, or -1 when full.
+   */
+  spawn(cx: number, cz: number, hp: number, kind = 0, heading = 0, half = Math.PI): number {
     const { spawnRadiusMin: r0, spawnRadiusMax: r1 } = this.opts;
-    const a = this.rng() * Math.PI * 2;
+    const roll = this.rng();
+    const a = half < Math.PI ? heading + (roll * 2 - 1) * half : roll * Math.PI * 2;
     const r = r0 + this.rng() * (r1 - r0);
     return this.spawnAt(cx + Math.cos(a) * r, cz + Math.sin(a) * r, hp, kind, cx, cz);
   }
@@ -579,6 +585,11 @@ export class EnemySwarm {
     return true;
   }
 
+  /** Enemy `i` has died but leaves no body here (a giant on its knees is drawn by its own view). */
+  vanish(i: number): void {
+    if (this.state[i] === DYING) this.corpseUntil[i] = this.time.value;
+  }
+
   /**
    * Every living enemy of the common crowd (or, with `all`, every one) collapses at once, without a
    * death callback: no kills, no drops. Used when a final boss clears the field for the duel, and
@@ -697,6 +708,13 @@ export class EnemySwarm {
     this.root(i, now + seconds + daze);
   }
 
+  /** The body of enemy `i`, which has just died, flies on for `seconds` as fast as it was pushed. */
+  fling(i: number, seconds: number): void {
+    if (this.state[i] !== DYING) return;
+    this.tossUntil[i] = this.time.value + seconds;
+    this.tossSeconds[i] = seconds;
+  }
+
   isWarded(i: number): boolean {
     return this.wardUntil[i] > this.time.value && this.wardHp[i] > 0;
   }
@@ -751,6 +769,7 @@ export class EnemySwarm {
       const dz = this.z[i] - z;
       if (dx * dx + dz * dz > r2) continue;
       this.state[i] = ALIVE;
+      this.tossUntil[i] = 0;
       this.hp[i] = hp;
       this.maxHp[i] = hp;
       this.mode[i] = MODE.chase;
@@ -882,9 +901,10 @@ export class EnemySwarm {
 
     for (let i = 0; i < n; i++) {
       if (state[i] !== ALIVE) {
-        // Corpses slide out their knock-back and stop.
-        vx[i] *= friction;
-        vz[i] *= friction;
+        // Corpses slide out their knock-back and stop (once they have come down).
+        const slide = this.tossUntil[i] > now ? 1 : friction;
+        vx[i] *= slide;
+        vz[i] *= slide;
         x[i] += vx[i] * dt;
         z[i] += vz[i] * dt;
         continue;
@@ -1061,10 +1081,12 @@ export class EnemySwarm {
 
   /** How far below the ground enemy `i` is drawn (corpses sink before they vanish), or above it (thrown). */
   sinkOffset(i: number, now: number): number {
-    if (this.state[i] !== DYING) {
-      const left = this.tossUntil[i] - now;
-      return left > 0 ? Math.sin((left / this.tossSeconds[i]) * Math.PI) * TOSS_HEIGHT : 0;
+    const left = this.tossUntil[i] - now;
+    if (left > 0) {
+      const seconds = this.tossSeconds[i];
+      return Math.sin((left / seconds) * Math.PI) * TOSS_HEIGHT * Math.min(1, (seconds / TOSS_FULL) ** 2);
     }
+    if (this.state[i] !== DYING) return 0;
     const sink = (now - (this.corpseUntil[i] - SINK_TIME)) / SINK_TIME;
     return sink > 0 ? -Math.min(1, sink) * SINK_DEPTH : 0;
   }

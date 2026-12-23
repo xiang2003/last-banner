@@ -213,7 +213,7 @@ describe("Session", () => {
     const i = swarm.spawnAt(3, 0, 10, ENEMY_INDEX.boneGolem);
     swarm.damage(i, 99, 0, 0);
     expect(session.chests.count).toBe(1);
-    hero.position.set(3, 0, 0);
+    hero.position.set(session.chests.x(0), 0, session.chests.z(0));
     session.update(1 / 60, STILL);
     expect(session.state).toBe("levelup");
     // The golem's XP arrives with it, so its level-ups are queued ahead of the chest.

@@ -3,6 +3,7 @@ import { CORRUPTION } from "../content/endless";
 import { FLAME_ICON, type PixelArt } from "../content/icons";
 import { TORN_FLAG } from "../content/legacy";
 import { MENU_ICONS } from "../content/menuIcons";
+import { HORSESHOE } from "../content/mounts";
 import { RELICS, type RelicId } from "../content/relics";
 import { WEAPONS } from "../content/upgrades";
 import type { Floor } from "../content/tower";
@@ -92,7 +93,7 @@ interface DropPointer {
 /** A relic (or, with none, a chest) off screen: `dx`, `dy` CSS px from the screen centre, `d` away. */
 interface OffScreenDrop {
   key: string;
-  relic: RelicId | "gate" | "banner" | null;
+  relic: RelicId | "gate" | "banner" | "mount" | null;
   dx: number;
   dy: number;
   d: number;
@@ -100,17 +101,19 @@ interface OffScreenDrop {
 
 const dropIcons = new Map<OffScreenDrop["relic"], string>();
 
-/** The icon on a pointer toward `relic`, a chest, 通天塔 or a fallen army's banner (painted once). */
+/** What else than a relic (or a chest) such an arrow points at: its icon and its name. */
+const SPOTS: Readonly<Record<"gate" | "banner" | "mount", { art: PixelArt; name: string }>> = {
+  gate: { art: MENU_ICONS.tower, name: "通天塔" },
+  banner: { art: TORN_FLAG, name: "殘旗" },
+  mount: { art: HORSESHOE, name: "坐騎" },
+};
+const isSpot = (relic: OffScreenDrop["relic"]): relic is keyof typeof SPOTS =>
+  relic !== null && relic in SPOTS;
+
+/** The icon on a pointer toward `relic`, a chest or one of the SPOTS (painted once). */
 function dropIconUrl(relic: OffScreenDrop["relic"]): string {
   let url = dropIcons.get(relic);
-  const art =
-    relic === "gate"
-      ? MENU_ICONS.tower
-      : relic === "banner"
-        ? TORN_FLAG
-        : relic
-          ? RELIC_ART[relic]
-          : CHEST_ICON;
+  const art = isSpot(relic) ? SPOTS[relic].art : relic ? RELIC_ART[relic] : CHEST_ICON;
   if (!url) dropIcons.set(relic, (url = drawPixelArt(art).toDataURL()));
   return url;
 }
@@ -498,9 +501,9 @@ export class GameUi {
         el(row, "td", "", dpsText(dps(r)));
       }
     };
-    const heroRows = [...meter.list("weapon"), ...meter.list("awaken"), ...meter.list("secret")].toSorted(
-      (a, b) => b.damage - a.damage,
-    );
+    const heroRows = (["weapon", "awaken", "secret", "mount"] as const)
+      .flatMap((kind) => meter.list(kind))
+      .toSorted((a, b) => b.damage - a.damage);
     section("英雄", heroRows);
     section("兵種", [...meter.list("soldier"), ...meter.list("colossus")]);
     section(
@@ -572,7 +575,8 @@ export class GameUi {
     const sized = window.innerWidth > 0 && window.innerHeight > 0;
     const playing = s.state === "playing" && sized;
     const threats = playing ? s.threats() : [];
-    const spots = Number(s.tower.phase === "gate") + Number(s.legacy.pointed);
+    const spots =
+      Number(s.tower.phase === "gate") + Number(s.legacy.pointed) + Number(s.mounts.kneeling !== null);
     const drops = playing ? s.chests.count + s.relics.count + spots : 0;
     const aspect = window.innerWidth / window.innerHeight;
     const metres = viewHeightFor(aspect, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
@@ -632,7 +636,7 @@ export class GameUi {
     halfW: number,
     halfH: number,
   ): void {
-    const { chests, relics, hero, tower, legacy } = this.session;
+    const { chests, relics, hero, tower, legacy, mounts } = this.session;
     const off: OffScreenDrop[] = [];
     /** Note thing `k` of `things` if it is off screen; `relic`: which one it is, if it is one. */
     const note = (
@@ -650,6 +654,8 @@ export class GameUi {
       if (tower.phase === "gate") note({ x: () => tower.x, z: () => tower.z, serial: () => 1 }, 0, "gate");
       if (legacy.pointed && !tower.inside)
         note({ x: () => legacy.x, z: () => legacy.z, serial: () => 1 }, 0, "banner");
+      const beast = mounts.kneeling;
+      if (beast) note({ x: () => beast.x, z: () => beast.z, serial: () => mounts.ridden.length }, 0, "mount");
       for (let k = 0; k < chests.count; k++) note(chests, k, null);
     }
     off.sort((a, b) => Number(b.relic !== null) - Number(a.relic !== null) || a.d - b.d);
@@ -671,8 +677,7 @@ export class GameUi {
         p.key = key;
         p.root.classList.toggle("relic", relic !== null);
         p.icon.src = dropIconUrl(relic);
-        p.icon.alt =
-          relic === "gate" ? "通天塔" : relic === "banner" ? "殘旗" : relic ? RELICS[relic].name : "寶箱";
+        p.icon.alt = isSpot(relic) ? SPOTS[relic].name : relic ? RELICS[relic].name : "寶箱";
         p.root.classList.toggle("banner", relic === "banner");
         p.root.classList.remove("ping");
         if (!this.dropsPinged.has(key)) {

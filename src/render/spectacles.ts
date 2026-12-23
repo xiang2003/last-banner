@@ -9,6 +9,7 @@ import { FUSION_SPECTACLES } from "./fusionSpectacles";
 import { OMEN_SPECTACLES } from "./omenSpectacles";
 import { LEGACY_SPECTACLES } from "./legacySpectacles";
 import { COLOSSUS_SPECTACLES } from "./colossusSpectacles";
+import { MOUNT_SPECTACLES } from "./mountSpectacles";
 
 /**
  * What the skills look like on the field: for every cue, a small composition of marks, sparks,
@@ -724,6 +725,7 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   ...OMEN_SPECTACLES,
   ...LEGACY_SPECTACLES,
   ...COLOSSUS_SPECTACLES,
+  ...MOUNT_SPECTACLES,
 
   // 旋風劍斬
   whirl: {
