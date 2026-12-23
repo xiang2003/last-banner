@@ -196,6 +196,8 @@ export class EnemySwarm {
   readonly undying: Uint8Array;
   /** Roused by a red war banner until then: it moves `rouseHaste` × and hits `rouseDamage` ×. */
   readonly rousedUntil: Float32Array;
+  /** 1 for a shade of a fallen army (殘旗遺志): it fights like any other, and looks it. */
+  readonly shade: Uint8Array;
   /** Thrown through the air (by the ogre): until when, for how long in all, and where it lands. */
   readonly tossUntil: Float32Array;
   private readonly tossSeconds: Float32Array;
@@ -315,6 +317,7 @@ export class EnemySwarm {
     this.resistType = u8();
     this.undying = u8();
     this.rousedUntil = f32();
+    this.shade = u8();
     this.tossUntil = f32();
     this.tossSeconds = f32();
     this.tossX = f32();
@@ -364,6 +367,7 @@ export class EnemySwarm {
       this.resistType,
       this.undying,
       this.rousedUntil,
+      this.shade,
       this.tossUntil,
       this.tossSeconds,
       this.tossX,
@@ -448,6 +452,7 @@ export class EnemySwarm {
     this.resistUntil[i] = 0;
     this.undying[i] = 0;
     this.rousedUntil[i] = 0;
+    this.shade[i] = 0;
     this.tossUntil[i] = 0;
     this.flashUntil[i] = 0;
     // Start the walk cycle at a random point so the crowd does not march in lockstep.
@@ -1144,7 +1149,7 @@ export class EnemySwarm {
       a[slot * 4 + 2] = this.animT0[i];
       a[slot * 4 + 3] = this.animSpeed[i];
       const f = mesh.geometry.attributes[VAT_FX_ATTRIBUTE].array as Float32Array;
-      // Loop flag plus a tint: 2 = warded (gold), 4 = poisoned (green), 6 = roused (red).
+      // Loop flag plus a tint: 2 = warded (gold), 4 = poisoned (green), 6 = roused (red), 8 = a shade.
       const tint =
         this.wardUntil[i] > now && this.wardHp[i] > 0
           ? 2
@@ -1152,7 +1157,7 @@ export class EnemySwarm {
             ? 4
             : this.rousedUntil[i] > now
               ? 6
-              : 0;
+              : this.shade[i] * 8;
       f[slot * 2] = this.animLoop[i] + tint;
       f[slot * 2 + 1] = this.flashUntil[i];
     }
