@@ -74,7 +74,8 @@ class Many {
   ) {
     const material = new THREE.MeshBasicMaterial({
       color: color ?? 0xffffff,
-      transparent: opacity < 1,
+      // Even the solid ones: only among the see-through is the order ours to say, and a body goes over its glow.
+      transparent: true,
       opacity,
       depthWrite: opacity >= 1,
       side: THREE.DoubleSide,

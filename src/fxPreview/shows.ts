@@ -6,6 +6,8 @@ import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../content/icons";
 import { HEROES } from "../content/heroes";
 import { formIcon, PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
+import { ENEMIES, type EnemyId } from "../content/enemies";
+import { ENEMY_ARTS, type Art, type ArtKind } from "../content/enemyArts";
 import { HORSESHOE, MOUNT_IDS, mountName, MOUNTS, type MountId } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
 import { OMEN_IDS, OMENS, type OmenId } from "../content/omens";
@@ -44,6 +46,8 @@ export interface Show {
   omen?: OmenId;
   /** A giant that kneels here and is ridden, over and over (it needs soldiers too). */
   mount?: MountId;
+  /** An enemy that attacks the hero, over and over. */
+  foe?: EnemyId;
   /** The soldiers melt into their faction's giant, over and over. */
   colossus?: FactionId;
   /** Who stands with the hero, each at ★3. */
@@ -329,6 +333,29 @@ function colossusShow(id: FactionId): Show {
   };
 }
 
+/** How to get out of it, by what it is. */
+const ANSWERS: Record<ArtKind, string> = {
+  rain: "從天上落下：看地上的圈，走出去。",
+  cross: "兩把飛刃繞弧線在你站的地方交會，再飛回去：往旁邊讓開。",
+  wave: "貼地擴散的光環，只有一個缺口：從缺口穿過去，或退到它跑不到的地方。",
+  snipe: "瞄準線很長，弩箭會貫穿路上所有人：離開那條線。",
+  scales: "先打一半，再打另一半：站到另一邊，然後換回來。",
+  sweep: "身前一大片：繞到側面或背後。",
+  spikes: "三排尖刺從牠腳下一路竄過來：站在兩排之間。",
+  whirl: "掃過整圈，只有貼著牠身邊打不到：靠進去，或跑遠。",
+  prison: "骨牢圍著你落下：站著別動就沒事。",
+};
+
+function foeShow([id, art]: [EnemyId, Art]): Show {
+  return {
+    id: `foe-${id}`,
+    name: `${ENEMIES[id].name}・${art.name}`,
+    text: ANSWERS[art.kind],
+    foe: id,
+    crowd: 0,
+  };
+}
+
 export function sections(): Section[] {
   return [
     ...(Object.keys(WEAPONS) as WeaponId[]).map(weaponSection),
@@ -340,6 +367,12 @@ export function sections(): Section[] {
     { id: "colossi", name: "萬軍化身", icon: HUD_ICONS.wall, shows: COLOSSUS_IDS.map(colossusShow) },
     { id: "mounts", name: "坐騎", icon: HORSESHOE, shows: MOUNT_IDS.map(mountShow) },
     { id: "omens", name: "天降異象", icon: OMEN_ICONS.eclipse, shows: OMEN_IDS.map(omenShow) },
+    {
+      id: "foes",
+      name: "敵人的招式",
+      icon: HUD_ICONS.skull,
+      shows: (Object.entries(ENEMY_ARTS) as [EnemyId, Art][]).map(foeShow),
+    },
     MOMENTS,
   ];
 }
