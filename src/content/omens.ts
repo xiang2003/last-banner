@@ -119,12 +119,12 @@ export const GRAVITY = {
 
 /** 亡者倒戈. */
 export const GHOSTS = {
-  most: 40,
+  most: 24,
   /** Our own ghosts: how long they last, how fast they run, how far they see, what they hit with. */
-  seconds: 6,
+  seconds: 5,
   speed: 4.6,
   sight: 10,
-  damage: 0.45,
+  damage: 0.3,
   every: 0.6,
   reach: 0.65,
   /** The ghost of a fallen soldier: it goes for the hero until the soldier is back up. */

@@ -458,7 +458,8 @@ export class OmenView {
       const y = 1.35 * swarm.scale[i];
       const apart = 0.12 * swarm.scale[i];
       const turn = swarm.yaw[i];
-      const [ox, oz] = [Math.cos(turn) * apart, -Math.sin(turn) * apart];
+      const ox = Math.cos(turn) * apart;
+      const oz = -Math.sin(turn) * apart;
       for (const side of SIDES) {
         at[n++] = swarm.x[i] + ox * side;
         at[n++] = y;
