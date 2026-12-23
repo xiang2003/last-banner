@@ -211,7 +211,7 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
   const relic = towardRelic(session);
   const out = escape(session.hazards, hero, session.time, relic);
   if (out) {
-    const d = Math.hypot(out[0], out[1]);
+    const d = Math.hypot(out[0], out[1]) || 1;
     move.x = out[0] / d;
     move.z = out[1] / d;
     return;
@@ -263,7 +263,8 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     const ox = p.x - hero.position.x;
     const oz = p.z - hero.position.z;
     const d = Math.hypot(ox, oz);
-    if (d < GEM_SEEK) {
+    // One at the hero's very feet lies in no direction.
+    if (d > 0 && d < GEM_SEEK) {
       gx += (ox / d) * 3;
       gz += (oz / d) * 3;
     }

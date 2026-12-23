@@ -310,6 +310,9 @@ export function play(
     }
     const stood = colossus.stands;
     session.update(STEP, move);
+    // A hero who is nowhere cannot be hurt, and hurts nobody: such a run must not count as one.
+    if (!Number.isFinite(hero.position.x + hero.position.z))
+      throw new Error(`the hero is nowhere at ${session.elapsed}s (${heroId}, ${stageId}, seed ${seed})`);
     if (stood) {
       const giant = colossi.at(-1)!;
       giant.lost = (lostSoFar() - colossusLost) / hero.maxHp;
