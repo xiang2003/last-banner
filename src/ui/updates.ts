@@ -19,6 +19,15 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "1.18.0",
+    date: "2026-12-24",
+    name: "開局多送",
+    news: [
+      { art: MENU_ICONS.tent, text: "開局選的兵種和技能是多送的，之後一次都不少" },
+      { art: MENU_ICONS.flag, text: "後面的戰場和戰旗跟著變難" },
+    ],
+  },
+  {
     version: "1.17.1",
     date: "2026-12-24",
     name: "裂縫裡不再誤觸",

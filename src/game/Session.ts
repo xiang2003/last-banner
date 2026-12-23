@@ -354,8 +354,6 @@ export class Session {
   private draftsRolled = 0;
   /** The same for the camp's opening drafts, on streams of their own (the level-ups' stay as they were). */
   private openingsRolled = 0;
-  /** Level-up drafts the opening drafts took the place of, still to be skipped. */
-  private predrawn = { upgrade: 0, recruit: 0 };
   private readonly streams: Record<RunStream, Rng> = {
     spawn: defaultRng,
     hazard: defaultRng,
@@ -679,7 +677,6 @@ export class Session {
     this.meter.clear();
     this.offers = [];
     this.drafts.length = 0;
-    this.predrawn = { upgrade: 0, recruit: 0 };
     this.bosses.length = 0;
     this.tracked.length = 0;
     this.won = false;
@@ -741,7 +738,9 @@ export class Session {
     hero.speedMul = this.baseSpeedMul * (frenzy?.speedMul ?? 1) * this.mounts.pace;
     hero.hurtMul =
       BALANCE.hero.hurt *
-      (this.tower.inside ? this.tower.hurt : this.endless ? endlessHurtMul(this.elapsed) : 1) *
+      (this.tower.inside
+        ? this.tower.hurt
+        : this.stage.hurtMul * (this.endless ? endlessHurtMul(this.elapsed) : 1)) *
       this.rankHurt;
     this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
     const elsewhere = this.tower.inside || this.rift.inside;
@@ -904,16 +903,8 @@ export class Session {
       const levels = gained > 0 ? this.xp.add(gained * this.xpMul) : 0;
       if (gained > 0) this.parts.cues?.emit("gemPickup", hx, hz, 0, gained);
       if (levels > 0) this.parts.cues?.emit("levelUp", hx, hz, 0, this.xp.level);
-      for (let l = this.xp.level - levels + 1; l <= this.xp.level; l++) {
-        const kind = draftKindAt(l, this.heroDef.recruitEvery);
-        // The card the camp's opening draft already took in its place.
-        if (this.predrawn[kind] > 0) {
-          this.predrawn[kind]--;
-          this.announce(kind === "recruit" ? "這次招募已在開局選好" : "這張升級卡已在開局選好");
-          continue;
-        }
-        this.drafts.push(kind);
-      }
+      for (let l = this.xp.level - levels + 1; l <= this.xp.level; l++)
+        this.drafts.push(draftKindAt(l, this.heroDef.recruitEvery));
       for (let k = 0; k < opened; k++) this.drafts.push("chest");
       for (const weapon of souls) {
         this.evolveQueue.push(weapon);
@@ -953,8 +944,6 @@ export class Session {
     const gains = this.draft === "chest" ? this.offers : [offer];
     for (const gain of gains) this.loadout.apply(gain);
     if (offer.kind === "recruit") this.recruited.add(offer.id);
-    if (this.draft === "startSoldier") this.predrawn.recruit++;
-    if (this.draft === "startSkill") this.predrawn.upgrade++;
     const awakened = gains.flatMap((o) =>
       o.kind === "passive" && this.loadout.isAwakened(o.id) ? [PASSIVES[o.id].awakening.name] : [],
     );

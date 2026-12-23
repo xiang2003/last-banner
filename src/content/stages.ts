@@ -139,6 +139,8 @@ export interface Stage {
   countdown: string;
   /** Multiplies every enemy's HP (a later battlefield is tougher at the same minute). */
   hpMul: number;
+  /** Multiplies what every blow does to the hero (outside of 通天塔, which has its own). */
+  hurtMul: number;
   /** Multiplies the merit a run here earns. */
   meritMul: number;
   /** Winning every one of these stages opens it (none: open from the start). */
@@ -161,6 +163,7 @@ const GRAVEYARD: Stage = {
   victory: "巫妖王倒下了！",
   countdown: "巫妖王甦醒",
   hpMul: 1,
+  hurtMul: 1,
   meritMul: 1,
   waves: [
     { from: 0, rateMul: 1, weights: { gravedigger: 3, skeleton: 1 } },
@@ -207,6 +210,7 @@ const ABYSS: Stage = {
   victory: "灰燼公爵化為塵土！",
   countdown: "灰燼公爵駕臨",
   hpMul: 1.15,
+  hurtMul: 1.15,
   meritMul: 1.5,
   after: ["graveyard"],
   waves: [
@@ -274,6 +278,7 @@ const SWAMP: Stage = {
   victory: "太陽女祭司的光熄滅了！",
   countdown: "太陽女祭司降臨",
   hpMul: 1.25,
+  hurtMul: 1.25,
   meritMul: 2,
   after: ["abyss"],
   waves: [
@@ -360,6 +365,7 @@ const HEAVEN: Stage = {
   victory: "大天使折翼，天穹之門開了！",
   countdown: "大天使降臨",
   hpMul: 1.45,
+  hurtMul: 1.3,
   meritMul: 2.5,
   // The gate: every earlier battlefield won.
   after: ["graveyard", "abyss", "swamp"],
@@ -457,6 +463,7 @@ const CITADEL: Stage = {
   victory: "篡位大法師倒下，王城光復！",
   countdown: "篡位大法師現身",
   hpMul: 1.6,
+  hurtMul: 1.35,
   meritMul: 3,
   // The last battlefield: past the gate, home.
   after: ["heaven"],

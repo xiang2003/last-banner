@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ARMY } from "../content/army";
-import { NO_BOOSTS } from "../content/armory";
+import { NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE, enemyHpAt, xpToNext } from "../content/balance";
 import { CORRUPTION, endlessHurtMul } from "../content/endless";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX } from "../content/enemies";
@@ -600,6 +600,23 @@ function makeUnluckySession() {
   return { session, hero, swarm, cues };
 }
 
+/** What the level-ups of a run set out with `boosts` offer, one after the other. */
+function draftsToLevel(top: number, boosts: RunBoosts): string[] {
+  const { session, gems } = makeSession();
+  session.restart(boosts, "paladin");
+  while (session.state === "levelup") session.choose(0);
+  const drafts: string[] = [];
+  for (let level = 2; level <= top; level++) {
+    for (let k = 0; k < xpToNext(session.xp.level); k++) gems.drop(0.5, 0, 1);
+    session.update(1 / 60, STILL);
+    expect(session.xp.level).toBe(level);
+    expect(session.state).toBe("levelup");
+    drafts.push(session.draft);
+    session.choose(0);
+  }
+  return drafts;
+}
+
 /** Kill a crowd enemy on the spot (as if a weapon had). */
 function killOne(swarm: ReturnType<typeof makeSwarm>["swarm"], x = 20, z = 0): void {
   const i = swarm.spawnAt(x, z, 1, 0);
@@ -785,22 +802,12 @@ describe("camp boosts and draft tools", () => {
     expect(session.elapsed).toBe(0);
   });
 
-  it("an opening pick takes the place of the first upgrade draft, and only the first", () => {
-    const { session, gems } = makeSession();
-    session.restart({ ...NO_BOOSTS, startSkillPicks: 1, startSkillChoices: 3 }, "paladin");
-    session.choose(0);
-    expect(session.state).toBe("playing");
-    const levelUp = () => {
-      for (let k = 0; k < xpToNext(session.xp.level); k++) gems.drop(0.5, 0, 1);
-      session.update(1 / 60, STILL);
-    };
-    levelUp();
-    expect(session.xp.level).toBe(2);
-    expect(session.state).toBe("playing");
-    expect(session.announcement).toBe("這張升級卡已在開局選好");
-    levelUp();
-    expect(session.xp.level).toBe(3);
-    expect(session.state).toBe("levelup");
+  it("the opening picks are extra: every upgrade and recruit draft of the run still comes", () => {
+    const opened = { startSoldierPicks: 1, startSoldierChoices: 4, startSkillPicks: 1, startSkillChoices: 4 };
+    const drafts = draftsToLevel(8, NO_BOOSTS);
+    expect(drafts).toContain("upgrade");
+    expect(drafts).toContain("recruit");
+    expect(draftsToLevel(8, { ...NO_BOOSTS, ...opened })).toEqual(drafts);
   });
 
   it("without tools there is nothing to reroll or banish", () => {

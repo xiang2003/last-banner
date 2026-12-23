@@ -857,9 +857,9 @@ export class GameUi {
           : corrupt
             ? `腐化！每接受一項詛咒，本局功勳 +${Math.round(CORRUPTION.merit * 100)}%`
             : s.draft === "startSoldier"
-              ? "起手兵種！選擇一名"
+              ? "起手兵種！額外多送，選擇一名"
               : s.draft === "startSkill"
-                ? "起手技能！選擇一項"
+                ? "起手技能！額外多送，選擇一項"
                 : recruit
                   ? "招募！選擇一名兵種"
                   : chest
