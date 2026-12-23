@@ -2,6 +2,7 @@ import type { FxOptions } from "pixelfx";
 import type { SoundId } from "../audio/sounds";
 import type { CueName } from "../game/cues";
 import type { FxId } from "../render/fxLibrary";
+import { COLOSSUS_RESPONSES } from "./colossusResponses";
 import { OMEN_RESPONSES } from "./omenResponses";
 
 /** A pixel effect played for a cue. */
@@ -260,6 +261,7 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   towerClear: { fx: { id: "levelUp", priority: 5, options: { text: "FLOOR CLEAR!" } }, sound: "promote" },
   starFall: { sound: "meteor" },
   ...OMEN_RESPONSES,
+  ...COLOSSUS_RESPONSES,
   lawSplit: { fx: { id: "implosion", palette: RUNE, priority: 4 }, sound: "bossPhase" },
   lawRise: { fx: { id: "manaBurst", palette: VIOLET, priority: 4 }, sound: "bossArrive" },
   shieldBreak: { fx: { id: "hitSpark", palette: GOLD, priority: 4 }, sound: "shatter", hitStop: 0.06 },

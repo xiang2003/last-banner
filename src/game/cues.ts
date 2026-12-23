@@ -1,3 +1,4 @@
+import type { ColossusCue } from "./colossus/colossusCues";
 import type { OmenCue } from "./omens/omenCues";
 
 /**
@@ -350,6 +351,7 @@ export type CueName =
   | "mistStep"
   | "arenaSpring"
   | OmenCue
+  | ColossusCue
   | "victory";
 
 export interface Cues {

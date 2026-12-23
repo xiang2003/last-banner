@@ -29,6 +29,7 @@ export class Bot {
   steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector, dt = BOT_STEP): void {
     this.wander += 0.002 * (dt / BOT_STEP);
     if (session.elapsed >= this.towerAt) session.tower.ask();
+    callGiant(session, swarm, session.hero);
     steer(session, swarm, gems, move, this.wander);
   }
 
@@ -37,6 +38,19 @@ export class Bot {
     if (session.draft === "tower") return session.elapsed >= this.towerAt ? 0 : 1;
     return pick(session.offers, session, this.seed);
   }
+}
+
+/** The bot calls the giant for a crowd of so many this near (m), for an elite or for a boss. */
+const CALL_CROWD = 12;
+const CALL_WITHIN = 8;
+
+function callGiant({ colossus }: Session, swarm: EnemySwarm, hero: Hero): void {
+  if (!colossus.ready) return;
+  let near = 0;
+  swarm.forEachAliveInRadius(hero.position.x, hero.position.z, CALL_WITHIN, (i) => {
+    near += swarm.kinds[swarm.kind[i]].raisable ? 1 : CALL_CROWD;
+  });
+  if (near >= CALL_CROWD) colossus.call();
 }
 
 /** The step the bot's wander was tuned at (the sim's step). */

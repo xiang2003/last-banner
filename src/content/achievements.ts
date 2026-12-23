@@ -1,6 +1,7 @@
 import type { RunReport } from "../game/Session";
 import type { SaveData } from "../meta/Progress";
 import { HERO_IDS } from "./heroes";
+import { COLOSSUS_IDS } from "./colossi";
 import { OMEN_IDS } from "./omens";
 import { MAX_RANK } from "./ranks";
 import { SECRET_IDS } from "./secrets";
@@ -70,6 +71,22 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     merit: 100,
     goal: OMEN_IDS.length,
     count: (s) => s.omens.length,
+  },
+  {
+    id: "colossus",
+    name: "千軍一體",
+    text: "讓全軍合體成一尊化身",
+    merit: 30,
+    goal: 1,
+    count: (s) => s.colossi.length,
+  },
+  {
+    id: "allColossi",
+    name: "七像齊聚",
+    text: "召喚過每一個陣營的化身",
+    merit: 150,
+    goal: COLOSSUS_IDS.length,
+    count: (s) => s.colossi.length,
   },
   {
     id: "kills10k",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ARMORY, ARMORY_IDS, MERIT, NO_BOOSTS, UNLOCKS, boostsFor, openingDraft } from "../content/armory";
 import { FACTIONS, SOLDIERS } from "../content/army";
+import { COLOSSUS_IDS } from "../content/colossi";
 import { OMEN_IDS } from "../content/omens";
 import { STAGES } from "../content/stages";
 import type { RunReport } from "../game/Session";
@@ -425,6 +426,25 @@ describe("records of the tower", () => {
       holder: "commander",
     });
     expect(readSave({ ...emptySave(), tower: 7 })!.tower).toEqual({ best: {}, holder: null });
+  });
+});
+
+describe("the giants the army became (萬軍化身)", () => {
+  it("add up over the runs: the first one and all seven make achievements", () => {
+    const store = memoryStore();
+    const p = new Progress(store);
+    const [first, ...others] = COLOSSUS_IDS;
+    expect(p.recordRun(report()).achievements).not.toContain("千軍一體");
+    expect(p.recordRun(report({ colossi: [first] })).achievements).toContain("千軍一體");
+    expect(p.recordRun(report({ colossi: others })).achievements).toContain("七像齊聚");
+    expect(new Progress(store).data.colossi).toHaveLength(COLOSSUS_IDS.length);
+  });
+
+  it("are none in a save from before them, and mended in a broken one", () => {
+    const old: Record<string, unknown> = { ...emptySave() };
+    delete old.colossi;
+    expect(readSave(old)!.colossi).toEqual([]);
+    expect(readSave({ ...emptySave(), colossi: ["horde", "nope", "horde", 3] })!.colossi).toEqual(["horde"]);
   });
 });
 
