@@ -95,6 +95,12 @@ export const COLOSSI: Readonly<Record<FactionId, ColossusDef>> = {
   },
 };
 
+/** What the giant of a faction does, in words (the button's tooltip and the synergy's tip). */
+export function colossusText(id: FactionId): string {
+  const { name, move, text } = COLOSSI[id];
+  return `化身・${name}：每第三擊「${move}」，${text}`;
+}
+
 export const COLOSSUS_IDS = Object.keys(COLOSSI) as FactionId[];
 
 /**

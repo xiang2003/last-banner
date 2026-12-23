@@ -1,31 +1,29 @@
-import type { FactionId } from "../content/army";
-import { COLOSSI, COLOSSUS } from "../content/colossi";
+import { COLOSSI, COLOSSUS, colossusText } from "../content/colossi";
 import type { Session } from "../game/Session";
 import { el } from "./dom";
-
-/** What the giant of a faction does, in words (the button's tooltip and the synergy's tip). */
-export function colossusText(id: FactionId): string {
-  const { name, move, text } = COLOSSI[id];
-  return `化身・${name}：每第三擊「${move}」，${text}`;
-}
+import { synergyIcon } from "./SynergyPanel";
 
 /**
- * 萬軍化身 on the HUD: a button that is its own gauge. It fills from below as 軍勢 grows, glows when the
- * army may be called together (it says whose giant that will be), and counts down while it stands.
+ * 萬軍化身 on the HUD: a dial whose rim is its gauge, with the emblem of the army it would become. The rim
+ * fills as 軍勢 grows, the dial glows when the army may be called together, and counts down while it
+ * stands. What it does in words is its tooltip.
  */
 export class ColossusButton {
   readonly root: HTMLButtonElement;
   private readonly label: HTMLSpanElement;
-  private readonly key: HTMLSpanElement;
+  private readonly count: HTMLSpanElement;
+  private icon: HTMLImageElement;
   private readonly was: Record<string, unknown> = {};
 
   constructor(
     parent: HTMLElement,
     private readonly session: Session,
   ) {
-    this.root = el(parent, "button", "ui-colossus");
-    this.label = el(this.root, "span", "");
-    this.key = el(this.root, "span", "key", "（F）");
+    this.root = el(parent, "button", "ui-dial ui-colossus");
+    this.icon = this.root.appendChild(synergyIcon("kingdom", "ui-dial-icon"));
+    this.count = el(this.root, "span", "ui-dial-count");
+    el(this.root, "span", "ui-dial-key key", "F");
+    this.label = el(this.root, "span", "ui-dial-label");
     this.root.addEventListener("click", () => session.colossus.call());
     // As with the formation button: a focused button would answer to Space as well.
     this.root.tabIndex = -1;
@@ -47,16 +45,16 @@ export class ColossusButton {
     if (this.changed("fill", fill)) this.root.style.setProperty("--fill", `${fill}%`);
     if (this.changed("ready", ready)) this.root.classList.toggle("ready", ready);
     if (this.changed("stands", stands)) this.root.classList.toggle("stands", stands);
-    if (this.changed("key", ready)) this.key.style.display = ready ? "" : "none";
-    const { name } = COLOSSI[whose];
-    const text = stands
-      ? `${name}　${Math.max(0, Math.ceil(left))} 秒`
-      : ready
-        ? `化身・${name}`
-        : `軍勢 ${fill}%`;
-    if (this.changed("text", text)) this.label.textContent = text;
-    if (this.changed("whose", whose))
-      this.root.title = `軍勢滿時，全軍合為一體 ${COLOSSUS.seconds} 秒，士兵在裡面不會受傷。\n${colossusText(whose)}`;
+    const count = stands ? String(Math.max(0, Math.ceil(left))) : "";
+    if (this.changed("count", count)) this.count.textContent = count;
+    const label = stands || ready ? "化身" : `${fill}%`;
+    if (this.changed("label", label)) this.label.textContent = label;
+    if (!this.changed("whose", whose)) return;
+    const icon = synergyIcon(whose, "ui-dial-icon");
+    this.icon.replaceWith(icon);
+    this.icon = icon;
+    this.root.setAttribute("aria-label", `萬軍化身：${COLOSSI[whose].name}`);
+    this.root.title = `軍勢滿時，全軍合為一體 ${COLOSSUS.seconds} 秒，士兵在裡面不會受傷。\n${colossusText(whose)}`;
   }
 
   private changed(what: string, value: unknown): boolean {

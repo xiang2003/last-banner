@@ -80,7 +80,7 @@ export class TowerHud {
     }
     bossBar.after(this.bar, this.strip);
 
-    this.enter = el(root, "button", "ui-formation ui-tower-enter");
+    this.enter = el(root, "button", "ui-pill ui-tower-enter");
     this.enterLabel = el(this.enter, "span", "");
     el(this.enter, "span", "key", "　T");
     this.enter.addEventListener("click", () => {

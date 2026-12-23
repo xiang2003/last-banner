@@ -2,7 +2,7 @@ import { HERO_EMBLEM, isFaction, synergyDef, type SynergyId } from "../content/a
 import { SYNERGY_ICONS } from "../content/icons";
 import type { SynergyState } from "../game/army/Army";
 import { drawPixelArt } from "../render/markers";
-import { colossusText } from "./ColossusButton";
+import { colossusText } from "../content/colossi";
 
 const iconUrls = new Map<SynergyId, string>();
 
@@ -47,8 +47,8 @@ function el<K extends keyof HTMLElementTagNameMap>(
 
 /**
  * The synergy column on the left of the screen, in the manner of auto-battlers: one row per
- * synergy the army has, active ones first. Each row is the icon in a tier-coloured frame, the count
- * toward the next tier and the tier steps; hovering a row (or tapping it, on a touch screen) shows
+ * synergy the army has, active ones first. Each row is the icon in a tier-coloured frame with the count
+ * toward the next tier; its name and what it gives are not on the field: hovering a row (or tapping it, on a touch screen) shows
  * every tier's effect.
  */
 export class SynergyPanel {
@@ -96,15 +96,8 @@ export class SynergyPanel {
     const frame = el(row, "div", "ui-trait-icon");
     frame.append(synergyIcon(id));
     const next = def.tiers[tier]?.count;
-    el(frame, "span", "ui-trait-count", String(count));
-    const body = el(row, "div", "ui-trait-body");
-    el(body, "span", "ui-trait-name", def.name);
-    const steps = el(body, "span", "ui-trait-steps");
-    def.tiers.forEach((t, k) => {
-      if (k > 0) el(steps, "span", "ui-trait-sep", "›");
-      el(steps, "span", k < tier ? "ui-trait-step on" : "ui-trait-step", String(t.count));
-    });
-
+    // On the row: the frame cuts off whatever reaches over its edge.
+    el(row, "span", "ui-trait-count", next === undefined ? String(count) : `${count}/${next}`);
     const tip = el(row, "div", "ui-trait-tip");
     el(tip, "div", "ui-trait-tip-title", `${def.name}（${isFaction(id) ? "陣營" : "職業"}）`);
     for (const [k, t] of def.tiers.entries()) {
