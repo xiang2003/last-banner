@@ -77,6 +77,7 @@ export class GeneralView {
   private offer: Offer | null = null;
   private kneeler: Figure | null = null;
   private kneltAt = 0;
+  private kneelYaw = 0;
   private leftAt = -Infinity;
   private id: GeneralId | null = null;
   private servant: Figure | null = null;
@@ -154,6 +155,7 @@ export class GeneralView {
       if (offer) {
         this.kneeler = this.kneelers.get(offer.id) ?? null;
         this.kneltAt = now;
+        this.kneelYaw = offer.yaw;
       } else if (this.generals.phase === "rising") this.kneeler = null;
       else this.leftAt = now;
       this.offer = offer;
@@ -169,11 +171,14 @@ export class GeneralView {
     if (!shown) return;
     const size = ENEMIES[offer?.id ?? "deathKnight"].scale;
     if (offer) {
-      const { x, z, yaw, left, pledge } = offer;
+      const { x, z, left, pledge } = offer;
+      const { x: hx, z: hz } = this.generals.hero.position;
       shadow.x = x;
       shadow.z = z;
       figure.object.position.set(x, 0, z);
-      figure.object.rotation.y = yaw;
+      // It is before the hero that he kneels.
+      this.kneelYaw = turnToward(this.kneelYaw, yawToward(hx - x, hz - z), 1 - Math.exp(-dt * 5));
+      figure.object.rotation.y = this.kneelYaw;
       figure.object.scale.setScalar(size);
       this.hold(figure, offer.id, now - this.kneltAt, now);
       const share = Math.min(1, left / GENERAL.waits);
@@ -221,7 +226,7 @@ export class GeneralView {
       this.walks = 0;
       this.x = x;
       this.z = z;
-      this.yaw = generals.offer?.yaw ?? this.heading();
+      this.yaw = this.kneelYaw;
     }
     const figure = this.servant;
     this.feet.visible = this.strength.visible = figure !== null;

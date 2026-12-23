@@ -1957,7 +1957,7 @@ html {
 .general-card {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--edge-bottom) + 118px);
+  bottom: calc(var(--edge-bottom) + 40px);
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 10px;
@@ -1972,6 +1972,13 @@ html {
   background: var(--ui-panel);
   border: 1px solid #cfd4e4;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
+}
+
+/* On a narrow screen the loadout and the bar of HP are where it would be. */
+@media (max-width: 760px) {
+  .general-card {
+    bottom: calc(var(--edge-bottom) + 136px);
+  }
 }
 
 .general-face {

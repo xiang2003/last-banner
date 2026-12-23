@@ -16,7 +16,7 @@ export const GENERAL = {
   reach: 1.7,
   pledge: 1,
   /** His treasure lies this far to one side of him (m): taking it is the other answer. */
-  aside: 3.6,
+  aside: 3.3,
   /** The crowd keeps back from him while he waits: how far (m), how hard, rooted for so long, this often. */
   awe: { radius: 4.2, shove: 8, root: 0.35, every: 0.2 },
   /** Seconds he takes to get up again. */
