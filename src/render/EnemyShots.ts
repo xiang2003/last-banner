@@ -210,7 +210,8 @@ export class EnemyShots {
     this.color.setHex(w.color);
     this.place(w.x, GROUND_Y + 0.02, w.z, yaw, 0, w.front, 1, w.front);
     this.many(`wave ${key}`, () => new Many(band(0.93, w.half), 5, 0.9)).add(this.matrix, this.color);
-    this.many(`wake ${key}`, () => new Many(band(0.74, w.half), 3, 0.4, HOSTILE_FX)).add(this.matrix);
+    // Only a red rim behind it: where it has passed is safe again, and must not look like a mark.
+    this.many(`rim ${key}`, () => new Many(band(0.89, w.half), 3, 0.55, HOSTILE_FX)).add(this.matrix);
     this.many(`wall ${key}`, () => {
       const g = new THREE.CylinderGeometry(
         1,
