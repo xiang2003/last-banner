@@ -37,6 +37,7 @@ import { Progress } from "./meta/Progress";
 import { BannerView } from "./render/BannerView";
 import { TowerView, VOID } from "./render/TowerView";
 import { OmenView } from "./render/OmenView";
+import { ColossusView } from "./render/ColossusView";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
 import { LegacyView } from "./render/LegacyView";
@@ -336,6 +337,8 @@ async function main(): Promise<void> {
     CONFIG.enemyCapacity,
   );
   scene.add(omenView.group);
+  const colossusView = new ColossusView(session.colossus, hero);
+  scene.add(colossusView.group);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
   const outside = new THREE.Group();
   outside.add(ground.object, ventView.group, poolView.group, pillarView.group, bannerView.group);
@@ -598,6 +601,9 @@ async function main(): Promise<void> {
   input.onPress("KeyT", () => {
     if (mode === "run" && session.state === "playing") session.tower.ask();
   });
+  input.onPress("KeyF", () => {
+    if (mode === "run") session.colossus.call();
+  });
   input.onPress("Space", () => {
     if (mode === "run") session.toggleFormation();
   });
@@ -806,10 +812,13 @@ async function main(): Promise<void> {
     legacyView.update(hero.position.x, hero.position.z, time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
     omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
+    colossusView.update(time.value);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
-    for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
+    const giant = session.colossus;
+    if (giant.stands) shadows.set(shadow++, giant.x, giant.z, giant.radius * 3);
+    else for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
     shadows.commit(shadows.crowd(shadow, swarm, time.value));
     shake.update(frozen ? 0 : dt);
     follow.setShake(shake.x, shake.y);

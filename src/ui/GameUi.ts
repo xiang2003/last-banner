@@ -26,6 +26,7 @@ import { endTitle, runRecord, sourceName, dpsText, modeName, towerText } from ".
 import { synergyChange } from "./synergyChange";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 import { TOWER_ICON, TowerHud, towerLines, towerTitle } from "./TowerHud";
+import { ColossusButton } from "./ColossusButton";
 import { OmenHud } from "./OmenHud";
 
 /** Seconds the death animation plays before the game-over panel appears. */
@@ -181,6 +182,7 @@ export class GameUi {
   private readonly formation: HTMLButtonElement;
   private readonly tower: TowerHud;
   private readonly omen: OmenHud;
+  private readonly colossus: ColossusButton;
   private armyRows: { soldier: Soldier; fill: HTMLDivElement; status: HTMLSpanElement }[] = [];
   private armyKey = "";
   private readonly levelUp: HTMLDivElement;
@@ -290,6 +292,7 @@ export class GameUi {
     this.formation.addEventListener("mousedown", (e) => e.preventDefault());
     this.tower = new TowerHud(this.root, this.bossBar, this.session);
     this.omen = new OmenHud(this.root, this.countdown, this.session);
+    this.colossus = new ColossusButton(this.root, this.session);
 
     this.levelUp = el(this.root, "div", "ui-modal ui-levelup");
     this.levelUpTitle = el(this.levelUp, "div", "ui-modal-title");
@@ -526,6 +529,7 @@ export class GameUi {
     }
     this.tower.update();
     this.omen.update();
+    this.colossus.update();
     this.updateBossPointers();
 
     const showing = s.time < s.announceUntil && s.announcement !== "";
