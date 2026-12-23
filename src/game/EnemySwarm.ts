@@ -599,6 +599,14 @@ export class EnemySwarm {
     if (this.state[i] === DYING) this.corpseUntil[i] = this.time.value;
   }
 
+  /** Enemy `i` goes its way, alive: no kill, no drops, and it is gone at once. */
+  dismiss(i: number): void {
+    if (this.state[i] !== ALIVE) return;
+    this.state[i] = DYING;
+    this.corpseUntil[i] = this.time.value;
+    this.alive--;
+  }
+
   /**
    * Every living enemy of the common crowd (or, with `all`, every one) collapses at once, without a
    * death callback: no kills, no drops. Used when a final boss clears the field for the duel, and

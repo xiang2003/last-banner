@@ -222,15 +222,16 @@ describe("in service", () => {
   it("is beaten down by blows, and up again with less, later every time", () => {
     const run = serving("ogreMercenary");
     const { generals } = run.session;
-    generals.hurt(GENERAL.health * 0.5);
+    const all = GENERAL.health / GENERAL.armour;
+    generals.hurt(all * 0.5);
     expect(generals).toMatchObject({ phase: "serving", hp: 0.5 });
-    generals.hurt(GENERAL.health);
+    generals.hurt(all);
     expect(generals).toMatchObject({ phase: "down", hp: 0, left: GENERAL.down.first });
     generals.hurt(50);
     wait(run, GENERAL.down.first + DT);
     expect(generals.phase).toBe("serving");
     expect(generals.hp).toBeCloseTo(GENERAL.down.share, 1);
-    generals.hurt(GENERAL.health);
+    generals.hurt(all);
     expect(generals.left).toBe(GENERAL.down.first + GENERAL.down.more);
   });
 
@@ -262,7 +263,7 @@ describe("in service", () => {
     }
   });
 
-  it("the same one taken again is promoted, another one takes his place", () => {
+  it("whoever comes after others is worth more, the same one or another who takes his place", () => {
     const run = serving("deathKnight");
     const { generals } = run.session;
     fell(run, "deathKnight", 1, 0);
@@ -270,7 +271,7 @@ describe("in service", () => {
     expect(generals).toMatchObject({ id: "deathKnight", rank: 2, phase: "serving" });
     fell(run, "avenger", 1, 0);
     wait(run, GENERAL.kneels + GENERAL.pledge + GENERAL.rises + 0.2);
-    expect(generals).toMatchObject({ id: "avenger", rank: 1 });
+    expect(generals).toMatchObject({ id: "avenger", rank: 3 });
     expect(run.session.report().generals).toEqual(["deathKnight", "avenger"]);
   });
 

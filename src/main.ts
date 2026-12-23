@@ -45,6 +45,7 @@ import { BannerView } from "./render/BannerView";
 import { TowerView, VOID } from "./render/TowerView";
 import { OmenView } from "./render/OmenView";
 import { ColossusView } from "./render/ColossusView";
+import { ChallengeView } from "./render/ChallengeView";
 import { GeneralView } from "./render/GeneralView";
 import { MountView } from "./render/MountView";
 import { BlobShadows } from "./render/BlobShadows";
@@ -85,6 +86,8 @@ const STILL: MoveVector = { x: 0, z: 0 };
 /** Power saver: the most frames drawn a second, and the share of the effects kept. */
 const SAVER_FPS = 60;
 const SAVER_FX = 0.5;
+/** Seconds into a run from which on the model of the one who will come to 叫陣 is fetched (the soldiers' come first). */
+const CHALLENGER_FROM = 45;
 /** Seconds between enemies baked ahead of a run while the menus are up. */
 const BAKE_EVERY = 0.15;
 /** The soldier already standing on the title screen (the default hero's own). */
@@ -382,7 +385,8 @@ async function main(): Promise<void> {
   const mountView = new MountView(session.mounts, hero);
   scene.add(mountView.group);
   const generalView = new GeneralView(session.generals);
-  scene.add(generalView.group);
+  const challengeView = new ChallengeView(session.challenge, session.generals);
+  scene.add(generalView.group, challengeView.group);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
   const outside = new THREE.Group();
   outside.add(ground.object, ventView.group, poolView.group, pillarView.group, bannerView.group);
@@ -883,6 +887,7 @@ async function main(): Promise<void> {
     colossusView.update(time.value);
     mountView.update(time.value);
     generalView.update(time.value);
+    challengeView.update(time.value);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
@@ -926,8 +931,12 @@ async function main(): Promise<void> {
     if (mode !== "loading" && bakeClock >= BAKE_EVERY) {
       bakeClock = 0;
       // The next floors' bosses long before one stands on them.
-      if (session.tower.phase !== "none") assets.wantEnemies(callers(session.tower.coming));
+      const { tower, challenge, elapsed } = session;
+      if (tower.phase !== "none") assets.wantEnemies(callers(tower.coming));
+      // Whoever will call the hero out is from another battlefield: he does not come before his looks do.
+      else if (mode === "run" && elapsed > CHALLENGER_FROM) assets.wantEnemies([challenge.id]);
       assets.bakeAhead();
+      challenge.ready = assets.hasEnemy(challenge.id);
     }
 
     const cpu = profile.end();

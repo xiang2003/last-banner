@@ -1,5 +1,6 @@
 import { GENERAL_ICONS } from "../content/generalIcons";
-import { generalName, GENERALS, type GeneralId } from "../content/generals";
+import { GENERAL, generalName, GENERALS, type GeneralId } from "../content/generals";
+import type { Challenge } from "../game/generals/Challenge";
 import type { Generals } from "../game/generals/Generals";
 import type { PortraitSource } from "../render/Portraits";
 import { artImage, portrait } from "./art";
@@ -18,6 +19,8 @@ export class GeneralCard {
   private readonly words: HTMLDivElement;
   private readonly fill: HTMLDivElement;
   private shown = "";
+  /** Out of sight: has the likeness of whoever comes next painted before it is needed. */
+  private readonly next = document.createElement("img");
 
   constructor(
     parent: HTMLElement,
@@ -30,7 +33,11 @@ export class GeneralCard {
     this.root.style.display = "none";
   }
 
-  update(generals: Generals, playing: boolean): void {
+  update(generals: Generals, challenge: Challenge, playing: boolean): void {
+    if (challenge.phase === "coming" && this.next.dataset.for !== challenge.id) {
+      this.next.dataset.for = challenge.id;
+      this.portraits.paint(this.next, { kind: "enemy", id: challenge.id });
+    }
     const { offer, id, hero } = generals;
     const near =
       playing && offer !== null && Math.hypot(offer.x - hero.position.x, offer.z - hero.position.z) <= NEAR;
@@ -38,12 +45,12 @@ export class GeneralCard {
     if (key !== this.shown) {
       this.shown = key;
       this.root.style.display = near ? "" : "none";
-      if (near) this.fillIn(offer.id, id);
+      if (near) this.fillIn(offer.id, id, generals.served.length);
     }
     if (near) this.fill.style.width = `${Math.min(1, offer.pledge) * 100}%`;
   }
 
-  private fillIn(id: GeneralId, serving: GeneralId | null): void {
+  private fillIn(id: GeneralId, serving: GeneralId | null, served: number): void {
     const { creed, text, move, moveText } = GENERALS[id];
     this.face.replaceChildren();
     portrait(this.face, this.portraits, { kind: "enemy", id }, "ui-soldier-icon");
@@ -51,8 +58,9 @@ export class GeneralCard {
     const title = el(this.words, "div", "general-name");
     el(title, "b", "", generalName(id));
     if (serving) {
-      const same = serving === id;
-      el(title, "span", "general-tag", same ? "晉升" : `換下${generalName(serving)}`);
+      el(title, "span", "general-tag", serving === id ? "晉升" : `換下${generalName(serving)}`);
+      // Whoever comes after others is worth more.
+      el(title, "span", "general-rank", "◆".repeat(Math.min(GENERAL.ranks, served + 1)));
     }
     const line = el(this.words, "div", "general-creed");
     line.append(artImage(GENERAL_ICONS[id], "general-icon"));

@@ -138,6 +138,45 @@ export const GENERAL_SPECTACLES: Partial<Record<GeneralCue, Spectacle>> = {
       fx.rise(MOTE, 14, x, z, 0.7, 4, 0.25);
     },
   },
+  // 叫陣: his drums (the rings are ChallengeView's), the ring, and its end.
+  duelCall: {
+    play(fx, x, z, r, whose) {
+      fx.mark(MARK.shock, x, z, r, 0.8, lightOf(whose), { from: 0.05, param: 0.05 });
+      fx.rim(DUST, 16, x, z, r * 0.9, -2, 0.7);
+    },
+  },
+  duelBegin: {
+    play(fx, x, z, r, whose) {
+      const tone = lightOf(whose);
+      fx.mark(MARK.shock, x, z, r * 1.25, 0.6, tone, { from: 0.1, param: 0.08 });
+      fx.mark(MARK.shock, x, z, r * 1.5, 0.8, TONES.holy, { from: 0.2, param: 0.04, delay: 0.08 });
+      fx.rim(DUST, 28, x, z, r * 0.6, 9, 1);
+      fx.rim(DUST, 20, x, z, r, 3, 0.8);
+      for (let k = 0; k < 8; k++) {
+        const a = ((k + 0.5) / 8) * PI * 2;
+        const [px, pz] = [x + cos(a) * r, z + sin(a) * r];
+        fx.burst(CHIP, 3, px, 0.2, pz, 2.5, 4, 0.35 + k * 0.05);
+        fx.pillar(px, pz, tone, 0.14, 0.4, 5, { alpha: 0.5, delay: 0.3 + k * 0.05 });
+      }
+    },
+  },
+  duelLeave: {
+    play(fx, x, z, _r, whose) {
+      const tone = lightOf(whose);
+      fx.pillar(x, z, tone, 0.45, 0.5, 9, { alpha: 0.6 });
+      fx.mark(MARK.shock, x, z, 2.6, 0.45, tone, { from: 0.15, param: 0.08 });
+      fx.rise(MOTE, 18, x, z, 0.9, 5, 0.3);
+      fx.rim(DUST, 10, x, z, 0.8, 4, 0.8);
+    },
+  },
+  duelEnd: {
+    play(fx, x, z, r, won) {
+      const tone = won ? TONES.holy : toneOf(0xb8b0c8);
+      fx.mark(MARK.shock, x, z, r * 1.6, 0.55, tone, { from: 0.6, param: 0.08 });
+      fx.rim(DUST, 36, x, z, r, 8, 1);
+      if (won) fx.rim(STAR, 20, x, z, r, 5, 1.2);
+    },
+  },
   generalJoin: {
     play(fx, x, z, r, whose) {
       const tone = lightOf(whose);

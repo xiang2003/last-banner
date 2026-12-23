@@ -33,6 +33,8 @@ export interface PlayJob {
   banner?: FallenBanner;
   /** No giant kneels (坐騎). */
   onFoot?: boolean;
+  /** Beaten mini-bosses offer themselves, and the bot takes them (降將). */
+  generals?: boolean;
 }
 
 interface Pending {
@@ -74,6 +76,7 @@ export class SimPool {
       job.towerAt ?? null,
       job.banner ?? null,
       !!job.onFoot,
+      !!job.generals,
     ]);
     let result = this.played.get(key);
     if (!result) {
@@ -90,6 +93,7 @@ export class SimPool {
                 job.towerAt,
                 job.banner,
                 job.onFoot,
+                job.generals,
               ),
             )
           : new Promise<RunResult>((resolve, reject) => {

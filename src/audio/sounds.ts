@@ -593,6 +593,66 @@ export const SOUNDS = {
     },
     0,
   ),
+  // Drums that come nearer: two short, one long, four times.
+  duelCall: sfx(
+    4,
+    1,
+    4,
+    (v) => {
+      for (let k = 0; k < 4; k++)
+        for (const [at, freq, gain] of [
+          [0, 92, 0.32],
+          [0.17, 92, 0.24],
+          [0.42, 66, 0.5],
+        ]) {
+          const loud = gain * (0.45 + 0.18 * k);
+          tone(v, { type: "sine", freq, to: freq * 0.55, at: k * 0.95 + at, decay: 0.3, gain: loud });
+          noise(v, {
+            filter: "lowpass",
+            freq: 700,
+            to: 120,
+            at: k * 0.95 + at,
+            decay: 0.1,
+            gain: loud * 0.6,
+          });
+        }
+    },
+    0,
+  ),
+  // A horn over a heavy blow: the ring is closed.
+  duelBegin: sfx(
+    1.7,
+    1,
+    0.5,
+    (v) => {
+      boom(v, 1.6, 0.6);
+      for (const [k, f] of [146.8, 220, 293.7].entries()) {
+        tone(v, { type: "sawtooth", freq: f, at: 0.08, attack: 0.09, decay: 1.1, gain: 0.09, lowpass: 1300 });
+        tone(v, {
+          type: "triangle",
+          freq: f * 1.003,
+          at: 0.08 + k * 0.02,
+          attack: 0.1,
+          decay: 1,
+          gain: 0.07,
+        });
+      }
+    },
+    0,
+  ),
+  duelEnd: sfx(1, 1, 0.4, (v) => {
+    boom(v, 1.3, 0.5);
+    noise(v, {
+      filter: "bandpass",
+      freq: 900,
+      to: 2400,
+      q: 1.2,
+      at: 0.03,
+      attack: 0.08,
+      decay: 0.7,
+      gain: 0.12,
+    });
+  }),
   generalGone: sfx(0.9, 1, 0.5, (v) => {
     tone(v, { type: "sine", freq: 440, to: 220, attack: 0.03, decay: 0.7, gain: 0.1 });
     noise(v, { filter: "highpass", freq: 2600, attack: 0.05, decay: 0.4, gain: 0.05 });

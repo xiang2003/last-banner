@@ -563,7 +563,7 @@ export class GameUi {
     this.tower.update();
     this.omen.update();
     this.colossus.update();
-    this.offerCard.update(s.generals, s.state === "playing");
+    this.offerCard.update(s.generals, s.challenge, s.state === "playing");
     this.updateBossPointers();
 
     const showing = s.time < s.announceUntil && s.announcement !== "";

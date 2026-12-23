@@ -136,6 +136,11 @@ export class GameAssets {
     if (id) this.dressUp(id);
   }
 
+  /** Can this enemy be drawn? */
+  hasEnemy(id: EnemyId): boolean {
+    return this.dressed.has(id);
+  }
+
   ready(needs: RunNeeds): boolean {
     return (
       this.heroReady(needs.hero) &&

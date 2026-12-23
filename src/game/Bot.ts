@@ -1,5 +1,6 @@
 import { SOLDIERS } from "../content/army";
 import { ENEMIES, type EnemyDef } from "../content/enemies";
+import { DUEL } from "../content/generals";
 import { LEGACY } from "../content/legacy";
 import type { EnemySwarm } from "./EnemySwarm";
 import type { Gems } from "./Gems";
@@ -306,7 +307,9 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     runDown(session, swarm, gems, move);
     return;
   }
-  const relic = towardRelic(session);
+  // 叫陣: whatever lies outside the ring has to wait.
+  const { rages } = session.challenge;
+  const relic = rages ? null : towardRelic(session);
   const beast = towardMount(session);
   const out = escape(session.hazards, hero, session.time, relic ?? beast);
   if (out) {
@@ -319,6 +322,7 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     move.x = move.z = 0;
     return;
   }
+  if (spar(session, swarm, move)) return;
   if (relic) {
     makeFor(relic, hero, swarm, move);
     return;
@@ -343,13 +347,13 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     }
   }
   const duel = duelTarget(swarm, hero) >= 0;
-  const chest = towardChest(session, duel);
+  const chest = rages ? null : towardChest(session, duel);
   if (chest) {
     makeFor(chest, hero, swarm, move);
     return;
   }
   // The banner of the army that fell here: a boss comes first.
-  const legacy = duel ? null : towardLegacy(session);
+  const legacy = duel || rages ? null : towardLegacy(session);
   const legacyFar = legacy ? Math.hypot(legacy[0], legacy[1]) : 0;
   if (legacy && legacyFar > LEGACY_NEAR) {
     makeFor([legacy[0] / legacyFar, legacy[1] / legacyFar], hero, swarm, move);
@@ -442,6 +446,43 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
   const len = Math.hypot(mx, mz) || 1;
   move.x = mx / len;
   move.z = mz / len;
+}
+
+/** 叫陣: the bot keeps so far from his edge and from the ring's (m); with less than this share of its HP it leaves. */
+const SPAR = 2.2;
+const RING_EDGE = 1.2;
+const RING_HP = 0.2;
+
+/** Fight in the ring as a player does: round him at arm's length, never against the crowd. False: no duel is on. */
+function spar({ challenge, hero }: Session, swarm: EnemySwarm, move: MoveVector): boolean {
+  const foe = challenge.rages ? duelTarget(swarm, hero) : -1;
+  if (foe < 0) return false;
+  const { x: hx, z: hz } = hero.position;
+  if (hero.hp < hero.maxHp * RING_HP) {
+    const d = Math.hypot(hx - challenge.x, hz - challenge.z) || 1;
+    move.x = (hx - challenge.x) / d;
+    move.z = (hz - challenge.z) / d;
+    return true;
+  }
+  const before = Math.hypot(move.x, move.z) || 1;
+  const bx = move.x / before;
+  const bz = move.z / before;
+  const keep = SPAR + swarm.kinds[swarm.kind[foe]].radius;
+  let best = -Infinity;
+  for (const [cx, cz] of COURSES) {
+    const px = hx + cx * COURSE_STEP;
+    const pz = hz + cz * COURSE_STEP;
+    const near = Math.max(0, keep - Math.hypot(px - swarm.x[foe], pz - swarm.z[foe]));
+    const over = Math.max(0, Math.hypot(px - challenge.x, pz - challenge.z) - DUEL.radius + RING_EDGE);
+    const far = Math.max(0, Math.hypot(px - swarm.x[foe], pz - swarm.z[foe]) - keep - 1);
+    const score = 0.35 * (cx * bx + cz * bz) - 3 * near - 3 * over - 0.3 * far;
+    if (score > best) {
+      best = score;
+      move.x = cx;
+      move.z = cz;
+    }
+  }
+  return true;
 }
 
 /** 不動如山: with enemies this near (m), stand until the mountain's might is full; the next step frees it. */

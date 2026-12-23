@@ -17,8 +17,8 @@ export const GENERAL = {
   pledge: 1,
   /** His treasure lies this far to one side of him (m): taking it is the other answer. */
   aside: 3.3,
-  /** The crowd keeps back from him while he waits: how far (m), how hard, rooted for so long, this often. */
-  awe: { radius: 4.2, shove: 8, root: 0.35, every: 0.2 },
+  /** The crowd keeps back from him while he waits: how far (m), how hard at first, how fast later (m/s). */
+  awe: { radius: 4.2, shove: 8, drives: 7 },
   /** Seconds he takes to get up again. */
   rises: 0.6,
   /** He walks this much faster than the hero, and never goes farther from them than this (m). */
@@ -35,21 +35,52 @@ export const GENERAL = {
   windup: 0.34,
   great: 4,
   /** What a blow of share 1 takes off, in what a common enemy has; elites and bosses take `big` of it. */
-  damage: 1.5,
+  damage: 1.25,
   big: 1.5,
   /** Against the lord he served: 宿怨. */
   grudge: 1.25,
   /** The sweep: how far (m), half of its arc (radians), and the push. */
   sweep: { reach: 2.7, half: 1.15, shove: 6 },
-  /** What he can take: blows meant for a soldier, and the crowd's pressing (its touch, per second). */
+  /** What he can take; his armour lets through this much of a blow, and of the crowd's touch every second. */
   health: 520,
+  armour: 0.6,
   press: 0.35,
   regen: 5,
   /** Beaten down, he gets up again after so many seconds, longer every time, with this share of it. */
   down: { first: 12, more: 6, most: 60, share: 0.4 },
-  /** Taking the same one again (無盡) makes him this much stronger, so many times. */
+  /** Everyone taken into service before makes the next this much stronger, up to so many of them. */
   promoted: 0.25,
   ranks: 5,
+} as const;
+
+/**
+ * 叫陣: a mini-boss of another battlefield calls the hero out, minutes before the field's own one comes.
+ * The crowd makes a ring and watches; beaten in it, in time, he kneels like the others.
+ */
+export const DUEL = {
+  /** When he comes (s into the run), how long ahead he is heard, and after when he no longer comes. */
+  at: 200,
+  lead: 4,
+  latest: 300,
+  /** Seconds to beat him in, and how wide the ring is (m). */
+  seconds: 45,
+  radius: 7,
+  /** He steps in this far from the hero (m), who has the middle. */
+  from: 4.8,
+  /** This share of the HP `hpMul` would give him at that time, and of what his attacks do. */
+  hp: 0.45,
+  might: 0.65,
+  /** Beaten in the ring, he leaves the hero this share of their max HP: the winner takes heart. */
+  heal: 0.3,
+  /** Outside the ring for so long (s), the hero has walked away; this much over the line is still in (m). */
+  out: 3,
+  edge: 0.5,
+  /** The crowd is driven back this fast (m/s), and one of them cheers this often (s). */
+  drives: 11,
+  cheers: 0.3,
+  /** Fewer come while the ring is closed; when it opens they are thrown back (m, push, seconds rooted). */
+  crowd: 0.4,
+  opens: { reach: 4, shove: 12, root: 0.7 },
 } as const;
 
 /** What their great moves do; shares are of `GENERAL.damage`. */

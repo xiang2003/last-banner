@@ -157,6 +157,8 @@ export class Hazards {
   guest: Guest | null = null;
   /** Whose blows are being laid down now: the look of every mark that does not say its own. */
   mood: HazardLook = "plain";
+  /** What the attacks of whoever acts now are worth (set by the session, like `mood`). */
+  might = 1;
 
   /** Hero speed multiplier from zones this frame (1 = none). */
   heroSlow = 1;
@@ -184,7 +186,7 @@ export class Hazards {
 
   /** Announce a strike landing after `warn` seconds. */
   strike(now: number, warn: number, damage: number, spec: HazardSpec): Hazard {
-    return this.add("strike", now, now + warn, damage, spec);
+    return this.add("strike", now, now + warn, damage * this.might, spec);
   }
 
   /** A lasting area that slows the hero for `seconds`. */
@@ -216,7 +218,7 @@ export class Hazards {
 
   /** Send a ring outward from `born` on. */
   wave(born: number, damage: number, spec: Omit<Wave, "id" | "born" | "front" | "damage">): void {
-    this.waves.push({ ...spec, id: this.nextId++, born, front: 0, damage });
+    this.waves.push({ ...spec, id: this.nextId++, born, front: 0, damage: damage * this.might });
   }
 
   /** Fire an enemy projectile. */
@@ -243,7 +245,7 @@ export class Hazards {
     this.shotDz[s] = dirZ / d;
     this.shotSpeed[s] = speed;
     this.shotLeft[s] = range;
-    this.shotDamage[s] = damage;
+    this.shotDamage[s] = damage * this.might;
     this.shotBurn[s] = burn;
     this.shotPool[s] = pool?.seconds ?? 0;
     this.shotPoolRadius[s] = pool?.radius ?? 0;

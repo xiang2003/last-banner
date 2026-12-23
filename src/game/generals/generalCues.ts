@@ -25,6 +25,14 @@ export type GeneralCue =
   | "generalExecute"
   /** 以牙還牙: the answer to a blow at the hero; size = how wide. */
   | "generalAvenge"
+  /** 叫陣: his drums are heard; the ring is made (size = how wide). */
+  | "duelCall"
+  | "duelBegin"
+  /** The hero has beaten him, and takes heart. */
+  | "duelWon"
+  /** He goes his way unbeaten; the ring is gone (value 1: he was beaten in it). */
+  | "duelLeave"
+  | "duelEnd"
   /** He is beaten down, and up again. */
   | "generalDown"
   | "generalUp";

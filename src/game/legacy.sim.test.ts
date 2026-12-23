@@ -14,7 +14,6 @@ declare const process: { env: Record<string, string | undefined> };
 // On foot: the bot never misses a giant to ride, people do. What a ride is worth has a test of its own
 // (mounts.sim.test.ts). SIM_MOUNTS=all brings them in.
 process.env.SIM_MOUNTS ??= "none";
-process.env.SIM_GENERALS ??= "none";
 
 const SEEDS = Array.from({ length: 20 }, (_, k) => k + 1);
 

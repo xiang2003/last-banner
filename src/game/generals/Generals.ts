@@ -19,6 +19,7 @@ import type { Hero } from "../Hero";
 import type { Tower } from "../tower/Tower";
 import { biggest, densest } from "../weapons/evolved/targeting";
 import { GENERAL_MOVES, type Captain } from "./generalMoves";
+import { standOff } from "./standOff";
 
 /** What the generals need of the run; the session hands it over. */
 export interface GeneralsHost {
@@ -83,7 +84,7 @@ export class Generals implements Captain {
   /** Who serves. */
   id: GeneralId | null = null;
   phase: GeneralPhase = "none";
-  /** 1, and one more for every time the same one is taken again. */
+  /** 1, and one more for everybody who has served before him. */
   rank = 1;
   /** What he can still take (0–1), and when he was last struck. */
   hp = 1;
@@ -113,7 +114,6 @@ export class Generals implements Captain {
   private landed = false;
   private power = 0;
   private lookAt = 0;
-  private aweAt = 0;
   private creedAt = 0;
   private shownAt = 0;
   private heroHp = 0;
@@ -173,7 +173,7 @@ export class Generals implements Captain {
     this.lord = -1;
     this.inTower = false;
     this.after.clock = 0;
-    this.lookAt = this.aweAt = this.creedAt = this.shownAt = 0;
+    this.lookAt = this.creedAt = this.shownAt = 0;
     this.host.army.recall = 1;
     this.drop();
   }
@@ -248,7 +248,7 @@ export class Generals implements Captain {
   hurt(amount: number): void {
     if (!this.stands) return;
     this.hurtAt = this.now;
-    this.lose(amount);
+    this.lose(amount * GENERAL.armour);
   }
 
   hit(i: number, share: number, shove = 0, fromX = this.x, fromZ = this.z): void {
@@ -298,7 +298,7 @@ export class Generals implements Captain {
   /** On his knee: the hero stands by him, takes the treasure, or does neither. */
   private wait(offer: Offer, dt: number): void {
     offer.left -= dt;
-    this.aweBy(offer);
+    this.aweBy(offer, dt);
     if (offer.left > GENERAL.waits) return;
     const { hero, chests } = this.host;
     const near = Math.hypot(offer.x - hero.position.x, offer.z - hero.position.z) <= GENERAL.reach;
@@ -312,14 +312,10 @@ export class Generals implements Captain {
   }
 
   /** The common crowd dares not come near him while he kneels. */
-  private aweBy({ x, z }: Offer): void {
-    if (this.now < this.aweAt) return;
+  private aweBy({ x, z }: Offer, dt: number): void {
     const { swarm } = this.host;
-    const { radius, root, every } = GENERAL.awe;
-    this.aweAt = this.now + every;
-    swarm.forEachAliveInRadius(x, z, radius, (i) => {
-      if (swarm.kinds[swarm.kind[i]].raisable) swarm.root(i, this.now + root);
-    });
+    const { radius, drives } = GENERAL.awe;
+    standOff(swarm, x, z, radius, drives * dt, (i) => swarm.kinds[swarm.kind[i]].raisable);
   }
 
   /** He gives his word; his treasure was the price of his life. */
@@ -329,9 +325,9 @@ export class Generals implements Captain {
     if (chest > 0) this.host.chests.take(chest);
     const again = this.id === id;
     if (this.id && !again) this.cues?.emit("generalGone", this.x, this.z, 0, GENERAL_IDS.indexOf(this.id));
-    this.rank = again ? Math.min(GENERAL.ranks, this.rank + 1) : 1;
     this.id = id;
     this.served.push(id);
+    this.rank = Math.min(GENERAL.ranks, this.served.length);
     this.drop();
     this.x = x;
     this.z = z;
