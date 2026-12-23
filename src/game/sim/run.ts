@@ -7,6 +7,7 @@ import { ARMORY, ARMORY_IDS, UNLOCK_IDS, boostsFor, NO_BOOSTS, type RunBoosts } 
 import { BALANCE } from "../../content/balance";
 import { DEFAULT_HERO, type HeroId } from "../../content/heroes";
 import type { StageId } from "../../content/stages";
+import { OMEN, OMEN_IDS, type OmenId } from "../../content/omens";
 import type { LawId } from "../../content/tower";
 import { makeArmy, makeGameSwarm, makeGems, makeHero } from "../../test-support/fixtures";
 import { seededRng } from "../../util/rng";
@@ -17,7 +18,8 @@ import { Bot, BOT_STEP } from "../Bot";
 import { Session } from "../Session";
 
 // SIM_FACTION=horde builds the "demon" runs around another faction; SIM_TRACE=1 logs boss fights
-// every 20 s. The sim runs under Node.
+// every 20 s; SIM_OMENS=none plays without 天降異象, SIM_OMENS=twins with that one every time. The sim
+// runs under Node.
 declare const process: { env: Record<string, string | undefined> };
 
 /**
@@ -100,6 +102,18 @@ export interface RunResult {
   taken: { contact: number; hazard: number; burn: number };
   /** 通天塔: every floor it fought on, the last one being where it fell (if it did). */
   floors: FloorResult[];
+  /** 天降異象: every one it lived through, or died in. */
+  omens: OmenResult[];
+}
+
+/** One omen of a run: what the hero lost and slew while it ruled. */
+export interface OmenResult {
+  /** "none": a run without omens (SIM_OMENS=none), over the same half minutes. */
+  id: OmenId | "none";
+  /** HP lost, as a share of its max HP. */
+  lost: number;
+  kills: number;
+  died: boolean;
 }
 
 /** One floor of 通天塔 as a run fought it. */
@@ -208,7 +222,10 @@ export function play(
               : picks === "celestial" || picks === "royal"
                 ? HEAVEN_CLEARED_BOOSTS
                 : NO_BOOSTS;
-  session.restart(boosts, heroId, stageId, endless, { rank, daily: null });
+  const wanted = process.env.SIM_OMENS;
+  const calm = wanted === "none";
+  if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => id === wanted);
+  session.restart(boosts, heroId, stageId, endless, { rank, daily: null, calm });
   const giveUpAt = endless ? ENDLESS_GIVE_UP_AT : GIVE_UP_AT;
   const taken = trackDamage(session);
   const move: MoveVector = { x: 0, z: 0 };
@@ -220,6 +237,11 @@ export function play(
   const { tower } = session;
   const lostSoFar = () => taken.contact + taken.hazard + taken.burn;
   let lostBefore = 0;
+  const omens: OmenResult[] = [];
+  let omen: OmenResult | null = null;
+  let omenLost = 0;
+  let omenKills = 0;
+  const calmSpell = () => OMEN.at.some((at) => session.elapsed >= at && session.elapsed < at + OMEN.seconds);
   // The run's clock stands still in the tower, so a climb is cut off by the time played.
   while (
     (session.state === "playing" || session.state === "levelup") &&
@@ -258,6 +280,18 @@ export function play(
       floor.seconds += STEP;
       floor.lost = (lostSoFar() - lostBefore) / hero.maxHp;
     } else if (tower.phase === "rest" && floors.length > 0) floors.at(-1)!.cleared = true;
+    const ruling = calm ? (calmSpell() ? "none" : null) : session.omens.ruling;
+    if (!ruling) omen = null;
+    else if (!omen) {
+      omens.push((omen = { id: ruling, lost: 0, kills: 0, died: false }));
+      omenLost = lostSoFar();
+      omenKills = session.kills;
+    }
+    if (omen) {
+      omen.lost = (lostSoFar() - omenLost) / hero.maxHp;
+      omen.kills = session.kills - omenKills;
+      omen.died = !hero.alive;
+    }
     if (process.env.SIM_TRACE && crossed(session.time, 20)) traceBoss(session, swarm, hero);
   }
   const won = session.state === "won";
@@ -281,5 +315,6 @@ export function play(
     taken,
     alive: swarm.alive,
     floors,
+    omens,
   };
 }

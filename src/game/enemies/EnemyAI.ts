@@ -21,6 +21,8 @@ const CAST_COLOR = 0xa070ff;
 /** A herald stands still this long to sound its rally. */
 const RALLY_TIME = 0.8;
 const RALLY_COLOR = 0xffb050;
+/** Farther than anyone shoots, charges or casts (m). */
+const NOWHERE = 1000;
 /** A thrust's telegraph: the line it will stab along. */
 const THRUST_COLOR = 0xff7a3a;
 
@@ -49,10 +51,12 @@ export class EnemyAI {
   ) {}
 
   /** `baseHp` is the stage's current HP for a 1× enemy (raised dead use it). */
-  update(dt: number, now: number, hx: number, hz: number, baseHp: number): void {
+  update(dt: number, now: number, heroX: number, hz: number, baseHp: number): void {
     const s = this.swarm;
     for (let i = 0; i < s.count; i++) {
       if (!s.isAlive(i)) continue;
+      // 日蝕: who cannot see the hero acts as if it were nowhere near.
+      const hx = s.isBlind(i) ? heroX + NOWHERE : heroX;
       const def = DEFS[s.kind[i]];
       switch (def.behavior) {
         case "shooter":
