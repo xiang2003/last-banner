@@ -5,7 +5,7 @@ import { COLOSSUS_IDS } from "../content/colossi";
 import { GENERAL_IDS } from "../content/generals";
 import { MOUNT_IDS } from "../content/mounts";
 import { OMEN_IDS } from "../content/omens";
-import type { RiftId } from "../content/rifts";
+import { RIFT_IDS, type RiftId } from "../content/rifts";
 import { STAGES } from "../content/stages";
 import type { RunReport } from "../game/Session";
 import { LESSON_IDS } from "../content/tutorial";
@@ -509,9 +509,10 @@ describe("the worlds behind the rifts", () => {
       dream: { score: 12, stars: 3 },
     });
     expect(p.recordRun(report()).rifts).toEqual([]);
-    p.recordRun(report({ rifts: [visit("hunt", 22, 3)] }));
-    const last = p.recordRun(report({ rifts: [visit("lilliput", 210, 3)] }));
-    expect(last.achievements).toContain("三界稱雄");
+    const [last, ...others] = RIFT_IDS;
+    const most = p.recordRun(report({ rifts: others.map((id) => visit(id, 22, 3)) }));
+    expect(most.achievements).not.toContain("異界稱雄");
+    expect(p.recordRun(report({ rifts: [visit(last, 210, 3)] })).achievements).toContain("異界稱雄");
   });
 
   it("are none in a save from before them, and mended in a broken one", () => {

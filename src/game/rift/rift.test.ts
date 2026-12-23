@@ -250,8 +250,8 @@ describe("異界裂縫", () => {
     const run = quiet();
     const { rift } = run.session;
     rift.ready = (id) => id !== "dream";
-    expect(rift["draw"]()).not.toBe("dream");
-    expect(rift["draw"]()).not.toBe("dream");
+    const others = RIFT_IDS.slice(1).map(() => rift["draw"]());
+    expect(others).not.toContain("dream");
     rift.ready = () => true;
     expect(rift["draw"]()).toBe("dream");
     const next = RIFT_IDS.map(() => rift["draw"]());

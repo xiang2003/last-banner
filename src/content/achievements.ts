@@ -157,7 +157,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   },
   {
     id: "allRifts",
-    name: "三界稱雄",
+    name: "異界稱雄",
     art: recoloured(RIFT_ICON, { v: 0xffc84a, d: 0x8a4a1c }),
     text: "在每一個異界都拿到三顆星",
     merit: 150,
