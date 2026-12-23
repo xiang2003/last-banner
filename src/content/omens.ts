@@ -153,22 +153,22 @@ export const ECLIPSE = {
 export const GOLD = {
   most: 40,
   /** One falls this often (s), this far from the hero (m), for so long. */
-  every: 0.5,
+  every: 0.3,
   near: 2.5,
   far: 9,
   fall: 0.9,
   /** Experience in each: at the start of a run, and more per minute. */
-  worth: 2,
-  worthPerMinute: 0.35,
+  worth: 1.2,
+  worthPerMinute: 0.2,
   /** It is the hero's from this near (m; then it flies in like any gem). */
   reach: 2.4,
   /** Enemies this near go for it, and eat it when they stand on it. */
   smell: 4,
   bite: 0.6,
   /** Each one eaten: HP (in a common enemy's) and size; at most so many. */
-  hp: 1.2,
-  grow: 0.13,
-  fill: 5,
+  hp: 0.8,
+  grow: 0.1,
+  fill: 6,
   /** Slay the eater: this much more than it ate. */
   interest: 2,
 } as const;
@@ -204,9 +204,10 @@ export const GIANTS = {
 
 /** 雙生命運. */
 export const TWINS = {
-  /** At most so many pairs; new ones are tied this far apart at most (m). */
+  /** At most so many pairs; tied this far apart at most (m), and let go when they are further. */
   most: 200,
-  reach: 9,
+  reach: 7,
+  slack: 11,
   /** Whoever loses its twin: seconds of frenzy, faster and stronger. */
   frenzy: 3.5,
   haste: 1.6,

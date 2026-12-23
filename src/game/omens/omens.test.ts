@@ -488,6 +488,26 @@ describe("雙生命運", () => {
     expect(TWINS.haste).toBeGreaterThan(1);
   });
 
+  it("lets go of two pulled far apart, and nobody goes wild over it", () => {
+    const run = quiet();
+    const { swarm } = run;
+    enemy(run, 6, 0);
+    enemy(run, 6, 2);
+    run.session.omens.summon("twins");
+    step(run);
+    const rule = run.session.omens.rule as Twins;
+    expect(rule.count).toBe(1);
+    place(swarm, 1, 6, 2 + TWINS.slack);
+    step(run);
+    expect(rule.count).toBe(0);
+    expect([swarm.isRoused(0), swarm.isRoused(1), swarm.mark[0], swarm.mark[1]]).toEqual([
+      false,
+      false,
+      0,
+      0,
+    ]);
+  });
+
   it("ties newcomers too, an elite only to one of the crowd", () => {
     const run = quiet();
     const { swarm } = run;

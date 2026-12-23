@@ -448,6 +448,40 @@ export const SOUNDS = {
     tone(v, { type: "sawtooth", freq: 261.6, at: 0.48, attack: 0.1, decay: 1.6, gain: 0.1, lowpass: 900 });
   }),
 
+  // 天降異象: bells over a swelling drone, the change itself, and bells going down again.
+  omenComing: sfx(
+    2.4,
+    1,
+    1,
+    (v) => {
+      tone(v, { type: "sawtooth", freq: 110, to: 147, attack: 1.1, decay: 1, gain: 0.1, lowpass: 700 });
+      for (const [k, f] of [440, 622.3, 932.3].entries()) {
+        tone(v, { type: "sine", freq: f, at: k * 0.24, decay: 1.3, gain: 0.13 });
+        tone(v, { type: "sine", freq: f * 2.76, at: k * 0.24, decay: 0.5, gain: 0.035 });
+      }
+    },
+    0,
+  ),
+  omenBegin: sfx(1.3, 1, 1, (v) => {
+    boom(v, 1.8, 0.55);
+    noise(v, { filter: "bandpass", freq: 2400, to: 500, q: 1.2, attack: 0.08, decay: 0.7, gain: 0.12 });
+    tone(v, { type: "triangle", freq: 220, to: 294, attack: 0.05, decay: 1, gain: 0.12 });
+  }),
+  omenEnd: sfx(
+    1.6,
+    1,
+    1,
+    (v) => {
+      for (const [k, f] of [932.3, 698.5, 587.3, 466.2].entries())
+        tone(v, { type: "sine", freq: f, at: k * 0.13, decay: 0.9, gain: 0.11 });
+    },
+    0,
+  ),
+  omenThud: sfx(0.25, 3, 0.1, (v) => boom(v, 0.7, 0.32)),
+  omenGulp: sfx(0.2, 2, 0.12, (v) => {
+    tone(v, { type: "sine", freq: 170, to: 330, attack: 0.02, decay: 0.12, gain: 0.2 });
+  }),
+
   // Interface.
   uiMove: {
     ...sfx(0.05, 2, 0.03, (v) => tone(v, { type: "sine", freq: 1200, decay: 0.03, gain: 0.05 }), 0),

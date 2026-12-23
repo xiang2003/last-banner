@@ -36,6 +36,7 @@ import { Tutorial } from "./game/Tutorial";
 import { Progress } from "./meta/Progress";
 import { BannerView } from "./render/BannerView";
 import { TowerView, VOID } from "./render/TowerView";
+import { OmenView } from "./render/OmenView";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
 import { RelicView } from "./render/RelicView";
@@ -325,6 +326,14 @@ async function main(): Promise<void> {
   const relicView = new RelicView(session.relics);
   scene.add(relicView.group);
   const towerView = new TowerView(session.tower, swarm);
+  const omenView = new OmenView(
+    session.omens,
+    swarm,
+    { sky, ambient, sun },
+    () => STAGES[dressed!].look,
+    CONFIG.enemyCapacity,
+  );
+  scene.add(omenView.group);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
   const outside = new THREE.Group();
   outside.add(ground.object, ventView.group, poolView.group, pillarView.group, bannerView.group);
@@ -340,6 +349,7 @@ async function main(): Promise<void> {
   };
   session.onRestart = () => {
     mood.reset();
+    omenView.reset();
     feel.clear();
     fxPool.clear();
     shake.clear();
@@ -781,7 +791,7 @@ async function main(): Promise<void> {
     feel.update(session.state === "levelup" ? 0 : simDt, hero.position.x, hero.position.z);
     fxPool.update(hitStop.frozen || frozen ? 0 : dt);
     profile.mark("feel");
-    models.update(swarm, session.state === "levelup" ? 0 : simDt, time.value);
+    models.update(swarm, session.state === "levelup" ? 0 : simDt * session.omens.pace, time.value);
     hazardView.update(time.value);
     ventView.update(hero.position.x, hero.position.z, time.value);
     poolView.update(hero.position.x, hero.position.z, time.value);
@@ -791,6 +801,7 @@ async function main(): Promise<void> {
     chestBeacons.update(time.value);
     relicView.update(time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
+    omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);

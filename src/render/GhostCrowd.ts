@@ -1,0 +1,134 @@
+import * as THREE from "three";
+import type { EnemySwarm } from "../game/EnemySwarm";
+import { VAT_ANIM_ATTRIBUTE, VAT_FX_ATTRIBUTE } from "./vat";
+
+/** Per-instance colour (as linear light) and opacity of a ghost. */
+const GHOST_ATTRIBUTE = "aGhost";
+
+/** A crowd kind's material, turned to one colour of light one can see through. */
+function ghostMaterial(source: THREE.Material): THREE.Material {
+  const material = source.clone();
+  material.transparent = true;
+  // Its own far side stays hidden, so it reads as a figure and not as a tangle.
+  material.depthWrite = true;
+  const compile = source.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(source, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        /* glsl */ `#include <common>
+attribute vec4 ${GHOST_ATTRIBUTE};
+varying vec4 vGhost;`,
+      )
+      .replace("void main() {", /* glsl */ `void main() {\nvGhost = ${GHOST_ATTRIBUTE};`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", /* glsl */ `#include <common>\nvarying vec4 vGhost;`)
+      .replace(
+        "#include <opaque_fragment>",
+        /* glsl */ `#include <opaque_fragment>
+float ghostLight = dot(gl_FragColor.rgb, vec3(0.3, 0.55, 0.15));
+gl_FragColor = vec4(vGhost.rgb * (0.5 + 1.7 * ghostLight), vGhost.a);`,
+      );
+  };
+  material.customProgramCacheKey = () => "vat-toon-ghost";
+  return material;
+}
+
+interface Layer {
+  mesh: THREE.InstancedMesh;
+  anim: THREE.InstancedBufferAttribute;
+  fx: THREE.InstancedBufferAttribute;
+  ghost: THREE.InstancedBufferAttribute;
+  /** The walking clip: first frame, frames. */
+  start: number;
+  frames: number;
+  n: number;
+}
+
+/** Ghosts of the crowd: figures of light in the shape of its kinds, one draw call for each kind. */
+export class GhostCrowd {
+  readonly group = new THREE.Group();
+  private readonly layers = new Map<number, Layer>();
+  private readonly m = new THREE.Matrix4();
+
+  constructor(
+    private readonly swarm: EnemySwarm,
+    private readonly capacity: number,
+  ) {}
+
+  /** Have kind `kind` ready to draw; false while its model is not in. */
+  prepare(kind: number): boolean {
+    if (this.layers.has(kind)) return true;
+    const look = this.swarm.lookOf(kind);
+    if (!look) return false;
+    // The crowd's own vertices, with instances of its own.
+    const from = look.mesh.geometry;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setIndex(from.getIndex());
+    for (const name of Object.keys(from.attributes))
+      if (name !== VAT_ANIM_ATTRIBUTE && name !== VAT_FX_ATTRIBUTE)
+        geometry.setAttribute(name, from.getAttribute(name));
+    const own = (name: string, size: number) => {
+      const attribute = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * size), size);
+      attribute.setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute(name, attribute);
+      return attribute;
+    };
+    const anim = own(VAT_ANIM_ATTRIBUTE, 4);
+    const fx = own(VAT_FX_ATTRIBUTE, 2);
+    const ghost = own(GHOST_ATTRIBUTE, 4);
+    const mesh = new THREE.InstancedMesh(
+      geometry,
+      ghostMaterial(look.mesh.material as THREE.Material),
+      this.capacity,
+    );
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    // Above the warnings on the ground, below sparks.
+    mesh.renderOrder = 4.5;
+    this.group.add(mesh);
+    this.layers.set(kind, { mesh, anim, fx, ghost, start: look.walk.start, frames: look.walk.frames, n: 0 });
+    return true;
+  }
+
+  begin(): void {
+    for (const layer of this.layers.values()) layer.n = 0;
+  }
+
+  /** One ghost of kind `kind` for this frame; `seed` puts it out of step with the others. */
+  add(
+    kind: number,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    scale: number,
+    color: THREE.Color,
+    alpha: number,
+    seed: number,
+  ): void {
+    if (!this.prepare(kind)) return;
+    const layer = this.layers.get(kind)!;
+    if (layer.n >= this.capacity) return;
+    const k = layer.n++;
+    this.m.makeRotationY(yaw);
+    this.m.scale(SCALE.setScalar(scale)).setPosition(x, y, z);
+    layer.mesh.setMatrixAt(k, this.m);
+    layer.anim.setXYZW(k, layer.start, layer.frames, -(seed % 1) * 3, 1.7);
+    layer.fx.setXY(k, 1, -1);
+    layer.ghost.setXYZW(k, color.r, color.g, color.b, alpha);
+  }
+
+  commit(): void {
+    for (const { mesh, anim, fx, ghost, n } of this.layers.values()) {
+      mesh.count = n;
+      mesh.visible = n > 0;
+      if (n === 0) continue;
+      mesh.instanceMatrix.needsUpdate = anim.needsUpdate = fx.needsUpdate = ghost.needsUpdate = true;
+    }
+  }
+}
+
+const SCALE = new THREE.Vector3();

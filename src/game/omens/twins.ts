@@ -137,6 +137,12 @@ export class Twins implements Omen {
       if (this.uids[pair * 2] === 0) continue;
       const [a, b] = [this.at[pair * 2], this.at[pair * 2 + 1]];
       if (a < 0 || b < 0) continue;
+      // Pulled too far apart, it lets go of both; nobody has lost anyone.
+      if ((swarm.x[a] - swarm.x[b]) ** 2 + (swarm.z[a] - swarm.z[b]) ** 2 > TWINS.slack ** 2) {
+        this.uids[pair * 2] = this.uids[pair * 2 + 1] = 0;
+        swarm.mark[a] = swarm.mark[b] = 0;
+        continue;
+      }
       const o = this.count * 4;
       ends[o] = swarm.x[a];
       ends[o + 1] = swarm.z[a];

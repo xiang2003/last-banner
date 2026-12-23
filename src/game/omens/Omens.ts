@@ -195,7 +195,7 @@ export class Omens {
     this.phase = "coming";
     this.id = id;
     this.left = OMEN.lead;
-    this.c.cues?.emit("omenComing", this.c.hx, this.c.hz);
+    this.c.cues?.emit("omenComing", this.c.hx, this.c.hz, 0, OMEN_IDS.indexOf(id));
   }
 
   private begin(): void {

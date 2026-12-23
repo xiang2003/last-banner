@@ -1,6 +1,6 @@
 /** Moments of 天降異象, for the looks and sounds (CueName takes them in). */
 export type OmenCue =
-  /** An omen is announced; its rules set in (value = its place in OMEN_IDS); all is as before again. */
+  /** An omen is announced, its rules set in (value = its place in OMEN_IDS), and all is as before again. */
   | "omenComing"
   | "omenBegin"
   | "omenEnd"
