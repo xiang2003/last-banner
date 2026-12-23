@@ -7,6 +7,8 @@ import { ARMORY, ARMORY_IDS, UNLOCK_IDS, boostsFor, NO_BOOSTS, type RunBoosts } 
 import { BALANCE } from "../../content/balance";
 import { DEFAULT_HERO, type HeroId } from "../../content/heroes";
 import type { FallenBanner } from "../../content/legacy";
+import type { GeneralId } from "../../content/generals";
+import type { DuelEnd } from "../generals/Challenge";
 import type { MountId } from "../../content/mounts";
 import type { StageId } from "../../content/stages";
 import { OMEN, OMEN_IDS, type OmenId } from "../../content/omens";
@@ -22,7 +24,7 @@ import { tryOut } from "./tuning";
 
 // SIM_FACTION=horde builds the "demon" runs around another faction; SIM_TRACE=1 logs boss fights
 // every 20 s; SIM_OMENS=none plays without 天降異象, SIM_OMENS=twins with that one every time;
-// SIM_COLOSSUS=none plays without 萬軍化身, SIM_MOUNTS=none without 坐騎; SIM_TRY tries other numbers
+// SIM_COLOSSUS=none plays without 萬軍化身, SIM_MOUNTS=none without 坐騎, SIM_GENERALS=all has the bot take 降將 into service; SIM_TRY tries other numbers
 // (./tuning.ts). The sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
 
@@ -124,6 +126,19 @@ export interface RunResult {
   /** 坐騎: every giant that knelt; and the share of all damage the ridden ones dealt. */
   mounts: MountResult[];
   mountShare: number;
+  /** 降將: every mini-boss who went down on his knee; and the share of all damage they dealt in service. */
+  generals: GeneralResult[];
+  generalShare: number;
+  /** 叫陣: who called the hero out, and how it went (null: the hero fell in it, or nobody came). */
+  duel: { id: GeneralId; end: DuelEnd | null; seconds: number; lost: number } | null;
+}
+
+export interface GeneralResult {
+  id: GeneralId;
+  /** When he knelt (seconds of the run), how long he then served, and how often he was beaten down. */
+  at: number;
+  seconds: number;
+  downs: number;
 }
 
 export interface MountResult {
@@ -250,6 +265,7 @@ export function play(
   towerAt = Infinity,
   banner: FallenBanner | null = null,
   onFoot = false,
+  generals = false,
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
@@ -279,6 +295,14 @@ export function play(
   const { colossus, mounts } = session;
   colossus.enabled = process.env.SIM_COLOSSUS !== "none";
   mounts.enabled = !onFoot && process.env.SIM_MOUNTS !== "none";
+  session.challenge.enabled = session.generals.enabled = generals || process.env.SIM_GENERALS === "all";
+  const knelt: GeneralResult[] = [];
+  let offered: typeof session.generals.offer = null;
+  let serving: GeneralResult | null = null;
+  let accepted = 0;
+  let phaseBefore = session.generals.phase;
+  let duel: RunResult["duel"] = null;
+  let duelLost = 0;
   const beasts: MountResult[] = [];
   const falls = new Map<number, number>();
   let chests = 0;
@@ -347,6 +371,25 @@ export function play(
     const stood = colossus.stands;
     const { kneeling, riding } = mounts;
     session.update(STEP, move);
+    const { offer, id, phase, served } = session.generals;
+    if (offer && offer !== offered)
+      knelt.push({ id: offer.id, at: Math.round(session.elapsed), seconds: 0, downs: 0 });
+    offered = offer;
+    if (served.length > accepted) {
+      accepted = served.length;
+      serving = knelt.findLast((g) => g.id === id)!;
+    }
+    if (serving) {
+      serving.seconds += STEP;
+      if (phase === "down" && phaseBefore !== "down") serving.downs++;
+    }
+    phaseBefore = phase;
+    if (session.challenge.rages) {
+      if (!duel) duelLost = lostSoFar();
+      duel ??= { id: session.challenge.id, end: null, seconds: 0, lost: 0 };
+      duel.seconds += STEP;
+      duel.lost = (lostSoFar() - duelLost) / hero.maxHp;
+    }
     if (mounts.kneeling && mounts.kneeling !== kneeling)
       beasts.push({ id: mounts.kneeling.id, at: Math.round(session.elapsed), seconds: 0, kills: 0, lost: 0 });
     if (mounts.riding && !riding) {
@@ -427,6 +470,11 @@ export function play(
     mounts: beasts,
     mountShare:
       session.meter.list("mount").reduce((sum, r) => sum + r.damage, 0) / Math.max(1, session.meter.total),
+    generals: knelt,
+    duel: duel && { ...duel, end: session.challenge.end },
+    generalShare:
+      session.meter.list("general").reduce((sum, row) => sum + row.damage, 0) /
+      Math.max(1, session.meter.total),
     legacy: banner
       ? {
           begunAt,

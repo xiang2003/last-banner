@@ -51,7 +51,7 @@ export class Director {
   /**
    * Advance by `dt` at `elapsed` seconds into the run: fire due events, then spawn regular
    * enemies, never letting the living population exceed the cap. With `rush` over 1 the crowd comes
-   * that many times as fast; later ones make up for it (see MOUNT.rush).
+   * that many times as fast; later ones make up for it (see MOUNT.rush). Under 1 there are just fewer.
    */
   update(dt: number, elapsed: number, alive: number, sink: DirectorSink, rush = 1): void {
     const events = this.stage.events;
@@ -64,7 +64,7 @@ export class Director {
     const wave = this.waveAt(elapsed);
     const due = spawnRateAt(elapsed) * wave.rateMul * this.curse.rateMul * dt;
     const kept = rush > 1 ? 0 : Math.min(this.early, due * MOUNT.rush.after);
-    this.early += due * (rush - 1) - kept;
+    this.early += due * Math.max(0, rush - 1) - kept;
     this.carry += due * rush - kept;
     const base = enemyHpAt(elapsed) * this.stage.hpMul * this.curse.hpMul;
     let room = BALANCE.spawn.maxAlive - alive;

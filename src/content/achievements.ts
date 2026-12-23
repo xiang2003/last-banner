@@ -9,6 +9,7 @@ import { PASSIVE_ICONS, WEAPON_ICONS } from "./loadoutIcons";
 import { MENU_ICONS, recoloured } from "./menuIcons";
 import { OMEN_ICONS } from "./omenIcons";
 import { COLOSSUS_IDS } from "./colossi";
+import { GENERAL_IDS, WHITE_FLAG } from "./generals";
 import { HORSESHOE, MOUNT_IDS } from "./mounts";
 import { OMEN_IDS } from "./omens";
 import { MAX_RANK } from "./ranks";
@@ -124,6 +125,24 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     merit: 150,
     goal: MOUNT_IDS.length,
     count: (s) => s.mounts.length,
+  },
+  {
+    id: "general",
+    name: "不打不相識",
+    art: WHITE_FLAG,
+    text: "收一名被打倒的小頭目為將",
+    merit: 30,
+    goal: 1,
+    count: (s) => s.generals.length,
+  },
+  {
+    id: "allGenerals",
+    name: "五虎上將",
+    art: recoloured(WHITE_FLAG, { k: 0x2a1600, b: 0x8a4a1c, w: 0xffc84a, s: 0xc8820e }),
+    text: "每一名小頭目都曾為你效力",
+    merit: 150,
+    goal: GENERAL_IDS.length,
+    count: (s) => s.generals.length,
   },
   {
     id: "kills10k",

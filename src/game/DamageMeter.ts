@@ -1,9 +1,10 @@
 /**
  * What dealt the damage: a hero weapon, an awakened passive (荊棘), a secret's boon (冥燈), a kind of
- * soldier, an omen (天降異象), the giant the soldiers became (萬軍化身, by its faction), or the one the
- * hero rode (坐騎).
+ * soldier, an omen (天降異象), the giant the soldiers became (萬軍化身, by its faction), the one the
+ * hero rode (坐騎), or a beaten mini-boss in their service (降將).
  */
-export type MeterKind = "weapon" | "awaken" | "secret" | "soldier" | "omen" | "colossus" | "mount";
+export type MeterKind =
+  "weapon" | "awaken" | "secret" | "soldier" | "omen" | "colossus" | "mount" | "general";
 
 /** One damage source over a run. */
 export interface MeterRow {

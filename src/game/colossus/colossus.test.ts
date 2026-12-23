@@ -274,7 +274,7 @@ describe("while it stands", () => {
     expect(colossus.stands).toBe(false);
     expect(colossus.gauge).toBe(COLOSSUS.start);
     expect(colossus.called).toHaveLength(0);
-    expect(colossus["fires"].count + colossus["pending"].length + colossus["rings"].length).toBe(0);
+    expect(colossus["after"].idle).toBe(true);
   });
 
   it("comes along into 通天塔 and out of it", () => {

@@ -19,6 +19,7 @@ import {
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
 import { FUSION_IDS, fusionDef, REMNANT, type FusionId } from "../content/fusions";
 import type { FallenBanner } from "../content/legacy";
+import { DUEL, isGeneral, type GeneralId } from "../content/generals";
 import { MOUNT, type MountId } from "../content/mounts";
 import { RELICS, STAR_FALL, type RelicId } from "../content/relics";
 import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
@@ -58,6 +59,8 @@ import { wading } from "./squeeze";
 import { Secrets, type SecretEvent } from "./Secrets";
 import { FusionWatch, type Remnant } from "./fusion";
 import { Colossus } from "./colossus/Colossus";
+import { Challenge } from "./generals/Challenge";
+import { Generals } from "./generals/Generals";
 import { Mounts } from "./mounts/Mounts";
 import { Omens } from "./omens/Omens";
 import type { InheritOffer } from "./inheritance";
@@ -80,7 +83,7 @@ import { createEvolved } from "./weapons/evolved";
 import { createFused } from "./weapons/fused";
 
 /** The kinds of randomness a run keeps apart (see Session.seed). */
-const RUN_STREAMS = ["spawn", "hazard", "combat", "loot", "curse", "fusion"] as const;
+const RUN_STREAMS = ["spawn", "hazard", "combat", "loot", "curse", "fusion", "duel"] as const;
 type RunStream = (typeof RUN_STREAMS)[number];
 export type SessionState = "playing" | "levelup" | "dead" | "won";
 
@@ -160,6 +163,8 @@ export interface RunReport {
   colossi?: FactionId[];
   /** 坐騎: the giants the hero rode. */
   mounts?: MountId[];
+  /** 降將 taken into service. */
+  generals?: GeneralId[];
   /** 殘旗遺志: the banner that stood there, whether it was raised, and the one left behind. */
   legacy?: LegacyRecord;
 }
@@ -168,7 +173,7 @@ export interface RunReport {
 export interface RunMode {
   rank: number;
   daily: { date: string; curse: CurseId; seed: number } | null;
-  /** Without 天降異象: a new save's first run, while the lessons show. */
+  /** Without 天降異象, and nobody calls the hero out: a new save's first run, while the lessons show. */
   calm?: boolean;
 }
 
@@ -238,6 +243,9 @@ export class Session {
   /** 萬軍化身: the giant the army melts into when it is called. */
   readonly colossus: Colossus;
   readonly mounts: Mounts;
+  readonly generals: Generals;
+  /** 叫陣: the duel a mini-boss of another battlefield asks for. */
+  readonly challenge: Challenge;
   /** 殘旗遺志: the banner of the army that fell on this field before. */
   readonly legacy: Legacy;
   /** Bonuses from the camp; a restart applies them. */
@@ -346,6 +354,7 @@ export class Session {
     loot: defaultRng,
     curse: defaultRng,
     fusion: defaultRng,
+    duel: defaultRng,
   };
   /** A stable handle on stream `name`, which follows the stream when a run reseeds it. */
   private readonly stream =
@@ -471,12 +480,43 @@ export class Session {
     };
     this.colossus = new Colossus(giants);
     this.mounts = new Mounts(giants);
+    this.generals = new Generals({
+      ...giants,
+      chests: this.chests,
+      loot: (x, z, kind, share) => parts.gems.drop(x, z, DEFS[kind].xp * BALANCE.xp.gemValue * share),
+    });
+    this.hazards.guest = parts.army.comrade = this.generals;
+    this.challenge = new Challenge({
+      hero: parts.hero,
+      swarm: parts.swarm,
+      cues: parts.cues,
+      busy: () =>
+        this.omens.phase !== "idle" ||
+        this.colossus.stands ||
+        this.mounts.riding !== null ||
+        this.mounts.kneeling !== null ||
+        this.generals.offer !== null ||
+        this.legacy.raising,
+      send: (id, x, z, hp) => this.enter(id, parts.swarm.spawnAt(x, z, hp, ENEMY_INDEX[id], x, z + 1)),
+      kneels: () => this.generals.offer !== null,
+      withdraw: (uid) => this.hazards.withdraw(uid),
+      announce: (text) => this.announce(text),
+    });
     parts.swarm.onDeath = (x, z, kind, i) => {
       this.omens.died(x, z, kind, i);
       const shade = parts.swarm.shade[i] === 1;
-      const kneels = !shade && this.mounts.fell(ENEMY_IDS[kind], x, z, parts.swarm.yaw[i]);
-      if (kneels) parts.swarm.vanish(i);
-      this.onEnemyDeath(x, z, kind, shade, kneels);
+      const id = ENEMY_IDS[kind];
+      const fallen = shade || kind === this.finalKind ? null : id;
+      const { yaw } = parts.swarm;
+      const called = this.challenge.fell(parts.swarm.uid[i]);
+      const kneels =
+        fallen !== null && (this.mounts.fell(id, x, z, yaw[i]) || this.generals.fell(id, x, z, yaw[i]));
+      if (kneels) {
+        // Whoever yields strikes no more: not even with what has been announced.
+        parts.swarm.vanish(i);
+        this.hazards.withdraw(parts.swarm.uid[i]);
+      }
+      this.onEnemyDeath(x, z, kind, shade, kneels, called);
     };
     parts.swarm.onBigHit = (i, amount) =>
       parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
@@ -530,6 +570,9 @@ export class Session {
     this.legacy.reset(mode.daily ? null : banner, stageId, deriveSeed(this.runSeed, "legacy"));
     this.colossus.reset();
     this.mounts.reset();
+    this.generals.reset();
+    const own = this.stage.events.find((ev) => isGeneral(ev.enemy))?.enemy;
+    this.challenge.reset(this.stream("duel"), own, mode.calm);
     this.boons.length = 0;
     this.solved.length = 0;
     this.lanternAt = 0;
@@ -670,13 +713,14 @@ export class Session {
         this.elapsed,
         swarm.alive,
         this.sink,
-        this.mounts.riding ? MOUNT.rush.rate : 1,
+        this.mounts.riding ? MOUNT.rush.rate : this.challenge.closed ? DUEL.crowd : 1,
       );
       const baseHp = enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
       this.omens.update(dt, now, this.elapsed, baseHp, this.endless ? this.director.nextBossAt : undefined);
       if (this.omens.ruling) this.meter.tick("omen", this.omens.ruling, dt);
       const theirs = dt * this.omens.pace;
-      this.ai.update(theirs, now, hx, hz, baseHp);
+      this.challenge.update(dt, now, this.elapsed, baseHp);
+      this.ai.update(theirs, now, hx, hz, baseHp, this.challenge.closed);
       this.updateBosses(theirs, now, hx, hz, baseHp);
       this.eruptions.update(
         dt,
@@ -705,6 +749,7 @@ export class Session {
       this.deadFor += dt;
       this.omens.stop();
       this.colossus.end();
+      this.challenge.stop();
     }
 
     // Soldiers block the swarm; the swarm reports who it touches.
@@ -792,6 +837,7 @@ export class Session {
     if (this.state === "playing") {
       this.colossus.update(dt, now);
       this.mounts.update(dt, now);
+      this.generals.update(dt, now);
     }
     army.room = this.mounts.riding ? MOUNT.room : 0;
     army.update(dt, now, swarm, hero, this.state === "playing");
@@ -990,6 +1036,7 @@ export class Session {
       omens: [...this.omens.seen],
       colossi: [...new Set(this.colossus.called)],
       mounts: [...new Set(this.mounts.ridden)],
+      generals: [...new Set(this.generals.served)],
       legacy: this.legacy.record(
         this.state === "dead" && !this.retreated && !this.mode.daily
           ? { hero: this.heroId, seconds: this.elapsed }
@@ -1036,6 +1083,11 @@ export class Session {
     return this.endless && this.elapsed >= this.stage.bossAt ? "下一個首領" : this.stage.countdown;
   }
 
+  /** While 叫陣 is fought out nobody else on the field is worth a word: they only watch. */
+  private watches(uid: number): boolean {
+    return this.challenge.closed && !this.challenge.is(uid);
+  }
+
   /** The most important elite or boss alive, for the health bar (bosses first, then toughest). */
   bossBar(): BossBar | null {
     return this.bossBars()[0] ?? null;
@@ -1048,7 +1100,7 @@ export class Session {
     const others: BossBar[] = [];
     for (const uid of this.tracked) {
       const i = swarm.indexOf(uid);
-      if (i < 0 || !swarm.isAlive(i)) continue;
+      if (i < 0 || !swarm.isAlive(i) || this.watches(uid)) continue;
       const def = DEFS[swarm.kind[i]];
       const boss = "boss" in def && def.boss === true;
       // Bosses before elites, then the toughest.
@@ -1077,7 +1129,8 @@ export class Session {
     const out: Threat[] = [];
     for (const uid of this.tracked) {
       const i = swarm.indexOf(uid);
-      if (i < 0 || !swarm.isAlive(i) || (swarm.veil > 0 && swarm.hidden(i))) continue;
+      if (i < 0 || !swarm.isAlive(i) || this.watches(uid)) continue;
+      if (swarm.veil > 0 && swarm.hidden(i)) continue;
       const def = DEFS[swarm.kind[i]];
       const boss = "boss" in def && def.boss === true;
       out.push({ uid, name: def.name, boss, x: swarm.x[i], z: swarm.z[i] });
@@ -1128,19 +1181,25 @@ export class Session {
   private arrive(ev: StageEvent, hp: number): void {
     const { swarm, hero } = this.parts;
     if (ev.clearsField) swarm.crumble();
+    this.generals.meets(ev.enemy, ENEMY_INDEX[ev.enemy]);
     this.seen.add(ev.enemy);
-    for (let k = 0; k < ev.count; k++) {
-      const i = swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[ev.enemy]);
-      if (i < 0) continue;
-      const uid = swarm.uid[i];
-      this.tracked.push(uid);
-      const brain = createBossBrain(ev.enemy, uid);
-      if (brain) this.bosses.push(brain);
-      const def = ENEMIES[ev.enemy];
-      if ("boss" in def && def.boss)
-        this.parts.cues?.emit("bossArrive", swarm.x[i], swarm.z[i], 0, swarm.kind[i]);
-    }
+    for (let k = 0; k < ev.count; k++)
+      this.enter(ev.enemy, swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[ev.enemy]));
     if (ev.announce) this.announce(ev.announce);
+  }
+
+  /** An elite or boss has been put on the field as enemy `i`: its ways, its bar. Its uid (-1: there was no room). */
+  private enter(id: EnemyId, i: number): number {
+    if (i < 0) return -1;
+    const { swarm, cues } = this.parts;
+    const uid = swarm.uid[i];
+    this.seen.add(id);
+    this.tracked.push(uid);
+    const brain = createBossBrain(id, uid);
+    if (brain) this.bosses.push(brain);
+    const def = ENEMIES[id];
+    if ("boss" in def && def.boss) cues?.emit("bossArrive", swarm.x[i], swarm.z[i], 0, swarm.kind[i]);
+    return uid;
   }
 
   /** 荊棘: a blow that lands strikes back at every enemy around the hero and shoves them off. */
@@ -1321,9 +1380,13 @@ export class Session {
         continue;
       }
       c.hazards.mood = BOSS_LOOKS[ENEMY_IDS[swarm.kind[i]]] ?? "plain";
+      c.hazards.might = this.challenge.is(swarm.uid[i]) ? DUEL.might : 1;
+      c.hazards.actor = swarm.uid[i];
       this.bosses[k].update(c, i);
     }
     c.hazards.mood = "plain";
+    c.hazards.might = 1;
+    c.hazards.actor = 0;
   }
 
   /** 嗜血: heal a share of the weapon damage dealt this frame, within this second's budget. */
@@ -1338,7 +1401,14 @@ export class Session {
     this.parts.hero.heal(heal);
   }
 
-  private onEnemyDeath(x: number, z: number, kind: number, shade = false, kneels = false): void {
+  private onEnemyDeath(
+    x: number,
+    z: number,
+    kind: number,
+    shade = false,
+    kneels = false,
+    called = false,
+  ): void {
     this.kills++;
     // In the tower a boss leaves only what clearing the floor wins.
     const inTower = this.tower.inside;
@@ -1353,7 +1423,9 @@ export class Session {
     const def = DEFS[kind];
     const cue =
       "boss" in def && def.boss ? "bossDeath" : "elite" in def && def.elite ? "eliteDeath" : "enemyDeath";
-    this.parts.cues?.emit(cue, x, z, 0, kind);
+    const offer = kneels && isGeneral(ENEMY_IDS[kind]) ? this.generals.offer : null;
+    // (One who yields is announced by the generals themselves.)
+    if (!offer) this.parts.cues?.emit(cue, x, z, 0, kind);
     if (cue === "bossDeath") this.bossKills++;
     else if (cue === "eliteDeath") this.elites++;
     const frenzy = this.heroDef.frenzy;
@@ -1372,15 +1444,23 @@ export class Session {
     if (elite && !inTower && kind !== this.finalKind) {
       // One on its knees has pushed its chest behind it, out of the way of whoever comes to ride it.
       const { x: hx, z: hz } = this.parts.hero.position;
-      const far = kneels ? MOUNT.chestAside / (Math.hypot(x - hx, z - hz) || 1) : 0;
-      this.chests.drop(x + (x - hx) * far, z + (z - hz) * far);
+      if (offer) {
+        // A mini-boss on his knee: his treasure or himself.
+        const spot = this.challenge.within(this.generals.beside(1));
+        offer.chest = this.chests.drop(spot.x, spot.z);
+      } else {
+        const far = kneels ? MOUNT.chestAside / (Math.hypot(x - hx, z - hz) || 1) : 0;
+        this.chests.drop(x + (x - hx) * far, z + (z - hz) * far);
+      }
     }
-    // A stage's mini-boss (and every boss endless mode brings back) carries 將星.
-    if (cue === "bossDeath" && !inTower && kind !== this.finalKind && this.relics.drop("generalStar", x, z))
-      this.announce(RELICS.generalStar.dropped);
+    // A stage's mini-boss (and every boss endless mode brings back) carries 將星; who came to a duel does not.
+    if (cue === "bossDeath" && !inTower && !called && kind !== this.finalKind) {
+      const spot = offer ? this.generals.beside(-1) : { x, z };
+      if (this.relics.drop("generalStar", spot.x, spot.z)) this.announce(RELICS.generalStar.dropped);
+    }
     this.maybeDropSoul(x, z, elite);
     this.maybeDropCore(x, z, cue !== "enemyDeath");
-    if (cue === "bossDeath" && !inTower && this.tower.earnSeal())
+    if (cue === "bossDeath" && !inTower && !called && this.tower.earnSeal())
       this.announceNext = "得到一枚塔印：登塔時可換一個塔之恩賜";
     if (def.deathFog) {
       const fog = def.deathFog;

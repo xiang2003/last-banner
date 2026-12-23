@@ -20,7 +20,7 @@ const BAKE_WEIGHT = 0.25;
 export type Someone =
   | { kind: "hero"; id: HeroId }
   | { kind: "soldier"; id: SoldierId }
-  | { kind: "enemy" | "mount"; id: EnemyId }
+  | { kind: "enemy" | "mount" | "general"; id: EnemyId }
   | { kind: "colossus"; id: FactionId };
 
 function unitIdOf(who: Someone): UnitId {
@@ -134,6 +134,11 @@ export class GameAssets {
   bakeAhead(): void {
     const id = this.ahead.find((e) => !this.dressed.has(e) && this.units.has(ENEMIES[e].unit));
     if (id) this.dressUp(id);
+  }
+
+  /** Can this enemy be drawn? */
+  hasEnemy(id: EnemyId): boolean {
+    return this.dressed.has(id);
   }
 
   ready(needs: RunNeeds): boolean {

@@ -7,6 +7,7 @@ let nextId = 1;
 function hazard(over: Partial<Hazard>): Hazard {
   return {
     id: nextId++,
+    by: 0,
     role: "strike",
     shape: "circle",
     x: 0,

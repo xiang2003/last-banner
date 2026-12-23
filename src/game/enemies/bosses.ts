@@ -1871,15 +1871,18 @@ export class OgreMercenaryBrain implements BossBrain {
     const { swarm: s, hazards, now, hx, hz } = ctx;
     let best = -1;
     let bestD = Infinity;
-    s.forEachAliveInRadius(s.x[i], s.z[i], OGRE.grab, (j) => {
-      if (s.kind[j] !== PEASANT) return;
+    // In a duel there are no peasants to be had: one of those who watch will do.
+    const alone = s.summonRoom === 0;
+    s.forEachAliveInRadius(s.x[i], s.z[i], alone ? OGRE.grab * 2 : OGRE.grab, (j) => {
+      if (alone ? !s.kinds[s.kind[j]].raisable : s.kind[j] !== PEASANT) return;
       const d = Math.hypot(s.x[j] - s.x[i], s.z[j] - s.z[i]);
       if (d < bestD) {
         bestD = d;
         best = j;
       }
     });
-    if (best < 0) best = s.spawnAt(s.x[i], s.z[i], ctx.baseHp * ENEMIES.peasant.hpMul, PEASANT, hx, hz);
+    if (best < 0 && !alone)
+      best = s.spawnAt(s.x[i], s.z[i], ctx.baseHp * ENEMIES.peasant.hpMul, PEASANT, hx, hz);
     this.status = "擲人";
     s.act(i, ANIM.attack, OGRE.liftTime + 0.3);
     this.castUntil = now + OGRE.liftTime + 0.2;

@@ -8,7 +8,7 @@ import type { EnemySwarm } from "../EnemySwarm";
 import type { Hero } from "../Hero";
 import type { Tower } from "../tower/Tower";
 import { biggest, densest } from "../weapons/evolved/targeting";
-import { GroundZones } from "../weapons/zones";
+import { Aftermath } from "./Aftermath";
 import { GREAT_MOVES, type Giant } from "./greatMoves";
 
 /** What the colossus needs of the run; the session hands it over. */
@@ -38,8 +38,6 @@ export const ACT_SECONDS = { none: 0, sweep: 0.85, great: 1.15 } as const;
 const LOOK = 0.2;
 /** How fast it turns (per second). */
 const TURN = 9;
-/** Seconds between two ticks of the ground its breath has set on fire. */
-const BURN_TICK = 0.5;
 /** It sets off once it is this far from its place, and has arrived this close to it (m). */
 const SET_OFF = 0.5;
 const ARRIVED = 0.05;
@@ -49,19 +47,6 @@ const DRAWN_IN = 4;
 const NEAR_HERO = 3;
 
 const clamp = (v: number, least: number, most: number) => Math.min(most, Math.max(least, v));
-
-interface Ring {
-  x: number;
-  z: number;
-  far: number;
-  runs: number;
-  /** Seconds it has run. */
-  t: number;
-  share: number;
-  shove: number;
-  /** Whom it has struck: the push must not carry anybody along with it, blow after blow. */
-  struck: Set<number>;
-}
 
 /**
  * 萬軍化身: 軍勢 fills from what the soldiers do; when it is full the player may call the whole army
@@ -104,8 +89,6 @@ export class Colossus implements Giant {
   private told = false;
   /** Those who lay on the ground when it was called: they rise in it, but lend it no strength. */
   private readonly carried = new Set<number>();
-  /** Its own time (s): it runs faster while the soldiers are in a fury (靜默). */
-  private clock = 0;
   private nextIn = 0;
   private landed = false;
   private blows = 0;
@@ -118,14 +101,19 @@ export class Colossus implements Giant {
   private hasPrey = false;
   private lookAt = 0;
   private inTower = false;
-  private readonly pending: { at: number; act: () => void }[] = [];
-  private readonly rings: Ring[] = [];
-  private readonly fires = new GroundZones(12);
-  private burnAt = 0;
   private flight: { fromX: number; fromZ: number; x: number; z: number; t: number; end: () => void } | null =
     null;
 
-  constructor(private readonly host: ColossusHost) {}
+  /** What its blows leave behind; the clock runs faster while the soldiers are in a fury (靜默). */
+  private readonly after: Aftermath;
+
+  constructor(private readonly host: ColossusHost) {
+    this.after = new Aftermath(host, (i, ...blow) => this.hit(i, ...blow), BLOWS.demon.burn);
+  }
+
+  private get clock(): number {
+    return this.after.clock;
+  }
 
   get swarm(): EnemySwarm {
     return this.host.swarm;
@@ -187,7 +175,7 @@ export class Colossus implements Giant {
     this.told = false;
     this.called.length = 0;
     this.carried.clear();
-    this.clock = 0;
+    this.after.clock = 0;
     this.lookAt = 0;
     this.inTower = false;
     this.drop();
@@ -253,8 +241,7 @@ export class Colossus implements Giant {
       this.join();
     }
     const own = this.stands ? dt * army.fury : dt;
-    this.clock += own;
-    this.runOut(own);
+    this.after.run(own);
     if (this.phase === "none") {
       this.fill(dt);
       return;
@@ -312,17 +299,16 @@ export class Colossus implements Giant {
   }
 
   later(delay: number, act: () => void): void {
-    this.pending.push({ at: this.clock + delay, act });
+    this.after.later(delay, act);
   }
 
   ring(x: number, z: number, far: number, runs: number, share: number, shove: number): void {
-    this.rings.push({ x, z, far, runs, t: 0, share, shove, struck: new Set() });
+    this.after.ring(x, z, far, runs, share, shove);
     this.cues?.emit("colossusRing", x, z, far, runs);
   }
 
   burn(x: number, z: number, radius: number, seconds: number): void {
-    this.fires.add(x, z, radius, this.clock + seconds);
-    this.cues?.emit("colossusEmber", x, z, radius, seconds);
+    this.after.burn(x, z, radius, seconds);
   }
 
   leap(x: number, z: number, end: () => void): void {
@@ -505,39 +491,10 @@ export class Colossus implements Giant {
     this.cues?.emit("colossusSweep", this.x, this.z, reach, heading + turn);
   }
 
-  /** What its blows have left behind runs its course, also once it has gone. */
-  private runOut(own: number): void {
-    const { pending, rings, fires, swarm } = this;
-    for (let k = 0; k < pending.length; k++) {
-      if (this.clock < pending[k].at) continue;
-      const [{ act }] = pending.splice(k--, 1);
-      act();
-    }
-    for (let k = rings.length - 1; k >= 0; k--) {
-      const r = rings[k];
-      const from = (r.t / r.runs) * r.far;
-      r.t = Math.min(r.runs, r.t + own);
-      const to = (r.t / r.runs) * r.far;
-      swarm.forEachAliveInRadius(r.x, r.z, to, (i) => {
-        if (r.struck.has(swarm.uid[i]) || Math.hypot(swarm.x[i] - r.x, swarm.z[i] - r.z) < from) return;
-        r.struck.add(swarm.uid[i]);
-        this.hit(i, r.share, r.shove, r.x, r.z);
-      });
-      if (r.t >= r.runs) rings.splice(k, 1);
-    }
-    if (fires.count === 0 || this.clock < this.burnAt) return;
-    this.burnAt = this.clock + BURN_TICK;
-    fires.expire(this.clock);
-    fires.forEachInside(swarm, (i) => this.hit(i, BLOWS.demon.burn * BURN_TICK, 0, swarm.x[i], swarm.z[i]));
-  }
-
   private drop(): void {
-    this.pending.length = 0;
-    this.rings.length = 0;
-    this.fires.clear();
+    this.after.clear();
     this.flight = null;
     this.lift = 0;
-    this.burnAt = 0;
   }
 
   /** The crowd is thrown back from the hero: nobody is overrun while the soldiers go in or come out. */

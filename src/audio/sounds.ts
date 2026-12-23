@@ -579,6 +579,139 @@ export const SOUNDS = {
     for (const [k, at] of [0.12, 0.22, 0.36, 0.5].entries())
       noise(v, { filter: "bandpass", freq: 700 - k * 110, q: 2, at, decay: 0.09, gain: 0.14 });
   }),
+  // 降將: he lays down his blade, gives his word, and what his great moves sound like.
+  generalKneel: sfx(
+    1.5,
+    1,
+    0.5,
+    (v) => {
+      boom(v, 1.8, 0.7);
+      noise(v, { filter: "bandpass", freq: 3200, to: 1500, q: 4, at: 0.12, decay: 0.18, gain: 0.16 });
+      tone(v, { type: "triangle", freq: 1480, to: 1390, decay: 0.35, gain: 0.06 });
+      for (const [k, f] of [293.7, 349.2, 440].entries())
+        tone(v, { type: "triangle", freq: f, at: 0.35 + k * 0.16, attack: 0.03, decay: 0.8, gain: 0.11 });
+    },
+    0,
+  ),
+  // Drums that come nearer: two short, one long, four times.
+  duelCall: sfx(
+    4,
+    1,
+    4,
+    (v) => {
+      for (let k = 0; k < 4; k++)
+        for (const [at, freq, gain] of [
+          [0, 92, 0.32],
+          [0.17, 92, 0.24],
+          [0.42, 66, 0.5],
+        ]) {
+          const loud = gain * (0.45 + 0.18 * k);
+          tone(v, { type: "sine", freq, to: freq * 0.55, at: k * 0.95 + at, decay: 0.3, gain: loud });
+          noise(v, {
+            filter: "lowpass",
+            freq: 700,
+            to: 120,
+            at: k * 0.95 + at,
+            decay: 0.1,
+            gain: loud * 0.6,
+          });
+        }
+    },
+    0,
+  ),
+  // A horn over a heavy blow: the ring is closed.
+  duelBegin: sfx(
+    1.7,
+    1,
+    0.5,
+    (v) => {
+      boom(v, 1.6, 0.6);
+      for (const [k, f] of [146.8, 220, 293.7].entries()) {
+        tone(v, { type: "sawtooth", freq: f, at: 0.08, attack: 0.09, decay: 1.1, gain: 0.09, lowpass: 1300 });
+        tone(v, {
+          type: "triangle",
+          freq: f * 1.003,
+          at: 0.08 + k * 0.02,
+          attack: 0.1,
+          decay: 1,
+          gain: 0.07,
+        });
+      }
+    },
+    0,
+  ),
+  duelWon: sfx(1.7, 1, 0.5, (v) => {
+    for (const [k, f] of [392, 523.3, 659.3, 784].entries()) {
+      tone(v, { type: "triangle", freq: f, at: k * 0.09, attack: 0.02, decay: 0.8, gain: 0.09 });
+      tone(v, { type: "sine", freq: f * 2, at: 0.36, attack: 0.12, decay: 0.9, gain: 0.02 });
+    }
+  }),
+  duelEnd: sfx(1, 1, 0.4, (v) => {
+    boom(v, 1.3, 0.5);
+    noise(v, {
+      filter: "bandpass",
+      freq: 900,
+      to: 2400,
+      q: 1.2,
+      at: 0.03,
+      attack: 0.08,
+      decay: 0.7,
+      gain: 0.12,
+    });
+  }),
+  generalGone: sfx(0.9, 1, 0.5, (v) => {
+    tone(v, { type: "sine", freq: 440, to: 220, attack: 0.03, decay: 0.7, gain: 0.1 });
+    noise(v, { filter: "highpass", freq: 2600, attack: 0.05, decay: 0.4, gain: 0.05 });
+  }),
+  generalJoin: sfx(
+    1.6,
+    1,
+    0.5,
+    (v) => {
+      boom(v, 1.1, 0.4);
+      noise(v, { filter: "bandpass", freq: 1800, to: 4200, q: 5, at: 0.02, decay: 0.3, gain: 0.16 });
+      for (const [k, f] of [293.7, 440, 587.3].entries()) {
+        const at = 0.08 + k * 0.12;
+        tone(v, { type: "sawtooth", freq: f, at, attack: 0.02, decay: 0.75, gain: 0.08, lowpass: 2100 });
+        tone(v, { type: "triangle", freq: f, at, attack: 0.02, decay: 0.8, gain: 0.1 });
+      }
+    },
+    0,
+  ),
+  generalRift: sfx(0.7, 2, 0.3, (v) => {
+    boom(v, 1.1, 0.5);
+    noise(v, { filter: "bandpass", freq: 2600, to: 700, q: 2.4, attack: 0.01, decay: 0.3, gain: 0.18 });
+    tone(v, { type: "sine", freq: 1320, to: 740, decay: 0.4, gain: 0.05 });
+  }),
+  generalAxe: sfx(0.7, 2, 0.3, (v) => {
+    boom(v, 1.4, 0.65);
+    noise(v, { filter: "bandpass", freq: 2400, to: 500, q: 1.4, decay: 0.2, gain: 0.24 });
+  }),
+  generalFeathers: sfx(0.45, 2, 0.2, (v) => {
+    noise(v, { filter: "bandpass", freq: 1500, to: 4600, q: 2.6, attack: 0.05, decay: 0.3, gain: 0.17 });
+    tone(v, { type: "triangle", freq: 660, to: 990, attack: 0.04, decay: 0.25, gain: 0.05 });
+  }),
+  generalSword: sfx(0.4, 3, 0.08, (v) => {
+    noise(v, { filter: "highpass", freq: 3400, decay: 0.09, gain: 0.13 });
+    tone(v, { type: "triangle", freq: 1174.7, to: 1108.7, decay: 0.3, gain: 0.07 });
+    tone(v, { type: "sine", freq: 150, to: 60, decay: 0.14, gain: 0.2 });
+  }),
+  generalStamp: sfx(0.5, 3, 0.2, (v) => {
+    boom(v, 1.1, 0.55);
+    noise(v, { filter: "lowpass", freq: 500, to: 110, at: 0.03, decay: 0.3, gain: 0.16 });
+  }),
+  generalExecute: sfx(0.25, 2, 0.2, (v) => {
+    noise(v, { filter: "bandpass", freq: 4200, to: 1300, q: 2.6, decay: 0.12, gain: 0.18 });
+    tone(v, { type: "sine", freq: 210, to: 80, at: 0.03, decay: 0.12, gain: 0.16 });
+  }),
+  generalDown: sfx(0.9, 1, 0.5, (v) => {
+    tone(v, { type: "triangle", freq: 294, to: 147, attack: 0.02, decay: 0.7, gain: 0.13 });
+    noise(v, { filter: "lowpass", freq: 420, to: 80, decay: 0.4, gain: 0.18 });
+  }),
+  generalUp: sfx(0.8, 1, 0.5, (v) => {
+    tone(v, { type: "triangle", freq: 293.7, attack: 0.02, decay: 0.3, gain: 0.1 });
+    tone(v, { type: "triangle", freq: 440, at: 0.12, attack: 0.02, decay: 0.5, gain: 0.11 });
+  }),
   omenGulp: sfx(0.2, 2, 0.12, (v) => {
     tone(v, { type: "sine", freq: 170, to: 330, attack: 0.02, decay: 0.12, gain: 0.2 });
   }),

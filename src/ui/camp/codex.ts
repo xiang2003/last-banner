@@ -13,6 +13,8 @@ import { EVOLUTIONS, formInfo, formsOf, type FormId } from "../../content/evolut
 import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../../content/loadoutIcons";
 import { MENU_ICONS } from "../../content/menuIcons";
+import { GENERAL_ICONS } from "../../content/generalIcons";
+import { GENERAL_IDS, GENERALS, generalName, type GeneralId } from "../../content/generals";
 import { MOUNT_IDS, MOUNTS, mountName, type MountId } from "../../content/mounts";
 import { OMEN_ICONS } from "../../content/omenIcons";
 import { OMENS, OMEN_IDS, type OmenId } from "../../content/omens";
@@ -197,11 +199,17 @@ function loreShelves(progress: Progress, portraits: PortraitSource): Shelf[] {
       ? mountTile(id, portraits)
       : unknown(`mount:${id}`, "打倒菁英巨獸，趁牠跪著時走過去，就能騎上牠"),
   );
+  const generals = GENERAL_IDS.map((id) =>
+    data.generals.includes(id)
+      ? generalTile(id, portraits)
+      : unknown(`general:${id}`, "打倒小頭目，趁他跪著時站進光圈，他就會歸順"),
+  );
   const secrets = SECRETS.map((s) => secretTile(s, progress));
   return [
     { title: "天降異象", count: tally(omens), exhibits: omens },
     { title: "萬軍化身", count: tally(colossi), exhibits: colossi },
     { title: "坐騎", count: tally(mounts), exhibits: mounts },
+    { title: "降將", count: tally(generals), exhibits: generals },
     { title: "戰場秘密", count: tally(secrets), exhibits: secrets },
   ];
 }
@@ -254,6 +262,28 @@ function mountTile(id: MountId, portraits: PortraitSource): Exhibit {
       const words = el(row, "div", "");
       el(words, "b", "", trait);
       el(words, "span", "", text);
+    },
+  };
+}
+
+/** A beaten mini-boss who has served, in the player's colours. */
+function generalTile(id: GeneralId, portraits: PortraitSource): Exhibit {
+  const { creed, text, move, moveText } = GENERALS[id];
+  const picture = (face: HTMLElement) => portrait(face, portraits, { kind: "general", id });
+  return {
+    id: `general:${id}`,
+    name: generalName(id),
+    picture,
+    describe: (panel) => {
+      heading(panel, generalName(id), "降將", picture);
+      const brings = el(panel, "div", "camp-trait");
+      brings.append(artImage(GENERAL_ICONS[id], "camp-icon"));
+      const words = el(brings, "div", "");
+      el(words, "b", "", creed);
+      el(words, "span", "", text);
+      const blow = el(el(panel, "div", "camp-trait"), "div", "");
+      el(blow, "b", "", move);
+      el(blow, "span", "", moveText);
     },
   };
 }

@@ -70,20 +70,25 @@ export class EnemyAI {
     private readonly effects?: Effects,
   ) {}
 
-  /** `baseHp` is the stage's current HP for a 1× enemy (raised dead use it). */
-  update(dt: number, now: number, heroX: number, hz: number, baseHp: number): void {
+  /**
+   * `baseHp` is the stage's current HP for a 1× enemy (raised dead use it). While they are `watching`
+   * a duel nobody lifts a hand.
+   */
+  update(dt: number, now: number, heroX: number, hz: number, baseHp: number, watching = false): void {
     const s = this.swarm;
     this.count();
     for (let i = 0; i < s.count; i++) {
       if (!s.isAlive(i)) continue;
       // 日蝕: who cannot see the hero acts as if it were nowhere near.
-      const hx = s.isBlind(i) ? heroX + NOWHERE : heroX;
+      const hx = watching || s.isBlind(i) ? heroX + NOWHERE : heroX;
       const def = DEFS[s.kind[i]];
       const art = ARTS[s.kind[i]];
       if (art && s.phase[i] === ART) {
         this.perform(i, art, dt, now);
         continue;
       }
+      // (Who calls the dead does so from afar.)
+      if (watching && def.behavior === "summoner" && s.phase[i] === APPROACH) continue;
       switch (def.behavior) {
         case "shooter":
           this.shooter(i, def, dt, now, hx, hz);

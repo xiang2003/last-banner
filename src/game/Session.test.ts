@@ -56,7 +56,7 @@ function fallenMiniBoss(copies: number) {
   gems.clear();
   session.chests.clear();
   const pickUp = () => {
-    hero.position.set(0, 0, 9);
+    hero.position.set(session.relics.x(0), 0, session.relics.z(0));
     play(session, 1);
   };
   return { ...game, pickUp };
@@ -485,10 +485,12 @@ describe("Session", () => {
       swarm.damage(swarm.spawnAt(-3, 0, 5, ENEMY_INDEX.boneGolem), 10, 0, 0);
       swarm.damage(swarm.spawnAt(0, 3, 5, ENEMY_INDEX.deathKnight), 10, 0, 0);
       session.update(1 / 60, STILL);
-      expect([cues.count("enemyDeath"), cues.count("eliteDeath"), cues.count("bossDeath")]).toEqual([
-        1, 1, 1,
-      ]);
+      expect([cues.count("enemyDeath"), cues.count("eliteDeath")]).toEqual([1, 1]);
+      // The mini-boss yields (降將); the stage's master does not.
+      expect([cues.count("generalKneel"), cues.count("bossDeath")]).toEqual([1, 0]);
       expect(cues.count("chestDrop")).toBe(2);
+      swarm.damage(swarm.spawnAt(0, -3, 5, ENEMY_INDEX.lichKing), 10, 0, 0);
+      expect([cues.count("generalKneel"), cues.count("bossDeath")]).toEqual([1, 1]);
     });
 
     it("reports hits on elites with their uid, for damage numbers", () => {

@@ -33,6 +33,8 @@ export type HazardRole = "strike" | "zone" | "warning";
 export interface Hazard {
   /** Unique per activation (pooled objects are reused). */
   id: number;
+  /** The `uid` of the boss who laid it down (0: anybody else). */
+  by: number;
   role: HazardRole;
   shape: HazardShape;
   x: number;
@@ -83,6 +85,8 @@ export interface Hazard {
 /** A ring running outward from (x, z), open within `half` radians of (dirX, dirZ). */
 export interface Wave {
   id: number;
+  /** The `uid` of the boss who sent it (0: anybody else). */
+  by: number;
   x: number;
   z: number;
   dirX: number;
@@ -100,6 +104,15 @@ export interface Wave {
 
 /** What may be thrown high through the air. */
 export type Thrown = "arrow" | "flask" | "rock";
+
+/** A body the enemies' blows can meet, besides the hero and the soldiers. */
+export interface Guest {
+  readonly stands: boolean;
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+  hurt(amount: number): void;
+}
 
 /** How a shot looks. */
 export const SHOT_LOOKS = ["orb", "arrow", "spine", "dart", "ring"] as const;
@@ -144,8 +157,14 @@ export class Hazards {
   readonly shotLook = new Uint8Array(MAX_SHOTS);
   /** Rings on their way outward (read-only outside). */
   readonly waves: Wave[] = [];
+  /** Somebody besides the hero and the army whom a blow may meet (降將). */
+  guest: Guest | null = null;
   /** Whose blows are being laid down now: the look of every mark that does not say its own. */
   mood: HazardLook = "plain";
+  /** What the attacks of whoever acts now are worth (set by the session, like `mood`). */
+  might = 1;
+  /** The boss who acts now, by `uid` (0: somebody else): what it lays down can be taken back. */
+  actor = 0;
 
   /** Hero speed multiplier from zones this frame (1 = none). */
   heroSlow = 1;
@@ -173,7 +192,7 @@ export class Hazards {
 
   /** Announce a strike landing after `warn` seconds. */
   strike(now: number, warn: number, damage: number, spec: HazardSpec): Hazard {
-    return this.add("strike", now, now + warn, damage, spec);
+    return this.add("strike", now, now + warn, damage * this.might, spec);
   }
 
   /** A lasting area that slows the hero for `seconds`. */
@@ -204,8 +223,9 @@ export class Hazards {
   }
 
   /** Send a ring outward from `born` on. */
-  wave(born: number, damage: number, spec: Omit<Wave, "id" | "born" | "front" | "damage">): void {
-    this.waves.push({ ...spec, id: this.nextId++, born, front: 0, damage });
+  wave(born: number, damage: number, spec: Omit<Wave, "id" | "by" | "born" | "front" | "damage">): void {
+    const [id, by] = [this.nextId++, this.actor];
+    this.waves.push({ ...spec, id, by, born, front: 0, damage: damage * this.might });
   }
 
   /** Fire an enemy projectile. */
@@ -232,7 +252,7 @@ export class Hazards {
     this.shotDz[s] = dirZ / d;
     this.shotSpeed[s] = speed;
     this.shotLeft[s] = range;
-    this.shotDamage[s] = damage;
+    this.shotDamage[s] = damage * this.might;
     this.shotBurn[s] = burn;
     this.shotPool[s] = pool?.seconds ?? 0;
     this.shotPoolRadius[s] = pool?.radius ?? 0;
@@ -316,6 +336,8 @@ export class Hazards {
               }
             }
           }
+          const guest = this.guest;
+          if (guest?.stands && Hazards.contains(h, guest.x, guest.z, guest.radius)) guest.hurt(h.damage);
         }
         this.landEffect(h, effects);
         this.strikeCue(h);
@@ -364,6 +386,7 @@ export class Hazards {
         for (const s of army?.list ?? []) {
           if (s.alive && passes(s.position.x, s.position.z)) army!.hurt(s, w.damage, now);
         }
+        if (this.guest?.stands && passes(this.guest.x, this.guest.z)) this.guest.hurt(w.damage);
       }
       if (w.front >= w.radius) this.waves.splice(k, 1);
     }
@@ -391,6 +414,13 @@ export class Hazards {
       }
       if (inside) army.hurt(s, damage, now);
     }
+  }
+
+  /** Boss `uid` fights no more: what it has announced does not come down. (Ground that burns burns on.) */
+  withdraw(uid: number): void {
+    for (let k = this.list.length - 1; k >= 0; k--)
+      if (this.list[k].by === uid && this.list[k].role !== "zone") this.release(k);
+    for (let k = this.waves.length - 1; k >= 0; k--) if (this.waves[k].by === uid) this.waves.splice(k, 1);
   }
 
   clear(): void {
@@ -537,6 +567,7 @@ export class Hazards {
     const h = this.free.pop() ?? blank();
     const dir = Math.hypot(spec.dirX ?? 0, spec.dirZ ?? 0);
     h.id = this.nextId++;
+    h.by = this.actor;
     h.role = role;
     h.shape = spec.shape;
     h.x = spec.x;
@@ -602,6 +633,7 @@ function angleTo(h: Hazard, dx: number, dz: number, d: number): number {
 function blank(): Hazard {
   return {
     id: 0,
+    by: 0,
     role: "strike",
     shape: "circle",
     x: 0,

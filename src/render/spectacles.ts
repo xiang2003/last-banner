@@ -9,6 +9,7 @@ import { FUSION_SPECTACLES } from "./fusionSpectacles";
 import { OMEN_SPECTACLES } from "./omenSpectacles";
 import { LEGACY_SPECTACLES } from "./legacySpectacles";
 import { COLOSSUS_SPECTACLES } from "./colossusSpectacles";
+import { GENERAL_SPECTACLES } from "./generalSpectacles";
 import { MOUNT_SPECTACLES } from "./mountSpectacles";
 
 /**
@@ -726,6 +727,7 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   ...LEGACY_SPECTACLES,
   ...COLOSSUS_SPECTACLES,
   ...MOUNT_SPECTACLES,
+  ...GENERAL_SPECTACLES,
 
   // 旋風劍斬
   whirl: {
@@ -1460,6 +1462,14 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
     },
   },
   rebirth: { play: (fx, x, z) => healing(fx, x, z, 1.4, TONES.holy, LOOK.goldPlus) },
+  // 叫陣 won: the winner takes heart.
+  duelWon: {
+    play(fx, x, z) {
+      healing(fx, x, z, 1.7, TONES.heal, LOOK.heart);
+      fx.mark(MARK.shock, x, z, 2.6, 0.7, TONES.holy, { from: 0.15, param: 0.07 });
+      fx.rise(LOOK.goldPlus, 6, x, z, 1.5, 2.6, 0.5);
+    },
+  },
   soldierRevive: {
     play(fx, x, z) {
       healing(fx, x, z, 1.2, TONES.holy, LOOK.goldPlus);

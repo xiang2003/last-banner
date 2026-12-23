@@ -8,6 +8,8 @@ import { HEROES } from "../content/heroes";
 import { formIcon, PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { ENEMIES, type EnemyId } from "../content/enemies";
 import { ENEMY_ARTS, type Art, type ArtKind } from "../content/enemyArts";
+import { GENERAL_ICONS } from "../content/generalIcons";
+import { GENERAL_IDS, generalName, GENERALS, WHITE_FLAG, type GeneralId } from "../content/generals";
 import { HORSESHOE, MOUNT_IDS, mountName, MOUNTS, type MountId } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
 import { OMEN_IDS, OMENS, type OmenId } from "../content/omens";
@@ -46,6 +48,8 @@ export interface Show {
   omen?: OmenId;
   /** A giant that kneels here and is ridden, over and over (it needs soldiers too). */
   mount?: MountId;
+  /** A beaten mini-boss who kneels here and then fights for the hero, over and over (it needs soldiers too). */
+  general?: GeneralId;
   /** An enemy that attacks the hero, over and over. */
   foe?: EnemyId;
   /** The soldiers melt into their faction's giant, over and over. */
@@ -317,6 +321,19 @@ function mountShow(id: MountId): Show {
   };
 }
 
+function generalShow(id: GeneralId): Show {
+  const { move, moveText, creed, text } = GENERALS[id];
+  return {
+    id: `general-${id}`,
+    name: `${generalName(id)}・${move}`,
+    text: `${moveText}。${creed}：${text}。`,
+    icon: GENERAL_ICONS[id],
+    general: id,
+    soldiers: ["footman"],
+    crowd: 30,
+  };
+}
+
 function colossusShow(id: FactionId): Show {
   const { name, move, text } = COLOSSI[id];
   const fighters = (Object.keys(SOLDIERS) as SoldierId[]).filter(
@@ -366,6 +383,7 @@ export function sections(): Section[] {
     BONDS,
     { id: "colossi", name: "萬軍化身", icon: HUD_ICONS.wall, shows: COLOSSUS_IDS.map(colossusShow) },
     { id: "mounts", name: "坐騎", icon: HORSESHOE, shows: MOUNT_IDS.map(mountShow) },
+    { id: "generals", name: "降將", icon: WHITE_FLAG, shows: GENERAL_IDS.map(generalShow) },
     { id: "omens", name: "天降異象", icon: OMEN_ICONS.eclipse, shows: OMEN_IDS.map(omenShow) },
     {
       id: "foes",

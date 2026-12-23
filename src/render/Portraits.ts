@@ -6,16 +6,18 @@ import { CLIPS, type UnitSource } from "../assets/unitLoader";
 import type { FactionId, SoldierId } from "../content/army";
 import type { EnemyId } from "../content/enemies";
 import type { HeroId } from "../content/heroes";
+import type { GeneralId } from "../content/generals";
 import type { MountId } from "../content/mounts";
 import { applyUnitMaterials } from "./materials";
 import { TEAM_HUES } from "./teamColor";
 
-/** Who a portrait is of. Soldiers wear the colours of their star, as on the field; giants the player's. */
+/** Who a portrait is of. Soldiers wear the colours of their star, as on the field; giants and 降將 the player's. */
 export type Sitter =
   | { kind: "hero"; id: HeroId }
   | { kind: "soldier"; id: SoldierId; star?: number }
   | { kind: "enemy"; id: EnemyId }
   | { kind: "mount"; id: MountId }
+  | { kind: "general"; id: GeneralId }
   | { kind: "colossus"; id: FactionId };
 
 /** What the menus and cards ask for a picture: it is put into `img`, at once or when the model is in. */
