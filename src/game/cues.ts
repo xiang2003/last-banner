@@ -327,6 +327,11 @@ export type CueName =
   | "secretSolve"
   /** 冥燈 (a secret's boon) pulses around the hero; size = its radius. */
   | "soulLantern"
+  /** 殘旗遺志: the raising begins (size = the ring to stand in) and each shade rises. */
+  | "legacyWake"
+  | "shadeRise"
+  /** The fallen banner is up: size = how far the crowd is thrown back, value = whose it was (HERO_IDS). */
+  | "legacyRaised"
   /** 通天塔 rises out of the field; the hero goes in, comes out; a floor is cleared (size = the arena's
    *  radius, value = the floor). */
   | "towerRise"

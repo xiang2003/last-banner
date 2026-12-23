@@ -13,6 +13,7 @@ import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import type { HeroId } from "../../content/heroes";
+import type { FallenBanner } from "../../content/legacy";
 import type { StageId } from "../../content/stages";
 import { play, type Picks, type RunResult } from "./run";
 
@@ -28,6 +29,8 @@ export interface PlayJob {
   rank?: number;
   /** Enter 通天塔 at this time of the run, and climb. */
   towerAt?: number;
+  /** 殘旗遺志: the banner of the army that fell there before. */
+  banner?: FallenBanner;
 }
 
 interface Pending {
@@ -67,13 +70,14 @@ export class SimPool {
       !!job.endless,
       job.rank ?? 0,
       job.towerAt ?? null,
+      job.banner ?? null,
     ]);
     let result = this.played.get(key);
     if (!result) {
       result =
         this.size === 0
           ? Promise.resolve().then(() =>
-              play(job.picks, job.seed, job.hero, job.stage, job.endless, job.rank, job.towerAt),
+              play(job.picks, job.seed, job.hero, job.stage, job.endless, job.rank, job.towerAt, job.banner),
             )
           : new Promise<RunResult>((resolve, reject) => {
               this.queue.push({ id: this.nextId++, job, resolve, reject });

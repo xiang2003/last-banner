@@ -69,6 +69,11 @@ export class Roster {
     return this.preview(type) ? this.enlist(type, 1) : null;
   }
 
+  /** Take in one who has their stars already (殘旗遺志). Returns null when the army is full. */
+  welcome(type: SoldierId, star: number): RosterEntry | null {
+    return this.entries.length < ARMY.maxSoldiers ? this.enlist(type, star) : null;
+  }
+
   /** Every kind of soldier that could still gain a star, the highest first (then as they joined). */
   promotions(): Promotion[] {
     const out: Promotion[] = [];
