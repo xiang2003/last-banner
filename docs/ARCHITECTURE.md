@@ -254,6 +254,13 @@ renderer.setAnimationLoop
     - 鏡中之我：`omens/mirror.ts` 每步把倒影放到鏡子該映出英雄的位置。倒影是敵群裡的一員（`reflection`），`bodiless` 讓 `EnemySwarm` 不移動、不擠開他；招式借用 `enemies/arts.ts`，每把武器對應哪一招寫在 `MIRROR_ARTS`。`Hazards.crossfire` 指定誰的攻擊也會打中敵人。
     - 時光殘影：`omens/echo.ts` 記下英雄兩秒內走過的路、打出的傷害（`guard`）和武器發出的提示（`Omen.heard`，由 `Session` 給武器的 `ctx.cues` 轉來），時間到就重播。
     - 兩者都用 `src/render/HeroDouble.ts` 複製英雄的模型，再由 `MirrorView.ts`、`EchoView.ts` 決定顏色與標記。`Omen.over` 讓異象可以提早結束。
+  - 異界裂縫：
+    - 規則：`src/content/rifts.ts`（時間、三個世界的文字、星數門檻、光線、地面與景物）、`src/game/rift/Rift.ts`（何時裂開、進出、計分、獎勵）、`worlds.ts`（每個世界一個類別：`start`、`update`，可選的 `heading` 決定小兵往哪走，`lure` 是玩家此刻會去的地方，給機器人與圖鑑用）、`riftCues.ts`。
+    - 收起戰場：`src/game/aside.ts` 的 `putFieldAside` 把敵人、寶石、寶箱、掉落物整組收走，回來時照原樣放回，所有計時往後延；通天塔也用它。士兵用 `Army.gather`／`release` 收放，不會因此復活。
+    - 掛鉤：`Session` 在英雄移動之後呼叫 `rift.step()`，之後才讀英雄的位置，因為他可能已經在別的地方（`RIFT.place`，離戰場 6 公里）。`rift.inside` 時，武器、士兵、導演、異象、首領與關卡機關都不跑，危險區只畫不傷人。`EnemySwarm.girth` 讓小人站得更密。
+    - 畫面和聲音：`src/render/RiftView.ts`（裂縫、心火、金幣）、`riftSpectacles.ts`、`src/feel/riftResponses.ts`、`src/ui/RiftHud.ts`；`main.ts` 的 `rift.onMove` 換掉天色、地面與景物，並藏起戰場的地標。圖鑑用 `src/fxPreview/RiftShow.ts` 直接跑世界的規則。
+    - 去過的世界與最佳成績存在 `SaveData.rifts`，舊存檔讀成空的。
+    - 模擬：預設不裂開，`rifts: true` 才有（`SIM_RIFTS=all` 全部打開）；`src/game/rifts.sim.test.ts` 比較有與沒有，並統計每個世界的星數。
   - 殘旗遺志：
     - `src/content/legacy.ts`：所有數值、殘旗的資料格式、旗色與圖示。`src/game/Legacy.ts`：場上的規則（位置、升旗、亡魂、代數、留下什麼）。`src/game/inheritance.ts`：一局最好的東西、繼承的卡片、效果與文字。
     - `src/render/LegacyView.ts` 畫旗、武器、圈與光柱，並藏起擋住它的樹石；`src/render/legacySpectacles.ts` 是三個時刻的特效；亡魂的顏色在 `vat.ts`（人群）與 `EnemyModels.ts`（精英）。

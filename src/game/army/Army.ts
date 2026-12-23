@@ -407,19 +407,22 @@ export class Army {
     this.writeBlockers();
   }
 
-  /** 萬軍化身: every soldier goes into `giant`, the fallen too (in it they are back on their feet). */
-  gather(giant: GiantBody): void {
+  /**
+   * 萬軍化身: every soldier goes into `giant`, the fallen too (in it they are back on their feet; without
+   * `raise` they lie where they are: 異界裂縫 leaves the army behind like this).
+   */
+  gather(giant: GiantBody, raise = true): void {
     this.within = giant;
-    for (const s of this.soldiers) if (s.fallen) s.revive(ARMY.reviveHp);
+    for (const s of this.soldiers) if (raise && s.fallen) s.revive(ARMY.reviveHp);
     this.stow(giant);
     this.writeBlockers();
   }
 
   /** They step out of the giant, round the hero at (x, z); whoever fell in it gets up. */
-  release(x: number, z: number): void {
+  release(x: number, z: number, raise = true): void {
     this.within = null;
     for (const s of this.soldiers) {
-      if (s.fallen) s.revive(ARMY.reviveHp);
+      if (raise && s.fallen) s.revive(ARMY.reviveHp);
       s.object.visible = true;
     }
     this.layoutSlots();

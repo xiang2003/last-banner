@@ -1,0 +1,116 @@
+import { RIFT_IDS, type RiftId } from "../content/rifts";
+import type { RiftCue } from "../game/rift/riftCues";
+import type { Spectacle } from "./spectacles";
+import { MARK } from "./vfx/Marks";
+import { TONES, type Tone } from "./vfx/palette";
+import { SPARK, sparkLook } from "./vfx/Sparks";
+
+/** The moments of 異界裂縫 on the field; spread into SPECTACLES. The rift itself is RiftView's. */
+
+/** Each world's own light. */
+const RIFT_TONES: Readonly<Record<RiftId, Tone>> = {
+  lilliput: TONES.wind,
+  hunt: TONES.fire,
+  dream: TONES.arcane,
+};
+const toneAt = (index: number) => RIFT_TONES[RIFT_IDS[Math.round(index) % RIFT_IDS.length]];
+
+const GLITTER = sparkLook({ color: 0xffffff, endColor: 0xffd36a, life: 0.8, size: 0.13, endSize: 0.03 });
+const MOTES = sparkLook({ color: 0xffffff, endColor: 0xa864ff, life: 0.7, size: 0.14, endSize: 0.03 });
+const DUST = sparkLook({
+  shape: SPARK.puff,
+  color: 0xe4dcb4,
+  endColor: 0x9a9a6c,
+  life: 0.35,
+  size: 0.2,
+  endSize: 0.4,
+});
+/** What is left of tiny people. */
+const BITS = sparkLook({
+  color: 0xff7a4a,
+  endColor: 0x6e4028,
+  life: 0.4,
+  size: 0.12,
+  gravity: 12,
+  solid: true,
+});
+const EMBER = sparkLook({ color: 0xecc8ff, endColor: 0x6b2cc0, life: 0.6, size: 0.18, endSize: 0.04 });
+
+export const RIFT_SPECTACLES: Record<RiftCue, Spectacle> = {
+  riftOpen: {
+    play(fx, x, z, _size, index) {
+      const tone = toneAt(index);
+      fx.mark(MARK.shock, x, z, 3.4, 0.6, tone, { from: 0.1, param: 0.12 });
+      fx.mark(MARK.cracks, x, z, 1.7, 1.2, tone, { alpha: 0.8 });
+      fx.spiral(MOTES, 18, x, z, 2.6, 0.4, 2.6, 1.4, 0.2, 2);
+    },
+  },
+  riftClose: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 1.8, 0.4, TONES.arcane, { from: 0.2, param: 0.1, alpha: 0.7 });
+      fx.rise(MOTES, 8, x, z, 0.6, 1.8, 0.3);
+    },
+  },
+  riftEnter: {
+    play(fx, x, z, _size, index) {
+      const tone = toneAt(index);
+      fx.mark(MARK.shock, x, z, 13, 1.1, tone, { from: 0.04, param: 0.05, alpha: 0.8 });
+      fx.mark(MARK.shock, x, z, 13, 1.3, tone, { from: 0.04, param: 0.03, alpha: 0.5, delay: 0.18 });
+      fx.rise(MOTES, 14, x, z, 1.4, 2.2, 0.3);
+    },
+  },
+  riftLeave: {
+    play(fx, x, z, _size, stars) {
+      const tone = stars > 0 ? TONES.holy : TONES.steel;
+      fx.mark(MARK.shock, x, z, 7, 0.7, tone, { from: 0.06, param: 0.08, alpha: 0.8 });
+      fx.burst(GLITTER, 6 + 6 * stars, x, 0.6, z, 3, 3);
+    },
+  },
+  riftStar: {
+    play(fx, x, z, _size, stars) {
+      fx.mark(MARK.shock, x, z, 2 + 0.5 * stars, 0.5, TONES.holy, { from: 0.2, param: 0.12, follow: true });
+      fx.pillar(x, z, TONES.holy, 0.16, 0.9, 8, { follow: true, alpha: 0.6 });
+      fx.rise(GLITTER, 10, x, z, 1, 2.4, 0.2, true);
+    },
+  },
+  riftTread: {
+    most: 4,
+    play(fx, x, z, r, flat) {
+      fx.mark(MARK.shock, x, z, r, 0.25, TONES.earth, { from: 0.3, param: 0.14, alpha: 0.6 });
+      fx.burst(DUST, 2, x, 0.1, z, 1.8, 0.4);
+      if (flat > 0) fx.burst(BITS, Math.min(9, 2 + flat), x, 0.15, z, 2.6, 3.4);
+    },
+  },
+  riftCatch: {
+    most: 5,
+    play(fx, x, z, r, worth) {
+      const tone = worth > 1 ? TONES.holy : TONES.fire;
+      fx.mark(MARK.shock, x, z, 0.9 * r, 0.3, tone, { from: 0.2, param: 0.16 });
+      fx.burst(GLITTER, 3 + 2 * worth, x, 0.7, z, 2.4, 2.8);
+    },
+  },
+  riftGold: {
+    play(fx, x, z) {
+      fx.pillar(x, z, TONES.holy, 0.3, 1, 10, { alpha: 0.7 });
+      fx.rise(GLITTER, 8, x, z, 0.6, 2, 0.3);
+    },
+  },
+  riftFlame: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 1.4, 0.35, TONES.arcane, { from: 0.2, param: 0.14 });
+      fx.rise(EMBER, 9, x, z, 0.5, 2.6, 0.25);
+    },
+  },
+  riftLeap: {
+    play(fx, x, z, r) {
+      fx.mark(MARK.rune, x, z, r, 1.2, TONES.arcane, { param: 0.7, alpha: 0.6, from: 0.5 });
+    },
+  },
+  riftBlow: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 2.4, 0.4, TONES.arcane, { from: 0.15, param: 0.16 });
+      fx.mark(MARK.cracks, x, z, 1.9, 0.9, TONES.arcane);
+      fx.burst(EMBER, 8, x, 0.6, z, 3, 2);
+    },
+  },
+};

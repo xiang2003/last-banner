@@ -13,6 +13,8 @@ import { GENERAL_IDS, WHITE_FLAG } from "./generals";
 import { HORSESHOE, MOUNT_IDS } from "./mounts";
 import { OMEN_IDS } from "./omens";
 import { MAX_RANK } from "./ranks";
+import { RIFT_ICON } from "./riftIcons";
+import { RIFT_IDS } from "./rifts";
 import { SECRET_IDS } from "./secrets";
 import { STAGE_IDS, stageDef } from "./stages";
 
@@ -143,6 +145,24 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     merit: 150,
     goal: GENERAL_IDS.length,
     count: (s) => s.generals.length,
+  },
+  {
+    id: "rift",
+    name: "別有洞天",
+    art: RIFT_ICON,
+    text: "走進一道異界裂縫",
+    merit: 30,
+    goal: 1,
+    count: (s) => Object.keys(s.rifts).length,
+  },
+  {
+    id: "allRifts",
+    name: "三界稱雄",
+    art: recoloured(RIFT_ICON, { v: 0xffc84a, d: 0x8a4a1c }),
+    text: "在每一個異界都拿到三顆星",
+    merit: 150,
+    goal: 3 * RIFT_IDS.length,
+    count: (s) => Object.values(s.rifts).reduce((sum, best) => sum + best.stars, 0),
   },
   {
     id: "kills10k",

@@ -481,6 +481,8 @@ body {
   gap: 18px;
   background: rgb(8 6 12 / 0.55);
   pointer-events: auto;
+  /* Over whatever notice is still up (z-index 1). */
+  z-index: 2;
 }
 
 .ui-modal-title {
@@ -2286,6 +2288,32 @@ html {
 
 .ui-omen.coming .ui-omen-fill {
   opacity: 0.4;
+}
+
+/* 異界裂縫: what counts in there, and the stars for it. */
+.ui-rift .ui-omen-name {
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-rift-stars {
+  display: flex;
+  gap: 1px;
+}
+
+.ui-rift-star {
+  color: #5c5468;
+}
+
+.ui-rift-star.won {
+  color: var(--ui-gold);
+  text-shadow: 0 0 6px rgb(255 200 80 / 0.7);
+  animation: ui-rift-star 0.45s ease-out;
+}
+
+@keyframes ui-rift-star {
+  from {
+    transform: scale(2.1);
+  }
 }
 
 /* What is coming and what to do. */

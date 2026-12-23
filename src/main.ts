@@ -21,7 +21,8 @@ import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
 import { secretClearings } from "./content/secrets";
 import { BOSS_SUMMONS, stageEnemies } from "./content/stageEnemies";
 import type { TowerBossId } from "./content/tower";
-import { DEFAULT_STAGE, STAGES, type StageId } from "./content/stages";
+import { RIFT, RIFTS, type RiftId } from "./content/rifts";
+import { DEFAULT_STAGE, STAGES, type StageId, type StageLook } from "./content/stages";
 import { FrameProfile, type ProfileSummary } from "./debug/FrameProfile";
 import { Hud } from "./debug/Hud";
 import { Feel } from "./feel/Feel";
@@ -52,6 +53,7 @@ import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
 import { LegacyView } from "./render/LegacyView";
 import { RelicView } from "./render/RelicView";
+import { RiftView } from "./render/RiftView";
 import { Effects } from "./render/Effects";
 import { EnemyModels } from "./render/EnemyModels";
 import { FollowCamera } from "./render/FollowCamera";
@@ -90,6 +92,8 @@ const SAVER_FX = 0.5;
 const CHALLENGER_FROM = 45;
 /** Seconds between enemies baked ahead of a run while the menus are up. */
 const BAKE_EVERY = 0.15;
+/** How far the scenery of another world reaches from its middle (m). */
+const RIFT_EXTENT = 80;
 /** The soldier already standing on the title screen (the default hero's own). */
 const TITLE_SOLDIERS: readonly SoldierId[] = ["footman"];
 
@@ -220,16 +224,20 @@ async function main(): Promise<void> {
   /** Each stage's scenery, built the first time it is fought on. */
   const sceneries = new Map<StageId, THREE.Object3D>();
   let dressed: StageId | null = null;
+  /** Sky, light and floor. */
+  const dress = (look: StageLook) => {
+    sky.setHex(look.sky);
+    ambient.color.setHex(look.ambient[0]);
+    ambient.groundColor.setHex(look.ambient[1]);
+    sun.color.setHex(look.sun);
+    ground.use(look);
+  };
   /** Light, floor and scenery for a stage. */
   const dressStage = (id: StageId) => {
     if (id === dressed) return;
     dressed = id;
     const stage = STAGES[id];
-    sky.setHex(stage.look.sky);
-    ambient.color.setHex(stage.look.ambient[0]);
-    ambient.groundColor.setHex(stage.look.ambient[1]);
-    sun.color.setHex(stage.look.sun);
-    ground.use(stage.look);
+    dress(stage.look);
     for (const object of sceneries.values()) object.visible = false;
     let scenery = sceneries.get(id);
     if (!scenery && sceneryModels) {
@@ -365,7 +373,7 @@ async function main(): Promise<void> {
     session.omens,
     swarm,
     { sky, ambient, sun },
-    () => STAGES[dressed!].look,
+    () => (session.rift.inside ? session.rift.def : STAGES[dressed!]).look,
     CONFIG.enemyCapacity,
   );
   omenView.wear(heroAsset);
@@ -390,8 +398,11 @@ async function main(): Promise<void> {
   scene.add(generalView.group, challengeView.group);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
   const outside = new THREE.Group();
-  outside.add(ground.object, ventView.group, poolView.group, pillarView.group, bannerView.group);
-  outside.add(secretView.group, legacyView.group);
+  /** What is the battlefield's own, and not to be met behind a rift. */
+  const landmarks = new THREE.Group();
+  landmarks.add(ventView.group, poolView.group, pillarView.group, bannerView.group);
+  landmarks.add(secretView.group, legacyView.group);
+  outside.add(ground.object, landmarks);
   scene.add(outside, towerView.group);
   session.tower.onMove = () => {
     const { inside } = session.tower;
@@ -399,6 +410,41 @@ async function main(): Promise<void> {
     const scenery = sceneries.get(session.stageId);
     if (scenery) scenery.visible = !inside;
     scene.background = inside ? VOID : sky;
+    follow.snapTo(hero.position);
+  };
+  // 異界裂縫: another floor, light and scenery, far off from the battlefield.
+  const riftView = new RiftView(session.rift, swarm);
+  scene.add(riftView.group);
+  const worlds = new Map<RiftId, THREE.Object3D>();
+  /** What stands in world `id`; built while the rift to it is open. */
+  const worldScenery = (id: RiftId): THREE.Object3D | undefined => {
+    let object = worlds.get(id);
+    if (!object && sceneryModels) {
+      const set = RIFTS[id].scenery;
+      object = buildScenery(sceneryModels, planScenery(set, seededRng(77), RIFT_EXTENT), set);
+      object.position.set(RIFT.place.x, 0, RIFT.place.z);
+      object.visible = false;
+      worlds.set(id, object);
+      scene.add(object);
+      void renderer.compileAsync(object, follow.camera, scene);
+    }
+    return object;
+  };
+  session.rift.ready = (id) => id !== "dream" || assets.hasEnemy(session.stage.finalBoss);
+  let elsewhere = false;
+  session.rift.onMove = () => {
+    const { inside, id, def } = session.rift;
+    if (inside === elsewhere) return;
+    elsewhere = inside;
+    const scenery = sceneries.get(session.stageId);
+    if (scenery) scenery.visible = !inside;
+    landmarks.visible = !inside;
+    for (const object of worlds.values()) object.visible = false;
+    const there = inside ? worldScenery(id) : undefined;
+    if (there) there.visible = true;
+    ground.object.position.set(inside ? RIFT.place.x : 0, 0, inside ? RIFT.place.z : 0);
+    dress(inside ? def.look : session.stage.look);
+    omenView.reset();
     follow.snapTo(hero.position);
   };
   session.onRestart = () => {
@@ -885,6 +931,7 @@ async function main(): Promise<void> {
     legacyView.update(hero.position.x, hero.position.z, time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
     omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
+    riftView.update(time.value);
     foreseeColossus();
     colossusView.update(time.value);
     mountView.update(time.value);
@@ -908,7 +955,8 @@ async function main(): Promise<void> {
     else shake.update(dt);
     follow.setShake(shake.x, shake.y);
     follow.update(hero.position, dt);
-    ground.follow(hero.position.x, hero.position.z);
+    const { x: groundX, z: groundZ } = ground.object.position;
+    ground.follow(hero.position.x - groundX, hero.position.z - groundZ);
     if (menu) {
       hero.pose(dt);
       menuCamera.update(hero.position, menuPose(menu, innerWidth, innerHeight), view.width, view.height, dt);
@@ -933,7 +981,8 @@ async function main(): Promise<void> {
     if (mode !== "loading" && bakeClock >= BAKE_EVERY) {
       bakeClock = 0;
       // The next floors' bosses long before one stands on them.
-      const { tower, challenge, elapsed } = session;
+      const { tower, challenge, elapsed, rift } = session;
+      if (rift.phase === "open") worldScenery(rift.id);
       if (tower.phase !== "none") assets.wantEnemies(callers(tower.coming));
       // Whoever will call the hero out is from another battlefield: he does not come before his looks do.
       else if (mode === "run" && elapsed > CHALLENGER_FROM) assets.wantEnemies([challenge.id]);

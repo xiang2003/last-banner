@@ -2,6 +2,7 @@ import { SOLDIERS } from "../content/army";
 import { ENEMIES, type EnemyDef } from "../content/enemies";
 import { DUEL } from "../content/generals";
 import { LEGACY } from "../content/legacy";
+import { DREAM } from "../content/rifts";
 import type { EnemySwarm } from "./EnemySwarm";
 import type { Gems } from "./Gems";
 import { recipesInReach } from "./fusion";
@@ -10,6 +11,7 @@ import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
 import { Mountain } from "./omens/mountain";
 import type { Offer } from "./progression";
+import { Dream } from "./rift/worlds";
 import type { Session } from "./Session";
 
 /**
@@ -218,6 +220,8 @@ const MOUNT_NEAR = 3.5;
 const MOUNT_HP = 0.25;
 /** It lets a crowd turn it aside less than on other ways. */
 const MOUNT_WILL = 4;
+/** And hardly at all on the way to a rift: whatever chases it stays behind there. */
+const RIFT_WILL = 14;
 /** As near as it goes to a general on his knee (m). */
 const BESIDE = 1;
 
@@ -229,6 +233,46 @@ function towardMount({ mounts, hero }: Session): [number, number] | null {
   const dz = beast.z - hero.position.z;
   const d = Math.hypot(dx, dz) || 1;
   return d < beast.left * hero.speed * 0.7 ? [dx / d, dz / d] : null;
+}
+
+/** Through a rift the bot goes whenever it is in time: nobody dies in there. */
+function towardRift({ rift, hero, time }: Session): [number, number] | null {
+  if (rift.phase !== "open") return null;
+  const dx = rift.x - hero.position.x;
+  const dz = rift.z - hero.position.z;
+  const d = Math.hypot(dx, dz) || 1;
+  return d < (rift.closesAt - time) * hero.speed * 0.8 ? [dx / d, dz / d] : null;
+}
+
+/** 異界裂縫: in the other world it runs for whatever counts there, and out of the sleeper's way (m). */
+const HIS_WAY = 4.5;
+function explore(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector): void {
+  const { rift, hero } = session;
+  const spot = rift.lure();
+  if (!spot) {
+    runDown(session, swarm, gems, move);
+    return;
+  }
+  const { x, z } = hero.position;
+  const d = Math.hypot(spot.x - x, spot.z - z) || 1;
+  move.x = (spot.x - x) / d;
+  move.z = (spot.z - z) / d;
+  const { world } = rift;
+  if (!(world instanceof Dream)) return;
+  const shun = (fromX: number, fromZ: number, reach: number) => {
+    const off = Math.hypot(x - fromX, z - fromZ) || 1e-3;
+    const fear = 2.2 * Math.max(0, 1 - off / reach);
+    // Round him rather than straight back.
+    const side = Math.sign((x - fromX) * move.z - (z - fromZ) * move.x) || 1;
+    move.x += (fear * (x - fromX - 0.6 * side * (z - fromZ))) / off;
+    move.z += (fear * (z - fromZ + 0.6 * side * (x - fromX))) / off;
+  };
+  const i = swarm.indexOf(world.uid);
+  if (i >= 0) shun(swarm.x[i], swarm.z[i], HIS_WAY);
+  if (world.landing) shun(world.landing.x, world.landing.z, DREAM.wide + 1.5);
+  const length = Math.hypot(move.x, move.z) || 1;
+  move.x /= length;
+  move.z /= length;
 }
 
 /** On a mount: how far ahead and how wide the bot looks for a crowd to run down (m). */
@@ -307,11 +351,16 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     runDown(session, swarm, gems, move);
     return;
   }
+  if (session.rift.inside) {
+    explore(session, swarm, gems, move);
+    return;
+  }
   // 叫陣: whatever lies outside the ring has to wait.
   const { rages } = session.challenge;
   const relic = rages ? null : towardRelic(session);
   const beast = towardMount(session);
-  const out = escape(session.hazards, hero, session.time, relic ?? beast);
+  const gap = towardRift(session);
+  const out = escape(session.hazards, hero, session.time, gap ?? relic ?? beast);
   if (out) {
     const d = Math.hypot(out[0], out[1]) || 1;
     move.x = out[0] / d;
@@ -323,6 +372,13 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     return;
   }
   if (spar(session, swarm, move)) return;
+  if (gap) {
+    const { x, z } = session.rift;
+    const near = Math.hypot(x - hero.position.x, z - hero.position.z) < MOUNT_NEAR;
+    if (near) [move.x, move.z] = gap;
+    else makeFor(gap, hero, swarm, move, RIFT_WILL);
+    return;
+  }
   if (relic) {
     makeFor(relic, hero, swarm, move);
     return;

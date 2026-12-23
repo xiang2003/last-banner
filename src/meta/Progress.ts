@@ -20,6 +20,7 @@ import { EVOLUTIONS, formsOf, type FormId } from "../content/evolutions";
 import type { FallenBanner } from "../content/legacy";
 import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes";
 import { MAX_RANK, RANKS, RANK_MERIT } from "../content/ranks";
+import { RIFT_IDS, type RiftId } from "../content/rifts";
 import { COLOSSUS_IDS } from "../content/colossi";
 import { GENERAL_IDS, type GeneralId } from "../content/generals";
 import { MOUNT_IDS, type MountId } from "../content/mounts";
@@ -29,6 +30,7 @@ import { DEFAULT_STAGE, LAST_STAGE, STAGE_IDS, stageDef, type StageId } from "..
 import { LESSON_IDS, type LessonId } from "../content/tutorial";
 import type { WeaponId } from "../content/upgrades";
 import type { RunReport } from "../game/Session";
+import type { RiftRecord } from "../game/rift/Rift";
 import type { TowerRecord } from "../game/tower/Tower";
 import { bookBanner, readBanners, type FallenBanners } from "./fallenBanners";
 
@@ -90,6 +92,8 @@ export interface SaveData {
   mounts: MountId[];
   /** 降將 who have served. */
   generals: GeneralId[];
+  /** 異界裂縫: the best visit to each world. */
+  rifts: Partial<Record<RiftId, RiftBest>>;
   /** First-run hints learned (or skipped); the tutorial shows the others. */
   lessons: LessonId[];
   /** Heroes that have won a run. */
@@ -105,6 +109,12 @@ export interface SaveData {
   tower: { best: Partial<Record<HeroId, number>>; holder: HeroId | null };
   /** 殘旗遺志: the banner left on each battlefield where an army fell. */
   legacies: FallenBanners;
+}
+
+/** The most stars and the highest count in one of 異界裂縫's worlds. */
+export interface RiftBest {
+  stars: number;
+  score: number;
 }
 
 /** The daily challenge: today's best attempt (for `date`), and the tally over all days. */
@@ -139,6 +149,7 @@ export function emptySave(): SaveData {
     colossi: [],
     mounts: [],
     generals: [],
+    rifts: {},
     lessons: [],
     heroWins: [],
     ranks: {},
@@ -226,6 +237,12 @@ export function readSave(raw: unknown): SaveData | null {
   save.colossi = known(data.colossi, COLOSSUS_IDS);
   save.mounts = known(data.mounts, MOUNT_IDS);
   save.generals = known(data.generals, GENERAL_IDS);
+  const rifts = (typeof data.rifts === "object" && data.rifts) as Record<string, unknown> | false;
+  for (const id of rifts ? RIFT_IDS : []) {
+    const visit = (rifts as Record<string, Partial<RiftBest> | undefined>)[id];
+    if (visit && typeof visit === "object")
+      save.rifts[id] = { stars: Math.min(count(visit.stars), 3), score: count(visit.score) };
+  }
   // Saves from before there was a tutorial: whoever has fought a run knows how to play.
   save.lessons =
     "lessons" in data ? known(data.lessons, LESSON_IDS) : save.records.runs > 0 ? [...LESSON_IDS] : [];
@@ -316,6 +333,8 @@ export interface RunOutcome {
   endless: { seconds: number; kills: number; best: EndlessBest | null } | null;
   /** A run that went into 通天塔: how far, and the best of any hero before it. */
   tower?: TowerRecord & { best: number };
+  /** The worlds behind 異界裂縫 it has been to, each with the highest count before (0: a first visit). */
+  rifts: (RiftRecord & { best: number })[];
   /** 殘旗遺志: the banner this run left on its battlefield, if it did. */
   legacy: FallenBanner | null;
   /** Names of the stages this run's win opened. */
@@ -538,6 +557,11 @@ export class Progress {
     d.colossi = [...new Set([...d.colossi, ...(report.colossi ?? [])])];
     d.mounts = [...new Set([...d.mounts, ...(report.mounts ?? [])])];
     d.generals = [...new Set([...d.generals, ...(report.generals ?? [])])];
+    const rifts = (report.rifts ?? []).map((visit) => {
+      const { stars, score } = d.rifts[visit.id] ?? { stars: 0, score: 0 };
+      d.rifts[visit.id] = { stars: Math.max(stars, visit.stars), score: Math.max(score, visit.score) };
+      return { ...visit, best: score };
+    });
     const closed = STAGE_IDS.filter((id) => !this.stageOpen(id));
     const before = openedFactions(d.cleared);
     const soldiersBefore = openedSoldiers(d.cleared);
@@ -613,6 +637,7 @@ export class Progress {
       discovered: after - codexBefore,
       endless,
       tower,
+      rifts,
       legacy,
       opened,
       joined,

@@ -35,6 +35,8 @@ export interface PlayJob {
   onFoot?: boolean;
   /** Beaten mini-bosses offer themselves, and the bot takes them (降將). */
   generals?: boolean;
+  /** 異界裂縫 open, and the bot goes through. */
+  rifts?: boolean;
 }
 
 interface Pending {
@@ -77,6 +79,7 @@ export class SimPool {
       job.banner ?? null,
       !!job.onFoot,
       !!job.generals,
+      !!job.rifts,
     ]);
     let result = this.played.get(key);
     if (!result) {
@@ -94,6 +97,7 @@ export class SimPool {
                 job.banner,
                 job.onFoot,
                 job.generals,
+                job.rifts,
               ),
             )
           : new Promise<RunResult>((resolve, reject) => {

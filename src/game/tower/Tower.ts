@@ -15,6 +15,7 @@ import {
 } from "../../content/tower";
 import { WEAPONS, type WeaponId } from "../../content/upgrades";
 import { defaultRng, deriveSeed, seededRng, shuffled, type Rng } from "../../util/rng";
+import { putFieldAside } from "../aside";
 import type { Banners } from "../Banners";
 import type { Chests } from "../Chests";
 import { createBossBrain, type BossBrain } from "../enemies/bosses";
@@ -62,14 +63,6 @@ export type TowerPhase = "none" | "gate" | "fight" | "rest";
 
 /** How close to the arena's edge the hero can stand. */
 const HERO_EDGE = 0.5;
-
-/** A brain's own deadlines (its fields named …At, …Until, …By and …Lands) wait along with it. */
-function delay(brain: BossBrain, seconds: number): void {
-  const fields = brain as unknown as Record<string, unknown>;
-  for (const [key, value] of Object.entries(fields))
-    if (typeof value === "number" && value > 0 && /(At|Until|By|Lands)$/.test(key))
-      fields[key] = value + seconds;
-}
 
 /**
  * 通天塔: the gate on the field, the floors behind it, and the field waiting meanwhile. The session
@@ -351,18 +344,8 @@ export class Tower {
 
   /** Go in: the field stands still, and nothing of it follows. */
   private enter(): void {
-    const { hero, swarm, army, gems, chests, crystals, relics, banners, hazards, effects, time } = this.host;
-    const things = [gems, chests, crystals, relics, banners].map((t) => t.putAside());
-    const crowd = swarm.putAside();
-    const { summonCap } = swarm;
-    const outsideRng = swarm.useRng(() => this.rng());
-    this.field = (seconds) => {
-      for (const back of things) back();
-      crowd(seconds);
-      swarm.summonCap = summonCap;
-      swarm.useRng(outsideRng);
-      for (const brain of this.host.bosses) delay(brain, seconds);
-    };
+    const { hero, swarm, army, hazards, effects, time } = this.host;
+    this.field = putFieldAside(this.host, () => this.rng());
     this.leftAt = time.value;
     swarm.summonCap = TOWER.summonCap;
     hazards.clear();

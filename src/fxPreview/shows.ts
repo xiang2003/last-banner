@@ -13,6 +13,8 @@ import { GENERAL_IDS, generalName, GENERALS, WHITE_FLAG, type GeneralId } from "
 import { HORSESHOE, MOUNT_IDS, mountName, MOUNTS, type MountId } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
 import { OMEN_IDS, OMENS, type OmenId } from "../content/omens";
+import { RIFT_ICON, RIFT_ICONS } from "../content/riftIcons";
+import { RIFT_IDS, RIFTS, type RiftId } from "../content/rifts";
 import { RELICS } from "../content/relics";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
 import type { CueName } from "../game/cues";
@@ -50,7 +52,9 @@ export interface Show {
   mount?: MountId;
   /** A beaten mini-boss who kneels here and then fights for the hero, over and over (it needs soldiers too). */
   general?: GeneralId;
-  /** An enemy that attacks the hero, over and over. */
+  /** A world behind 異界裂縫 that the hero plays, over and over. */
+  rift?: RiftId;
+  /** An enemy that attacks the hero, over and over (or, in a rift, the one who dreams it). */
   foe?: EnemyId;
   /** The soldiers melt into their faction's giant, over and over. */
   colossus?: FactionId;
@@ -306,6 +310,20 @@ function omenShow(id: OmenId): Show {
   };
 }
 
+function riftShow(id: RiftId): Show {
+  const { name, goal, counts, marks } = RIFTS[id];
+  return {
+    id: `rift-${id}`,
+    name,
+    text: `${goal}。${counts} ${marks.join("、")} 各得一顆星。`,
+    icon: RIFT_ICONS[id],
+    rift: id,
+    foe: id === "dream" ? "lichKing" : undefined,
+    crowd: 0,
+    runs: true,
+  };
+}
+
 function mountShow(id: MountId): Show {
   const { trait, text } = MOUNTS[id];
   return {
@@ -385,6 +403,7 @@ export function sections(): Section[] {
     { id: "mounts", name: "坐騎", icon: HORSESHOE, shows: MOUNT_IDS.map(mountShow) },
     { id: "generals", name: "降將", icon: WHITE_FLAG, shows: GENERAL_IDS.map(generalShow) },
     { id: "omens", name: "天降異象", icon: OMEN_ICONS.eclipse, shows: OMEN_IDS.map(omenShow) },
+    { id: "rifts", name: "異界裂縫", icon: RIFT_ICON, shows: RIFT_IDS.map(riftShow) },
     {
       id: "foes",
       name: "敵人的招式",

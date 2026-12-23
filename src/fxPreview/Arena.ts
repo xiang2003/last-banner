@@ -7,6 +7,7 @@ import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES, type EnemyId } from "../content/enemies";
 import type { GeneralId } from "../content/generals";
 import type { MountId } from "../content/mounts";
+import { LILLIPUT } from "../content/rifts";
 import { CRIT, PASSIVES } from "../content/upgrades";
 import { Feel } from "../feel/Feel";
 import { Army } from "../game/army/Army";
@@ -30,6 +31,7 @@ import { viewHeightFor } from "../render/viewFit";
 import { GeneralShow } from "./GeneralShow";
 import { ColossusShow, MountShow, type GiantShow } from "./GiantShows";
 import { OmenShow } from "./OmenShow";
+import { RiftShow } from "./RiftShow";
 import type { Beat, Show } from "./shows";
 
 /** Game pixels per metre, as in a run. */ import { FoeShow, type FoeLook } from "./FoeShow";
@@ -84,6 +86,7 @@ export class Arena {
   private readonly omen?: OmenShow;
   private readonly giant?: GiantShow;
   private readonly foe?: FoeShow;
+  private readonly rift?: RiftShow;
   private readonly ctx: CombatContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
   private follow!: FollowCamera;
@@ -113,13 +116,13 @@ export class Arena {
     const vats = { skeleton: kit.enemy, ...(look?.vat && { [show.foe!]: look.vat }) };
     this.swarm = new EnemySwarm(enemyKinds(vats), this.time, {
       ...gameSwarmOptions(),
-      capacity: 120,
+      capacity: show.rift ? LILLIPUT.crowd : 120,
     });
     this.swarm.onDeath = (x, z, kind, i) => {
       this.omen?.omens.died(x, z, kind, i);
       this.cues.emit("enemyDeath", x, z, 0, kind);
     };
-    this.shadows = new BlobShadows(160);
+    this.shadows = new BlobShadows(LILLIPUT.crowd + 40);
     this.group.add(this.hero.object, this.swarm.group, this.shadows.mesh, this.effects.group);
 
     if (show.weapon) {
@@ -164,7 +167,12 @@ export class Arena {
       else this.giant = new ColossusShow(source, parts);
       this.group.add(this.giant.group);
     }
-    if (show.foe && look) {
+    if (show.rift) {
+      const { hero, swarm, cues } = this;
+      const dreamer = show.foe && look ? { id: show.foe, look } : null;
+      this.rift = new RiftShow(show.rift, dreamer, { hero, swarm, cues });
+      this.group.add(this.rift.group);
+    } else if (show.foe && look) {
       const { hero, swarm, effects, cues } = this;
       this.foe = new FoeShow(show.foe, look, { hero, swarm, effects, cues });
       this.group.add(this.foe.group);
@@ -221,17 +229,19 @@ export class Arena {
   }
 
   update(dt: number): void {
-    const { hero, swarm, army, weapon, omen, giant, ctx, effects, show } = this;
+    const { hero, swarm, army, weapon, omen, giant, rift, ctx, effects, show } = this;
     const now = (this.time.value += dt);
     if (show.runs) {
       const a = (now * hero.speed) / (show.runs === true ? LAP : show.runs);
       this.move.x = Math.cos(a);
       this.move.z = Math.sin(a);
     }
-    hero.update(dt, omen?.steer(this.move, dt, now) ?? giant?.steer(this.move) ?? this.move, now);
+    const { move } = this;
+    hero.update(dt, omen?.steer(move, dt, now) ?? giant?.steer(move) ?? rift?.steer(move) ?? move, now);
     const { x, z } = hero.position;
     this.refill(x, z);
     omen?.update(dt, now, enemyHpAt(HP_AT));
+    rift?.update(dt, now);
     swarm.update(
       dt * (omen?.omens.pace ?? 1),
       x,

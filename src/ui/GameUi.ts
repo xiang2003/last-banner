@@ -6,6 +6,7 @@ import { MENU_ICONS } from "../content/menuIcons";
 import { generalName, GENERALS, WHITE_FLAG, type GeneralId } from "../content/generals";
 import { HORSESHOE } from "../content/mounts";
 import { RELICS, type RelicId } from "../content/relics";
+import { RIFT_ICON } from "../content/riftIcons";
 import type { Floor } from "../content/tower";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Army } from "../game/army/Army";
@@ -26,7 +27,7 @@ import { draftCard, evolveTitle } from "./draftCard";
 import { bannerLeft, legacyTitle } from "./legacyUi";
 import { LoadoutBar } from "./LoadoutBar";
 import { version } from "../../package.json";
-import { endTitle, runRecord, sourceName, dpsText, modeName, towerText } from "./runRecord";
+import { endTitle, riftText, runRecord, sourceName, dpsText, modeName, towerText } from "./runRecord";
 import { GeneralCard } from "./GeneralCard";
 import { edgePoint, type PointerBox } from "./edgePointer";
 import { hudIcon } from "./hudIcon";
@@ -34,6 +35,7 @@ import { SynergyPanel } from "./SynergyPanel";
 import { TowerHud, towerTitle } from "./TowerHud";
 import { ColossusButton } from "./ColossusButton";
 import { OmenHud } from "./OmenHud";
+import { RiftHud } from "./RiftHud";
 
 /** Seconds the death animation plays before the game-over panel appears. */
 export const GAME_OVER_DELAY = 1.4;
@@ -95,7 +97,7 @@ interface DropPointer {
 /** A relic (or, with none, a chest) off screen: `dx`, `dy` CSS px from the screen centre, `d` away. */
 interface OffScreenDrop {
   key: string;
-  relic: RelicId | "gate" | "banner" | "mount" | "general" | null;
+  relic: RelicId | "gate" | "banner" | "mount" | "general" | "rift" | null;
   dx: number;
   dy: number;
   d: number;
@@ -104,11 +106,14 @@ interface OffScreenDrop {
 const dropIcons = new Map<OffScreenDrop["relic"], string>();
 
 /** What else than a relic (or a chest) such an arrow points at: its icon and its name. */
-const SPOTS: Readonly<Record<"gate" | "banner" | "mount" | "general", { art: PixelArt; name: string }>> = {
+const SPOTS: Readonly<
+  Record<"gate" | "banner" | "mount" | "general" | "rift", { art: PixelArt; name: string }>
+> = {
   gate: { art: MENU_ICONS.tower, name: "通天塔" },
   banner: { art: TORN_FLAG, name: "殘旗" },
   mount: { art: HORSESHOE, name: "坐騎" },
   general: { art: WHITE_FLAG, name: "降將" },
+  rift: { art: RIFT_ICON, name: "異界裂縫" },
 };
 const isSpot = (relic: OffScreenDrop["relic"]): relic is keyof typeof SPOTS =>
   relic !== null && relic in SPOTS;
@@ -188,6 +193,7 @@ export class GameUi {
   private readonly formation: HTMLButtonElement;
   private readonly tower: TowerHud;
   private readonly omen: OmenHud;
+  private readonly riftHud: RiftHud;
   private readonly colossus: ColossusButton;
   private readonly offerCard: GeneralCard;
   private generalRow: { tile: HTMLDivElement; fill: HTMLDivElement; status: HTMLSpanElement } | null = null;
@@ -319,6 +325,7 @@ export class GameUi {
     this.formation.addEventListener("mousedown", (e) => e.preventDefault());
     this.tower = new TowerHud(this.root, this.bossBar, this.session);
     this.omen = new OmenHud(this.root, this.countdown, this.session);
+    this.riftHud = new RiftHud(this.root, this.countdown, this.session);
     this.offerCard = new GeneralCard(this.root, this.portraits);
     this.colossus = new ColossusButton(this.root, this.session);
 
@@ -393,6 +400,10 @@ export class GameUi {
     if (outcome.tower) {
       const best = outcome.tower.best > 0 ? `　先前最高 ${outcome.tower.best} 層` : "";
       el(this.meritBox, "div", "ui-merit-endless", `${towerText(outcome.tower)}${best}`);
+    }
+    for (const visit of outcome.rifts) {
+      const best = visit.best === 0 ? "" : visit.score > visit.best ? "　新紀錄" : `　最佳 ${visit.best}`;
+      el(this.meritBox, "div", "ui-merit-endless", `${riftText(visit)}${best}`);
     }
     const notes = [
       ...outcome.records.map((r) => `新紀錄：${r}`),
@@ -540,7 +551,7 @@ export class GameUi {
   /** Boss countdown, the toughest enemy's health bar and stage announcements. */
   private updateStage(): void {
     const s = this.session;
-    const bossIn = s.tower.inside ? 0 : s.bossIn;
+    const bossIn = s.tower.inside || s.rift.inside ? 0 : s.bossIn;
     this.countdown.style.display = bossIn > 0 ? "" : "none";
     // Who comes is worth words only once it is near.
     const time = clock(Math.ceil(bossIn));
@@ -562,6 +573,7 @@ export class GameUi {
     }
     this.tower.update();
     this.omen.update();
+    this.riftHud.update();
     this.colossus.update();
     this.offerCard.update(s.generals, s.challenge, s.state === "playing");
     this.updateBossPointers();
@@ -590,13 +602,15 @@ export class GameUi {
     const hero = s.hero.position;
     // A window with no size (a background tab) has no edge to point from.
     const sized = window.innerWidth > 0 && window.innerHeight > 0;
-    const playing = s.state === "playing" && sized;
+    // In another world nothing of the field is anywhere to point at.
+    const playing = s.state === "playing" && sized && !s.rift.inside;
     const threats = playing ? s.threats() : [];
     const spots =
       Number(s.tower.phase === "gate") +
       Number(s.legacy.pointed) +
       Number(s.mounts.kneeling !== null) +
-      Number(s.generals.offer !== null);
+      Number(s.generals.offer !== null) +
+      Number(s.rift.phase === "open");
     const drops = playing ? s.chests.count + s.relics.count + spots : 0;
     const aspect = window.innerWidth / window.innerHeight;
     const metres = viewHeightFor(aspect, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
@@ -656,7 +670,7 @@ export class GameUi {
     halfW: number,
     halfH: number,
   ): void {
-    const { chests, relics, hero, tower, legacy, mounts, generals } = this.session;
+    const { chests, relics, hero, tower, legacy, mounts, generals, rift } = this.session;
     const off: OffScreenDrop[] = [];
     /** Note thing `k` of `things` if it is off screen; `relic`: which one it is, if it is one. */
     const note = (
@@ -674,6 +688,8 @@ export class GameUi {
       if (tower.phase === "gate") note({ x: () => tower.x, z: () => tower.z, serial: () => 1 }, 0, "gate");
       if (legacy.pointed && !tower.inside)
         note({ x: () => legacy.x, z: () => legacy.z, serial: () => 1 }, 0, "banner");
+      if (rift.phase === "open")
+        note({ x: () => rift.x, z: () => rift.z, serial: () => rift.past.length }, 0, "rift");
       const beast = mounts.kneeling;
       if (beast) note({ x: () => beast.x, z: () => beast.z, serial: () => mounts.ridden.length }, 0, "mount");
       const { offer } = generals;

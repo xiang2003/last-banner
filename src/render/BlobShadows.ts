@@ -40,7 +40,8 @@ export class BlobShadows {
       if (swarm.hidden(k)) continue;
       // A corpse takes its shadow along as it sinks into the ground.
       const whole = Math.min(1, 1 + 2 * swarm.sinkOffset(k, now));
-      if (whole > 0) this.set(i++, swarm.x[k], swarm.z[k], swarm.kinds[swarm.kind[k]].radius * 1.9 * whole);
+      const wide = swarm.kinds[swarm.kind[k]].radius * swarm.girth;
+      if (whole > 0) this.set(i++, swarm.x[k], swarm.z[k], wide * 1.9 * whole);
     }
     return i;
   }
