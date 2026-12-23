@@ -144,7 +144,7 @@ export interface GeneralDef {
 export const GENERALS: Readonly<Record<GeneralId, GeneralDef>> = {
   deathKnight: {
     move: "幽冥衝鋒",
-    moveText: "策馬衝過敵群，身後的裂縫隨即爆開",
+    moveText: "化作寒光衝過敵群，身後的裂縫隨即爆開",
     creed: "亡者聽令",
     text: "倒下的士兵提早三成歸隊",
     lord: "lichKing",

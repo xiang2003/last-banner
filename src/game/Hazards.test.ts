@@ -46,6 +46,40 @@ describe("Hazard shapes", () => {
 });
 
 describe("Hazards", () => {
+  it("takes back what a boss has announced once it fights no more, and nobody else's", () => {
+    const h = new Hazards();
+    const spec = { shape: "circle", x: 0, z: 0, radius: 2 } as const;
+    const ring = {
+      x: 0,
+      z: 0,
+      dirX: 1,
+      dirZ: 0,
+      half: 0.5,
+      radius: 6,
+      speed: 4,
+      color: 0,
+      look: "plain",
+    } as const;
+    h.actor = 7;
+    h.strike(0, 1, 30, spec);
+    h.warning(0, 1, spec);
+    h.fire(0, 5, spec);
+    h.wave(0, 5, ring);
+    h.actor = 0;
+    h.strike(0, 1, 30, spec);
+    h.wave(0, 5, ring);
+    h.withdraw(7);
+    // The ground he set alight burns on.
+    expect(h.list.map((z) => [z.role, z.by])).toEqual(
+      expect.arrayContaining([
+        ["zone", 7],
+        ["strike", 0],
+      ]),
+    );
+    expect(h.list).toHaveLength(2);
+    expect(h.waves.map((w) => w.by)).toEqual([0]);
+  });
+
   it("lands a strike only after its warning, hurting whoever is inside", () => {
     const h = new Hazards();
     const hero = makeHero();

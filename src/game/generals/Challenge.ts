@@ -18,6 +18,8 @@ export interface ChallengeHost {
   /** Beaten, he is on his knee and waits for the hero's answer. */
   kneels(): boolean;
   announce(text: string): void;
+  /** What enemy `uid` has announced does not come down any more. */
+  withdraw(uid: number): void;
 }
 
 /** How a duel ended: he is beaten, the time is up, or the hero has walked away. */
@@ -204,6 +206,7 @@ export class Challenge {
   private leave(i: number, end: DuelEnd, now: number): void {
     const { swarm, announce, cues } = this.host;
     cues?.emit("duelLeave", swarm.x[i], swarm.z[i], 0, GENERAL_IDS.indexOf(this.id));
+    this.host.withdraw(this.uid);
     swarm.dismiss(i);
     announce(
       end === "drawn"

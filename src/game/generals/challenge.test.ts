@@ -149,8 +149,14 @@ describe("叫陣", () => {
     const { session } = run;
     // (His blows would drive nobody out: the hero cannot be hurt for long here.)
     wait(run, DUEL.seconds - 1);
-    expect(session.challenge.rages).toBe(true);
+    const { challenge, hazards } = session;
+    expect(challenge.rages).toBe(true);
+    // A last blow that would come down after he has gone.
+    hazards.actor = challenge["uid"];
+    hazards.strike(run.time.value, 3, 10, { shape: "circle", x: challenge.x, z: challenge.z, radius: 9 });
+    hazards.actor = 0;
     wait(run, 1.2);
+    expect(hazards.list.filter((h) => h.role === "strike")).toEqual([]);
     expect(session.challenge).toMatchObject({ phase: "none", end: "drawn" });
     expect(run.cues.count("duelLeave")).toBe(1);
     expect(session.chests.count).toBe(0);

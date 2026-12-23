@@ -499,6 +499,7 @@ export class Session {
         this.legacy.raising,
       send: (id, x, z, hp) => this.enter(id, parts.swarm.spawnAt(x, z, hp, ENEMY_INDEX[id], x, z + 1)),
       kneels: () => this.generals.offer !== null,
+      withdraw: (uid) => this.hazards.withdraw(uid),
       announce: (text) => this.announce(text),
     });
     parts.swarm.onDeath = (x, z, kind, i) => {
@@ -510,7 +511,11 @@ export class Session {
       const called = this.challenge.fell(parts.swarm.uid[i]);
       const kneels =
         fallen !== null && (this.mounts.fell(id, x, z, yaw[i]) || this.generals.fell(id, x, z, yaw[i]));
-      if (kneels) parts.swarm.vanish(i);
+      if (kneels) {
+        // Whoever yields strikes no more: not even with what has been announced.
+        parts.swarm.vanish(i);
+        this.hazards.withdraw(parts.swarm.uid[i]);
+      }
       this.onEnemyDeath(x, z, kind, shade, kneels, called);
     };
     parts.swarm.onBigHit = (i, amount) =>
@@ -1376,10 +1381,12 @@ export class Session {
       }
       c.hazards.mood = BOSS_LOOKS[ENEMY_IDS[swarm.kind[i]]] ?? "plain";
       c.hazards.might = this.challenge.is(swarm.uid[i]) ? DUEL.might : 1;
+      c.hazards.actor = swarm.uid[i];
       this.bosses[k].update(c, i);
     }
     c.hazards.mood = "plain";
     c.hazards.might = 1;
+    c.hazards.actor = 0;
   }
 
   /** 嗜血: heal a share of the weapon damage dealt this frame, within this second's budget. */

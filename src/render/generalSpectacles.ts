@@ -211,6 +211,15 @@ export const GENERAL_SPECTACLES: Partial<Record<GeneralCue, Spectacle>> = {
         const [ox, oz] = [x - s * side, z + c * side];
         fx.thrust(ox, oz, ox + c * far, oz + s * far, tone, 0.07, 0.4);
       }
+      // His blade, to the one side and the other as he passes, and the air he brings with him.
+      for (let k = 1; k <= 3; k++) {
+        const at = (far * k) / 3 - 1;
+        const way = k % 2 ? 1.25 : -1.25;
+        fx.slash(x + c * at, z + s * at, heading, way, 1.9, 0.6, tone, 0.28, { delay: 0.05 * k });
+      }
+      const [ex, ez] = [x + c * far, z + s * far];
+      fx.mark(MARK.shock, ex, ez, 2.3, 0.45, tone, { from: 0.15, param: 0.12, delay: 0.2 });
+      fx.burst(WISP, 12, ex, 0.5, ez, 4, 4.5, 0.2);
       along(x, z, far, heading, 0.8, (px, pz, k) => {
         fx.fan(WISP, 2, px, 0.5, pz, heading + PI, 0.8, 2.2, 1.6, k * 0.02);
         fx.fan(DUST, 1, px, 0.2, pz, heading + PI / 2, 0.5, 3, 0.7, k * 0.02);
