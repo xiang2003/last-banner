@@ -194,7 +194,7 @@ export class Rift {
 
   /** Back at once with what there is: the run is being given up in there. */
   quit(): void {
-    if (this.inside) this.leave();
+    if (this.inside) this.leave(false);
   }
 
   /** Tear it open now, leading to `id` (tests, the gallery, the console). */
@@ -280,7 +280,7 @@ export class Rift {
   }
 
   /** Thrown out at the rift's foot; the field goes on where it was, and what was won lies there. */
-  private leave(): void {
+  private leave(aloud = true): void {
     const { host, id, score, stars, world } = this;
     const { hero, swarm, army, hazards, effects, time, cues } = host;
     this.lift();
@@ -303,6 +303,8 @@ export class Rift {
     this.reward();
     this.onMove?.();
     cues?.emit("riftLeave", x, z, 1, stars);
+    // (Whoever gives up the run reads it in the record.)
+    if (!aloud) return;
     const won = stars > 0 ? "★".repeat(stars) : "沒有星";
     const weak = this.weakened < 1 ? `　他少了 ${Math.round(100 * (1 - this.weakened))}% 生命` : "";
     host.announce(`${RIFTS[id].name}：${RIFTS[id].counts} ${score}　${won}${id === "dream" ? weak : ""}`);

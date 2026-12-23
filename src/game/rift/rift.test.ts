@@ -239,8 +239,11 @@ describe("異界裂縫", () => {
     const { session, hero } = run;
     play(run, RIFT.overture + 0.1);
     session.rift["count"](RIFTS.hunt.marks[0]);
+    const said = session.announcement;
     session.retreat();
     expect(session.rift.inside).toBe(false);
+    // The record says how it went; nothing is written across it.
+    expect(session.announcement).toBe(said);
     expect(hero.position.x).toBeLessThan(RIFT.place.x / 2);
     expect(session["report"]().rifts).toHaveLength(1);
     expect(session["report"]().rifts![0].stars).toBeGreaterThan(0);
