@@ -96,7 +96,7 @@ export const OMENS: Readonly<Record<OmenId, OmenDef>> = {
   },
   echo: {
     name: "時光殘影",
-    text: "三秒前的你仍在戰鬥，敵人分不清真假；三秒前倒下的敵人也會再站起來",
+    text: "兩秒前的你仍在戰鬥，敵人分不清真假；兩秒前倒下的敵人也會再站起來",
     advice: "別走回頭路，讓殘影替你引開敵人",
   },
 };
@@ -471,8 +471,8 @@ export const MIRROR_ARTS: Readonly<Record<WeaponId, Art>> = {
 
 /** 時光殘影. */
 export const ECHO = {
-  /** How far behind the hero its echo is (s): near enough to be on the screen. */
-  lag: 3,
+  /** How far behind the hero its echo is (s): near enough to be on the screen, a phone's too. */
+  lag: 2,
   /** Its blows: this share of the hero's own, on whoever is this near to where they fell (m). */
   share: 0.6,
   reach: 1,

@@ -197,9 +197,9 @@ describe("時光殘影", () => {
     const near = (to: { x: number; z: number }) => Math.hypot(echo.x - to.x, echo.z - to.z);
     play(run, ECHO.lag / 2, RIGHT);
     const corner = { x: position.x, z: position.z };
-    play(run, ECHO.lag / 2, DOWN);
+    play(run, ECHO.lag / 2 - 0.1, DOWN);
     expect(near(from)).toBeLessThan(0.25);
-    play(run, ECHO.lag / 2);
+    play(run, ECHO.lag / 2 + 0.1);
     expect(near(corner)).toBeLessThan(0.3);
     play(run, ECHO.lag);
     expect(near(position)).toBeLessThan(0.3);
@@ -254,10 +254,10 @@ describe("時光殘影", () => {
   it("the enemies nearer to the echo go for it, the others for the hero", () => {
     const { run, echo } = echoed();
     const { swarm, hero } = run;
-    play(run, 2.2, RIGHT);
+    play(run, ECHO.lag * 0.6, RIGHT);
     const fooled = enemy(run, echo.x - 3, echo.z, 1e6, true);
     const seeing = enemy(run, hero.position.x + 3, echo.z, 1e6, true);
-    play(run, 1);
+    play(run, ECHO.lag * 0.4 - 0.1);
     const near = (uid: number, x: number, z: number) => {
       const i = swarm.indexOf(uid);
       return Math.hypot(swarm.x[i] - x, swarm.z[i] - z);
