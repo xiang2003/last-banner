@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_BOOSTS } from "../content/armory";
 import { dailyFor } from "../content/daily";
-import { ENEMIES, ENEMY_IDS, ENEMY_INDEX } from "../content/enemies";
+import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef } from "../content/enemies";
 import type { HeroId } from "../content/heroes";
 import { LEGACY, type FallenBanner } from "../content/legacy";
 import { STAGES, STAGE_IDS, type StageId } from "../content/stages";
@@ -70,6 +70,27 @@ function fall(run: Run, seconds: number): RunReport {
   return run.session.report();
 }
 
+/** Where the banner stands in the run of this seed. */
+function place(seed: number): [number, number] {
+  const { legacy } = start(BANNER, { seed });
+  return [legacy.x, legacy.z];
+}
+
+/** What a run has of the banner's three things after the card of `what` was taken. */
+function taking(what: InheritOffer["what"]) {
+  // (The commander brings a footman of their own.)
+  const run = start({ ...BANNER, soldier: { id: "archer", star: 2 } });
+  raise(run);
+  run.session.choose(cards(run).findIndex((o) => o.what === what));
+  const { session, army } = run;
+  return {
+    open: session.state === "levelup",
+    weapon: session.weaponLevels().get("fireball"),
+    soldier: army.list.find((s) => s.type === "archer")?.star,
+    passive: session.loadout.passives.get("area"),
+  };
+}
+
 const shades = ({ swarm }: Run) =>
   Array.from({ length: swarm.count }, (_, i) => i).filter((i) => swarm.shade[i] === 1);
 const cards = ({ session }: Run) => session.offers as InheritOffer[];
@@ -93,10 +114,6 @@ describe("where the fallen banner stands", () => {
   });
 
   it("comes from the run's seed", () => {
-    const place = (seed: number) => {
-      const { legacy } = start(BANNER, { seed });
-      return [legacy.x, legacy.z];
-    };
     expect(place(5)).toEqual(place(5));
     expect(place(5)).not.toEqual(place(6));
   });
@@ -105,7 +122,7 @@ describe("where the fallen banner stands", () => {
     const [plain, haunted] = [null, BANNER].map((banner) => start(banner, { seed: 8 }));
     for (const run of [plain, haunted]) for (let t = 0; t < 40; t += DT) step(run);
     expect(haunted.swarm.count).toBeGreaterThan(5);
-    expect([...haunted.swarm.x.slice(0, 40)]).toEqual([...plain.swarm.x.slice(0, 40)]);
+    expect(haunted.swarm.x.slice(0, 40)).toEqual(plain.swarm.x.slice(0, 40));
     expect(haunted.session.kills).toBe(plain.session.kills);
   });
 
@@ -176,9 +193,10 @@ describe("raising it", () => {
       const risen = shades(run);
       expect(risen).toHaveLength(LEGACY.shades.count + 1);
       const ids = risen.map((i) => ENEMY_IDS[run.swarm.kind[i]]);
-      expect(ids.filter((id) => ENEMIES[id].elite)).toHaveLength(1);
+      const crowd = ids.filter((id) => !(ENEMIES[id] as EnemyDef).elite);
+      expect(crowd).toHaveLength(LEGACY.shades.count);
       const wave = STAGES[stage].waves.findLast((w) => w.from <= 125)!;
-      for (const id of ids) if (!ENEMIES[id].elite) expect(Object.keys(wave.weights)).toContain(id);
+      expect(Object.keys(wave.weights)).toEqual(expect.arrayContaining(crowd));
       for (const i of risen) {
         const far = Math.hypot(run.swarm.x[i] - run.legacy.x, run.swarm.z[i] - run.legacy.z);
         expect(far).toBeGreaterThan(LEGACY.radius);
@@ -241,21 +259,9 @@ describe("raising it", () => {
 
 describe("the inheritance", () => {
   it("is one card, taken at once", () => {
-    for (const what of ["weapon", "soldier", "passive"] as const) {
-      // (The commander brings a footman of their own.)
-      const run = start({ ...BANNER, soldier: { id: "archer", star: 2 } });
-      raise(run);
-      const { session } = run;
-      const before = { weapons: new Map(session.loadout.weapons), size: session.loadout.roster.size };
-      session.choose(cards(run).findIndex((o) => o.what === what));
-      expect(session.draft === "inherit" && session.state === "levelup").toBe(false);
-      const { weapons, passives, roster } = session.loadout;
-      expect(weapons.size).toBe(before.weapons.size + Number(what === "weapon"));
-      expect(roster.size).toBe(before.size + Number(what === "soldier"));
-      if (what === "weapon") expect(session.weaponLevels().get("fireball")).toBe(3);
-      if (what === "soldier") expect(run.army.list.map((s) => `${s.type}${s.star}`)).toContain("archer2");
-      if (what === "passive") expect(passives.get("area")).toBe(2);
-    }
+    expect(taking("weapon")).toEqual({ open: false, weapon: 3 });
+    expect(taking("soldier")).toEqual({ open: false, soldier: 2 });
+    expect(taking("passive")).toEqual({ open: false, passive: 2 });
   });
 
   it("is a chest's upgrades when nothing of it is of use", () => {
@@ -308,7 +314,7 @@ describe("the inheritance", () => {
 describe("what stays behind", () => {
   it("is a banner with the best of a run lost after three minutes", () => {
     const run = start(null, { hero: "blademaster", stage: "swamp" });
-    run.session.loadout.passives.set("might", 2);
+    run.session.loadout.passives.set("keen", 2);
     run.session.loadout.roster.welcome("archer", 2);
     const { legacy } = fall(run, 200.6);
     const [weapon] = run.session.loadout.weapons.keys();
@@ -320,7 +326,7 @@ describe("what stays behind", () => {
         seconds: 200,
         weapon: { id: weapon, level: 1 },
         soldier: { id: "archer", star: 2 },
-        passive: { id: "might", level: 2 },
+        passive: { id: "keen", level: 2 },
         generation: 1,
       },
     });
@@ -343,7 +349,7 @@ describe("what stays behind", () => {
     expect(won.session.state).toBe("won");
     expect(won.reports[0].legacy).toEqual({ found: BANNER, raised: false, left: null });
 
-    const daily = dailyFor(new Date(2026, 5, 1));
+    const daily = dailyFor("2026-06-01");
     const today = start(BANNER, { mode: { rank: 0, daily } });
     expect(today.legacy.banner).toBeNull();
     expect(fall(today, 400).legacy).toEqual({ found: null, raised: false, left: null });

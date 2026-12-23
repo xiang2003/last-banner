@@ -39,6 +39,18 @@ function report(legacy?: LegacyRecord, patch: Partial<RunReport> = {}): RunRepor
   };
 }
 
+/** Book such a run in a save where a banner stands on two battlefields. */
+function after(record: LegacyRecord | undefined, patch: Partial<RunReport> = {}) {
+  const progress = new Progress(undefined);
+  progress.data.legacies = { graveyard: BANNER, abyss: BANNER };
+  const outcome = progress.recordRun(report(record, patch));
+  return { legacies: progress.data.legacies, outcome };
+}
+
+/** Which of the feature's achievements such a run reaches. */
+const feats = (record: LegacyRecord | undefined, won: boolean) =>
+  after(record, { won }).outcome.achievements.filter((name) => /薪火相傳|不倒的旗/.test(name));
+
 const json = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
 
 describe("the banners in the save", () => {
@@ -59,7 +71,7 @@ describe("the banners in the save", () => {
 
   it("are left out when they are broken, and their parts when they are unknown by now", () => {
     for (const broken of [null, 3, "x", [], {}, { ...BANNER, hero: "nobody" }, { ...BANNER, seconds: "9" }])
-      expect(readBanners({ graveyard: broken }), JSON.stringify(broken)).toEqual({});
+      expect(readBanners({ graveyard: broken })).toEqual({});
     expect(readBanners({ nowhere: BANNER })).toEqual({});
     expect(readBanners(null)).toEqual({});
     const odd = {
@@ -84,13 +96,6 @@ describe("the banners in the save", () => {
 });
 
 describe("a run that ends", () => {
-  const after = (record: LegacyRecord | undefined, patch: Partial<RunReport> = {}) => {
-    const progress = new Progress(undefined);
-    progress.data.legacies = { graveyard: BANNER, abyss: BANNER };
-    const outcome = progress.recordRun(report(record, patch));
-    return { legacies: progress.data.legacies, outcome };
-  };
-
   it("leaves its banner on its own battlefield, in place of the one that stood there", () => {
     const { legacies, outcome } = after({ found: BANNER, raised: false, left: LEFT });
     expect(legacies).toEqual({ graveyard: LEFT, abyss: BANNER });
@@ -117,12 +122,10 @@ describe("a run that ends", () => {
   });
 
   it("reaches 薪火相傳 with the first banner raised, and 不倒的旗 with a victory in such a run", () => {
-    const names = (record: LegacyRecord | undefined, won: boolean) =>
-      after(record, { won }).outcome.achievements.filter((name) => /薪火相傳|不倒的旗/.test(name));
     const raised = { found: BANNER, raised: true, left: null };
-    expect(names(raised, false)).toEqual(["薪火相傳"]);
-    expect(names(raised, true)).toEqual(["薪火相傳", "不倒的旗"]);
-    expect(names({ found: BANNER, raised: false, left: LEFT }, false)).toEqual([]);
-    expect(names(undefined, true)).toEqual([]);
+    expect(feats(raised, false)).toEqual(["薪火相傳"]);
+    expect(feats(raised, true)).toEqual(["薪火相傳", "不倒的旗"]);
+    expect(feats({ found: BANNER, raised: false, left: LEFT }, false)).toEqual([]);
+    expect(feats(undefined, true)).toEqual([]);
   });
 });

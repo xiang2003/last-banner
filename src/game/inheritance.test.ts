@@ -39,7 +39,7 @@ describe("the best of a run", () => {
     const loadout = fresh();
     const meter = new DamageMeter();
     loadout.weapons.set("fireball", 2).set("whirl", 5);
-    loadout.passives.set("area", 1).set("might", 3);
+    loadout.passives.set("area", 1).set("keen", 3);
     loadout.roster.welcome("archer", 1);
     loadout.roster.welcome("footman", 2);
     loadout.roster.welcome("mage", 2);
@@ -52,7 +52,7 @@ describe("the best of a run", () => {
       weapon: { id: "fireball", level: 2 },
       // Two of two stars: the one that dealt more.
       soldier: { id: "mage", star: 2 },
-      passive: { id: "might", level: 3 },
+      passive: { id: "keen", level: 3 },
     });
   });
 
@@ -69,8 +69,8 @@ describe("the best of a run", () => {
       meter.hit("weapon", other, 500);
       meter.hit("weapon", id, 800);
       const { weapon } = bestOf(loadout, meter);
-      expect(weapons, id).toContain(weapon!.id);
-      expect(weapon!.level, id).toBe(maxOf(weapon!.id));
+      expect(weapons).toContain(weapon!.id);
+      expect(weapon!.level).toBe(maxOf(weapon!.id));
     }
   });
 
