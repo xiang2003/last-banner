@@ -95,6 +95,8 @@ export class Tower {
   pace = 1;
   /** What blows on the hero are multiplied by on this floor. */
   hurt = 1;
+  /** 塔印: bosses felled on the field since the tower rose, each worth a blessing on the way in. */
+  seals = 0;
   /** The weapon a boss has stolen (竊技). */
   stolen: WeaponId | null = null;
   /** The laws at work on the floor being fought. */
@@ -179,6 +181,13 @@ export class Tower {
     return [...this.ahead.bosses, ...this.plan.at(this.floor + 1).bosses];
   }
 
+  /** The floor being fought and its laws, in words ("" outside and between floors). */
+  get heading(): string {
+    if (this.phase !== "fight") return "";
+    const names = this.ahead.laws.map((id) => LAWS[id].name).join("、");
+    return `通天塔 第 ${this.floor} 層${names && `　塔律：${names}`}`;
+  }
+
   get record(): TowerRecord | undefined {
     if (this.cleared === 0 && !this.inside) return undefined;
     return { cleared: this.cleared, fell: this.phase === "fight" ? this.floor : 0 };
@@ -192,6 +201,7 @@ export class Tower {
     this.phase = "none";
     this.floor = 1;
     this.cleared = 0;
+    this.seals = 0;
     this.field = null;
     this.asked = false;
     this.armed = true;
@@ -214,6 +224,13 @@ export class Tower {
     return true;
   }
 
+  /** A boss has fallen on the field: holding out there before going in is worth something. */
+  earnSeal(): boolean {
+    if (this.phase !== "gate") return false;
+    this.seals++;
+    return true;
+  }
+
   /** Ask whether to go in (the HUD's button, the key, the gate). */
   ask(): void {
     if (this.phase !== "gate" || this.asked) return;
@@ -223,12 +240,12 @@ export class Tower {
 
   /** The cards of the tower's own drafts. */
   offers(kind: "tower" | "blessing"): Offer[] {
-    const { inside } = this;
+    const { inside, seals } = this;
     if (kind === "tower")
-      return [true, false].map((go) => ({ kind: "tower", go, floor: this.ahead, inside }));
+      return [true, false].map((go) => ({ kind: "tower", go, floor: this.ahead, inside, seals }));
     const { blessings, roster } = this.host.loadout;
     const left = BLESSING_IDS.filter((id) => !blessings.includes(id) && (id !== "banner" || roster.size > 0));
-    return shuffled(left, seededRng(deriveSeed(this.seed, `blessing ${this.cleared}`)))
+    return shuffled(left, seededRng(deriveSeed(this.seed, `blessing ${this.cleared} ${blessings.length}`)))
       .slice(0, TOWER.blessingChoices)
       .map((id) => ({ kind: "blessing", id }));
   }
@@ -356,6 +373,8 @@ export class Tower {
     army.regroup(hero.position.x, hero.position.z, time.value);
     effects?.clear();
     this.begin();
+    // The floor waits meanwhile: a draft stops the world.
+    for (; this.seals > 0; this.seals--) this.host.draft("blessing");
     this.onMove?.();
     this.host.cues?.emit("towerEnter", hero.position.x, hero.position.z);
   }
@@ -418,8 +437,7 @@ export class Tower {
         return amount;
       };
     }
-    const names = floor.laws.map((id) => LAWS[id].name).join("、");
-    this.host.announce(`通天塔 第 ${floor.n} 層${names && `　塔律：${names}`}`);
+    this.host.announce(this.heading);
   }
 
   /** Every boss has fallen: the floor is quiet, the hero is mended and the fallen get up. */

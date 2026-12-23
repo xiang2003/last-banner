@@ -6,6 +6,7 @@ import { TOWER } from "../content/tower";
 import type { SoundSink } from "../feel/Feel";
 import type { Progress } from "../meta/Progress";
 import { button, el, keyLabel } from "./dom";
+import { bannerWaiting } from "./legacyUi";
 
 /**
  * Pick the battlefield, after the hero. Locked stages are shown with what opens them. ←/→ (or A/D,
@@ -194,6 +195,8 @@ export class StageSelect {
       const text = holder ? `最高 ${best[holder]} 層（${HEROES[holder].name}）` : "在無盡模式中出現";
       stat("通天塔", text).classList.add("wide");
     }
+
+    bannerWaiting(card, this.progress.data.legacies[id]);
 
     if (this.progress.rankOpen(id) > 0) this.rankControl(card, id);
 

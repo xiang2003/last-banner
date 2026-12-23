@@ -17,6 +17,7 @@ import { DAILY_MERIT } from "../content/daily";
 import { CORRUPTION } from "../content/endless";
 import { ENEMY_IDS, type EnemyId } from "../content/enemies";
 import { EVOLUTIONS, formsOf, type FormId } from "../content/evolutions";
+import type { FallenBanner } from "../content/legacy";
 import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes";
 import { MAX_RANK, RANKS, RANK_MERIT } from "../content/ranks";
 import { OMEN_IDS, type OmenId } from "../content/omens";
@@ -26,6 +27,7 @@ import { LESSON_IDS, type LessonId } from "../content/tutorial";
 import type { WeaponId } from "../content/upgrades";
 import type { RunReport } from "../game/Session";
 import type { TowerRecord } from "../game/tower/Tower";
+import { bookBanner, readBanners, type FallenBanners } from "./fallenBanners";
 
 export const SAVE_VERSION = 1;
 const KEY = "lastBanner.save";
@@ -92,6 +94,8 @@ export interface SaveData {
   daily: DailyRecord;
   /** 通天塔: the most floors cleared in one run, per hero, and the hero who holds the best. */
   tower: { best: Partial<Record<HeroId, number>>; holder: HeroId | null };
+  /** 殘旗遺志: the banner left on each battlefield where an army fell. */
+  legacies: FallenBanners;
 }
 
 /** The daily challenge: today's best attempt (for `date`), and the tally over all days. */
@@ -130,6 +134,7 @@ export function emptySave(): SaveData {
     achievements: [],
     daily: { date: "", seconds: 0, kills: 0, won: false, days: 0, wins: 0 },
     tower: { best: {}, holder: null },
+    legacies: {},
   };
 }
 
@@ -219,6 +224,7 @@ export function readSave(raw: unknown): SaveData | null {
     }
   }
   save.rank = Math.min(count(data.rank), MAX_RANK);
+  save.legacies = readBanners(data.legacies);
   const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
   if (daily) {
     save.daily = {
@@ -295,6 +301,8 @@ export interface RunOutcome {
   endless: { seconds: number; kills: number; best: EndlessBest | null } | null;
   /** A run that went into 通天塔: how far, and the best of any hero before it. */
   tower?: TowerRecord & { best: number };
+  /** 殘旗遺志: the banner this run left on its battlefield, if it did. */
+  legacy: FallenBanner | null;
   /** Names of the stages this run's win opened. */
   opened: string[];
   /** Names of the factions and lone soldiers this run's win brought into the recruit pool. */
@@ -562,6 +570,7 @@ export class Progress {
         records.push("通天塔最高層");
       }
     }
+    const legacy = bookBanner(d.legacies, report.stage, report.legacy, report.seconds);
     r.runs++;
     if (report.won) r.wins++;
     r.totalKills += report.kills;
@@ -586,6 +595,7 @@ export class Progress {
       discovered: after - codexBefore,
       endless,
       tower,
+      legacy,
       opened,
       joined,
       secrets,

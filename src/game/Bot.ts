@@ -1,5 +1,6 @@
 import { SOLDIERS } from "../content/army";
 import { ENEMIES, type EnemyDef } from "../content/enemies";
+import { LEGACY } from "../content/legacy";
 import type { EnemySwarm } from "./EnemySwarm";
 import type { Gems } from "./Gems";
 import { recipesInReach } from "./fusion";
@@ -147,6 +148,19 @@ function towardRelic(session: Session): [number, number] | null {
   return way;
 }
 
+/** The bot goes to raise the fallen banner above this HP share, and once at it stays above the other. */
+const LEGACY_HP = 0.6;
+const LEGACY_HP_AT_IT = 0.35;
+/** This near the banner it walks as in any fight (the shades are round it); farther off it runs round crowds. */
+const LEGACY_NEAR = 5;
+
+/** The way to the fallen banner still to be raised (m), once the player knows of it and is well enough. */
+function towardLegacy({ legacy, hero }: Session): [number, number] | null {
+  if (!legacy.known || legacy.raised) return null;
+  if (hero.hp < hero.maxHp * (legacy.progress > 0 ? LEGACY_HP_AT_IT : LEGACY_HP)) return null;
+  return [legacy.x - hero.position.x, legacy.z - hero.position.z];
+}
+
 /**
  * Make for `way`: of sixteen courses the one that gains most ground for the fewest enemies met, as
  * a player runs round a crowd and not through it. Keeping on as before counts a little, or it would
@@ -194,6 +208,13 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
   }
   if (relic) {
     makeFor(relic, hero, swarm, move);
+    return;
+  }
+  // The banner of the army that fell here: a boss comes first.
+  const legacy = duelTarget(swarm, hero) < 0 ? towardLegacy(session) : null;
+  const legacyFar = legacy ? Math.hypot(legacy[0], legacy[1]) : 0;
+  if (legacy && legacyFar > LEGACY_NEAR) {
+    makeFor([legacy[0] / legacyFar, legacy[1] / legacyFar], hero, swarm, move);
     return;
   }
   let fx = 0;
@@ -260,6 +281,11 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
       gz = 0;
       roam = 0.1;
     }
+  }
+  if (legacy) {
+    const there = legacyFar < LEGACY.radius * 0.6;
+    [gx, gz] = there ? [0, 0] : legacy;
+    if (there) roam = 0.1;
   }
   const pull = Math.hypot(gx, gz);
   const push = Math.hypot(fx, fz);
@@ -328,6 +354,7 @@ function pick(offers: Offer[], session: Session, seed: number): number {
   if (offers[0]?.kind === "evolve") return (seed + offers.length) % offers.length;
   // Fusions: the most demanding recipe comes first.
   if (offers[0]?.kind === "fuse") return 0;
+  if (offers[0]?.kind === "inherit") return pickHeirloom(offers, session);
   const find = (test: (o: Offer) => boolean) => offers.findIndex(test);
   const hurt = session.hero.hp < session.hero.maxHp * 0.6;
   const owned = session.loadout.weapons;
@@ -343,6 +370,16 @@ function pick(offers: Offer[], session: Session, seed: number): number {
     find((o) => o.kind === "passive"),
   ];
   return Math.max(0, order.find((i) => i >= 0) ?? 0);
+}
+
+/** Of a fallen army's cards: the soldier (stars count most), then the weapon unless it has plenty. */
+function pickHeirloom(offers: Offer[], session: Session): number {
+  const first = session.loadout.weapons.size < 4 ? ["weapon", "soldier"] : ["soldier", "weapon"];
+  for (const what of first) {
+    const k = offers.findIndex((o) => o.kind === "inherit" && o.what === what);
+    if (k >= 0) return k;
+  }
+  return 0;
 }
 
 /** The recruit offer whose faction and class the army has the most of already, or -1. */

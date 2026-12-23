@@ -20,6 +20,7 @@ import {
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import { ENEMIES } from "../content/enemies";
 import type { FusionId } from "../content/fusions";
+import type { FallenBanner } from "../content/legacy";
 import { PROMOTION_CARDS } from "../content/relics";
 import { BLESSINGS, LAWS, floorRewards, type BlessingId, type Floor } from "../content/tower";
 import {
@@ -34,6 +35,7 @@ import {
 import { shuffled, weightedOrder, type Rng } from "../util/rng";
 import { Roster } from "./army/Roster";
 import { describeFusion, fuse, fusionCards, recipeWeights } from "./fusion";
+import { describeHeirloom, heirlooms, inherit, type Heirloom, type InheritOffer } from "./inheritance";
 
 export const MAX_WEAPONS = 6;
 export const MAX_PASSIVES = 6;
@@ -57,7 +59,7 @@ export const OWNED_UPGRADE_WEIGHT = 1.7;
  * soldier (startSoldier), a new weapon or passive (startSkill). A rune draft (the swamp's secret)
  * raises one passive to its max level at once; a promotion (將星) raises one soldier a star; a fusion
  * (融合之核) makes one new skill of a complete recipe. 通天塔 asks whether to go in or on (tower) and
- * grants 塔之恩賜 (blessing).
+ * grants 塔之恩賜 (blessing). A fallen army's banner, raised again, leaves something of theirs (inherit).
  */
 export type DraftKind =
   | "upgrade"
@@ -71,7 +73,8 @@ export type DraftKind =
   | "promote"
   | "fuse"
   | "tower"
-  | "blessing";
+  | "blessing"
+  | "inherit";
 
 /** Whether `kind` is one of the camp's opening drafts. */
 export function isOpeningDraft(kind: DraftKind): kind is "startSoldier" | "startSkill" {
@@ -102,9 +105,11 @@ export type Offer =
   | { kind: "curse"; id: CurseId }
   | { kind: "refuse" }
   /** 通天塔: into `floor` (or on up to it, `inside`), or not. */
-  | { kind: "tower"; go: boolean; floor: Floor; inside: boolean }
+  | { kind: "tower"; go: boolean; floor: Floor; inside: boolean; seals: number }
   /** 塔之恩賜. */
-  | { kind: "blessing"; id: BlessingId };
+  | { kind: "blessing"; id: BlessingId }
+  /** 殘旗遺志: a weapon, a soldier or a passive of the army that fell here before. */
+  | InheritOffer;
 
 /**
  * A corruption draft: up to `CORRUPTION.choices` curses not taken yet, then a refuse card; empty
@@ -265,6 +270,12 @@ export class Loadout {
     return fusionCards(this).map((id) => ({ kind: "fuse", id }));
   }
 
+  /** The cards of `from`'s raised banner, without what was `taken` of it already. */
+  inheritOffers(from: FallenBanner, taken: ReadonlySet<Heirloom["what"]> = new Set()): InheritOffer[] {
+    const free = { weapon: this.weapons.size < MAX_WEAPONS, passive: this.passives.size < MAX_PASSIVES };
+    return heirlooms(from, this, free, taken);
+  }
+
   /** The cards of a soul crystal bound to `weapon`: its three forms. */
   evolveOffers(weapon: WeaponId): Offer[] {
     return formsOf(weapon).map((form) => ({ kind: "evolve", id: weapon, form }));
@@ -351,6 +362,7 @@ export class Loadout {
     } else if (offer.kind === "fuse") fuse(this, offer.id);
     else if (offer.kind === "endless") this.boosts.set(offer.id, offer.stacks);
     else if (offer.kind === "blessing") this.blessings.push(offer.id);
+    else if (offer.kind === "inherit") inherit(this, offer);
   }
 
   /** Endless boosts taken so far, all kinds together. */
@@ -414,14 +426,21 @@ export function describeOffer(offer: Offer): {
         ? {
             title: "離開高塔",
             tag: "回到門前",
-            text: "戰場從你離開的那一刻繼續。之後隨時能回來，從這一層打起",
+            text: "戰場從你離開的那一刻繼續。在塔外擊倒首領可得塔印，回來時從這一層打起",
           }
-        : { title: "稍後", tag: "留在戰場", text: "高塔會一直在這裡，隨時都能登塔" };
+        : {
+            title: "稍後",
+            tag: "留在戰場",
+            text: "高塔會一直在這裡。在塔外每擊倒一名首領得到一枚塔印，登塔時各換一個塔之恩賜",
+          };
     return {
       title: offer.inside ? "繼續往上" : "進入",
       tag: `第 ${n} 層・${bosses.map((b) => ENEMIES[b].name).join("＋")}`,
       text: "塔裡的時間不影響塔外。開打後，擊敗首領之前不能離開",
       lines: [
+        ...(offer.seals > 0 && !offer.inside
+          ? [{ name: `塔印 ×${offer.seals}`, text: `入塔時先選 ${offer.seals} 次塔之恩賜` }]
+          : []),
         ...laws.map((id) => ({ name: `塔律「${LAWS[id].name}」`, text: LAWS[id].text })),
         { name: "通過獎勵", text: floorRewards(n).join("、") },
       ],
@@ -449,6 +468,7 @@ export function describeOffer(offer: Offer): {
     return { title: form.name, tag: `${WEAPONS[offer.id].name}・進化`, text: form.blurb };
   }
   if (offer.kind === "fuse") return describeFusion(offer.id);
+  if (offer.kind === "inherit") return describeHeirloom(offer);
   if (offer.kind === "recruit") {
     const def = SOLDIERS[offer.id];
     const tag = offer.isNew ? "新兵種" : offer.star > 1 ? `合成 ★${offer.star}` : "增援";

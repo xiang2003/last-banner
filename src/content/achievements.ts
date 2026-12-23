@@ -169,6 +169,22 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     count: (s) => s.daily.days,
   },
   {
+    id: "legacyRaise",
+    name: "薪火相傳",
+    text: "升起一面倒下的殘旗",
+    merit: 40,
+    goal: 1,
+    count: feat((r) => r.legacy?.raised === true),
+  },
+  {
+    id: "legacyWin",
+    name: "捲土重來",
+    text: "在升起殘旗的那一局獲勝",
+    merit: 120,
+    goal: 1,
+    count: feat((r) => r.won && r.legacy?.raised === true),
+  },
+  {
     id: "tower3",
     name: "初登高塔",
     text: "一局內通過通天塔 3 層",

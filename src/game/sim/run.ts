@@ -6,6 +6,7 @@ import { SOLDIERS } from "../../content/army";
 import { ARMORY, ARMORY_IDS, UNLOCK_IDS, boostsFor, NO_BOOSTS, type RunBoosts } from "../../content/armory";
 import { BALANCE } from "../../content/balance";
 import { DEFAULT_HERO, type HeroId } from "../../content/heroes";
+import type { FallenBanner } from "../../content/legacy";
 import type { StageId } from "../../content/stages";
 import { OMEN, OMEN_IDS, type OmenId } from "../../content/omens";
 import type { LawId } from "../../content/tower";
@@ -104,6 +105,8 @@ export interface RunResult {
   floors: FloorResult[];
   /** 天降異象: every one it lived through, or died in. */
   omens: OmenResult[];
+  /** 殘旗遺志, for a run on a field with a fallen banner. */
+  legacy?: LegacyResult;
 }
 
 /** One omen of a run: what the hero lost and slew while it ruled. */
@@ -114,6 +117,14 @@ export interface OmenResult {
   lost: number;
   kills: number;
   died: boolean;
+}
+
+/** How a run went about the fallen banner it found: seconds of its clock, or null if it never did. */
+export interface LegacyResult {
+  begunAt: number | null;
+  raisedAt: number | null;
+  /** The hero fell between the two. */
+  fell: boolean;
 }
 
 /** One floor of 通天塔 as a run fought it. */
@@ -200,6 +211,7 @@ export function play(
   endless = false,
   rank = 0,
   towerAt = Infinity,
+  banner: FallenBanner | null = null,
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
@@ -225,7 +237,7 @@ export function play(
   const wanted = process.env.SIM_OMENS;
   const calm = wanted === "none";
   if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => id === wanted);
-  session.restart(boosts, heroId, stageId, endless, { rank, daily: null, calm });
+  session.restart(boosts, heroId, stageId, endless, { rank, daily: null, calm }, banner);
   const giveUpAt = endless ? ENDLESS_GIVE_UP_AT : GIVE_UP_AT;
   const taken = trackDamage(session);
   const move: MoveVector = { x: 0, z: 0 };
@@ -234,7 +246,11 @@ export function play(
   const fusedAt = new Map<string, number>();
   bot.towerAt = towerAt;
   const floors: FloorResult[] = [];
-  const { tower } = session;
+  const { tower, legacy } = session;
+  let begunAt: number | null = null;
+  let raisedAt: number | null = null;
+  /** When the hero last stood at it. */
+  let lastAt = -Infinity;
   const lostSoFar = () => taken.contact + taken.hazard + taken.burn;
   let lostBefore = 0;
   const omens: OmenResult[] = [];
@@ -270,6 +286,9 @@ export function play(
     // A player goes in when they are well.
     if (hero.immortal && session.elapsed >= towerAt) hero.hp = hero.maxHp;
     session.update(STEP, move);
+    if (legacy.woken) begunAt ??= Math.round(session.elapsed);
+    if (legacy.raising) lastAt = session.elapsed;
+    if (legacy.raised) raisedAt ??= Math.round(session.elapsed);
     if (climbs && tower.phase === "fight") {
       let floor = floors.at(-1);
       if (floor?.n !== tower.floor) {
@@ -316,5 +335,12 @@ export function play(
     alive: swarm.alive,
     floors,
     omens,
+    legacy: banner
+      ? {
+          begunAt,
+          raisedAt,
+          fell: session.state === "dead" && raisedAt === null && session.elapsed - lastAt <= 15,
+        }
+      : undefined,
   };
 }
