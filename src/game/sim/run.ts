@@ -104,6 +104,8 @@ export interface RunResult {
   end: string;
   /** Living enemies when the run ended. */
   alive: number;
+  /** Chests opened. */
+  chests: number;
   /** How often its soldiers fell, all together, and the most any one of them did. */
   falls: number;
   mostFalls: number;
@@ -279,6 +281,13 @@ export function play(
   mounts.enabled = !onFoot && process.env.SIM_MOUNTS !== "none";
   const beasts: MountResult[] = [];
   const falls = new Map<number, number>();
+  let chests = 0;
+  const lift = session.chests.update.bind(session.chests);
+  session.chests.update = (...at) => {
+    const opened = lift(...at);
+    chests += opened;
+    return opened;
+  };
   let mountLost = 0;
   let mountKills = 0;
   const colossi: ColossusResult[] = [];
@@ -407,6 +416,7 @@ export function play(
     end: won ? "won" : session.state === "dead" ? nearestEnemy(swarm, hero) : "time",
     taken,
     alive: swarm.alive,
+    chests,
     falls: [...falls.values()].reduce((a, b) => a + b, 0),
     mostFalls: Math.max(0, ...falls.values()),
     floors,

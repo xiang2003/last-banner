@@ -162,6 +162,30 @@ function towardRelic(session: Session): [number, number] | null {
   return way;
 }
 
+/**
+ * A chest is fetched from this far off (m), as an arrow at the screen's edge shows it; with a boss up only
+ * one close by. Below this HP share the bot looks after itself first.
+ */
+const CHEST_SEEK = 25;
+const CHEST_SEEK_DUEL = 6;
+const CHEST_HP = 0.4;
+
+/** The direction of the nearest chest worth the way. */
+function towardChest({ chests, hero }: Session, duel: boolean): [number, number] | null {
+  if (hero.hp < hero.maxHp * CHEST_HP) return null;
+  let way: [number, number] | null = null;
+  let nearest = duel ? CHEST_SEEK_DUEL : CHEST_SEEK;
+  for (let k = 0; k < chests.count; k++) {
+    const dx = chests.x(k) - hero.position.x;
+    const dz = chests.z(k) - hero.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d >= nearest) continue;
+    nearest = d;
+    way = [dx / (d || 1), dz / (d || 1)];
+  }
+  return way;
+}
+
 /** The bot goes to raise the fallen banner above this HP share, and once at it stays above the other. */
 const LEGACY_HP = 0.6;
 const LEGACY_HP_AT_IT = 0.35;
@@ -291,8 +315,14 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     else makeFor(beast, hero, swarm, move, MOUNT_WILL);
     return;
   }
+  const duel = duelTarget(swarm, hero) >= 0;
+  const chest = towardChest(session, duel);
+  if (chest) {
+    makeFor(chest, hero, swarm, move);
+    return;
+  }
   // The banner of the army that fell here: a boss comes first.
-  const legacy = duelTarget(swarm, hero) < 0 ? towardLegacy(session) : null;
+  const legacy = duel ? null : towardLegacy(session);
   const legacyFar = legacy ? Math.hypot(legacy[0], legacy[1]) : 0;
   if (legacy && legacyFar > LEGACY_NEAR) {
     makeFor([legacy[0] / legacyFar, legacy[1] / legacyFar], hero, swarm, move);
