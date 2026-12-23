@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { ARMY, BASE_FACTIONS, type SoldierId } from "../content/army";
+import { ARMY, BASE_FACTIONS, type FactionId, type SoldierId } from "../content/army";
 import { NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef, type EnemyId } from "../content/enemies";
@@ -152,6 +152,8 @@ export interface RunReport {
   tower?: TowerRecord;
   /** 天降異象 seen this run. */
   omens?: OmenId[];
+  /** 萬軍化身: whose giants the army became. */
+  colossi?: FactionId[];
   /** 殘旗遺志: the banner that stood there, whether it was raised, and the one left behind. */
   legacy?: LegacyRecord;
 }
@@ -950,6 +952,7 @@ export class Session {
       daily: this.mode.daily?.date ?? null,
       tower: this.tower.record,
       omens: [...this.omens.seen],
+      colossi: [...new Set(this.colossus.called)],
       legacy: this.legacy.record(
         this.state === "dead" && !this.retreated && !this.mode.daily
           ? { hero: this.heroId, seconds: this.elapsed }

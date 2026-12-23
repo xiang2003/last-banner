@@ -37,9 +37,11 @@ export class ColossusButton {
     const shown = colossus.possible && (state === "playing" || state === "levelup");
     if (this.changed("shown", shown)) this.root.style.display = shown ? "" : "none";
     if (!shown) return;
-    const { stands, ready, left, gauge } = colossus;
+    const { stands, ready, gauge } = colossus;
+    // Its time begins once it has risen.
+    const left = colossus.phase === "rising" ? COLOSSUS.seconds : colossus.left;
     const whose = stands ? colossus.faction : colossus.next;
-    const share = stands ? Math.min(1, left / COLOSSUS.seconds) : gauge;
+    const share = stands ? Math.max(0, left / COLOSSUS.seconds) : gauge;
     // Whole percents: the page is only touched when there is something to see.
     const fill = Math.floor(share * 100);
     if (this.changed("fill", fill)) this.root.style.setProperty("--fill", `${fill}%`);
@@ -47,7 +49,11 @@ export class ColossusButton {
     if (this.changed("stands", stands)) this.root.classList.toggle("stands", stands);
     if (this.changed("key", ready)) this.key.style.display = ready ? "" : "none";
     const { name } = COLOSSI[whose];
-    const text = stands ? `${name}　${Math.ceil(left)} 秒` : ready ? `化身・${name}` : `軍勢 ${fill}%`;
+    const text = stands
+      ? `${name}　${Math.max(0, Math.ceil(left))} 秒`
+      : ready
+        ? `化身・${name}`
+        : `軍勢 ${fill}%`;
     if (this.changed("text", text)) this.label.textContent = text;
     if (this.changed("whose", whose))
       this.root.title = `軍勢滿時，全軍合為一體 ${COLOSSUS.seconds} 秒，士兵在裡面不會受傷。\n${colossusText(whose)}`;
