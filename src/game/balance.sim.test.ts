@@ -63,8 +63,8 @@ const ARMY_WIN_RATE: [number, number] = [0.3, 0.9];
  * once there are giants to ride; over 60 seeds that is anything from 21% to 45%.
  */
 const HERO_WIN_RATE: [number, number] = [0.2, 0.9];
-/** A fully upgraded camp helps but must not make the stage a walkover. */
-const MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
+/** A fully upgraded camp has outgrown the first stage (decision 96): the ranks make it hard again. */
+const MAXED_WIN_RATE: [number, number] = [0.3, 1];
 /** On the abyss, a maxed camp's army run wins in this band (and a fresh camp less than on the graveyard). */
 const ABYSS_MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
 /**

@@ -559,6 +559,11 @@
   align-items: start;
 }
 
+/* A battlefield has the longer line of numbers. (:where: the phone's rules below still win.) */
+:where(.menu-stages) .pick-body {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
 .pick-who,
 .pick-trait {
   display: flex;

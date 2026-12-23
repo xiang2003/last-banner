@@ -19,11 +19,11 @@ interface Rank {
  * mode too, under its curses: there the fall of the stage's master passes the rank.
  */
 export const RANKS: readonly Rank[] = [
-  { name: "一階", text: "英雄受到的傷害 +15%", effect: { hurtMul: 1.15 } },
+  { name: "一階", text: "英雄受到的傷害 +25%", effect: { hurtMul: 1.25 } },
   { name: "二階", text: "敵人生命 +15%", effect: { hpMul: 1.15 } },
   { name: "三階", text: "敵人移動 +6%、湧出 +10%", effect: { speedMul: 1.06, rateMul: 1.1 } },
   { name: "四階", text: "英雄受到的治療與回復 −30%", effect: { healMul: 0.7 } },
-  { name: "五階", text: "受到的傷害再 +35%、敵人生命再 +15%", effect: { hurtMul: 1.35, hpMul: 1.15 } },
+  { name: "五階", text: "受到的傷害再 +45%、敵人生命再 +15%", effect: { hurtMul: 1.45, hpMul: 1.15 } },
 ];
 
 export const MAX_RANK = RANKS.length;

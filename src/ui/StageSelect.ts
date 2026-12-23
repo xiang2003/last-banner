@@ -172,6 +172,7 @@ export class StageSelect {
     const chips = el(who, "div", "pick-chips");
     chip(chips, HUD_ICONS.crown, ENEMIES[def.finalBoss].name, "最後的首領");
     chip(chips, PASSIVE_ICONS.vigor, `敵人 ×${def.hpMul}`, "敵人生命");
+    if (def.hurtMul !== 1) chip(chips, PASSIVE_ICONS.keen, `×${def.hurtMul}`, "敵人傷害");
     chip(chips, MENU_ICONS.medal, `×${def.meritMul}`, "戰功");
     if (id === TOWER.stage && data.cleared.includes(id)) {
       const { best, holder } = data.tower;

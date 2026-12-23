@@ -140,7 +140,7 @@ export const ARMORY = {
   },
   arsenal: {
     name: "戰備庫",
-    describe: (l: number) => `開局從 ${openingDraft(l).choices} 個技能挑 1 個，取代第一張升級卡`,
+    describe: (l: number) => `開局多送 1 個技能，從 ${openingDraft(l).choices} 個裡挑`,
     costs: [120, 240],
     apply: (b: RunBoosts, l: number) => {
       const { picks, choices } = openingDraft(l);
@@ -150,7 +150,7 @@ export const ARMORY = {
   },
   barracks: {
     name: "新兵營",
-    describe: (l: number) => `開局從 ${openingDraft(l).choices} 名兵種挑 1 名，取代第一次招募`,
+    describe: (l: number) => `開局多送 1 名兵種，從 ${openingDraft(l).choices} 名裡挑`,
     costs: [150, 300],
     apply: (b: RunBoosts, l: number) => {
       const { picks, choices } = openingDraft(l);
