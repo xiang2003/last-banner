@@ -7,6 +7,7 @@ import { HEROES } from "../content/heroes";
 import { generalName, type GeneralId } from "../content/generals";
 import { mountName, type MountId } from "../content/mounts";
 import { rankName } from "../content/ranks";
+import { RIFTS } from "../content/rifts";
 import { BOONS, type BoonId } from "../content/secrets";
 import { STAGES } from "../content/stages";
 import { OMENS, type OmenId } from "../content/omens";
@@ -14,6 +15,7 @@ import { BLESSINGS } from "../content/tower";
 import { PASSIVES, WEAPONS, type WeaponId } from "../content/upgrades";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Session } from "../game/Session";
+import type { RiftRecord } from "../game/rift/Rift";
 import { STAR_SOURCE } from "../game/tower/laws";
 import type { TowerRecord } from "../game/tower/Tower";
 import type { RunOutcome } from "../meta/Progress";
@@ -60,6 +62,12 @@ export function towerText({ cleared, fell }: TowerRecord): string {
   return fell > 0 ? `通天塔 第 ${fell} 層（通過 ${cleared} 層）` : `通天塔 通過 ${cleared} 層`;
 }
 
+/** How a visit to another world went. */
+export function riftText({ id, score, stars }: RiftRecord): string {
+  const { name, counts } = RIFTS[id];
+  return `異界・${name} ${"★".repeat(stars)}${"☆".repeat(3 - stars)}　${counts} ${score}`;
+}
+
 /** A damage rate: whole and shortened from 10 up, one decimal below. */
 export function dpsText(v: number): string {
   return v >= 10 ? shortNumber(v) : v.toFixed(1);
@@ -85,6 +93,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
     `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}${outcome ? `　戰功 ${outcome.merit}` : ""}`,
   ];
   if (s.tower.record) lines.push(towerText(s.tower.record));
+  lines.push(...s.rift.past.map(riftText));
   if (s.mode.daily) lines.push(`詛咒：${dailyCurseText(dailyFor(s.mode.daily.date))}`);
   const weapons = [...s.weaponLevels()].map(([id, level]) => {
     const fusion = s.fusedSkill(id);

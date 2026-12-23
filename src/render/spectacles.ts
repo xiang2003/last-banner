@@ -7,6 +7,7 @@ import { TONES, toneOf, type Tone } from "./vfx/palette";
 import { SPARK, sparkLook, type SparkLook } from "./vfx/Sparks";
 import { FUSION_SPECTACLES } from "./fusionSpectacles";
 import { OMEN_SPECTACLES } from "./omenSpectacles";
+import { RIFT_SPECTACLES } from "./riftSpectacles";
 import { LEGACY_SPECTACLES } from "./legacySpectacles";
 import { COLOSSUS_SPECTACLES } from "./colossusSpectacles";
 import { GENERAL_SPECTACLES } from "./generalSpectacles";
@@ -724,6 +725,7 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   // The fused skills have a file of their own.
   ...FUSION_SPECTACLES,
   ...OMEN_SPECTACLES,
+  ...RIFT_SPECTACLES,
   ...LEGACY_SPECTACLES,
   ...COLOSSUS_SPECTACLES,
   ...MOUNT_SPECTACLES,

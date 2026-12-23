@@ -495,6 +495,19 @@ export const SOUNDS = {
     noise(v, { filter: "bandpass", freq: 500, to: 1500, q: 1.6, attack: 0.24, decay: 0.06, gain: 0.07 });
   }),
 
+  // 異界裂縫: the air is torn like cloth; and what one hears on the way through.
+  riftTear: sfx(1.6, 1, 1, (v) => {
+    noise(v, { filter: "bandpass", freq: 700, to: 3200, q: 2.2, attack: 0.3, decay: 0.45, gain: 0.16 });
+    tone(v, { type: "sawtooth", freq: 82.4, to: 123.5, attack: 0.4, decay: 1, gain: 0.1, lowpass: 600 });
+    for (const [k, f] of [523.3, 740, 1108.7].entries())
+      tone(v, { type: "sine", freq: f, at: 0.35 + k * 0.12, decay: 0.8, gain: 0.08 });
+  }),
+  riftThrough: sfx(1.1, 1, 0.5, (v) => {
+    boom(v, 1, 0.4);
+    noise(v, { filter: "bandpass", freq: 3000, to: 300, q: 1.4, attack: 0.05, decay: 0.75, gain: 0.16 });
+    tone(v, { type: "sine", freq: 880, to: 220, attack: 0.03, decay: 0.7, gain: 0.1 });
+  }),
+
   // 萬軍化身: the army called together, the giant's coming, its blows, and its end.
   colossusCall: sfx(
     0.9,

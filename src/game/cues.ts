@@ -2,6 +2,7 @@ import type { ColossusCue } from "./colossus/colossusCues";
 import type { GeneralCue } from "./generals/generalCues";
 import type { MountCue } from "./mounts/mountCues";
 import type { OmenCue } from "./omens/omenCues";
+import type { RiftCue } from "./rift/riftCues";
 
 /**
  * Moments the player should feel: the game logic announces them, and the feel layer (src/feel)
@@ -353,6 +354,7 @@ export type CueName =
   | "mistStep"
   | "arenaSpring"
   | OmenCue
+  | RiftCue
   | ColossusCue
   | MountCue
   | GeneralCue

@@ -19,12 +19,14 @@ import type { EnemySwarm } from "../EnemySwarm";
 import type { Hero } from "../Hero";
 import type { MoveVector } from "../Input";
 import { Bot, BOT_STEP } from "../Bot";
+import type { RiftRecord } from "../rift/Rift";
 import { Session } from "../Session";
 import { tryOut } from "./tuning";
 
 // SIM_FACTION=horde builds the "demon" runs around another faction; SIM_TRACE=1 logs boss fights
 // every 20 s; SIM_OMENS=none plays without 天降異象, SIM_OMENS=twins with that one every time;
-// SIM_COLOSSUS=none plays without 萬軍化身, SIM_MOUNTS=none without 坐騎, SIM_GENERALS=all has the bot take 降將 into service; SIM_TRY tries other numbers
+// SIM_COLOSSUS=none plays without 萬軍化身, SIM_MOUNTS=none without 坐騎, SIM_GENERALS=all has the bot take 降將 into service,
+// SIM_RIFTS=all has 異界裂縫 open; SIM_TRY tries other numbers
 // (./tuning.ts). The sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
 
@@ -129,6 +131,8 @@ export interface RunResult {
   /** 降將: every mini-boss who went down on his knee; and the share of all damage they dealt in service. */
   generals: GeneralResult[];
   generalShare: number;
+  /** 異界裂縫 it went through (SIM_RIFTS=all). */
+  rifts: RiftRecord[];
   /** 叫陣: who called the hero out, and how it went (null: the hero fell in it, or nobody came). */
   duel: { id: GeneralId; end: DuelEnd | null; seconds: number; lost: number } | null;
 }
@@ -268,6 +272,7 @@ export function play(
   banner: FallenBanner | null = null,
   onFoot = false,
   generals = false,
+  rifts = false,
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
@@ -298,6 +303,7 @@ export function play(
   colossus.enabled = process.env.SIM_COLOSSUS !== "none";
   mounts.enabled = !onFoot && process.env.SIM_MOUNTS !== "none";
   session.challenge.enabled = session.generals.enabled = generals || process.env.SIM_GENERALS === "all";
+  session.rift.enabled = rifts || process.env.SIM_RIFTS === "all";
   const knelt: GeneralResult[] = [];
   let offered: typeof session.generals.offer = null;
   let serving: GeneralResult | null = null;
@@ -474,6 +480,7 @@ export function play(
     mountShare:
       session.meter.list("mount").reduce((sum, r) => sum + r.damage, 0) / Math.max(1, session.meter.total),
     generals: knelt,
+    rifts: [...session.rift.past],
     duel: duel && { ...duel, end: session.challenge.end },
     generalShare:
       session.meter.list("general").reduce((sum, row) => sum + row.damage, 0) /

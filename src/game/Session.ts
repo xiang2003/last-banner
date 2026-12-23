@@ -36,6 +36,7 @@ import {
 } from "../content/upgrades";
 import { BLESSINGS, floorHp, TOWER } from "../content/tower";
 import type { OmenId } from "../content/omens";
+import { RIFT } from "../content/rifts";
 import type { Effects } from "../render/Effects";
 import { rankEffects } from "../content/ranks";
 import { defaultRng, deriveSeed, seededRng, type Rng } from "../util/rng";
@@ -63,6 +64,7 @@ import { Challenge } from "./generals/Challenge";
 import { Generals } from "./generals/Generals";
 import { Mounts } from "./mounts/Mounts";
 import { Omens } from "./omens/Omens";
+import { Rift, type RiftRecord } from "./rift/Rift";
 import type { InheritOffer } from "./inheritance";
 import { Legacy, type LegacyRecord } from "./Legacy";
 import { openSpot, Relics } from "./Relics";
@@ -165,6 +167,8 @@ export interface RunReport {
   mounts?: MountId[];
   /** 降將 taken into service. */
   generals?: GeneralId[];
+  /** 異界裂縫 the hero went through. */
+  rifts?: RiftRecord[];
   /** 殘旗遺志: the banner that stood there, whether it was raised, and the one left behind. */
   legacy?: LegacyRecord;
 }
@@ -246,6 +250,8 @@ export class Session {
   readonly generals: Generals;
   /** 叫陣: the duel a mini-boss of another battlefield asks for. */
   readonly challenge: Challenge;
+  /** 異界裂縫: the way into another world, once a run. */
+  readonly rift: Rift;
   /** 殘旗遺志: the banner of the army that fell on this field before. */
   readonly legacy: Legacy;
   /** Bonuses from the camp; a restart applies them. */
@@ -504,13 +510,39 @@ export class Session {
         this.mounts.riding !== null ||
         this.mounts.kneeling !== null ||
         this.generals.offer !== null ||
+        this.rift.phase !== "none" ||
         this.legacy.raising,
       send: (id, x, z, hp) => this.enter(id, parts.swarm.spawnAt(x, z, hp, ENEMY_INDEX[id], x, z + 1)),
       kneels: () => this.generals.offer !== null,
       withdraw: (uid) => this.hazards.withdraw(uid),
       announce: (text) => this.announce(text),
     });
+    const onFoot = () => !this.mounts.riding && !this.colossus.stands && this.challenge.phase !== "fight";
+    this.rift = new Rift({
+      ...parts,
+      hazards: this.hazards,
+      chests: this.chests,
+      crystals: this.crystals,
+      relics: this.relics,
+      banners: this.banners,
+      bosses: this.bosses,
+      stillWeapons: () => this.stillWeapons(),
+      announce: (text) => this.announce(text),
+      onFoot,
+      quiet: () =>
+        onFoot() &&
+        this.omens.phase === "idle" &&
+        this.challenge.phase === "none" &&
+        this.mounts.kneeling === null &&
+        this.generals.offer === null &&
+        !this.legacy.raising,
+      bossIn: () => this.bossIn || Infinity,
+      crowd: () => [...this.seen].map((id) => ENEMY_INDEX[id]).filter((k) => parts.swarm.kinds[k].raisable),
+      master: () => this.finalKind,
+    });
     parts.swarm.onDeath = (x, z, kind, i) => {
+      // Nobody in another world is anybody's kill.
+      if (this.rift.inside) return;
       this.omens.died(x, z, kind, i);
       const shade = parts.swarm.shade[i] === 1;
       const id = ENEMY_IDS[kind];
@@ -609,6 +641,7 @@ export class Session {
     this.remnants.clear();
     effects?.clear();
     this.tower.reset(deriveSeed(this.runSeed, "tower"), endless && stageId === TOWER.stage);
+    this.rift.reset(deriveSeed(this.runSeed, "rifts"), endless, mode.calm ?? false);
     this.hazards.clear();
     this.chests.clear();
     this.crystals.clear();
@@ -697,9 +730,10 @@ export class Session {
     const steadfast = this.heroDef.steadfast;
     const slow = 1 - this.hazards.heroSlow;
     // A giant wades through whatever slows a man: mud, frost, or the crowd he squeezes through.
-    hero.slowMul = this.mounts.riding
-      ? 1
-      : (1 - slow * (steadfast ? 1 - steadfast.slowResist : 1)) * wading(swarm.hero.pressed);
+    hero.slowMul =
+      this.mounts.riding || this.rift.inside
+        ? 1
+        : (1 - slow * (steadfast ? 1 - steadfast.slowResist : 1)) * wading(swarm.hero.pressed);
     const frenzy = this.heroDef.frenzy && now < this.frenzyUntil ? this.heroDef.frenzy : null;
     hero.speedMul = this.baseSpeedMul * (frenzy?.speedMul ?? 1) * this.mounts.pace;
     hero.hurtMul =
@@ -707,14 +741,18 @@ export class Session {
       (this.tower.inside ? this.tower.hurt : this.endless ? endlessHurtMul(this.elapsed) : 1) *
       this.rankHurt;
     this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
-    hero.update(own, playing ? this.omens.steer(move, own, this.tower.inside) : STILL, now);
+    const elsewhere = this.tower.inside || this.rift.inside;
+    hero.update(own, playing ? this.omens.steer(move, own, elsewhere) : STILL, now);
     this.tower.holdHero();
+    // Into another world or back: from here on the hero is wherever that is.
+    if (playing && !this.tower.inside) this.rift.step(dt, now, this.elapsed);
+    const { inside: away } = this.rift;
     const hx = hero.position.x;
     const hz = hero.position.z;
 
     // Inside the tower the field and its clock stand still.
     if (playing && this.tower.inside) this.tower.update(dt, now, hx, hz);
-    else if (playing) {
+    else if (playing && !away) {
       this.elapsed += dt;
       this.director.update(
         dt,
@@ -753,7 +791,7 @@ export class Session {
       this.secrets.update(dt, hx, hz);
       this.legacy.update(dt, now, this.elapsed, hx, hz, baseHp);
       this.tower.watch(now, hx, hz);
-    } else {
+    } else if (!playing) {
       this.deadFor += dt;
       this.omens.stop();
       this.colossus.end();
@@ -762,19 +800,19 @@ export class Session {
 
     // Soldiers block the swarm; the swarm reports who it touches.
     const contact = swarm.update(
-      dt * this.omens.pace,
+      dt * (away ? 1 : this.omens.pace),
       hx,
       hz,
-      this.mounts.riding ? MOUNT.radius : BALANCE.hero.radius,
+      away ? RIFT.body : this.mounts.riding ? MOUNT.radius : BALANCE.hero.radius,
       BALANCE.enemy.contactReach,
       army.blockers,
-      this.mounts.riding ? 2 : 1,
+      away || this.mounts.riding ? 2 : 1,
     );
     // Whoever would not make way has held the hero up.
     hero.position.x += swarm.hero.backX;
     hero.position.z += swarm.hero.backZ;
 
-    if (playing) {
+    if (playing && !away) {
       army.applyContacts(dt, now);
       if (
         contact > 0 &&
@@ -788,7 +826,7 @@ export class Session {
         this.contactFireAt = now + BALANCE.burn.contactEvery;
       }
     }
-    this.hazards.update(dt, now, hero, army, playing, effects);
+    this.hazards.update(dt, now, hero, army, playing && !away, effects);
     if (playing) {
       hero.updateBurn(now);
       if (!hero.alive) {
@@ -796,7 +834,7 @@ export class Session {
         this.state = "dead";
         this.parts.cues?.emit("heroDeath", hx, hz);
         this.onEnd?.(this.report());
-      } else {
+      } else if (!away) {
         this.ctx.heroX = hx;
         this.ctx.heroZ = hz;
         this.ctx.now = now;
@@ -842,7 +880,7 @@ export class Session {
         }
       }
     }
-    if (this.state === "playing") {
+    if (this.state === "playing" && !away) {
       this.colossus.update(dt, now);
       this.mounts.update(dt, now);
       this.generals.update(dt, now);
@@ -850,9 +888,10 @@ export class Session {
     army.room = this.mounts.riding ? MOUNT.room : 0;
     army.update(dt, now, swarm, hero, this.state === "playing");
     this.tower.confine();
-    if (this.state === "playing" && !this.colossus.stands) this.tickSoldiers(dt);
+    if (this.state === "playing" && !away && !this.colossus.stands) this.tickSoldiers(dt);
 
-    if (this.state === "playing" && !this.starFell && this.elapsed >= STAR_FALL.at) this.dropStar(hx, hz);
+    if (this.state === "playing" && !away && !this.starFell && this.elapsed >= STAR_FALL.at)
+      this.dropStar(hx, hz);
 
     const gained = gems.update(dt, now, hx, hz, this.pickupRadius);
     const opened = this.chests.update(now, hx, hz);
@@ -1013,6 +1052,7 @@ export class Session {
   /** End the run where it stands (from the pause menu); it counts as a loss. */
   retreat(): void {
     if (this.state !== "playing" && this.state !== "levelup") return;
+    this.rift.quit();
     this.retreated = true;
     this.state = "dead";
     this.offers = [];
@@ -1045,6 +1085,7 @@ export class Session {
       colossi: [...new Set(this.colossus.called)],
       mounts: [...new Set(this.mounts.ridden)],
       generals: [...new Set(this.generals.served)],
+      rifts: [...this.rift.past],
       legacy: this.legacy.record(
         this.state === "dead" && !this.retreated && !this.mode.daily
           ? { hero: this.heroId, seconds: this.elapsed }
@@ -1149,6 +1190,8 @@ export class Session {
   /** The worst thing on the field: the stage's final boss, any other elite or boss, or neither. */
   foe(): "none" | "elite" | "final" {
     if (this.tower.phase === "fight") return "final";
+    // He walks in his own dream.
+    if (this.rift.inside) return this.rift.id === "dream" ? "final" : "none";
     const swarm = this.parts.swarm;
     let foe: "none" | "elite" = "none";
     for (const uid of this.tracked) {
@@ -1191,6 +1234,7 @@ export class Session {
     if (ev.clearsField) swarm.crumble();
     this.generals.meets(ev.enemy, ENEMY_INDEX[ev.enemy]);
     this.seen.add(ev.enemy);
+    if (ev.enemy === this.stage.finalBoss) hp *= this.rift.weakened;
     for (let k = 0; k < ev.count; k++)
       this.enter(ev.enemy, swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[ev.enemy]));
     if (ev.announce) this.announce(ev.announce);

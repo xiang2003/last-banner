@@ -2,9 +2,13 @@ import { expect, it } from "vitest";
 import { Session } from "../game/Session";
 import { makeArmy, makeGems, makeHero, makeSwarm } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
-import { runRecord } from "./runRecord";
+import { riftText, runRecord } from "./runRecord";
 
 const DEVICE = { version: "0.16.0", width: 375, height: 812, touch: true };
+
+it("tells how a visit to another world went", () => {
+  expect(riftText({ id: "lilliput", score: 168, stars: 2 })).toBe("異界・小人國 ★★☆　踩扁 168");
+});
 
 it("writes a run down with its result, build, damage shares and screen", () => {
   const { swarm, time } = makeSwarm({ capacity: 400 });

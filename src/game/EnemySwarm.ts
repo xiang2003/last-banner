@@ -254,6 +254,8 @@ export class EnemySwarm {
   summonCap = Infinity;
   /** Walking speed of every enemy (endless mode's corruption raises it; dashes are not touched). */
   speedMul = 1;
+  /** How wide everybody is next to what they are (異界裂縫's 小人國). */
+  girth = 1;
   /** What a red war banner does to the enemies it rouses (set from the stage's BannerDef). */
   rouseHaste = 1;
   rouseDamage = 1;
@@ -962,7 +964,7 @@ export class EnemySwarm {
       }
       const k = kinds[kind[i]];
       if (k.bodiless) continue;
-      const r = k.radius;
+      const r = k.radius * this.girth;
       let dx = hx - x[i];
       let dz = hz - z[i];
       const d2 = dx * dx + dz * dz;
@@ -1037,7 +1039,7 @@ export class EnemySwarm {
         for (let oz = -1; oz <= 1; oz++) {
           for (let j = grid.head[grid.bucket(cx + ox, cz + oz)]; j !== -1; j = grid.next[j]) {
             if (j === i) continue;
-            const minD = r + kinds[kind[j]].radius;
+            const minD = r + kinds[kind[j]].radius * this.girth;
             const ax = x[i] - x[j];
             const az = z[i] - z[j];
             const e2 = ax * ax + az * az;

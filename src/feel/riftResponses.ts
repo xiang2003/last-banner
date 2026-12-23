@@ -1,0 +1,17 @@
+import type { RiftCue } from "../game/rift/riftCues";
+import type { CueResponse } from "./responses";
+
+/** How the moments of 異界裂縫 are felt; spread into RESPONSES. Nothing shakes the picture. */
+export const RIFT_RESPONSES: Partial<Record<RiftCue, CueResponse>> = {
+  riftOpen: { sound: "riftTear" },
+  riftClose: { sound: "omenEnd" },
+  riftEnter: { sound: "riftThrough" },
+  riftLeave: { sound: "riftThrough" },
+  riftStar: { sound: "starLit" },
+  riftTread: { sound: "omenThud" },
+  riftCatch: { sound: "omenGulp" },
+  riftGold: { sound: "soulDrop" },
+  riftFlame: { sound: "soulPickup" },
+  riftLeap: { sound: "omenGlass" },
+  riftBlow: { sound: "quake" },
+};

@@ -5,6 +5,7 @@ import { COLOSSUS_IDS } from "../content/colossi";
 import { GENERAL_IDS } from "../content/generals";
 import { MOUNT_IDS } from "../content/mounts";
 import { OMEN_IDS } from "../content/omens";
+import { RIFT_IDS, type RiftId } from "../content/rifts";
 import { STAGES } from "../content/stages";
 import type { RunReport } from "../game/Session";
 import { LESSON_IDS } from "../content/tutorial";
@@ -489,6 +490,42 @@ describe("the generals who have served (降將)", () => {
     expect(readSave({ ...emptySave(), generals: ["avenger", "footman", "avenger", 3] })!.generals).toEqual([
       "avenger",
     ]);
+  });
+});
+
+const visit = (id: RiftId, score: number, stars: number) => ({ id, score, stars });
+
+describe("the worlds behind the rifts", () => {
+  it("keep the best visit, and three stars in each make an achievement", () => {
+    const store = memoryStore();
+    const p = new Progress(store);
+    const first = p.recordRun(report({ rifts: [visit("hunt", 16, 2)] }));
+    expect(first.achievements).toContain("別有洞天");
+    expect(first.rifts).toEqual([{ id: "hunt", score: 16, stars: 2, best: 0 }]);
+    const second = p.recordRun(report({ rifts: [visit("hunt", 9, 1), visit("dream", 12, 3)] }));
+    expect(second.rifts.map((r) => r.best)).toEqual([16, 0]);
+    expect(new Progress(store).data.rifts).toEqual({
+      hunt: { score: 16, stars: 2 },
+      dream: { score: 12, stars: 3 },
+    });
+    expect(p.recordRun(report()).rifts).toEqual([]);
+    const [last, ...others] = RIFT_IDS;
+    const most = p.recordRun(report({ rifts: others.map((id) => visit(id, 22, 3)) }));
+    expect(most.achievements).not.toContain("異界稱雄");
+    expect(p.recordRun(report({ rifts: [visit(last, 210, 3)] })).achievements).toContain("異界稱雄");
+  });
+
+  it("are none in a save from before them, and mended in a broken one", () => {
+    const old: Record<string, unknown> = { ...emptySave() };
+    delete old.rifts;
+    expect(readSave(old)!.rifts).toEqual({});
+    const broken = {
+      hunt: { stars: 9, score: 12 },
+      dream: 4,
+      nowhere: { stars: 1, score: 1 },
+      lilliput: null,
+    };
+    expect(readSave({ ...emptySave(), rifts: broken })!.rifts).toEqual({ hunt: { stars: 3, score: 12 } });
   });
 });
 
