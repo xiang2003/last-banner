@@ -57,8 +57,12 @@ const RANK_SEEDS = firstSeeds(60);
 
 /** Of the army runs, at least this share beat the Lich King… */
 const ARMY_WIN_RATE: [number, number] = [0.3, 0.9];
-/** Every other hero (army picks, no camp) lands in the same band as the commander. */
-const HERO_WIN_RATE: [number, number] = [0.3, 0.9];
+/**
+ * Every other hero (army picks, no camp) lands in this band. The banner hero, whose own weapons are weak,
+ * wins a third of his runs on foot (over 120 seeds, with any one omen or none), as often as the commander
+ * once there are giants to ride; over 60 seeds that is anything from 21% to 45%.
+ */
+const HERO_WIN_RATE: [number, number] = [0.2, 0.9];
 /** A fully upgraded camp helps but must not make the stage a walkover. */
 const MAXED_WIN_RATE: [number, number] = [0.3, 0.9];
 /** On the abyss, a maxed camp's army run wins in this band (and a fresh camp less than on the graveyard). */
