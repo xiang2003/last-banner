@@ -1,17 +1,13 @@
 import * as THREE from "three";
 import type { Hazard, Hazards } from "../game/Hazards";
+import { EnemyShots } from "./EnemyShots";
 import { HOSTILE_FX } from "./teamColor";
 
 const GROUND_Y = 0.03;
-const MAX_SHOTS = 96;
-const SHOT_HEIGHT = 0.9;
 /** Width (m) of the hostile edge round every enemy shape… */
 const EDGE = 0.14;
 /** …and round a boss's ultimate, heavy enough to read apart from everything else on the ground. */
 const ULTIMATE_EDGE = 0.5;
-/** Enemy projectiles: a core in their own colour inside a darker hostile halo this much bigger. */
-const HALO_SCALE = 2;
-const HALO_COLOR = new THREE.Color(HOSTILE_FX).multiplyScalar(0.75);
 const SAFE_COLOR = 0x6aff9c;
 const SAFE_EDGE = 0xffffff;
 
@@ -135,7 +131,7 @@ class FlatBatch {
 
 /**
  * Draws hazards on the ground: the shape of every telegraphed strike (filling in as it is about
- * to land), slowing zones, burning ground (flickering) and harmless aim lines; plus enemy projectiles. Reads Hazards only.
+ * to land), slowing zones, burning ground (flickering) and harmless aim lines; what flies is EnemyShots' part. Reads Hazards only.
  * Every shape has a pulsing hostile edge and every projectile a hostile halo: the fill may be ice
  * or shadow, but the edge says "enemy" (the hero's own effects never draw it).
  * A shape's vertices are made when its hazard appears (a few per second at most); all shapes are
@@ -148,31 +144,12 @@ export class HazardView {
   /** Opacities this frame, by hazard id (fills, then edges). */
   private readonly fillAlpha = new Map<number, number>();
   private readonly edgeAlpha = new Map<number, number>();
-  private readonly shots: THREE.InstancedMesh;
-  private readonly halos: THREE.InstancedMesh;
-  private readonly color = new THREE.Color();
-  private readonly matrix = new THREE.Matrix4();
+  private readonly things: EnemyShots;
   private frame = 0;
 
   constructor(private readonly hazards: Hazards) {
-    this.shots = new THREE.InstancedMesh(
-      new THREE.IcosahedronGeometry(0.16, 0),
-      new THREE.MeshBasicMaterial(),
-      MAX_SHOTS,
-    );
-    this.shots.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_SHOTS * 3), 3);
-    this.shots.frustumCulled = false;
-    this.shots.count = 0;
-    this.halos = new THREE.InstancedMesh(
-      new THREE.IcosahedronGeometry(0.16 * HALO_SCALE, 0),
-      new THREE.MeshBasicMaterial({ color: HALO_COLOR, transparent: true, opacity: 0.7, depthWrite: false }),
-      MAX_SHOTS,
-    );
-    this.halos.frustumCulled = false;
-    this.halos.count = 0;
-    this.halos.renderOrder = 4;
-    this.shots.renderOrder = 5;
-    this.group.add(this.halos, this.shots, ...this.batches.map((b) => b.mesh));
+    this.things = new EnemyShots(hazards);
+    this.group.add(this.things.group, ...this.batches.map((b) => b.mesh));
   }
 
   update(now: number): void {
@@ -212,18 +189,7 @@ export class HazardView {
       );
     }
 
-    const hz = this.hazards;
-    for (let s = 0; s < hz.shotCount; s++) {
-      this.matrix.makeTranslation(hz.shotX[s], SHOT_HEIGHT, hz.shotZ[s]);
-      this.shots.setMatrixAt(s, this.matrix);
-      this.halos.setMatrixAt(s, this.matrix);
-      this.shots.setColorAt(s, this.color.setHex(hz.shotColor[s]));
-    }
-    this.shots.count = hz.shotCount;
-    this.halos.count = hz.shotCount;
-    this.shots.instanceMatrix.needsUpdate = true;
-    this.halos.instanceMatrix.needsUpdate = true;
-    if (this.shots.instanceColor) this.shots.instanceColor.needsUpdate = true;
+    this.things.update(now);
   }
 }
 

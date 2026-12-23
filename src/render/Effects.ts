@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { CONFIG } from "../config";
+import type { Hazard } from "../game/Hazards";
+import { land } from "./vfx/landings";
 import { vfxUniforms } from "./vfx/InstanceRing";
 import { MARK, Marks, markMaterial, type MarkOptions } from "./vfx/Marks";
 import { toneOf, type Tone } from "./vfx/palette";
@@ -234,6 +236,11 @@ export class Effects {
     }
     aura.held = true;
     aura.radius = radius;
+  }
+
+  /** An enemy's blow lands: what it looks like is by whose hand it is (vfx/landings.ts). */
+  landing(h: Hazard): void {
+    land(this, h);
   }
 
   // Sparks: `count` is what is thrown at full density.

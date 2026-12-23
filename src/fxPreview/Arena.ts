@@ -4,7 +4,7 @@ import type { UnitSource } from "../assets/unitLoader";
 import { CONFIG } from "../config";
 import type { FactionId } from "../content/army";
 import { BALANCE, enemyHpAt } from "../content/balance";
-import { ENEMIES } from "../content/enemies";
+import { ENEMIES, type EnemyId } from "../content/enemies";
 import type { MountId } from "../content/mounts";
 import { CRIT, PASSIVES } from "../content/upgrades";
 import { Feel } from "../feel/Feel";
@@ -30,7 +30,8 @@ import { ColossusShow, MountShow, type GiantShow } from "./GiantShows";
 import { OmenShow } from "./OmenShow";
 import type { Beat, Show } from "./shows";
 
-/** Game pixels per metre, as in a run. */
+/** Game pixels per metre, as in a run. */ import { FoeShow, type FoeLook } from "./FoeShow";
+
 const PPM = CONFIG.pixelHeight / CONFIG.viewHeightMeters;
 const SIN_PITCH = Math.sin((CONFIG.cameraPitchDeg * Math.PI) / 180);
 /** The enemies are as tough as this far into a run (seconds). */
@@ -57,6 +58,8 @@ export interface ArenaKit {
   soldiers: ReturnType<typeof createSoldierKit>;
   /** The giants loaded so far: a show's own is, before its curtain rises. */
   giants: ReadonlyMap<MountId | FactionId, UnitSource>;
+  /** So are the enemies who show their attacks. */
+  foes: ReadonlyMap<EnemyId, FoeLook>;
 }
 
 /**
@@ -78,6 +81,7 @@ export class Arena {
   private readonly weapon?: Weapon;
   private readonly omen?: OmenShow;
   private readonly giant?: GiantShow;
+  private readonly foe?: FoeShow;
   private readonly ctx: CombatContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
   private follow!: FollowCamera;
@@ -103,7 +107,9 @@ export class Arena {
       },
     };
     this.hero = new Hero(kit.hero, BALANCE.hero);
-    this.swarm = new EnemySwarm(enemyKinds({ skeleton: kit.enemy }), this.time, {
+    const look = show.foe && kit.foes.get(show.foe);
+    const vats = { skeleton: kit.enemy, ...(look?.vat && { [show.foe!]: look.vat }) };
+    this.swarm = new EnemySwarm(enemyKinds(vats), this.time, {
       ...gameSwarmOptions(),
       capacity: 120,
     });
@@ -153,6 +159,11 @@ export class Arena {
       const parts = { hero, swarm, army, cues, baseHp: () => enemyHpAt(HP_AT) };
       this.giant = show.mount ? new MountShow(show.mount, source, parts) : new ColossusShow(source, parts);
       this.group.add(this.giant.group);
+    }
+    if (show.foe && look) {
+      const { hero, swarm, effects, cues } = this;
+      this.foe = new FoeShow(show.foe, look, { hero, swarm, effects, cues });
+      this.group.add(this.foe.group);
     }
     this.ctx = {
       swarm: this.swarm,
@@ -225,6 +236,8 @@ export class Arena {
     ctx.now = now;
     weapon?.update(dt, ctx);
     giant?.update(dt, now);
+    this.foe?.update(dt, now);
+    this.begun ||= this.foe?.begun ?? false;
     army?.update(dt, now, swarm, hero, true);
     this.announce(dt);
     this.feel.update(dt, x, z);

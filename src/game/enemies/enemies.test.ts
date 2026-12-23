@@ -88,15 +88,15 @@ function spawn(swarm: EnemySwarm, id: keyof typeof ENEMY_INDEX, x: number, z: nu
 }
 
 describe("EnemyAI", () => {
-  it("a bone archer in range aims along a warning line, then shoots down it", () => {
+  it("a spine hurler in range aims along warning lines, then shoots down them", () => {
     const { swarm, hazards, step } = world();
-    const i = spawn(swarm, "boneArcher", 6, 0);
+    const i = spawn(swarm, "spineHurler", 6, 0);
     step(0.1);
     expect(swarm.mode[i]).toBe(MODE.hold);
     expect(hazards.list.some((h) => h.role === "warning" && h.shape === "line")).toBe(true);
     expect(hazards.shotCount).toBe(0);
-    step(ENEMIES.boneArcher.windup);
-    expect(hazards.shotCount).toBe(1);
+    step(ENEMIES.spineHurler.windup);
+    expect(hazards.shotCount).toBe(ENEMIES.spineHurler.fan.count);
   });
 
   it("a bone rider winds up, then dashes far faster than it walks", () => {
@@ -255,10 +255,10 @@ describe("The swamp", () => {
     expect(swarm.hidden(far)).toBe(false);
   });
 
-  it("a blowgun hunter's dart and a swamp bulwark's slam leave poison pools", () => {
+  it("a blowgun hunter's flask and a swamp bulwark's slam leave poison pools", () => {
     const { swarm, hazards, step } = world();
-    spawn(swarm, "blowgunHunter", 9, 0);
-    step(ENEMIES.blowgunHunter.windup + 1.5);
+    spawn(swarm, "blowgunHunter", 7, 0);
+    step(2);
     expect(hazards.list.some((h) => h.role === "zone" && h.poison > 0)).toBe(true);
     hazards.clear();
     swarm.clear();
@@ -361,11 +361,13 @@ describe("The gate of heaven", () => {
     expect(swarm.alive).toBe(1);
   });
 
-  it("a ring thrower throws a ring of blades, one of them at the hero", () => {
+  it("a ring thrower sends a ring along the ground, open on one side of the hero", () => {
     const { swarm, hazards, step } = world();
     spawn(swarm, "ringThrower", 6, 0);
-    step(ENEMIES.ringThrower.windup + 0.2);
-    expect(hazards.shotCount).toBe(ENEMIES.ringThrower.fan.count);
+    step(1.2);
+    expect(hazards.waves).toHaveLength(1);
+    const { dirX, half } = hazards.waves[0];
+    expect(Math.acos(-dirX)).toBeGreaterThan(half);
   });
 
   it("the Avenger whirls, leaps, then storms in two rings; at half HP vengeance makes him quicker", () => {

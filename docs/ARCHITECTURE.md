@@ -44,7 +44,7 @@ src/
     Eruptions.ts       熔岩裂口：固定位置（每局相同的抖動網格），定時讓英雄附近的裂口預告後噴發
     Pools.ts           毒池：固定位置（同一種抖動網格），Hazards 用它減速並讓站在裡面的英雄與兵種中毒
     Pillars.ts         光柱：固定位置（同一種抖動網格），定時點亮英雄附近幾根，光裡的小兵得到護盾（ward）
-    Hazards.ts         預告後才生效的攻擊區域、持續區域、敵方彈道（純模擬）
+    Hazards.ts         預告後才生效的攻擊區域、持續區域、擴散的環、敵方彈道（純模擬）
     Chests.ts          寶箱：掉落、開啟
     Hero.ts            英雄：移動、生命、受傷無敵時間
     Gems.ts            經驗寶石：掉落、吸附、拾取
@@ -188,6 +188,9 @@ renderer.setAnimationLoop
 - **範圍查詢**：`forEachAliveInRadius`（回呼在走訪完網格後才執行，所以回呼裡殺敵是安全的）、`anyAliveInRadius`、`nearestAlive`。都不配置記憶體。
 
 ## 危險區域與 Boss（`game/Hazards.ts`、`game/enemies/`）
+
+- **招式**：`content/enemyArts.ts` 的 `ENEMY_ARTS` 決定誰會哪一招；`EnemyAI` 決定何時出招（`swarm.turns` 輪流），`enemies/arts.ts` 的 `begin` 鋪上預告、`release` 放出飛刃與環。危險區塊帶 `look`（陣營的樣子）與 `thrown`（飛過來的東西），只有畫面會讀。首領的標記不必一一指定：`Session.updateBosses` 依 `BOSS_LOOKS` 設好 `hazards.mood`，沒有自帶樣子的標記就用它（終極招式與風暴除外）。同時出招的上限在 `ARTS_AT_ONCE` 與 `BALANCE.enemy.thrusts`。
+- **畫面**：`render/HazardView` 畫標記，`render/EnemyShots` 畫飛行物、擴散的環與標記長滿的部分，`render/vfx/landings.ts` 畫落地。
 
 - **原則：先預告，再傷害。** 所有敵方攻擊都經過 `Hazards`：
   - `strike`：預告一段時間後結算一次（圓形、直線、扇形、留缺口的冰環、只有安全圈不受傷的冰風暴）。熔岩裂口的噴發也是圓形 `strike`。

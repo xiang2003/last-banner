@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import { ARMY, BASE_FACTIONS, type FactionId, type SoldierId } from "../content/army";
 import { NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE, enemyHpAt } from "../content/balance";
+import { BOSS_LOOKS } from "../content/enemyArts";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef, type EnemyId } from "../content/enemies";
 import { SOUL, formInfo, formsOf, type FormId } from "../content/evolutions";
 import {
@@ -1315,9 +1316,14 @@ export class Session {
     c.baseHp = baseHp;
     for (let k = this.bosses.length - 1; k >= 0; k--) {
       const i = swarm.indexOf(this.bosses[k].uid);
-      if (i < 0 || !swarm.isAlive(i)) this.bosses.splice(k, 1);
-      else this.bosses[k].update(c, i);
+      if (i < 0 || !swarm.isAlive(i)) {
+        this.bosses.splice(k, 1);
+        continue;
+      }
+      c.hazards.mood = BOSS_LOOKS[ENEMY_IDS[swarm.kind[i]]] ?? "plain";
+      this.bosses[k].update(c, i);
     }
+    c.hazards.mood = "plain";
   }
 
   /** 嗜血: heal a share of the weapon damage dealt this frame, within this second's budget. */
