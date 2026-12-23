@@ -65,6 +65,17 @@ export class GameAssets {
     );
   }
 
+  /** Anyone's model once it has arrived (a portrait's; it waits its turn behind what a run needs). */
+  async unitOf(who: { kind: "hero" | "soldier" | "enemy"; id: string }): Promise<UnitSource> {
+    const id = who.id as HeroId & SoldierId & EnemyId;
+    const def = who.kind === "hero" ? heroDef(id) : who.kind === "soldier" ? SOLDIERS[id] : ENEMIES[id];
+    const loaded = await this.units.arrival(def.unit);
+    if (loaded) return loaded;
+    if (who.kind === "hero") return this.hero(id);
+    if (who.kind === "soldier") return this.soldier(id);
+    return this.standIn(`enemy:${id}`, () => placeholderEnemyFor(id));
+  }
+
   soldiersReady(ids: readonly SoldierId[]): boolean {
     return ids.every((id) => this.units.has(SOLDIERS[id].unit));
   }

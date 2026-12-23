@@ -1,10 +1,11 @@
 import { LEGACY, TORN_FLAG, whoFell, type FallenBanner } from "../content/legacy";
-import { bequest, describeHeirloom, type Bequest } from "../game/inheritance";
+import { bequest, type Bequest } from "../game/inheritance";
 import type { Session } from "../game/Session";
 import { drawPixelArt } from "../render/markers";
+import type { PortraitSource } from "../render/Portraits";
+import { portrait } from "./art";
 import { el } from "./dom";
 import { iconImage } from "./LoadoutBar";
-import { towerLines } from "./TowerHud";
 
 /** Where 殘旗遺志 is told in words: over its cards, on each of them, on the battlefields, after a defeat. */
 
@@ -26,33 +27,41 @@ export function legacyTitle(s: Session): string | null {
   return picksLeft > 1 ? "薪火相傳！選擇兩項" : "薪火相傳！再選一項";
 }
 
-/** The rest of an inheritance's card, under its text: what comes with it, and at the foot whose it was. */
-export function legacyCard(card: HTMLElement, d: ReturnType<typeof describeHeirloom>): void {
-  if (d.lines) towerLines(card, d.lines);
+/** At the foot of an inheritance's card: whose it was. */
+export function legacyFoot(card: HTMLElement, whose = ""): void {
   const line = el(card, "span", "ui-card-from");
   tornFlag(line, "ui-card-from-flag");
-  el(line, "span", "", d.note);
+  el(line, "span", "", whose);
 }
 
-function gift(parent: HTMLElement, { what, id, name }: Bequest): void {
+/** One thing a banner holds: its picture and its name. */
+function gift(parent: HTMLElement, { what, id, name }: Bequest, portraits: PortraitSource): void {
   const chip = el(parent, "span", "ui-legacy-gift");
-  if (what !== "soldier") chip.append(iconImage(`${what[0]}:${id}`, "ui-legacy-icon", ""));
+  if (what === "soldier") portrait(chip, portraits, { kind: "soldier", id }, "ui-legacy-icon");
+  else chip.append(iconImage(`${what[0]}:${id}`, "ui-legacy-icon", ""));
   el(chip, "span", "", name);
 }
 
-/** On a battlefield's card: the banner that still stands there, and what it holds. */
-export function bannerWaiting(card: HTMLElement, banner: FallenBanner | undefined): void {
+/** With a battlefield: the banner that still stands there, and what it holds. */
+export function bannerWaiting(
+  card: HTMLElement,
+  banner: FallenBanner | undefined,
+  portraits: PortraitSource,
+): void {
   if (!banner) return;
   const box = el(card, "div", "stage-legacy");
   tornFlag(box, "stage-legacy-flag");
-  const words = el(box, "div", "stage-legacy-words");
-  el(words, "span", "", `殘旗：${whoFell(banner)}`);
-  const holds = bequest(banner).map((b) => b.name);
-  el(words, "span", "stage-legacy-holds", `可繼承：${holds.join("、")}`);
+  box.title = `${whoFell(banner)}的殘旗還插在這裡：找到它、升起它，就能繼承`;
+  for (const g of bequest(banner)) gift(box, g, portraits);
 }
 
 /** After a defeat: the banner that stays behind, and what the next army can take from it. */
-export function bannerLeft(parent: HTMLElement, banner: FallenBanner | null, stage: string): void {
+export function bannerLeft(
+  parent: HTMLElement,
+  banner: FallenBanner | null,
+  stage: string,
+  portraits: PortraitSource,
+): void {
   parent.classList.toggle("legacy", banner !== null);
   if (!banner) return;
   const box = el(parent, "div", "ui-legacy");
@@ -63,5 +72,5 @@ export function bannerLeft(parent: HTMLElement, banner: FallenBanner | null, sta
   const picks = banner.generation >= LEGACY.twoFrom ? "兩項" : "一項";
   el(box, "div", "ui-legacy-text", `下次在這裡出征，找到它、升起它，就能繼承其中${picks}：`);
   const gifts = el(box, "div", "ui-legacy-gifts");
-  for (const g of bequest(banner)) gift(gifts, g);
+  for (const g of bequest(banner)) gift(gifts, g, portraits);
 }

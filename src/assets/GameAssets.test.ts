@@ -62,4 +62,19 @@ describe("GameAssets", () => {
     await assets.loadSoldiers(["archer"]);
     expect(assets.soldiersReady(["archer"])).toBe(true);
   });
+
+  it("has somebody for every portrait, also without the pack", async () => {
+    const { assets, asked } = bare();
+    const sitters = [
+      { kind: "hero", id: "paladin" },
+      { kind: "soldier", id: "archer" },
+      { kind: "enemy", id: "lichKing" },
+    ] as const;
+    const units = await Promise.all(sitters.map((who) => assets.unitOf(who)));
+    expect(units.map((u) => u.source)).toEqual(["placeholder", "placeholder", "placeholder"]);
+    // The same stand-ins the next time: nothing is built twice.
+    const again = await Promise.all(sitters.map((who) => assets.unitOf(who)));
+    expect(again.every((unit, k) => unit === units[k])).toBe(true);
+    expect(asked).toEqual([heroDef("paladin").unit, SOLDIERS.archer.unit, ENEMIES.lichKing.unit]);
+  });
 });

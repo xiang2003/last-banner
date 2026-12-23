@@ -1,6 +1,10 @@
+import { createRequire } from "node:module";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
+const root = fileURLToPath(new URL("./", import.meta.url));
+const three = dirname(dirname(createRequire(import.meta.url).resolve("three")));
 const pixelfx = fileURLToPath(new URL("./third_party/pixelfx/src/", import.meta.url));
 
 export default defineConfig({
@@ -25,6 +29,11 @@ export default defineConfig({
         },
       },
     },
+  },
+  server: {
+    // A worktree inside the main checkout uses that one's node_modules. Unless its three.js is allowed
+    // here, the dev server refuses the Draco decoder and every unit is a placeholder.
+    fs: { allow: [root, three] },
   },
   resolve: {
     // pixelfx is vendored as plain JavaScript (see third_party/pixelfx/SOURCE.md); types in

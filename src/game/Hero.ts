@@ -12,6 +12,8 @@ const POISON = BALANCE.poison;
 
 const FADE = 0.15;
 const TURN_RATE = 14;
+/** Behind the menus: toward the camera, a little to the side. */
+const MENU_YAW = Math.PI + 0.45;
 const HURT_FLASH = 0.12;
 const HURT_COLOR = new THREE.Color(0.9, 0.15, 0.1);
 const NO_GLOW = new THREE.Color(0, 0, 0);
@@ -176,6 +178,7 @@ export class Hero {
     this.rallied = false;
     this.extinguish();
     this.position.set(0, 0, 0);
+    this.face(0);
     this.mixer.stopAllAction();
     this.active = undefined;
     this.play(this.idle);
@@ -367,6 +370,18 @@ export class Hero {
     } else glow.copy(NO_GLOW);
     for (const m of this.materials) m.emissive.copy(glow);
     this.mixer.update(dt);
+  }
+
+  /** Behind the menus the world stands still; only the hero breathes, turned toward the viewer. */
+  pose(dt: number): void {
+    this.face(MENU_YAW);
+    this.play(this.idle);
+    this.mixer.update(dt);
+  }
+
+  private face(yaw: number): void {
+    this.yaw = yaw;
+    this.object.rotation.y = yaw;
   }
 
   private play(next: THREE.AnimationAction, fade = FADE): void {

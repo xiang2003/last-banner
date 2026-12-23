@@ -1,33 +1,34 @@
-import { ARMY, FORMATIONS, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
+import { FORMATIONS, STAR_TRAITS, type SoldierId } from "../content/army";
 import { CORRUPTION } from "../content/endless";
-import { FLAME_ICON } from "../content/icons";
+import { FLAME_ICON, type PixelArt } from "../content/icons";
 import { TORN_FLAG } from "../content/legacy";
+import { MENU_ICONS } from "../content/menuIcons";
 import { RELICS, type RelicId } from "../content/relics";
 import { WEAPONS } from "../content/upgrades";
 import type { Floor } from "../content/tower";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Soldier } from "../game/army/Soldier";
-import { describeOffer, type Offer } from "../game/progression";
-import { fusionHint } from "../game/fusion";
-import { describeHeirloom } from "../game/inheritance";
+import type { Offer } from "../game/progression";
 import type { Session } from "../game/Session";
 import type { SoundSink } from "../feel/Feel";
 import { viewHeightFor } from "../render/viewFit";
 import { CONFIG } from "../config";
 import type { RunOutcome } from "../meta/Progress";
 import { CHEST_ICON, drawPixelArt } from "../render/markers";
+import type { PortraitSource } from "../render/Portraits";
 import { RELIC_ART } from "../render/RelicView";
 import { shortNumber } from "../util/format";
 import { button, clock, el, keyLabel } from "./dom";
-import { bannerLeft, legacyCard, legacyTitle } from "./legacyUi";
-import { LoadoutBar, iconImage, offerIcon } from "./LoadoutBar";
+import { artImage, portrait } from "./art";
+import { draftCard } from "./draftCard";
+import { bannerLeft, legacyTitle } from "./legacyUi";
+import { LoadoutBar } from "./LoadoutBar";
 import { version } from "../../package.json";
 import { endTitle, runRecord, sourceName, dpsText, modeName, towerText } from "./runRecord";
-import { synergyChange } from "./synergyChange";
 import { edgePoint, type PointerBox } from "./edgePointer";
 import { hudIcon } from "./hudIcon";
-import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
-import { TOWER_ICON, TowerHud, towerLines, towerTitle } from "./TowerHud";
+import { SynergyPanel } from "./SynergyPanel";
+import { TowerHud, towerTitle } from "./TowerHud";
 import { ColossusButton } from "./ColossusButton";
 import { OmenHud } from "./OmenHud";
 
@@ -61,8 +62,6 @@ const POINTER_CROWD = 56;
 const MAX_DROP_POINTERS = 3;
 /** Of those, at most this many toward chests (the nearest ones). */
 const MAX_CHEST_POINTERS = 2;
-/** Soldiers a merge takes away beyond the one it makes. */
-const MERGED_AWAY = ARMY.mergeCount - 1;
 /** How far (CSS px) a drop's icon sits inward from its arrow. */
 const DROP_ICON_INSET = 20;
 const SIN_PITCH = Math.sin((CONFIG.cameraPitchDeg * Math.PI) / 180);
@@ -105,7 +104,13 @@ const dropIcons = new Map<OffScreenDrop["relic"], string>();
 function dropIconUrl(relic: OffScreenDrop["relic"]): string {
   let url = dropIcons.get(relic);
   const art =
-    relic === "gate" ? TOWER_ICON : relic === "banner" ? TORN_FLAG : relic ? RELIC_ART[relic] : CHEST_ICON;
+    relic === "gate"
+      ? MENU_ICONS.tower
+      : relic === "banner"
+        ? TORN_FLAG
+        : relic
+          ? RELIC_ART[relic]
+          : CHEST_ICON;
   if (!url) dropIcons.set(relic, (url = drawPixelArt(art).toDataURL()));
   return url;
 }
@@ -182,6 +187,7 @@ export class GameUi {
   readonly draftNote: HTMLDivElement;
   private readonly cards: HTMLDivElement;
   private readonly levelUpTitle: HTMLDivElement;
+  private readonly levelUpLine: HTMLDivElement;
   private readonly countdownText: HTMLSpanElement;
   private readonly formationLabel: HTMLSpanElement;
   private formationIcon: HTMLImageElement;
@@ -220,6 +226,7 @@ export class GameUi {
   constructor(
     parent: HTMLElement,
     private readonly session: Session,
+    private readonly portraits: PortraitSource,
     private readonly end: EndActions,
     private readonly sound?: SoundSink,
   ) {
@@ -298,7 +305,9 @@ export class GameUi {
     this.colossus = new ColossusButton(this.root, this.session);
 
     this.levelUp = el(this.root, "div", "ui-modal ui-levelup");
-    this.levelUpTitle = el(this.levelUp, "div", "ui-modal-title");
+    const draftHead = el(this.levelUp, "div", "ui-draft-head");
+    this.levelUpTitle = el(draftHead, "div", "ui-modal-title");
+    this.levelUpLine = el(draftHead, "div", "ui-draft-line");
     this.draftNote = el(this.levelUp, "div", "ui-draft-note");
     this.cards = el(this.levelUp, "div", "ui-cards");
     this.tools = el(this.levelUp, "div", "ui-tools");
@@ -377,7 +386,7 @@ export class GameUi {
       ...(outcome.rankOpened ? [`戰旗${outcome.rankOpened}開啟`] : []),
     ];
     if (notes.length > 0) el(this.meritBox, "div", "ui-merit-notes", notes.join("　"));
-    bannerLeft(this.meritBox, outcome.legacy, this.session.stage.name);
+    bannerLeft(this.meritBox, outcome.legacy, this.session.stage.name, this.portraits);
   }
 
   update(): void {
@@ -706,7 +715,8 @@ export class GameUi {
         const { def, star } = soldier;
         const tile = el(this.armyList, "div", "ui-soldier");
         tile.dataset.faction = def.faction;
-        tile.append(synergyIcon(def.class, "ui-soldier-icon"));
+        const likeness = { kind: "soldier", id: soldier.type, star } as const;
+        portrait(el(tile, "span", "ui-soldier-face"), this.portraits, likeness, "ui-soldier-icon");
         el(tile, "span", "ui-soldier-stars", "★".repeat(star));
         const fill = el(el(tile, "div", "ui-soldier-hp"), "div", "ui-soldier-hp-fill");
         const status = el(tile, "span", "ui-soldier-status");
@@ -752,7 +762,7 @@ export class GameUi {
     const evolve = s.draft === "evolve" && s.evolving !== null;
     const corrupt = s.draft === "corrupt";
     const promote = s.draft === "promote";
-    this.levelUpTitle.textContent = promote
+    const title = promote
       ? "將星！選一名兵種，直接升一星"
       : s.draft === "fuse"
         ? "融合之核！把滿級的技能融合成一個"
@@ -771,8 +781,10 @@ export class GameUi {
                     : evolve
                       ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
                       : "升級！選擇一項";
-    const own = towerTitle(s) ?? legacyTitle(s);
-    if (own) this.levelUpTitle.textContent = own;
+    // A word in large, and what to do in small.
+    const [word, line = ""] = (towerTitle(s) ?? legacyTitle(s) ?? title).split("！");
+    this.levelUpTitle.textContent = word;
+    this.levelUpLine.textContent = line;
     this.levelUp.classList.toggle("tower", s.draft === "tower");
     this.levelUp.classList.toggle("blessing", s.draft === "blessing");
     this.levelUp.classList.toggle("recruit", recruit);
@@ -787,67 +799,15 @@ export class GameUi {
     this.renderTools();
     this.cards.replaceChildren();
     s.offers.forEach((offer, i) => {
-      const d = describeOffer(offer);
-      const card = el(
-        this.cards,
-        "button",
-        d.awaken ? "ui-card awaken" : d.endless ? "ui-card endless" : d.curse ? cardClass(offer) : "ui-card",
-      );
+      const card = draftCard(this.cards, offer, i, s, this.portraits);
       card.style.animationDelay = `${i * CARD_STAGGER}s`;
       card.addEventListener("mouseenter", () => this.sound?.play("uiMove"));
-      el(card, "span", "ui-card-key key", String(i + 1));
-      const icon = offerIcon(offer);
-      if (icon) {
-        // The icon it will have in the loadout bar, beside its name.
-        const head = el(card, "div", "ui-card-head");
-        const tile = el(head, "div", `ui-slot ui-card-slot ui-slot-${icon.state}`);
-        tile.append(iconImage(icon.icon, "ui-card-icon", d.title));
-        el(head, "span", "ui-card-title", d.title);
-      } else {
-        el(card, "span", "ui-card-title", d.title);
-      }
-      el(card, "span", "ui-card-tag", d.tag);
-      // A merge takes soldiers away (three become one), so the counts can drop.
-      if (offer.kind === "recruit") this.synergyRows(card, offer.id, 1 - MERGED_AWAY * (offer.star - 1));
-      else if (offer.kind === "promote" && offer.star > offer.from + 1)
-        this.synergyRows(card, offer.id, -MERGED_AWAY * (offer.star - offer.from - 1));
-      else if (offer.kind === "inherit" && offer.what === "soldier" && offer.before === 0)
-        this.synergyRows(card, offer.id, 1);
-      if (d.lines && offer.kind !== "inherit") towerLines(card, d.lines);
-      el(card, "span", "ui-card-text", d.text);
-      if (offer.kind === "inherit") legacyCard(card, describeHeirloom(offer));
-      else if (d.note) el(card, "span", "ui-card-note", d.note);
-      const fusion =
-        offer.kind === "weapon" || offer.kind === "passive" ? fusionHint(offer, s.loadout) : null;
-      if (fusion)
-        el(card, "span", fusion.completes ? "ui-card-fusion complete" : "ui-card-fusion", fusion.text);
       card.addEventListener("click", () => {
         // A finger still on the screen from steering must not pick a card that just appeared under it.
         if (performance.now() - this.draftShownAt < TAP_GUARD_MS) return;
         this.pick(i);
       });
     });
-  }
-
-  /**
-   * The soldier's faction and class on its card: what taking it does to each count (`delta` more
-   * soldiers of its kind), and in words the effect that brings or costs.
-   */
-  private synergyRows(card: HTMLElement, type: SoldierId, delta: number): void {
-    const army = this.session.army;
-    const def = SOLDIERS[type];
-    const list = el(card, "div", "ui-card-traits");
-    for (const id of [def.faction, def.class] as const) {
-      const now = army.synergyCount(id);
-      const change = synergyChange(id, now, now + delta);
-      const row = el(list, "div", `ui-card-synergy ${change.kind}`);
-      const badge = el(row, "span", `ui-card-trait ${tierStyle(id, change.tier)}`);
-      badge.append(synergyIcon(id, "ui-card-trait-img"));
-      el(badge, "span", "", `${synergyDef(id).name} ${now}→${now + delta}`);
-      const effect = el(row, "span", "ui-card-effect");
-      el(effect, "b", "", change.label);
-      effect.append(change.text);
-    }
   }
 
   private pick(index: number): void {
@@ -908,17 +868,14 @@ export class GameUi {
     const { rerolls, banishes } = s.boosts;
     this.tools.style.display = rerolls > 0 || banishes > 0 ? "flex" : "none";
     this.rerollButton.style.display = rerolls > 0 ? "" : "none";
-    keyLabel(this.rerollButton, `重抽 ×${s.rerolls}`, "R");
+    toolLabel(this.rerollButton, MENU_ICONS.dice, `重抽 ×${s.rerolls}`, "R");
     this.rerollButton.disabled = !s.canReroll;
     this.banishButton.style.display = banishes > 0 ? "" : "none";
-    keyLabel(this.banishButton, this.banishing ? "取消放逐" : `放逐 ×${s.banishes}`, "B");
+    toolLabel(this.banishButton, MENU_ICONS.banish, this.banishing ? "取消放逐" : `放逐 ×${s.banishes}`, "B");
     this.banishButton.disabled = !this.banishing && !s.offers.some((_, i) => s.canBanish(i));
     this.banishButton.classList.toggle("danger", this.banishing);
     this.levelUp.classList.toggle("banishing", this.banishing);
-    // The hint: which keys pick (hidden on touch screens), or what banishing does.
-    const keys = s.offers.map((_, i) => i + 1).join(" / ");
-    this.levelUpHint.textContent = this.banishing ? "選擇要放逐的卡：本局不再出現" : `按 ${keys} 或點擊`;
-    this.levelUpHint.classList.toggle("key", !this.banishing);
+    this.levelUpHint.textContent = this.banishing ? "選擇要放逐的卡：本局不再出現" : "";
   }
 
   /** Red flash when the hero is hurt, a pulse while HP is low, a pop every hundred kills. */
@@ -965,7 +922,8 @@ function damageText(d: number): string {
   return shortNumber(d);
 }
 
-/** A corruption card: a curse, or the plainer card that refuses one. */
-function cardClass(offer: Offer): string {
-  return offer.kind === "refuse" ? "ui-card refuse" : "ui-card curse";
+/** A draft tool: its picture, what it does and how often, and its key. */
+function toolLabel(target: HTMLElement, art: PixelArt, text: string, key: string): void {
+  keyLabel(target, text, key);
+  target.prepend(artImage(art, "chip-icon"));
 }

@@ -210,7 +210,7 @@ describe("in words", () => {
     const loadout = fresh();
     loadout.passives.set("area", PASSIVES.area.levels.length - 1);
     const d = describeOffer(card(loadout, "passive")!);
-    expect(d.awaken).toBe(true);
+    expect(d.tag).toContain("覺醒");
     expect(d.lines![0].text).toBe(PASSIVES.area.awakening.text);
   });
 

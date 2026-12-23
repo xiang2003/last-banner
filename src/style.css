@@ -48,6 +48,8 @@ body {
   /* Every panel is the same dark lacquer in a thin bronze frame. */
   --ui-frame: linear-gradient(180deg, rgb(47 37 56 / 0.95), rgb(18 13 25 / 0.97));
   --ui-depth: 0 0 0 1px #0b0810, inset 0 1px 0 rgb(255 236 190 / 0.14), 0 8px 22px rgb(0 0 0 / 0.45);
+  /* What a tile is tinted with; [data-faction] brings its own. */
+  --faction: #8a8494;
   --ui-title: "DFKai-SB", "BiauKai", "Kaiti TC", "STKaiti", "Noto Serif TC", "Songti TC", serif;
   position: fixed;
   inset: 0;
@@ -778,142 +780,6 @@ body {
   font-size: 16px;
 }
 
-.ui-cards {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  justify-content: center;
-  padding: 0 12px;
-}
-
-.ui-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 190px;
-  min-height: 130px;
-  padding: 16px 14px 14px;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  background: var(--ui-frame);
-  border: 1px solid var(--ui-bronze);
-  cursor: pointer;
-  border-radius: 8px;
-  box-shadow: var(--ui-depth);
-}
-
-.ui-card:hover,
-.ui-card:focus-visible {
-  border-color: var(--ui-gold);
-  outline: none;
-}
-
-.ui-card-key {
-  position: absolute;
-  right: 10px;
-  top: 8px;
-  font-size: 11px;
-  opacity: 0.5;
-}
-
-.ui-card-title {
-  font-size: 18px;
-  color: var(--ui-gold);
-}
-
-/* A weapon, passive or evolution card: its loadout icon beside the name. */
-.ui-card-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-right: 14px;
-}
-
-.ui-card-slot {
-  flex: none;
-  width: 42px;
-  height: 42px;
-}
-
-.ui-card-icon {
-  width: 33px;
-  height: 33px;
-  image-rendering: pixelated;
-}
-
-.ui-card-tag {
-  font-size: 11px;
-  color: #7af0ff;
-}
-
-/* A passive's last level: it awakens, so the card glows like an evolution. */
-.ui-card.awaken {
-  border-color: #7af0ff;
-  box-shadow:
-    inset 0 0 18px rgb(122 240 255 / 0.18),
-    0 0 14px rgb(122 240 255 / 0.25);
-}
-
-.ui-card.awaken .ui-card-note {
-  color: #bff8ff;
-}
-
-.ui-card.endless {
-  border-color: #c070ff;
-  box-shadow: 0 0 12px rgb(192 112 255 / 0.4);
-}
-
-.ui-card.endless .ui-card-tag {
-  color: #e2b8ff;
-}
-
-/* Endless mode's corruption: curses burn blood red; refusing is the quiet grey card. */
-.ui-card.curse {
-  border-color: #e0404a;
-  box-shadow:
-    inset 0 0 18px rgb(224 64 74 / 0.2),
-    0 0 12px rgb(224 64 74 / 0.35);
-}
-
-.ui-card.curse .ui-card-tag {
-  color: #ff9a9a;
-}
-
-.ui-card.refuse {
-  border-color: #8a8a8a;
-  opacity: 0.85;
-}
-
-.ui-card-text {
-  font-size: 13px;
-  line-height: 1.5;
-  opacity: 0.9;
-}
-
-/* What a soldier's stars bring (recruit cards). */
-.ui-card-note {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--ui-gold);
-}
-
-/* Which fused skill this card leads to, and what else that takes. */
-.ui-card-fusion {
-  margin-top: auto;
-  padding-top: 6px;
-  font-size: 12px;
-  line-height: 1.45;
-  color: #9adcff;
-  border-top: 1px dashed rgb(154 220 255 / 0.35);
-}
-
-.ui-card-fusion.complete {
-  color: #ffc27a;
-  border-top-color: #ffc27a;
-}
-
 /* The debug overlay moves below the top bar now that the game has its own UI. */
 .hud {
   top: calc(var(--edge-top) + 56px);
@@ -955,8 +821,7 @@ body {
   clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
 }
 
-.ui-trait-img,
-.ui-card-trait-img {
+.ui-trait-img {
   width: 22px;
   height: auto;
   image-rendering: pixelated;
@@ -1045,72 +910,6 @@ body {
   }
 }
 
-/* Faction and class on a recruit card: how the count changes, and under it, in words, what that
-   does (switches an effect on or off, or how many more it takes). */
-.ui-card-traits {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.ui-card-synergy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-}
-
-.ui-card-effect {
-  font-size: 12px;
-  line-height: 1.4;
-  color: #b9b3c2;
-}
-
-.ui-card-effect b {
-  margin-right: 5px;
-  padding: 0 4px;
-  font-weight: normal;
-  color: #d8d2e0;
-  background: rgb(255 255 255 / 0.12);
-}
-
-.ui-card-synergy.gain .ui-card-trait {
-  border-color: var(--ui-gold);
-  color: var(--ui-gold);
-}
-
-.ui-card-synergy.gain .ui-card-effect {
-  color: #ffe9b0;
-}
-
-.ui-card-synergy.gain .ui-card-effect b {
-  color: #1c1206;
-  background: var(--ui-gold);
-}
-
-.ui-card-synergy.lose .ui-card-effect {
-  color: #ffb0a0;
-}
-
-.ui-card-synergy.lose .ui-card-effect b {
-  color: #fff;
-  background: #b03a2c;
-}
-
-.ui-card-trait {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 6px 1px 2px;
-  font-size: 11px;
-  border: 1px solid var(--ui-line);
-  background: rgb(10 8 14 / 0.6);
-}
-
-.ui-card-trait-img {
-  width: 16px;
-}
-
 .ui-army {
   position: absolute;
   right: calc(var(--edge-right) + 14px);
@@ -1127,7 +926,6 @@ body {
 }
 
 .ui-soldier {
-  --faction: #8a8494;
   position: relative;
   display: grid;
   place-items: center;
@@ -1147,31 +945,31 @@ body {
     0 2px 5px rgb(0 0 0 / 0.5);
 }
 
-.ui-soldier[data-faction="kingdom"] {
+[data-faction="kingdom"] {
   --faction: #5f8fe0;
 }
 
-.ui-soldier[data-faction="horde"] {
+[data-faction="horde"] {
   --faction: #d0603f;
 }
 
-.ui-soldier[data-faction="dwarf"] {
+[data-faction="dwarf"] {
   --faction: #d29a45;
 }
 
-.ui-soldier[data-faction="sylvan"] {
+[data-faction="sylvan"] {
   --faction: #68b35a;
 }
 
-.ui-soldier[data-faction="demon"] {
+[data-faction="demon"] {
   --faction: #c43f6a;
 }
 
-.ui-soldier[data-faction="lizard"] {
+[data-faction="lizard"] {
   --faction: #35b39a;
 }
 
-.ui-soldier[data-faction="heaven"] {
+[data-faction="heaven"] {
   --faction: #f0dc96;
 }
 
@@ -1181,9 +979,21 @@ body {
     0 0 9px #7fc8ff;
 }
 
+/* The likeness is larger than its tile: the shoulders are cut off, not the face. */
+.ui-soldier-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
 .ui-soldier-icon {
-  width: 22px;
-  height: auto;
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 48px;
+  height: 48px;
+  transform: translateX(-50%);
   image-rendering: pixelated;
 }
 
@@ -1411,61 +1221,6 @@ body {
   }
 }
 
-.ui-levelup.recruit .ui-modal-title {
-  color: #7fc8ff;
-}
-
-.ui-levelup.chest .ui-modal-title {
-  color: #ffb84a;
-}
-
-.ui-levelup.opening .ui-modal-title {
-  color: #9be37a;
-}
-
-.ui-levelup.promote .ui-modal-title {
-  color: #ffd050;
-}
-
-.ui-levelup.promote .ui-card {
-  border-color: #c8901c;
-  box-shadow: 0 0 12px rgb(255 208 80 / 0.25);
-}
-
-/* Wide enough for the synergies' words; five still fit across a small laptop. */
-.ui-levelup.recruit .ui-card {
-  width: 184px;
-}
-
-.ui-levelup.fuse .ui-modal-title {
-  color: #ffb870;
-  text-shadow:
-    0 2px 0 #000,
-    0 0 12px rgb(80 190 255 / 0.8);
-}
-
-.ui-levelup.fuse .ui-card {
-  width: 230px;
-  border-color: #ff9a48 #5ac8ff #5ac8ff #ff9a48;
-  box-shadow:
-    -3px -3px 14px rgb(255 140 60 / 0.35),
-    3px 3px 14px rgb(80 190 255 / 0.35);
-}
-
-.ui-levelup.corrupt .ui-modal-title {
-  color: #ff6a6a;
-}
-
-.ui-levelup.evolve .ui-modal-title {
-  color: #d9a6ff;
-}
-
-.ui-levelup.evolve .ui-card {
-  width: 190px;
-  border-color: #9a48ec;
-  box-shadow: 0 0 12px rgb(154 72 236 / 45%);
-}
-
 /* ---------- Pixel effects layer (same size and upscale as the WebGL canvas) ---------- */
 
 #app canvas.fx-layer {
@@ -1632,9 +1387,6 @@ body {
   scrollbar-color: var(--ui-line) transparent;
 }
 
-.camp-body,
-.heroes-grid,
-.stages-grid,
 .ui-stats,
 .ui-recipes,
 .ui-modal,
@@ -1792,481 +1544,6 @@ body {
   letter-spacing: 0.2em;
 }
 
-.title-logo {
-  font-size: clamp(32px, 7vw, 64px);
-  color: transparent;
-  letter-spacing: 0.12em;
-  text-shadow: none;
-  font-family: var(--ui-title);
-  background: linear-gradient(180deg, #fff3cc 10%, #e6b352 58%, #9a6420);
-  -webkit-background-clip: text;
-  background-clip: text;
-  filter: drop-shadow(0 2px 0 #1a0f04) drop-shadow(0 6px 14px rgb(230 160 60 / 0.35));
-}
-
-.title-sub {
-  margin-top: -12px;
-  font-size: 14px;
-  letter-spacing: 0.6em;
-  opacity: 0.75;
-}
-
-/* The name sits above the hero and the buttons below, leaving the hero in view. */
-.menu-title {
-  justify-content: flex-start;
-  padding: calc(var(--edge-top) + 12vh) 0 calc(var(--edge-bottom) + 10vh);
-  box-sizing: border-box;
-}
-
-.title-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 16px;
-  margin-top: auto;
-}
-
-.title-daily {
-  max-width: min(640px, 92vw);
-  text-align: center;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.title-merit {
-  min-height: 1em;
-  font-size: 13px;
-  opacity: 0.85;
-}
-
-.camp-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: min(880px, calc(100vw - 24px));
-  max-height: calc(100vh - var(--edge-top) - var(--edge-bottom) - 24px);
-  padding: 16px 18px;
-  background: var(--ui-panel);
-  border: 2px solid var(--ui-line);
-  box-sizing: border-box;
-}
-
-.camp-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.camp-head .ui-spacer {
-  flex: 1;
-}
-
-.camp-title {
-  font-size: 24px;
-  color: var(--ui-gold);
-  letter-spacing: 0.12em;
-  font-family: var(--ui-title);
-}
-
-.camp-merit {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.camp-merit-label {
-  font-size: 12px;
-  opacity: 0.75;
-}
-
-.camp-merit-value {
-  font-size: 20px;
-  color: var(--ui-gold);
-}
-
-.camp-notice {
-  padding: 6px 10px;
-  font-size: 13px;
-  color: var(--ui-gold);
-  border: 1px solid var(--ui-line);
-}
-
-.camp-tabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--ui-line);
-}
-
-.camp-tab {
-  padding: 6px 14px;
-  font: inherit;
-  font-size: 14px;
-  color: inherit;
-  opacity: 0.65;
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-}
-
-.camp-tab.on {
-  opacity: 1;
-  color: var(--ui-gold);
-  border-bottom-color: var(--ui-gold);
-}
-
-.camp-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 220px;
-  overflow-y: auto;
-}
-
-.camp-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 10px;
-}
-
-.camp-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  background: var(--ui-frame);
-  border: 1px solid var(--ui-bronze);
-  border-radius: 8px;
-  box-shadow: var(--ui-depth);
-}
-
-.camp-card.maxed {
-  border-color: rgb(232 196 106 / 0.5);
-}
-
-.camp-card.locked {
-  opacity: 0.6;
-}
-
-.camp-card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-
-.camp-card-name {
-  font-size: 16px;
-  color: var(--ui-gold);
-}
-
-.camp-card-level {
-  font-size: 12px;
-  opacity: 0.75;
-}
-
-.camp-pips {
-  display: flex;
-  gap: 3px;
-}
-
-.camp-pip {
-  width: 14px;
-  height: 5px;
-  background: rgb(232 226 207 / 0.15);
-}
-
-.camp-pip.on {
-  background: var(--ui-gold);
-}
-
-.camp-card-text {
-  font-size: 13px;
-}
-
-.camp-card-next {
-  font-size: 12px;
-  color: #7af0ff;
-}
-
-.camp-card-note {
-  font-size: 12px;
-  opacity: 0.8;
-}
-
-.camp-card .buy {
-  margin-top: auto;
-  font-size: 13px;
-  color: var(--ui-gold);
-}
-
-/* Hero select: the panel sits low so the chosen hero stays visible above it. */
-.menu-heroes {
-  justify-content: flex-end;
-  padding-bottom: calc(var(--edge-bottom) + 3vh);
-  box-sizing: border-box;
-  background: linear-gradient(to bottom, transparent 30%, rgb(10 8 14 / 0.55));
-}
-
-.heroes-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 10px;
-  overflow-y: auto;
-}
-
-.hero-card {
-  cursor: pointer;
-}
-
-.hero-card.on {
-  border-color: var(--ui-gold);
-  box-shadow: 0 0 0 1px var(--ui-gold);
-}
-
-.hero-card.locked.on {
-  opacity: 0.85;
-}
-
-/* Stage select: one wide card per battlefield, tinted with its colours. */
-.stages-panel {
-  width: min(720px, calc(100vw - 24px));
-}
-
-.stages-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 10px;
-  overflow-y: auto;
-}
-
-.stage-card {
-  cursor: pointer;
-  gap: 8px;
-}
-
-.stage-card.on {
-  border-color: var(--ui-gold);
-  box-shadow: 0 0 0 1px var(--ui-gold);
-}
-
-.stage-endless {
-  align-self: flex-start;
-  font-size: 12px;
-  padding: 4px 10px;
-}
-
-.stage-endless.on {
-  border-color: #c070ff;
-  color: #e2b8ff;
-  box-shadow: 0 0 8px rgb(192 112 255 / 0.45);
-}
-
-.stage-rank {
-  align-self: flex-start;
-  font-size: 12px;
-  padding: 4px 10px;
-}
-
-.stage-rank.on {
-  border-color: var(--ui-gold);
-  color: var(--ui-gold);
-}
-
-.stage-endless-note {
-  color: #e2b8ff;
-}
-
-.stage-graveyard {
-  background: linear-gradient(160deg, rgb(74 65 80 / 0.55), rgb(27 23 32 / 0.55));
-}
-
-.stage-abyss {
-  background: linear-gradient(160deg, rgb(138 58 28 / 0.5), rgb(26 13 12 / 0.6));
-}
-
-.stage-swamp {
-  background: linear-gradient(160deg, rgb(58 110 40 / 0.5), rgb(14 24 14 / 0.6));
-}
-
-.stage-heaven {
-  background: linear-gradient(160deg, rgb(200 170 90 / 0.45), rgb(30 32 48 / 0.6));
-}
-
-.stage-citadel {
-  background: linear-gradient(160deg, rgb(150 50 60 / 0.45), rgb(26 32 46 / 0.65));
-}
-
-.hero-role {
-  font-size: 12px;
-  opacity: 0.8;
-}
-
-.hero-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 10px;
-}
-
-.hero-stat {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 12px;
-}
-
-.hero-stat-label {
-  opacity: 0.7;
-}
-
-.hero-stat-value {
-  white-space: nowrap;
-}
-
-.hero-trait {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-top: 6px;
-  border-top: 1px solid var(--ui-line);
-}
-
-.hero-trait-name {
-  font-size: 13px;
-  color: #7af0ff;
-}
-
-.hero-lock {
-  margin-top: auto;
-  color: var(--ui-gold);
-}
-
-.camp-later {
-  font-size: 12px;
-  opacity: 0.6;
-}
-
-.camp-records {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 6px 14px;
-}
-
-/* Endless records name a hero and a stage: wider columns. */
-.camp-records.endless {
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-}
-
-.camp-record {
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
-}
-
-.camp-record-label {
-  opacity: 0.7;
-}
-
-.camp-record-value {
-  color: var(--ui-gold);
-}
-
-.camp-codex-title {
-  margin-bottom: 6px;
-  font-size: 14px;
-  color: var(--ui-gold);
-}
-
-.camp-codex-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-}
-
-.camp-codex-item {
-  padding: 2px 6px;
-  font-size: 12px;
-  border: 1px solid var(--ui-line);
-}
-
-.camp-codex-item.unknown {
-  opacity: 0.35;
-}
-
-.camp-secrets {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.camp-secret {
-  padding: 3px 6px;
-  font-size: 12px;
-  border: 1px solid var(--ui-line);
-}
-
-.camp-secret.found {
-  border-color: #d4a640;
-  color: #ffe08a;
-}
-
-.camp-secret-text {
-  display: block;
-  font-size: 11px;
-  opacity: 0.8;
-}
-
-.camp-secret.unknown {
-  opacity: 0.55;
-}
-
-.camp-foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--ui-line);
-}
-
-.camp-foot-label {
-  font-size: 12px;
-  opacity: 0.7;
-}
-
-.camp-save {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.camp-save-text {
-  height: 64px;
-  padding: 6px;
-  font: inherit;
-  font-size: 11px;
-  color: inherit;
-  word-break: break-all;
-  background: rgb(10 8 14 / 0.85);
-  border: 1px solid var(--ui-line);
-  resize: none;
-  user-select: text;
-  -webkit-user-select: text;
-}
-
-.camp-save-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.camp-save-row .ui-spacer {
-  flex: 1;
-}
-
-.camp-save-message {
-  font-size: 12px;
-  color: var(--ui-gold);
-}
-
 .ui-merit {
   display: flex;
   flex-direction: column;
@@ -2384,23 +1661,8 @@ body {
   gap: 10px;
 }
 
-.ui-levelup.banishing .ui-card {
-  border-color: rgb(255 120 90 / 0.6);
-}
-
-.ui-levelup.banishing .ui-card:hover {
-  border-color: #ff7a5a;
-  box-shadow: 0 0 12px rgb(255 120 90 / 0.45);
-}
-
 .ui-pause .menu-button {
   margin-top: 4px;
-}
-
-@media (max-width: 600px) {
-  .camp-head {
-    flex-wrap: wrap;
-  }
 }
 
 /* ---------- Touch screens ---------- */
@@ -2607,64 +1869,6 @@ html {
   flex: none;
 }
 
-/* A phone held upright: the cards stack full width and close together, so the title, four recruits
-   and the reroll row fit on one screen. */
-@media (max-width: 600px) {
-  .ui-levelup {
-    gap: 10px;
-  }
-
-  .ui-levelup .ui-modal-title {
-    padding: 0 8px;
-    font-size: 20px;
-    letter-spacing: 0.04em;
-    text-align: center;
-  }
-
-  .ui-cards {
-    align-self: stretch;
-    flex-direction: column;
-    flex-wrap: nowrap;
-    gap: 8px;
-    padding: 0;
-  }
-
-  .ui-levelup .ui-cards .ui-card {
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 0;
-    gap: 4px;
-    padding: 10px 12px;
-  }
-
-  /* A recruit's words are many: the tag moves up beside its name, each synergy's effect beside its
-     count. */
-  .ui-levelup.recruit .ui-card-tag {
-    position: absolute;
-    right: 28px;
-    top: 14px;
-  }
-
-  .ui-levelup.recruit .ui-card-traits {
-    gap: 4px;
-  }
-
-  .ui-levelup.recruit .ui-card-synergy {
-    flex-direction: row;
-    gap: 8px;
-  }
-
-  .ui-levelup.recruit .ui-card-trait {
-    flex: none;
-    box-sizing: border-box;
-    width: 116px;
-  }
-
-  .ui-levelup.recruit .ui-card-effect {
-    align-self: center;
-  }
-}
-
 /* ---------- First-run hints (ui/TutorialView.ts) ---------- */
 
 .lesson {
@@ -2772,6 +1976,10 @@ html {
   border-color: var(--ui-gold);
 }
 
+.ui-card.fetching .ui-card-words {
+  opacity: 0.35;
+}
+
 .ui-card.fetching::after {
   content: "集結中…";
   position: absolute;
@@ -2828,27 +2036,6 @@ html {
   border-color: #8f78e0;
 }
 
-.ui-levelup.tower .ui-modal-title,
-.ui-levelup.blessing .ui-modal-title {
-  color: #c9b8ff;
-}
-
-.ui-levelup.tower .ui-card,
-.ui-levelup.blessing .ui-card {
-  border-color: #8f78e0;
-}
-
-.ui-levelup.tower .ui-card:first-child {
-  width: min(400px, 92vw);
-}
-
-.ui-levelup.tower .ui-card:hover,
-.ui-levelup.tower .ui-card:focus-visible,
-.ui-levelup.blessing .ui-card:hover,
-.ui-levelup.blessing .ui-card:focus-visible {
-  border-color: var(--ui-gold);
-}
-
 .ui-tower-line {
   display: flex;
   flex-direction: column;
@@ -2861,27 +2048,13 @@ html {
   color: var(--ui-gold);
 }
 
-/* Its record takes a whole row of the stage card. */
-.hero-stat.wide {
-  grid-column: 1 / -1;
-}
-
 .ui-levelup.tower .ui-card.fetching::after {
   content: "首領趕來中…";
-}
-
-/* The second card is only a way out: no taller than its words. */
-.ui-levelup.tower .ui-card {
-  min-height: 0;
 }
 
 /* On a phone the army list begins right under the boss bar: the second bar is a thin line beneath the
    first, and the laws stand above the hero's HP. */
 @media (max-width: 600px) {
-  .ui-levelup.tower .ui-card:first-child {
-    width: 100%;
-  }
-
   .ui-bossbar.second {
     margin-top: 3px;
   }
@@ -3069,61 +2242,11 @@ html {
   background: #bfe4ff;
 }
 
-.ui-levelup.inherit .ui-modal-title {
-  color: #cfe6ff;
-  text-shadow:
-    0 2px 0 #000,
-    0 0 12px rgb(90 168 240 / 0.8);
-}
-
-.ui-levelup.inherit .ui-card {
-  width: 196px;
-  border-color: #6f9cd0;
-  box-shadow:
-    inset 0 0 18px rgb(90 168 240 / 0.14),
-    0 0 12px rgb(90 168 240 / 0.3);
-}
-
-.ui-card-from {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: auto;
-  padding-top: 6px;
-  font-size: 12px;
-  line-height: 1.4;
-  text-align: left;
-  color: #a9cdf4;
-}
-
-.ui-card-from-flag,
-.stage-legacy-flag,
 .ui-legacy-flag {
   flex: none;
   width: 26px;
   height: 26px;
   image-rendering: pixelated;
-}
-
-.stage-legacy {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 8px;
-  font-size: 12px;
-  line-height: 1.45;
-  color: #cfe6ff;
-  background: rgb(90 168 240 / 0.12);
-  border-left: 2px solid #6f9cd0;
-}
-
-.stage-legacy-words {
-  display: flex;
-  flex-direction: column;
-}
-
-.stage-legacy-holds {
-  color: #a9cdf4;
 }
 
 /* Narrow enough to stay beside the table of damage on a small laptop: the panel grows by this much. */
@@ -3175,12 +2298,6 @@ html {
   width: 22px;
   height: 22px;
   image-rendering: pixelated;
-}
-
-@media (max-width: 600px) {
-  .ui-levelup.inherit .ui-card {
-    width: 100%;
-  }
 }
 
 /* The line about the keys, once it has been read. */

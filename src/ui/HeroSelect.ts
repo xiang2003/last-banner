@@ -1,18 +1,32 @@
-import { FACTIONS } from "../content/army";
+import { FACTIONS, SOLDIERS } from "../content/army";
 import { unlockDef } from "../content/armory";
 import { HERO_IDS, heroDef, type HeroId } from "../content/heroes";
+import { SYNERGY_ICONS } from "../content/icons";
+import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
+import { MENU_ICONS } from "../content/menuIcons";
+import type { PixelArt } from "../content/icons";
 import { WEAPONS } from "../content/upgrades";
 import type { SoundSink } from "../feel/Feel";
 import type { Progress } from "../meta/Progress";
-import { button, el } from "./dom";
+import type { PortraitSource } from "../render/Portraits";
+import { artImage, chip, portrait } from "./art";
+import { button, el, keyLabel } from "./dom";
+
+/** The full length of the bars: a little more than the best hero has. */
+const FULL = { hp: 220, speed: 5.8 };
+/** Speeds differ by little: the bar starts here, or they would all look the same. */
+const SLOWEST = 3.6;
 
 /**
- * Pick the hero for the next run. Locked heroes are shown with what unlocks them. ←/→ (or A/D, or
- * 1–5) move the choice, Enter sets out, Esc goes back. The pick is remembered in the save.
+ * Pick the hero for the next run. Everyone is a portrait; only the chosen one is described, and stands
+ * behind the menu in person. Locked heroes are a silhouette, and say what unlocks them once chosen.
+ * ←/→ (or A/D, or 1–5) move the choice, Enter goes on, Esc goes back. The pick is remembered.
  */
 export class HeroSelect {
   private readonly root: HTMLDivElement;
-  private readonly grid: HTMLDivElement;
+  private readonly tiles = new Map<HeroId, HTMLButtonElement>();
+  private readonly row: HTMLDivElement;
+  private readonly card: HTMLDivElement;
   private readonly startButton: HTMLButtonElement;
   private choice: HeroId;
   /** When the screen opened: the key that opened it (Enter on the title) must not also set out. */
@@ -23,21 +37,20 @@ export class HeroSelect {
   constructor(
     parent: HTMLElement,
     private readonly progress: Progress,
+    private readonly portraits: PortraitSource,
     private readonly actions: { start: (id: HeroId) => void; back: () => void },
     private readonly sound?: SoundSink,
   ) {
     this.choice = progress.data.hero;
-    this.root = el(parent, "div", "menu menu-heroes");
-    const panel = el(this.root, "div", "camp-panel heroes-panel");
-    const head = el(panel, "div", "camp-head");
-    el(head, "div", "camp-title", "選擇英雄");
-    el(head, "span", "ui-spacer");
+    this.root = el(parent, "div", "menu menu-pick menu-heroes");
+    const head = el(this.root, "div", "pick-head");
     button(head, "menu-button", "返回", () => this.back(), "Esc");
-    this.startButton = button(head, "menu-button primary", "出征", () => this.start(), "Enter");
-    this.grid = el(panel, "div", "heroes-grid");
-    const hint = el(panel, "div", "ui-modal-hint");
-    el(hint, "span", "key", `←／→ 或 1–${HERO_IDS.length} 選擇　`);
-    el(hint, "span", "", "英雄只移動，武器與特性自動發動");
+    el(head, "div", "pick-title", "選擇英雄");
+    const dock = el(this.root, "div", "pick-dock");
+    this.row = el(dock, "div", "pick-row");
+    const card = el(dock, "div", "pick-card");
+    this.card = el(card, "div", "pick-body");
+    this.startButton = button(card, "menu-button primary pick-go", "選擇戰場", () => this.start(), "Enter");
 
     window.addEventListener("keydown", (e) => {
       if (!this.visible || e.timeStamp <= this.openedAt) return;
@@ -61,6 +74,9 @@ export class HeroSelect {
     this.choice = this.progress.heroOpen(this.progress.data.hero) ? this.progress.data.hero : HERO_IDS[0];
     this.root.style.display = "flex";
     this.openedAt = performance.now();
+    // Someone may have been unlocked at the camp since.
+    this.row.replaceChildren();
+    HERO_IDS.forEach((id, k) => this.tiles.set(id, this.tile(id, k)));
     this.render();
     this.onChoice?.(this.choice);
   }
@@ -94,46 +110,91 @@ export class HeroSelect {
     this.actions.back();
   }
 
-  private render(): void {
-    this.grid.replaceChildren();
-    HERO_IDS.forEach((id, k) => this.card(id, k));
-    this.startButton.disabled = !this.progress.heroOpen(this.choice);
-  }
-
-  private card(id: HeroId, index: number): void {
-    const def = heroDef(id);
-    const open = this.progress.heroOpen(id);
-    const card = el(this.grid, "div", "camp-card hero-card");
-    card.classList.toggle("on", id === this.choice);
-    card.classList.toggle("locked", !open);
-    card.addEventListener("click", () => this.pick(id));
-
-    const head = el(card, "div", "camp-card-head");
-    el(head, "span", "camp-card-name", def.name);
-    el(head, "span", "camp-card-level", String(index + 1));
-    el(card, "div", "hero-role", def.role);
-
-    const stats = el(card, "div", "hero-stats");
-    const stat = (label: string, value: string) => {
-      const row = el(stats, "div", "hero-stat");
-      el(row, "span", "hero-stat-label", label);
-      el(row, "span", "hero-stat-value", value);
-    };
-    stat("生命", String(def.maxHp));
-    stat("速度", def.speed.toFixed(1));
-    stat("起手", WEAPONS[def.weapon].name);
-    stat("徽章", FACTIONS[def.emblem].name);
-
-    const trait = el(card, "div", "hero-trait");
-    el(trait, "div", "hero-trait-name", def.trait.name);
-    el(trait, "div", "camp-card-text", def.trait.text);
-
-    if (!open && def.unlock) {
-      const u = unlockDef(def.unlock);
-      const where = this.progress.unlockOpen(def.unlock)
-        ? `在營地以 ${u.cost} 戰功解鎖`
-        : `${u.condition!.text}，再以 ${u.cost} 戰功解鎖`;
-      el(card, "div", "camp-card-note hero-lock", where);
+  private tile(id: HeroId, index: number): HTMLButtonElement {
+    const tile = button(this.row, "pick-tile", "", () => this.pick(id));
+    const { name, emblem } = heroDef(id);
+    tile.dataset.faction = emblem;
+    tile.title = name;
+    tile.setAttribute("aria-label", name);
+    portrait(el(tile, "span", "pick-face"), this.portraits, { kind: "hero", id });
+    el(tile, "span", "pick-key key", String(index + 1));
+    if (!this.progress.heroOpen(id)) {
+      tile.classList.add("locked");
+      tile.append(artImage(MENU_ICONS.lock, "pick-lock", "未解鎖"));
     }
+    return tile;
   }
+
+  private render(): void {
+    for (const [id, tile] of this.tiles) tile.classList.toggle("on", id === this.choice);
+    this.offerStart(this.choice);
+    this.describe(this.choice);
+  }
+
+  /** The chosen hero in words: who, how strong, with what, and the one thing only they can do. */
+  private describe(id: HeroId): void {
+    const def = heroDef(id);
+    this.card.dataset.faction = def.emblem;
+    this.card.replaceChildren();
+    const who = el(this.card, "div", "pick-who");
+    const name = el(who, "div", "pick-name", def.name);
+    el(name, "span", "pick-style", def.style);
+    el(who, "div", "pick-line", def.role);
+    const bars = el(who, "div", "pick-bars");
+    bar(bars, PASSIVE_ICONS.vigor, "生命", String(def.maxHp), def.maxHp / FULL.hp);
+    bar(
+      bars,
+      PASSIVE_ICONS.swift,
+      "速度",
+      def.speed.toFixed(1),
+      (def.speed - SLOWEST) / (FULL.speed - SLOWEST),
+    );
+
+    const trait = el(this.card, "div", "pick-trait");
+    const kit = el(trait, "div", "pick-kit");
+    const weapon = WEAPONS[def.weapon];
+    const item = (art: PixelArt | HTMLImageElement, text: string, title: string) => {
+      const box = el(kit, "span", "pick-item");
+      const slot = el(box, "span", "pick-slot");
+      slot.append("rows" in art ? artImage(art, "pick-icon") : art);
+      el(box, "span", "", text);
+      box.title = title;
+    };
+    item(WEAPON_ICONS[def.weapon], weapon.name, `起手武器：${weapon.describe(1)}`);
+    const { name: faction } = FACTIONS[def.emblem];
+    item(SYNERGY_ICONS[def.emblem], faction, `羈絆中算作 1 名${faction}`);
+    if (def.startSoldier) {
+      const soldier = SOLDIERS[def.startSoldier];
+      const likeness = portrait(kit, this.portraits, { kind: "soldier", id: def.startSoldier });
+      item(likeness, soldier.name, `開局帶 1 名${soldier.name}`);
+    }
+    el(trait, "div", "pick-trait-name", def.trait.name);
+    el(trait, "div", "pick-text", def.trait.text);
+  }
+
+  /** On to the battlefields; for someone not unlocked, what that takes. */
+  private offerStart(id: HeroId): void {
+    const { unlock } = heroDef(id);
+    const go = this.startButton;
+    go.disabled = !this.progress.heroOpen(id);
+    go.classList.toggle("need", go.disabled);
+    if (!go.disabled || !unlock) {
+      keyLabel(go, "選擇戰場", "Enter");
+      return;
+    }
+    const { cost, condition } = unlockDef(unlock);
+    go.replaceChildren(artImage(MENU_ICONS.lock, "pick-go-lock", "未解鎖"));
+    el(go, "span", "", this.progress.unlockOpen(unlock) ? "在營地解鎖" : condition!.text);
+    chip(go, MENU_ICONS.medal, String(cost), "戰功");
+  }
+}
+
+/** One of the hero's numbers as a bar. */
+function bar(parent: HTMLElement, art: PixelArt, label: string, value: string, share: number): void {
+  const row = el(parent, "div", "pick-bar");
+  row.title = label;
+  row.append(artImage(art, "chip-icon", label));
+  const track = el(row, "span", "pick-track");
+  el(track, "span", "pick-fill").style.width = `${Math.round(share * 100)}%`;
+  el(row, "span", "pick-value", value);
 }

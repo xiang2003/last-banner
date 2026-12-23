@@ -108,11 +108,9 @@ export function inherit(loadout: Loadout, gift: Heirloom): void {
 }
 
 /** One thing a banner holds. */
-export interface Bequest {
-  what: Heirloom["what"];
-  id: Heirloom["id"];
-  name: string;
-}
+export type Bequest = { name: string } & (
+  { what: "weapon"; id: WeaponId } | { what: "soldier"; id: SoldierId } | { what: "passive"; id: PassiveId }
+);
 
 /** All that `banner` holds, in the order of its cards. (How much of it is inherited, the cards say.) */
 export function bequest({ weapon, soldier, passive }: FallenBanner): Bequest[] {
@@ -129,7 +127,6 @@ export function describeHeirloom(offer: InheritOffer): {
   tag: string;
   text: string;
   note: string;
-  awaken?: boolean;
   lines?: { name: string; text: string }[];
 } {
   const { before, after, from } = offer;
@@ -164,7 +161,6 @@ export function describeHeirloom(offer: InheritOffer): {
     tag: awaken ? `${tag}・覺醒` : tag,
     text: after - before > 1 && !each.includes("；") ? `每級：${each}` : each,
     note,
-    awaken,
     lines: awaken ? [{ name: `覺醒「${awakening.name}」`, text: awakening.text }] : undefined,
   };
 }

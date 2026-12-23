@@ -11,7 +11,8 @@ import type { WeaponId } from "./upgrades";
  */
 export interface HeroDef {
   name: string;
-  /** One line on how it plays, for the hero select screen. */
+  /** How it plays, in two characters and in one line, for the hero select screen. */
+  style: string;
   role: string;
   unit: UnitId;
   emblem: FactionId;
@@ -43,7 +44,8 @@ export interface HeroDef {
 export const HEROES = {
   commander: {
     name: "領主指揮官",
-    role: "均衡：招募選擇多，最好湊出強力軍隊",
+    style: "均衡",
+    role: "招募選擇多，最好湊出強力軍隊",
     unit: "lord-commander",
     emblem: "kingdom",
     weapon: "whirl",
@@ -55,7 +57,8 @@ export const HEROES = {
   },
   paladin: {
     name: "聖騎士",
-    role: "護兵：站在隊伍中間，讓兵種撐得更久",
+    style: "護兵",
+    role: "站在隊伍中間，讓兵種撐得更久",
     unit: "paladin",
     emblem: "kingdom",
     weapon: "holy",
@@ -67,7 +70,8 @@ export const HEROES = {
   },
   blademaster: {
     name: "獸人劍聖",
-    role: "單打：生命低、出手快，越殺越狂",
+    style: "單打",
+    role: "生命低、出手快，越殺越狂",
     unit: "orc-blademaster",
     emblem: "horde",
     weapon: "gale",
@@ -79,7 +83,8 @@ export const HEROES = {
   },
   thane: {
     name: "雷霆領主",
-    role: "坦克：走得慢、生命高，站穩了就不怕包圍",
+    style: "坦克",
+    role: "走得慢、生命高，站穩了就不怕包圍",
     unit: "dwarf-thane",
     emblem: "dwarf",
     weapon: "quake",
@@ -91,7 +96,8 @@ export const HEROES = {
   },
   banner: {
     name: "掌旗官",
-    role: "統兵：自己打得弱，兵種打得狠，招募更頻繁",
+    style: "統兵",
+    role: "自己打得弱，兵種打得狠，招募更頻繁",
     unit: "banner-bearer",
     emblem: "kingdom",
     weapon: "frost",

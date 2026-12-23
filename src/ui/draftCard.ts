@@ -1,0 +1,241 @@
+import { ARMY, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
+import { BLESSING_ICONS, BOOST_ICONS, CURSE_ICONS } from "../content/cardIcons";
+import { CORRUPTION } from "../content/endless";
+import { WEAPON_COLORS } from "../content/evolutions";
+import { FUSION_ICONS } from "../content/fusionIcons";
+import { fusionDef } from "../content/fusions";
+import type { PixelArt } from "../content/icons";
+import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
+import { MENU_ICONS, mainColour } from "../content/menuIcons";
+import { PASSIVES, WEAPONS } from "../content/upgrades";
+import { fusionHint } from "../game/fusion";
+import { describeOffer, type Offer } from "../game/progression";
+import type { Session } from "../game/Session";
+import type { PortraitSource } from "../render/Portraits";
+import { artImage, chip, portrait } from "./art";
+import { el } from "./dom";
+import { legacyFoot } from "./legacyUi";
+import { artOf, iconImage, offerIcon } from "./LoadoutBar";
+import { synergyIcon, tierStyle } from "./SynergyPanel";
+import { synergyChange } from "./synergyChange";
+import { towerLines } from "./TowerHud";
+
+/** Soldiers a merge takes away beyond the one it makes. */
+const MERGED_AWAY = ARMY.mergeCount - 1;
+
+/**
+ * One card of a draft: a picture large enough to know it by, its name, and a line on what it does. What
+ * can be counted (levels, soldiers toward a merge, heads toward a synergy) is shown in marks, not words.
+ */
+export function draftCard(
+  parent: HTMLElement,
+  offer: Offer,
+  index: number,
+  session: Session,
+  portraits: PortraitSource,
+): HTMLButtonElement {
+  const d = describeOffer(offer);
+  const card = el(parent, "button", `ui-card ${looks(offer)}`);
+  const art = el(card, "span", "ui-card-art");
+  picture(art, offer, portraits);
+  el(card, "span", "ui-card-key key", String(index + 1));
+  const words = el(card, "span", "ui-card-words");
+  const soldier = soldierOn(offer);
+  el(words, "span", "ui-card-title", soldier ? SOLDIERS[soldier.id].name : d.title);
+
+  if (soldier) {
+    card.dataset.faction = SOLDIERS[soldier.id].faction;
+    if (soldier.star > 1) el(art, "span", "ui-card-stars", "★".repeat(soldier.star));
+  }
+  const news = ribbon(offer);
+  if (news) el(art, "span", "ui-card-ribbon", news);
+
+  if (offer.kind === "recruit") recruitWords(card, words, offer, session, d.text);
+  else {
+    const steps = climb(offer);
+    if (steps) {
+      const { from, to, max } = steps;
+      marks(words, from, to, max, "ui-card-levels").title = `等級 ${to} / ${max}`;
+    }
+    if (offer.kind === "curse")
+      chip(words, MENU_ICONS.medal, `+${Math.round(CORRUPTION.merit * 100)}%`, "本局的戰功", "ui-card-pay");
+    if (offer.kind === "tower") el(words, "span", "ui-card-tag", d.tag);
+    if (offer.kind === "tower" && d.lines) towerLines(words, d.lines);
+    el(words, "span", "ui-card-text", d.text);
+    if (offer.kind === "inherit") {
+      if (d.lines) towerLines(words, d.lines);
+    } else if (d.note && offer.kind !== "blessing") el(words, "span", "ui-card-note", d.note);
+    // A merge that a promotion completes takes soldiers away; an heirloom may be one more of its kind.
+    if (offer.kind === "promote" && offer.star > offer.from + 1)
+      synergies(words, offer.id, -MERGED_AWAY * (offer.star - offer.from - 1), session);
+    else if (offer.kind === "inherit" && offer.what === "soldier" && offer.before === 0)
+      synergies(words, offer.id, 1, session);
+    if (offer.kind === "inherit") legacyFoot(words, d.note);
+  }
+  if (offer.kind === "weapon" || offer.kind === "passive") fusionRow(words, offer, session);
+  return card;
+}
+
+/** The classes that colour a card. */
+function looks(offer: Offer): string {
+  const kind = `of-${offer.kind}`;
+  if (offer.kind === "passive" && offer.level >= PASSIVES[offer.id].levels.length) return `${kind} awaken`;
+  if (offer.kind === "recruit" && offer.star > 1) return `${kind} merge`;
+  return kind;
+}
+
+/** The soldier a card is about, with the stars it would have. */
+function soldierOn(offer: Offer): { id: SoldierId; star: number } | null {
+  if (offer.kind === "recruit" || offer.kind === "promote") return { id: offer.id, star: offer.star };
+  if (offer.kind === "inherit" && offer.what === "soldier") return { id: offer.id, star: offer.after };
+  return null;
+}
+
+/** The few words over the corner of the picture: something that was not there before. */
+function ribbon(offer: Offer): string {
+  switch (offer.kind) {
+    case "weapon":
+      return offer.level === 1 ? "新武器" : "";
+    case "passive":
+      if (offer.level >= PASSIVES[offer.id].levels.length) return "覺醒";
+      return offer.level === 1 ? "新能力" : "";
+    case "recruit":
+      return offer.isNew ? "新兵種" : offer.star > 1 ? "合成" : "";
+    case "inherit":
+      return offer.before === 0 ? (offer.what === "soldier" ? "入隊" : "學會") : "";
+    case "endless":
+      return `×${offer.stacks}`;
+    case "fuse":
+      return fusionDef(offer.id).needs.weapons.length > 1 ? "雙技融合" : "";
+    default:
+      return "";
+  }
+}
+
+const hex = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
+
+function picture(art: HTMLElement, offer: Offer, portraits: PortraitSource): void {
+  const soldier = soldierOn(offer);
+  if (soldier) {
+    portrait(art, portraits, { kind: "soldier", ...soldier }, "ui-card-portrait");
+    return;
+  }
+  if (offer.kind === "tower" && offer.go) {
+    for (const id of offer.floor.bosses) portrait(art, portraits, { kind: "enemy", id }, "ui-card-portrait");
+    return;
+  }
+  const icon = offerIcon(offer)?.icon;
+  const drawing = icon ? artOf(icon) : plainArt(offer);
+  art.append(artImage(drawing, "ui-card-icon"));
+  // Weapons and what becomes of them glow in their own colour, the others in their picture's.
+  const weapon = offer.kind === "evolve" || offer.kind === "weapon" ? offer.id : null;
+  if (offer.kind === "fuse" || offer.kind === "curse") return;
+  art.style.setProperty("--faction", hex(weapon ? WEAPON_COLORS[weapon] : mainColour(drawing)));
+}
+
+/** Cards that are nothing the loadout bar shows. */
+function plainArt(offer: Offer): PixelArt {
+  switch (offer.kind) {
+    case "curse":
+      return CURSE_ICONS[offer.id];
+    case "endless":
+      return BOOST_ICONS[offer.id];
+    case "blessing":
+      return BLESSING_ICONS[offer.id];
+    case "heal":
+      return PASSIVE_ICONS.medic;
+    case "refuse":
+      return WEAPON_ICONS.shield;
+    default:
+      // Away from the tower.
+      return PASSIVE_ICONS.swift;
+  }
+}
+
+/** The level a weapon or a passive goes from and to, and the last there is. */
+function climb(offer: Offer): { from: number; to: number; max: number } | null {
+  if (offer.kind === "weapon" || offer.kind === "passive") {
+    const { levels } = offer.kind === "weapon" ? WEAPONS[offer.id] : PASSIVES[offer.id];
+    return { from: offer.level - 1, to: offer.level, max: levels.length };
+  }
+  if (offer.kind !== "inherit" || offer.what === "soldier") return null;
+  const { levels } = offer.what === "weapon" ? WEAPONS[offer.id] : PASSIVES[offer.id];
+  return { from: offer.before, to: offer.after, max: levels.length };
+}
+
+/** `of` marks: `from` of them full, those up to `to` new (or, when `to` is less, about to go out). */
+function marks(parent: HTMLElement, from: number, to: number, of: number, className: string): HTMLElement {
+  const row = el(parent, "span", `pips ${className}`);
+  for (let k = 0; k < Math.max(of, from, to); k++) {
+    const state = k < Math.min(from, to) ? " on" : k < to ? " new" : k < from ? " gone" : "";
+    el(row, "span", `pip${state}`);
+  }
+  return row;
+}
+
+type Recruit = Extract<Offer, { kind: "recruit" }>;
+
+/** A recruit: how near it brings the next star, what it does for the two synergies, and a merge's trait. */
+function recruitWords(
+  card: HTMLElement,
+  words: HTMLElement,
+  { id, star }: Recruit,
+  session: Session,
+  text: string,
+): void {
+  const traits = STAR_TRAITS[id];
+  const mates = session.loadout.roster.list().filter((e) => e.type === id && e.star === 1).length;
+  const row = el(words, "span", "ui-card-merge");
+  marks(row, mates, mates + 1, ARMY.mergeCount, "round");
+  el(row, "span", "", "→ ★★");
+  row.title = `同兵種湊滿 ${ARMY.mergeCount} 名，合成一名更高星的`;
+  card.title = traits.map((t, k) => `${"★".repeat(k + 2)} ${t.name}：${t.text}`).join("\n");
+  el(words, "span", "ui-card-text", text);
+  if (star > 1) {
+    const gained = el(words, "span", "ui-card-note");
+    el(gained, "b", "", traits[star - 2].name);
+    gained.append(traits[star - 2].text);
+  }
+  // A merge takes soldiers away (three become one), so the counts can drop.
+  synergies(words, id, 1 - MERGED_AWAY * (star - 1), session);
+}
+
+/**
+ * The soldier's faction and class: how many heads each has and would have (`delta` more soldiers of its
+ * kind), and in words the effect that brings, costs, or comes nearer.
+ */
+function synergies(words: HTMLElement, type: SoldierId, delta: number, { army }: Session): void {
+  const def = SOLDIERS[type];
+  const list = el(words, "span", "ui-card-synergies");
+  for (const id of [def.faction, def.class] as const) {
+    const now = army.synergyCount(id);
+    const change = synergyChange(id, now, now + delta);
+    const row = el(list, "span", `ui-card-synergy ${change.kind}`);
+    row.title = `${synergyDef(id).name} ${now} → ${now + delta}（${change.label}）`;
+    const badge = el(row, "span", `ui-card-badge ${tierStyle(id, change.tier)}`);
+    badge.append(synergyIcon(id, "ui-card-badge-img"));
+    const effect = el(row, "span", "ui-card-effect");
+    marks(effect, now, now + delta, change.goal, "heads");
+    el(effect, "span", "", change.text);
+  }
+}
+
+/** Which fused skill the card leads to: what else it takes, and what comes of them. */
+function fusionRow(
+  words: HTMLElement,
+  offer: Extract<Offer, { kind: "weapon" | "passive" }>,
+  session: Session,
+): void {
+  const hint = fusionHint(offer, session.loadout);
+  if (!hint) return;
+  const row = el(words, "span", hint.completes ? "ui-card-fusion complete" : "ui-card-fusion");
+  row.title = hint.text;
+  for (const { kind, id, level, max } of hint.others) {
+    const part = el(row, "span", level >= max ? "ui-card-part ready" : "ui-card-part");
+    part.append(iconImage(`${kind === "weapon" ? "w" : "p"}:${id}`, "chip-icon", ""));
+    if (level < max) el(part, "span", "", `${level}/${max}`);
+  }
+  el(row, "span", "ui-card-arrow", "▸");
+  row.append(artImage(FUSION_ICONS[hint.id], "chip-icon"));
+  el(row, "span", "", fusionDef(hint.id).name);
+}

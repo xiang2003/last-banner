@@ -1,0 +1,819 @@
+/* The drafts: every choice is a card with a large picture. What can be counted is shown in marks. */
+
+.ui-levelup {
+  --tone: var(--ui-bronze);
+  gap: 18px;
+  background: radial-gradient(ellipse at 50% 45%, rgb(8 6 12 / 0.62), rgb(8 6 12 / 0.84));
+}
+
+.ui-draft-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+}
+
+.ui-levelup .ui-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: 38px;
+  letter-spacing: 0.16em;
+}
+
+/* A thin line to either side of the word. */
+.ui-levelup .ui-modal-title::before,
+.ui-levelup .ui-modal-title::after {
+  content: "";
+  width: 90px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, currentcolor);
+}
+
+.ui-levelup .ui-modal-title::after {
+  transform: scaleX(-1);
+}
+
+.ui-draft-line {
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: #cfc7b4;
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-draft-line:empty,
+.ui-modal-hint:empty {
+  display: none;
+}
+
+/* A row; on a tablet held upright, two. */
+.ui-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 16px;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0 12px;
+}
+
+.ui-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 208px;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  text-align: center;
+  cursor: pointer;
+  background: linear-gradient(180deg, #30263b, #17111e);
+  border: 2px solid var(--tone);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 2px #0b0810,
+    0 10px 24px rgb(0 0 0 / 0.55);
+}
+
+.ui-card:hover,
+.ui-card:focus-visible {
+  border-color: #ffe08a;
+  outline: none;
+  box-shadow:
+    0 0 0 2px #0b0810,
+    0 0 22px 3px rgb(255 206 110 / 0.45),
+    0 14px 28px rgb(0 0 0 / 0.6);
+}
+
+/* The picture, on the colours of its weapon or faction. */
+.ui-card-art {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 122px;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 50% 42%,
+    color-mix(in srgb, var(--faction) 56%, #17121d),
+    color-mix(in srgb, var(--faction) 14%, #120e18) 78%
+  );
+  border-bottom: 2px solid var(--tone);
+}
+
+.ui-card-icon {
+  width: auto;
+  height: 77px;
+  max-width: 80%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 4px 0 rgb(0 0 0 / 0.35));
+}
+
+.ui-card-portrait {
+  flex: none;
+  align-self: flex-end;
+  width: 144px;
+  height: 144px;
+  image-rendering: pixelated;
+}
+
+.of-recruit .ui-card-art,
+.of-promote .ui-card-art {
+  height: 144px;
+}
+
+.ui-card-key {
+  position: absolute;
+  right: 7px;
+  top: 6px;
+  min-width: 18px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #f1e7cf;
+  background: rgb(11 8 16 / 0.75);
+  border-radius: 4px;
+}
+
+.ui-card-ribbon {
+  position: absolute;
+  left: 0;
+  top: 9px;
+  padding: 2px 12px 3px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #06202c;
+  background: linear-gradient(180deg, #a8f4ff, #4fc3e0);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%);
+}
+
+.ui-card-stars {
+  position: absolute;
+  inset: auto 0 5px;
+  font-size: 21px;
+  line-height: 1;
+  text-align: center;
+  color: #ffd84a;
+  text-shadow:
+    0 2px 0 #3a2404,
+    0 0 5px #000,
+    0 0 5px #000;
+}
+
+.ui-card-words {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 14px 14px;
+}
+
+.ui-card-title {
+  font-family: var(--ui-title);
+  font-size: 22px;
+  line-height: 1.15;
+  color: #ffe08a;
+}
+
+.ui-card-text {
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.ui-card-tag {
+  font-size: 13px;
+  color: #c9b8ff;
+}
+
+/* What a last level or a merge brings on top. */
+.ui-card-note {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 9px 7px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  color: #ffe9b0;
+  background: rgb(232 196 106 / 0.12);
+  border-left: 3px solid var(--ui-gold);
+}
+
+.ui-card-note b {
+  margin-right: 6px;
+  color: #ffd84a;
+}
+
+/* Marks: full, new with this card, or lost to it. */
+.ui-card .pips {
+  gap: 4px;
+}
+
+.ui-card-levels .pip {
+  width: 18px;
+  height: 8px;
+}
+
+.pip.new {
+  background: linear-gradient(180deg, #d8fbff, #49c8ea);
+  box-shadow:
+    0 0 0 1px #0b0810,
+    0 0 8px 1px rgb(122 240 255 / 0.8);
+  animation: pip-new 0.8s ease-in-out infinite alternate;
+}
+
+.pip.gone {
+  background: #7a2c24;
+  box-shadow: 0 0 0 1px #0b0810;
+}
+
+@keyframes pip-new {
+  from {
+    filter: brightness(0.8);
+  }
+}
+
+.pips.round .pip {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+.pips.heads .pip {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.ui-card-merge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1;
+  color: #ffd84a;
+}
+
+/* Faction and class: the badge in the colours of the tier it would reach, heads as marks, and in words
+   what that does. */
+.ui-card-synergies {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.ui-card-synergy {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+}
+
+.ui-card-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: #17111d;
+  border: 2px solid #5a5464;
+  border-radius: 7px;
+}
+
+.ui-card-badge.bronze {
+  background: #46260e;
+  border-color: #c07a3c;
+}
+
+.ui-card-badge.silver {
+  background: #343c48;
+  border-color: #c9d2dc;
+}
+
+.ui-card-badge.gold {
+  background: #5c420a;
+  border-color: #f2c84a;
+}
+
+.ui-card-badge-img {
+  width: auto;
+  height: 22px;
+  max-width: 26px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.ui-card-badge.off .ui-card-badge-img {
+  filter: grayscale(0.35) brightness(0.85);
+}
+
+.ui-card-effect {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #a8a2b2;
+}
+
+.ui-card-synergy.gain .ui-card-effect,
+.ui-card-synergy.top .ui-card-effect {
+  color: #ffe9b0;
+}
+
+.ui-card-synergy.gain .ui-card-badge {
+  box-shadow: 0 0 10px 1px rgb(255 206 110 / 0.55);
+}
+
+.ui-card-synergy.lose .ui-card-effect {
+  color: #ff9a86;
+}
+
+.ui-card-synergy.lose .ui-card-effect > :last-child {
+  text-decoration: line-through;
+}
+
+/* At the foot of an heirloom: whose it was. */
+.ui-card-from {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  color: #a9cdf4;
+}
+
+.ui-card-synergies ~ .ui-card-from {
+  margin-top: 0;
+}
+
+.ui-card-from-flag {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+}
+
+/* The fused skill it leads to: what else that takes, as pictures. */
+.ui-card-fusion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  gap: 4px 7px;
+  margin-top: auto;
+  padding-top: 9px;
+  font-size: 12px;
+  color: #9adcff;
+  border-top: 1px dashed rgb(154 220 255 / 0.35);
+}
+
+.ui-card-fusion .chip-icon {
+  height: 22px;
+}
+
+.ui-card-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ui-card-part:not(.ready) .chip-icon {
+  filter: grayscale(0.6) brightness(0.75);
+}
+
+.ui-card-fusion.complete {
+  color: #ffc27a;
+  border-top-color: #ffc27a;
+}
+
+.ui-card-pay {
+  font-size: 15px;
+  color: #ffe08a;
+}
+
+/* ---------- Colours of the kinds of draft ---------- */
+
+.ui-levelup.recruit .ui-modal-title {
+  color: #8fd0ff;
+}
+
+.ui-levelup.chest .ui-modal-title {
+  color: #ffb84a;
+}
+
+.ui-levelup.opening .ui-modal-title {
+  color: #a5ea86;
+}
+
+.ui-levelup.promote .ui-modal-title {
+  color: #ffd84a;
+}
+
+.ui-levelup.corrupt .ui-modal-title {
+  color: #ff6a6a;
+}
+
+.ui-levelup.evolve .ui-modal-title {
+  color: #d9a6ff;
+}
+
+.ui-levelup.tower .ui-modal-title,
+.ui-levelup.blessing .ui-modal-title {
+  color: #c9b8ff;
+}
+
+.ui-levelup.inherit .ui-modal-title {
+  color: #cfe6ff;
+  text-shadow:
+    0 2px 0 #000,
+    0 0 12px rgb(90 168 240 / 0.8);
+}
+
+.ui-levelup.fuse .ui-modal-title {
+  color: #ffb870;
+  text-shadow:
+    0 2px 0 #000,
+    0 0 12px rgb(80 190 255 / 0.8);
+}
+
+/* A passive's last level, and a merge: more than one step up. */
+.ui-card.awaken {
+  --tone: #7af0ff;
+}
+
+.ui-card.merge,
+.ui-card.of-promote {
+  --tone: #f2c84a;
+}
+
+.ui-card.awaken,
+.ui-card.merge,
+.ui-card.of-promote {
+  box-shadow:
+    0 0 0 2px #0b0810,
+    0 0 18px 1px color-mix(in srgb, var(--tone) 45%, transparent),
+    0 10px 24px rgb(0 0 0 / 0.55);
+}
+
+.merge .ui-card-ribbon {
+  color: #2a1804;
+  background: linear-gradient(180deg, #ffe9a8, #e0a53c);
+}
+
+.ui-card.of-evolve {
+  --tone: #a45cf0;
+}
+
+.ui-card.of-endless {
+  --tone: #c070ff;
+  --faction: #8a4ac0;
+}
+
+.ui-card.of-curse {
+  --tone: #e0404a;
+  --faction: #b02a34;
+}
+
+.ui-card.of-tower,
+.ui-card.of-blessing {
+  --tone: #8f78e0;
+  --faction: #6a54b8;
+}
+
+.ui-card.of-inherit {
+  --tone: #6f9cd0;
+}
+
+.ui-card.of-fuse {
+  width: 250px;
+  border-color: #ff9a48 #5ac8ff #5ac8ff #ff9a48;
+}
+
+.of-fuse .ui-card-art {
+  background: linear-gradient(135deg, #8a3c12, #2a1f30 50%, #1a5a8c);
+}
+
+/* Into the tower: who waits on the floor, and its laws. The other card is only a way out. */
+.ui-card.of-tower:first-child {
+  width: min(420px, 92vw);
+}
+
+.of-tower .ui-tower-line {
+  align-self: stretch;
+  text-align: left;
+}
+
+.ui-levelup.banishing .ui-card {
+  --tone: rgb(255 120 90 / 0.7);
+}
+
+.ui-levelup.banishing .ui-card:hover {
+  border-color: #ff7a5a;
+}
+
+.ui-tools .menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  font-size: 14px;
+}
+
+.ui-tools .key {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+/* A small laptop still takes five recruits side by side. */
+@media (max-width: 1180px) {
+  .ui-cards {
+    gap: 12px;
+  }
+
+  .ui-card {
+    width: 188px;
+  }
+}
+
+/* A phone held upright: cards lie on their side, the picture at the left. */
+@media (max-width: 600px) {
+  /* The title lies over the clock here: darker, so that only one of them is read. */
+  .ui-levelup {
+    gap: 8px;
+    background: rgb(8 6 12 / 0.84);
+  }
+
+  .ui-levelup .ui-modal-title {
+    gap: 12px;
+    padding: 0;
+    font-size: 25px;
+  }
+
+  .ui-levelup .ui-modal-title::before,
+  .ui-levelup .ui-modal-title::after {
+    width: 48px;
+  }
+
+  .ui-draft-line {
+    font-size: 12px;
+  }
+
+  .ui-cards {
+    align-self: stretch;
+    flex-flow: column nowrap;
+    gap: 6px;
+    padding: 0 4px;
+  }
+
+  .ui-levelup .ui-cards .ui-card {
+    flex-direction: row;
+    width: 100%;
+    min-height: 100px;
+    text-align: left;
+  }
+
+  .ui-levelup .ui-cards .ui-card-art {
+    width: 100px;
+    height: auto;
+    border-right: 2px solid var(--tone);
+    border-bottom: none;
+  }
+
+  .ui-card-portrait {
+    width: 96px;
+    height: 96px;
+  }
+
+  .ui-card-icon {
+    height: 55px;
+  }
+
+  .ui-card-words {
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px;
+    padding: 7px 11px 8px;
+  }
+
+  .ui-card-title {
+    font-size: 19px;
+  }
+
+  .ui-card-text {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .ui-card-synergies {
+    gap: 4px;
+    margin-top: 1px;
+    padding-top: 6px;
+  }
+
+  /* The heads in front of the words, not above them: four recruits and the tools must fit. */
+  .ui-card-effect {
+    display: block;
+  }
+
+  .ui-card-effect .pips {
+    display: inline-flex;
+    margin-right: 7px;
+    vertical-align: 1px;
+  }
+
+  .ui-card-badge {
+    width: 26px;
+    height: 26px;
+  }
+
+  .ui-card-badge-img {
+    height: 17px;
+    max-width: 20px;
+  }
+
+  .ui-card-effect {
+    font-size: 11px;
+  }
+
+  .ui-card-fusion {
+    justify-content: flex-start;
+    margin-top: 1px;
+    padding-top: 6px;
+  }
+
+  /* Beside the name: there is width to spare, but no height. */
+  .ui-card-merge,
+  .ui-card-levels {
+    position: absolute;
+    right: 12px;
+    top: 13px;
+  }
+
+  .ui-card-levels .pip {
+    width: 12px;
+    height: 7px;
+  }
+
+  .ui-card-stars {
+    font-size: 17px;
+  }
+
+  .ui-card.of-tower:first-child {
+    width: 100%;
+  }
+
+  /* Two of them hold the floor: one above the other. */
+  .of-tower .ui-card-art {
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  .of-tower .ui-card-portrait {
+    align-self: center;
+  }
+}
+
+/* A phone held sideways: little height, so the pictures are low and the words small. */
+@media (max-height: 520px) {
+  .ui-levelup {
+    gap: 6px;
+    background: rgb(8 6 12 / 0.84);
+  }
+
+  .ui-draft-head {
+    flex-direction: row;
+    gap: 14px;
+  }
+
+  .ui-levelup .ui-modal-title {
+    font-size: 21px;
+  }
+
+  .ui-levelup .ui-modal-title::before,
+  .ui-levelup .ui-modal-title::after {
+    display: none;
+  }
+
+  .ui-draft-line {
+    font-size: 12px;
+  }
+
+  /* One row: five recruits get narrower, and on the smallest phones the row slides. The padding is
+     for the glow around a card. */
+  .ui-cards {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    gap: 9px;
+    padding: 4px;
+    overflow-x: auto;
+  }
+
+  /* Beside the title: a row of their own would push the cards off the screen. */
+  .ui-levelup .ui-tools {
+    position: absolute;
+    top: var(--edge-top);
+    right: calc(var(--edge-right) + 4px);
+    gap: 8px;
+  }
+
+  .ui-tools .menu-button {
+    padding: 5px 12px;
+    font-size: 13px;
+  }
+
+  .ui-card {
+    width: 182px;
+    min-width: 142px;
+  }
+
+  .ui-levelup .ui-cards .ui-card-art {
+    height: 74px;
+  }
+
+  /* The picture is higher than its strip: the face stays, the belt goes. */
+  .ui-card-portrait {
+    align-self: flex-start;
+    width: 96px;
+    height: 96px;
+  }
+
+  .ui-card-icon {
+    height: 55px;
+  }
+
+  .ui-card-words {
+    gap: 5px;
+    padding: 7px 9px 8px;
+  }
+
+  .ui-card-title {
+    font-size: 17px;
+  }
+
+  .ui-card-text,
+  .ui-card-note {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .ui-card .ui-tower-line,
+  .ui-card-from {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .ui-card-from {
+    padding-top: 3px;
+  }
+
+  .ui-card-synergies {
+    gap: 4px;
+    padding-top: 6px;
+  }
+
+  .ui-card-badge {
+    width: 24px;
+    height: 24px;
+  }
+
+  .ui-card-badge-img {
+    height: 15px;
+    max-width: 18px;
+  }
+
+  .ui-card-effect {
+    gap: 2px;
+    font-size: 10.5px;
+    line-height: 1.25;
+  }
+
+  .ui-card-stars {
+    font-size: 15px;
+  }
+
+  .ui-card.of-tower:first-child {
+    width: 360px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pip.new {
+    animation: none;
+  }
+}

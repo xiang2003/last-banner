@@ -1,0 +1,69 @@
+import { HERO_IDS, heroDef } from "../../content/heroes";
+import { HUD_ICONS, type PixelArt } from "../../content/icons";
+import { PASSIVE_ICONS } from "../../content/loadoutIcons";
+import { MENU_ICONS, recoloured } from "../../content/menuIcons";
+import { STAGE_IDS, stageDef } from "../../content/stages";
+import { endlessKey, type Progress } from "../../meta/Progress";
+import type { PortraitSource } from "../../render/Portraits";
+import { shortNumber } from "../../util/format";
+import { artImage, chip, portrait } from "../art";
+import { clock, el } from "../dom";
+
+const RED_SKULL = recoloured(HUD_ICONS.skull, { w: 0xf0685a });
+
+/** 戰績: the whole save in numbers, then the best of endless mode and of 通天塔. */
+export function records(body: HTMLElement, { data }: Progress, portraits: PortraitSource): void {
+  const { records: r, daily, tower } = data;
+  const grid = el(body, "div", "camp-stats");
+  const stat = (art: PixelArt, value: string, label: string) => {
+    const box = el(grid, "div", "camp-stat");
+    box.append(artImage(art, "camp-stat-icon"));
+    el(box, "span", "camp-stat-value", value);
+    el(box, "span", "camp-stat-label", label);
+  };
+  stat(MENU_ICONS.flag, String(r.runs), "出征");
+  stat(MENU_ICONS.trophy, String(r.wins), "通關");
+  stat(PASSIVE_ICONS.haste, clock(r.bestSeconds), "最長存活");
+  stat(PASSIVE_ICONS.learning, String(r.bestLevel), "最高等級");
+  stat(HUD_ICONS.skull, r.bestKills.toLocaleString("en-US"), "單局擊殺");
+  stat(RED_SKULL, shortNumber(r.totalKills), "累計擊殺");
+  stat(MENU_ICONS.medal, shortNumber(r.meritEarned), "累計戰功");
+  stat(MENU_ICONS.calendar, `${daily.wins} / ${daily.days}`, "每日獲勝");
+
+  const floors = HERO_IDS.flatMap((hero) => {
+    const best = tower.best[hero];
+    return best ? [{ hero, best }] : [];
+  });
+  if (floors.length > 0) {
+    const list = section(body, "通天塔");
+    for (const { hero, best } of floors) {
+      const row = el(list, "div", "camp-best");
+      portrait(row, portraits, { kind: "hero", id: hero });
+      el(row, "span", "camp-best-name", heroDef(hero).name);
+      chip(row, MENU_ICONS.tower, `${best} 層`);
+    }
+  }
+
+  const runs = STAGE_IDS.flatMap((stage) =>
+    HERO_IDS.flatMap((hero) => {
+      const best = data.endlessBest[endlessKey(hero, stage)];
+      return best ? [{ hero, stage, ...best }] : [];
+    }),
+  );
+  if (runs.length === 0) return;
+  const list = section(body, "無盡紀錄");
+  for (const { hero, stage, seconds, kills } of runs) {
+    const row = el(list, "div", `camp-best stage-${stage}`);
+    row.title = heroDef(hero).name;
+    portrait(row, portraits, { kind: "hero", id: hero });
+    el(row, "span", "camp-best-name", stageDef(stage).name);
+    chip(row, PASSIVE_ICONS.haste, clock(seconds), "最長存活");
+    chip(row, HUD_ICONS.skull, shortNumber(kills), "最多擊殺");
+  }
+}
+
+function section(body: HTMLElement, title: string): HTMLDivElement {
+  const box = el(body, "div", "camp-shelf");
+  el(box, "div", "camp-shelf-title", title);
+  return el(box, "div", "camp-bests");
+}

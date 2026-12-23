@@ -115,10 +115,7 @@ describe("endless boosts", () => {
     const after = l.passiveStats();
     expect(after.damageMul).toBeCloseTo(before.damageMul * 1.05 ** 3);
     expect(after.maxHpBonus).toBe(before.maxHpBonus + 12);
-    expect(describeOffer({ kind: "endless", id: "might", stacks: 4 })).toMatchObject({
-      tag: "無盡強化 ×4",
-      endless: true,
-    });
+    expect(describeOffer({ kind: "endless", id: "might", stacks: 4 }).tag).toBe("無盡強化 ×4");
     l.reset("whirl");
     expect(l.boostCount).toBe(0);
   });
@@ -148,10 +145,7 @@ describe("corruption", () => {
     expect(late.some((o) => o.kind === "curse" && taken.includes(o.id))).toBe(false);
     expect(curseOffers(CURSE_IDS, seededRng(3))).toEqual([]);
 
-    expect(describeOffer({ kind: "curse", id: "wither" })).toMatchObject({
-      curse: true,
-      tag: "腐化・功勳 +25%",
-    });
+    expect(describeOffer({ kind: "curse", id: "wither" }).tag).toBe("腐化・功勳 +25%");
   });
 
   it("curses reach the director: bigger elite groups, sooner bosses, tougher enemies", () => {

@@ -9,6 +9,11 @@ import { requireClip, type UnitSource } from "./unitLoader";
 /** Team trim per star: the pack's blue, then gold, then violet, so a merge is visible at a glance. */
 const STAR_HUES = [TEAM_HUES.kingdom, 45, 285];
 
+/** The hue of the team trim at `star` (none at ★1: the pack's own blue). */
+export function starHue(star: number): number | undefined {
+  return star > 1 ? STAR_HUES[star - 1] : undefined;
+}
+
 const PLACEHOLDER_LOOKS: Record<SoldierId, PlaceholderSoldierLook> = {
   footman: { body: 0x2f5fb3, skin: 0xe0b48a, weapon: "blade" },
   archer: { body: 0x3d7f4a, skin: 0xe0b48a, weapon: "bow" },
@@ -81,7 +86,7 @@ export function createSoldierKit(sourceOf: (type: SoldierId) => UnitSource) {
       let template = templates.get(key);
       if (!template) {
         template = cloneSkinned(source.scene);
-        applyUnitMaterials(template, { teamHue: star > 1 ? STAR_HUES[star - 1] : undefined });
+        applyUnitMaterials(template, { teamHue: starHue(star) });
         templates.set(key, template);
       }
       const body = cloneSkinned(template);

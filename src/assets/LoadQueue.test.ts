@@ -51,4 +51,18 @@ describe("LoadQueue", () => {
     await end("a");
     expect(queue.has("a")).toBe(true);
   });
+
+  it("waits for a key in its turn, and loads it once however many wait", async () => {
+    const { queue, started, end } = manual(1);
+    queue.want(["a", "b"]);
+    const both = Promise.all([queue.arrival("c"), queue.arrival("c")]);
+    expect(started).toEqual(["a"]);
+    await end("a");
+    await end("b");
+    expect(started).toEqual(["a", "b", "c"]);
+    await end("c");
+    expect(await both).toEqual(["C", "C"]);
+    expect(await queue.arrival("a")).toBe("A");
+    expect(started).toHaveLength(3);
+  });
 });

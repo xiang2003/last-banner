@@ -159,19 +159,19 @@ const isPart = (p: RecipePart, card: Card): boolean => p.kind === card.kind && p
 export function fusionHint(
   card: Card,
   loadout: FusionLoadout,
-): { id: FusionId; text: string; completes: boolean } | null {
+): { id: FusionId; text: string; completes: boolean; others: RecipePart[] } | null {
   for (const { id, parts } of recipesInReach(loadout)) {
     const own = parts.find((p) => isPart(p, card));
     const others = parts.filter((p) => !isPart(p, card));
     if (!own || !others.some((p) => p.level > 0)) continue;
     const { name } = fusionDef(id);
     if (card.level >= own.max && others.every(complete)) {
-      return { id, text: `選它就達成融合條件 → ${name}`, completes: true };
+      return { id, text: `選它就達成融合條件 → ${name}`, completes: true, others };
     }
     const rest = others.map(
       (p) => `＋${p.name} ${complete(p) ? "已滿級" : `Lv.${p.max}（現在 ${p.level}）`}`,
     );
-    return { id, text: `融合：${rest.join("")} → ${name}`, completes: false };
+    return { id, text: `融合：${rest.join("")} → ${name}`, completes: false, others };
   }
   return null;
 }

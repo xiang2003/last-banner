@@ -9,6 +9,7 @@ describe("synergyChange", () => {
     expect(synergyChange("kingdom", 1, 2)).toEqual({
       kind: "gain",
       tier: 1,
+      goal: 2,
       label: "啟動",
       text: KINGDOM[0].text,
     });
@@ -19,6 +20,7 @@ describe("synergyChange", () => {
     expect(synergyChange("kingdom", 0, 1)).toEqual({
       kind: "next",
       tier: 0,
+      goal: 2,
       label: "再 1 名",
       text: KINGDOM[0].text,
     });
@@ -31,6 +33,7 @@ describe("synergyChange", () => {
     expect(synergyChange("kingdom", 4, 3)).toEqual({
       kind: "lose",
       tier: 1,
+      goal: 4,
       label: "失去",
       text: KINGDOM[1].text,
     });
@@ -42,6 +45,7 @@ describe("synergyChange", () => {
     expect(synergyChange("kingdom", 6, 7)).toEqual({
       kind: "top",
       tier: 3,
+      goal: 6,
       label: "已滿",
       text: KINGDOM[2].text,
     });
@@ -53,7 +57,9 @@ describe("synergyChange", () => {
         for (const after of [n + 1, n - 1, n - 3].filter((x) => x >= 0)) {
           const change = synergyChange(id, n, after);
           expect(change.text.length).toBeGreaterThan(3);
-          expect(synergyDef(id).tiers.map((t) => t.text)).toContain(change.text);
+          // The heads shown are those the effect in words takes.
+          const told = synergyDef(id).tiers.find((t) => t.count === change.goal);
+          expect(told?.text).toBe(change.text);
         }
   });
 });
