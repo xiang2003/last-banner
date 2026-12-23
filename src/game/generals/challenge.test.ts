@@ -48,7 +48,7 @@ const off = ({ session: { challenge }, swarm }: Run, uid: number) => {
 };
 
 describe("叫陣", () => {
-  it("it is one of the other battlefields' who comes, the same in the same run", () => {
+  it("one of another battlefield comes, the same in the same run", () => {
     for (const stage of STAGE_IDS) {
       const own = STAGES[stage].events.find((ev) => isGeneral(ev.enemy))!.enemy;
       const came = Array.from({ length: 12 }, (_, seed) => makeRun(stage, false, seed).session.challenge.id);
@@ -96,6 +96,22 @@ describe("叫陣", () => {
     session.challenge.phase = "none";
     wait(run, 5);
     expect(run.cues.count("enemyShot")).toBeGreaterThan(0);
+  });
+
+  it("only he has a health bar and an arrow while the ring is closed", () => {
+    const run = field();
+    const { session, swarm } = run;
+    session["arrive"]({ at: 0, enemy: "boneGolem", count: 1, announce: "" }, 10);
+    expect(session.threats()).toHaveLength(1);
+    duel(run);
+    const { challenge } = session;
+    expect(session.threats().map((t) => t.uid)).toEqual([challenge["uid"]]);
+    expect(session.bossBar()?.name).toBe(ENEMIES[challenge.id].name);
+    swarm.damage(foe(run), 1e9, 0, 0);
+    expect(session.threats()).toEqual([]);
+    expect(session.bossBar()).toBeNull();
+    challenge.stop();
+    expect(session.bossBar()?.name).toBe(ENEMIES.boneGolem.name);
   });
 
   it("beaten in time he kneels; the ring holds until he has his answer, then all are thrown back", () => {

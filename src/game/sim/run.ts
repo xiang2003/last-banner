@@ -371,12 +371,12 @@ export function play(
     const stood = colossus.stands;
     const { kneeling, riding } = mounts;
     session.update(STEP, move);
-    const { offer, id, phase, served: taken } = session.generals;
+    const { offer, id, phase, served } = session.generals;
     if (offer && offer !== offered)
       knelt.push({ id: offer.id, at: Math.round(session.elapsed), seconds: 0, downs: 0 });
     offered = offer;
-    if (taken.length > accepted) {
-      accepted = taken.length;
+    if (served.length > accepted) {
+      accepted = served.length;
       serving = knelt.findLast((g) => g.id === id)!;
     }
     if (serving) {

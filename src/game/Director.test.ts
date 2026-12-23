@@ -58,6 +58,22 @@ describe("Director", () => {
     expect(log.spawned.length).toBeLessThanOrEqual(1);
   });
 
+  it("lets fewer come while the rush is under 1, and does not send the others later", () => {
+    const [plain, held] = [1, 0.4].map((rush) => {
+      const d = new Director(STAGE1, seededRng(5));
+      const clock = { t: 0 };
+      const log = recorder(clock);
+      for (let k = 0; k < 1200; k++) {
+        clock.t = 180 + k / 60;
+        d.update(1 / 60, clock.t, 0, log, k < 600 ? rush : 1);
+      }
+      const [first, later] = [log.spawned.filter((s) => s.at < 190), log.spawned.filter((s) => s.at >= 190)];
+      return { first: first.length, later: later.length };
+    });
+    expect(held.first / plain.first).toBeCloseTo(0.4, 1);
+    expect(Math.abs(held.later - plain.later)).toBeLessThanOrEqual(1);
+  });
+
   it("follows the stage's mix: only first-wave types early, later types later", () => {
     const early = new Set(run(30).spawned.map((s) => s.id));
     const firstWave = Object.keys(STAGE1.waves[0].weights);

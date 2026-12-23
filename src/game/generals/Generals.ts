@@ -248,7 +248,8 @@ export class Generals implements Captain {
   hurt(amount: number): void {
     if (!this.stands) return;
     this.hurtAt = this.now;
-    this.lose(amount * GENERAL.armour);
+    const { off, least } = GENERAL.armour;
+    this.lose(Math.max(amount - off, amount * least));
   }
 
   hit(i: number, share: number, shove = 0, fromX = this.x, fromZ = this.z): void {

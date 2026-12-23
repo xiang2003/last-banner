@@ -6,6 +6,7 @@ import type { UnitSource } from "../assets/unitLoader";
 import type { PixelArt } from "../content/icons";
 import type { FactionId } from "../content/army";
 import type { EnemyId } from "../content/enemies";
+import type { GeneralId } from "../content/generals";
 import type { MountId } from "../content/mounts";
 import { DEFAULT_STAGE, STAGES } from "../content/stages";
 import { drawPixelArt } from "../render/markers";
@@ -173,7 +174,7 @@ async function main(): Promise<void> {
   });
   await assets.prepare({ hero: "commander", enemies: ["skeleton"], soldiers: [] });
   if (!enemy) throw new Error("the gallery's enemy has no crowd animation");
-  const giants = new Map<MountId | FactionId, UnitSource>();
+  const giants = new Map<MountId | GeneralId | FactionId, UnitSource>();
   const kit: ArenaKit = {
     hero: assets.hero("commander"),
     enemy,
@@ -202,10 +203,11 @@ async function main(): Promise<void> {
       standing.push(...standing.splice(standing.indexOf(card), 1));
       return;
     }
-    const { soldiers, mount, colossus, foe } = card.show;
+    const { soldiers, mount, general, colossus, foe } = card.show;
     if (foe && !foes.has(foe)) await assets.prepare({ hero: "commander", enemies: [foe], soldiers: [] });
     if (soldiers) await assets.loadSoldiers(soldiers);
     if (mount) giants.set(mount, await assets.unitOf({ kind: "mount", id: mount }));
+    if (general) giants.set(general, await assets.unitOf({ kind: "general", id: general }));
     if (colossus) giants.set(colossus, await assets.unitOf({ kind: "colossus", id: colossus }));
     waiting.add(card);
   };

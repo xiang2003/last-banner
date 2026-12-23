@@ -5,6 +5,7 @@ import { CONFIG } from "../config";
 import type { FactionId } from "../content/army";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES, type EnemyId } from "../content/enemies";
+import type { GeneralId } from "../content/generals";
 import type { MountId } from "../content/mounts";
 import { CRIT, PASSIVES } from "../content/upgrades";
 import { Feel } from "../feel/Feel";
@@ -26,6 +27,7 @@ import { PixelFxLayer } from "../render/PixelFxLayer";
 import { Spectacles } from "../render/spectacles";
 import type { VatData } from "../render/vat";
 import { viewHeightFor } from "../render/viewFit";
+import { GeneralShow } from "./GeneralShow";
 import { ColossusShow, MountShow, type GiantShow } from "./GiantShows";
 import { OmenShow } from "./OmenShow";
 import type { Beat, Show } from "./shows";
@@ -57,7 +59,7 @@ export interface ArenaKit {
   enemy: VatData;
   soldiers: ReturnType<typeof createSoldierKit>;
   /** The giants loaded so far: a show's own is, before its curtain rises. */
-  giants: ReadonlyMap<MountId | FactionId, UnitSource>;
+  giants: ReadonlyMap<MountId | GeneralId | FactionId, UnitSource>;
   /** So are the enemies who show their attacks. */
   foes: ReadonlyMap<EnemyId, FoeLook>;
 }
@@ -152,12 +154,14 @@ export class Arena {
       this.omen = new OmenShow(show.omen, { hero, swarm, army, effects, cues, time }, 120);
       this.group.add(this.omen.group);
     }
-    const giant = show.mount ?? show.colossus;
+    const giant = show.mount ?? show.general ?? show.colossus;
     const source = giant && kit.giants.get(giant);
     if (source && this.army) {
       const { hero, swarm, army, cues } = this;
       const parts = { hero, swarm, army, cues, baseHp: () => enemyHpAt(HP_AT) };
-      this.giant = show.mount ? new MountShow(show.mount, source, parts) : new ColossusShow(source, parts);
+      if (show.mount) this.giant = new MountShow(show.mount, source, parts);
+      else if (show.general) this.giant = new GeneralShow(show.general, source, parts);
+      else this.giant = new ColossusShow(source, parts);
       this.group.add(this.giant.group);
     }
     if (show.foe && look) {

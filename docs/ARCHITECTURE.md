@@ -239,6 +239,13 @@ renderer.setAnimationLoop
     - 掛鉤：`Session` 在精英倒下時問 `mounts.fell()`，是巨獸就不留屍體；`Hero.guard` 把傷害轉給坐騎；`Mounts.pace` 改變英雄的速度；`Director` 在騎乘時讓敵人從前方更快出現（`MOUNT.rush`），之後補回來；`Army` 讓士兵離遠一點；`EnemySwarm.fling` 讓被踩死的身體飛出去。
     - `src/render/MountView.ts`、`mountSpectacles.ts`、`src/feel/mountResponses.ts` 是外觀、特效與音效；畫面外的箭頭用 `markers.ts` 的馬蹄鐵；騎過哪幾種存在 `SaveData.mounts`，舊存檔讀成空的。
     - 模擬：`SIM_MOUNTS=none` 不讓巨獸跪下；`src/game/mounts.sim.test.ts` 比較騎與不騎。
+  - 降將與叫陣：
+    - `src/content/generals.ts`：所有數值與文字；`generalIcons.ts` 是五種特性的圖示。`src/game/generals/Generals.ts`：跪下、選擇、跟隨、出手、倒下；`generalMoves.ts`：五個大招；`Challenge.ts`：叫陣的圈子；`standOff.ts`：把人群趕出一個圓；`generalCues.ts`：提示名稱。
+    - 掛鉤：`Session` 在小頭目倒下時問 `generals.fell()`，不留屍體；`Hazards.guest` 與 `Army.comrade` 讓敵人的招式與人群也碰得到他；`Hazards.might` 是出手的首領的威力（叫陣時打折）；`Director.rush` 小於 1 時少來一些敵人；`EnemyAI.update` 的 `watching` 讓圍觀的敵人不出手。
+    - 外觀：`src/render/GeneralView.ts`（放大的小頭目模型、描邊、腳下的光圈）、`generalLooks.ts`（每一擊用哪個動畫片段的哪一段，`lands` 是打中的那一刻）、`ChallengeView.ts`（圈、戰旗、光幕、鼓聲的波紋）、`generalSpectacles.ts`、`src/feel/generalResponses.ts`。
+    - 介面：`src/ui/GeneralCard.ts` 是靠近時的小卡；軍隊清單第一格是將領；畫面外的箭頭用 `WHITE_FLAG`。收過哪幾名存在 `SaveData.generals`，舊存檔讀成空的。
+    - 叫陣者來自別的戰場，模型不在這一局的清單裡：`main.ts` 在 0:45 之後才載入（`CHALLENGER_FROM`），載好以前 `challenge.ready` 是 false，他就不來。
+    - 模擬：預設不放叫陣與降將，`generals: true` 才放（`SIM_GENERALS=all` 全部打開）；`src/game/generals.sim.test.ts` 比較有與沒有。`RunResult.duel` 與 `RunResult.generals` 記下經過。
   - 天降異象：
     - 規則：`src/content/omens.ts`（時間、文字、數值）、`src/game/omens/`（`OmenSchedule` 決定何時和哪一種，`Omens` 負責預告、進行、在塔裡暫停和還原，每種異象一個檔案）。`Session` 只問它四件事：`steer`（移動）、`pace`（敵人的時間）、`silent`（武器）、`died`（有人倒下）；`RunMode.calm` 是不放異象的一局。
     - 敵群的鉤子：`EnemySwarm` 的 `mark`（每個敵人一格備註）、`heading`（追擊方向）、`blind`（看不見英雄的距離）、`lookOf`（借用模型）；`Army.fury`（兵種攻速）。見過的異象存在 `SaveData.omens`，舊存檔讀成空的。

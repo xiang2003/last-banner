@@ -41,9 +41,12 @@ export const GENERAL = {
   grudge: 1.25,
   /** The sweep: how far (m), half of its arc (radians), and the push. */
   sweep: { reach: 2.7, half: 1.15, shove: 6 },
-  /** What he can take; his armour lets through this much of a blow, and of the crowd's touch every second. */
+  /**
+   * What he can take. His armour takes `off` from every blow, but at least this share of one comes through:
+   * the stabs of the crowd hardly scratch him, his lord's blows do. Of the crowd's touch, `press` a second.
+   */
   health: 520,
-  armour: 0.6,
+  armour: { off: 6.5, least: 0.15 },
   press: 0.35,
   regen: 5,
   /** Beaten down, he gets up again after so many seconds, longer every time, with this share of it. */

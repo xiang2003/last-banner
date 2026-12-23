@@ -5,6 +5,7 @@ import type { CueResponse } from "./responses";
 export const GENERAL_RESPONSES: Partial<Record<GeneralCue, CueResponse>> = {
   duelCall: { sound: "duelCall" },
   duelBegin: { sound: "duelBegin" },
+  duelWon: { sound: "duelWon" },
   duelLeave: { sound: "generalGone" },
   duelEnd: { sound: "duelEnd" },
   generalKneel: { sound: "generalKneel", hitStop: 0.2 },

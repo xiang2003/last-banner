@@ -222,8 +222,9 @@ describe("in service", () => {
   it("is beaten down by blows, and up again with less, later every time", () => {
     const run = serving("ogreMercenary");
     const { generals } = run.session;
-    const all = GENERAL.health / GENERAL.armour;
-    generals.hurt(all * 0.5);
+    const { off } = GENERAL.armour;
+    const all = GENERAL.health + off;
+    generals.hurt(GENERAL.health * 0.5 + off);
     expect(generals).toMatchObject({ phase: "serving", hp: 0.5 });
     generals.hurt(all);
     expect(generals).toMatchObject({ phase: "down", hp: 0, left: GENERAL.down.first });
@@ -273,6 +274,15 @@ describe("in service", () => {
     wait(run, GENERAL.kneels + GENERAL.pledge + GENERAL.rises + 0.2);
     expect(generals).toMatchObject({ id: "avenger", rank: 3 });
     expect(run.session.report().generals).toEqual(["deathKnight", "avenger"]);
+  });
+
+  it("hardly feels the stabs of the crowd", () => {
+    const { generals } = serving("avenger").session;
+    for (let k = 0; k < 20; k++) generals.hurt(4);
+    expect(generals.hp).toBeCloseTo(1 - (80 * GENERAL.armour.least) / GENERAL.health, 5);
+    // (As a blow of his old lord's does.)
+    generals.hurt(30);
+    expect(generals.hp).toBeLessThan(1 - (30 - GENERAL.armour.off) / GENERAL.health);
   });
 
   it("comes along into 通天塔, and does not outlast the run", () => {

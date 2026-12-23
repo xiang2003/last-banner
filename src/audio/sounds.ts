@@ -640,6 +640,12 @@ export const SOUNDS = {
     },
     0,
   ),
+  duelWon: sfx(1.7, 1, 0.5, (v) => {
+    for (const [k, f] of [392, 523.3, 659.3, 784].entries()) {
+      tone(v, { type: "triangle", freq: f, at: k * 0.09, attack: 0.02, decay: 0.8, gain: 0.09 });
+      tone(v, { type: "sine", freq: f * 2, at: 0.36, attack: 0.12, decay: 0.9, gain: 0.02 });
+    }
+  }),
   duelEnd: sfx(1, 1, 0.4, (v) => {
     boom(v, 1.3, 0.5);
     noise(v, {

@@ -1078,6 +1078,11 @@ export class Session {
     return this.endless && this.elapsed >= this.stage.bossAt ? "下一個首領" : this.stage.countdown;
   }
 
+  /** While 叫陣 is fought out nobody else on the field is worth a word: they only watch. */
+  private watches(uid: number): boolean {
+    return this.challenge.closed && !this.challenge.is(uid);
+  }
+
   /** The most important elite or boss alive, for the health bar (bosses first, then toughest). */
   bossBar(): BossBar | null {
     return this.bossBars()[0] ?? null;
@@ -1090,7 +1095,7 @@ export class Session {
     const others: BossBar[] = [];
     for (const uid of this.tracked) {
       const i = swarm.indexOf(uid);
-      if (i < 0 || !swarm.isAlive(i)) continue;
+      if (i < 0 || !swarm.isAlive(i) || this.watches(uid)) continue;
       const def = DEFS[swarm.kind[i]];
       const boss = "boss" in def && def.boss === true;
       // Bosses before elites, then the toughest.
@@ -1119,7 +1124,8 @@ export class Session {
     const out: Threat[] = [];
     for (const uid of this.tracked) {
       const i = swarm.indexOf(uid);
-      if (i < 0 || !swarm.isAlive(i) || (swarm.veil > 0 && swarm.hidden(i))) continue;
+      if (i < 0 || !swarm.isAlive(i) || this.watches(uid)) continue;
+      if (swarm.veil > 0 && swarm.hidden(i)) continue;
       const def = DEFS[swarm.kind[i]];
       const boss = "boss" in def && def.boss === true;
       out.push({ uid, name: def.name, boss, x: swarm.x[i], z: swarm.z[i] });

@@ -104,12 +104,12 @@ export class ChallengeView {
       else this.goneAt = now;
     }
     this.tint.set(GENERAL_LOOKS[challenge.id].light);
-    this.drums(now);
+    this.drums();
     this.ring(now);
   }
 
   /** Before he is there: his drums, ring after ring round the hero. */
-  private drums(now: number): void {
+  private drums(): void {
     const { challenge, generals } = this;
     const { x, z } = generals.hero.position;
     this.beats.forEach((beat, k) => {
@@ -118,7 +118,6 @@ export class ChallengeView {
       const since = (((DUEL.lead - challenge.left) / BEAT + k) % 2) / 2;
       this.lay(beat, x, z, DUEL.radius * (0.25 + 0.75 * since), 0.04, this.tint, 0.9 * (1 - since));
     });
-    void now;
   }
 
   private ring(now: number): void {
