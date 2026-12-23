@@ -1,5 +1,5 @@
 import { fusionDef } from "../content/fusions";
-import { recipesInReach } from "../game/fusion";
+import { recipesInReach, remnantText } from "../game/fusion";
 import type { Session } from "../game/Session";
 import { el } from "./dom";
 import { iconImage } from "./LoadoutBar";
@@ -25,13 +25,18 @@ export class RecipeList {
     this.root.style.display = reach.length + loadout.fused.size > 0 ? "" : "none";
     el(this.root, "div", "ui-recipes-title", "融合配方");
     el(this.root, "div", "ui-recipes-hint", "需要的項目全部滿級後，擊倒精英可得融合之核");
-    for (const id of loadout.fused.values()) {
+    for (const [slot, id] of loadout.fused) {
       const { name, text } = fusionDef(id);
       const row = el(this.root, "div", "ui-recipe done");
       const head = el(row, "div", "ui-recipe-head");
       head.append(iconImage(`x:${id}`, "ui-recipe-icon", name));
       el(head, "span", "ui-recipe-name", `◆${name}（已融合）`);
       el(row, "div", "ui-recipe-text", text);
+      const kept = loadout.remnants.get(slot) ?? [];
+      const line = el(row, "div", "ui-recipe-text ui-recipe-remnant");
+      for (const { weapon, form } of kept)
+        line.append(iconImage(`f:${weapon}:${form}`, "ui-recipe-icon", ""));
+      el(line, "span", "", remnantText(kept));
     }
     for (const { id, parts } of reach) {
       const { name, text } = fusionDef(id);

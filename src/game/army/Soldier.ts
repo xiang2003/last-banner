@@ -126,6 +126,8 @@ export class Soldier {
   shield = 0;
   fallen = false;
   fallenAt = 0;
+  /** How often it has fallen: each time it takes longer to get up again. */
+  falls = 0;
   /** When a fallen soldier rises again by the hero (set by the army when it falls). */
   respawnAt = 0;
   /** Last time damage got through the shield (regeneration waits for a quiet moment). */
@@ -228,6 +230,7 @@ export class Soldier {
     this.hp = 0;
     this.fallen = true;
     this.fallenAt = now;
+    this.falls++;
     this.shield = 0;
     this.berserkUntil = 0;
     this.banner.visible = true;

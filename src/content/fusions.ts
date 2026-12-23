@@ -3,7 +3,8 @@ import type { PassiveId, WeaponId } from "./upgrades";
 /**
  * 融合技 (skill fusion): when every part of a recipe is at its max level, elites leave a 融合之核;
  * picking it up fuses the weapon (or two) into one new skill that plays by rules of its own. An
- * evolved weapon counts as at its max level. The passive is only a condition: it stays as it is.
+ * evolved weapon counts as at its max level, and its form goes on as a 殘響 (REMNANT). The passive is
+ * only a condition: it stays as it is.
  *
  * Adding one: an entry here, its behaviour in game/weapons/fused/ (and a case in its index.ts).
  */
@@ -232,6 +233,12 @@ export const FUSION_IDS = Object.keys(FUSIONS) as FusionId[];
 export function fusionDef(id: FusionId): FusionDef {
   return FUSIONS[id];
 }
+
+/**
+ * 殘響: the evolved forms of what a fusion uses up are not lost. They go on beside the fused skill with
+ * this share of their damage and healing; all else they do (slowing, holding, breaking armour) is whole.
+ */
+export const REMNANT = { power: 0.5 } as const;
 
 /** Most cards when a 融合之核 is picked up. */
 export const FUSION_CARDS = 4;

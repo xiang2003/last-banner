@@ -863,12 +863,15 @@ export const ARMY = {
   regenPerSecond: 0.04,
   /** …once they have taken no damage for this long. */
   regenDelay: 3,
-  /** A fallen soldier leaves a banner and rises again by the hero after this many seconds. */
+  /** A fallen soldier leaves a banner and rises again by the hero after this many seconds… */
   respawnTime: 12,
+  /** …and so many more for every time it has fallen before, but never after more than this. */
+  respawnStep: 6,
+  maxRespawnTime: 60,
   /** Upgrades and synergies never bring the respawn below this. */
   minRespawnTime: 3,
   /** Share of max HP a soldier comes back with when it respawns. */
-  respawnHp: 1,
+  respawnHp: 0.4,
   /** Small, and only after a moment, so reviving takes walking over on purpose (the shield wall's
    * ring sits well outside it). */
   bannerPickupRadius: 0.8,

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ENEMY_INDEX } from "../content/enemies";
+import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import { FUSION_ICONS } from "../content/fusionIcons";
-import { CORE, FUSIONS, FUSION_IDS, fusionDef, type FusionId } from "../content/fusions";
+import { CORE, FUSIONS, FUSION_IDS, fusionDef, REMNANT, type FusionId } from "../content/fusions";
 import { HEROES, HERO_IDS } from "../content/heroes";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
 import { makeArmy, makeGems, makeHero, makeSwarm } from "../test-support/fixtures";
@@ -15,6 +16,7 @@ import {
   readyFusions,
   recipesInReach,
   recipeWeights,
+  remnantText,
 } from "./fusion";
 import { describeOffer, Loadout, MAX_WEAPONS } from "./progression";
 import { Session } from "./Session";
@@ -98,6 +100,7 @@ describe("a recipe", () => {
     loadout.apply(loadout.fuseOffers()[0]);
     expect(loadout.fused.get("whirl")).toBe("bloodTornado");
     expect(loadout.evolved.size).toBe(0);
+    expect(loadout.remnants.get("whirl")).toEqual([{ weapon: "whirl", form: "bladeStorm" }]);
     expect([...loadout.formsTaken]).toEqual(["bladeStorm"]);
     expect(loadout.isAwakened("lifesteal")).toBe(true);
     expect(loadout.evolvable()).toEqual([]);
@@ -105,7 +108,45 @@ describe("a recipe", () => {
     expect(loadout.upgradeCandidates().some((o) => o.kind === "weapon" && o.id === "whirl")).toBe(false);
     expect(recipesInReach(loadout).some((r) => r.id === "bloodTornado")).toBe(false);
     loadout.reset("whirl");
-    expect(loadout.fused.size + loadout.formsTaken.size).toBe(0);
+    expect(loadout.fused.size + loadout.formsTaken.size + loadout.remnants.size).toBe(0);
+  });
+
+  it("keeps the forms of both weapons, whichever of them have evolved", () => {
+    const id = FUSION_IDS.find((f) => fusionDef(f).needs.weapons.length > 1)!;
+    const [slot, second] = fusionDef(id).needs.weapons as [WeaponId, WeaponId];
+    const both = loadoutWith(id);
+    both.apply({ kind: "evolve", id: slot, form: formsOf(slot)[0] });
+    both.apply({ kind: "evolve", id: second, form: formsOf(second)[2] });
+    both.apply(both.fuseOffers()[0]);
+    expect(both.remnants.get(slot)).toEqual([
+      { weapon: slot, form: formsOf(slot)[0] },
+      { weapon: second, form: formsOf(second)[2] },
+    ]);
+    const one = loadoutWith(id);
+    one.apply({ kind: "evolve", id: second, form: formsOf(second)[1] });
+    one.apply(one.fuseOffers()[0]);
+    expect(one.remnants.get(slot)).toEqual([{ weapon: second, form: formsOf(second)[1] }]);
+  });
+
+  it("fused before its weapon evolved, still gets a form from the next soul crystal, once", () => {
+    const loadout = loadoutWith("bloodTornado");
+    loadout.apply(loadout.fuseOffers()[0]);
+    expect(loadout.remnants.size).toBe(0);
+    expect(loadout.evolvable()).toEqual(["whirl"]);
+    const offers = loadout.evolveOffers("whirl");
+    expect(offers).toEqual(
+      formsOf("whirl").map((form) => ({ kind: "evolve", id: "whirl", form, into: "bloodTornado" })),
+    );
+    expect(describeOffer(offers[1])).toMatchObject({
+      title: formInfo("whirl", formsOf("whirl")[1]).name,
+      tag: "噬血龍捲・殘響",
+    });
+    loadout.apply(offers[1]);
+    expect(loadout.evolved.size).toBe(0);
+    expect(loadout.fused.get("whirl")).toBe("bloodTornado");
+    expect(loadout.remnants.get("whirl")).toEqual([{ weapon: "whirl", form: formsOf("whirl")[1] }]);
+    expect(loadout.formsTaken.has(formsOf("whirl")[1])).toBe(true);
+    expect(loadout.evolvable()).toEqual([]);
   });
 
   it("tells on a card what is still missing, and when the card completes it", () => {
@@ -123,6 +164,21 @@ describe("a recipe", () => {
       completes: true,
       others: [{ kind: "weapon", id: "whirl", level: 5, max: 5 }],
     });
+  });
+
+  it("says what goes on beside it, or how it could still come by something", () => {
+    expect(remnantText()).toContain("魂晶");
+    const loadout = loadoutWith("bloodTornado");
+    loadout.apply({ kind: "evolve", id: "whirl", form: "bladeStorm" });
+    const [card] = loadout.fuseOffers();
+    expect(card).toEqual({
+      kind: "fuse",
+      id: "bloodTornado",
+      kept: [{ weapon: "whirl", form: "bladeStorm" }],
+    });
+    expect(remnantText([{ weapon: "whirl", form: "bladeStorm" }])).toContain(
+      formInfo("whirl", "bladeStorm").name,
+    );
   });
 
   it("says on its card what it uses up and what stays", () => {
@@ -180,6 +236,53 @@ function play(): number {
   return sum;
 }
 
+/** The hero's whirl in one of its evolved forms, and with that form fused into 噬血龍捲 or not. */
+function armed(session: Session, form: FormId, fused: boolean): void {
+  const { loadout } = session;
+  complete(loadout, "bloodTornado");
+  const take = (offers: Session["offers"]) => {
+    session.state = "levelup";
+    session.offers = offers;
+    session.choose(0);
+  };
+  take([{ kind: "evolve", id: "whirl", form }]);
+  if (fused) take(loadout.fuseOffers());
+}
+
+/** What whirl's `bladeStorm` does to one sturdy enemy in six seconds, evolved or as a 殘響. */
+function dealt(fused: boolean) {
+  const { session, swarm, hero } = makeRun();
+  armed(session, "bladeStorm", fused);
+  hero.immortal = true;
+  swarm.clear();
+  // (An elite cannot be pushed out of reach.)
+  swarm.spawnAt(hero.position.x + 1, hero.position.z, 1e7, ENEMY_INDEX.boneGolem);
+  for (let t = 0; t < 6; t += 1 / 60) session.update(1 / 60, STILL);
+  const rows = session.meter.list("weapon");
+  return {
+    whirl: rows.find((r) => r.id === "whirl")?.damage ?? 0,
+    tornado: rows.find((r) => r.id === "bloodTornado")?.damage ?? 0,
+  };
+}
+
+/** Each time whirl's `bloodWhirl` drinks from one enemy. */
+function healed(fused: boolean) {
+  const { session, swarm, hero } = makeRun();
+  armed(session, "bloodWhirl", fused);
+  hero.immortal = true;
+  swarm.clear();
+  swarm.spawnAt(hero.position.x + 1, hero.position.z, 1e7, ENEMY_INDEX.boneGolem);
+  const drunk: number[] = [];
+  const heal = hero.heal.bind(hero);
+  // The fused skill drinks blood of its own: only what the old form gives counts.
+  hero.heal = (amount) => {
+    if (swarm.source === "whirl") drunk.push(amount);
+    heal(amount);
+  };
+  for (let t = 0; t < 6; t += 1 / 60) session.update(1 / 60, STILL);
+  return drunk;
+}
+
 /** The commander's recipe one card short, the last card on the table. */
 function lastCard() {
   const run = makeRun();
@@ -211,7 +314,7 @@ describe("a run", () => {
     hero.position.set(0, 0, 9);
     for (let t = 0; t < 2 && session.state === "playing"; t += 1 / 60) session.update(1 / 60, STILL);
     expect(session.draft).toBe("fuse");
-    expect(session.offers).toEqual([{ kind: "fuse", id: "bloodTornado" }]);
+    expect(session.offers).toEqual([{ kind: "fuse", id: "bloodTornado", kept: [] }]);
     expect(session.canReroll).toBe(false);
     expect(session.canBanish(0)).toBe(false);
     session.choose(0);
@@ -230,12 +333,34 @@ describe("a run", () => {
     expect(session.relics.count).toBe(0);
   });
 
-  it("turns a core or a soul crystal that comes too late into a chest's upgrades", () => {
+  it("fights on in the forms it had, at half strength, booked under the weapon's own name", () => {
+    const before = dealt(false);
+    const after = dealt(true);
+    expect(before.whirl).toBeGreaterThan(0);
+    expect(before.tornado).toBe(0);
+    expect(after.tornado).toBeGreaterThan(0);
+    expect(after.whirl / before.whirl).toBeCloseTo(REMNANT.power, 1);
+  });
+
+  it("heals half as much in the forms it had", () => {
+    const [before] = healed(false);
+    expect(before).toBeGreaterThan(0);
+    expect(new Set(healed(true))).toEqual(new Set([before * REMNANT.power]));
+  });
+
+  it("gives a soul crystal's form to a skill fused meanwhile; what comes too late is a chest's upgrades", () => {
     const { session, hero } = makeRun();
     const { loadout } = session;
     complete(loadout, "bloodTornado");
     session.crystals.drop(0, 5, "whirl");
     loadout.apply({ kind: "fuse", id: "bloodTornado" });
+    hero.position.set(0, 0, 5);
+    for (let t = 0; t < 2 && session.state === "playing"; t += 1 / 60) session.update(1 / 60, STILL);
+    expect(session.draft).toBe("evolve");
+    expect(session.offers[0]).toMatchObject({ kind: "evolve", into: "bloodTornado" });
+    session.choose(0);
+    expect(session.remnantsOf("whirl")).toEqual([{ weapon: "whirl", form: formsOf("whirl")[0] }]);
+    session.crystals.drop(0, 5, "whirl");
     session.relics.drop("fusionCore", 0, 6);
     hero.position.set(0, 0, 5);
     for (let picked = 0; picked < 2; picked++) {

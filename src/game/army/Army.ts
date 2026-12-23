@@ -427,10 +427,11 @@ export class Army {
     this.applyMultipliers();
   }
 
-  /** Seconds a soldier that falls now stays down. */
-  get respawnTime(): number {
+  /** Seconds a soldier that has now fallen `falls` times stays down: longer every time. */
+  respawnTime(falls = 1): number {
     const synergy = this.tier.dwarf >= 2 ? SYNERGY.dwarfRespawn : 1;
-    return Math.max(ARMY.minRespawnTime, ARMY.respawnTime * this.upgrades.respawnMul * synergy);
+    const wait = Math.min(ARMY.maxRespawnTime, ARMY.respawnTime + ARMY.respawnStep * (falls - 1));
+    return Math.max(ARMY.minRespawnTime, wait * this.upgrades.respawnMul * synergy);
   }
 
   /** What a class's synergy tier adds to its soldiers' traits. */
@@ -578,7 +579,7 @@ export class Army {
   }
 
   private fell(s: Soldier, now: number): void {
-    s.respawnAt = now + this.respawnTime;
+    s.respawnAt = now + this.respawnTime(s.falls);
     if (this.tier.heaven >= 3 && now >= this.rebirthReadyAt) {
       // Rebirth: rises again by the hero on the next frame.
       s.respawnAt = now;
@@ -1444,8 +1445,8 @@ export class Army {
   }
 
   /**
-   * Fallen soldiers: back at once (at half HP) if the hero walks over the banner, otherwise they
-   * rise again by the hero when their respawn time is up.
+   * Fallen soldiers: back at once if the hero walks over the banner, otherwise they rise again by the
+   * hero when their respawn time is up, weaker still.
    */
   private updateBanners(now: number, hero: Hero): void {
     for (const s of this.soldiers) {

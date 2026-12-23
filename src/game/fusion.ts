@@ -2,8 +2,16 @@
  * The rules of 融合技: which recipes a loadout has completed, what fusing does to it, when a 融合之核
  * falls, and the words that tell the player about it. Content is in content/fusions.ts.
  */
-import type { FormId } from "../content/evolutions";
-import { CORE, FUSIONS, FUSION_CARDS, FUSION_IDS, fusionDef, type FusionId } from "../content/fusions";
+import { formInfo, type FormId } from "../content/evolutions";
+import {
+  CORE,
+  FUSIONS,
+  FUSION_CARDS,
+  FUSION_IDS,
+  fusionDef,
+  REMNANT,
+  type FusionId,
+} from "../content/fusions";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
 import type { Rng } from "../util/rng";
 
@@ -82,15 +90,37 @@ export function fusionsPossible(loadout: FusionLoadout): number {
   return n;
 }
 
+/** 殘響: an evolved form that goes on beside the fused skill its weapon went into. */
+export interface Remnant {
+  weapon: WeaponId;
+  form: FormId;
+}
+
+/** The evolved forms that would go on beside fused skill `id`. */
+export function remnantsOf(id: FusionId, evolved: ReadonlyMap<WeaponId, FormId>): Remnant[] {
+  return fusionDef(id).needs.weapons.flatMap((weapon) => {
+    const form = evolved.get(weapon);
+    return form ? [{ weapon, form }] : [];
+  });
+}
+
 /**
  * Fuse recipe `id`: its first weapon's slot becomes the fused skill, a second weapon is gone (its
- * slot is free, and the weapon can be learnt anew). The passive stays.
+ * slot is free, and the weapon can be learnt anew). Their evolved forms go on as its 殘響; without any,
+ * a later soul crystal can still give it one. The passive stays.
  */
 export function fuse(
-  loadout: { weapons: Map<WeaponId, number>; evolved: Map<WeaponId, FormId>; fused: Map<WeaponId, FusionId> },
+  loadout: {
+    weapons: Map<WeaponId, number>;
+    evolved: Map<WeaponId, FormId>;
+    fused: Map<WeaponId, FusionId>;
+    remnants: Map<WeaponId, readonly Remnant[]>;
+  },
   id: FusionId,
 ): void {
   const [slot, second] = fusionDef(id).needs.weapons;
+  const kept = remnantsOf(id, loadout.evolved);
+  if (kept.length > 0) loadout.remnants.set(slot, kept);
   loadout.fused.set(slot, id);
   loadout.evolved.delete(slot);
   if (!second) return;
@@ -176,13 +206,20 @@ export function fusionHint(
   return null;
 }
 
+/** The share of its strength a 殘響 keeps, in words. */
+export const REMNANT_POWER = `威力 ${Math.round(REMNANT.power * 100)}%`;
+
+/** What goes on beside a fused skill, in a line (or how it could still come by something). */
+export function remnantText(kept: readonly Remnant[] = []): string {
+  if (kept.length === 0) return "還沒有殘響：撿到魂晶，可以選一種進化型態一起施放";
+  return `殘響：${kept.map((r) => `「${formInfo(r.weapon, r.form).name}」`).join("與")}一起施放，${REMNANT_POWER}`;
+}
+
 /** The fuse card: what the skill does, what it uses up and what stays. */
 export function describeFusion(id: FusionId): { title: string; tag: string; text: string; note: string } {
   const { name, needs, text } = fusionDef(id);
   const [slot, second] = needs.weapons.map((w) => WEAPONS[w].name);
-  const uses = second
-    ? `消耗：${slot}與${second}（連同進化），空出一格武器欄`
-    : `消耗：${slot}（連同進化），原地換成這個技能`;
+  const uses = second ? `消耗：${slot}與${second}，空出一格武器欄` : `消耗：${slot}，原地換成這個技能`;
   const { name: passive, awakening } = PASSIVES[needs.passive];
   return {
     title: name,

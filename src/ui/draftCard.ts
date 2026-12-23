@@ -7,8 +7,8 @@ import { fusionDef } from "../content/fusions";
 import type { PixelArt } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { MENU_ICONS, mainColour } from "../content/menuIcons";
-import { PASSIVES, WEAPONS } from "../content/upgrades";
-import { fusionHint } from "../game/fusion";
+import { PASSIVES, WEAPONS, type WeaponId } from "../content/upgrades";
+import { fusionHint, REMNANT_POWER, remnantText, type Remnant } from "../game/fusion";
 import { describeOffer, type Offer } from "../game/progression";
 import type { Session } from "../game/Session";
 import type { PortraitSource } from "../render/Portraits";
@@ -65,6 +65,7 @@ export function draftCard(
     if (offer.kind === "inherit") {
       if (d.lines) towerLines(words, d.lines);
     } else if (d.note && offer.kind !== "blessing") el(words, "span", "ui-card-note", d.note);
+    if (offer.kind === "fuse") remnantRow(words, offer.kept);
     // A merge that a promotion completes takes soldiers away; an heirloom may be one more of its kind.
     if (offer.kind === "promote" && offer.star > offer.from + 1)
       synergies(words, offer.id, -MERGED_AWAY * (offer.star - offer.from - 1), session);
@@ -218,6 +219,23 @@ function synergies(words: HTMLElement, type: SoldierId, delta: number, { army }:
     marks(effect, now, now + delta, change.goal, "heads");
     el(effect, "span", "", change.text);
   }
+}
+
+/** What a soul crystal's draft asks for: a form for `weapon`, or a 殘響 for the skill it was fused into. */
+export function evolveTitle(session: Session, weapon: WeaponId): string {
+  const fusion = session.fusedSkill(weapon);
+  if (fusion) {
+    const { name } = WEAPONS[weapon];
+    return `魂晶殘響！選一種${name}的型態，與${fusionDef(fusion).name}一起施放（${REMNANT_POWER}）`;
+  }
+  return `魂晶共鳴！${WEAPONS[weapon].name} 進化——選擇一種型態`;
+}
+
+/** 殘響: what goes on beside the fused skill. */
+function remnantRow(words: HTMLElement, kept: readonly Remnant[] = []): void {
+  const row = el(words, "span", "ui-card-remnant");
+  for (const { weapon, form } of kept) row.append(iconImage(`f:${weapon}:${form}`, "chip-icon", ""));
+  el(row, "span", "", remnantText(kept));
 }
 
 /** Which fused skill the card leads to: what else it takes, and what comes of them. */

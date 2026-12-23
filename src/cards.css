@@ -402,6 +402,25 @@
   border-top-color: #ffc27a;
 }
 
+/* 殘響: the evolved forms a fusion keeps. */
+.ui-card-remnant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 6px;
+  font-size: 12px;
+  text-align: center;
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color: #f2d58a;
+}
+
+.ui-card-remnant .chip-icon {
+  height: 22px;
+}
+
 .ui-card-pay {
   font-size: 15px;
   color: #ffe08a;

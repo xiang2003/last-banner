@@ -3,7 +3,7 @@ import { ARMY, BASE_FACTIONS, type FactionId, type SoldierId } from "../content/
 import { NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef, type EnemyId } from "../content/enemies";
-import { SOUL, formsOf, type FormId } from "../content/evolutions";
+import { SOUL, formInfo, formsOf, type FormId } from "../content/evolutions";
 import {
   CORRUPTION,
   CURSES,
@@ -16,7 +16,7 @@ import {
   type CurseId,
 } from "../content/endless";
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
-import { FUSION_IDS, fusionDef, type FusionId } from "../content/fusions";
+import { FUSION_IDS, fusionDef, REMNANT, type FusionId } from "../content/fusions";
 import type { FallenBanner } from "../content/legacy";
 import { MOUNT, type MountId } from "../content/mounts";
 import { RELICS, STAR_FALL, type RelicId } from "../content/relics";
@@ -54,7 +54,7 @@ import { Hazards } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
 import { Secrets, type SecretEvent } from "./Secrets";
-import { FusionWatch } from "./fusion";
+import { FusionWatch, type Remnant } from "./fusion";
 import { Colossus } from "./colossus/Colossus";
 import { Mounts } from "./mounts/Mounts";
 import { Omens } from "./omens/Omens";
@@ -263,6 +263,10 @@ export class Session {
   /** Said once the announcement on screen has gone (an awakening may complete a recipe too). */
   private announceNext = "";
   private readonly weapons = new Map<WeaponId, Weapon>();
+  /** 殘響: the evolved forms that go on beside the fused skill in `slot`. */
+  private readonly remnants = new Map<string, { slot: WeaponId; weapon: Weapon }>();
+  /** What a weapon's healing is worth now (a 殘響 heals less). */
+  private healShare = 1;
   /** The hero's weapon damage multiplier (endless mode's might). */
   private weaponDamageMul = 1;
   /** Damage, and time in play, per weapon, awakening and soldier type this run. */
@@ -375,7 +379,7 @@ export class Session {
       swarm: parts.swarm,
       effects: parts.effects,
       cues: parts.cues,
-      heal: (amount) => parts.hero.heal(amount),
+      heal: (amount) => parts.hero.heal(amount * this.healShare),
       gems: parts.gems,
       hazards: this.hazards,
       heroX: 0,
@@ -417,7 +421,7 @@ export class Session {
       announce: (text) => this.announce(text),
       draft: (kind) => this.drafts.push(kind),
       stillWeapons: (only) => {
-        for (const [id, w] of this.weapons) if (!only || id === only) w.clear(this.ctx);
+        this.stillWeapons(only);
       },
       weapons: () => {
         const dealt = new Map<string, number>(this.meter.list("weapon").map((r) => [r.id, r.damage]));
@@ -429,9 +433,7 @@ export class Session {
     this.omens = new Omens({
       ...parts,
       hazards: this.hazards,
-      stillWeapons: () => {
-        for (const w of this.weapons.values()) w.clear(this.ctx);
-      },
+      stillWeapons: () => this.stillWeapons(),
     });
     this.legacy = new Legacy({
       swarm: parts.swarm,
@@ -549,8 +551,9 @@ export class Session {
     this.loadout.soldiers = new Set(boosts.soldiers);
     this.rerolls = boosts.rerolls;
     this.banishes = boosts.banishes;
-    for (const w of this.weapons.values()) w.clear(this.ctx);
+    this.stillWeapons();
     this.weapons.clear();
+    this.remnants.clear();
     effects?.clear();
     this.tower.reset(deriveSeed(this.runSeed, "tower"), endless && stageId === TOWER.stage);
     this.hazards.clear();
@@ -747,18 +750,12 @@ export class Session {
           this.boons.includes("bannerHome") && this.banners.guards(hx, hz)
             ? 1 + BOON.bannerHome.weaponDamage
             : 1;
-        for (const [id, w] of this.weapons) {
-          if (id === this.tower.stolen || this.omens.silent) continue;
-          const multi = MULTI_SHOT_WEAPONS.has(id);
-          this.ctx.extraShots = multi ? this.extraShots : 0;
-          swarm.damageMul = this.weaponDamageMul * heat * pride * (multi ? this.shotDamageMul : 1);
-          // A fused skill has a line of its own on the damage meter.
-          const source = w.fusion ?? id;
-          swarm.source = source;
-          swarm.damageType = MAGIC_WEAPONS.has(id) ? "magic" : "physical";
-          w.update(own, this.ctx);
-          this.meter.tick("weapon", source, dt);
-        }
+        // A fused skill has a line of its own on the damage meter; its 殘響 goes on with its weapon's.
+        for (const [slot, w] of this.weapons) this.wield(w, slot, w.fusion ?? slot, heat * pride, own, dt);
+        this.healShare = REMNANT.power;
+        for (const { slot, weapon } of this.remnants.values())
+          this.wield(weapon, slot, weapon.id, heat * pride * REMNANT.power, own, dt);
+        this.healShare = 1;
         swarm.source = "";
         swarm.damageType = "physical";
         swarm.damageMul = 1;
@@ -875,6 +872,10 @@ export class Session {
     if (offer.kind === "fuse") {
       const { x, z } = this.parts.hero.position;
       this.announce(`融合完成：${fusionDef(offer.id).name}！`);
+      if (offer.kept?.length) {
+        const names = offer.kept.map((r) => `「${formInfo(r.weapon, r.form).name}」`).join("與");
+        this.announceNext = `${names}化為殘響，繼續作戰`;
+      }
       this.parts.cues?.emit("fuse", x, z, 0, FUSION_IDS.indexOf(offer.id));
     }
     if (offer.kind === "inherit") this.inherited(offer);
@@ -1106,6 +1107,11 @@ export class Session {
   /** The fused skill weapon `id`'s slot holds, if it has been fused. */
   fusedSkill(id: WeaponId): FusionId | undefined {
     return this.loadout.fused.get(id);
+  }
+
+  /** 殘響: the evolved forms that go on beside the fused skill in weapon `id`'s slot. */
+  remnantsOf(id: WeaponId): readonly Remnant[] {
+    return this.loadout.remnants.get(id) ?? [];
   }
 
   /** A scheduled elite or boss arrives on the spawn ring. */
@@ -1507,6 +1513,46 @@ export class Session {
     this.draft = kind === "recruit" && this.offers[0]?.kind !== "recruit" ? "upgrade" : kind;
   }
 
+  /** One weapon's turn, `mul` times as strong; what it does is booked as `source`'s. */
+  private wield(
+    w: Weapon,
+    slot: WeaponId,
+    source: WeaponId | FusionId,
+    mul: number,
+    own: number,
+    dt: number,
+  ) {
+    if (slot === this.tower.stolen || this.omens.silent) return;
+    const { swarm } = this.parts;
+    const multi = MULTI_SHOT_WEAPONS.has(w.id);
+    this.ctx.extraShots = multi ? this.extraShots : 0;
+    swarm.damageMul = this.weaponDamageMul * mul * (multi ? this.shotDamageMul : 1);
+    swarm.source = source;
+    swarm.damageType = MAGIC_WEAPONS.has(w.id) ? "magic" : "physical";
+    w.update(own, this.ctx);
+    this.meter.tick("weapon", source, dt);
+  }
+
+  /** What the weapons have in flight is gone (those in slot `only`, or all of them). */
+  private stillWeapons(only?: WeaponId | null): void {
+    for (const [slot, w] of this.weapons) if (!only || slot === only) w.clear(this.ctx);
+    for (const { slot, weapon } of this.remnants.values()) if (!only || slot === only) weapon.clear(this.ctx);
+  }
+
+  /** Make the 殘響 match the loadout. */
+  private syncRemnants(): void {
+    const wanted = new Map<string, { slot: WeaponId; form: FormId }>();
+    for (const [slot, kept] of this.loadout.remnants)
+      for (const { form } of kept) wanted.set(`${slot}:${form}`, { slot, form });
+    for (const [key, { weapon }] of this.remnants) {
+      if (wanted.has(key)) continue;
+      weapon.clear(this.ctx);
+      this.remnants.delete(key);
+    }
+    for (const [key, { slot, form }] of wanted)
+      if (!this.remnants.has(key)) this.remnants.set(key, { slot, weapon: createEvolved(form) });
+  }
+
   /** Make weapons, army and hero stats match the loadout; `how` a soldier got its new star. */
   private syncLoadout(how: "merge" | "promote" = "merge"): void {
     // A two-weapon fusion used one up.
@@ -1530,6 +1576,7 @@ export class Session {
       }
       weapon.level = level;
     }
+    this.syncRemnants();
     const stats = this.loadout.passiveStats();
     const { hero, army } = this.parts;
     army.sync(this.loadout.roster, hero.position.x, hero.position.z, how);

@@ -5,9 +5,9 @@ import { TORN_FLAG } from "../content/legacy";
 import { MENU_ICONS } from "../content/menuIcons";
 import { HORSESHOE } from "../content/mounts";
 import { RELICS, type RelicId } from "../content/relics";
-import { WEAPONS } from "../content/upgrades";
 import type { Floor } from "../content/tower";
 import { dps, type MeterRow } from "../game/DamageMeter";
+import type { Army } from "../game/army/Army";
 import type { Soldier } from "../game/army/Soldier";
 import type { Offer } from "../game/progression";
 import type { Session } from "../game/Session";
@@ -21,7 +21,7 @@ import { RELIC_ART } from "../render/RelicView";
 import { shortNumber } from "../util/format";
 import { button, clock, el, keyLabel } from "./dom";
 import { artImage, portrait } from "./art";
-import { draftCard } from "./draftCard";
+import { draftCard, evolveTitle } from "./draftCard";
 import { bannerLeft, legacyTitle } from "./legacyUi";
 import { LoadoutBar } from "./LoadoutBar";
 import { version } from "../../package.json";
@@ -131,6 +131,14 @@ export interface EndActions {
   camp: () => void;
 }
 
+/** How often a soldier has fallen, and what the next time would cost. */
+function fallsText(soldier: Soldier, army: Army): string {
+  const { falls, fallen } = soldier;
+  if (falls === 0) return "";
+  if (fallen) return `第 ${falls} 次倒下`;
+  return `倒下過 ${falls} 次，下次要 ${Math.round(army.respawnTime(falls + 1))} 秒才站得起來`;
+}
+
 /**
  * The in-game overlay, drawn as DOM at full resolution over the pixel canvas so text stays sharp.
  * It reads the session every frame and only touches the DOM when a shown value changes.
@@ -183,6 +191,7 @@ export class GameUi {
     tile: HTMLDivElement;
     fill: HTMLDivElement;
     status: HTMLSpanElement;
+    falls: HTMLSpanElement;
   }[] = [];
   private armyKey = "";
   private readonly levelUp: HTMLDivElement;
@@ -416,6 +425,7 @@ export class GameUi {
       passives: s.loadout.passives,
       evolved: (id) => s.evolvedForm(id),
       fused: (id) => s.fusedSkill(id),
+      remnants: (id) => s.remnantsOf(id),
       awakened: (id) => s.loadout.isAwakened(id),
       boosts: s.loadout.boostCount,
       curses: s.curses,
@@ -729,20 +739,27 @@ export class GameUi {
         const tip = el(tile, "div", "ui-soldier-tip");
         el(tip, "b", "", def.name);
         for (const trait of STAR_TRAITS[soldier.type].slice(0, star - 1)) el(tip, "span", "", trait.name);
-        return { soldier, tile, fill, status };
+        const falls = el(tip, "span", "ui-soldier-falls");
+        return { soldier, tile, fill, status, falls };
       });
     }
     const now = this.session.time;
     for (const r of this.armyRows) {
       const { soldier, tile } = r;
-      const share = soldier.hp / soldier.maxHp;
+      // While it is down the bar shows how much of the wait is over.
+      const wait = soldier.respawnAt - soldier.fallenAt;
+      const share = soldier.fallen
+        ? 1 - Math.max(0, soldier.respawnAt - now) / Math.max(1e-3, wait)
+        : soldier.hp / soldier.maxHp;
       r.fill.style.width = `${share * 100}%`;
-      tile.classList.toggle("low", share < SOLDIER_LOW);
+      tile.classList.toggle("low", !soldier.fallen && share < SOLDIER_LOW);
       tile.classList.toggle("fallen", soldier.fallen);
       tile.classList.toggle("shielded", !soldier.fallen && soldier.shield > 0);
       // Seconds until it stands again.
       const status = soldier.fallen ? String(Math.max(0, Math.ceil(soldier.respawnAt - now))) : "";
       if (r.status.textContent !== status) r.status.textContent = status;
+      const falls = fallsText(soldier, army);
+      if (r.falls.textContent !== falls) r.falls.textContent = falls;
     }
 
     this.synergies.update(army.synergies(), army.heroEmblem);
@@ -784,7 +801,7 @@ export class GameUi {
                   : chest
                     ? "寶箱！選擇一項"
                     : evolve
-                      ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
+                      ? evolveTitle(s, s.evolving!)
                       : "升級！選擇一項";
     // A word in large, and what to do in small.
     const [word, line = ""] = (towerTitle(s) ?? legacyTitle(s) ?? title).split("！");

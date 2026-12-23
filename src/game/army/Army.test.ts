@@ -232,11 +232,38 @@ describe("Army", () => {
     expect(s.fallen).toBe(true);
     step(ARMY.respawnTime - 0.5);
     expect(s.fallen).toBe(true);
-    step(1);
+    step(0.6);
     expect(s.fallen).toBe(false);
-    expect(s.hp).toBeCloseTo(s.maxHp * ARMY.respawnHp, 0);
+    // Hurt: weaker than one the hero has walked over to.
+    expect(ARMY.respawnHp).toBeLessThan(ARMY.reviveHp);
+    expect(s.hp / s.maxHp).toBeGreaterThanOrEqual(ARMY.respawnHp);
+    expect(s.hp / s.maxHp).toBeLessThan(ARMY.respawnHp + 0.02);
     expect(Math.hypot(s.position.x - hero.position.x, s.position.z - hero.position.z)).toBeLessThan(2);
     expect(roster.size).toBe(1);
+  });
+
+  it("takes longer to get up every time it falls, up to a limit; a merged one starts afresh", () => {
+    const { army, roster, step, time, hero } = battle(["archer"]);
+    step(0.5);
+    const s = army.list[0];
+    const waits: number[] = [];
+    for (let k = 0; k < 12; k++) {
+      army.hurt(s, 1e9, time.value);
+      waits.push(s.respawnAt - time.value);
+      s.respawnAt = time.value;
+      step(0.1);
+      expect(s.fallen).toBe(false);
+    }
+    expect(waits[0]).toBeCloseTo(ARMY.respawnTime);
+    expect(waits[1]).toBeCloseTo(ARMY.respawnTime + ARMY.respawnStep);
+    expect(waits[2]).toBeCloseTo(ARMY.respawnTime + 2 * ARMY.respawnStep);
+    expect(waits.at(-1)).toBeCloseTo(ARMY.maxRespawnTime);
+    // Whatever shortens it shortens the whole of it.
+    army.setUpgrades({ hpMul: 1, damageMul: 1, respawnMul: 0.5 });
+    expect(army.respawnTime(s.falls)).toBeCloseTo(ARMY.maxRespawnTime * 0.5);
+    for (let k = 1; k < ARMY.mergeCount; k++) roster.recruit("archer");
+    army.sync(roster, hero.position.x, hero.position.z);
+    expect(army.list[0]).toMatchObject({ star: 2, falls: 0 });
   });
 
   it("bigger enemies hurt soldiers more", () => {
@@ -263,9 +290,9 @@ describe("Army", () => {
     expect(s.maxHp).toBeCloseTo(s.baseMaxHp * 1.5);
     expect(s.hp).toBeCloseTo(s.maxHp / 2);
     expect(s.damage).toBeCloseTo(s.baseDamage * 1.2);
-    expect(army.respawnTime).toBeCloseTo(ARMY.respawnTime * 0.5);
+    expect(army.respawnTime()).toBeCloseTo(ARMY.respawnTime * 0.5);
     army.setUpgrades({ hpMul: 1, damageMul: 1, respawnMul: 0.01 });
-    expect(army.respawnTime).toBe(ARMY.minRespawnTime);
+    expect(army.respawnTime()).toBe(ARMY.minRespawnTime);
   });
 
   it("soldiers step aside for the hero instead of overlapping it", () => {
@@ -472,7 +499,7 @@ describe("dwarf and sylvan soldiers", () => {
       "engineer",
       "runePriest",
     ]);
-    expect(army.respawnTime).toBeCloseTo(ARMY.respawnTime * SYNERGY.dwarfRespawn);
+    expect(army.respawnTime()).toBeCloseTo(ARMY.respawnTime * SYNERGY.dwarfRespawn);
     expect(army.list[0].maxHp).toBeCloseTo(army.list[0].baseMaxHp * SYNERGY.dwarfHp);
     step(1);
     const s = army.list[0];
@@ -1116,7 +1143,7 @@ describe("soldier awakenings", () => {
     step(1);
     const s = army.list[0];
     army.hurt(s, 1e9, time.value);
-    step(army.respawnTime + 0.5);
+    step(army.respawnTime() + 0.5);
     expect(s.fallen).toBe(false);
     const hp = s.hp;
     army.hurt(s, s.maxHp * 0.2, time.value);

@@ -18,11 +18,15 @@ import type { Hero } from "../Hero";
 import type { MoveVector } from "../Input";
 import { Bot, BOT_STEP } from "../Bot";
 import { Session } from "../Session";
+import { tryOut } from "./tuning";
 
 // SIM_FACTION=horde builds the "demon" runs around another faction; SIM_TRACE=1 logs boss fights
 // every 20 s; SIM_OMENS=none plays without 天降異象, SIM_OMENS=twins with that one every time;
-// SIM_COLOSSUS=none plays without 萬軍化身, SIM_MOUNTS=none without 坐騎. The sim runs under Node.
+// SIM_COLOSSUS=none plays without 萬軍化身, SIM_MOUNTS=none without 坐騎; SIM_TRY tries other numbers
+// (./tuning.ts). The sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
+
+tryOut(process.env.SIM_TRY);
 
 /**
  * Keep recruited soldiers (army), disband them as soon as they join (solo), army with a maxed camp,
@@ -100,6 +104,9 @@ export interface RunResult {
   end: string;
   /** Living enemies when the run ended. */
   alive: number;
+  /** How often its soldiers fell, all together, and the most any one of them did. */
+  falls: number;
+  mostFalls: number;
   /** Damage the hero took from enemy bodies, telegraphed attacks and shots, and burning. */
   taken: { contact: number; hazard: number; burn: number };
   /** 通天塔: every floor it fought on, the last one being where it fell (if it did). */
@@ -271,6 +278,7 @@ export function play(
   colossus.enabled = process.env.SIM_COLOSSUS !== "none";
   mounts.enabled = !onFoot && process.env.SIM_MOUNTS !== "none";
   const beasts: MountResult[] = [];
+  const falls = new Map<number, number>();
   let mountLost = 0;
   let mountKills = 0;
   const colossi: ColossusResult[] = [];
@@ -336,6 +344,7 @@ export function play(
       mountLost = lostSoFar();
       mountKills = session.kills;
     }
+    for (const s of session.army.list) if (s.falls > 0) falls.set(s.uid, s.falls);
     if (mounts.riding) {
       const beast = beasts.at(-1)!;
       beast.seconds = mounts.rode;
@@ -398,6 +407,8 @@ export function play(
     end: won ? "won" : session.state === "dead" ? nearestEnemy(swarm, hero) : "time",
     taken,
     alive: swarm.alive,
+    falls: [...falls.values()].reduce((a, b) => a + b, 0),
+    mostFalls: Math.max(0, ...falls.values()),
     floors,
     omens,
     colossi,

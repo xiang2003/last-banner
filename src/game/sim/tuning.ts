@@ -1,0 +1,24 @@
+import { ARMY } from "../../content/army";
+import { BALANCE } from "../../content/balance";
+import { BLOWS, COLOSSUS } from "../../content/colossi";
+import { ENEMIES } from "../../content/enemies";
+import { FUSIONS, REMNANT } from "../../content/fusions";
+import { MOUNT, STRIDES, TRAMPLE } from "../../content/mounts";
+
+/** What may be tried out without editing content/ (the names are those of the constants there). */
+const TABLES = { ARMY, BALANCE, BLOWS, COLOSSUS, ENEMIES, FUSIONS, MOUNT, REMNANT, STRIDES, TRAMPLE };
+
+type Numbers = Record<string, unknown>;
+
+function lay(over: Numbers, numbers: Numbers, path: string): void {
+  for (const [key, value] of Object.entries(numbers)) {
+    if (!(key in over)) throw new Error(`SIM_TRY: there is no ${path}${key}`);
+    if (typeof value === "object" && value) lay(over[key] as Numbers, value as Numbers, `${path}${key}.`);
+    else over[key] = value;
+  }
+}
+
+/** Other numbers for this process's games: SIM_TRY='{"ARMY":{"respawnStep":6}}'. */
+export function tryOut(json: string | undefined): void {
+  if (json) lay(TABLES, JSON.parse(json) as Numbers, "");
+}

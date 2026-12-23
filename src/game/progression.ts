@@ -19,7 +19,7 @@ import {
 } from "../content/endless";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import { ENEMIES } from "../content/enemies";
-import type { FusionId } from "../content/fusions";
+import { fusionDef, type FusionId } from "../content/fusions";
 import type { FallenBanner } from "../content/legacy";
 import { PROMOTION_CARDS } from "../content/relics";
 import { BLESSINGS, LAWS, floorRewards, type BlessingId, type Floor } from "../content/tower";
@@ -34,7 +34,7 @@ import {
 } from "../content/upgrades";
 import { shuffled, weightedOrder, type Rng } from "../util/rng";
 import { Roster } from "./army/Roster";
-import { describeFusion, fuse, fusionCards, recipeWeights } from "./fusion";
+import { describeFusion, fuse, fusionCards, recipeWeights, remnantsOf, type Remnant } from "./fusion";
 import { describeHeirloom, heirlooms, inherit, type Heirloom, type InheritOffer } from "./inheritance";
 
 export const MAX_WEAPONS = 6;
@@ -96,9 +96,15 @@ export type Offer =
   /** 將星: a soldier at star `from` gains one; `star` is where it ends up (one more, or a merge's). */
   | { kind: "promote"; id: SoldierId; from: number; star: number }
   /** Evolve a max-level weapon into one of its forms (a soul crystal's draft). */
-  | { kind: "evolve"; id: WeaponId; form: FormId }
-  /** 融合之核: turn a completed recipe's weapons into one fused skill. */
-  | { kind: "fuse"; id: FusionId }
+  | {
+      kind: "evolve";
+      id: WeaponId;
+      form: FormId;
+      /** The weapon is a fused skill by now: the form becomes its 殘響. */
+      into?: FusionId;
+    }
+  /** 融合之核: turn a completed recipe's weapons into one fused skill, beside which `kept` goes on. */
+  | { kind: "fuse"; id: FusionId; kept?: readonly Remnant[] }
   /** Endless mode, everything maxed: a small boost that stacks; `stacks` is the count after taking it. */
   | { kind: "endless"; id: EndlessBoostId; stacks: number }
   /** Endless mode's corruption draft: take a curse for more merit, or refuse. */
@@ -170,6 +176,8 @@ export class Loadout {
   readonly formsTaken = new Set<FormId>();
   /** Fused skills, by the weapon whose slot they took (it stays at its max level). */
   readonly fused = new Map<WeaponId, FusionId>();
+  /** 殘響: the evolved forms that go on beside a fused skill, by the same weapon. */
+  readonly remnants = new Map<WeaponId, readonly Remnant[]>();
   readonly roster = new Roster();
   /** Cards banished this run (`offerKey`): they are never offered again. */
   readonly banished = new Set<string>();
@@ -197,6 +205,7 @@ export class Loadout {
     this.evolved.clear();
     this.formsTaken.clear();
     this.fused.clear();
+    this.remnants.clear();
     this.passives.clear();
     this.banished.clear();
     this.boosts.clear();
@@ -237,11 +246,14 @@ export class Loadout {
     }));
   }
 
-  /** Weapons at their max level that have neither evolved nor fused yet, in the order they were first taken. */
+  /**
+   * Weapons a soul crystal can do something for, in the order they were first taken: at their max level
+   * and not evolved yet; or fused by now, if the fused skill has no 殘響.
+   */
   evolvable(): WeaponId[] {
     const out: WeaponId[] = [];
     for (const [id, level] of this.weapons) {
-      if (level < WEAPONS[id].levels.length || this.evolved.has(id) || this.fused.has(id)) continue;
+      if (level < WEAPONS[id].levels.length || this.evolved.has(id) || this.remnants.has(id)) continue;
       out.push(id);
     }
     return out;
@@ -267,7 +279,7 @@ export class Loadout {
 
   /** 融合之核's cards: every complete recipe (none when a fusion has just used up what it needs). */
   fuseOffers(): Offer[] {
-    return fusionCards(this).map((id) => ({ kind: "fuse", id }));
+    return fusionCards(this).map((id) => ({ kind: "fuse", id, kept: remnantsOf(id, this.evolved) }));
   }
 
   /** The cards of `from`'s raised banner, without what was `taken` of it already. */
@@ -278,7 +290,8 @@ export class Loadout {
 
   /** The cards of a soul crystal bound to `weapon`: its three forms. */
   evolveOffers(weapon: WeaponId): Offer[] {
-    return formsOf(weapon).map((form) => ({ kind: "evolve", id: weapon, form }));
+    const into = this.fused.get(weapon);
+    return formsOf(weapon).map((form) => ({ kind: "evolve", id: weapon, form, ...(into && { into }) }));
   }
 
   /** Every soldier that could be recruited right now (none when the army is full and nothing merges). */
@@ -357,8 +370,10 @@ export class Loadout {
     else if (offer.kind === "recruit") this.roster.recruit(offer.id);
     else if (offer.kind === "promote") this.roster.promote(offer.id, offer.from);
     else if (offer.kind === "evolve") {
-      this.evolved.set(offer.id, offer.form);
-      this.formsTaken.add(offer.form);
+      const { id: weapon, form } = offer;
+      if (this.fused.has(weapon)) this.remnants.set(weapon, [{ weapon, form }]);
+      else this.evolved.set(weapon, form);
+      this.formsTaken.add(form);
     } else if (offer.kind === "fuse") fuse(this, offer.id);
     else if (offer.kind === "endless") this.boosts.set(offer.id, offer.stacks);
     else if (offer.kind === "blessing") this.blessings.push(offer.id);
@@ -459,7 +474,8 @@ export function describeOffer(offer: Offer): {
   }
   if (offer.kind === "evolve") {
     const form = formInfo(offer.id, offer.form);
-    return { title: form.name, tag: `${WEAPONS[offer.id].name}・進化`, text: form.blurb };
+    const tag = offer.into ? `${fusionDef(offer.into).name}・殘響` : `${WEAPONS[offer.id].name}・進化`;
+    return { title: form.name, tag, text: form.blurb };
   }
   if (offer.kind === "fuse") return describeFusion(offer.id);
   if (offer.kind === "inherit") return describeHeirloom(offer);

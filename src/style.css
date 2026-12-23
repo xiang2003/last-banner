@@ -430,6 +430,27 @@ body {
   border-color: #fff;
 }
 
+/* 殘響: the evolved forms that go on beside a fused skill, small in the tile's corner. */
+.ui-slot-remnants {
+  position: absolute;
+  right: -3px;
+  bottom: -4px;
+  display: flex;
+}
+
+.ui-slot-remnant {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  image-rendering: pixelated;
+  background: rgb(10 8 14 / 0.9);
+  border: 1px solid #f2c84a;
+}
+
+.ui-slot-remnant + .ui-slot-remnant {
+  margin-left: -1px;
+}
+
 .ui-loadout-extra {
   font-size: 11px;
   opacity: 0.85;
@@ -1028,6 +1049,10 @@ body {
   background: #ff5a4a;
 }
 
+.ui-soldier.fallen .ui-soldier-hp-fill {
+  background: #8d88b4;
+}
+
 .ui-soldier.fallen .ui-soldier-icon {
   filter: grayscale(1);
   opacity: 0.3;
@@ -1065,6 +1090,14 @@ body {
   background: rgb(14 10 18 / 0.95);
   border: 1px solid var(--ui-bronze);
   border-radius: 4px;
+}
+
+.ui-soldier-falls {
+  color: #b9b2dc;
+}
+
+.ui-soldier-falls:empty {
+  display: none;
 }
 
 .ui-soldier-tip b {
@@ -1459,6 +1492,14 @@ body {
 
 .ui-recipe-text {
   opacity: 0.8;
+}
+
+.ui-recipe-remnant {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  color: #f2d58a;
 }
 
 @media (prefers-reduced-motion: reduce) {
