@@ -91,16 +91,16 @@ describe("HitStop", () => {
   });
 });
 
-describe("Shake", () => {
-  /** How far off the picture is, frame by frame, over so many seconds. */
-  const watch = (shake: Shake, seconds: number, each?: (frame: number) => void) =>
-    Array.from({ length: Math.round(seconds * 60) }, (_, k) => {
-      each?.(k);
-      shake.update(1 / 60);
-      expect(Number.isInteger(shake.x) && Number.isInteger(shake.y)).toBe(true);
-      return Math.max(Math.abs(shake.x), Math.abs(shake.y));
-    });
+/** How far off the picture is, frame by frame, over so many seconds. */
+const watch = (shake: Shake, seconds: number, each?: (frame: number) => void) =>
+  Array.from({ length: Math.round(seconds * 60) }, (_, k) => {
+    each?.(k);
+    shake.update(1 / 60);
+    expect(Number.isInteger(shake.x) && Number.isInteger(shake.y)).toBe(true);
+    return Math.max(Math.abs(shake.x), Math.abs(shake.y));
+  });
 
+describe("Shake", () => {
   it("throws the picture once by whole pixels, farther for a bigger blow, and settles", () => {
     const shake = new Shake(4, 0.3, 1);
     shake.add(0.3);
@@ -137,7 +137,7 @@ describe("Shake", () => {
 
   it("is for rare, big moments: no skill, no strike and no common hit shakes the picture", () => {
     const shaking = (Object.keys(RESPONSES) as CueName[]).filter((name) => RESPONSES[name]?.shake);
-    expect(shaking.sort()).toEqual(
+    expect(shaking.toSorted()).toEqual(
       [
         "awaken",
         "bannerCapture",
@@ -156,7 +156,7 @@ describe("Shake", () => {
         "secretSolve",
         "towerRise",
         "ultimate",
-      ].sort(),
+      ].toSorted(),
     );
   });
 
