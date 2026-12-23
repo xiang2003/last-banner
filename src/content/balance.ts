@@ -85,6 +85,8 @@ export const BALANCE = {
     hpGrowthPerMinute: 1.13,
     /** Distance at which an enemy touching the hero deals contact damage (beyond the keep-out ring). */
     contactReach: 0.25,
+    /** At most this many stab at the same time; the others wait for their turn (see ARTS_AT_ONCE). */
+    thrusts: 8,
     /** Knock-back speed added on every hit (m/s). */
     knockback: 4,
     /**

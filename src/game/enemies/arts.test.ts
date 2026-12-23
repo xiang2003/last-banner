@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ENEMY_INDEX, type EnemyId } from "../../content/enemies";
-import { ENEMY_ARTS, type Art, type ArtKind, type ArtOf } from "../../content/enemyArts";
+import { ARTS_AT_ONCE, ENEMY_ARTS, type Art, type ArtKind, type ArtOf } from "../../content/enemyArts";
 import { makeGameSwarm, makeHero, place } from "../../test-support/fixtures";
 import { seededRng } from "../../util/rng";
 import { MODE } from "../EnemySwarm";
@@ -152,6 +152,26 @@ describe("who performs it", () => {
     wait(16);
     expect(modes).toContain("strike ring");
     expect(swarm.count).toBeGreaterThan(1);
+  });
+
+  it("no more than so many of a kind at once; the others have their turn after them", () => {
+    const { swarm, put, wait } = field("crossbowman", 7);
+    const most = ARTS_AT_ONCE.snipe;
+    for (let k = 0; k < most * 3; k++) put();
+    const seen = new Set<number>();
+    let peak = 0;
+    for (let k = 0; k < 90; k++) {
+      wait(0.1);
+      let at = 0;
+      for (let i = 0; i < swarm.count; i++)
+        if (swarm.phase[i] === 4) {
+          at++;
+          seen.add(swarm.uid[i]);
+        }
+      peak = Math.max(peak, at);
+    }
+    expect(peak).toBe(most);
+    expect(seen.size).toBeGreaterThan(most * 2);
   });
 
   it("of the common crowd only one in so many", () => {

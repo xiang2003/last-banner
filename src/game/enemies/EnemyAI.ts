@@ -6,7 +6,7 @@ import {
   type EnemyDef,
   type EnemyId,
 } from "../../content/enemies";
-import { type Art, ENEMY_ARTS } from "../../content/enemyArts";
+import { type Art, ARTS_AT_ONCE, ENEMY_ARTS } from "../../content/enemyArts";
 import type { Effects } from "../../render/Effects";
 import { BALANCE } from "../../content/balance";
 import { ANIM, MODE, type EnemySwarm } from "../EnemySwarm";
@@ -27,6 +27,9 @@ const RALLY_COLOR = 0xffb050;
 const NOWHERE = 1000;
 /** A thrust's telegraph: the line it will stab along. */
 const THRUST_COLOR = 0xff7a3a;
+
+/** Who finds enough others at their art looks again after this long (s). */
+const WAIT = 0.3;
 
 // Behaviour steps, stored in swarm.phase.
 const APPROACH = 0;
@@ -55,6 +58,11 @@ const SUMMONS: readonly number[] = DEFS.map((def) => ENEMY_INDEX[(def.summons ??
  * telegraphed through `hazards` before it can hurt.
  */
 export class EnemyAI {
+  /** Per kind: how many are at their art now. */
+  private readonly busy = new Uint16Array(ENEMY_IDS.length);
+  /** How many are thrusting now, of all kinds. */
+  private thrusting = 0;
+
   constructor(
     private readonly swarm: EnemySwarm,
     private readonly hazards: Hazards,
@@ -64,6 +72,7 @@ export class EnemyAI {
   /** `baseHp` is the stage's current HP for a 1× enemy (raised dead use it). */
   update(dt: number, now: number, heroX: number, hz: number, baseHp: number): void {
     const s = this.swarm;
+    this.count();
     for (let i = 0; i < s.count; i++) {
       if (!s.isAlive(i)) continue;
       // 日蝕: who cannot see the hero acts as if it were nowhere near.
@@ -98,9 +107,26 @@ export class EnemyAI {
     }
   }
 
-  /** Take the stance of its art, aimed at where the hero is now. */
+  /** Who is in the middle of an attack that only so many may make at the same time? */
+  private count(): void {
+    const s = this.swarm;
+    this.busy.fill(0);
+    this.thrusting = 0;
+    for (let i = 0; i < s.count; i++) {
+      if (s.phase[i] === APPROACH || !s.isAlive(i)) continue;
+      if (s.phase[i] === ART) this.busy[s.kind[i]]++;
+      else if (s.phase[i] === AIM && DEFS[s.kind[i]].behavior === "lancer") this.thrusting++;
+    }
+  }
+
+  /** Take the stance of its art, aimed at where the hero is now; or wait, when enough are at it. */
   private start(i: number, art: Art, now: number, hx: number, hz: number): void {
     const s = this.swarm;
+    if (this.busy[s.kind[i]] >= ARTS_AT_ONCE[art.kind]) {
+      s.timer[i] = Math.max(s.timer[i], WAIT);
+      return;
+    }
+    this.busy[s.kind[i]]++;
     s.phase[i] = ART;
     s.mode[i] = MODE.hold;
     s.timer[i] = art.stand;
@@ -238,6 +264,11 @@ export class EnemyAI {
       const dz = hz - s.z[i];
       const d = Math.hypot(dx, dz) || 1;
       if (s.timer[i] > 0 || d > (def.thrustTrigger ?? 2.4)) return;
+      if (this.thrusting >= BALANCE.enemy.thrusts) {
+        s.timer[i] = WAIT;
+        return;
+      }
+      this.thrusting++;
       const windup = def.windup ?? 0.6;
       s.phase[i] = AIM;
       s.mode[i] = MODE.hold;

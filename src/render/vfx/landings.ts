@@ -17,6 +17,9 @@ const TONES: Record<Exclude<HazardLook, "plain">, Tone> = {
   shadow: { deep: 0x280a34, base: 0x8428a8, bright: 0xd070f0, hot: 0xffdcff },
 };
 
+/** A bolt is gone before it is seen: a thin streak, never a white bar across the hero. */
+const BOLT: Tone = { deep: 0x3a2030, base: 0x6c7488, bright: 0xa8b4cc, hot: 0xe4ecfa };
+
 const chips = (tone: Tone) =>
   sparkLook({
     color: tone.bright,
@@ -84,15 +87,7 @@ export function land(fx: Effects, h: Hazard): void {
       break;
     case "steel":
       if (h.shape === "line") {
-        fx.thrust(
-          h.x,
-          h.z,
-          h.x + h.dirX * h.length,
-          h.z + h.dirZ * h.length,
-          tone,
-          Math.max(0.2, h.width),
-          0.26,
-        );
+        fx.thrust(h.x, h.z, h.x + h.dirX * h.length, h.z + h.dirZ * h.length, BOLT, 0.09, 0.16);
       } else if (h.shape === "ring") {
         for (let k = 0; k < 2; k++) {
           fx.slash(h.x, h.z, heading + k * Math.PI, Math.PI * 0.48, h.radius, h.radius - h.inner, tone, 0.34);

@@ -100,6 +100,22 @@ export type Art = ArtBase &
   );
 
 export type ArtKind = Art["kind"];
+
+/**
+ * How many of one kind may be at their art at the same time. The others wait for their turn: marks
+ * say something only while there are few of them, and the hero has to stay visible.
+ */
+export const ARTS_AT_ONCE: Record<ArtKind, number> = {
+  rain: 4,
+  cross: 3,
+  wave: 2,
+  snipe: 3,
+  scales: 2,
+  sweep: 4,
+  spikes: 2,
+  whirl: 2,
+  prison: 1,
+};
 export type ArtOf<K extends ArtKind> = Extract<Art, { kind: K }>;
 
 /** The colour of an attack's mark on the ground, inside the hostile edge every one has. */
