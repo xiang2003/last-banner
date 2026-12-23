@@ -437,7 +437,9 @@ async function main(): Promise<void> {
     const boosts = runMode.daily ? dailyBoosts() : progress.boosts();
     assets.wantSoldiers(recruitable(boosts));
     tutorial.reset();
-    session.restart(boosts, id, stageId, endless, runMode);
+    // A new save's first run has the lessons to teach: no 天降異象 yet.
+    const calm = !runMode.daily && progress.data.records.runs === 0;
+    session.restart(boosts, id, stageId, endless, { ...runMode, calm });
     endingDue = false;
     ui.showOutcome(null);
     ui.visible = true;

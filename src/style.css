@@ -2608,3 +2608,165 @@ html {
     max-width: none;
   }
 }
+
+/* ---------- 天降異象 ---------- */
+
+/* The boss countdown's line while an omen is near: its name and the time left. */
+.ui-countdown.behind {
+  display: none;
+}
+
+.ui-omen {
+  display: none;
+  position: relative;
+  align-items: center;
+  gap: 5px;
+  width: max-content;
+  margin: -4px auto 0;
+  padding: 1px 7px 3px 4px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  background: var(--ui-panel);
+  text-shadow: 0 1px 0 #000;
+}
+
+.ui-omen.show {
+  display: flex;
+}
+
+.ui-omen-icon {
+  width: 16px;
+  image-rendering: pixelated;
+}
+
+.ui-omen-name {
+  color: #ffe6a0;
+}
+
+.ui-omen-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-omen-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--ui-gold);
+  transform-origin: left;
+}
+
+.ui-omen.coming .ui-omen-fill {
+  opacity: 0.4;
+}
+
+/* What is coming and what to do: above the hero, below the announcements. */
+.ui-omen-notice {
+  position: absolute;
+  left: 50%;
+  top: 29%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - var(--edge-left) - var(--edge-right) - 24px);
+  padding: 8px 16px 9px 12px;
+  background: linear-gradient(90deg, rgb(14 10 18 / 0.86), rgb(14 10 18 / 0.7));
+  border-top: 1px solid rgb(232 196 106 / 0.7);
+  border-bottom: 1px solid rgb(232 196 106 / 0.7);
+  text-shadow: 0 1px 0 #000;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -8px);
+  transition:
+    opacity 0.3s,
+    transform 0.3s,
+    visibility 0s 0.3s;
+  pointer-events: none;
+}
+
+.ui-omen-notice.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+
+.ui-omen-notice-icon {
+  flex: none;
+  width: 44px;
+  image-rendering: pixelated;
+}
+
+.ui-omen-notice-name {
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  color: #ffd27a;
+}
+
+.ui-omen-notice-text {
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ui-omen-notice-advice {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #9fe8a8;
+}
+
+.ui-omen-notice-advice::before {
+  content: "▶ ";
+}
+
+@media (max-width: 600px) {
+  .ui-omen-notice {
+    width: calc(100vw - var(--edge-left) - var(--edge-right) - 16px);
+    max-width: none;
+    padding: 7px 10px 8px 8px;
+    gap: 9px;
+  }
+
+  .ui-omen-notice-icon {
+    width: 33px;
+  }
+}
+
+/* A phone held sideways: under the bars at the top, in fewer lines. */
+@media (max-height: 520px) {
+  .ui-omen-notice {
+    top: calc(var(--edge-top) + 74px);
+    max-width: 56vw;
+    padding: 4px 12px 5px 8px;
+  }
+
+  .ui-omen-notice-icon {
+    width: 22px;
+  }
+
+  .ui-omen-notice-name {
+    display: none;
+  }
+
+  .ui-omen-notice-text {
+    margin-top: 0;
+    font-size: 11px;
+  }
+
+  .ui-omen-notice-advice {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-omen-notice {
+    transition: none;
+  }
+}
