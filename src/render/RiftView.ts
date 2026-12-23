@@ -3,9 +3,12 @@ import { HEART_FLAME, RIFT_COIN } from "../content/riftIcons";
 import { DREAM, RIFT, RIFTS, type RiftId } from "../content/rifts";
 import type { EnemySwarm } from "../game/EnemySwarm";
 import type { Rift } from "../game/rift/Rift";
+import type { Hero } from "../game/Hero";
 import { Dream, Hunt } from "../game/rift/worlds";
+import { ChessView } from "./ChessView";
 import { drawArc, groundRing } from "./groundLight";
 import { markerSprite } from "./markers";
+import { SnowballView } from "./SnowballView";
 
 /** The rift: half its width and height (m), how far its middle is above the ground, how far it leans back. */
 const WIDE = 1.15;
@@ -15,7 +18,13 @@ const LEAN = -0.42;
 /** Seconds: it tears open, and closes. */
 const TEARS = 0.55;
 /** The light at its rim, for each world behind it. */
-const RIMS: Readonly<Record<RiftId, number>> = { lilliput: 0x9cf07a, hunt: 0xffb040, dream: 0xa864ff };
+const RIMS: Readonly<Record<RiftId, number>> = {
+  lilliput: 0x9cf07a,
+  hunt: 0xffb040,
+  dream: 0xa864ff,
+  snowball: 0x7cc8f4,
+  chess: 0xff9cc8,
+};
 const GOLDEN = 4;
 
 /** A torn oval with the other world's light swirling in it. */
@@ -58,7 +67,8 @@ export type RiftSight = Pick<Rift, "phase" | "inside" | "id" | "x" | "z" | "wait
  */
 export class RiftView {
   readonly group = new THREE.Group();
-  /** Its shadow on the field (size 0: there is none). */
+  private readonly snow: SnowballView;
+  private readonly chess: ChessView;
   private readonly portal = new THREE.Group();
   private readonly veil: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly ring = groundRing(0.9, 0.35);
@@ -73,7 +83,11 @@ export class RiftView {
   constructor(
     private readonly rift: RiftSight,
     private readonly swarm: EnemySwarm,
+    hero: Hero,
   ) {
+    this.snow = new SnowballView(swarm, hero);
+    this.chess = new ChessView(hero);
+    this.group.add(this.snow.group, this.chess.group);
     this.veil = new THREE.Mesh(
       new THREE.PlaneGeometry(WIDE * 2, HIGH * 2),
       new THREE.ShaderMaterial({
@@ -106,6 +120,11 @@ export class RiftView {
     this.hide();
   }
 
+  /** What of it casts a shadow (size 0: nothing). */
+  get shadow(): Readonly<{ x: number; z: number; size: number }> {
+    return this.snow.shadow;
+  }
+
   private hide(): void {
     this.portal.visible = false;
     for (const { sprite, ring } of this.flames) sprite.visible = ring.visible = false;
@@ -124,6 +143,8 @@ export class RiftView {
     if (this.portal.visible) this.drawPortal(now, stands);
     this.drawDream(now);
     this.drawGold(now);
+    this.snow.update(rift.world, now, dt);
+    this.chess.update(rift.world, now);
   }
 
   private dress(): void {

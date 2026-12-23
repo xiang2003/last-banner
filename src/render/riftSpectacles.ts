@@ -12,6 +12,8 @@ const RIFT_TONES: Readonly<Record<RiftId, Tone>> = {
   lilliput: TONES.wind,
   hunt: TONES.fire,
   dream: TONES.arcane,
+  snowball: TONES.frost,
+  chess: TONES.holy,
 };
 const toneAt = (index: number) => RIFT_TONES[RIFT_IDS[Math.round(index) % RIFT_IDS.length]];
 
@@ -33,6 +35,38 @@ const BITS = sparkLook({
   size: 0.12,
   gravity: 12,
   solid: true,
+});
+const FLAKES = sparkLook({
+  color: 0xffffff,
+  endColor: 0xa8c4e4,
+  life: 0.45,
+  size: 0.17,
+  gravity: 9,
+  solid: true,
+});
+const CHIPS = sparkLook({
+  color: 0xf4f6ff,
+  endColor: 0x7c8cb8,
+  life: 0.4,
+  size: 0.15,
+  gravity: 12,
+  solid: true,
+});
+const CROWNS = sparkLook({
+  color: 0xffe48a,
+  endColor: 0xe09a20,
+  life: 0.7,
+  size: 0.18,
+  gravity: 10,
+  solid: true,
+});
+const STEAM = sparkLook({
+  shape: SPARK.puff,
+  color: 0xf4faff,
+  endColor: 0xb8c8dc,
+  life: 0.9,
+  size: 0.3,
+  endSize: 0.7,
 });
 const EMBER = sparkLook({ color: 0xecc8ff, endColor: 0x6b2cc0, life: 0.6, size: 0.18, endSize: 0.04 });
 
@@ -104,6 +138,47 @@ export const RIFT_SPECTACLES: Record<RiftCue, Spectacle> = {
   riftLeap: {
     play(fx, x, z, r) {
       fx.mark(MARK.rune, x, z, r, 1.2, TONES.arcane, { param: 0.7, alpha: 0.6, from: 0.5 });
+    },
+  },
+  riftRoll: {
+    most: 3,
+    play(fx, x, z, r) {
+      fx.burst(FLAKES, 2, x, 0.15, z, 1 + r, 1.2);
+    },
+  },
+  riftStick: {
+    most: 5,
+    play(fx, x, z) {
+      fx.burst(FLAKES, 5, x, 0.5, z, 2.4, 2.6);
+    },
+  },
+  riftMelt: {
+    play(fx, x, z, r) {
+      fx.mark(MARK.shock, x, z, 1.4 + r, 0.4, TONES.fire, { from: 0.2, param: 0.14 });
+      fx.burst(FLAKES, 14, x, 0.6, z, 4, 3.4);
+      fx.rise(STEAM, 9, x, z, 0.9, 2, 0.3);
+    },
+  },
+  riftHop: {
+    play() {},
+  },
+  riftTake: {
+    most: 3,
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 1.5, 0.3, TONES.steel, { from: 0.3, param: 0.2 });
+      fx.burst(CHIPS, 9, x, 0.6, z, 4.2, 3.6);
+    },
+  },
+  riftKing: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 3.4, 0.5, TONES.holy, { from: 0.2, param: 0.16 });
+      fx.burst(CROWNS, 26, x, 1, z, 6, 6);
+    },
+  },
+  riftCaught: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 2.6, 0.4, TONES.fire, { from: 0.2, param: 0.16 });
+      fx.burst(CHIPS, 14, x, 0.4, z, 5, 4);
     },
   },
   riftBlow: {

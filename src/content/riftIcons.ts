@@ -55,6 +55,24 @@ export const RIFT_COIN: PixelArt = {
   palette: { k: OUTLINE, y: 0xffd23a, o: 0xc8841c, w: 0xfff6c8 },
 };
 
+/** A fire in the snow. */
+export const CAMP_FIRE: PixelArt = {
+  rows: [
+    "....k....",
+    "...kok...",
+    "..kookk..",
+    ".kooyook.",
+    ".koyyyok.",
+    "koyywyyok",
+    "koywwwyok",
+    ".koywyok.",
+    "kbkkkkkbk",
+    ".kbbbbbk.",
+    "kbkkkkkbk",
+  ],
+  palette: { k: OUTLINE, o: 0xe04a1a, y: 0xffa030, w: 0xfff0a0, b: 0x8a5a34 },
+};
+
 /** Each world's sign. */
 export const RIFT_ICONS: Readonly<Record<RiftId, PixelArt>> = {
   // A boot over tiny people.
@@ -92,4 +110,38 @@ export const RIFT_ICONS: Readonly<Record<RiftId, PixelArt>> = {
     palette: { k: OUTLINE, h: 0xf0c08a, g: 0xffc23a },
   },
   dream: HEART_FLAME,
+  // A ball of snow, and the feet of someone in it.
+  snowball: {
+    rows: [
+      "...kkkkk.r.",
+      "..kwwwwwkrr",
+      ".kwwwwwwwkr",
+      "kwwwwwswwwk",
+      "kwwswwwwwwk",
+      "kwwwwwwwssk",
+      "kwwwwwwsssk",
+      "kswwwwsssbk",
+      ".ksswsssbk.",
+      "..ksssbbk..",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, w: 0xffffff, s: 0xbcd4ea, b: 0x86a4c8, r: 0xd8502e },
+  },
+  // A pawn on a square of the board.
+  chess: {
+    rows: [
+      "...........",
+      "....kkk....",
+      "...kwwsk...",
+      "...kwwsk...",
+      "....kkk....",
+      "...kwwsk...",
+      "....kwk....",
+      "...kwwsk...",
+      "..kwwwssk..",
+      "bbkkkkkkkbb",
+      "bbbblllbbbb",
+    ],
+    palette: { k: OUTLINE, w: 0xffffff, s: 0xb4bcd8, b: 0x4a5c8c, l: 0xd8dcec },
+  },
 };

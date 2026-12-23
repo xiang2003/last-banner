@@ -51,10 +51,14 @@ export class GhostCrowd {
   readonly group = new THREE.Group();
   private readonly layers = new Map<number, Layer>();
   private readonly m = new THREE.Matrix4();
+  /** Which of its layer the last one placed is. */
+  private placed = 0;
 
   constructor(
     private readonly swarm: EnemySwarm,
     private readonly capacity: number,
+    /** Not ghosts after all, but more of the crowd as it is. */
+    private readonly solid = false,
   ) {}
 
   /** Have kind `kind` ready to draw; false while its model is not in. */
@@ -80,14 +84,14 @@ export class GhostCrowd {
     const ghost = own(GHOST_ATTRIBUTE, 4);
     const mesh = new THREE.InstancedMesh(
       geometry,
-      ghostMaterial(look.mesh.material as THREE.Material),
+      this.solid ? look.mesh.material : ghostMaterial(look.mesh.material as THREE.Material),
       this.capacity,
     );
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.count = 0;
     // Above the warnings on the ground, below sparks.
-    mesh.renderOrder = 4.5;
+    if (!this.solid) mesh.renderOrder = 4.5;
     this.group.add(mesh);
     this.layers.set(kind, { mesh, anim, fx, ghost, start: look.walk.start, frames: look.walk.frames, n: 0 });
     return true;
@@ -109,16 +113,21 @@ export class GhostCrowd {
     alpha: number,
     seed: number,
   ): void {
-    if (!this.prepare(kind)) return;
-    const layer = this.layers.get(kind)!;
-    if (layer.n >= this.capacity) return;
-    const k = layer.n++;
     this.m.makeRotationY(yaw);
     this.m.scale(SCALE.setScalar(scale)).setPosition(x, y, z);
-    layer.mesh.setMatrixAt(k, this.m);
+    this.place(kind, this.m, seed)?.setXYZW(this.placed, color.r, color.g, color.b, alpha);
+  }
+
+  /** One of kind `kind` as `matrix` puts it; returns where its colour goes (null: no room, or no model yet). */
+  place(kind: number, matrix: THREE.Matrix4, seed: number): THREE.InstancedBufferAttribute | null {
+    if (!this.prepare(kind)) return null;
+    const layer = this.layers.get(kind)!;
+    if (layer.n >= this.capacity) return null;
+    const k = (this.placed = layer.n++);
+    layer.mesh.setMatrixAt(k, matrix);
     layer.anim.setXYZW(k, layer.start, layer.frames, -(seed % 1) * 3, 1.7);
     layer.fx.setXY(k, 1, -1);
-    layer.ghost.setXYZW(k, color.r, color.g, color.b, alpha);
+    return layer.ghost;
   }
 
   commit(): void {

@@ -8,7 +8,8 @@ import type { Cues } from "../cues";
 import type { Heading } from "../EnemySwarm";
 import type { Hazards } from "../Hazards";
 import type { Hero } from "../Hero";
-import { createWorld, Dream, type RiftContext, type Spot, type World } from "./worlds";
+import type { RiftContext, Spot, World } from "./world";
+import { createWorld, Dream } from "./worlds";
 
 /** none: the air is whole; open: it stands on the field; inside: the hero is in the other world. */
 export type RiftPhase = "none" | "open" | "inside";

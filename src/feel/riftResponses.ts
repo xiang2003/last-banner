@@ -14,4 +14,10 @@ export const RIFT_RESPONSES: Partial<Record<RiftCue, CueResponse>> = {
   riftFlame: { sound: "soulPickup" },
   riftLeap: { sound: "omenGlass" },
   riftBlow: { sound: "quake" },
+  riftStick: { sound: "omenGulp" },
+  riftMelt: { sound: "omenGlass" },
+  riftHop: { sound: "riftClack" },
+  riftTake: { sound: "riftPiece" },
+  riftKing: { sound: "starLit" },
+  riftCaught: { sound: "quake" },
 };
