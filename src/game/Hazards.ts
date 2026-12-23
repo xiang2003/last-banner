@@ -118,6 +118,14 @@ export class Hazards {
   private poisonAt = 0;
   /** The stage's fixed poison pools (set by the session). */
   pools?: Pools;
+  /** The round arena everything happens in, if any (通天塔): safe circles are laid inside it. */
+  bounds: {
+    readonly x: number;
+    readonly z: number;
+    readonly radius: number;
+    /** Is (x, z) off the floor, or about to be struck by something that is no hazard of ours? */
+    danger?(x: number, z: number): boolean;
+  } | null = null;
   /** Where landed strikes and enemy shots are reported as moments to feel (set by the session). */
   cues?: Cues;
 
@@ -359,6 +367,26 @@ export class Hazards {
     }
   }
 
+  /**
+   * Take every enemy shot within `r` of (x, z) out of the air. `fn` hears where each was and which way
+   * it flew (a unit vector). Returns how many there were.
+   */
+  takeShots(
+    x: number,
+    z: number,
+    r: number,
+    fn?: (x: number, z: number, dx: number, dz: number) => void,
+  ): number {
+    let n = 0;
+    for (let s = this.shotCount - 1; s >= 0; s--) {
+      if (Math.hypot(this.shotX[s] - x, this.shotZ[s] - z) > r) continue;
+      fn?.(this.shotX[s], this.shotZ[s], this.shotDx[s], this.shotDz[s]);
+      this.removeShot(s);
+      n++;
+    }
+    return n;
+  }
+
   private removeShot(s: number): void {
     const last = --this.shotCount;
     this.shotX[s] = this.shotX[last];
@@ -431,6 +459,7 @@ export class Hazards {
     h.safe.length = 0;
     if (spec.safe) h.safe.push(...spec.safe);
     h.safeRadius = spec.safeRadius ?? 1;
+    if (this.bounds) bringInside(h, this.bounds);
     h.born = now;
     h.at = at;
     h.damage = damage;
@@ -451,6 +480,19 @@ export class Hazards {
     this.list[k] = this.list[this.list.length - 1];
     this.list.pop();
     this.free.push(h);
+  }
+}
+
+/** Move the safe circles of `h` to where one can stand. */
+function bringInside(h: Hazard, bounds: NonNullable<Hazards["bounds"]>): void {
+  const most = Math.max(0, bounds.radius - h.safeRadius * 0.7);
+  for (let k = 0; k < h.safe.length; k += 2) {
+    const dx = h.safe[k] - bounds.x;
+    const dz = h.safe[k + 1] - bounds.z;
+    const d = Math.hypot(dx, dz);
+    if (d <= most) continue;
+    h.safe[k] = bounds.x + (dx / d) * most;
+    h.safe[k + 1] = bounds.z + (dz / d) * most;
   }
 }
 

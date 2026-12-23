@@ -447,6 +447,46 @@ export class Army {
     for (const id of SYNERGY_IDS) this.tier[id] = 0;
   }
 
+  /**
+   * Stand round the hero at (x, z) at once, on another field (通天塔): what is in flight or burning on
+   * the ground stays behind. The fallen lie a few steps away.
+   */
+  regroup(x: number, z: number, now: number): void {
+    this.projectiles.clear();
+    this.zones = 0;
+    this.zOwner.fill(null);
+    this.bursts = 0;
+    this.bOwner.fill(null);
+    this.plagues = 0;
+    // Enemies poisoned before may be back on the field now, with some of it still to come.
+    this.venomLive = Math.max(this.venomLive, now + SYNERGY.lizardVenomSeconds);
+    this.layoutSlots();
+    for (const s of this.soldiers) {
+      if (s.fallen) s.position.set(x + Math.cos(s.uid * 2.4) * 4.5, 0, z + Math.sin(s.uid * 2.4) * 4.5);
+      else s.position.set(x + this.slots[s.slot * 2], 0, z + this.slots[s.slot * 2 + 1]);
+    }
+    this.writeBlockers();
+  }
+
+  /** The fallen get up, all of them, with `share` of their HP. */
+  raiseFallen(share: number): void {
+    for (const s of this.soldiers) {
+      if (!s.fallen) continue;
+      s.revive(share);
+      this.opts.cues?.emit("soldierRevive", s.position.x, s.position.z);
+    }
+  }
+
+  /** Keep every soldier within `radius` of (x, z). */
+  confine(x: number, z: number, radius: number): void {
+    for (const { position: p } of this.soldiers) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d <= radius) continue;
+      p.x = x + ((p.x - x) / d) * radius;
+      p.z = z + ((p.z - z) / d) * radius;
+    }
+  }
+
   /** Damage from enemies touching soldiers, read from `blockers.touching` after the swarm moved. */
   applyContacts(dt: number, now: number): void {
     const b = this.blockers;

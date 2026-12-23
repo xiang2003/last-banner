@@ -394,3 +394,35 @@ describe("readSave", () => {
     expect(readSave("text")).toEqual(emptySave());
   });
 });
+
+/** A run of `hero` that cleared `cleared` floors of the tower and fell on the next. */
+const climb = (p: Progress, hero: RunReport["hero"], cleared: number) =>
+  p.recordRun(report({ hero, stage: "citadel", endless: true, tower: { cleared, fell: cleared + 1 } }));
+
+describe("records of the tower", () => {
+  it("keep the best floor of every hero, and who holds the best", () => {
+    const store = memoryStore();
+    const p = new Progress(store);
+    const first = climb(p, "commander", 4);
+    expect(first.tower).toEqual({ cleared: 4, fell: 5, best: 0 });
+    expect(first.records).toContain("通天塔最高層");
+    expect(first.achievements).toContain("初登高塔");
+    expect(climb(p, "paladin", 7).achievements).toContain("凌雲之志");
+    expect(climb(p, "commander", 5).records).not.toContain("通天塔最高層");
+    const kept = { best: { commander: 5, paladin: 7 }, holder: "paladin" };
+    expect(p.data.tower).toEqual(kept);
+    expect(new Progress(store).data.tower).toEqual(kept);
+  });
+
+  it("are empty in a save from before the tower, and mended in a broken one", () => {
+    const old: Record<string, unknown> = { ...emptySave() };
+    delete old.tower;
+    expect(readSave(old)!.tower).toEqual({ best: {}, holder: null });
+    const broken = { best: { commander: 3, nobody: 9, paladin: -2 }, holder: "nobody" };
+    expect(readSave({ ...emptySave(), tower: broken })!.tower).toEqual({
+      best: { commander: 3 },
+      holder: "commander",
+    });
+    expect(readSave({ ...emptySave(), tower: 7 })!.tower).toEqual({ best: {}, holder: null });
+  });
+});

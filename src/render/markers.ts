@@ -93,6 +93,28 @@ export const GENERAL_STAR: PixelArt = {
   palette: { k: 0x3a1c00, y: 0xffc830, w: 0xfff6c0, d: 0xe08a10 },
 };
 
+/** 融合之核: an orb of two colours swirling into one another round a white star. */
+export const FUSION_CORE: PixelArt = {
+  rows: [
+    ".....kkkkk.....",
+    "...kkoooookk...",
+    "..koooooooobk..",
+    ".kooowwooobbbk.",
+    ".koowwooobbbbk.",
+    "kooowooowbbbbbk",
+    "kooooooowobbbbk",
+    "koooowwwwwbbbbk",
+    "kooooowwwbbbbbk",
+    "koooobbwbbbbbbk",
+    ".koobbbbbbwbbk.",
+    ".kobbbbbbwwbbk.",
+    "..kbbbbbbbbbk..",
+    "...kkbbbbbkk...",
+    ".....kkkkk.....",
+  ],
+  palette: { k: 0x1c1030, o: 0xff8a34, b: 0x3fb4ff, w: 0xffffff },
+};
+
 /** A small chest, for the off-screen chest pointers. */
 export const CHEST_ICON: PixelArt = {
   rows: [

@@ -24,6 +24,7 @@ import { DEFAULT_STAGE, LAST_STAGE, STAGE_IDS, stageDef, type StageId } from "..
 import { LESSON_IDS, type LessonId } from "../content/tutorial";
 import type { WeaponId } from "../content/upgrades";
 import type { RunReport } from "../game/Session";
+import type { TowerRecord } from "../game/tower/Tower";
 
 export const SAVE_VERSION = 1;
 const KEY = "lastBanner.save";
@@ -86,6 +87,8 @@ export interface SaveData {
   /** Achievements reached. */
   achievements: string[];
   daily: DailyRecord;
+  /** 通天塔: the most floors cleared in one run, per hero, and the hero who holds the best. */
+  tower: { best: Partial<Record<HeroId, number>>; holder: HeroId | null };
 }
 
 /** The daily challenge: today's best attempt (for `date`), and the tally over all days. */
@@ -122,6 +125,7 @@ export function emptySave(): SaveData {
     rank: 0,
     achievements: [],
     daily: { date: "", seconds: 0, kills: 0, won: false, days: 0, wins: 0 },
+    tower: { best: {}, holder: null },
   };
 }
 
@@ -166,6 +170,18 @@ export function readSave(raw: unknown): SaveData | null {
   const records = (typeof data.records === "object" && data.records) as Record<string, unknown> | false;
   if (records)
     for (const key of Object.keys(save.records) as (keyof Records)[]) save.records[key] = count(records[key]);
+  const climbed = (typeof data.tower === "object" && data.tower) as Record<string, unknown> | false;
+  const floors = climbed && ((typeof climbed.best === "object" && climbed.best) as Record<string, unknown>);
+  if (floors) {
+    let most = 0;
+    for (const hero of HERO_IDS) {
+      const n = count(floors[hero]);
+      if (n > 0) save.tower.best[hero] = n;
+      // Of several with the same best, the one the save names; else the first.
+      if (n > most || (n > 0 && n === most && climbed.holder === hero)) save.tower.holder = hero;
+      most = Math.max(most, n);
+    }
+  }
   const best = (typeof data.endlessBest === "object" && data.endlessBest) as Record<string, unknown> | false;
   if (best) {
     for (const hero of HERO_IDS) {
@@ -272,6 +288,8 @@ export interface RunOutcome {
   discovered: number;
   /** An endless run: how it went next to the best before it (null on the first one). */
   endless: { seconds: number; kills: number; best: EndlessBest | null } | null;
+  /** A run that went into 通天塔: how far, and the best of any hero before it. */
+  tower?: TowerRecord & { best: number };
   /** Names of the stages this run's win opened. */
   opened: string[];
   /** Names of the factions and lone soldiers this run's win brought into the recruit pool. */
@@ -527,6 +545,17 @@ export class Progress {
       r.bestKills = Math.max(r.bestKills, report.kills);
       r.bestLevel = Math.max(r.bestLevel, report.level);
     }
+    let tower: RunOutcome["tower"];
+    if (report.tower) {
+      const { cleared } = report.tower;
+      const top = Math.max(0, ...Object.values(d.tower.best));
+      tower = { ...report.tower, best: top };
+      if (cleared > (d.tower.best[report.hero] ?? 0)) d.tower.best[report.hero] = cleared;
+      if (cleared > top) {
+        d.tower.holder = report.hero;
+        records.push("通天塔最高層");
+      }
+    }
     r.runs++;
     if (report.won) r.wins++;
     r.totalKills += report.kills;
@@ -550,6 +579,7 @@ export class Progress {
       records,
       discovered: after - codexBefore,
       endless,
+      tower,
       opened,
       joined,
       secrets,

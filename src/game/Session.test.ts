@@ -6,6 +6,7 @@ import { CORRUPTION, endlessHurtMul } from "../content/endless";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX } from "../content/enemies";
 import { SOUL, formsOf } from "../content/evolutions";
 import { HERO_IDS, HEROES } from "../content/heroes";
+import { STAR_FALL } from "../content/relics";
 import { STAGES } from "../content/stages";
 import { makeArmy, makeGems, makeHero, makeSwarm, place } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
@@ -35,6 +36,29 @@ function makeCuedSession() {
 
 function play(session: Session, seconds: number, move = STILL): void {
   for (let t = 0; t < seconds && session.state === "playing"; t += 1 / 60) session.update(1 / 60, move);
+}
+
+/**
+ * A session with `copies` more footmen than the hero's own, and the star of a mini-boss that just
+ * fell (its experience and chest are swept away, so nothing else opens a draft).
+ */
+function fallenMiniBoss(copies: number) {
+  const game = makeCuedSession();
+  const { session, swarm, hero, gems } = game;
+  session.update(1 / 60, STILL);
+  for (let k = 0; k < copies; k++) {
+    session.loadout.apply({ kind: "recruit", id: "footman", star: 1, isNew: false });
+  }
+  swarm.damage(swarm.spawnAt(0, 9, 5, ENEMY_INDEX.deathKnight), 10, 0, 0);
+  expect(session.relics.count).toBe(1);
+  expect(session.announcement).toContain("將星");
+  gems.clear();
+  session.chests.clear();
+  const pickUp = () => {
+    hero.position.set(0, 0, 9);
+    play(session, 1);
+  };
+  return { ...game, pickUp };
 }
 
 /** A stage event that brings a boss (not an elite). */
@@ -201,31 +225,8 @@ describe("Session", () => {
   });
 
   describe("將星 (what the mini-boss leaves behind)", () => {
-    /**
-     * A session with `copies` more footmen than the hero's own, and the star of a mini-boss that just
-     * fell (its experience and chest are swept away, so nothing else opens a draft).
-     */
-    function fallen(copies: number) {
-      const game = makeCuedSession();
-      const { session, swarm, hero, gems } = game;
-      session.update(1 / 60, STILL);
-      for (let k = 0; k < copies; k++) {
-        session.loadout.apply({ kind: "recruit", id: "footman", star: 1, isNew: false });
-      }
-      swarm.damage(swarm.spawnAt(0, 9, 5, ENEMY_INDEX.deathKnight), 10, 0, 0);
-      expect(session.relics.count).toBe(1);
-      expect(session.announcement).toContain("將星");
-      gems.clear();
-      session.chests.clear();
-      const pickUp = () => {
-        hero.position.set(0, 0, 9);
-        play(session, 1);
-      };
-      return { ...game, pickUp };
-    }
-
     it("raises the soldier chosen by a star, and that soldier alone", () => {
-      const { session, cues, pickUp } = fallen(2);
+      const { session, cues, pickUp } = fallenMiniBoss(2);
       pickUp();
       expect(session.draft).toBe("promote");
       expect(session.offers).toEqual([{ kind: "promote", id: "footman", from: 2, star: 3 }]);
@@ -240,7 +241,7 @@ describe("Session", () => {
     });
 
     it("gives a chest's upgrades when nobody can rise", () => {
-      const { session, pickUp } = fallen(8);
+      const { session, pickUp } = fallenMiniBoss(8);
       expect(session.loadout.roster.promotions()).toEqual([]);
       pickUp();
       expect(session.state).toBe("levelup");
@@ -264,8 +265,27 @@ describe("Session", () => {
       }
     });
 
+    it("falls from the sky once in every run, a walk away, whatever the hero has beaten", () => {
+      const { session, hero } = makeSession();
+      play(session, 1);
+      session.elapsed = STAR_FALL.at - 0.5;
+      expect(session.relics.count).toBe(0);
+      session.update(1, STILL);
+      expect(session.relics.count).toBe(1);
+      expect(session.announcement).toBe(STAR_FALL.announce);
+      const far = Math.hypot(session.relics.x(0) - hero.position.x, session.relics.z(0) - hero.position.z);
+      expect(far).toBeGreaterThan(STAR_FALL.near - 0.5);
+      expect(far).toBeLessThan(STAR_FALL.far + 0.5);
+      session.update(1, STILL);
+      expect(session.relics.count).toBe(1);
+    });
+
+    it("falls before the stage's master comes", () => {
+      for (const stage of Object.values(STAGES)) expect(STAR_FALL.at).toBeLessThan(stage.bossAt - 60);
+    });
+
     it("is gone with the run it fell in", () => {
-      const { session } = fallen(0);
+      const { session } = fallenMiniBoss(0);
       session.restart();
       expect(session.relics.count).toBe(0);
     });

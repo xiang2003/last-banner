@@ -264,6 +264,53 @@ export type CueName =
   | "relicPickup"
   /** 將星 raised a soldier; value = its star now. */
   | "promote"
+  /** 融合技: a recipe has just been completed; a 融合之核 has fused its weapons (at the hero). */
+  | "fusionReady"
+  | "fuse"
+  /** 噬血龍捲: the tornado sets off (size: its reach) and dies down (value: the kills it made). */
+  | "tornadoRise"
+  | "tornadoEnd"
+  /** It grinds on (size: its reach); the life it gives back (at the hero). */
+  | "tornado"
+  | "tornadoHeal"
+  /** 深淵地裂: a rift opens both ways from the hero (size: how far, value: its heading); it swallows one. */
+  | "abyssRift"
+  | "riftSwallow"
+  /** 千刃歸巢: a blade is left hanging (size: how many now), all fly home (value: how many), one cuts. */
+  | "bladeHang"
+  | "bladesHome"
+  | "bladeHome"
+  /** 巡行聖光: a pillar is about to land (value: seconds until then); a walking one burns its ground. */
+  | "pilgrimCall"
+  | "pilgrimLight"
+  /** 時停霜域: a clock's hand moves on while time stands still (size: its reach, value: its angle). */
+  | "timeTick"
+  /** Time stops (value: seconds), a shot shatters in it, an enemy bursts, time moves on. */
+  | "timeStop"
+  | "shotFrozen"
+  /** …and the novas between (size: radius). */
+  | "stillNova"
+  /** 鳳凰行跡: a patch of its trail (size: radius, value: seconds); its fire burns someone; a loop closes (size: about how wide), a feather on its track; the
+   * bird flies out (size: how far, value: its heading). */
+  | "phoenixLaid"
+  | "phoenixFlame"
+  | "phoenixLoop"
+  | "phoenixFeather"
+  | "phoenixFlight"
+  /** 晶石雷網: a leap of the lightning (size: how far, value: its heading); the last bolt (value: gems). */
+  | "gemArc"
+  | "gemThunder"
+  /** 冰火輪迴: the cold (size: radius), the heat, one enemy's shards (value: links down the chain). */
+  | "frostfireCold"
+  | "frostfireHeat"
+  | "frostfireShatter"
+  /** 星座審判: a star lights up, a line of the figure (size: length, value: heading), it closes. */
+  | "starLit"
+  | "starLine"
+  | "starFall"
+  | "starJudgement"
+  | "timeBurst"
+  | "timeFlow"
   /** A weapon evolved; value = index of the form (0..2). */
   | "evolve"
   /** A passive reached its max level and awakened. */
@@ -280,6 +327,21 @@ export type CueName =
   | "secretSolve"
   /** 冥燈 (a secret's boon) pulses around the hero; size = its radius. */
   | "soulLantern"
+  /** 通天塔 rises out of the field; the hero goes in, comes out; a floor is cleared (size = the arena's
+   *  radius, value = the floor). */
+  | "towerRise"
+  | "towerEnter"
+  | "towerLeave"
+  | "towerClear"
+  /** A star falls and bursts (墜星, 召星令); size = its radius. */
+  | "starFall"
+  /** 塔律: a boss splits in two (size = how far apart), rises again or heals, loses its shield (size =
+   *  its radius), sets a foot down in the mist, or drives the arena's edge back (size = its radius). */
+  | "lawSplit"
+  | "lawRise"
+  | "shieldBreak"
+  | "mistStep"
+  | "arenaSpring"
   | "victory";
 
 export interface Cues {

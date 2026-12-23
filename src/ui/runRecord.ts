@@ -1,22 +1,29 @@
 import { SOLDIERS, type SoldierId } from "../content/army";
+import { fusionDef } from "../content/fusions";
 import { formInfo } from "../content/evolutions";
 import { dailyCurseText, dailyFor } from "../content/daily";
 import { HEROES } from "../content/heroes";
 import { rankName } from "../content/ranks";
 import { BOONS, type BoonId } from "../content/secrets";
 import { STAGES } from "../content/stages";
+import { BLESSINGS } from "../content/tower";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Session } from "../game/Session";
+import { STAR_SOURCE } from "../game/tower/laws";
+import type { TowerRecord } from "../game/tower/Tower";
 import type { RunOutcome } from "../meta/Progress";
 import { shortNumber } from "../util/format";
 import { clock } from "./dom";
+import { isFusion } from "../game/fusion";
 
-/** The name a damage source goes by in the end-of-run table: ✦ an evolved form, ✧ an awakening. */
+/** The name a damage source goes by in the end-of-run table: ✦ an evolved form, ◆ a fused skill, ✧ an awakening. */
 export function sourceName(s: Session, r: MeterRow): string {
   if (r.kind === "soldier") return SOLDIERS[r.id as SoldierId].name;
   if (r.kind === "awaken") return `✧${PASSIVES[r.id as keyof typeof PASSIVES].awakening.name}`;
+  if (r.id === STAR_SOURCE) return "墜星";
   if (r.kind === "secret") return `秘・${BOONS[r.id as BoonId].name}`;
+  if (isFusion(r.id)) return `◆${fusionDef(r.id).name}`;
   const id = r.id as keyof typeof WEAPONS;
   const form = s.evolvedForm(id);
   return form ? `✦${formInfo(id, form).name}` : WEAPONS[id].name;
@@ -32,6 +39,11 @@ export function modeName(s: Session): string {
   if (s.mode.daily) return `每日挑戰 ${s.mode.daily.date}`;
   if (s.endless) return "無盡";
   return s.mode.rank > 0 ? rankName(s.mode.rank) : "";
+}
+
+/** How far the run got in 通天塔. */
+export function towerText({ cleared, fell }: TowerRecord): string {
+  return fell > 0 ? `通天塔 第 ${fell} 層（通過 ${cleared} 層）` : `通天塔 通過 ${cleared} 層`;
 }
 
 /** A damage rate: whole and shortened from 10 up, one decimal below. */
@@ -58,8 +70,11 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
     `${HEROES[s.heroId].name}・${STAGES[s.stageId].name}${mode && `（${mode}）`}`,
     `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}${outcome ? `　戰功 ${outcome.merit}` : ""}`,
   ];
+  if (s.tower.record) lines.push(towerText(s.tower.record));
   if (s.mode.daily) lines.push(`詛咒：${dailyCurseText(dailyFor(s.mode.daily.date))}`);
   const weapons = [...s.weaponLevels()].map(([id, level]) => {
+    const fusion = s.fusedSkill(id);
+    if (fusion) return `◆${fusionDef(fusion).name}`;
     const form = s.evolvedForm(id);
     return form ? `✦${formInfo(id, form).name}` : `${WEAPONS[id].name} ${level}`;
   });
@@ -70,6 +85,8 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   if (passives.length > 0) lines.push(`被動：${passives.join("、")}`);
   const army = s.army.list.map((x) => `${x.def.name}${"★".repeat(x.star)}`);
   if (army.length > 0) lines.push(`軍隊：${army.join("、")}`);
+  if (s.loadout.blessings.length > 0)
+    lines.push(`塔之恩賜：${s.loadout.blessings.map((b) => BLESSINGS[b].name).join("、")}`);
   if (s.boons.length > 0) lines.push(`秘能：${s.boons.map((b) => BOONS[b].name).join("、")}`);
 
   const total = s.meter.total;

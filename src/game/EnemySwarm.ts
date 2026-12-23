@@ -241,6 +241,8 @@ export class EnemySwarm {
    */
   critChance = 0;
   critMul = 1;
+  /** Critical hits so far: a weapon that asks after each blow learns whether it was one. */
+  crits = 0;
   /** Where critical hits are rolled: a stream of their own, so crits do not move spawns. */
   critRng: Rng;
   /** Where a falling crowd's stagger is drawn, apart from spawns for the same reason as crits. */
@@ -258,6 +260,10 @@ export class EnemySwarm {
   sourceKind: MeterKind = "weapon";
   /** Called with the HP a tracked hit took off (overkill not counted). */
   onDamage?: (kind: MeterKind, id: string, amount: number) => void;
+  /** Says how much of a blow on enemy `i` gets through (通天塔's laws). */
+  guard?: (i: number, amount: number) => number;
+  /** Nothing farther than this from the hero is seen (通天塔's 迷霧; 0: no fog). */
+  veil = 0;
 
   constructor(
     kinds: readonly EnemyKind[],
@@ -458,6 +464,37 @@ export class EnemySwarm {
   }
 
   /**
+   * Take everyone off the field. The function returned puts them back as they were, `seconds` later:
+   * what was to last or to end by the clock still has as long to go (通天塔).
+   */
+  putAside(): (seconds: number) => void {
+    const { count, alive } = this;
+    const kept = this.columns.map((column) => column.slice(0, count));
+    this.clear();
+    return (seconds) => {
+      this.clear();
+      this.columns.forEach((column, k) => column.set(kept[k]));
+      this.count = count;
+      this.alive = alive;
+      for (const column of [
+        this.animT0,
+        this.flashUntil,
+        this.corpseUntil,
+        this.chillUntil,
+        this.staggerUntil,
+        this.rootUntil,
+        this.exposeUntil,
+        this.venomUntil,
+        this.wardUntil,
+        this.resistUntil,
+        this.rousedUntil,
+        this.tossUntil,
+      ])
+        for (let i = 0; i < count; i++) column[i] += seconds;
+    };
+  }
+
+  /**
    * Hit enemy `i` for `amount`, knocking it away from (fromX, fromZ).
    * Returns true when this hit killed it.
    */
@@ -470,11 +507,16 @@ export class EnemySwarm {
     // Rolled only with a chance to win: a run without 利刃 draws nothing extra from the RNG.
     if (this.critChance > 0 && this.critRng() < this.critChance) {
       amount *= this.critMul;
+      this.crits++;
       this.onCrit?.(i);
     }
     if (this.exposeUntil[i] > now) amount *= EXPOSE_MUL;
     if (this.resistUntil[i] > now && this.resistType[i] === RESIST_CODE[this.damageType])
       amount *= RESIST_MUL;
+    if (this.guard) {
+      amount = this.guard(i, amount);
+      if (amount <= 0) return false;
+    }
     if (this.wardUntil[i] > now && this.wardHp[i] > 0) {
       // The ward takes the blow first.
       const held = Math.min(amount, this.wardHp[i]);
@@ -579,9 +621,14 @@ export class EnemySwarm {
     if (this.wardUntil[i] < until) this.wardUntil[i] = until;
   }
 
-  /** Draw spawn spots, speeds and the like from `rng` from now on (a new run's own stream). */
-  useRng(rng: Rng): void {
+  /**
+   * Draw spawn spots, speeds and the like from `rng` from now on (a new run's own stream). Returns
+   * the one used until now.
+   */
+  useRng(rng: Rng): Rng {
+    const before = this.rng;
     this.rng = rng;
+    return before;
   }
 
   /** Enemy `i` turns away most of every hit of `type` until `until` (replacing any resistance it had). */
@@ -956,7 +1003,7 @@ export class EnemySwarm {
 
   /** True while enemy `i` is stealthed: alive and farther from the hero than its kind shows. */
   hidden(i: number): boolean {
-    const stealth = this.kinds[this.kind[i]].stealth ?? 0;
+    const stealth = this.veil || (this.kinds[this.kind[i]].stealth ?? 0);
     if (stealth <= 0 || !this.isAlive(i)) return false;
     return (this.x[i] - this.heroX) ** 2 + (this.z[i] - this.heroZ) ** 2 > stealth * stealth;
   }

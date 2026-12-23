@@ -352,6 +352,53 @@ export const SOUNDS = {
     tone(v, { type: "sawtooth", freq: 110, to: 220, attack: 0.05, decay: 0.5, gain: 0.12, lowpass: 1200 });
     noise(v, { filter: "bandpass", freq: 900, to: 2400, q: 1.2, attack: 0.05, decay: 0.4, gain: 0.15 });
   }),
+  // 融合技: a recipe complete, the fusion itself, and each fused skill's own voice.
+  fusionReady: sfx(0.9, 1, 0.5, (v) => {
+    for (const [k, f] of [523, 784, 1047].entries())
+      tone(v, { type: "triangle", freq: f, at: k * 0.09, decay: 0.5, gain: 0.1 });
+  }),
+  fuse: sfx(1.6, 1, 0.5, (v) => {
+    noise(v, { filter: "bandpass", freq: 300, to: 3200, q: 1.4, attack: 0.5, decay: 0.2, gain: 0.16 });
+    boom(v, 1.6, 0.9);
+    for (const [k, f] of [392, 587, 784, 1175].entries())
+      tone(v, { type: "sawtooth", freq: f, at: 0.5 + k * 0.03, decay: 0.9, gain: 0.06, lowpass: 2600 });
+  }),
+  tornado: sfx(1.3, 1, 0.5, (v) => {
+    noise(v, { filter: "bandpass", freq: 260, to: 1100, q: 2.2, attack: 0.35, decay: 0.8, gain: 0.26 });
+    tone(v, { type: "sawtooth", freq: 70, to: 130, attack: 0.3, decay: 0.8, gain: 0.08, lowpass: 500 });
+  }),
+  abyssRift: sfx(1.3, 1, 0.4, (v) => {
+    boom(v, 0.8, 1);
+    tone(v, { type: "sawtooth", freq: 92, to: 34, attack: 0.04, decay: 1, gain: 0.14, lowpass: 420 });
+    noise(v, { filter: "lowpass", freq: 700, to: 160, attack: 0.02, decay: 0.8, gain: 0.2 });
+  }),
+  bladesHome: sfx(0.5, 2, 0.15, (v) => {
+    noise(v, { filter: "highpass", freq: 2600, attack: 0.12, decay: 0.16, gain: 0.16 });
+    for (const [k, f] of [1318, 1760, 2349].entries())
+      tone(v, { type: "triangle", freq: f, at: k * 0.05, decay: 0.2, gain: 0.05 });
+  }),
+  pilgrim: sfx(0.9, 1, 0.6, (v) => {
+    for (const f of [659, 988, 1319])
+      tone(v, { type: "sine", freq: f, attack: 0.12, decay: 0.7, gain: 0.05 });
+  }),
+  timeStop: sfx(0.9, 1, 0.5, (v) => {
+    // Everything winds down, like a tape brought to a halt.
+    tone(v, { type: "sawtooth", freq: 880, to: 55, attack: 0.01, decay: 0.6, gain: 0.1, lowpass: 1800 });
+    noise(v, { filter: "highpass", freq: 5200, attack: 0.02, decay: 0.5, gain: 0.08 });
+  }),
+  phoenix: sfx(1.1, 1, 0.3, (v) => {
+    // A cry over the roar of the fire.
+    tone(v, { type: "sawtooth", freq: 1100, to: 2100, attack: 0.04, decay: 0.3, gain: 0.06, lowpass: 3600 });
+    tone(v, { type: "sawtooth", freq: 1900, to: 900, at: 0.25, decay: 0.4, gain: 0.05, lowpass: 3000 });
+    boom(v, 1.2, 0.8);
+  }),
+  starLit: sfx(0.5, 3, 0.05, (v) => {
+    tone(v, { type: "sine", freq: 1568, decay: 0.4, gain: 0.05 });
+    tone(v, { type: "sine", freq: 2349, at: 0.03, decay: 0.3, gain: 0.03 });
+  }),
+  timeTick: sfx(0.06, 2, 0.05, (v) => {
+    tone(v, { type: "square", freq: 1900, to: 1300, decay: 0.03, gain: 0.03 });
+  }),
   lastStand: sfx(1.2, 1, 1, (v) => {
     for (const f of [220, 277.2, 329.6]) {
       tone(v, { type: "sawtooth", freq: f, attack: 0.02, decay: 1, gain: 0.08, lowpass: 1500 });

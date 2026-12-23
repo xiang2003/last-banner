@@ -26,6 +26,8 @@ export interface PlayJob {
   endless?: boolean;
   /** Banner rank. */
   rank?: number;
+  /** Enter 通天塔 at this time of the run, and climb. */
+  towerAt?: number;
 }
 
 interface Pending {
@@ -64,13 +66,14 @@ export class SimPool {
       job.stage ?? null,
       !!job.endless,
       job.rank ?? 0,
+      job.towerAt ?? null,
     ]);
     let result = this.played.get(key);
     if (!result) {
       result =
         this.size === 0
           ? Promise.resolve().then(() =>
-              play(job.picks, job.seed, job.hero, job.stage, job.endless, job.rank),
+              play(job.picks, job.seed, job.hero, job.stage, job.endless, job.rank, job.towerAt),
             )
           : new Promise<RunResult>((resolve, reject) => {
               this.queue.push({ id: this.nextId++, job, resolve, reject });

@@ -1,3 +1,5 @@
+import { FUSION_ICONS } from "../content/fusionIcons";
+import { FUSION_IDS, fusionDef, type FusionId } from "../content/fusions";
 import { FACTIONS, SOLDIERS, STAR_TRAITS, type SoldierId } from "../content/army";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import type { PixelArt } from "../content/icons";
@@ -32,13 +34,15 @@ export interface Show {
   icon?: PixelArt;
   /** The hero's weapon, at its top level. */
   weapon?: { id: WeaponId; form?: FormId };
+  /** Or a fused skill of theirs. */
+  fusion?: FusionId;
   /** Who stands with the hero, each at ★3. */
   soldiers?: readonly SoldierId[];
   beats?: { every: number; list: readonly Beat[] };
   /** Enemies kept on the field. */
   crowd: number;
-  /** The hero keeps running (what trails behind them needs that). */
-  runs?: boolean;
+  /** The hero keeps running (what trails behind them needs that). (a number: this many metres wide to either side) */
+  runs?: boolean | number;
 }
 
 export interface Section {
@@ -231,13 +235,35 @@ const MOMENTS: Section = {
     moment("frenzy", 2.4, FRENZY.name, FRENZY.text),
     moment("eliteDeath", 2.6, "擊倒精英", "精英倒下時的爆散與靈光。", 1.6),
     moment("bossDeath", 3, "擊敗首領", "整局最盛大的一幕。", 1.6),
+    moment("towerRise", 3.6, "通天塔升起", "無盡模式的第五關，擊敗篡位大法師之後。", 1.6),
+    moment("starFall", 2.2, "墜星", "塔律「墜星」與恩賜「召星令」落下的星。", 1.6),
+    moment("lawSplit", 2.4, "鏡影", "塔律「鏡影」：首領分裂的瞬間。", 1.6),
+    moment("lawRise", 2.6, "輪迴", "塔律「輪迴」：首領再次站起。", 1.6),
+    moment("shieldBreak", 2.2, "軍魂破盾", "塔律「軍魂」：兵種打破首領的護盾。", 1.6),
+    moment("towerClear", 3, "通過一層", "光環一路擴散到場地邊緣。"),
   ],
 };
 
 /** Everything on the page, in order. */
+function fusionShow(id: FusionId): Show {
+  const { name, needs, text } = fusionDef(id);
+  const parts = [...needs.weapons.map((w) => WEAPONS[w].name), PASSIVES[needs.passive].name];
+  return {
+    id: `fusion-${id}`,
+    name,
+    text: `${parts.join("＋")}：${text}`,
+    icon: FUSION_ICONS[id],
+    fusion: id,
+    crowd: 26,
+    // The rift opens along the way they go; the phoenix rises where a wide round closes.
+    runs: id === "phoenixTrail" ? 2.6 : id === "abyssRift",
+  };
+}
+
 export function sections(): Section[] {
   return [
     ...(Object.keys(WEAPONS) as WeaponId[]).map(weaponSection),
+    { id: "fusions", name: "融合技", shows: FUSION_IDS.map(fusionShow) },
     HEALING,
     AWAKENINGS,
     { id: "soldiers", name: "兵種", shows: (Object.keys(SOLDIERS) as SoldierId[]).map(soldierShow) },

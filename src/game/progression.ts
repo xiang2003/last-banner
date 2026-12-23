@@ -18,7 +18,10 @@ import {
   type EndlessBoostId,
 } from "../content/endless";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
+import { ENEMIES } from "../content/enemies";
+import type { FusionId } from "../content/fusions";
 import { PROMOTION_CARDS } from "../content/relics";
+import { BLESSINGS, LAWS, floorRewards, type BlessingId, type Floor } from "../content/tower";
 import {
   AWAKEN,
   NO_PASSIVES,
@@ -30,6 +33,7 @@ import {
 } from "../content/upgrades";
 import { shuffled, weightedOrder, type Rng } from "../util/rng";
 import { Roster } from "./army/Roster";
+import { describeFusion, fuse, fusionCards, recipeWeights } from "./fusion";
 
 export const MAX_WEAPONS = 6;
 export const MAX_PASSIVES = 6;
@@ -51,10 +55,23 @@ export const OWNED_UPGRADE_WEIGHT = 1.7;
  * A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. An
  * elite's chest offers upgrades too. The camp's opening drafts come before the first enemy: a new
  * soldier (startSoldier), a new weapon or passive (startSkill). A rune draft (the swamp's secret)
- * raises one passive to its max level at once; a promotion (將星) raises one soldier a star.
+ * raises one passive to its max level at once; a promotion (將星) raises one soldier a star; a fusion
+ * (融合之核) makes one new skill of a complete recipe. 通天塔 asks whether to go in or on (tower) and
+ * grants 塔之恩賜 (blessing).
  */
 export type DraftKind =
-  "upgrade" | "recruit" | "chest" | "evolve" | "corrupt" | "startSoldier" | "startSkill" | "rune" | "promote";
+  | "upgrade"
+  | "recruit"
+  | "chest"
+  | "evolve"
+  | "corrupt"
+  | "startSoldier"
+  | "startSkill"
+  | "rune"
+  | "promote"
+  | "fuse"
+  | "tower"
+  | "blessing";
 
 /** Whether `kind` is one of the camp's opening drafts. */
 export function isOpeningDraft(kind: DraftKind): kind is "startSoldier" | "startSkill" {
@@ -77,11 +94,17 @@ export type Offer =
   | { kind: "promote"; id: SoldierId; from: number; star: number }
   /** Evolve a max-level weapon into one of its forms (a soul crystal's draft). */
   | { kind: "evolve"; id: WeaponId; form: FormId }
+  /** 融合之核: turn a completed recipe's weapons into one fused skill. */
+  | { kind: "fuse"; id: FusionId }
   /** Endless mode, everything maxed: a small boost that stacks; `stacks` is the count after taking it. */
   | { kind: "endless"; id: EndlessBoostId; stacks: number }
   /** Endless mode's corruption draft: take a curse for more merit, or refuse. */
   | { kind: "curse"; id: CurseId }
-  | { kind: "refuse" };
+  | { kind: "refuse" }
+  /** 通天塔: into `floor` (or on up to it, `inside`), or not. */
+  | { kind: "tower"; go: boolean; floor: Floor; inside: boolean }
+  /** 塔之恩賜. */
+  | { kind: "blessing"; id: BlessingId };
 
 /**
  * A corruption draft: up to `CORRUPTION.choices` curses not taken yet, then a refuse card; empty
@@ -138,6 +161,10 @@ export class Loadout {
   readonly passives = new Map<PassiveId, number>();
   /** Weapons that have evolved, and into which form. */
   readonly evolved = new Map<WeaponId, FormId>();
+  /** Every form taken this run, also those a fusion has used up since (for the codex). */
+  readonly formsTaken = new Set<FormId>();
+  /** Fused skills, by the weapon whose slot they took (it stays at its max level). */
+  readonly fused = new Map<WeaponId, FusionId>();
   readonly roster = new Roster();
   /** Cards banished this run (`offerKey`): they are never offered again. */
   readonly banished = new Set<string>();
@@ -150,17 +177,26 @@ export class Loadout {
   factions: ReadonlySet<FactionId> = new Set(BASE_FACTIONS);
   /** Soldiers a stage opens on their own that have joined (the others with an `opensAfter` are left out). */
   soldiers: ReadonlySet<SoldierId> = new Set();
+  /** The weights of the cards that lead to a fused skill, for the draft being rolled (`recipeWeights`). */
+  private leaning: ReadonlyMap<string, number> = new Map();
   /** Endless mode: when upgrades run short, the draft fills with endless boosts. */
   endless = false;
   /** Endless boosts taken, and how many times each. */
   readonly boosts = new Map<EndlessBoostId, number>();
+  /** 塔之恩賜 received, and floors of 通天塔 cleared (some count with them). */
+  readonly blessings: BlessingId[] = [];
+  towerFloors = 0;
 
   reset(startingWeapon: WeaponId): void {
     this.weapons.clear();
     this.evolved.clear();
+    this.formsTaken.clear();
+    this.fused.clear();
     this.passives.clear();
     this.banished.clear();
     this.boosts.clear();
+    this.blessings.length = 0;
+    this.towerFloors = 0;
     this.roster.reset();
     this.weapons.set(startingWeapon, 1);
   }
@@ -196,11 +232,12 @@ export class Loadout {
     }));
   }
 
-  /** Weapons at their max level that have not evolved yet, in the order they were first taken. */
+  /** Weapons at their max level that have neither evolved nor fused yet, in the order they were first taken. */
   evolvable(): WeaponId[] {
     const out: WeaponId[] = [];
     for (const [id, level] of this.weapons) {
-      if (level >= WEAPONS[id].levels.length && !this.evolved.has(id)) out.push(id);
+      if (level < WEAPONS[id].levels.length || this.evolved.has(id) || this.fused.has(id)) continue;
+      out.push(id);
     }
     return out;
   }
@@ -221,6 +258,11 @@ export class Loadout {
       .promotions()
       .slice(0, PROMOTION_CARDS)
       .map(({ type, from, star }) => ({ kind: "promote", id: type, from, star }));
+  }
+
+  /** 融合之核's cards: every complete recipe (none when a fusion has just used up what it needs). */
+  fuseOffers(): Offer[] {
+    return fusionCards(this).map((id) => ({ kind: "fuse", id }));
   }
 
   /** The cards of a soul crystal bound to `weapon`: its three forms. */
@@ -285,7 +327,7 @@ export class Loadout {
     switch (offer.kind) {
       case "weapon":
       case "passive":
-        return offer.level > 1 ? OWNED_UPGRADE_WEIGHT : 1;
+        return this.leaning.get(`${offer.kind}:${offer.id}`) ?? (offer.level > 1 ? OWNED_UPGRADE_WEIGHT : 1);
       case "recruit":
         return this.roster.list().some((e) => e.type === offer.id) ? OWNED_OFFER_WEIGHT : 1;
       default:
@@ -294,6 +336,7 @@ export class Loadout {
   }
 
   private weighted(pool: Offer[], rng: Rng): Offer[] {
+    this.leaning = recipeWeights(this);
     return weightedOrder(pool, (o) => this.offerWeight(o), rng);
   }
 
@@ -302,8 +345,12 @@ export class Loadout {
     else if (offer.kind === "passive") this.passives.set(offer.id, offer.level);
     else if (offer.kind === "recruit") this.roster.recruit(offer.id);
     else if (offer.kind === "promote") this.roster.promote(offer.id, offer.from);
-    else if (offer.kind === "evolve") this.evolved.set(offer.id, offer.form);
+    else if (offer.kind === "evolve") {
+      this.evolved.set(offer.id, offer.form);
+      this.formsTaken.add(offer.form);
+    } else if (offer.kind === "fuse") fuse(this, offer.id);
     else if (offer.kind === "endless") this.boosts.set(offer.id, offer.stacks);
+    else if (offer.kind === "blessing") this.blessings.push(offer.id);
   }
 
   /** Endless boosts taken so far, all kinds together. */
@@ -334,6 +381,10 @@ export class Loadout {
     };
     for (const [id, level] of this.passives) add(PASSIVES[id].levels[level - 1], 1);
     for (const [id, stacks] of this.boosts) add(ENDLESS_BOOSTS[id].stats, stacks);
+    for (const id of this.blessings) {
+      const { stats, perFloor } = BLESSINGS[id];
+      if (stats) add(stats, perFloor ? this.towerFloors : 1);
+    }
     return total;
   }
 }
@@ -353,7 +404,33 @@ export function describeOffer(offer: Offer): {
   endless?: boolean;
   /** A corruption card (a curse, or refusing one). */
   curse?: boolean;
+  /** Further lines, each with a name (通天塔's laws). */
+  lines?: { name: string; text: string }[];
 } {
+  if (offer.kind === "tower") {
+    const { n, bosses, laws } = offer.floor;
+    if (!offer.go)
+      return offer.inside
+        ? {
+            title: "離開高塔",
+            tag: "回到門前",
+            text: "戰場從你離開的那一刻繼續。之後隨時能回來，從這一層打起",
+          }
+        : { title: "稍後", tag: "留在戰場", text: "高塔會一直在這裡，隨時都能登塔" };
+    return {
+      title: offer.inside ? "繼續往上" : "進入",
+      tag: `第 ${n} 層・${bosses.map((b) => ENEMIES[b].name).join("＋")}`,
+      text: "塔裡的時間不影響塔外。開打後，擊敗首領之前不能離開",
+      lines: [
+        ...laws.map((id) => ({ name: `塔律「${LAWS[id].name}」`, text: LAWS[id].text })),
+        { name: "通過獎勵", text: floorRewards(n).join("、") },
+      ],
+    };
+  }
+  if (offer.kind === "blessing") {
+    const { name, text } = BLESSINGS[offer.id];
+    return { title: name, tag: "塔之恩賜", text, note: "持續到本局結束" };
+  }
   if (offer.kind === "curse") {
     const curse = CURSES[offer.id];
     const merit = Math.round(CORRUPTION.merit * 100);
@@ -371,6 +448,7 @@ export function describeOffer(offer: Offer): {
     const form = formInfo(offer.id, offer.form);
     return { title: form.name, tag: `${WEAPONS[offer.id].name}・進化`, text: form.blurb };
   }
+  if (offer.kind === "fuse") return describeFusion(offer.id);
   if (offer.kind === "recruit") {
     const def = SOLDIERS[offer.id];
     const tag = offer.isNew ? "新兵種" : offer.star > 1 ? `合成 ★${offer.star}` : "增援";

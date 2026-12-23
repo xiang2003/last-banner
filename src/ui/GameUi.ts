@@ -3,9 +3,11 @@ import { CORRUPTION } from "../content/endless";
 import { FLAME_ICON } from "../content/icons";
 import { RELICS, type RelicId } from "../content/relics";
 import { WEAPONS } from "../content/upgrades";
+import type { Floor } from "../content/tower";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Soldier } from "../game/army/Soldier";
 import { describeOffer, type Offer } from "../game/progression";
+import { fusionHint } from "../game/fusion";
 import type { Session } from "../game/Session";
 import type { SoundSink } from "../feel/Feel";
 import { viewHeightFor } from "../render/viewFit";
@@ -17,9 +19,10 @@ import { shortNumber } from "../util/format";
 import { button, clock, el, keyLabel } from "./dom";
 import { LoadoutBar, iconImage, offerIcon } from "./LoadoutBar";
 import { version } from "../../package.json";
-import { endTitle, runRecord, sourceName, dpsText, modeName } from "./runRecord";
+import { endTitle, runRecord, sourceName, dpsText, modeName, towerText } from "./runRecord";
 import { synergyChange } from "./synergyChange";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
+import { TOWER_ICON, TowerHud, towerLines, towerTitle } from "./TowerHud";
 
 /** Seconds the death animation plays before the game-over panel appears. */
 export const GAME_OVER_DELAY = 1.4;
@@ -98,18 +101,19 @@ interface DropPointer {
 /** A relic (or, with none, a chest) off screen: `dx`, `dy` CSS px from the screen centre, `d` away. */
 interface OffScreenDrop {
   key: string;
-  relic: RelicId | null;
+  relic: RelicId | "gate" | null;
   dx: number;
   dy: number;
   d: number;
 }
 
-const dropIcons = new Map<RelicId | null, string>();
+const dropIcons = new Map<OffScreenDrop["relic"], string>();
 
-/** The icon on a pointer toward `relic`, or toward a chest (painted once). */
-function dropIconUrl(relic: RelicId | null): string {
+/** The icon on a pointer toward `relic`, toward a chest or toward 通天塔 (painted once). */
+function dropIconUrl(relic: OffScreenDrop["relic"]): string {
   let url = dropIcons.get(relic);
-  if (!url) dropIcons.set(relic, (url = drawPixelArt(relic ? RELIC_ART[relic] : CHEST_ICON).toDataURL()));
+  const art = relic === "gate" ? TOWER_ICON : relic ? RELIC_ART[relic] : CHEST_ICON;
+  if (!url) dropIcons.set(relic, (url = drawPixelArt(art).toDataURL()));
   return url;
 }
 
@@ -170,6 +174,7 @@ export class GameUi {
   private readonly armyList: HTMLDivElement;
   private readonly synergies: SynergyPanel;
   private readonly formation: HTMLButtonElement;
+  private readonly tower: TowerHud;
   private armyRows: { soldier: Soldier; fill: HTMLDivElement; status: HTMLSpanElement }[] = [];
   private armyKey = "";
   private readonly levelUp: HTMLDivElement;
@@ -199,6 +204,8 @@ export class GameUi {
   private readonly vignette: HTMLDivElement;
   /** Set by main; without it every model counts as ready. */
   recruitModels?: RecruitModels;
+  /** Set by main: fetches the models a tower floor needs; null when they are in. */
+  floorModels?: (floor: Floor) => Promise<void> | null;
   /** An arrow on the screen edge points at something. */
   pointing = false;
   private readonly shown = new Map<string, string>();
@@ -275,6 +282,7 @@ export class GameUi {
     // Never take focus: Space already switches formation, and a focused button would switch twice.
     this.formation.tabIndex = -1;
     this.formation.addEventListener("mousedown", (e) => e.preventDefault());
+    this.tower = new TowerHud(this.root, this.bossBar, this.session);
 
     this.levelUp = el(this.root, "div", "ui-modal ui-levelup");
     this.levelUpTitle = el(this.levelUp, "div", "ui-modal-title");
@@ -342,6 +350,10 @@ export class GameUi {
         : "　首次紀錄";
       el(this.meritBox, "div", "ui-merit-endless", `無盡紀錄　${now}${best}`);
     }
+    if (outcome.tower) {
+      const best = outcome.tower.best > 0 ? `　先前最高 ${outcome.tower.best} 層` : "";
+      el(this.meritBox, "div", "ui-merit-endless", `${towerText(outcome.tower)}${best}`);
+    }
     const notes = [
       ...outcome.records.map((r) => `新紀錄：${r}`),
       ...(outcome.discovered > 0 ? [`圖鑑新增 ${outcome.discovered} 項`] : []),
@@ -377,6 +389,7 @@ export class GameUi {
       weapons: s.weaponLevels(),
       passives: s.loadout.passives,
       evolved: (id) => s.evolvedForm(id),
+      fused: (id) => s.fusedSkill(id),
       awakened: (id) => s.loadout.isAwakened(id),
       boosts: s.loadout.boostCount,
       curses: s.curses,
@@ -481,7 +494,7 @@ export class GameUi {
   /** Boss countdown, the toughest enemy's health bar and stage announcements. */
   private updateStage(): void {
     const s = this.session;
-    const bossIn = s.bossIn;
+    const bossIn = s.tower.inside ? 0 : s.bossIn;
     this.set(
       this.countdown,
       "countdown",
@@ -499,6 +512,7 @@ export class GameUi {
       this.bossBar.classList.toggle("boss", bar.boss);
       this.bossBar.classList.toggle("warded", bar.invulnerable);
     }
+    this.tower.update();
     this.updateBossPointers();
 
     const showing = s.time < s.announceUntil && s.announcement !== "";
@@ -527,7 +541,7 @@ export class GameUi {
     const sized = window.innerWidth > 0 && window.innerHeight > 0;
     const playing = s.state === "playing" && sized;
     const threats = playing ? s.threats() : [];
-    const drops = playing ? s.chests.count + s.relics.count : 0;
+    const drops = playing ? s.chests.count + s.relics.count + (s.tower.phase === "gate" ? 1 : 0) : 0;
     const aspect = window.innerWidth / window.innerHeight;
     const metres = viewHeightFor(aspect, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
     const pxPerMeter = window.innerHeight / metres;
@@ -586,10 +600,14 @@ export class GameUi {
     halfW: number,
     halfH: number,
   ): void {
-    const { chests, relics, hero } = this.session;
+    const { chests, relics, hero, tower } = this.session;
     const off: OffScreenDrop[] = [];
     /** Note thing `k` of `things` if it is off screen; `relic`: which one it is, if it is one. */
-    const note = (things: typeof chests | typeof relics, k: number, relic: RelicId | null) => {
+    const note = (
+      things: Pick<typeof chests, "x" | "z" | "serial">,
+      k: number,
+      relic: OffScreenDrop["relic"],
+    ) => {
       const dx = (things.x(k) - hero.position.x) * pxPerMeter;
       const dy = (things.z(k) - hero.position.z) * SIN_PITCH * pxPerMeter;
       if (Math.max(Math.abs(dx) / halfW, Math.abs(dy) / halfH) <= POINTER_SHOW) return;
@@ -597,6 +615,7 @@ export class GameUi {
     };
     if (box) {
       for (let k = 0; k < relics.count; k++) note(relics, k, relics.id(k));
+      if (tower.phase === "gate") note({ x: () => tower.x, z: () => tower.z, serial: () => 1 }, 0, "gate");
       for (let k = 0; k < chests.count; k++) note(chests, k, null);
     }
     off.sort((a, b) => Number(b.relic !== null) - Number(a.relic !== null) || a.d - b.d);
@@ -618,7 +637,7 @@ export class GameUi {
         p.key = key;
         p.root.classList.toggle("relic", relic !== null);
         p.icon.src = dropIconUrl(relic);
-        p.icon.alt = relic ? RELICS[relic].name : "寶箱";
+        p.icon.alt = relic === "gate" ? "通天塔" : relic ? RELICS[relic].name : "寶箱";
         p.root.classList.remove("ping");
         if (!this.dropsPinged.has(key)) {
           this.dropsPinged.add(key);
@@ -694,27 +713,34 @@ export class GameUi {
     const promote = s.draft === "promote";
     this.levelUpTitle.textContent = promote
       ? "將星！選一名兵種，直接升一星"
-      : s.draft === "rune"
-        ? "符文共鳴！選一個被動，直接升到滿級並覺醒"
-        : corrupt
-          ? `腐化！每接受一項詛咒，本局功勳 +${Math.round(CORRUPTION.merit * 100)}%`
-          : s.draft === "startSoldier"
-            ? "起手兵種！選擇一名"
-            : s.draft === "startSkill"
-              ? "起手技能！選擇一項"
-              : recruit
-                ? "招募！選擇一名兵種"
-                : chest
-                  ? "寶箱！選擇一項"
-                  : evolve
-                    ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
-                    : "升級！選擇一項";
+      : s.draft === "fuse"
+        ? "融合之核！把滿級的技能融合成一個"
+        : s.draft === "rune"
+          ? "符文共鳴！選一個被動，直接升到滿級並覺醒"
+          : corrupt
+            ? `腐化！每接受一項詛咒，本局功勳 +${Math.round(CORRUPTION.merit * 100)}%`
+            : s.draft === "startSoldier"
+              ? "起手兵種！選擇一名"
+              : s.draft === "startSkill"
+                ? "起手技能！選擇一項"
+                : recruit
+                  ? "招募！選擇一名兵種"
+                  : chest
+                    ? "寶箱！選擇一項"
+                    : evolve
+                      ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
+                      : "升級！選擇一項";
+    const tower = towerTitle(s);
+    if (tower) this.levelUpTitle.textContent = tower;
+    this.levelUp.classList.toggle("tower", s.draft === "tower");
+    this.levelUp.classList.toggle("blessing", s.draft === "blessing");
     this.levelUp.classList.toggle("recruit", recruit);
     this.levelUp.classList.toggle("chest", chest);
     this.levelUp.classList.toggle("evolve", evolve || s.draft === "rune");
     this.levelUp.classList.toggle("corrupt", corrupt);
     this.levelUp.classList.toggle("opening", opening);
     this.levelUp.classList.toggle("promote", promote);
+    this.levelUp.classList.toggle("fuse", s.draft === "fuse");
     this.draftShownAt = performance.now();
     this.renderTools();
     this.cards.replaceChildren();
@@ -743,8 +769,13 @@ export class GameUi {
       if (offer.kind === "recruit") this.synergyRows(card, offer.id, 1 - MERGED_AWAY * (offer.star - 1));
       else if (offer.kind === "promote" && offer.star > offer.from + 1)
         this.synergyRows(card, offer.id, -MERGED_AWAY * (offer.star - offer.from - 1));
+      if (d.lines) towerLines(card, d.lines);
       el(card, "span", "ui-card-text", d.text);
       if (d.note) el(card, "span", "ui-card-note", d.note);
+      const fusion =
+        offer.kind === "weapon" || offer.kind === "passive" ? fusionHint(offer, s.loadout) : null;
+      if (fusion)
+        el(card, "span", fusion.completes ? "ui-card-fusion complete" : "ui-card-fusion", fusion.text);
       card.addEventListener("click", () => {
         // A finger still on the screen from steering must not pick a card that just appeared under it.
         if (performance.now() - this.draftShownAt < TAP_GUARD_MS) return;
@@ -788,18 +819,23 @@ export class GameUi {
   }
 
   /**
-   * A soldier picked before its model has arrived (a slow connection): the card says so and is
-   * taken as soon as the model is in. The draft has stopped the world, so nothing is missed.
+   * A soldier or a tower floor picked before its models have arrived (a slow connection): the card
+   * says so and is taken as soon as they are in. The draft has stopped the world, so nothing is missed.
    */
   private awaitModel(index: number): boolean {
     const offers = this.session.offers;
+    const offer = offers[index];
     const models = this.recruitModels;
-    const ids = recruitsIn([offers[index]]);
-    if (!models || models.ready(ids)) return false;
+    const ids = recruitsIn([offer]);
     const card = this.cards.children[index];
     if (card.classList.contains("fetching")) return true;
+    const loading =
+      offer.kind === "tower"
+        ? offer.go && this.floorModels?.(offer.floor)
+        : models && !models.ready(ids) && models.load(ids);
+    if (!loading) return false;
     for (const c of this.cards.children) c.classList.toggle("fetching", c === card);
-    void models.load(ids).then(() => {
+    void loading.then(() => {
       const waiting = card.classList.contains("fetching");
       card.classList.remove("fetching");
       if (waiting && this.session.offers === offers) this.pick(index);
