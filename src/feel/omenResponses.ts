@@ -14,4 +14,7 @@ export const OMEN_RESPONSES: Partial<Record<OmenCue, CueResponse>> = {
   omenStep: { sound: "aftershock" },
   omenAlone: { sound: "shatter" },
   omenRam: { sound: "omenThud" },
+  omenGlass: { sound: "omenGlass" },
+  omenShatter: { sound: "omenShatter" },
+  omenRise: { sound: "omenRise" },
 };

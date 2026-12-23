@@ -152,4 +152,51 @@ describe("Hazards", () => {
     expect(hero.hp).toBe(hero.maxHp - 12);
     expect(h.shotCount).toBe(0);
   });
+
+  it("whoever is named in the crossfire strikes the crowd too: with strikes, waves and shots", () => {
+    const h = new Hazards();
+    const hero = makeHero();
+    hero.position.set(50, 0, 0);
+    /** Which of three bystanders were struck, by whom it was. */
+    const struckBy = (actor: number, lay: () => void): number[] => {
+      const met = new Set<number>();
+      const spots = [0, 2, 9];
+      h.crossfire = {
+        by: 7,
+        strike: (x, z, reach, hits) =>
+          spots.forEach((px, k) => {
+            if (Math.hypot(px - x, z) <= reach + 0.4 && hits(px, 0, 0.4)) met.add(k);
+          }),
+      };
+      h.actor = actor;
+      lay();
+      h.actor = 0;
+      for (let t = 0; t <= 1; t += 1 / 60) h.update(1 / 60, t, hero, undefined, true);
+      h.clear();
+      return [...met].toSorted();
+    };
+    const lance = () => {
+      h.strike(0, 0.1, 5, { shape: "line", x: -1, z: 0, dirX: 1, dirZ: 0, length: 4, width: 0.5 });
+    };
+    expect(struckBy(7, lance)).toEqual([0, 1]);
+    expect(struckBy(3, lance)).toEqual([]);
+    expect(struckBy(0, lance)).toEqual([]);
+    const arrow = () => h.shoot(-2, 0, 1, 0, 8, 5, 20);
+    expect(struckBy(7, arrow)).toEqual([0, 1]);
+    expect(struckBy(0, arrow)).toEqual([]);
+    const ring = () =>
+      h.wave(0, 5, {
+        x: -1,
+        z: 0,
+        dirX: -1,
+        dirZ: 0,
+        half: 1,
+        radius: 5,
+        speed: 10,
+        color: 0,
+        look: "steel",
+      });
+    expect(struckBy(7, ring)).toEqual([0, 1]);
+    expect(struckBy(3, ring)).toEqual([]);
+  });
 });

@@ -368,6 +368,7 @@ async function main(): Promise<void> {
     () => STAGES[dressed!].look,
     CONFIG.enemyCapacity,
   );
+  omenView.wear(heroAsset);
   scene.add(omenView.group);
   const colossusView = new ColossusView(session.colossus, hero, (id) => assets.colossus(id));
   scene.add(colossusView.group);
@@ -438,6 +439,7 @@ async function main(): Promise<void> {
     if (asset === heroAsset) return;
     heroAsset = asset;
     hero.setModel(heroAsset);
+    omenView.wear(heroAsset);
     inMenus(hero.object);
   };
 

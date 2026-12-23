@@ -1,5 +1,7 @@
 import * as THREE from "three";
+import type { UnitSource } from "../assets/unitLoader";
 import { BALANCE } from "../content/balance";
+import { ENEMY_INDEX } from "../content/enemies";
 import type { OmenId } from "../content/omens";
 import { Gems } from "../game/Gems";
 import { Hazards } from "../game/Hazards";
@@ -31,11 +33,22 @@ export class OmenShow {
 
   constructor(
     private readonly id: OmenId,
-    private readonly parts: Omit<OmenHost, "hazards" | "gems" | "stillWeapons">,
+    private readonly parts: Omit<OmenHost, "hazards" | "gems" | "stillWeapons" | "arms" | "send">,
+    /** The hero's model: whose reflection and echo there are. */
+    source: UnitSource,
     capacity: number,
   ) {
     const { hazards, gems } = this;
-    this.omens = new Omens({ ...parts, hazards, gems, stillWeapons: () => undefined });
+    const { swarm } = parts;
+    this.omens = new Omens({
+      ...parts,
+      hazards,
+      gems,
+      stillWeapons: () => undefined,
+      // One of each kind of attack.
+      arms: () => ["fireball", "axe", "lance", "whirl", "frost", "holy", "gale", "quake"],
+      send: (kind, x, z, hp) => swarm.uid[swarm.spawnAt(x, z, hp, ENEMY_INDEX[kind])] ?? -1,
+    });
     // The page's battlefields share their light: here the film over the ground has to do.
     const world = {
       sky: new THREE.Color(),
@@ -44,6 +57,7 @@ export class OmenShow {
     };
     const own = { sky: 0, ambient: [0, 0], sun: 0 } as const;
     this.view = new OmenView(this.omens, parts.swarm, world, () => own, capacity);
+    this.view.wear(source);
     this.group.add(this.hazardView.group, gems.mesh, this.view.group);
     parts.hero.immortal = true;
   }

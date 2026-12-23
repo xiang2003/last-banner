@@ -1,3 +1,6 @@
+import type { Art } from "./enemyArts";
+import type { WeaponId } from "./upgrades";
+
 /**
  * 天降異象 (omens): a few times a run the heavens change the rules of the battlefield for half a
  * minute. Each is a gift and a danger at once. What they do is in game/omens, how they look in
@@ -20,7 +23,17 @@ export const OMEN = {
 } as const;
 
 export type OmenId =
-  "mountain" | "gravity" | "ghosts" | "eclipse" | "gold" | "giants" | "twins" | "silence" | "meteors";
+  | "mountain"
+  | "gravity"
+  | "ghosts"
+  | "eclipse"
+  | "gold"
+  | "giants"
+  | "twins"
+  | "silence"
+  | "meteors"
+  | "mirror"
+  | "echo";
 
 export interface OmenDef {
   name: string;
@@ -75,6 +88,16 @@ export const OMENS: Readonly<Record<OmenId, OmenDef>> = {
     name: "流星祭",
     text: "流星砸向最密的敵群；你停下腳步，就換砸你",
     advice: "別停步，回頭撿隕坑裡的經驗",
+  },
+  mirror: {
+    name: "鏡中之我",
+    text: "你的倒影走出鏡面：你進他也進，還拿著你的武器打你，連怪物一起打",
+    advice: "往鏡面衝，貼身打碎他；碎了有寶箱",
+  },
+  echo: {
+    name: "時光殘影",
+    text: "三秒前的你仍在戰鬥，敵人分不清真假；三秒前倒下的敵人也會再站起來",
+    advice: "別走回頭路，讓殘影替你引開敵人",
   },
 };
 
@@ -245,4 +268,219 @@ export const METEORS = {
   /** The densest of so many places looked at, at most this far from the hero (m). */
   looks: 6,
   far: 10,
+} as const;
+
+/** 鏡中之我. */
+export const MIRROR = {
+  /** The mirror stands this far from the hero (m), comes after it so fast (m/s), and never stays farther behind. */
+  gap: 1.9,
+  drift: 1.1,
+  far: 3,
+  /** The reflection's HP, in a common enemy's. */
+  hp: 60,
+  /** Seconds until its first blow. */
+  first: 1.8,
+  /** Its blows grow by this share a minute; to the crowd they do so much, and push it. */
+  mightPerMinute: 0.05,
+  crowd: 2,
+  shove: 7,
+  /** It breaks: the shards fly so far (m), and what they do. */
+  shards: 6,
+  cut: 3,
+  /** Seconds the omen lasts on after that. */
+  after: 1.4,
+} as const;
+
+/**
+ * What the reflection makes of each of the hero's weapons: the same thing, coming at the hero, announced
+ * on the ground like any enemy's (`every`: seconds of rest after it).
+ */
+export const MIRROR_ARTS: Readonly<Record<WeaponId, Art>> = {
+  whirl: {
+    name: "旋風劍斬",
+    kind: "whirl",
+    look: "steel",
+    reach: 4.4,
+    stand: 0.8,
+    every: 0.8,
+    damage: 14,
+    inner: 0,
+    radius: 3.4,
+  },
+  fireball: {
+    name: "火球投擲",
+    kind: "rain",
+    look: "fire",
+    thrown: "rock",
+    reach: 12,
+    stand: 0.7,
+    every: 1.1,
+    damage: 13,
+    count: 3,
+    spread: 1.9,
+    radius: 1.25,
+    warn: 1.05,
+    gap: 0.2,
+  },
+  chain: {
+    name: "連鎖閃電",
+    kind: "rain",
+    look: "steel",
+    reach: 12,
+    stand: 0.6,
+    every: 1.1,
+    damage: 10,
+    count: 5,
+    spread: 2.3,
+    radius: 0.85,
+    warn: 0.9,
+    gap: 0.12,
+  },
+  frost: {
+    name: "冰霜新星",
+    kind: "wave",
+    look: "steel",
+    reach: 9,
+    stand: 0.8,
+    every: 1.6,
+    damage: 12,
+    rings: 2,
+    gap: 0.6,
+    radius: 9,
+    speed: 5.5,
+    half: 0.55,
+  },
+  arcane: {
+    name: "奧術飛彈",
+    kind: "cross",
+    look: "shadow",
+    reach: 12,
+    stand: 0.7,
+    every: 1.4,
+    damage: 12,
+    speed: 7.5,
+    lean: 0.95,
+  },
+  holy: {
+    name: "聖光審判",
+    kind: "rain",
+    look: "holy",
+    reach: 12,
+    stand: 0.8,
+    every: 1.1,
+    damage: 13,
+    count: 4,
+    spread: 2.1,
+    radius: 1.05,
+    warn: 1,
+    gap: 0.26,
+  },
+  poison: {
+    name: "毒霧瓶",
+    kind: "rain",
+    look: "venom",
+    thrown: "flask",
+    reach: 12,
+    stand: 0.7,
+    every: 1.4,
+    damage: 8,
+    count: 2,
+    spread: 2.4,
+    radius: 1.3,
+    warn: 1.05,
+    gap: 0.3,
+    pool: 3,
+  },
+  trail: {
+    name: "烈焰足跡",
+    kind: "spikes",
+    look: "fire",
+    reach: 10,
+    stand: 0.7,
+    every: 1.1,
+    damage: 13,
+    rows: 1,
+    fan: 0,
+    length: 10,
+    radius: 0.85,
+    warn: 0.8,
+    speed: 9,
+  },
+  axe: {
+    name: "迴旋飛斧",
+    kind: "cross",
+    look: "steel",
+    reach: 12,
+    stand: 0.7,
+    every: 1.4,
+    damage: 14,
+    speed: 8.5,
+    lean: 0.7,
+  },
+  shield: {
+    name: "守護飛盾",
+    kind: "prison",
+    look: "holy",
+    reach: 12,
+    stand: 0.8,
+    every: 1,
+    damage: 14,
+    inner: 1.2,
+    radius: 3,
+    warn: 1.05,
+  },
+  lance: {
+    name: "破陣長槍",
+    kind: "snipe",
+    look: "steel",
+    reach: 12,
+    stand: 0.85,
+    every: 0.9,
+    damage: 17,
+    length: 13,
+    width: 0.6,
+  },
+  gale: {
+    name: "疾風連斬",
+    kind: "spikes",
+    look: "steel",
+    reach: 9,
+    stand: 0.7,
+    every: 1.1,
+    damage: 11,
+    rows: 3,
+    fan: 0.8,
+    length: 9,
+    radius: 0.6,
+    warn: 0.75,
+    speed: 13,
+  },
+  quake: {
+    name: "雷錘震地",
+    kind: "scales",
+    look: "bone",
+    reach: 12,
+    stand: 0.9,
+    every: 1.3,
+    damage: 15,
+    radius: 3.4,
+    warn: 1,
+    gap: 0.8,
+  },
+};
+
+/** 時光殘影. */
+export const ECHO = {
+  /** How far behind the hero its echo is (s): near enough to be on the screen. */
+  lag: 3,
+  /** Its blows: this share of the hero's own, on whoever is this near to where they fell (m). */
+  share: 0.6,
+  reach: 1,
+  /** The fallen rise again with this share of their HP; at most so many wait for it. */
+  hp: 0.6,
+  most: 200,
+  /** The ground shows it so long ahead (s). */
+  warn: 1,
+  /** Enemies this near to the echo (m), and nearer than to the hero, take it for the hero. */
+  sight: 7,
 } as const;

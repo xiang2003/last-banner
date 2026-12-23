@@ -478,6 +478,22 @@ export const SOUNDS = {
     0,
   ),
   omenThud: sfx(0.25, 3, 0.1, (v) => boom(v, 0.7, 0.32)),
+  // The reflection raises a weapon: a rim of glass, stroked.
+  omenGlass: sfx(0.5, 1, 0.2, (v) => {
+    tone(v, { type: "sine", freq: 1864.7, attack: 0.05, decay: 0.35, gain: 0.07 });
+    tone(v, { type: "sine", freq: 2793.8, at: 0.05, attack: 0.05, decay: 0.3, gain: 0.04 });
+  }),
+  // It breaks: the crack, and the pieces coming down.
+  omenShatter: sfx(1.3, 1, 0.5, (v) => {
+    boom(v, 1.1, 0.4);
+    noise(v, { filter: "highpass", freq: 3200, decay: 0.4, gain: 0.2 });
+    for (const [k, f] of [3136, 4186, 2637, 3520, 2093, 2794].entries())
+      tone(v, { type: "triangle", freq: f, at: 0.03 + k * 0.07, decay: 0.3, gain: 0.05 });
+  }),
+  // Somebody stands up again: a breath drawn backward.
+  omenRise: sfx(0.4, 2, 0.12, (v) => {
+    noise(v, { filter: "bandpass", freq: 500, to: 1500, q: 1.6, attack: 0.24, decay: 0.06, gain: 0.07 });
+  }),
 
   // 萬軍化身: the army called together, the giant's coming, its blows, and its end.
   colossusCall: sfx(

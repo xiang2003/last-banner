@@ -58,7 +58,7 @@ const near = (run: Run, i: number) =>
 
 /** Everything an omen may have changed that is not its own. */
 function switches({ session, swarm, army }: Run) {
-  const { omens } = session;
+  const { omens, hazards } = session;
   return {
     phase: omens.phase,
     pace: omens.pace,
@@ -66,6 +66,7 @@ function switches({ session, swarm, army }: Run) {
     guard: swarm.guard,
     heading: swarm.heading,
     blind: swarm.blind,
+    crossfire: hazards.crossfire,
     haste: swarm.rouseHaste,
     might: swarm.rouseDamage,
     fury: army.fury,
@@ -184,7 +185,8 @@ describe("Omens", () => {
           enemy(run, Math.cos(k) * (2 + k / 3), Math.sin(k) * (2 + k / 3), 60, true);
         run.session.omens.summon(id);
         for (let t = 0; t < 6; t += DT) {
-          run.swarm.damage(0, 3, 0, 0);
+          // (Not the reflection: once it is broken the omen is over.)
+          if (run.swarm.kinds[run.swarm.kind[0]].raisable) run.swarm.damage(0, 3, 0, 0);
           step(run, t % 2 < 1 ? RIGHT : STILL);
           if (run.session.state === "levelup") run.session.choose(0);
         }

@@ -30,6 +30,7 @@ export function enemyKinds(vats: Partial<Record<EnemyId, VatData>>): EnemyKind[]
       staggers: "boss" in def && def.boss === true,
       raisable: !elite && def.render === "vat",
       stealth: "stealth" in def ? def.stealth : 0,
+      bodiless: "bodiless" in def && def.bodiless,
     };
   });
 }

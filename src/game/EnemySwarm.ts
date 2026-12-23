@@ -38,6 +38,8 @@ export interface EnemyKind {
   raisable: boolean;
   /** Unseen while alive and farther than this from the hero (0 or absent: always seen). */
   stealth?: number;
+  /** Somebody else moves it, and nothing bumps into it. */
+  bodiless?: boolean;
 }
 
 export interface SwarmOptions {
@@ -959,6 +961,7 @@ export class EnemySwarm {
         continue;
       }
       const k = kinds[kind[i]];
+      if (k.bodiless) continue;
       const r = k.radius;
       let dx = hx - x[i];
       let dz = hz - z[i];

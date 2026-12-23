@@ -2,10 +2,13 @@ import { endlessPlan } from "./endless";
 import { ENEMIES, type EnemyDef, type EnemyId } from "./enemies";
 import { STAGES, type StageId } from "./stages";
 
-/** Enemies moved by a boss controller. */
-export type ScriptedId = {
-  [K in EnemyId]: (typeof ENEMIES)[K] extends { behavior: "scripted" } ? K : never;
-}[EnemyId];
+/** Enemies moved by a boss controller. (The hero's reflection has none: an omen moves it.) */
+export type ScriptedId = Exclude<
+  {
+    [K in EnemyId]: (typeof ENEMIES)[K] extends { behavior: "scripted" } ? K : never;
+  }[EnemyId],
+  "reflection"
+>;
 
 /**
  * Who each boss calls to its side (game/enemies/bosses.ts). A battlefield loads only its own

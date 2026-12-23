@@ -389,7 +389,12 @@ export class Session {
     this.ctx = {
       swarm: parts.swarm,
       effects: parts.effects,
-      cues: parts.cues,
+      cues: parts.cues && {
+        emit: (...moment) => {
+          parts.cues!.emit(...moment);
+          this.omens.heard(...moment);
+        },
+      },
       heal: (amount) => parts.hero.heal(amount * this.healShare),
       gems: parts.gems,
       hazards: this.hazards,
@@ -445,6 +450,9 @@ export class Session {
       ...parts,
       hazards: this.hazards,
       stillWeapons: () => this.stillWeapons(),
+      arms: () => [...this.loadout.weapons.keys()],
+      send: (id, x, z, hp) =>
+        this.enter(id, parts.swarm.spawnAt(x, z, hp, ENEMY_INDEX[id], x, parts.hero.position.z)),
     });
     this.legacy = new Legacy({
       swarm: parts.swarm,
@@ -1193,7 +1201,8 @@ export class Session {
     if (i < 0) return -1;
     const { swarm, cues } = this.parts;
     const uid = swarm.uid[i];
-    this.seen.add(id);
+    // (The hero's own reflection is nobody to put down in the codex.)
+    if (id !== "reflection") this.seen.add(id);
     this.tracked.push(uid);
     const brain = createBossBrain(id, uid);
     if (brain) this.bosses.push(brain);
