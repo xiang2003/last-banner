@@ -35,7 +35,8 @@ const MARK_Y = 3.1;
 const GOLD = new THREE.Color(0xffd060);
 const LOW = new THREE.Color(0xff5040);
 const HURT = new THREE.Color(0.7, 0.12, 0.08);
-const HEAT = new THREE.Color(0.3, 0.09, 0.01);
+/** At full charge: warm at its edges, but still made of steel. */
+const HEAT = new THREE.Color(0.14, 0.045, 0.01);
 /** Always there: dark stone on dark ground would be lost without it. */
 const SHEEN = new THREE.Color(0.01, 0.015, 0.035);
 /** Its strength is running out: the ring blinks. */

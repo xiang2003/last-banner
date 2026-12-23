@@ -790,6 +790,15 @@ body {
   }
 }
 
+/* A phone held sideways: under the boss bar, not on it. */
+@media (max-height: 520px) {
+  .ui-announce {
+    top: calc(var(--edge-top) + 106px);
+    font-size: 17px;
+    letter-spacing: 0.04em;
+  }
+}
+
 .ui-modal-hint {
   font-size: 12px;
   opacity: 0.7;
