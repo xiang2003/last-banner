@@ -9,6 +9,7 @@ import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Soldier } from "../game/army/Soldier";
 import { describeOffer, type Offer } from "../game/progression";
 import { fusionHint } from "../game/fusion";
+import { describeHeirloom } from "../game/inheritance";
 import type { Session } from "../game/Session";
 import type { SoundSink } from "../feel/Feel";
 import { viewHeightFor } from "../render/viewFit";
@@ -18,7 +19,7 @@ import { CHEST_ICON, drawPixelArt } from "../render/markers";
 import { RELIC_ART } from "../render/RelicView";
 import { shortNumber } from "../util/format";
 import { button, clock, el, keyLabel } from "./dom";
-import { bannerLeft, legacyTitle, signature } from "./legacyUi";
+import { bannerLeft, legacyCard, legacyTitle } from "./legacyUi";
 import { LoadoutBar, iconImage, offerIcon } from "./LoadoutBar";
 import { version } from "../../package.json";
 import { endTitle, runRecord, sourceName, dpsText, modeName, towerText } from "./runRecord";
@@ -781,10 +782,10 @@ export class GameUi {
         this.synergyRows(card, offer.id, -MERGED_AWAY * (offer.star - offer.from - 1));
       else if (offer.kind === "inherit" && offer.what === "soldier" && offer.before === 0)
         this.synergyRows(card, offer.id, 1);
-      if (d.lines) towerLines(card, d.lines);
+      if (d.lines && offer.kind !== "inherit") towerLines(card, d.lines);
       el(card, "span", "ui-card-text", d.text);
-      if (d.note) el(card, "span", "ui-card-note", d.note);
-      if (offer.kind === "inherit") signature(card, offer.from);
+      if (offer.kind === "inherit") legacyCard(card, describeHeirloom(offer));
+      else if (d.note) el(card, "span", "ui-card-note", d.note);
       const fusion =
         offer.kind === "weapon" || offer.kind === "passive" ? fusionHint(offer, s.loadout) : null;
       if (fusion)

@@ -192,11 +192,12 @@ describe("in words", () => {
     const loadout = fresh();
     const [weapon, soldier, passive] = cards(loadout).map(describeOffer);
     expect(weapon).toMatchObject({ title: "火球投擲", tag: "直接學會 Lv 3" });
+    expect(weapon.lines).toEqual([{ name: "已練到 Lv 3", text: "火球數 +1；傷害與爆炸範圍提升" }]);
     expect(soldier.tag).toBe("★2 直接入隊");
     expect(soldier.lines).toHaveLength(1);
-    expect(passive.tag).toBe("直接學會 Lv 2");
+    expect(passive).toMatchObject({ tag: "直接學會 Lv 2", text: "每級：武器範圍 +10%" });
     for (const d of [weapon, soldier, passive]) {
-      expect(d.note).toBe("遺志：聖騎士，倒於 08:42");
+      expect(d.note).toBe("聖騎士，倒於 08:42");
       expect(d.text.length).toBeGreaterThan(3);
     }
     loadout.weapons.set("fireball", 1);
@@ -215,9 +216,9 @@ describe("in words", () => {
 
   it("lists what a banner holds", () => {
     expect(bequest(BANNER)).toEqual([
-      { what: "weapon", id: "fireball", level: 5 },
-      { what: "soldier", id: "footman", level: 3 },
-      { what: "passive", id: "area", level: 4 },
+      { what: "weapon", id: "fireball", name: "火球投擲" },
+      { what: "soldier", id: "footman", name: SOLDIERS.footman.name },
+      { what: "passive", id: "area", name: PASSIVES.area.name },
     ]);
     expect(bequest({ ...BANNER, soldier: null, passive: null })).toHaveLength(1);
   });

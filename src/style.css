@@ -2645,8 +2645,8 @@ html {
 .stage-legacy-flag,
 .ui-legacy-flag {
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   image-rendering: pixelated;
 }
 
@@ -2671,12 +2671,18 @@ html {
   color: #a9cdf4;
 }
 
+/* Narrow enough to stay beside the table of damage on a small laptop: the panel grows by this much. */
+.ui-merit.legacy {
+  max-width: 340px;
+  text-align: center;
+}
+
 .ui-legacy {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  max-width: 320px;
+  align-self: stretch;
   margin-top: 4px;
   padding-top: 8px;
   border-top: 1px solid var(--ui-line);

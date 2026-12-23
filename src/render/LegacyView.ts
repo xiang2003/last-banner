@@ -13,8 +13,13 @@ const CLOTH_W = 1.3;
 const CLOTH_H = 1.75;
 /** How much of the cloth hangs free before the raising begins. */
 const FURLED = 0.42;
-/** The ring to stand in shows from this far off (m), and is all there at half of it. */
+/** The ring to stand in shows from this far off (m), and is all there at half of it; the beam fades as it does. */
 const RING_SEEN = 12;
+/** What is left of the beam once the ring is all there: it must not hide who stands in it. */
+const BEAM_NEAR = 0.25;
+/** No tree or rock within this distance (m) of a spot this far before the banner: it would hide it. */
+const CLEARING = 4.6;
+const CLEARING_AHEAD = 1.2;
 const ARC_PARTS = 72;
 
 const COLD = new THREE.Color(0x7fc0ff);
@@ -152,6 +157,10 @@ export class LegacyView {
   private readonly cloths = new Map<HeroId, { torn: THREE.Texture; whole: THREE.Texture }>();
   /** Where the cloth's points hang when it is still. */
   private readonly still: Float32Array;
+  /** How much of the ring shows, by how near the hero is (0..1). */
+  private near = 0;
+  /** The trees and rocks left out of sight for this run's banner. */
+  private hidden: { scenery: THREE.BatchedMesh; pieces: number[] } | null = null;
 
   constructor(private readonly legacy: Legacy) {
     const wood = new THREE.MeshLambertMaterial({ color: 0x8a6238 });
@@ -201,10 +210,28 @@ export class LegacyView {
         x: () => legacy.x,
         z: () => legacy.z,
         serial: () => 1,
+        level: () => 1 - (1 - BEAM_NEAR) * this.near,
       },
       { capacity: 1, beam: 0x5aa8f0, ring: 0xbfe4ff, radius: 0.3 },
     );
     this.group.add(this.spot, this.beacon.group);
+  }
+
+  /** A new run begins on `scenery`: nothing of it hides the banner. */
+  clear(scenery: THREE.Object3D | undefined): void {
+    for (const i of this.hidden?.pieces ?? []) this.hidden!.scenery.setVisibleAt(i, true);
+    this.hidden = null;
+    const { banner, x, z } = this.legacy;
+    if (!banner || !(scenery instanceof THREE.BatchedMesh)) return;
+    const m = new THREE.Matrix4();
+    const pieces: number[] = [];
+    for (let i = 0; i < scenery.instanceCount; i++) {
+      const at = scenery.getMatrixAt(i, m).elements;
+      if (Math.hypot(at[12] - x, at[14] - z - CLEARING_AHEAD) > CLEARING) continue;
+      scenery.setVisibleAt(i, false);
+      pieces.push(i);
+    }
+    this.hidden = { scenery, pieces };
   }
 
   private clothsOf(hero: HeroId): { torn: THREE.Texture; whole: THREE.Texture } {
@@ -222,6 +249,8 @@ export class LegacyView {
     this.group.visible = banner !== null;
     if (!banner) return;
     this.spot.position.set(x, 0, z);
+    const far = Math.hypot(hx - x, hz - z);
+    this.near = Math.min(1, Math.max(0, (2 * (RING_SEEN - far)) / RING_SEEN));
     this.beacon.update(now);
 
     // It comes up slowly at first, as something heavy does.
@@ -232,13 +261,12 @@ export class LegacyView {
     this.cloth.material.map = raised ? whole : torn;
     this.wave(now, FURLED + (1 - FURLED) * up);
 
-    const far = Math.hypot(hx - x, hz - z);
-    const seen = Math.min(1, Math.max(0, (2 * (RING_SEEN - far)) / RING_SEEN));
-    const ring = raised ? 0 : seen * (raising ? 0.75 : 0.3 + 0.08 * Math.sin(now * 3));
+    const ring = raised ? 0 : this.near * (raising ? 0.75 : 0.3 + 0.08 * Math.sin(now * 3));
     this.ring.visible = ring > 0;
     this.ring.material.color.copy(COLD).multiplyScalar(ring);
     this.arc.visible = !raised && progress > 0;
-    this.arc.material.color.copy(COLD).lerp(WARM, up);
+    // Cold for as long as it is a struggle, warm toward the end.
+    this.arc.material.color.copy(COLD).lerp(WARM, progress ** 3);
     this.arc.geometry.setDrawRange(0, 6 * Math.ceil(progress * ARC_PARTS));
   }
 

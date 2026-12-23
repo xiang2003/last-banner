@@ -107,27 +107,20 @@ export function inherit(loadout: Loadout, gift: Heirloom): void {
   }
 }
 
-/** One thing a banner holds, at the level (★) it had when its army fell. */
+/** One thing a banner holds. */
 export interface Bequest {
   what: Heirloom["what"];
   id: Heirloom["id"];
-  level: number;
+  name: string;
 }
 
-/** All that `banner` holds, in the order of its cards. */
+/** All that `banner` holds, in the order of its cards. (How much of it is inherited, the cards say.) */
 export function bequest({ weapon, soldier, passive }: FallenBanner): Bequest[] {
   const out: Bequest[] = [];
-  if (weapon) out.push({ what: "weapon", ...weapon });
-  if (soldier) out.push({ what: "soldier", id: soldier.id, level: soldier.star });
-  if (passive) out.push({ what: "passive", ...passive });
+  if (weapon) out.push({ what: "weapon", id: weapon.id, name: WEAPONS[weapon.id].name });
+  if (soldier) out.push({ what: "soldier", id: soldier.id, name: SOLDIERS[soldier.id].name });
+  if (passive) out.push({ what: "passive", id: passive.id, name: PASSIVES[passive.id].name });
   return out;
-}
-
-/** What an inherited thing is called, and the level or star it has: 「火球投擲 Lv 3」, 「步兵 ★2」. */
-export function heirloomName(what: Heirloom["what"], id: Heirloom["id"], level: number): string {
-  if (what === "soldier") return `${SOLDIERS[id as SoldierId].name} ★${level}`;
-  const def = what === "weapon" ? WEAPONS[id as WeaponId] : PASSIVES[id as PassiveId];
-  return `${def.name} Lv ${level}`;
 }
 
 /** The words on an inheritance's card: what it gives, and from whom. */
@@ -140,7 +133,7 @@ export function describeHeirloom(offer: InheritOffer): {
   lines?: { name: string; text: string }[];
 } {
   const { before, after, from } = offer;
-  const note = `遺志：${whoFell(from)}`;
+  const note = whoFell(from);
   if (offer.what === "soldier") {
     const def = SOLDIERS[offer.id];
     return {
@@ -156,17 +149,20 @@ export function describeHeirloom(offer: InheritOffer): {
   const def = offer.what === "weapon" ? WEAPONS[offer.id] : PASSIVES[offer.id];
   const tag = before === 0 ? `直接學會 Lv ${after}` : `Lv ${before} → Lv ${after}`;
   // What the levels gained bring, each said once.
-  const gains = new Set<string>();
-  for (let l = before + 1; l <= after; l++) gains.add(def.describe(l));
+  const gained = (first: number) =>
+    [...new Set(Array.from({ length: after - first + 1 }, (_, k) => def.describe(first + k)))].join("；");
   if (offer.what === "weapon") {
-    return { title: def.name, tag, text: before === 0 ? def.describe(1) : [...gains].join("；"), note };
+    if (before > 0) return { title: def.name, tag, text: gained(before + 1), note };
+    const lines = after > 1 ? [{ name: `已練到 Lv ${after}`, text: gained(2) }] : undefined;
+    return { title: def.name, tag, text: def.describe(1), note, lines };
   }
   const { awakening } = PASSIVES[offer.id];
+  const each = gained(before + 1);
   const awaken = after === def.levels.length;
   return {
     title: def.name,
     tag: awaken ? `${tag}・覺醒` : tag,
-    text: gains.size === 1 ? `每級：${[...gains][0]}` : [...gains].join("；"),
+    text: after - before > 1 && !each.includes("；") ? `每級：${each}` : each,
     note,
     awaken,
     lines: awaken ? [{ name: `覺醒「${awakening.name}」`, text: awakening.text }] : undefined,

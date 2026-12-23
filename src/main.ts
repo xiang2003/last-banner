@@ -440,6 +440,7 @@ async function main(): Promise<void> {
     assets.wantSoldiers(recruitable(boosts));
     tutorial.reset();
     session.restart(boosts, id, stageId, endless, runMode, progress.data.legacies[stageId]);
+    legacyView.clear(sceneries.get(stageId));
     endingDue = false;
     ui.showOutcome(null);
     ui.visible = true;
