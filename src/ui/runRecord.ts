@@ -1,15 +1,16 @@
 import { SOLDIERS, type FactionId, type SoldierId } from "../content/army";
 import { COLOSSI } from "../content/colossi";
 import { fusionDef } from "../content/fusions";
-import { formInfo } from "../content/evolutions";
+import { formInfo, type FormId } from "../content/evolutions";
 import { dailyCurseText, dailyFor } from "../content/daily";
 import { HEROES } from "../content/heroes";
+import { mountName, type MountId } from "../content/mounts";
 import { rankName } from "../content/ranks";
 import { BOONS, type BoonId } from "../content/secrets";
 import { STAGES } from "../content/stages";
 import { OMENS, type OmenId } from "../content/omens";
 import { BLESSINGS } from "../content/tower";
-import { PASSIVES, WEAPONS } from "../content/upgrades";
+import { PASSIVES, WEAPONS, type WeaponId } from "../content/upgrades";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Session } from "../game/Session";
 import { STAR_SOURCE } from "../game/tower/laws";
@@ -24,13 +25,20 @@ export function sourceName(s: Session, r: MeterRow): string {
   if (r.kind === "soldier") return SOLDIERS[r.id as SoldierId].name;
   if (r.kind === "omen") return `象・${OMENS[r.id as OmenId].name}`;
   if (r.kind === "colossus") return `化身・${COLOSSI[r.id as FactionId].name}`;
+  if (r.kind === "mount") return `坐騎・${mountName(r.id as MountId)}`;
   if (r.kind === "awaken") return `✧${PASSIVES[r.id as keyof typeof PASSIVES].awakening.name}`;
   if (r.id === STAR_SOURCE) return "墜星";
   if (r.kind === "secret") return `秘・${BOONS[r.id as BoonId].name}`;
   if (isFusion(r.id)) return `◆${fusionDef(r.id).name}`;
   const id = r.id as keyof typeof WEAPONS;
-  const form = s.evolvedForm(id);
+  // (What was fused into something else goes on in its last form.)
+  const form = s.evolvedForm(id) ?? keptForm(s, id);
   return form ? `✦${formInfo(id, form).name}` : WEAPONS[id].name;
+}
+
+/** The form weapon `id` goes on in beside a fused skill, if it does. */
+function keptForm(s: Session, id: WeaponId): FormId | undefined {
+  return [...s.loadout.remnants.values()].flat().find((r) => r.weapon === id)?.form;
 }
 
 /** How the run ended, as the end panel's title. */
@@ -78,7 +86,10 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   if (s.mode.daily) lines.push(`詛咒：${dailyCurseText(dailyFor(s.mode.daily.date))}`);
   const weapons = [...s.weaponLevels()].map(([id, level]) => {
     const fusion = s.fusedSkill(id);
-    if (fusion) return `◆${fusionDef(fusion).name}`;
+    if (fusion) {
+      const kept = s.remnantsOf(id).map((r) => `＋${formInfo(r.weapon, r.form).name}`);
+      return `◆${fusionDef(fusion).name}${kept.join("")}`;
+    }
     const form = s.evolvedForm(id);
     return form ? `✦${formInfo(id, form).name}` : `${WEAPONS[id].name} ${level}`;
   });
@@ -96,7 +107,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   const total = s.meter.total;
   if (total > 0) {
     lines.push("傷害：");
-    const rows = (["weapon", "awaken", "secret", "soldier", "omen", "colossus"] as const)
+    const rows = (["weapon", "awaken", "secret", "mount", "soldier", "omen", "colossus"] as const)
       .flatMap((kind) => s.meter.list(kind))
       .filter((r) => r.damage > 0)
       .toSorted((a, b) => b.damage - a.damage);

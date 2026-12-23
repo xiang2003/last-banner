@@ -6,6 +6,7 @@ import { fusionDef, type FusionId } from "../content/fusions";
 import type { PixelArt } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS, formIcon } from "../content/loadoutIcons";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
+import { remnantText, type Remnant } from "../game/fusion";
 import type { Offer } from "../game/progression";
 import { drawPixelArt } from "../render/markers";
 import { el } from "./dom";
@@ -27,6 +28,8 @@ export interface Slot {
   state: SlotState;
   /** Shown on hover. */
   title: string;
+  /** 殘響: icons of the evolved forms that go on beside a fused skill. */
+  remnants?: string[];
 }
 
 /** What the bar shows: the hero's weapons, its passives, and endless mode's extras as text. */
@@ -44,6 +47,8 @@ export interface LoadoutInput {
   evolved: (id: WeaponId) => FormId | undefined;
   /** The fused skill in a weapon's slot. */
   fused?: (id: WeaponId) => FusionId | undefined;
+  /** The evolved forms that go on beside it. */
+  remnants?: (id: WeaponId) => readonly Remnant[];
   awakened: (id: PassiveId) => boolean;
   boosts: number;
   curses: readonly CurseId[];
@@ -62,7 +67,14 @@ export function loadoutView(input: LoadoutInput): LoadoutView {
     const fusion = input.fused?.(id);
     if (fusion) {
       const { name, text } = fusionDef(fusion);
-      return { icon: `x:${fusion}`, badge: "◆", state: "fused", title: `${name}（融合技）\n${text}` };
+      const kept = input.remnants?.(id) ?? [];
+      return {
+        icon: `x:${fusion}`,
+        badge: "◆",
+        state: "fused",
+        title: `${name}（融合技）\n${text}\n${remnantText(kept)}`,
+        remnants: kept.map((r) => `f:${r.weapon}:${r.form}`),
+      };
     }
     const form = input.evolved(id);
     if (form) {
@@ -206,7 +218,11 @@ export class LoadoutBar {
       const tile = el(row, "div", `ui-slot ui-slot-${slot.state}`);
       tile.title = slot.title;
       tile.append(iconImage(slot.icon, "ui-slot-icon", slot.title.split("\n")[0]));
-      el(tile, "span", "ui-slot-badge", slot.badge);
+      // What goes on beside a fused skill takes the place of the badge (its frame tells what it is).
+      if (slot.remnants?.length) {
+        const kept = el(tile, "span", "ui-slot-remnants");
+        for (const icon of slot.remnants) kept.append(iconImage(icon, "ui-slot-remnant", ""));
+      } else el(tile, "span", "ui-slot-badge", slot.badge);
     }
     return row;
   }

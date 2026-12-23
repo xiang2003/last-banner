@@ -1,6 +1,6 @@
 import { BLOWS, COLOSSUS_IDS } from "../content/colossi";
 import type { ColossusCue } from "../game/colossus/colossusCues";
-import { FIGURES } from "./colossusFigures";
+import { COLOSSUS_LOOKS } from "./colossusLooks";
 import type { Effects } from "./Effects";
 import type { Spectacle } from "./spectacles";
 import { MARK } from "./vfx/Marks";
@@ -14,7 +14,7 @@ import { SPARK, sparkLook } from "./vfx/Sparks";
 const { cos, sin } = Math;
 
 /** The light the giant of faction `k` (its place in COLOSSUS_IDS) is made of. */
-const lightOf = (k: number): Tone => toneOf(FIGURES[COLOSSUS_IDS[k | 0] ?? "kingdom"].light);
+const lightOf = (k: number): Tone => toneOf(COLOSSUS_LOOKS[COLOSSUS_IDS[k | 0] ?? "kingdom"].light);
 
 const MOTE = sparkLook({
   color: 0xffffff,

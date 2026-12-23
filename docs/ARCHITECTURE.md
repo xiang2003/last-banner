@@ -180,6 +180,8 @@ renderer.setAnimationLoop
 - **力**：朝目標的期望速度 + 與鄰居重疊產生的分離速度；速度以指數平滑趨近。
 - **位置鬆弛**：每幀直接移除 50% 的重疊量。只用速度時，整群往英雄擠會壓過分離力，模型會陷進彼此（測試抓到過：200 隻有 224 對重疊）。
 - **英雄禁區**：敵人不會進入英雄半徑內，會圍成一圈。
+- **擠開**（`game/squeeze.ts`）：英雄與士兵各有一個 `Body`（位置、這一步走了多遠、重量）。`makeWay` 決定誰讓路：普通敵人只往走動方向的兩旁讓開，不會被帶著往前；站位（`Stand`）不低於身體重量的精英與首領不動，改由 `backX`／`backZ` 把身體擋回去並帶它繞過去；身體沒有走動時，敵人一律停在圓外。`pressed` 是擠過多少人，英雄依它放慢。
+- **擊退遞減**：`damage()` 與 `shove()` 都經過 `push()`，累積的推力越多，下一次越弱（`BALANCE.enemy.brace`）；死掉的敵人不受影響。
 - 離英雄太遠的敵人（衝刺中除外，Boss 也一樣）重新放到外圈，避免 Boss 落在畫面外追不上。
 - **受傷與死亡**：`damage()` 扣血、擊退（乘上種類倍率）、閃白；`invulnerable` 時只閃白不扣血，也不會被選為目標。致死時播死亡動畫，屍體保留一段時間後下沉，再以「與最後一隻交換」移除，陣列保持緊密（`uid` 不變，用 `indexOf(uid)` 找回）。
 - **其他**：`chill()` 減速、`raise()` 把附近可復活的屍體救回來（死靈法師）、`crumble()` 讓雜兵直接倒下、不算擊殺（巫妖王出場與倒下時）。
@@ -226,7 +228,14 @@ renderer.setAnimationLoop
   - 萬軍化身：
     - `src/content/colossi.ts`：所有數值、七尊的名稱與說明。`src/game/colossus/Colossus.ts`：軍勢、呼叫、走位、出手、結束；`greatMoves.ts`：七個大招，各是一個小函式；`colossusCues.ts`：提示名稱。
     - `src/game/army/Army.ts` 的 `gather`／`release`：士兵進入與離開巨像。`Session` 只轉交傷害、更新與重置。
-    - `src/render/colossusFigures.ts`（方塊表）與 `ColossusView.ts`（姿勢與繪製，三次繪製呼叫）；`colossusSpectacles.ts`、`src/feel/colossusResponses.ts` 是特效與音效；`src/ui/ColossusButton.ts` 是按鈕兼量表。
+    - 外觀：`src/content/colossi.ts` 的 `unit` 是素材包的模型；`src/render/colossusLooks.ts` 列出每尊的光色與每一招用哪個動畫片段的哪一段（`lands` 是打中的那一刻，`shareAt` 讓它落在規則算傷害的時間）；`ColossusView.ts` 放大模型、把飾色換成陣營的光、描邊，擋到英雄時變半透明（深度分身避免看見內部），腳下的圈是剩餘時間。`src/render/groundLight.ts` 的圈與弧和坐騎共用。
+    - 化身的模型在軍隊有了士兵之後就先載入並編譯（`main.ts` 的 `foreseeColossus`），第一次合體才不會卡住。
+    - `colossusSpectacles.ts`、`src/feel/colossusResponses.ts` 是特效與音效；`src/ui/ColossusButton.ts` 是按鈕兼量表。
+  - 坐騎：
+    - `src/content/mounts.ts`：所有數值、五種巨獸的特性與文字。`src/game/mounts/Mounts.ts`：跪下、騎上、踩踏、承受傷害、散架；`mountCues.ts`：提示名稱。
+    - 掛鉤：`Session` 在精英倒下時問 `mounts.fell()`，是巨獸就不留屍體；`Hero.guard` 把傷害轉給坐騎；`Mounts.pace` 改變英雄的速度；`Director` 在騎乘時讓敵人從前方更快出現（`MOUNT.rush`），之後補回來；`Army` 讓士兵離遠一點；`EnemySwarm.fling` 讓被踩死的身體飛出去。
+    - `src/render/MountView.ts`、`mountSpectacles.ts`、`src/feel/mountResponses.ts` 是外觀、特效與音效；畫面外的箭頭用 `markers.ts` 的馬蹄鐵；騎過哪幾種存在 `SaveData.mounts`，舊存檔讀成空的。
+    - 模擬：`SIM_MOUNTS=none` 不讓巨獸跪下；`src/game/mounts.sim.test.ts` 比較騎與不騎。
   - 天降異象：
     - 規則：`src/content/omens.ts`（時間、文字、數值）、`src/game/omens/`（`OmenSchedule` 決定何時和哪一種，`Omens` 負責預告、進行、在塔裡暫停和還原，每種異象一個檔案）。`Session` 只問它四件事：`steer`（移動）、`pace`（敵人的時間）、`silent`（武器）、`died`（有人倒下）；`RunMode.calm` 是不放異象的一局。
     - 敵群的鉤子：`EnemySwarm` 的 `mark`（每個敵人一格備註）、`heading`（追擊方向）、`blind`（看不見英雄的距離）、`lookOf`（借用模型）；`Army.fury`（兵種攻速）。見過的異象存在 `SaveData.omens`，舊存檔讀成空的。
@@ -246,6 +255,7 @@ renderer.setAnimationLoop
     - `src/content/fusions.ts`：配方、文字、數值與融合之核的掉落率。`src/content/fusionIcons.ts`：圖示。
     - `src/game/fusion.ts`：規則（純函式）：哪些配方達成、消耗什麼、卡片提示、抽卡權重、融合之核何時掉。`Session.ts` 只負責公告、掉落與開啟選單。
     - `src/game/weapons/fused/`：每種融合技一個檔案，由 `createFused(id)` 建立；`Weapon.fusion` 標明它是融合技。
+    - 殘響：`Loadout.remnants` 記下每一格留下的型態（`fuse()` 填入，魂晶的 `evolve` 選項帶著 `into` 時補上）。`Session.syncRemnants` 為每一種造一把真的進化武器，`wield` 讓它和融合技一起出手，只是傷害與治療乘上 `REMNANT.power`。
     - `src/render/fusionSpectacles.ts`：融合技的畫面，併入 `SPECTACLES`。`src/ui/RecipeList.ts`：暫停選單的配方表。
     - `src/game/fusion.sim.test.ts` 與 `src/test-support/powerArena.ts`：威力測量，屬於 `npm run sim`。
   - 選定後 `Loadout.evolved` 記下型態，`syncLoadout` 發現 `weapon.form` 不同就 `clear()` 舊武器、用 `createEvolved(form)` 換上新的。進化後的武器仍實作同一個 `Weapon` 介面，Session 不需要分辨。
@@ -263,9 +273,9 @@ renderer.setAnimationLoop
   - **讓路**：每名兵種移動後若在英雄 0.95 公尺內（英雄半徑 + 兵種半徑，小於盾牆圈），就沿英雄中心向外推到圈上。要繞過英雄的兵種因此沿圈滑過去，英雄走進隊伍時兵種被推開；英雄的位置只由輸入決定，從不被兵種影響。
   - **索敵**：近戰兵從自己的陣形位置找最近敵人，在「走出去的距離」內就上前攻擊；遠程兵原地射擊射程內最近的敵人。
   - **攻擊**：近戰直接傷害（有順劈範圍的打一圈）；遠程由 `Projectiles` 發射，碰到敵人或落地時結算。攻擊動畫依冷卻加速，保證在下一擊前播完。
-  - **阻擋與受傷**：存活兵種寫進 `Blockers`（位置、半徑），敵群移動時被推出圓外，並記錄每個兵種被幾隻敵人碰到（`touching`）與這些敵人的接觸傷害總和（`pressure`）。兵種每秒受到 `pressure × 1.5`，超過 3 隻時按比例只算 3 隻，所以大隻的敵人更痛。傷害再乘上陣形、王國羈絆、兵種自身護甲（盾衛）、符文光環。
+  - **阻擋與受傷**：存活兵種寫進 `Blockers`（位置、半徑），依 `squeeze.ts` 的規則互相讓路，並記錄每個兵種被幾隻敵人碰到（`touching`）與這些敵人的接觸傷害總和（`pressure`）。兵種每秒受到 `pressure × 1.5`，超過 3 隻時按比例只算 3 隻，所以大隻的敵人更痛。傷害再乘上陣形、王國羈絆、兵種自身護甲（盾衛）、符文光環。
   - **回血**：最後一次受傷 3 秒後才每秒回 4%；精靈 6 名羈絆讓兵種戰鬥中也回血。
-  - **殘旗與復活**：兵種倒下時記下 `respawnAt`（12 秒 × 戰地醫官 × 矮人羈絆，最短 3 秒），時間到就在英雄身旁滿血站起；冷卻中英雄走上旗子（倒下 1 秒後、0.8 公尺內）可立刻以一半生命扶起。兵種不再因倒下而離開 Roster。
+  - **殘旗與復活**：兵種倒下時 `Soldier.falls` 加一並記下 `respawnAt`（`Army.respawnTime(falls)`：12 秒起，每多倒一次加 6 秒，最多 60 秒，再乘戰地醫官與矮人羈絆，最短 3 秒），時間到就在英雄身旁以 40% 生命站起；冷卻中英雄走上旗子（倒下 1 秒後、0.8 公尺內）可立刻以一半生命扶起。兵種不再因倒下而離開 Roster。
   - **支援兵種**：牧師治療範圍內最殘血的隊友（含英雄）；德魯伊一次回復範圍內所有隊友與英雄；光環（戰鼓手攻速、符文祭司減傷）同種取最強、不疊加。獸人薩滿的攻擊是連鎖閃電，林地守衛打中的敵人會被減速。
   - **羈絆**：陣營（`FACTIONS`）與職業（`CLASSES`）是同一種資料形狀，合稱 `SynergyId`。`Army.synergyCount` 計算人數（陣營另加英雄紋章 `HERO_EMBLEM`），`tierFor` 換算層級；職業的效果在 `classFx` 疊到 `Soldier.fx`（`mergeFx`，數值取大者），其餘在 `damageTakenMul`、`attackSpeed`、`supportRange` 等處讀層級。介面在 `ui/SynergyPanel.ts`，圖示是 `content/icons.ts` 的像素圖，經 `drawPixelArt` 畫成圖片。
   - **升星特性**：`STAR_TRAITS`（content/army.ts）定義每種兵種 ★2／★3 的特性，`traitsAt` 合併成 `TraitFx` 存在 `Soldier.fx`。Army 的 `hitEnemy` 統一套用減速、定身、易傷、擊退與對精英加傷；投射物把命中與落地交回 Army（`ShotHooks`），由 Army 處理彈跳、集束爆炸與燃燒地面（Army 內的 zone 陣列）。EnemySwarm 提供 `root`、`expose`、`shove`。

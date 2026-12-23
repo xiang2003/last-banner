@@ -27,6 +27,10 @@ import { LAWS, LAW_IDS } from "../content/tower";
 import { SimPool, type PlayJob } from "./sim/pool";
 import { BUILT_TYPES, type Picks, type RunResult } from "./sim/run";
 
+// On foot: the bot never misses a giant to ride, people do. What a ride is worth has a test of its own
+// (mounts.sim.test.ts). SIM_MOUNTS=all brings them in.
+process.env.SIM_MOUNTS ??= "none";
+
 // Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss, SIM_ONLY=demon,
 // SIM_ONLY=lizard, SIM_ONLY=celestial, SIM_ONLY=citadel, SIM_ONLY=ranks, SIM_ONLY=endless or SIM_ONLY=tower,
 // SIM_HERO=paladin, SIM_ENTRY=720 (tower: the run's time at which it goes in),

@@ -6,9 +6,11 @@ import {
   type VatClip,
   type VatData,
 } from "../render/vat";
+import { BALANCE } from "../content/balance";
 import { defaultRng, type Rng } from "../util/rng";
 import { turnToward, yawToward } from "./angles";
 import { SpatialHash } from "./SpatialHash";
+import { carryTo, makeWay, newBody, type Body, type Stand } from "./squeeze";
 import type { MeterKind } from "./DamageMeter";
 
 /** One enemy type as the swarm sees it (built from content/enemies.ts by game/enemies/kinds.ts). */
@@ -60,14 +62,12 @@ export interface SwarmOptions {
 }
 
 /**
- * Other bodies the swarm cannot walk through (the hero's soldiers). The swarm pushes enemies out
- * of each circle and counts, per blocker, the living enemies touching it.
+ * Other bodies the swarm cannot walk through (the hero's soldiers). The swarm keeps enemies out of
+ * each circle (see game/squeeze) and counts, per blocker, the living enemies touching it.
  */
 export interface Blockers {
   count: number;
-  x: Float32Array;
-  z: Float32Array;
-  radius: Float32Array;
+  bodies: Body[];
   /** Written by `update`: enemies within contact reach of each blocker. */
   touching: Uint16Array;
   /** Written by `update`: summed contact damage of those enemies. */
@@ -109,6 +109,8 @@ const SINK_TIME = 0.4;
 const SINK_DEPTH = 1.0;
 /** How high a thrown enemy flies at the top of its arc. */
 const TOSS_HEIGHT = 3;
+/** …when it flies this long (s); on a shorter flight it does not get so high. */
+const TOSS_FULL = 0.8;
 const MAX_NEAREST = 64;
 /** Speed multiplier while chilled (frost weapons). */
 const CHILL_SLOW = 0.5;
@@ -157,6 +159,8 @@ export class EnemySwarm {
   /** Where the hero was at the last update (stealthy enemies show only near it). */
   private heroX = 0;
   private heroZ = 0;
+  /** The hero as a body in the crowd: what holds it up, as of the last step. */
+  readonly hero: Body = newBody();
   /** Added to every hit's knock-back while set (餘波: the hero's weapons push harder). */
   extraKnockback = 0;
   readonly x: Float32Array;
@@ -187,6 +191,9 @@ export class EnemySwarm {
   private readonly corpseUntil: Float32Array;
   private readonly chillUntil: Float32Array;
   private readonly staggerUntil: Float32Array;
+  /** How firmly it stands for having been pushed (0–1), as of when (see BALANCE.enemy.brace). */
+  private readonly braced: Float32Array;
+  private readonly bracedAt: Float32Array;
   private readonly rootUntil: Float32Array;
   private readonly exposeUntil: Float32Array;
   /** Poison (the lizardfolk's venom): until when, damage per second, and who applied it. */
@@ -321,6 +328,8 @@ export class EnemySwarm {
     this.corpseUntil = f32();
     this.chillUntil = f32();
     this.staggerUntil = f32();
+    this.braced = f32();
+    this.bracedAt = f32();
     this.rootUntil = f32();
     this.exposeUntil = f32();
     this.venomUntil = f32();
@@ -372,6 +381,8 @@ export class EnemySwarm {
       this.corpseUntil,
       this.chillUntil,
       this.staggerUntil,
+      this.braced,
+      this.bracedAt,
       this.rootUntil,
       this.exposeUntil,
       this.venomUntil,
@@ -428,10 +439,14 @@ export class EnemySwarm {
     return -1;
   }
 
-  /** Add one enemy of `kind` on the spawn ring around (cx, cz). Returns its index, or -1 when full. */
-  spawn(cx: number, cz: number, hp: number, kind = 0): number {
+  /**
+   * Add one enemy of `kind` on the spawn ring around (cx, cz): anywhere on it, or within `half` of
+   * `heading` (radians). Returns its index, or -1 when full.
+   */
+  spawn(cx: number, cz: number, hp: number, kind = 0, heading = 0, half = Math.PI): number {
     const { spawnRadiusMin: r0, spawnRadiusMax: r1 } = this.opts;
-    const a = this.rng() * Math.PI * 2;
+    const roll = this.rng();
+    const a = half < Math.PI ? heading + (roll * 2 - 1) * half : roll * Math.PI * 2;
     const r = r0 + this.rng() * (r1 - r0);
     return this.spawnAt(cx + Math.cos(a) * r, cz + Math.sin(a) * r, hp, kind, cx, cz);
   }
@@ -460,6 +475,7 @@ export class EnemySwarm {
     this.invulnerable[i] = 0;
     this.chillUntil[i] = 0;
     this.staggerUntil[i] = 0;
+    this.braced[i] = 0;
     this.rootUntil[i] = 0;
     this.exposeUntil[i] = 0;
     this.venomUntil[i] = 0;
@@ -506,6 +522,7 @@ export class EnemySwarm {
         this.corpseUntil,
         this.chillUntil,
         this.staggerUntil,
+        this.bracedAt,
         this.rootUntil,
         this.exposeUntil,
         this.venomUntil,
@@ -560,14 +577,7 @@ export class EnemySwarm {
 
     const kind = this.kinds[this.kind[i]];
     if (kind.staggers && this.extraKnockback > 0) this.staggerUntil[i] = now + STAGGER_TIME;
-    const push = (this.opts.knockback + this.extraKnockback) * this.give(i);
-    if (push > 0) {
-      const dx = this.x[i] - fromX;
-      const dz = this.z[i] - fromZ;
-      const d = Math.hypot(dx, dz) || 1;
-      this.vx[i] += (dx / d) * push;
-      this.vz[i] += (dz / d) * push;
-    }
+    this.push(i, fromX, fromZ, this.opts.knockback + this.extraKnockback);
     if (this.hp[i] > 0) return false;
     this.state[i] = DYING;
     this.corpseUntil[i] = now + this.opts.corpseTime;
@@ -577,6 +587,11 @@ export class EnemySwarm {
     if (this.venomUntil[i] > now)
       this.onVenomDeath?.(this.x[i], this.z[i], this.venomDps[i], this.venomBy[i]);
     return true;
+  }
+
+  /** Enemy `i` has died but leaves no body here (a giant on its knees is drawn by its own view). */
+  vanish(i: number): void {
+    if (this.state[i] === DYING) this.corpseUntil[i] = this.time.value;
   }
 
   /**
@@ -697,6 +712,13 @@ export class EnemySwarm {
     this.root(i, now + seconds + daze);
   }
 
+  /** The body of enemy `i`, which has just died, flies on for `seconds` as fast as it was pushed. */
+  fling(i: number, seconds: number): void {
+    if (this.state[i] !== DYING) return;
+    this.tossUntil[i] = this.time.value + seconds;
+    this.tossSeconds[i] = seconds;
+  }
+
   isWarded(i: number): boolean {
     return this.wardUntil[i] > this.time.value && this.wardHp[i] > 0;
   }
@@ -715,12 +737,30 @@ export class EnemySwarm {
     if (!this.isAlive(i)) return;
     const kind = this.kinds[this.kind[i]];
     if (kind.staggers && speed > 0) this.staggerUntil[i] = this.time.value + STAGGER_TIME;
-    const push = speed * this.give(i);
+    this.push(i, fromX, fromZ, speed);
+  }
+
+  /** Every push makes the next one count for less, for a while; the dead fly as far as they are sent. */
+  private push(i: number, fromX: number, fromZ: number, speed: number): void {
+    if (speed <= 0) return;
+    const { full, most, seconds } = BALANCE.enemy.brace;
+    const now = this.time.value;
+    const braced = Math.max(0, this.braced[i] - (now - this.bracedAt[i]) / seconds);
+    this.braced[i] = Math.min(1, braced + speed / full);
+    this.bracedAt[i] = now;
+    const push = speed * this.give(i) * (this.hp[i] > 0 ? 1 - most * braced : 1);
     const dx = this.x[i] - fromX;
     const dz = this.z[i] - fromZ;
     const d = Math.hypot(dx, dz) || 1;
     this.vx[i] += (dx / d) * push;
     this.vz[i] += (dz / d) * push;
+  }
+
+  /** Who can move enemy `i` out of the way by walking (see game/squeeze). */
+  private stand(i: number): Stand {
+    const kind = this.kinds[this.kind[i]];
+    if (kind.staggers) return 2;
+    return kind.raisable && this.scale[i] <= kind.scale * GIANT_FROM ? 0 : 1;
   }
 
   /** How much enemy `i` gives way to a push: one an omen has swollen to a giant hardly does. */
@@ -751,6 +791,7 @@ export class EnemySwarm {
       const dz = this.z[i] - z;
       if (dx * dx + dz * dz > r2) continue;
       this.state[i] = ALIVE;
+      this.tossUntil[i] = 0;
       this.hp[i] = hp;
       this.maxHp[i] = hp;
       this.mode[i] = MODE.chase;
@@ -849,7 +890,8 @@ export class EnemySwarm {
   /**
    * Step the simulation. Returns the contact damage of the hardest-hitting living enemy touching
    * the hero (within `contactReach` beyond the keep-out ring), 0 if none; per-blocker contacts go
-   * to `blockers.touching` and `blockers.pressure`.
+   * to `blockers.touching` and `blockers.pressure`. Whom the hero and the blockers walk into makes
+   * way; who does not holds them up (`hero`, `blockers.bodies`).
    */
   update(
     dt: number,
@@ -858,8 +900,14 @@ export class EnemySwarm {
     heroRadius: number,
     contactReach: number,
     blockers?: Blockers,
+    heroWeight: Body["weight"] = 1,
   ): number {
     const now = this.time.value;
+    const { hero } = this;
+    // From where it was after having been held up.
+    carryTo(hero, hx, hz, hero.x + hero.backX, hero.z + hero.backZ);
+    hero.radius = heroRadius;
+    hero.weight = heroWeight;
     this.heroX = hx;
     this.heroZ = hz;
     this.removeExpiredCorpses(now);
@@ -882,9 +930,10 @@ export class EnemySwarm {
 
     for (let i = 0; i < n; i++) {
       if (state[i] !== ALIVE) {
-        // Corpses slide out their knock-back and stop.
-        vx[i] *= friction;
-        vz[i] *= friction;
+        // Corpses slide out their knock-back and stop (once they have come down).
+        const slide = this.tossUntil[i] > now ? 1 : friction;
+        vx[i] *= slide;
+        vz[i] *= slide;
         x[i] += vx[i] * dt;
         z[i] += vz[i] * dt;
         continue;
@@ -995,22 +1044,22 @@ export class EnemySwarm {
       x[i] += vx[i] * dt + px * RELAX;
       z[i] += vz[i] * dt + pz * RELAX;
 
-      // Hard keep-out circle around the hero so the swarm surrounds instead of overlapping.
+      // A keep-out circle around the hero, so that the swarm surrounds it instead of overlapping.
       const keepOut = heroRadius + r;
       const hdx = x[i] - hx;
       const hdz = z[i] - hz;
       const hd2 = hdx * hdx + hdz * hdz;
       if (hd2 < keepOut * keepOut) {
-        const hd = Math.sqrt(hd2) || 1e-4;
-        x[i] = hx + (hdx / hd) * keepOut;
-        z[i] = hz + (hdz / hd) * keepOut;
+        const to = makeWay(x[i], z[i], this.stand(i), (this.uid[i] & 1) === 1, keepOut, hero, dt);
+        x[i] = to.x;
+        z[i] = to.z;
       }
       const touch = keepOut + contactReach;
       if (hd2 <= touch * touch) {
         if (contactDamage > touchDamage) touchDamage = contactDamage;
         if ((k.contactBurn ?? 0) > touchBurn) touchBurn = k.contactBurn!;
       }
-      if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach, contactDamage);
+      if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach, contactDamage, dt);
 
       // Face the hero rather than the jittery velocity, so a jammed crowd still reads as "coming at you".
       if (faceX !== 0 || faceZ !== 0) yaw[i] = turnToward(yaw[i], yawToward(faceX, faceZ), turn);
@@ -1061,10 +1110,12 @@ export class EnemySwarm {
 
   /** How far below the ground enemy `i` is drawn (corpses sink before they vanish), or above it (thrown). */
   sinkOffset(i: number, now: number): number {
-    if (this.state[i] !== DYING) {
-      const left = this.tossUntil[i] - now;
-      return left > 0 ? Math.sin((left / this.tossSeconds[i]) * Math.PI) * TOSS_HEIGHT : 0;
+    const left = this.tossUntil[i] - now;
+    if (left > 0) {
+      const seconds = this.tossSeconds[i];
+      return Math.sin((left / seconds) * Math.PI) * TOSS_HEIGHT * Math.min(1, (seconds / TOSS_FULL) ** 2);
     }
+    if (this.state[i] !== DYING) return 0;
     const sink = (now - (this.corpseUntil[i] - SINK_TIME)) / SINK_TIME;
     return sink > 0 ? -Math.min(1, sink) * SINK_DEPTH : 0;
   }
@@ -1078,22 +1129,30 @@ export class EnemySwarm {
     return dx * dx + dz * dz <= reach * reach;
   }
 
-  /** Push enemy `i` out of every blocker and count contacts. */
-  private collideBlockers(i: number, b: Blockers, r: number, reach: number, damage: number): void {
+  /** Keep enemy `i` out of every blocker and count contacts. */
+  private collideBlockers(
+    i: number,
+    b: Blockers,
+    r: number,
+    reach: number,
+    damage: number,
+    dt: number,
+  ): void {
     const { x, z } = this;
     for (let k = 0; k < b.count; k++) {
-      const keep = b.radius[k] + r;
-      const dx = x[i] - b.x[k];
-      const dz = z[i] - b.z[k];
+      const body = b.bodies[k];
+      const keep = body.radius + r;
+      const dx = x[i] - body.x;
+      const dz = z[i] - body.z;
       const d2 = dx * dx + dz * dz;
       const reach2 = (keep + reach) * (keep + reach);
       if (d2 > reach2) continue;
       b.touching[k]++;
       b.pressure[k] += damage;
       if (d2 < keep * keep) {
-        const d = Math.sqrt(d2) || 1e-4;
-        x[i] = b.x[k] + (dx / d) * keep;
-        z[i] = b.z[k] + (dz / d) * keep;
+        const to = makeWay(x[i], z[i], this.stand(i), (this.uid[i] & 1) === 1, keep, body, dt);
+        x[i] = to.x;
+        z[i] = to.z;
       }
     }
   }

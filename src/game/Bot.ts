@@ -162,6 +162,30 @@ function towardRelic(session: Session): [number, number] | null {
   return way;
 }
 
+/**
+ * A chest is fetched from this far off (m), as an arrow at the screen's edge shows it; with a boss up only
+ * one close by. Below this HP share the bot looks after itself first.
+ */
+const CHEST_SEEK = 25;
+const CHEST_SEEK_DUEL = 6;
+const CHEST_HP = 0.4;
+
+/** The direction of the nearest chest worth the way. */
+function towardChest({ chests, hero }: Session, duel: boolean): [number, number] | null {
+  if (hero.hp < hero.maxHp * CHEST_HP) return null;
+  let way: [number, number] | null = null;
+  let nearest = duel ? CHEST_SEEK_DUEL : CHEST_SEEK;
+  for (let k = 0; k < chests.count; k++) {
+    const dx = chests.x(k) - hero.position.x;
+    const dz = chests.z(k) - hero.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d >= nearest) continue;
+    nearest = d;
+    way = [dx / (d || 1), dz / (d || 1)];
+  }
+  return way;
+}
+
 /** The bot goes to raise the fallen banner above this HP share, and once at it stays above the other. */
 const LEGACY_HP = 0.6;
 const LEGACY_HP_AT_IT = 0.35;
@@ -175,12 +199,66 @@ function towardLegacy({ legacy, hero }: Session): [number, number] | null {
   return [legacy.x - hero.position.x, legacy.z - hero.position.z];
 }
 
+/** The bot walks to a kneeling giant if it can be there in time, and straight up to it from this near (m). */
+const MOUNT_NEAR = 3.5;
+const MOUNT_HP = 0.25;
+/** It lets a crowd turn it aside less than on other ways. */
+const MOUNT_WILL = 4;
+
+/** The direction of the giant on its knees, if it still waits long enough. */
+function towardMount({ mounts, hero }: Session): [number, number] | null {
+  const beast = mounts.kneeling;
+  if (!beast || hero.hp < hero.maxHp * MOUNT_HP) return null;
+  const dx = beast.x - hero.position.x;
+  const dz = beast.z - hero.position.z;
+  const d = Math.hypot(dx, dz) || 1;
+  return d < beast.left * hero.speed * 0.7 ? [dx / d, dz / d] : null;
+}
+
+/** On a mount: how far ahead and how wide the bot looks for a crowd to run down (m). */
+const RUN_LOOK = 14;
+const RUN_WIDTH = 1.9;
+const RUN_BIG = 6;
+
+/** Ride down the course with most enemies on it, keeping on as before a little; gems lie on the way. */
+function runDown({ hero }: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector): void {
+  const { x: hx, z: hz } = hero.position;
+  const before = Math.hypot(move.x, move.z) || 1;
+  const bx = move.x / before;
+  const bz = move.z / before;
+  let best = -Infinity;
+  for (const [cx, cz] of COURSES) {
+    let gain = 1.5 * (cx * bx + cz * bz);
+    const along = (x: number, z: number, worth: number) => {
+      const dx = x - hx;
+      const dz = z - hz;
+      const ahead = dx * cx + dz * cz;
+      if (ahead > 0 && ahead < RUN_LOOK && Math.abs(dx * cz - dz * cx) < RUN_WIDTH)
+        gain += worth * (1 - ahead / RUN_LOOK);
+    };
+    for (let i = 0; i < swarm.count; i++)
+      if (swarm.isAlive(i)) along(swarm.x[i], swarm.z[i], swarm.kinds[swarm.kind[i]].raisable ? 1 : RUN_BIG);
+    for (let g = 0; g < gems.count; g++) along(gems.x[g], gems.z[g], 0.3);
+    if (gain > best) {
+      best = gain;
+      move.x = cx;
+      move.z = cz;
+    }
+  }
+}
+
 /**
  * Make for `way`: of sixteen courses the one that gains most ground for the fewest enemies met, as
  * a player runs round a crowd and not through it. Keeping on as before counts a little, or it would
  * dither at a crowd's corner.
  */
-function makeFor([ox, oz]: [number, number], hero: Hero, swarm: EnemySwarm, move: MoveVector): void {
+function makeFor(
+  [ox, oz]: [number, number],
+  hero: Hero,
+  swarm: EnemySwarm,
+  move: MoveVector,
+  will = 1,
+): void {
   const { x: hx, z: hz } = hero.position;
   const before = Math.hypot(move.x, move.z) || 1;
   const bx = move.x / before;
@@ -197,7 +275,7 @@ function makeFor([ox, oz]: [number, number], hero: Hero, swarm: EnemySwarm, move
       const d2 = dx * dx + dz * dz;
       if (d2 < COURSE_LOOK * COURSE_LOOK) danger += 1 / (d2 + 0.5);
     }
-    const score = cx * ox + cz * oz + 0.3 * (cx * bx + cz * bz) - COURSE_DANGER * danger;
+    const score = will * (cx * ox + cz * oz) + 0.3 * (cx * bx + cz * bz) - COURSE_DANGER * danger;
     if (score > best) {
       best = score;
       move.x = cx;
@@ -208,8 +286,14 @@ function makeFor([ox, oz]: [number, number], hero: Hero, swarm: EnemySwarm, move
 
 function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector, wander: number): void {
   const hero = session.hero;
+  // In the saddle the blows are the giant's to take.
+  if (session.mounts.riding) {
+    runDown(session, swarm, gems, move);
+    return;
+  }
   const relic = towardRelic(session);
-  const out = escape(session.hazards, hero, session.time, relic);
+  const beast = towardMount(session);
+  const out = escape(session.hazards, hero, session.time, relic ?? beast);
   if (out) {
     const d = Math.hypot(out[0], out[1]) || 1;
     move.x = out[0] / d;
@@ -224,8 +308,21 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     makeFor(relic, hero, swarm, move);
     return;
   }
+  if (beast) {
+    const { x, z } = session.mounts.kneeling!;
+    const near = Math.hypot(x - hero.position.x, z - hero.position.z) < MOUNT_NEAR;
+    if (near) [move.x, move.z] = beast;
+    else makeFor(beast, hero, swarm, move, MOUNT_WILL);
+    return;
+  }
+  const duel = duelTarget(swarm, hero) >= 0;
+  const chest = towardChest(session, duel);
+  if (chest) {
+    makeFor(chest, hero, swarm, move);
+    return;
+  }
   // The banner of the army that fell here: a boss comes first.
-  const legacy = duelTarget(swarm, hero) < 0 ? towardLegacy(session) : null;
+  const legacy = duel ? null : towardLegacy(session);
   const legacyFar = legacy ? Math.hypot(legacy[0], legacy[1]) : 0;
   if (legacy && legacyFar > LEGACY_NEAR) {
     makeFor([legacy[0] / legacyFar, legacy[1] / legacyFar], hero, swarm, move);

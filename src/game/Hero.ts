@@ -63,6 +63,8 @@ export class Hero {
    * kingdom's last-stand synergy) and has set `hp` itself.
    */
   onLethal?: () => boolean;
+  /** Takes every blow meant for the hero: the giant it rides (see game/mounts). Null on foot. */
+  guard: ((amount: number) => void) | null = null;
   /** Where hits are reported as moments to feel (set by the session). */
   cues?: Cues;
   /** Burn stacks (0 = not burning); see BALANCE.burn. */
@@ -171,6 +173,7 @@ export class Hero {
     this.rally = null;
     this.overflowShield = 0;
     this.burnMul = 1;
+    this.guard = null;
     this.wings = null;
     this.winged = false;
     this.movedFor = 0;
@@ -178,6 +181,7 @@ export class Hero {
     this.rallied = false;
     this.extinguish();
     this.position.set(0, 0, 0);
+    this.seat(0, 0, 0);
     this.face(0);
     this.mixer.stopAllAction();
     this.active = undefined;
@@ -192,6 +196,11 @@ export class Hero {
   /** Apply damage unless still invulnerable from the last hit. Returns true if it landed. */
   takeDamage(amount: number, now: number): boolean {
     if (!this.alive || now < this.invulnerableUntil) return false;
+    if (this.guard) {
+      this.invulnerableUntil = now + this.stats.invulnerableFor;
+      this.guard(Math.max(1, amount * this.hurtMul - this.armor));
+      return false;
+    }
     if (this.dodge && this.dodgeReady(now)) {
       // 疾風步: the blow whistles past; a moment of invulnerability so the crowd cannot follow up.
       this.dodgeAt = now + this.dodge.cooldown;
@@ -251,7 +260,7 @@ export class Hero {
    * (bosses) may burn the hero to death; ordinary fire stops at BALANCE.burn.floor of max HP.
    */
   ignite(stacks: number, now: number, lethal = false): void {
-    if (!this.alive || stacks <= 0) return;
+    if (!this.alive || this.guard || stacks <= 0) return;
     if (this.burnStacks === 0) {
       this.burnTickAt = now + BURN.tick;
       this.cues?.emit("heroIgnite", this.position.x, this.position.z, 0, stacks);
@@ -259,6 +268,11 @@ export class Hero {
     this.burnStacks = Math.min(this.burnCap, this.burnStacks + stacks);
     this.burnDecayAt = now + BURN.decay;
     if (lethal) this.burnLethal = true;
+  }
+
+  /** Nothing hits the hero until `until`. */
+  spare(until: number): void {
+    this.invulnerableUntil = Math.max(this.invulnerableUntil, until);
   }
 
   /** Put out every stack at once. */
@@ -306,6 +320,7 @@ export class Hero {
   poison(amount: number, now: number): void {
     if (!this.alive) return;
     amount *= this.hurtMul;
+    if (this.guard) return this.guard(amount);
     const absorbed = Math.min(this.shield, amount);
     this.shield -= absorbed;
     const floor = Math.min(this.hp, this.maxHp * POISON.floor);
@@ -358,7 +373,8 @@ export class Hero {
         this.object.rotation.y = this.yaw;
         this.run.timeScale = Math.max(0.5, Math.hypot(move.x, move.z)) * this.speedMul;
       }
-      this.play(moving ? this.run : this.idle);
+      // In the saddle the legs that run are not its own.
+      this.play(moving && !this.guard ? this.run : this.idle);
     }
     // A hit flashes red; burning flickers orange, brighter with more stacks.
     if (now < this.hurtUntil) glow.copy(HURT_COLOR);
@@ -370,6 +386,11 @@ export class Hero {
     } else glow.copy(NO_GLOW);
     for (const m of this.materials) m.emissive.copy(glow);
     this.mixer.update(dt);
+  }
+
+  /** Where the model is drawn: off the hero's place on the ground (m; `y` up, `z` the way it faces). */
+  seat(x: number, y: number, z: number): void {
+    this.model.position.set(x, y, z);
   }
 
   /** Behind the menus the world stands still; only the hero breathes, turned toward the viewer. */

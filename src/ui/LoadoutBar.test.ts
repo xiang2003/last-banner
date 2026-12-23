@@ -73,12 +73,19 @@ describe("a fused skill", () => {
       passives: new Map(),
       evolved: () => undefined,
       fused: (id) => (id === "whirl" ? "bloodTornado" : undefined),
+      remnants: () => [{ weapon: "whirl", form: "bladeStorm" }],
       awakened: () => false,
       boosts: 0,
       curses: [],
     });
     expect(weapons).toEqual([
-      { icon: "x:bloodTornado", badge: "◆", state: "fused", title: expect.stringContaining("噬血龍捲") },
+      {
+        icon: "x:bloodTornado",
+        badge: "◆",
+        state: "fused",
+        title: expect.stringMatching(/^噬血龍捲[^]*殘響/),
+        remnants: ["f:whirl:bladeStorm"],
+      },
     ]);
   });
 });

@@ -16,6 +16,7 @@ import { offerKey } from "./progression";
 import { Session, type RunReport } from "./Session";
 
 const STILL: MoveVector = { x: 0, z: 0 };
+const HURT = BALANCE.hero.hurt;
 
 function makeSession() {
   const { swarm, time } = makeSwarm({ capacity: 400 });
@@ -113,12 +114,12 @@ describe("Session", () => {
     const i = swarm.spawn(0, 0, 1e9);
     place(swarm, i, 0.8, 0);
     session.update(1 / 60, STILL);
-    expect(hero.hp).toBe(BALANCE.hero.maxHp - ENEMIES.skeleton.contactDamage);
+    expect(hero.hp).toBeCloseTo(BALANCE.hero.maxHp - ENEMIES.skeleton.contactDamage * HURT);
     // Still touching, but invulnerable: only regen moves the bar.
     const dt = BALANCE.hero.invulnerableFor / 2;
     session.update(dt, STILL);
     expect(hero.hp).toBeCloseTo(
-      BALANCE.hero.maxHp - ENEMIES.skeleton.contactDamage + BALANCE.hero.regen * dt,
+      BALANCE.hero.maxHp - ENEMIES.skeleton.contactDamage * HURT + BALANCE.hero.regen * dt,
     );
   });
 
@@ -160,12 +161,13 @@ describe("Session", () => {
     session.choose(0);
     expect(hero.armor).toBe(5);
     hero.takeDamage(12, 100);
-    expect(hero.hp).toBe(hero.maxHp - 7);
+    const left = hero.maxHp - (12 * HURT - 5);
+    expect(hero.hp).toBeCloseTo(left);
     hero.takeDamage(3, 200);
-    expect(hero.hp).toBe(hero.maxHp - 8);
+    expect(hero.hp).toBeCloseTo(left - 1);
     hero.regen = 2;
     hero.update(1, STILL, 201);
-    expect(hero.hp).toBeCloseTo(hero.maxHp - 6, 5);
+    expect(hero.hp).toBeCloseTo(left - 1 + 2, 5);
   });
 
   it("a recruit card adds a soldier to the army, and a restart disbands it", () => {
@@ -213,7 +215,7 @@ describe("Session", () => {
     const i = swarm.spawnAt(3, 0, 10, ENEMY_INDEX.boneGolem);
     swarm.damage(i, 99, 0, 0);
     expect(session.chests.count).toBe(1);
-    hero.position.set(3, 0, 0);
+    hero.position.set(session.chests.x(0), 0, session.chests.z(0));
     session.update(1 / 60, STILL);
     expect(session.state).toBe("levelup");
     // The golem's XP arrives with it, so its level-ups are queued ahead of the chest.
@@ -420,7 +422,7 @@ describe("Session", () => {
     session.restart(NO_BOOSTS, "commander", "graveyard", true);
     session.elapsed = 1200;
     session.update(1 / 60, STILL);
-    expect(hero.hurtMul).toBeCloseTo(endlessHurtMul(session.elapsed));
+    expect(hero.hurtMul).toBeCloseTo(HURT * endlessHurtMul(session.elapsed));
     const hp = hero.hp;
     hero.takeDamage(10, 1e6);
     expect(hp - hero.hp).toBeCloseTo(10 * hero.hurtMul - hero.armor, 0);
@@ -428,7 +430,7 @@ describe("Session", () => {
     session.restart(NO_BOOSTS, "commander", "graveyard", false);
     session.elapsed = 1200;
     session.update(1 / 60, STILL);
-    expect(hero.hurtMul).toBe(1);
+    expect(hero.hurtMul).toBe(HURT);
   });
 
   it("felling the Lich King wins the run and clears the field", () => {
@@ -504,7 +506,9 @@ describe("Session", () => {
       place(swarm, swarm.spawn(0, 0, 1e6), 0.8, 0);
       gems.drop(0.5, 0, xpToNext(1));
       session.update(1 / 60, STILL);
-      expect(cues.list.find((c) => c.name === "heroHurt")?.value).toBe(ENEMIES.skeleton.contactDamage);
+      expect(cues.list.find((c) => c.name === "heroHurt")?.value).toBeCloseTo(
+        ENEMIES.skeleton.contactDamage * HURT,
+      );
       expect(cues.count("gemPickup")).toBe(1);
       expect(cues.count("levelUp")).toBe(1);
       expect(hero.alive).toBe(true);

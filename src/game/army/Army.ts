@@ -26,6 +26,7 @@ import { AWAKEN } from "../../content/upgrades";
 import { defaultRng, type Rng } from "../../util/rng";
 import type { Blockers, EnemySwarm } from "../EnemySwarm";
 import type { Hero } from "../Hero";
+import { carryTo, newBody } from "../squeeze";
 import { BannerAura } from "./BannerAura";
 import { Projectiles, type ShotHooks } from "./Projectiles";
 import type { Roster } from "./Roster";
@@ -130,14 +131,14 @@ const ARRIVED = 1e-3;
 
 /**
  * Slot offsets (x, z pairs) around the hero for `n` soldiers in a formation: rings of 6, 12, …
- * The first slot sits behind the hero (+Z is toward the camera).
+ * The first slot sits behind the hero (+Z is toward the camera). Nobody stands within `room` metres.
  */
-export function formationSlots(n: number, formation: FormationId, out: Float32Array): void {
+export function formationSlots(n: number, formation: FormationId, out: Float32Array, room = 0): void {
   const f = FORMATIONS[formation];
   let placed = 0;
   for (let ring = 0; placed < n; ring++) {
     const inRing = Math.min(n - placed, RING_SLOTS * (ring + 1));
-    const radius = f.ringRadius + f.ringStep * ring;
+    const radius = Math.max(f.ringRadius, room) + f.ringStep * ring;
     // Stagger alternate rings so outer soldiers stand in the gaps of the inner ones.
     const offset = Math.PI / 2 + (ring % 2) * (Math.PI / inRing);
     for (let k = 0; k < inRing; k++, placed++) {
@@ -165,13 +166,13 @@ export class Army {
   /** Living soldiers as obstacles for the swarm (index-aligned with `blockerOwner`). */
   readonly blockers: Blockers = {
     count: 0,
-    x: new Float32Array(ARMY.maxSoldiers),
-    z: new Float32Array(ARMY.maxSoldiers),
-    radius: new Float32Array(ARMY.maxSoldiers).fill(ARMY.radius),
+    bodies: Array.from({ length: ARMY.maxSoldiers }, newBody),
     touching: new Uint16Array(ARMY.maxSoldiers),
     pressure: new Float32Array(ARMY.maxSoldiers),
   };
   formation: FormationId = STARTING_FORMATION;
+  /** Metres round the hero that the soldiers keep clear (what it rides needs them); set by the session. */
+  room = 0;
   /** Enemies killed by soldiers this run. */
   kills = 0;
   private soldiers: Soldier[] = [];
@@ -425,10 +426,11 @@ export class Army {
     this.applyMultipliers();
   }
 
-  /** Seconds a soldier that falls now stays down. */
-  get respawnTime(): number {
+  /** Seconds a soldier that has now fallen `falls` times stays down: longer every time. */
+  respawnTime(falls = 1): number {
     const synergy = this.tier.dwarf >= 2 ? SYNERGY.dwarfRespawn : 1;
-    return Math.max(ARMY.minRespawnTime, ARMY.respawnTime * this.upgrades.respawnMul * synergy);
+    const wait = Math.min(ARMY.maxRespawnTime, ARMY.respawnTime + ARMY.respawnStep * (falls - 1));
+    return Math.max(ARMY.minRespawnTime, wait * this.upgrades.respawnMul * synergy);
   }
 
   /** What a class's synergy tier adds to its soldiers' traits. */
@@ -535,11 +537,20 @@ export class Army {
     }
   }
 
-  /** Damage from enemies touching soldiers, read from `blockers.touching` after the swarm moved. */
+  /**
+   * After the swarm has moved: soldiers go back where somebody they could not move has held them up,
+   * and take damage from the enemies touching them (`blockers.touching`).
+   */
   applyContacts(dt: number, now: number): void {
     const b = this.blockers;
     const rate = ARMY.contactHitsPerSecond * dt;
     for (let k = 0; k < b.count; k++) {
+      const { position, stood } = this.blockerOwner[k];
+      if (!this.within) {
+        position.x += b.bodies[k].backX;
+        position.z += b.bodies[k].backZ;
+      }
+      stood.copy(position);
       const n = b.touching[k];
       if (n === 0) continue;
       // Past the attacker cap, the average enemy's share of the pressure counts.
@@ -576,7 +587,7 @@ export class Army {
   }
 
   private fell(s: Soldier, now: number): void {
-    s.respawnAt = now + this.respawnTime;
+    s.respawnAt = now + this.respawnTime(s.falls);
     if (this.tier.heaven >= 3 && now >= this.rebirthReadyAt) {
       // Rebirth: rises again by the hero on the next frame.
       s.respawnAt = now;
@@ -1442,8 +1453,8 @@ export class Army {
   }
 
   /**
-   * Fallen soldiers: back at once (at half HP) if the hero walks over the banner, otherwise they
-   * rise again by the hero when their respawn time is up.
+   * Fallen soldiers: back at once if the hero walks over the banner, otherwise they rise again by the
+   * hero when their respawn time is up, weaker still.
    */
   private updateBanners(now: number, hero: Hero): void {
     for (const s of this.soldiers) {
@@ -1468,7 +1479,7 @@ export class Army {
     let n = 0;
     for (const s of this.soldiers) if (s.alive && s.def.role === "melee") s.slot = n++;
     for (const s of this.soldiers) if (s.alive && s.def.role !== "melee") s.slot = n++;
-    formationSlots(n, this.formation, this.slots);
+    formationSlots(n, this.formation, this.slots, this.room);
   }
 
   private writeBlockers(): void {
@@ -1477,9 +1488,10 @@ export class Army {
     let k = 0;
     for (const s of this.soldiers) {
       if (!s.alive) continue;
-      b.x[k] = s.position.x;
-      b.z[k] = s.position.z;
-      b.radius[k] = giant?.radius ?? ARMY.radius;
+      const body = b.bodies[k];
+      carryTo(body, s.position.x, s.position.z, s.stood.x, s.stood.z);
+      body.radius = giant?.radius ?? ARMY.radius;
+      body.weight = giant ? 2 : 1;
       this.blockerOwner[k] = s;
       k++;
       if (giant) break;

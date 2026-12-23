@@ -9,6 +9,7 @@ import { PASSIVE_ICONS, WEAPON_ICONS } from "./loadoutIcons";
 import { MENU_ICONS, recoloured } from "./menuIcons";
 import { OMEN_ICONS } from "./omenIcons";
 import { COLOSSUS_IDS } from "./colossi";
+import { HORSESHOE, MOUNT_IDS } from "./mounts";
 import { OMEN_IDS } from "./omens";
 import { MAX_RANK } from "./ranks";
 import { SECRET_IDS } from "./secrets";
@@ -105,6 +106,24 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     merit: 150,
     goal: COLOSSUS_IDS.length,
     count: (s) => s.colossi.length,
+  },
+  {
+    id: "mount",
+    name: "馭獸者",
+    art: HORSESHOE,
+    text: "騎上一隻被打倒的菁英巨獸",
+    merit: 30,
+    goal: 1,
+    count: (s) => s.mounts.length,
+  },
+  {
+    id: "allMounts",
+    name: "五獸歸心",
+    art: recoloured(HORSESHOE, { g: 0x6ab0ff, w: 0xe0f2ff, d: 0x2c5cb8, k: 0x08102c }),
+    text: "騎過每一種巨獸",
+    merit: 150,
+    goal: MOUNT_IDS.length,
+    count: (s) => s.mounts.length,
   },
   {
     id: "kills10k",

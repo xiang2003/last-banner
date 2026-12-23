@@ -44,6 +44,22 @@ export const ELITE_ARROW: PixelArt = {
   palette: { k: 0x1a0008, r: HOSTILE_FX, p: 0xff9ab0 },
 };
 
+/** Over a giant on its knees: the elites' arrow, in the player's blue and gold (it may be ridden). */
+export const MOUNT_ARROW: PixelArt = {
+  rows: [
+    "kkkkkkkkkkkkk",
+    "kwwwwwwwwwwwk",
+    "kgggggggggggk",
+    ".kbbbbbbbbbk.",
+    "..kbbbbbbbk..",
+    "...kbbbbbk...",
+    "....kbbbk....",
+    ".....kbk.....",
+    "......k......",
+  ],
+  palette: { k: 0x08102c, w: 0xfff6c0, g: 0xffc830, b: 0x4a8cff },
+};
+
 /**
  * A four-point sparkle over a chest, in pale gold and white so it reads as treasure, not threat
  * (elites are crimson, bosses gold-crowned). It twinkles by swapping with `CHEST_STAR_SMALL`.

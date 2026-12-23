@@ -251,6 +251,27 @@ describe("EnemySwarm statuses", () => {
     expect(swarm.hp[i]).toBeCloseTo(100 - 10 * EXPOSE_MUL);
   });
 
+  it("a body that is flung flies on through the air, and comes down again; the living are not", () => {
+    const { swarm, time } = makeSwarm();
+    const [lies, flies, lives] = [0, 3, -3].map((z) => {
+      const i = swarm.spawn(0, 0, 10);
+      place(swarm, i, 4, z);
+      return i;
+    });
+    const height = (i: number) => swarm.sinkOffset(i, time.value);
+    swarm.damage(lies, 99, 0, 0);
+    swarm.damage(flies, 99, 0, 3);
+    swarm.fling(flies, 0.5);
+    swarm.fling(lives, 0.5);
+    step(swarm, time, 0.25);
+    expect(height(flies)).toBeGreaterThan(0.3);
+    expect(height(lies)).toBe(0);
+    expect(height(lives)).toBe(0);
+    step(swarm, time, 0.35);
+    expect(height(flies)).toBeLessThanOrEqual(0);
+    expect(swarm.x[flies]).toBeGreaterThan(swarm.x[lies] + 0.5);
+  });
+
   it("a shove pushes an enemy away from where it came from", () => {
     const { swarm, time } = makeSwarm({ knockback: 0 });
     const i = swarm.spawn(0, 0, 100);
@@ -259,6 +280,30 @@ describe("EnemySwarm statuses", () => {
     swarm.shove(i, 7, 0, 6);
     step(swarm, time, 0.3);
     expect(swarm.x[i]).toBeGreaterThan(8.3);
+  });
+});
+
+/** How far a shove of 8 m/s moves a rooted enemy that was shoved `times` before, `rest` seconds ago. */
+function moved(times: number, rest: number): number {
+  const { swarm, time } = makeSwarm({ knockback: 0 });
+  const i = swarm.spawn(0, 0, 100);
+  swarm.root(i, 100);
+  place(swarm, i, 6, 0);
+  for (let k = 0; k < times; k++) swarm.shove(i, 0, 0, 8);
+  step(swarm, time, 1);
+  time.value += rest;
+  const from = swarm.x[i];
+  swarm.shove(i, 0, 0, 8);
+  step(swarm, time, 1);
+  return swarm.x[i] - from;
+}
+
+describe("pushing", () => {
+  it("moves an enemy less every time, until it has had a rest: nobody is held off for good", () => {
+    const once = moved(0, 0);
+    expect(once).toBeGreaterThan(0.8);
+    expect(moved(3, 0)).toBeLessThan(once * 0.75);
+    expect(moved(3, 3)).toBeCloseTo(once, 1);
   });
 });
 

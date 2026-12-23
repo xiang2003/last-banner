@@ -3,7 +3,7 @@ import { ARMY, BASE_FACTIONS, type FactionId, type SoldierId } from "../content/
 import { NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef, type EnemyId } from "../content/enemies";
-import { SOUL, formsOf, type FormId } from "../content/evolutions";
+import { SOUL, formInfo, formsOf, type FormId } from "../content/evolutions";
 import {
   CORRUPTION,
   CURSES,
@@ -16,8 +16,9 @@ import {
   type CurseId,
 } from "../content/endless";
 import { DEFAULT_HERO, HEROES, type HeroDef, type HeroId } from "../content/heroes";
-import { FUSION_IDS, fusionDef, type FusionId } from "../content/fusions";
+import { FUSION_IDS, fusionDef, REMNANT, type FusionId } from "../content/fusions";
 import type { FallenBanner } from "../content/legacy";
+import { MOUNT, type MountId } from "../content/mounts";
 import { RELICS, STAR_FALL, type RelicId } from "../content/relics";
 import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
@@ -52,9 +53,11 @@ import type { Gems } from "./Gems";
 import { Hazards } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
+import { wading } from "./squeeze";
 import { Secrets, type SecretEvent } from "./Secrets";
-import { FusionWatch } from "./fusion";
+import { FusionWatch, type Remnant } from "./fusion";
 import { Colossus } from "./colossus/Colossus";
+import { Mounts } from "./mounts/Mounts";
 import { Omens } from "./omens/Omens";
 import type { InheritOffer } from "./inheritance";
 import { Legacy, type LegacyRecord } from "./Legacy";
@@ -154,6 +157,8 @@ export interface RunReport {
   omens?: OmenId[];
   /** 萬軍化身: whose giants the army became. */
   colossi?: FactionId[];
+  /** 坐騎: the giants the hero rode. */
+  mounts?: MountId[];
   /** 殘旗遺志: the banner that stood there, whether it was raised, and the one left behind. */
   legacy?: LegacyRecord;
 }
@@ -231,6 +236,7 @@ export class Session {
   readonly omens: Omens;
   /** 萬軍化身: the giant the army melts into when it is called. */
   readonly colossus: Colossus;
+  readonly mounts: Mounts;
   /** 殘旗遺志: the banner of the army that fell on this field before. */
   readonly legacy: Legacy;
   /** Bonuses from the camp; a restart applies them. */
@@ -258,6 +264,10 @@ export class Session {
   /** Said once the announcement on screen has gone (an awakening may complete a recipe too). */
   private announceNext = "";
   private readonly weapons = new Map<WeaponId, Weapon>();
+  /** 殘響: the evolved forms that go on beside the fused skill in `slot`. */
+  private readonly remnants = new Map<string, { slot: WeaponId; weapon: Weapon }>();
+  /** What a weapon's healing is worth now (a 殘響 heals less). */
+  private healShare = 1;
   /** The hero's weapon damage multiplier (endless mode's might). */
   private weaponDamageMul = 1;
   /** Damage, and time in play, per weapon, awakening and soldier type this run. */
@@ -344,8 +354,10 @@ export class Session {
   private readonly sink: DirectorSink = {
     spawn: (enemy, hp) => {
       const { swarm, hero } = this.parts;
+      const { mounts } = this;
       this.seen.add(enemy);
-      swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[enemy]);
+      const half = mounts.moving ? MOUNT.rush.half : undefined;
+      swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[enemy], mounts.heading, half);
     },
     event: (ev, hp) => this.arrive(ev, hp),
   };
@@ -368,7 +380,7 @@ export class Session {
       swarm: parts.swarm,
       effects: parts.effects,
       cues: parts.cues,
-      heal: (amount) => parts.hero.heal(amount),
+      heal: (amount) => parts.hero.heal(amount * this.healShare),
       gems: parts.gems,
       hazards: this.hazards,
       heroX: 0,
@@ -410,7 +422,7 @@ export class Session {
       announce: (text) => this.announce(text),
       draft: (kind) => this.drafts.push(kind),
       stillWeapons: (only) => {
-        for (const [id, w] of this.weapons) if (!only || id === only) w.clear(this.ctx);
+        this.stillWeapons(only);
       },
       weapons: () => {
         const dealt = new Map<string, number>(this.meter.list("weapon").map((r) => [r.id, r.damage]));
@@ -422,9 +434,7 @@ export class Session {
     this.omens = new Omens({
       ...parts,
       hazards: this.hazards,
-      stillWeapons: () => {
-        for (const w of this.weapons.values()) w.clear(this.ctx);
-      },
+      stillWeapons: () => this.stillWeapons(),
     });
     this.legacy = new Legacy({
       swarm: parts.swarm,
@@ -442,7 +452,7 @@ export class Session {
       announce: (text) => this.announce(text),
       draft: () => this.drafts.push("inherit"),
     });
-    this.colossus = new Colossus({
+    const giants = {
       ...parts,
       meter: this.meter,
       tower: this.tower,
@@ -451,15 +461,21 @@ export class Session {
           ? floorHp(this.tower.floor)
           : enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul,
       playing: () => this.state === "playing",
-      tell: (text) => {
+      announce: (text: string) => this.announce(text),
+      tell: (text: string) => {
         if (parts.time.value < this.announceUntil) return false;
         this.announce(text);
         return true;
       },
-    });
+    };
+    this.colossus = new Colossus(giants);
+    this.mounts = new Mounts(giants);
     parts.swarm.onDeath = (x, z, kind, i) => {
       this.omens.died(x, z, kind, i);
-      this.onEnemyDeath(x, z, kind, parts.swarm.shade[i] === 1);
+      const shade = parts.swarm.shade[i] === 1;
+      const kneels = !shade && this.mounts.fell(ENEMY_IDS[kind], x, z, parts.swarm.yaw[i]);
+      if (kneels) parts.swarm.vanish(i);
+      this.onEnemyDeath(x, z, kind, shade, kneels);
     };
     parts.swarm.onBigHit = (i, amount) =>
       parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
@@ -512,6 +528,7 @@ export class Session {
     this.secrets.use(secretFor(stageId));
     this.legacy.reset(mode.daily ? null : banner, stageId, deriveSeed(this.runSeed, "legacy"));
     this.colossus.reset();
+    this.mounts.reset();
     this.boons.length = 0;
     this.solved.length = 0;
     this.lanternAt = 0;
@@ -535,8 +552,9 @@ export class Session {
     this.loadout.soldiers = new Set(boosts.soldiers);
     this.rerolls = boosts.rerolls;
     this.banishes = boosts.banishes;
-    for (const w of this.weapons.values()) w.clear(this.ctx);
+    this.stillWeapons();
     this.weapons.clear();
+    this.remnants.clear();
     effects?.clear();
     this.tower.reset(deriveSeed(this.runSeed, "tower"), endless && stageId === TOWER.stage);
     this.hazards.clear();
@@ -626,11 +644,16 @@ export class Session {
 
     const steadfast = this.heroDef.steadfast;
     const slow = 1 - this.hazards.heroSlow;
-    hero.slowMul = 1 - slow * (steadfast ? 1 - steadfast.slowResist : 1);
+    // A giant wades through whatever slows a man: mud, frost, or the crowd he squeezes through.
+    hero.slowMul = this.mounts.riding
+      ? 1
+      : (1 - slow * (steadfast ? 1 - steadfast.slowResist : 1)) * wading(swarm.hero.pressed);
     const frenzy = this.heroDef.frenzy && now < this.frenzyUntil ? this.heroDef.frenzy : null;
-    hero.speedMul = this.baseSpeedMul * (frenzy?.speedMul ?? 1);
+    hero.speedMul = this.baseSpeedMul * (frenzy?.speedMul ?? 1) * this.mounts.pace;
     hero.hurtMul =
-      (this.tower.inside ? this.tower.hurt : this.endless ? endlessHurtMul(this.elapsed) : 1) * this.rankHurt;
+      BALANCE.hero.hurt *
+      (this.tower.inside ? this.tower.hurt : this.endless ? endlessHurtMul(this.elapsed) : 1) *
+      this.rankHurt;
     this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
     hero.update(own, playing ? this.omens.steer(move, own, this.tower.inside) : STILL, now);
     this.tower.holdHero();
@@ -641,7 +664,13 @@ export class Session {
     if (playing && this.tower.inside) this.tower.update(dt, now, hx, hz);
     else if (playing) {
       this.elapsed += dt;
-      this.director.update(dt, this.elapsed, swarm.alive, this.sink);
+      this.director.update(
+        dt,
+        this.elapsed,
+        swarm.alive,
+        this.sink,
+        this.mounts.riding ? MOUNT.rush.rate : 1,
+      );
       const baseHp = enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
       this.omens.update(dt, now, this.elapsed, baseHp, this.endless ? this.director.nextBossAt : undefined);
       if (this.omens.ruling) this.meter.tick("omen", this.omens.ruling, dt);
@@ -682,10 +711,14 @@ export class Session {
       dt * this.omens.pace,
       hx,
       hz,
-      BALANCE.hero.radius,
+      this.mounts.riding ? MOUNT.radius : BALANCE.hero.radius,
       BALANCE.enemy.contactReach,
       army.blockers,
+      this.mounts.riding ? 2 : 1,
     );
+    // Whoever would not make way has held the hero up.
+    hero.position.x += swarm.hero.backX;
+    hero.position.z += swarm.hero.backZ;
 
     if (playing) {
       army.applyContacts(dt, now);
@@ -726,18 +759,12 @@ export class Session {
           this.boons.includes("bannerHome") && this.banners.guards(hx, hz)
             ? 1 + BOON.bannerHome.weaponDamage
             : 1;
-        for (const [id, w] of this.weapons) {
-          if (id === this.tower.stolen || this.omens.silent) continue;
-          const multi = MULTI_SHOT_WEAPONS.has(id);
-          this.ctx.extraShots = multi ? this.extraShots : 0;
-          swarm.damageMul = this.weaponDamageMul * heat * pride * (multi ? this.shotDamageMul : 1);
-          // A fused skill has a line of its own on the damage meter.
-          const source = w.fusion ?? id;
-          swarm.source = source;
-          swarm.damageType = MAGIC_WEAPONS.has(id) ? "magic" : "physical";
-          w.update(own, this.ctx);
-          this.meter.tick("weapon", source, dt);
-        }
+        // A fused skill has a line of its own on the damage meter; its 殘響 goes on with its weapon's.
+        for (const [slot, w] of this.weapons) this.wield(w, slot, w.fusion ?? slot, heat * pride, own, dt);
+        this.healShare = REMNANT.power;
+        for (const { slot, weapon } of this.remnants.values())
+          this.wield(weapon, slot, weapon.id, heat * pride * REMNANT.power, own, dt);
+        this.healShare = 1;
         swarm.source = "";
         swarm.damageType = "physical";
         swarm.damageMul = 1;
@@ -761,7 +788,11 @@ export class Session {
         }
       }
     }
-    if (this.state === "playing") this.colossus.update(dt, now);
+    if (this.state === "playing") {
+      this.colossus.update(dt, now);
+      this.mounts.update(dt, now);
+    }
+    army.room = this.mounts.riding ? MOUNT.room : 0;
     army.update(dt, now, swarm, hero, this.state === "playing");
     this.tower.confine();
     if (this.state === "playing" && !this.colossus.stands) this.tickSoldiers(dt);
@@ -850,6 +881,10 @@ export class Session {
     if (offer.kind === "fuse") {
       const { x, z } = this.parts.hero.position;
       this.announce(`融合完成：${fusionDef(offer.id).name}！`);
+      if (offer.kept?.length) {
+        const names = offer.kept.map((r) => `「${formInfo(r.weapon, r.form).name}」`).join("與");
+        this.announceNext = `${names}化為殘響，繼續作戰`;
+      }
       this.parts.cues?.emit("fuse", x, z, 0, FUSION_IDS.indexOf(offer.id));
     }
     if (offer.kind === "inherit") this.inherited(offer);
@@ -953,6 +988,7 @@ export class Session {
       tower: this.tower.record,
       omens: [...this.omens.seen],
       colossi: [...new Set(this.colossus.called)],
+      mounts: [...new Set(this.mounts.ridden)],
       legacy: this.legacy.record(
         this.state === "dead" && !this.retreated && !this.mode.daily
           ? { hero: this.heroId, seconds: this.elapsed }
@@ -1080,6 +1116,11 @@ export class Session {
   /** The fused skill weapon `id`'s slot holds, if it has been fused. */
   fusedSkill(id: WeaponId): FusionId | undefined {
     return this.loadout.fused.get(id);
+  }
+
+  /** 殘響: the evolved forms that go on beside the fused skill in weapon `id`'s slot. */
+  remnantsOf(id: WeaponId): readonly Remnant[] {
+    return this.loadout.remnants.get(id) ?? [];
   }
 
   /** A scheduled elite or boss arrives on the spawn ring. */
@@ -1291,7 +1332,7 @@ export class Session {
     this.parts.hero.heal(heal);
   }
 
-  private onEnemyDeath(x: number, z: number, kind: number, shade = false): void {
+  private onEnemyDeath(x: number, z: number, kind: number, shade = false, kneels = false): void {
     this.kills++;
     // In the tower a boss leaves only what clearing the floor wins.
     const inTower = this.tower.inside;
@@ -1322,7 +1363,12 @@ export class Session {
     }
     if (def.xp > 0) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
     const elite = "elite" in def && def.elite === true;
-    if (elite && !inTower && kind !== this.finalKind) this.chests.drop(x, z);
+    if (elite && !inTower && kind !== this.finalKind) {
+      // One on its knees has pushed its chest behind it, out of the way of whoever comes to ride it.
+      const { x: hx, z: hz } = this.parts.hero.position;
+      const far = kneels ? MOUNT.chestAside / (Math.hypot(x - hx, z - hz) || 1) : 0;
+      this.chests.drop(x + (x - hx) * far, z + (z - hz) * far);
+    }
     // A stage's mini-boss (and every boss endless mode brings back) carries 將星.
     if (cue === "bossDeath" && !inTower && kind !== this.finalKind && this.relics.drop("generalStar", x, z))
       this.announce(RELICS.generalStar.dropped);
@@ -1476,6 +1522,46 @@ export class Session {
     this.draft = kind === "recruit" && this.offers[0]?.kind !== "recruit" ? "upgrade" : kind;
   }
 
+  /** One weapon's turn, `mul` times as strong; what it does is booked as `source`'s. */
+  private wield(
+    w: Weapon,
+    slot: WeaponId,
+    source: WeaponId | FusionId,
+    mul: number,
+    own: number,
+    dt: number,
+  ) {
+    if (slot === this.tower.stolen || this.omens.silent) return;
+    const { swarm } = this.parts;
+    const multi = MULTI_SHOT_WEAPONS.has(w.id);
+    this.ctx.extraShots = multi ? this.extraShots : 0;
+    swarm.damageMul = this.weaponDamageMul * mul * (multi ? this.shotDamageMul : 1);
+    swarm.source = source;
+    swarm.damageType = MAGIC_WEAPONS.has(w.id) ? "magic" : "physical";
+    w.update(own, this.ctx);
+    this.meter.tick("weapon", source, dt);
+  }
+
+  /** What the weapons have in flight is gone (those in slot `only`, or all of them). */
+  private stillWeapons(only?: WeaponId | null): void {
+    for (const [slot, w] of this.weapons) if (!only || slot === only) w.clear(this.ctx);
+    for (const { slot, weapon } of this.remnants.values()) if (!only || slot === only) weapon.clear(this.ctx);
+  }
+
+  /** Make the 殘響 match the loadout. */
+  private syncRemnants(): void {
+    const wanted = new Map<string, { slot: WeaponId; form: FormId }>();
+    for (const [slot, kept] of this.loadout.remnants)
+      for (const { form } of kept) wanted.set(`${slot}:${form}`, { slot, form });
+    for (const [key, { weapon }] of this.remnants) {
+      if (wanted.has(key)) continue;
+      weapon.clear(this.ctx);
+      this.remnants.delete(key);
+    }
+    for (const [key, { slot, form }] of wanted)
+      if (!this.remnants.has(key)) this.remnants.set(key, { slot, weapon: createEvolved(form) });
+  }
+
   /** Make weapons, army and hero stats match the loadout; `how` a soldier got its new star. */
   private syncLoadout(how: "merge" | "promote" = "merge"): void {
     // A two-weapon fusion used one up.
@@ -1499,6 +1585,7 @@ export class Session {
       }
       weapon.level = level;
     }
+    this.syncRemnants();
     const stats = this.loadout.passiveStats();
     const { hero, army } = this.parts;
     army.sync(this.loadout.roster, hero.position.x, hero.position.z, how);

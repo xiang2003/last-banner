@@ -2,8 +2,10 @@ import * as THREE from "three";
 import type { createSoldierKit } from "../assets/soldierKit";
 import type { UnitSource } from "../assets/unitLoader";
 import { CONFIG } from "../config";
+import type { FactionId } from "../content/army";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES } from "../content/enemies";
+import type { MountId } from "../content/mounts";
 import { CRIT, PASSIVES } from "../content/upgrades";
 import { Feel } from "../feel/Feel";
 import { Army } from "../game/army/Army";
@@ -24,6 +26,7 @@ import { PixelFxLayer } from "../render/PixelFxLayer";
 import { Spectacles } from "../render/spectacles";
 import type { VatData } from "../render/vat";
 import { viewHeightFor } from "../render/viewFit";
+import { ColossusShow, MountShow, type GiantShow } from "./GiantShows";
 import { OmenShow } from "./OmenShow";
 import type { Beat, Show } from "./shows";
 
@@ -38,6 +41,8 @@ const INFLOW = 1;
 const FX_BUDGET = 1.6;
 /** The running hero's circle (m). */
 const LAP = 3.4;
+/** A giant the soldiers become stands behind the hero: the camera looks this far past the hero (m). */
+const LOOKS_PAST = 2.6;
 /** Seconds a show may take to get going before the curtain rises. */
 const WARM_UP = 6;
 /** What goes on all the time, and is not what a show is about. */
@@ -50,6 +55,8 @@ export interface ArenaKit {
   hero: UnitSource;
   enemy: VatData;
   soldiers: ReturnType<typeof createSoldierKit>;
+  /** The giants loaded so far: a show's own is, before its curtain rises. */
+  giants: ReadonlyMap<MountId | FactionId, UnitSource>;
 }
 
 /**
@@ -70,9 +77,11 @@ export class Arena {
   private readonly army?: Army;
   private readonly weapon?: Weapon;
   private readonly omen?: OmenShow;
+  private readonly giant?: GiantShow;
   private readonly ctx: CombatContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
   private follow!: FollowCamera;
+  private readonly seen = new THREE.Vector3();
   private layer!: PixelFxLayer;
   private width = 0;
   private height = 0;
@@ -137,6 +146,14 @@ export class Arena {
       this.omen = new OmenShow(show.omen, { hero, swarm, army, effects, cues, time }, 120);
       this.group.add(this.omen.group);
     }
+    const giant = show.mount ?? show.colossus;
+    const source = giant && kit.giants.get(giant);
+    if (source && this.army) {
+      const { hero, swarm, army, cues } = this;
+      const parts = { hero, swarm, army, cues, baseHp: () => enemyHpAt(HP_AT) };
+      this.giant = show.mount ? new MountShow(show.mount, source, parts) : new ColossusShow(source, parts);
+      this.group.add(this.giant.group);
+    }
     this.ctx = {
       swarm: this.swarm,
       effects: this.effects,
@@ -170,7 +187,7 @@ export class Arena {
     const base = height / PPM / viewHeightFor(width / height, 1, cameraPitchDeg);
     this.follow = new FollowCamera(base, cameraPitchDeg, cameraDistance, cameraFollowRate);
     this.follow.setViewport(width, height);
-    this.follow.snapTo(this.hero.position);
+    this.follow.snapTo(this.sight());
     this.layer = new PixelFxLayer(document.createElement("div"), this.pool, this.follow.camera);
     this.layer.resize(width, height, "", "");
   }
@@ -184,14 +201,14 @@ export class Arena {
   }
 
   update(dt: number): void {
-    const { hero, swarm, army, weapon, omen, ctx, effects, show } = this;
+    const { hero, swarm, army, weapon, omen, giant, ctx, effects, show } = this;
     const now = (this.time.value += dt);
     if (show.runs) {
       const a = (now * hero.speed) / (show.runs === true ? LAP : show.runs);
       this.move.x = Math.cos(a);
       this.move.z = Math.sin(a);
     }
-    hero.update(dt, omen?.steer(this.move, dt, now) ?? this.move, now);
+    hero.update(dt, omen?.steer(this.move, dt, now) ?? giant?.steer(this.move) ?? this.move, now);
     const { x, z } = hero.position;
     this.refill(x, z);
     omen?.update(dt, now, enemyHpAt(HP_AT));
@@ -207,13 +224,21 @@ export class Arena {
     ctx.heroZ = z;
     ctx.now = now;
     weapon?.update(dt, ctx);
+    giant?.update(dt, now);
     army?.update(dt, now, swarm, hero, true);
     this.announce(dt);
     this.feel.update(dt, x, z);
     this.pool.update(dt);
     effects.update(dt, x, z);
-    this.follow.update(hero.position, dt);
+    this.follow.update(this.sight(), dt);
     this.placeShadows();
+  }
+
+  /** Where the camera looks. */
+  private sight(): THREE.Vector3 {
+    this.seen.copy(this.hero.position);
+    if (this.show.colossus) this.seen.z -= LOOKS_PAST;
+    return this.seen;
   }
 
   /** Draw into the top left corner of `renderer`'s canvas, then onto `out`. */
@@ -270,10 +295,12 @@ export class Arena {
   }
 
   private placeShadows(): void {
-    const { shadows, hero, swarm } = this;
+    const { shadows, hero, swarm, giant } = this;
     let k = 0;
     shadows.set(k++, hero.position.x, hero.position.z, 1);
-    for (const s of this.army?.list ?? []) shadows.set(k++, s.position.x, s.position.z, 0.85);
+    if (giant) k = giant.shade(shadows, k);
+    if (!giant?.holdsArmy)
+      for (const s of this.army?.list ?? []) shadows.set(k++, s.position.x, s.position.z, 0.85);
     shadows.commit(shadows.crowd(k, swarm, this.time.value));
   }
 }

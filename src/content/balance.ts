@@ -8,10 +8,26 @@ export const BALANCE = {
     speed: 5,
     radius: 0.5,
     pickupRadius: 3,
+    /** Every blow and burn takes this many times as much off the hero: the one number for how hard it all is. */
+    hurt: 1.15,
     /** Invulnerability after being hit, so a crowd cannot delete the hero in one frame. */
     invulnerableFor: 0.5,
     /** HP regained per second without any passive. */
     regen: 0.25,
+  },
+
+  /** Bodies in each other's way (game/squeeze.ts). */
+  crowd: {
+    /** One of the crowd gives way sideways, and one too near a body on the move gets out, at most this fast (m/s). */
+    aside: 4.5,
+    out: 7,
+    /** Who walks into somebody that does not budge slips to the side by this share of the way lost. */
+    slip: 0.45,
+    /** Every enemy squeezed aside costs the hero this share of its speed, `most` at the worst. */
+    drag: 0.07,
+    most: 0.3,
+    /** Farther than this in one step (m) nobody walks: they were put there. */
+    leap: 1,
   },
 
   /**
@@ -71,6 +87,11 @@ export const BALANCE = {
     contactReach: 0.25,
     /** Knock-back speed added on every hit (m/s). */
     knockback: 4,
+    /**
+     * Pushed again and again an enemy stands firmer: pushes adding up to `full` m/s take `most` off the
+     * next one, and it takes `seconds` to forget them. Nobody is held off for good.
+     */
+    brace: { full: 14, most: 0.8, seconds: 1.6 },
     /** Seconds the corpse stays after the death clip starts. */
     corpseTime: 1.6,
     deathClipSpeed: 1.5,

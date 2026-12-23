@@ -3,10 +3,11 @@ import { CORRUPTION } from "../content/endless";
 import { FLAME_ICON, type PixelArt } from "../content/icons";
 import { TORN_FLAG } from "../content/legacy";
 import { MENU_ICONS } from "../content/menuIcons";
+import { HORSESHOE } from "../content/mounts";
 import { RELICS, type RelicId } from "../content/relics";
-import { WEAPONS } from "../content/upgrades";
 import type { Floor } from "../content/tower";
 import { dps, type MeterRow } from "../game/DamageMeter";
+import type { Army } from "../game/army/Army";
 import type { Soldier } from "../game/army/Soldier";
 import type { Offer } from "../game/progression";
 import type { Session } from "../game/Session";
@@ -20,7 +21,7 @@ import { RELIC_ART } from "../render/RelicView";
 import { shortNumber } from "../util/format";
 import { button, clock, el, keyLabel } from "./dom";
 import { artImage, portrait } from "./art";
-import { draftCard } from "./draftCard";
+import { draftCard, evolveTitle } from "./draftCard";
 import { bannerLeft, legacyTitle } from "./legacyUi";
 import { LoadoutBar } from "./LoadoutBar";
 import { version } from "../../package.json";
@@ -92,7 +93,7 @@ interface DropPointer {
 /** A relic (or, with none, a chest) off screen: `dx`, `dy` CSS px from the screen centre, `d` away. */
 interface OffScreenDrop {
   key: string;
-  relic: RelicId | "gate" | "banner" | null;
+  relic: RelicId | "gate" | "banner" | "mount" | null;
   dx: number;
   dy: number;
   d: number;
@@ -100,17 +101,19 @@ interface OffScreenDrop {
 
 const dropIcons = new Map<OffScreenDrop["relic"], string>();
 
-/** The icon on a pointer toward `relic`, a chest, 通天塔 or a fallen army's banner (painted once). */
+/** What else than a relic (or a chest) such an arrow points at: its icon and its name. */
+const SPOTS: Readonly<Record<"gate" | "banner" | "mount", { art: PixelArt; name: string }>> = {
+  gate: { art: MENU_ICONS.tower, name: "通天塔" },
+  banner: { art: TORN_FLAG, name: "殘旗" },
+  mount: { art: HORSESHOE, name: "坐騎" },
+};
+const isSpot = (relic: OffScreenDrop["relic"]): relic is keyof typeof SPOTS =>
+  relic !== null && relic in SPOTS;
+
+/** The icon on a pointer toward `relic`, a chest or one of the SPOTS (painted once). */
 function dropIconUrl(relic: OffScreenDrop["relic"]): string {
   let url = dropIcons.get(relic);
-  const art =
-    relic === "gate"
-      ? MENU_ICONS.tower
-      : relic === "banner"
-        ? TORN_FLAG
-        : relic
-          ? RELIC_ART[relic]
-          : CHEST_ICON;
+  const art = isSpot(relic) ? SPOTS[relic].art : relic ? RELIC_ART[relic] : CHEST_ICON;
   if (!url) dropIcons.set(relic, (url = drawPixelArt(art).toDataURL()));
   return url;
 }
@@ -126,6 +129,14 @@ export interface RecruitModels {
 export interface EndActions {
   again: () => void;
   camp: () => void;
+}
+
+/** How often a soldier has fallen, and what the next time would cost. */
+function fallsText(soldier: Soldier, army: Army): string {
+  const { falls, fallen } = soldier;
+  if (falls === 0) return "";
+  if (fallen) return `第 ${falls} 次倒下`;
+  return `倒下過 ${falls} 次，下次要 ${Math.round(army.respawnTime(falls + 1))} 秒才站得起來`;
 }
 
 /**
@@ -180,6 +191,7 @@ export class GameUi {
     tile: HTMLDivElement;
     fill: HTMLDivElement;
     status: HTMLSpanElement;
+    falls: HTMLSpanElement;
   }[] = [];
   private armyKey = "";
   private readonly levelUp: HTMLDivElement;
@@ -413,6 +425,7 @@ export class GameUi {
       passives: s.loadout.passives,
       evolved: (id) => s.evolvedForm(id),
       fused: (id) => s.fusedSkill(id),
+      remnants: (id) => s.remnantsOf(id),
       awakened: (id) => s.loadout.isAwakened(id),
       boosts: s.loadout.boostCount,
       curses: s.curses,
@@ -498,9 +511,9 @@ export class GameUi {
         el(row, "td", "", dpsText(dps(r)));
       }
     };
-    const heroRows = [...meter.list("weapon"), ...meter.list("awaken"), ...meter.list("secret")].toSorted(
-      (a, b) => b.damage - a.damage,
-    );
+    const heroRows = (["weapon", "awaken", "secret", "mount"] as const)
+      .flatMap((kind) => meter.list(kind))
+      .toSorted((a, b) => b.damage - a.damage);
     section("英雄", heroRows);
     section("兵種", [...meter.list("soldier"), ...meter.list("colossus")]);
     section(
@@ -572,7 +585,8 @@ export class GameUi {
     const sized = window.innerWidth > 0 && window.innerHeight > 0;
     const playing = s.state === "playing" && sized;
     const threats = playing ? s.threats() : [];
-    const spots = Number(s.tower.phase === "gate") + Number(s.legacy.pointed);
+    const spots =
+      Number(s.tower.phase === "gate") + Number(s.legacy.pointed) + Number(s.mounts.kneeling !== null);
     const drops = playing ? s.chests.count + s.relics.count + spots : 0;
     const aspect = window.innerWidth / window.innerHeight;
     const metres = viewHeightFor(aspect, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
@@ -632,7 +646,7 @@ export class GameUi {
     halfW: number,
     halfH: number,
   ): void {
-    const { chests, relics, hero, tower, legacy } = this.session;
+    const { chests, relics, hero, tower, legacy, mounts } = this.session;
     const off: OffScreenDrop[] = [];
     /** Note thing `k` of `things` if it is off screen; `relic`: which one it is, if it is one. */
     const note = (
@@ -650,6 +664,8 @@ export class GameUi {
       if (tower.phase === "gate") note({ x: () => tower.x, z: () => tower.z, serial: () => 1 }, 0, "gate");
       if (legacy.pointed && !tower.inside)
         note({ x: () => legacy.x, z: () => legacy.z, serial: () => 1 }, 0, "banner");
+      const beast = mounts.kneeling;
+      if (beast) note({ x: () => beast.x, z: () => beast.z, serial: () => mounts.ridden.length }, 0, "mount");
       for (let k = 0; k < chests.count; k++) note(chests, k, null);
     }
     off.sort((a, b) => Number(b.relic !== null) - Number(a.relic !== null) || a.d - b.d);
@@ -671,8 +687,7 @@ export class GameUi {
         p.key = key;
         p.root.classList.toggle("relic", relic !== null);
         p.icon.src = dropIconUrl(relic);
-        p.icon.alt =
-          relic === "gate" ? "通天塔" : relic === "banner" ? "殘旗" : relic ? RELICS[relic].name : "寶箱";
+        p.icon.alt = isSpot(relic) ? SPOTS[relic].name : relic ? RELICS[relic].name : "寶箱";
         p.root.classList.toggle("banner", relic === "banner");
         p.root.classList.remove("ping");
         if (!this.dropsPinged.has(key)) {
@@ -724,20 +739,27 @@ export class GameUi {
         const tip = el(tile, "div", "ui-soldier-tip");
         el(tip, "b", "", def.name);
         for (const trait of STAR_TRAITS[soldier.type].slice(0, star - 1)) el(tip, "span", "", trait.name);
-        return { soldier, tile, fill, status };
+        const falls = el(tip, "span", "ui-soldier-falls");
+        return { soldier, tile, fill, status, falls };
       });
     }
     const now = this.session.time;
     for (const r of this.armyRows) {
       const { soldier, tile } = r;
-      const share = soldier.hp / soldier.maxHp;
+      // While it is down the bar shows how much of the wait is over.
+      const wait = soldier.respawnAt - soldier.fallenAt;
+      const share = soldier.fallen
+        ? 1 - Math.max(0, soldier.respawnAt - now) / Math.max(1e-3, wait)
+        : soldier.hp / soldier.maxHp;
       r.fill.style.width = `${share * 100}%`;
-      tile.classList.toggle("low", share < SOLDIER_LOW);
+      tile.classList.toggle("low", !soldier.fallen && share < SOLDIER_LOW);
       tile.classList.toggle("fallen", soldier.fallen);
       tile.classList.toggle("shielded", !soldier.fallen && soldier.shield > 0);
       // Seconds until it stands again.
       const status = soldier.fallen ? String(Math.max(0, Math.ceil(soldier.respawnAt - now))) : "";
       if (r.status.textContent !== status) r.status.textContent = status;
+      const falls = fallsText(soldier, army);
+      if (r.falls.textContent !== falls) r.falls.textContent = falls;
     }
 
     this.synergies.update(army.synergies(), army.heroEmblem);
@@ -779,7 +801,7 @@ export class GameUi {
                   : chest
                     ? "寶箱！選擇一項"
                     : evolve
-                      ? `魂晶共鳴！${WEAPONS[s.evolving!].name} 進化——選擇一種型態`
+                      ? evolveTitle(s, s.evolving!)
                       : "升級！選擇一項";
     // A word in large, and what to do in small.
     const [word, line = ""] = (towerTitle(s) ?? legacyTitle(s) ?? title).split("！");

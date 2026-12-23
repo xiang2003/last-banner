@@ -1,6 +1,7 @@
 import { BALANCE, enemyHpAt, spawnRateAt } from "../content/balance";
 import { ENDLESS, NO_CURSES, type CurseEffects, type EndlessPlan } from "../content/endless";
 import { ENEMIES, type EnemyId } from "../content/enemies";
+import { MOUNT } from "../content/mounts";
 import { STAGES, type Stage, type StageEvent, type Wave } from "../content/stages";
 import { defaultRng, type Rng } from "../util/rng";
 
@@ -35,6 +36,8 @@ export class Director {
   private eliteTurn = 0;
   private nextBoss = 0;
   private bossTurn = 0;
+  /** How many have come before their time (see `rush` below), and stay away in return. */
+  private early = 0;
   /** Endless mode's corruption: the curses taken so far, together. */
   curse: Readonly<CurseEffects> = NO_CURSES;
 
@@ -47,9 +50,10 @@ export class Director {
 
   /**
    * Advance by `dt` at `elapsed` seconds into the run: fire due events, then spawn regular
-   * enemies, never letting the living population exceed the cap.
+   * enemies, never letting the living population exceed the cap. With `rush` over 1 the crowd comes
+   * that many times as fast; later ones make up for it (see MOUNT.rush).
    */
-  update(dt: number, elapsed: number, alive: number, sink: DirectorSink): void {
+  update(dt: number, elapsed: number, alive: number, sink: DirectorSink, rush = 1): void {
     const events = this.stage.events;
     while (this.nextEvent < events.length && events[this.nextEvent].at <= elapsed) {
       const ev = events[this.nextEvent++];
@@ -58,7 +62,10 @@ export class Director {
     if (this.endless) this.endlessEvents(elapsed, sink);
 
     const wave = this.waveAt(elapsed);
-    this.carry += spawnRateAt(elapsed) * wave.rateMul * this.curse.rateMul * dt;
+    const due = spawnRateAt(elapsed) * wave.rateMul * this.curse.rateMul * dt;
+    const kept = rush > 1 ? 0 : Math.min(this.early, due * MOUNT.rush.after);
+    this.early += due * (rush - 1) - kept;
+    this.carry += due * rush - kept;
     const base = enemyHpAt(elapsed) * this.stage.hpMul * this.curse.hpMul;
     let room = BALANCE.spawn.maxAlive - alive;
     while (this.carry >= 1 && room > 0) {
@@ -86,6 +93,7 @@ export class Director {
     this.eliteTurn = 0;
     this.nextBoss = ENDLESS.bossFrom;
     this.bossTurn = 0;
+    this.early = 0;
     this.curse = NO_CURSES;
   }
 

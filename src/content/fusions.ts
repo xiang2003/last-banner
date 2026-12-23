@@ -3,7 +3,8 @@ import type { PassiveId, WeaponId } from "./upgrades";
 /**
  * 融合技 (skill fusion): when every part of a recipe is at its max level, elites leave a 融合之核;
  * picking it up fuses the weapon (or two) into one new skill that plays by rules of its own. An
- * evolved weapon counts as at its max level. The passive is only a condition: it stays as it is.
+ * evolved weapon counts as at its max level, and its form goes on as a 殘響 (REMNANT). The passive is
+ * only a condition: it stays as it is.
  *
  * Adding one: an entry here, its behaviour in game/weapons/fused/ (and a case in its index.ts).
  */
@@ -123,18 +124,18 @@ export const FUSIONS = {
     text: "每第 4 次新星讓周圍的時間停住：小兵與飛彈定在原地，頭目變慢；期間他們失去的生命，在時間恢復時再爆發一次",
     color: 0x9ae4ff,
     stats: {
-      damage: 42,
-      radius: 5.6,
+      damage: 48,
+      radius: 6.2,
       cooldown: 1.5,
       chill: 2.6,
       /** Every how many novas time stops, how far and for how long. */
       every: 4,
       stillRadius: 7,
-      still: 2,
+      still: 1.6,
       /** When it moves again: this share of the life lost meanwhile (from any hand), and a blow. */
       echo: 0.6,
-      burst: 140,
-      eliteMul: 2.1,
+      burst: 180,
+      eliteMul: 1.6,
     },
   },
   phoenixTrail: {
@@ -232,6 +233,12 @@ export const FUSION_IDS = Object.keys(FUSIONS) as FusionId[];
 export function fusionDef(id: FusionId): FusionDef {
   return FUSIONS[id];
 }
+
+/**
+ * 殘響: the evolved forms of what a fusion uses up are not lost. They go on beside the fused skill with
+ * this share of their damage and healing; all else they do (slowing, holding, breaking armour) is whole.
+ */
+export const REMNANT = { power: 0.5 } as const;
 
 /** Most cards when a 融合之核 is picked up. */
 export const FUSION_CARDS = 4;
