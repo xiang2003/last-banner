@@ -3,6 +3,7 @@ import { CORRUPTION } from "../content/endless";
 import { FLAME_ICON, type PixelArt } from "../content/icons";
 import { TORN_FLAG } from "../content/legacy";
 import { MENU_ICONS } from "../content/menuIcons";
+import { generalName, GENERALS, WHITE_FLAG, type GeneralId } from "../content/generals";
 import { HORSESHOE } from "../content/mounts";
 import { RELICS, type RelicId } from "../content/relics";
 import type { Floor } from "../content/tower";
@@ -26,6 +27,7 @@ import { bannerLeft, legacyTitle } from "./legacyUi";
 import { LoadoutBar } from "./LoadoutBar";
 import { version } from "../../package.json";
 import { endTitle, runRecord, sourceName, dpsText, modeName, towerText } from "./runRecord";
+import { GeneralCard } from "./GeneralCard";
 import { edgePoint, type PointerBox } from "./edgePointer";
 import { hudIcon } from "./hudIcon";
 import { SynergyPanel } from "./SynergyPanel";
@@ -93,7 +95,7 @@ interface DropPointer {
 /** A relic (or, with none, a chest) off screen: `dx`, `dy` CSS px from the screen centre, `d` away. */
 interface OffScreenDrop {
   key: string;
-  relic: RelicId | "gate" | "banner" | "mount" | null;
+  relic: RelicId | "gate" | "banner" | "mount" | "general" | null;
   dx: number;
   dy: number;
   d: number;
@@ -102,10 +104,11 @@ interface OffScreenDrop {
 const dropIcons = new Map<OffScreenDrop["relic"], string>();
 
 /** What else than a relic (or a chest) such an arrow points at: its icon and its name. */
-const SPOTS: Readonly<Record<"gate" | "banner" | "mount", { art: PixelArt; name: string }>> = {
+const SPOTS: Readonly<Record<"gate" | "banner" | "mount" | "general", { art: PixelArt; name: string }>> = {
   gate: { art: MENU_ICONS.tower, name: "通天塔" },
   banner: { art: TORN_FLAG, name: "殘旗" },
   mount: { art: HORSESHOE, name: "坐騎" },
+  general: { art: WHITE_FLAG, name: "降將" },
 };
 const isSpot = (relic: OffScreenDrop["relic"]): relic is keyof typeof SPOTS =>
   relic !== null && relic in SPOTS;
@@ -186,6 +189,8 @@ export class GameUi {
   private readonly tower: TowerHud;
   private readonly omen: OmenHud;
   private readonly colossus: ColossusButton;
+  private readonly offerCard: GeneralCard;
+  private generalRow: { tile: HTMLDivElement; fill: HTMLDivElement; status: HTMLSpanElement } | null = null;
   private armyRows: {
     soldier: Soldier;
     tile: HTMLDivElement;
@@ -314,6 +319,7 @@ export class GameUi {
     this.formation.addEventListener("mousedown", (e) => e.preventDefault());
     this.tower = new TowerHud(this.root, this.bossBar, this.session);
     this.omen = new OmenHud(this.root, this.countdown, this.session);
+    this.offerCard = new GeneralCard(this.root, this.portraits);
     this.colossus = new ColossusButton(this.root, this.session);
 
     this.levelUp = el(this.root, "div", "ui-modal ui-levelup");
@@ -515,7 +521,7 @@ export class GameUi {
       .flatMap((kind) => meter.list(kind))
       .toSorted((a, b) => b.damage - a.damage);
     section("英雄", heroRows);
-    section("兵種", [...meter.list("soldier"), ...meter.list("colossus")]);
+    section("兵種", [...meter.list("soldier"), ...meter.list("general"), ...meter.list("colossus")]);
     section(
       "天象",
       meter.list("omen").filter((r) => r.damage > 0),
@@ -557,6 +563,7 @@ export class GameUi {
     this.tower.update();
     this.omen.update();
     this.colossus.update();
+    this.offerCard.update(s.generals, s.state === "playing");
     this.updateBossPointers();
 
     const showing = s.time < s.announceUntil && s.announcement !== "";
@@ -586,7 +593,10 @@ export class GameUi {
     const playing = s.state === "playing" && sized;
     const threats = playing ? s.threats() : [];
     const spots =
-      Number(s.tower.phase === "gate") + Number(s.legacy.pointed) + Number(s.mounts.kneeling !== null);
+      Number(s.tower.phase === "gate") +
+      Number(s.legacy.pointed) +
+      Number(s.mounts.kneeling !== null) +
+      Number(s.generals.offer !== null);
     const drops = playing ? s.chests.count + s.relics.count + spots : 0;
     const aspect = window.innerWidth / window.innerHeight;
     const metres = viewHeightFor(aspect, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
@@ -646,7 +656,7 @@ export class GameUi {
     halfW: number,
     halfH: number,
   ): void {
-    const { chests, relics, hero, tower, legacy, mounts } = this.session;
+    const { chests, relics, hero, tower, legacy, mounts, generals } = this.session;
     const off: OffScreenDrop[] = [];
     /** Note thing `k` of `things` if it is off screen; `relic`: which one it is, if it is one. */
     const note = (
@@ -666,6 +676,9 @@ export class GameUi {
         note({ x: () => legacy.x, z: () => legacy.z, serial: () => 1 }, 0, "banner");
       const beast = mounts.kneeling;
       if (beast) note({ x: () => beast.x, z: () => beast.z, serial: () => mounts.ridden.length }, 0, "mount");
+      const { offer } = generals;
+      if (offer)
+        note({ x: () => offer.x, z: () => offer.z, serial: () => generals.served.length }, 0, "general");
       for (let k = 0; k < chests.count; k++) note(chests, k, null);
     }
     off.sort((a, b) => Number(b.relic !== null) - Number(a.relic !== null) || a.d - b.d);
@@ -721,11 +734,13 @@ export class GameUi {
   }
 
   private updateArmy(): void {
-    const army = this.session.army;
-    const key = army.list.map((x) => `${x.uid}:${x.star}`).join(",");
+    const { army, generals } = this.session;
+    const { id, rank } = generals;
+    const key = `${id}:${rank},${army.list.map((x) => `${x.uid}:${x.star}`).join(",")}`;
     if (key !== this.armyKey) {
       this.armyKey = key;
       this.armyList.replaceChildren();
+      this.generalRow = id ? this.generalTile(id, rank) : null;
       this.armyRows = army.list.map((soldier) => {
         const { def, star } = soldier;
         const tile = el(this.armyList, "div", "ui-soldier");
@@ -762,6 +777,17 @@ export class GameUi {
       if (r.falls.textContent !== falls) r.falls.textContent = falls;
     }
 
+    const row = this.generalRow;
+    if (row) {
+      const down = generals.phase === "down";
+      const share = down ? generals.recovered : generals.hp;
+      row.fill.style.width = `${share * 100}%`;
+      row.tile.classList.toggle("low", !down && share < SOLDIER_LOW);
+      row.tile.classList.toggle("fallen", down);
+      const status = down ? String(Math.max(0, Math.ceil(generals.left))) : "";
+      if (row.status.textContent !== status) row.status.textContent = status;
+    }
+
     this.synergies.update(army.synergies(), army.heroEmblem);
     const { name } = FORMATIONS[army.formation];
     if (this.shown.get("formation") === name) return;
@@ -772,6 +798,21 @@ export class GameUi {
     const icon = hudIcon(army.formation === "spread" ? "spread" : "wall", "ui-dial-icon");
     this.formationIcon.replaceWith(icon);
     this.formationIcon = icon;
+  }
+
+  /** The tile of the one in service: like a soldier's, in gold, his rank on top. */
+  private generalTile(id: GeneralId, rank: number): NonNullable<GameUi["generalRow"]> {
+    const tile = el(this.armyList, "div", "ui-soldier general");
+    portrait(el(tile, "span", "ui-soldier-face"), this.portraits, { kind: "general", id }, "ui-soldier-icon");
+    el(tile, "span", "ui-soldier-stars", "◆".repeat(rank));
+    const fill = el(el(tile, "div", "ui-soldier-hp"), "div", "ui-soldier-hp-fill");
+    const status = el(tile, "span", "ui-soldier-status");
+    const tip = el(tile, "div", "ui-soldier-tip");
+    const { move, creed, text } = GENERALS[id];
+    el(tip, "b", "", generalName(id));
+    el(tip, "span", "", move);
+    el(tip, "span", "", `${creed}：${text}`);
+    return { tile, fill, status };
   }
 
   private renderCards(): void {

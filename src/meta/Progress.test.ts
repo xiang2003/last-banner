@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ARMORY, ARMORY_IDS, MERIT, NO_BOOSTS, UNLOCKS, boostsFor, openingDraft } from "../content/armory";
 import { FACTIONS, SOLDIERS } from "../content/army";
 import { COLOSSUS_IDS } from "../content/colossi";
+import { GENERAL_IDS } from "../content/generals";
 import { MOUNT_IDS } from "../content/mounts";
 import { OMEN_IDS } from "../content/omens";
 import { STAGES } from "../content/stages";
@@ -466,6 +467,27 @@ describe("the giants ridden (坐騎)", () => {
     expect(readSave(old)!.mounts).toEqual([]);
     expect(readSave({ ...emptySave(), mounts: ["boneGolem", "footman", "boneGolem", 3] })!.mounts).toEqual([
       "boneGolem",
+    ]);
+  });
+});
+
+describe("the generals who have served (降將)", () => {
+  it("add up over the runs: the first one and all five make achievements", () => {
+    const store = memoryStore();
+    const p = new Progress(store);
+    const [first, ...others] = GENERAL_IDS;
+    expect(p.recordRun(report()).achievements).not.toContain("不打不相識");
+    expect(p.recordRun(report({ generals: [first] })).achievements).toContain("不打不相識");
+    expect(p.recordRun(report({ generals: others })).achievements).toContain("五虎上將");
+    expect(new Progress(store).data.generals).toHaveLength(GENERAL_IDS.length);
+  });
+
+  it("are none in a save from before them, and mended in a broken one", () => {
+    const old: Record<string, unknown> = { ...emptySave() };
+    delete old.generals;
+    expect(readSave(old)!.generals).toEqual([]);
+    expect(readSave({ ...emptySave(), generals: ["avenger", "footman", "avenger", 3] })!.generals).toEqual([
+      "avenger",
     ]);
   });
 });

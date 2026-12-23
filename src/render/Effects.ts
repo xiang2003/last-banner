@@ -5,6 +5,7 @@ import { land } from "./vfx/landings";
 import { vfxUniforms } from "./vfx/InstanceRing";
 import { MARK, Marks, markMaterial, type MarkOptions } from "./vfx/Marks";
 import { toneOf, type Tone } from "./vfx/palette";
+import { Blades } from "./vfx/Blades";
 import { Shards } from "./vfx/Shards";
 import { Shots, type Shot, type ShotLook } from "./vfx/Shots";
 import { SPARK, Sparks, sparkLook, sparkMaterial, type SparkLook } from "./vfx/Sparks";
@@ -68,6 +69,7 @@ export class Effects {
   private readonly cracks: Streaks;
   private readonly streaks: Streaks;
   private readonly shards: Shards;
+  private readonly blades: Blades;
   private readonly shots: Shots;
   private readonly auras = new Map<string, Aura>();
   private readonly debris = new Map<number, Debris>();
@@ -91,6 +93,7 @@ export class Effects {
     this.cracks = new Streaks(streakMaterial(u, false), 32, 0.6);
     this.streaks = new Streaks(streakMaterial(u, true), 256, 7);
     this.shards = new Shards(u, 160, 0);
+    this.blades = new Blades(u, 24, 0);
     this.shots = new Shots(u, this.glints, this.sparks, CONFIG.cameraPitchDeg);
     for (const pool of this.pools()) this.group.add(pool.mesh);
     this.group.add(this.shots.group);
@@ -563,6 +566,11 @@ export class Effects {
     );
   }
 
+  /** A sword of light out of the sky, that stands in the ground at (x, z) for a moment. */
+  sword(x: number, z: number, length: number, tone: Tone, life = 0.7): void {
+    this.blades.add(this.time, x, z, length, length * 0.075, tone.base, tone.bright, life);
+  }
+
   /** Take a thing that flies; null if too many are in the air. Its taker moves it (`position`…). */
   acquireShot(look: ShotLook, color: number): Shot | null {
     return this.shots.acquire(look, color);
@@ -609,7 +617,7 @@ export class Effects {
     this.time = 0;
   }
 
-  private pools(): readonly (Marks | Sparks | Streaks | Shards)[] {
+  private pools(): readonly (Marks | Sparks | Streaks | Shards | Blades)[] {
     return (this.poolList ??= [
       this.lasting,
       this.held,
@@ -619,9 +627,10 @@ export class Effects {
       this.cracks,
       this.streaks,
       this.shards,
+      this.blades,
     ]);
   }
-  private poolList: readonly (Marks | Sparks | Streaks | Shards)[] | undefined;
+  private poolList: readonly (Marks | Sparks | Streaks | Shards | Blades)[] | undefined;
 
   /** How many of `count` to throw at this density; the odd fraction comes up now and then. */
   private many(count: number): number {

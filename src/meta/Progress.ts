@@ -21,6 +21,7 @@ import type { FallenBanner } from "../content/legacy";
 import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes";
 import { MAX_RANK, RANKS, RANK_MERIT } from "../content/ranks";
 import { COLOSSUS_IDS } from "../content/colossi";
+import { GENERAL_IDS, type GeneralId } from "../content/generals";
 import { MOUNT_IDS, type MountId } from "../content/mounts";
 import { OMEN_IDS, type OmenId } from "../content/omens";
 import { SECRETS, SECRET_IDS, SECRET_MERIT, type SecretId } from "../content/secrets";
@@ -87,6 +88,8 @@ export interface SaveData {
   colossi: FactionId[];
   /** The giants ridden (坐騎). */
   mounts: MountId[];
+  /** 降將 who have served. */
+  generals: GeneralId[];
   /** First-run hints learned (or skipped); the tutorial shows the others. */
   lessons: LessonId[];
   /** Heroes that have won a run. */
@@ -135,6 +138,7 @@ export function emptySave(): SaveData {
     omens: [],
     colossi: [],
     mounts: [],
+    generals: [],
     lessons: [],
     heroWins: [],
     ranks: {},
@@ -221,6 +225,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.omens = known(data.omens, OMEN_IDS);
   save.colossi = known(data.colossi, COLOSSUS_IDS);
   save.mounts = known(data.mounts, MOUNT_IDS);
+  save.generals = known(data.generals, GENERAL_IDS);
   // Saves from before there was a tutorial: whoever has fought a run knows how to play.
   save.lessons =
     "lessons" in data ? known(data.lessons, LESSON_IDS) : save.records.runs > 0 ? [...LESSON_IDS] : [];
@@ -532,6 +537,7 @@ export class Progress {
     d.omens = [...new Set([...d.omens, ...(report.omens ?? [])])];
     d.colossi = [...new Set([...d.colossi, ...(report.colossi ?? [])])];
     d.mounts = [...new Set([...d.mounts, ...(report.mounts ?? [])])];
+    d.generals = [...new Set([...d.generals, ...(report.generals ?? [])])];
     const closed = STAGE_IDS.filter((id) => !this.stageOpen(id));
     const before = openedFactions(d.cleared);
     const soldiersBefore = openedSoldiers(d.cleared);

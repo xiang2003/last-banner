@@ -481,7 +481,7 @@ export class Session {
       chests: this.chests,
       loot: (x, z, kind, share) => parts.gems.drop(x, z, DEFS[kind].xp * BALANCE.xp.gemValue * share),
     });
-    this.hazards.guest = this.generals;
+    this.hazards.guest = parts.army.comrade = this.generals;
     parts.swarm.onDeath = (x, z, kind, i) => {
       this.omens.died(x, z, kind, i);
       const shade = parts.swarm.shade[i] === 1;
@@ -1372,7 +1372,9 @@ export class Session {
     const def = DEFS[kind];
     const cue =
       "boss" in def && def.boss ? "bossDeath" : "elite" in def && def.elite ? "eliteDeath" : "enemyDeath";
-    this.parts.cues?.emit(cue, x, z, 0, kind);
+    const offer = kneels && isGeneral(ENEMY_IDS[kind]) ? this.generals.offer : null;
+    // (One who yields is announced by the generals themselves.)
+    if (!offer) this.parts.cues?.emit(cue, x, z, 0, kind);
     if (cue === "bossDeath") this.bossKills++;
     else if (cue === "eliteDeath") this.elites++;
     const frenzy = this.heroDef.frenzy;
@@ -1391,10 +1393,9 @@ export class Session {
     if (elite && !inTower && kind !== this.finalKind) {
       // One on its knees has pushed its chest behind it, out of the way of whoever comes to ride it.
       const { x: hx, z: hz } = this.parts.hero.position;
-      const { offer } = this.generals;
-      if (kneels && offer && isGeneral(ENEMY_IDS[kind])) {
+      if (offer) {
         // A mini-boss on his knee: his treasure or himself.
-        const spot = this.generals.treasure();
+        const spot = this.generals.beside(1);
         offer.chest = this.chests.drop(spot.x, spot.z);
       } else {
         const far = kneels ? MOUNT.chestAside / (Math.hypot(x - hx, z - hz) || 1) : 0;
@@ -1402,8 +1403,10 @@ export class Session {
       }
     }
     // A stage's mini-boss (and every boss endless mode brings back) carries 將星.
-    if (cue === "bossDeath" && !inTower && kind !== this.finalKind && this.relics.drop("generalStar", x, z))
-      this.announce(RELICS.generalStar.dropped);
+    if (cue === "bossDeath" && !inTower && kind !== this.finalKind) {
+      const spot = offer ? this.generals.beside(-1) : { x, z };
+      if (this.relics.drop("generalStar", spot.x, spot.z)) this.announce(RELICS.generalStar.dropped);
+    }
     this.maybeDropSoul(x, z, elite);
     this.maybeDropCore(x, z, cue !== "enemyDeath");
     if (cue === "bossDeath" && !inTower && this.tower.earnSeal())

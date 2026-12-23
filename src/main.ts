@@ -45,6 +45,7 @@ import { BannerView } from "./render/BannerView";
 import { TowerView, VOID } from "./render/TowerView";
 import { OmenView } from "./render/OmenView";
 import { ColossusView } from "./render/ColossusView";
+import { GeneralView } from "./render/GeneralView";
 import { MountView } from "./render/MountView";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
@@ -183,6 +184,7 @@ async function main(): Promise<void> {
     else {
       models.add(id, source);
       mountView.add(id, source);
+      generalView.add(id, source);
     }
   });
   const titleHero = progress.heroOpen(progress.data.hero) ? progress.data.hero : HERO_IDS[0];
@@ -379,6 +381,8 @@ async function main(): Promise<void> {
   };
   const mountView = new MountView(session.mounts, hero);
   scene.add(mountView.group);
+  const generalView = new GeneralView(session.generals);
+  scene.add(generalView.group);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
   const outside = new THREE.Group();
   outside.add(ground.object, ventView.group, poolView.group, pillarView.group, bannerView.group);
@@ -878,11 +882,12 @@ async function main(): Promise<void> {
     foreseeColossus();
     colossusView.update(time.value);
     mountView.update(time.value);
+    generalView.update(time.value);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
-    const beast = mountView.shadow;
-    if (beast.size > 0) shadows.set(shadow++, beast.x, beast.z, beast.size);
+    for (const cast of [mountView.shadow, ...generalView.shadows])
+      if (cast.size > 0) shadows.set(shadow++, cast.x, cast.z, cast.size);
     const menu = mode === "run" || mode === "loading" ? null : mode;
     const giant = session.colossus;
     if (menu) shadows.commit(shadow);

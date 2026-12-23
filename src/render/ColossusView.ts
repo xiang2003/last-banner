@@ -6,9 +6,10 @@ import { BLOWS, COLOSSUS } from "../content/colossi";
 import { turnToward, yawToward } from "../game/angles";
 import { ACT_SECONDS, type Colossus } from "../game/colossus/Colossus";
 import type { Hero } from "../game/Hero";
-import { COLOSSUS_LOOKS, shareAt, type Swing } from "./colossusLooks";
+import { COLOSSUS_LOOKS } from "./colossusLooks";
 import { drawArc, groundRing } from "./groundLight";
 import { applyUnitMaterials } from "./materials";
+import { shareAt, type Swing } from "./swings";
 
 /** A soldier's height (m); the giant's is `colossus.size` of them. */
 const SOLDIER = 1.7;
@@ -189,7 +190,7 @@ export class ColossusView {
     if (act !== "none") {
       blow = act === "great" ? great : sweeps[swing > 0 ? 0 : 1];
       const seconds = ACT_SECONDS[act];
-      share = shareAt(blow, actFor, seconds);
+      share = shareAt(blow, actFor, seconds, COLOSSUS.windup);
       strikes = Math.min(1, actFor / TAKES, Math.max(0, seconds - actFor) / LETS_GO);
     } else if (risen < 1) {
       // It comes up with its arm raised for the first blow.

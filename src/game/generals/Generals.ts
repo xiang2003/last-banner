@@ -57,7 +57,7 @@ export type GeneralPhase = "none" | "rising" | "serving" | "down";
 export type GeneralAct = "none" | "sweep" | "great";
 
 /** Seconds each act takes from the start of its swing. */
-export const GENERAL_ACTS = { none: 0, sweep: 0.72, great: 1.05 } as const;
+export const GENERAL_ACTS = { none: 0, sweep: 0.72, great: 1.2 } as const;
 /** How often he looks round for whom to strike (s), and how fast he turns (per second). */
 const LOOK = 0.2;
 const TURN = 11;
@@ -70,9 +70,6 @@ const LOST = 16;
 /** How near he goes to whom he strikes (m, from their edge), and from how far a great move may start. */
 const ARM = 1.3;
 const GREAT_FROM = 5.5;
-/** At most so much of the crowd's touch counts at a time. */
-const PRESS_MOST = 45;
-
 /**
  * 降將: a stage's beaten mini-boss kneels between his treasure and the hero, who may have one of the
  * two. In service he fights at the hero's side until the run ends: he strikes what is biggest, has a
@@ -91,8 +88,9 @@ export class Generals implements Captain {
   /** What he can still take (0–1), and when he was last struck. */
   hp = 1;
   hurtAt = -Infinity;
-  /** Seconds until he is up again, or ready to fight. */
+  /** Seconds until he is up again, or ready to fight; and how many that was when he went down. */
   left = 0;
+  private lies = 1;
   x = 0;
   z = 0;
   aim = Math.PI / 2;
@@ -119,12 +117,13 @@ export class Generals implements Captain {
   private creedAt = 0;
   private shownAt = 0;
   private heroHp = 0;
+  private pressure = 0;
   private inTower = false;
   private hasPrey = false;
   private preyX = 0;
   private preyZ = 0;
   private preyRadius = 0;
-  /** What he still has to say to the lord he served. */
+  /** What is still to be told, as soon as nothing else is. */
   private unsaid = "";
   private lord = -1;
   private flight: {
@@ -159,6 +158,11 @@ export class Generals implements Captain {
     return this.phase === "serving";
   }
 
+  /** Beaten down, how near he is to getting up again (0–1). */
+  get recovered(): number {
+    return 1 - Math.min(1, this.left / this.lies);
+  }
+
   /** A new run. */
   reset(): void {
     this.offer = null;
@@ -176,24 +180,24 @@ export class Generals implements Captain {
 
   /**
    * A mini-boss has fallen at (x, z). True when he goes down on one knee instead of dying: then his body
-   * is no longer the swarm's, and `treasure` says where his chest belongs.
+   * is no longer the swarm's, and what he leaves belongs `beside` him.
    */
   fell(enemy: EnemyId, x: number, z: number, yaw = 0): boolean {
     if (!this.enabled || !isGeneral(enemy) || this.host.tower.inside || this.offer) return false;
     this.offer = { id: enemy, x, z, yaw, left: GENERAL.kneels + GENERAL.waits, pledge: 0, chest: 0 };
     this.throwBack(x, z);
     this.cues?.emit("generalKneel", x, z, 0, GENERAL_IDS.indexOf(enemy));
-    this.host.tell(`${generalName(enemy)}降伏了：站進光圈收他為將，或拿走寶箱`);
+    this.unsaid = `${generalName(enemy)}降伏：站進光圈收他為將，或拿走寶箱`;
     return true;
   }
 
-  /** Where the treasure of the one on his knee lies: to one side of him, as the hero sees it. */
-  treasure(): { x: number; z: number } {
+  /** To one `side` (1 or -1) of the one on his knee, as the hero sees him: out of his ring. */
+  beside(side: number): { x: number; z: number } {
     const { x, z } = this.offer!;
     const dx = x - this.hero.position.x;
     const dz = z - this.hero.position.z;
-    const d = Math.hypot(dx, dz) || 1;
-    return { x: x - (dz / d) * GENERAL.aside, z: z + (dx / d) * GENERAL.aside };
+    const far = (side * GENERAL.aside) / (Math.hypot(dx, dz) || 1);
+    return { x: x - dz * far, z: z + dx * far };
   }
 
   /** The stage's last boss is here: whoever served him has a word for him. */
@@ -217,6 +221,7 @@ export class Generals implements Captain {
     const own = dt * army.fury;
     this.after.run(own);
     if (this.offer) this.wait(this.offer, dt);
+    if (this.unsaid && this.host.tell(this.unsaid)) this.unsaid = "";
     army.recall = this.id === "deathKnight" && this.stands ? CREEDS.deathKnight.recall : 1;
     const hurt = this.hero.hp < this.heroHp - 0.5;
     this.heroHp = this.hero.hp;
@@ -232,7 +237,11 @@ export class Generals implements Captain {
     if (!this.stands) return;
     this.creed(hurt);
     this.fight(own);
-    if (this.unsaid && this.host.tell(this.unsaid)) this.unsaid = "";
+  }
+
+  /** The crowd touches him: with so much damage a hit (the army says so, a step later). */
+  pressed(damage: number): void {
+    this.pressure = damage;
   }
 
   /** A blow of the enemies has met him. */
@@ -297,6 +306,7 @@ export class Generals implements Captain {
     if (offer.pledge >= 1) this.take(offer);
     else if (offer.left <= 0 || (offer.chest > 0 && !chests.has(offer.chest))) {
       this.offer = null;
+      this.unsaid = "";
       this.cues?.emit("generalGone", offer.x, offer.z, 0, GENERAL_IDS.indexOf(offer.id));
     }
   }
@@ -315,6 +325,7 @@ export class Generals implements Captain {
   /** He gives his word; his treasure was the price of his life. */
   private take({ id, x, z, chest }: Offer): void {
     this.offer = null;
+    this.unsaid = "";
     if (chest > 0) this.host.chests.take(chest);
     const again = this.id === id;
     if (this.id && !again) this.cues?.emit("generalGone", this.x, this.z, 0, GENERAL_IDS.indexOf(this.id));
@@ -356,7 +367,7 @@ export class Generals implements Captain {
     this.hp = 0;
     this.phase = "down";
     const { first, more, most } = GENERAL.down;
-    this.left = Math.min(most, first + more * this.falls++);
+    this.left = this.lies = Math.min(most, first + more * this.falls++);
     this.act = "none";
     this.flight = null;
     this.lift = 0;
@@ -371,15 +382,9 @@ export class Generals implements Captain {
 
   /** The crowd presses on him; left alone, he recovers. */
   private suffer(dt: number): void {
-    const { swarm, x, z } = this;
-    let press = 0;
-    swarm.forEachAliveInRadius(x, z, GENERAL.body + 1.2, (i) => {
-      const kind = swarm.kinds[swarm.kind[i]];
-      if (Math.hypot(swarm.x[i] - x, swarm.z[i] - z) <= GENERAL.body + kind.radius + 0.25)
-        press += kind.contactDamage;
-    });
-    if (press > 0) this.lose(Math.min(PRESS_MOST, press) * GENERAL.press * dt);
+    if (this.pressure > 0) this.lose(this.pressure * GENERAL.press * dt);
     else this.hp = Math.min(1, this.hp + (GENERAL.regen * dt) / GENERAL.health);
+    this.pressure = 0;
   }
 
   /** What he brings besides his arm (the rest is in `update`, `hit` and the army's `recall`). */

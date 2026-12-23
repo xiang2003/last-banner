@@ -157,6 +157,18 @@ export interface GiantBody {
   readonly lift: number;
 }
 
+/** A body in the crowd beside the soldiers' own. */
+export interface Comrade {
+  readonly stands: boolean;
+  x: number;
+  z: number;
+  readonly radius: number;
+  /** In the air it is in nobody's way (m). */
+  readonly lift: number;
+  /** After the swarm has moved: the contact damage of those who touch it, added up. */
+  pressed(damage: number): void;
+}
+
 /**
  * The hero's soldiers. Follows the roster (who is recruited) and simulates the rest: formation
  * slots, chasing and hitting enemies, arrows, contact damage, banners and faction synergies.
@@ -166,10 +178,14 @@ export class Army {
   /** Living soldiers as obstacles for the swarm (index-aligned with `blockerOwner`). */
   readonly blockers: Blockers = {
     count: 0,
-    bodies: Array.from({ length: ARMY.maxSoldiers }, newBody),
-    touching: new Uint16Array(ARMY.maxSoldiers),
-    pressure: new Float32Array(ARMY.maxSoldiers),
+    bodies: Array.from({ length: ARMY.maxSoldiers + 1 }, newBody),
+    touching: new Uint16Array(ARMY.maxSoldiers + 1),
+    pressure: new Float32Array(ARMY.maxSoldiers + 1),
   };
+  /** Somebody who stands in the crowd as the soldiers do without being one of them (降將). */
+  comrade: Comrade | null = null;
+  private comradeAt = -1;
+  private readonly comradeStood = { x: 0, z: 0 };
   formation: FormationId = STARTING_FORMATION;
   /** Metres round the hero that the soldiers keep clear (what it rides needs them); set by the session. */
   room = 0;
@@ -548,6 +564,15 @@ export class Army {
     const b = this.blockers;
     const rate = ARMY.contactHitsPerSecond * dt;
     for (let k = 0; k < b.count; k++) {
+      if (k === this.comradeAt) {
+        const mate = this.comrade!;
+        mate.x += b.bodies[k].backX;
+        mate.z += b.bodies[k].backZ;
+        this.comradeStood.x = mate.x;
+        this.comradeStood.z = mate.z;
+        mate.pressed(b.pressure[k] * Math.min(1, ARMY.maxAttackers / Math.max(1, b.touching[k])));
+        continue;
+      }
       const { position, stood } = this.blockerOwner[k];
       if (!this.within) {
         position.x += b.bodies[k].backX;
@@ -1501,6 +1526,14 @@ export class Army {
     }
     // The giant is one body, and in nobody's way while it is in the air.
     b.count = giant && giant.lift > 0 ? 0 : k;
+    const { comrade, comradeStood } = this;
+    this.comradeAt = -1;
+    if (!comrade?.stands || comrade.lift > 0) return;
+    const body = b.bodies[b.count];
+    carryTo(body, comrade.x, comrade.z, comradeStood.x, comradeStood.z);
+    body.radius = comrade.radius;
+    body.weight = 1;
+    this.comradeAt = b.count++;
   }
 }
 

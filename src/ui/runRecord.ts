@@ -4,6 +4,7 @@ import { fusionDef } from "../content/fusions";
 import { formInfo, type FormId } from "../content/evolutions";
 import { dailyCurseText, dailyFor } from "../content/daily";
 import { HEROES } from "../content/heroes";
+import { generalName, type GeneralId } from "../content/generals";
 import { mountName, type MountId } from "../content/mounts";
 import { rankName } from "../content/ranks";
 import { BOONS, type BoonId } from "../content/secrets";
@@ -26,6 +27,7 @@ export function sourceName(s: Session, r: MeterRow): string {
   if (r.kind === "omen") return `象・${OMENS[r.id as OmenId].name}`;
   if (r.kind === "colossus") return `化身・${COLOSSI[r.id as FactionId].name}`;
   if (r.kind === "mount") return `坐騎・${mountName(r.id as MountId)}`;
+  if (r.kind === "general") return `降將・${generalName(r.id as GeneralId)}`;
   if (r.kind === "awaken") return `✧${PASSIVES[r.id as keyof typeof PASSIVES].awakening.name}`;
   if (r.id === STAR_SOURCE) return "墜星";
   if (r.kind === "secret") return `秘・${BOONS[r.id as BoonId].name}`;
@@ -107,7 +109,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   const total = s.meter.total;
   if (total > 0) {
     lines.push("傷害：");
-    const rows = (["weapon", "awaken", "secret", "mount", "soldier", "omen", "colossus"] as const)
+    const rows = (["weapon", "awaken", "secret", "mount", "soldier", "general", "omen", "colossus"] as const)
       .flatMap((kind) => s.meter.list(kind))
       .filter((r) => r.damage > 0)
       .toSorted((a, b) => b.damage - a.damage);

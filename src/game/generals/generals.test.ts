@@ -89,12 +89,17 @@ describe("a beaten mini-boss", () => {
     expect(offer).toMatchObject({ id: "deathKnight", x: hero.position.x + 6 });
     expect(alive(run)).toBe(1);
     expect(session.kills).toBe(1);
-    expect(run.cues.count("bossDeath")).toBe(1);
+    // Nothing blows up over one who is still there.
+    expect(run.cues.count("bossDeath")).toBe(0);
+    expect(run.cues.count("generalKneel")).toBe(1);
     // 將星 falls all the same.
     expect(session.relics.count).toBeGreaterThan(0);
     expect(session.chests.count).toBe(1);
-    const aside = Math.hypot(session.chests.x(0) - offer!.x, session.chests.z(0) - offer!.z);
-    expect(aside).toBeCloseTo(GENERAL.aside, 3);
+    // To either side of him, not at his feet: whoever picks something up does not take him by mistake.
+    const { chests, relics } = session;
+    const [left, right] = [chests.z(0) - offer!.z, relics.z(0) - offer!.z];
+    expect(Math.abs(left)).toBeCloseTo(GENERAL.aside, 3);
+    expect(right).toBeCloseTo(-left, 3);
     const before = swarm.x[near];
     wait(run, 1.5);
     expect(swarm.x[near]).toBeGreaterThan(before);
@@ -242,12 +247,19 @@ describe("in service", () => {
     wait(run, 0.2);
     expect(generals.hp).toBeLessThan(0.9);
     const { hp } = generals;
-    for (let k = 0; k < 6; k++) {
+    const ring = [0, 1, 2, 3, 4, 5].map((k) => {
       const i = enemy(run, 0, 0);
-      place(run.swarm, i, generals.x + Math.cos(k), generals.z + Math.sin(k));
-    }
-    step(run);
+      place(run.swarm, i, generals.x + 0.3 * Math.cos(k), generals.z + 0.3 * Math.sin(k));
+      return i;
+    });
+    generals["nextIn"] = 9;
+    wait(run, 0.2);
     expect(generals.hp).toBeLessThan(hp);
+    // Nobody stands inside him.
+    for (const i of ring) {
+      const d = Math.hypot(run.swarm.x[i] - generals.x, run.swarm.z[i] - generals.z);
+      expect(d).toBeGreaterThan(GENERAL.body);
+    }
   });
 
   it("the same one taken again is promoted, another one takes his place", () => {

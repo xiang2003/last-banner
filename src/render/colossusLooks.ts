@@ -1,19 +1,6 @@
 import type { FactionId } from "../content/army";
 import { BLOWS, COLOSSUS } from "../content/colossi";
-
-/**
- * One of its blows, played by one of the model's own clips: from the share `from` of the clip on, down
- * at `lands` when the blow lands, and let go of at `until`. (The clips take two to five times as long as
- * a blow does: only the part that matters is shown, and it is hurried.)
- */
-export interface Swing {
-  clip: string;
-  from: number;
-  lands: number;
-  until: number;
-  /** When it lands (seconds into the act), if not at the end of the usual windup. */
-  at?: number;
-}
+import { swing, type Swing } from "./swings";
 
 export interface ColossusLook {
   /** The light it is made of: its edges, the ring at its feet, and all that flies about it. */
@@ -24,14 +11,6 @@ export interface ColossusLook {
   /** It does not touch the ground (m). */
   hovers?: number;
 }
-
-const swing = (clip: string, from: number, lands: number, until: number, at?: number): Swing => ({
-  clip,
-  from,
-  lands,
-  until,
-  at,
-});
 
 /** How each faction's giant looks and moves; its model is in content/colossi. */
 export const COLOSSUS_LOOKS: Readonly<Record<FactionId, ColossusLook>> = {
@@ -75,10 +54,3 @@ export const COLOSSUS_LOOKS: Readonly<Record<FactionId, ColossusLook>> = {
     hovers: 0.45,
   },
 };
-
-/** The share of the clip `s` is at `t` seconds into an act of so many `seconds`: slow back, quick down. */
-export function shareAt(s: Swing, t: number, seconds: number): number {
-  const at = s.at ?? COLOSSUS.windup;
-  if (t < at) return s.from + (s.lands - s.from) * Math.max(0, t / at) ** 1.4;
-  return s.lands + (s.until - s.lands) * Math.min(1, (t - at) / (seconds - at));
-}

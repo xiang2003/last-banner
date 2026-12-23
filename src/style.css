@@ -1009,6 +1009,15 @@ body {
     0 0 9px #7fc8ff;
 }
 
+/* 降將: the one in service, in gold among the soldiers. */
+.ui-soldier.general {
+  --faction: #e8b84a;
+  background: radial-gradient(circle at 50% 30%, #7a5a22, #1c1410 85%);
+  box-shadow:
+    0 0 0 1px #0b0810,
+    0 0 8px rgb(255 200 74 / 0.55);
+}
+
 /* The likeness is larger than its tile: the shoulders are cut off, not the face. */
 .ui-soldier-face {
   position: absolute;
@@ -1944,6 +1953,85 @@ html {
   pointer-events: none;
 }
 
+/* 降將: who kneels there, and what he would bring; only while the hero is near him. */
+.general-card {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--edge-bottom) + 118px);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: center;
+  width: max-content;
+  max-width: min(420px, calc(100vw - var(--edge-left) - var(--edge-right) - 24px));
+  box-sizing: border-box;
+  padding: 9px 14px 11px 10px;
+  transform: translateX(-50%);
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--ui-panel);
+  border: 1px solid #cfd4e4;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
+}
+
+.general-face {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #6a3440, #17121d 85%);
+  border: 2px solid #cfd4e4;
+  border-radius: 6px;
+}
+
+.general-words {
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.general-name b {
+  font-size: 15px;
+  color: #fff;
+}
+
+.general-tag {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--ui-gold);
+}
+
+.general-creed b,
+.general-move b {
+  margin-right: 7px;
+  color: var(--ui-gold);
+}
+
+.general-move {
+  color: #b9b3c4;
+}
+
+.general-icon {
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  vertical-align: -3px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.general-pledge {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+}
+
+.general-pledge-fill {
+  height: 100%;
+  background: #7fe0ff;
+}
+
 .ui-draft-note:empty {
   display: none;
 }
@@ -2009,6 +2097,16 @@ html {
 
   .lesson-field {
     bottom: var(--edge-bottom);
+  }
+
+  .general-card {
+    bottom: calc(var(--edge-bottom) + 34px);
+    padding: 5px 10px 7px 7px;
+  }
+
+  .general-words {
+    gap: 1px;
+    font-size: 11px;
   }
 
   .lesson-title {
