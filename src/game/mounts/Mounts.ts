@@ -119,6 +119,11 @@ export class Mounts {
     }
     if (this.kneeling || this.rest > 0) return false;
     this.kneeling = { id: enemy, x, z, yaw, left: MOUNT.kneels + MOUNT.waits };
+    const { swarm } = this.host;
+    const { radius, shove } = MOUNT.awe;
+    swarm.forEachAliveInRadius(x, z, radius, (i) => {
+      if (swarm.kinds[swarm.kind[i]].raisable) swarm.shove(i, x, z, shove);
+    });
     this.host.cues?.emit("mountKneel", x, z, 0, MOUNT_IDS.indexOf(enemy));
     this.host.tell(`${mountName(enemy)}臣服了：走過去騎上牠`);
     return true;
@@ -153,10 +158,10 @@ export class Mounts {
       this.host.cues?.emit("mountGone", beast.x, beast.z, 0, MOUNT_IDS.indexOf(beast.id));
     } else if (this.now >= this.aweAt) {
       const { swarm } = this.host;
-      const { radius, shove, every } = MOUNT.awe;
+      const { radius, root, every } = MOUNT.awe;
       this.aweAt = this.now + every;
       swarm.forEachAliveInRadius(beast.x, beast.z, radius, (i) => {
-        if (swarm.kinds[swarm.kind[i]].raisable) swarm.shove(i, beast.x, beast.z, shove);
+        if (swarm.kinds[swarm.kind[i]].raisable) swarm.root(i, this.now + root);
       });
     }
   }
@@ -243,8 +248,11 @@ export class Mounts {
       const ax = swarm.x[i];
       const az = swarm.z[i];
       if (big) cues?.emit("mountRam", ax, az, 0, MOUNT_IDS.indexOf(id));
-      // 推土 drives them on ahead of it; the others are thrown aside, out of its way.
-      const [fromX, fromZ] = wide ? [ax - cos, az - sin] : [x - cos * 0.6, z - sin * 0.6];
+      // Aside, out of its way; one right ahead goes to either side.
+      const off = ez * cos - ex * sin;
+      const side = Math.abs(off) > 0.1 ? Math.sign(off) : uid & 1 ? 1 : -1;
+      const fromX = ax + sin * side - cos * 0.5;
+      const fromZ = az - cos * side - sin * 0.5;
       const killed = this.hit(i, force * (big ? TRAMPLE.big : 1), shove, fromX, fromZ);
       if (!killed) return;
       if (!big) swarm.fling(i, FLIGHT * (1 + (uid % 5) * 0.12 + this.charge * 0.5));

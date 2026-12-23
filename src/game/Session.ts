@@ -53,6 +53,7 @@ import type { Gems } from "./Gems";
 import { Hazards } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
+import { wading } from "./squeeze";
 import { Secrets, type SecretEvent } from "./Secrets";
 import { FusionWatch, type Remnant } from "./fusion";
 import { Colossus } from "./colossus/Colossus";
@@ -643,8 +644,10 @@ export class Session {
 
     const steadfast = this.heroDef.steadfast;
     const slow = 1 - this.hazards.heroSlow;
-    // A giant wades through whatever slows a man.
-    hero.slowMul = this.mounts.riding ? 1 : 1 - slow * (steadfast ? 1 - steadfast.slowResist : 1);
+    // A giant wades through whatever slows a man: mud, frost, or the crowd he squeezes through.
+    hero.slowMul = this.mounts.riding
+      ? 1
+      : (1 - slow * (steadfast ? 1 - steadfast.slowResist : 1)) * wading(swarm.hero.pressed);
     const frenzy = this.heroDef.frenzy && now < this.frenzyUntil ? this.heroDef.frenzy : null;
     hero.speedMul = this.baseSpeedMul * (frenzy?.speedMul ?? 1) * this.mounts.pace;
     hero.hurtMul =
@@ -709,7 +712,11 @@ export class Session {
       this.mounts.riding ? MOUNT.radius : BALANCE.hero.radius,
       BALANCE.enemy.contactReach,
       army.blockers,
+      this.mounts.riding ? 2 : 1,
     );
+    // Whoever would not make way has held the hero up.
+    hero.position.x += swarm.hero.backX;
+    hero.position.z += swarm.hero.backZ;
 
     if (playing) {
       army.applyContacts(dt, now);

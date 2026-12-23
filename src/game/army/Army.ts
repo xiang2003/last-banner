@@ -26,6 +26,7 @@ import { AWAKEN } from "../../content/upgrades";
 import { defaultRng, type Rng } from "../../util/rng";
 import type { Blockers, EnemySwarm } from "../EnemySwarm";
 import type { Hero } from "../Hero";
+import { carryTo, newBody } from "../squeeze";
 import { BannerAura } from "./BannerAura";
 import { Projectiles, type ShotHooks } from "./Projectiles";
 import type { Roster } from "./Roster";
@@ -165,9 +166,7 @@ export class Army {
   /** Living soldiers as obstacles for the swarm (index-aligned with `blockerOwner`). */
   readonly blockers: Blockers = {
     count: 0,
-    x: new Float32Array(ARMY.maxSoldiers),
-    z: new Float32Array(ARMY.maxSoldiers),
-    radius: new Float32Array(ARMY.maxSoldiers).fill(ARMY.radius),
+    bodies: Array.from({ length: ARMY.maxSoldiers }, newBody),
     touching: new Uint16Array(ARMY.maxSoldiers),
     pressure: new Float32Array(ARMY.maxSoldiers),
   };
@@ -538,11 +537,20 @@ export class Army {
     }
   }
 
-  /** Damage from enemies touching soldiers, read from `blockers.touching` after the swarm moved. */
+  /**
+   * After the swarm has moved: soldiers go back where somebody they could not move has held them up,
+   * and take damage from the enemies touching them (`blockers.touching`).
+   */
   applyContacts(dt: number, now: number): void {
     const b = this.blockers;
     const rate = ARMY.contactHitsPerSecond * dt;
     for (let k = 0; k < b.count; k++) {
+      const { position, stood } = this.blockerOwner[k];
+      if (!this.within) {
+        position.x += b.bodies[k].backX;
+        position.z += b.bodies[k].backZ;
+      }
+      stood.copy(position);
       const n = b.touching[k];
       if (n === 0) continue;
       // Past the attacker cap, the average enemy's share of the pressure counts.
@@ -1480,9 +1488,10 @@ export class Army {
     let k = 0;
     for (const s of this.soldiers) {
       if (!s.alive) continue;
-      b.x[k] = s.position.x;
-      b.z[k] = s.position.z;
-      b.radius[k] = giant?.radius ?? ARMY.radius;
+      const body = b.bodies[k];
+      carryTo(body, s.position.x, s.position.z, s.stood.x, s.stood.z);
+      body.radius = giant?.radius ?? ARMY.radius;
+      body.weight = giant ? 2 : 1;
       this.blockerOwner[k] = s;
       k++;
       if (giant) break;

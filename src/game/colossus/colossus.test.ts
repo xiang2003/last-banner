@@ -176,7 +176,7 @@ describe("while it stands", () => {
     expect(whole.hp).toBe(whole.maxHp);
     expect(army.list.some((s) => s.object.visible)).toBe(false);
     expect(army.blockers.count).toBe(1);
-    expect(army.blockers.radius[0]).toBeCloseTo(session.colossus.radius);
+    expect(army.blockers.bodies[0].radius).toBeCloseTo(session.colossus.radius);
     // Nothing but the giant has struck.
     expect(session.meter.list("soldier").reduce((n, r) => n + r.damage, 0)).toBe(0);
     expect(session.meter.list("colossus")[0]).toMatchObject({ id: "horde" });
@@ -190,7 +190,7 @@ describe("while it stands", () => {
     for (const s of army.list)
       expect(Math.hypot(s.position.x - hero.position.x, s.position.z - hero.position.z)).toBeLessThan(5);
     expect(army.blockers.count).toBe(4);
-    expect(army.blockers.radius[0]).toBeCloseTo(ARMY.radius);
+    expect(army.blockers.bodies[0].radius).toBeCloseTo(ARMY.radius);
   });
 
   it("stands for its twelve seconds, behind the hero and never far from them", () => {

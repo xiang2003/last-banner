@@ -18,8 +18,11 @@ export const MOUNT = {
   /** It waits on its knees for so long (s); coming this near mounts it (m). */
   waits: 14,
   reach: 1.7,
-  /** The crowd keeps so far off it (m), pushed back this hard (m/s) this often (s): there is a way in. */
-  awe: { radius: 3.2, shove: 5, every: 0.25 },
+  /**
+   * As it goes down it throws the crowd so far off (m, m/s); whoever comes that near again stands rooted
+   * with awe (s, looked after this often): there is a way in.
+   */
+  awe: { radius: 3.2, shove: 9, root: 0.4, every: 0.25 },
   /** The chest it carried lies this far from it (m). */
   chestAside: 2.2,
   /** After a ride no other kneels for so long (s). */
@@ -69,8 +72,8 @@ export const STRIDES = {
   boneGolem: { perKill: 0.0035 },
   /** 焦土: every stride leaves burning ground (HP per second, in common enemies' worth). */
   magmaColossus: { radius: 1.35, seconds: 3, burn: 0.55 },
-  /** 推土: it reaches so much farther, and pushes so much harder, straight ahead. */
-  swampBulwark: { reach: 2.3, shove: 17 },
+  /** 開路: its shield is that much wider, and throws whoever it meets farther to the side. */
+  swampBulwark: { reach: 2.3, shove: 13 },
   /** 震地: a stamp this often (s) while it runs. */
   marbleColossus: { every: 1.1, radius: 4.3, damage: 0.5, root: 0.7, shove: 3 },
   /** 衝鋒: running straight for `build` seconds adds so much speed and force; a half turn costs `turn`. */
@@ -86,7 +89,7 @@ export interface MountDef {
 export const MOUNTS: Readonly<Record<MountId, MountDef>> = {
   boneGolem: { trait: "拾骨", text: "踩倒的敵人化為牠的骨頭，踩越多騎越久" },
   magmaColossus: { trait: "焦土", text: "跑過的地面留下火焰" },
-  swampBulwark: { trait: "推土", text: "盾牌把擋路的敵人整排推走" },
+  swampBulwark: { trait: "開路", text: "盾牌又寬又重，把兩旁的敵人一起撞開" },
   marbleColossus: { trait: "震地", text: "跑動時不斷踏出震波，震住周圍的敵人" },
   armoredGiant: { trait: "衝鋒", text: "跑直線會越跑越快、越撞越重" },
 };

@@ -6,9 +6,11 @@ import {
   type VatClip,
   type VatData,
 } from "../render/vat";
+import { BALANCE } from "../content/balance";
 import { defaultRng, type Rng } from "../util/rng";
 import { turnToward, yawToward } from "./angles";
 import { SpatialHash } from "./SpatialHash";
+import { carryTo, makeWay, newBody, type Body, type Stand } from "./squeeze";
 import type { MeterKind } from "./DamageMeter";
 
 /** One enemy type as the swarm sees it (built from content/enemies.ts by game/enemies/kinds.ts). */
@@ -60,14 +62,12 @@ export interface SwarmOptions {
 }
 
 /**
- * Other bodies the swarm cannot walk through (the hero's soldiers). The swarm pushes enemies out
- * of each circle and counts, per blocker, the living enemies touching it.
+ * Other bodies the swarm cannot walk through (the hero's soldiers). The swarm keeps enemies out of
+ * each circle (see game/squeeze) and counts, per blocker, the living enemies touching it.
  */
 export interface Blockers {
   count: number;
-  x: Float32Array;
-  z: Float32Array;
-  radius: Float32Array;
+  bodies: Body[];
   /** Written by `update`: enemies within contact reach of each blocker. */
   touching: Uint16Array;
   /** Written by `update`: summed contact damage of those enemies. */
@@ -159,6 +159,8 @@ export class EnemySwarm {
   /** Where the hero was at the last update (stealthy enemies show only near it). */
   private heroX = 0;
   private heroZ = 0;
+  /** The hero as a body in the crowd: what holds it up, as of the last step. */
+  readonly hero: Body = newBody();
   /** Added to every hit's knock-back while set (餘波: the hero's weapons push harder). */
   extraKnockback = 0;
   readonly x: Float32Array;
@@ -189,6 +191,9 @@ export class EnemySwarm {
   private readonly corpseUntil: Float32Array;
   private readonly chillUntil: Float32Array;
   private readonly staggerUntil: Float32Array;
+  /** How firmly it stands for having been pushed (0–1), as of when (see BALANCE.enemy.brace). */
+  private readonly braced: Float32Array;
+  private readonly bracedAt: Float32Array;
   private readonly rootUntil: Float32Array;
   private readonly exposeUntil: Float32Array;
   /** Poison (the lizardfolk's venom): until when, damage per second, and who applied it. */
@@ -323,6 +328,8 @@ export class EnemySwarm {
     this.corpseUntil = f32();
     this.chillUntil = f32();
     this.staggerUntil = f32();
+    this.braced = f32();
+    this.bracedAt = f32();
     this.rootUntil = f32();
     this.exposeUntil = f32();
     this.venomUntil = f32();
@@ -374,6 +381,8 @@ export class EnemySwarm {
       this.corpseUntil,
       this.chillUntil,
       this.staggerUntil,
+      this.braced,
+      this.bracedAt,
       this.rootUntil,
       this.exposeUntil,
       this.venomUntil,
@@ -466,6 +475,7 @@ export class EnemySwarm {
     this.invulnerable[i] = 0;
     this.chillUntil[i] = 0;
     this.staggerUntil[i] = 0;
+    this.braced[i] = 0;
     this.rootUntil[i] = 0;
     this.exposeUntil[i] = 0;
     this.venomUntil[i] = 0;
@@ -512,6 +522,7 @@ export class EnemySwarm {
         this.corpseUntil,
         this.chillUntil,
         this.staggerUntil,
+        this.bracedAt,
         this.rootUntil,
         this.exposeUntil,
         this.venomUntil,
@@ -566,14 +577,7 @@ export class EnemySwarm {
 
     const kind = this.kinds[this.kind[i]];
     if (kind.staggers && this.extraKnockback > 0) this.staggerUntil[i] = now + STAGGER_TIME;
-    const push = (this.opts.knockback + this.extraKnockback) * this.give(i);
-    if (push > 0) {
-      const dx = this.x[i] - fromX;
-      const dz = this.z[i] - fromZ;
-      const d = Math.hypot(dx, dz) || 1;
-      this.vx[i] += (dx / d) * push;
-      this.vz[i] += (dz / d) * push;
-    }
+    this.push(i, fromX, fromZ, this.opts.knockback + this.extraKnockback);
     if (this.hp[i] > 0) return false;
     this.state[i] = DYING;
     this.corpseUntil[i] = now + this.opts.corpseTime;
@@ -733,12 +737,30 @@ export class EnemySwarm {
     if (!this.isAlive(i)) return;
     const kind = this.kinds[this.kind[i]];
     if (kind.staggers && speed > 0) this.staggerUntil[i] = this.time.value + STAGGER_TIME;
-    const push = speed * this.give(i);
+    this.push(i, fromX, fromZ, speed);
+  }
+
+  /** Every push makes the next one count for less, for a while; the dead fly as far as they are sent. */
+  private push(i: number, fromX: number, fromZ: number, speed: number): void {
+    if (speed <= 0) return;
+    const { full, most, seconds } = BALANCE.enemy.brace;
+    const now = this.time.value;
+    const braced = Math.max(0, this.braced[i] - (now - this.bracedAt[i]) / seconds);
+    this.braced[i] = Math.min(1, braced + speed / full);
+    this.bracedAt[i] = now;
+    const push = speed * this.give(i) * (this.hp[i] > 0 ? 1 - most * braced : 1);
     const dx = this.x[i] - fromX;
     const dz = this.z[i] - fromZ;
     const d = Math.hypot(dx, dz) || 1;
     this.vx[i] += (dx / d) * push;
     this.vz[i] += (dz / d) * push;
+  }
+
+  /** Who can move enemy `i` out of the way by walking (see game/squeeze). */
+  private stand(i: number): Stand {
+    const kind = this.kinds[this.kind[i]];
+    if (kind.staggers) return 2;
+    return kind.raisable && this.scale[i] <= kind.scale * GIANT_FROM ? 0 : 1;
   }
 
   /** How much enemy `i` gives way to a push: one an omen has swollen to a giant hardly does. */
@@ -868,7 +890,8 @@ export class EnemySwarm {
   /**
    * Step the simulation. Returns the contact damage of the hardest-hitting living enemy touching
    * the hero (within `contactReach` beyond the keep-out ring), 0 if none; per-blocker contacts go
-   * to `blockers.touching` and `blockers.pressure`.
+   * to `blockers.touching` and `blockers.pressure`. Whom the hero and the blockers walk into makes
+   * way; who does not holds them up (`hero`, `blockers.bodies`).
    */
   update(
     dt: number,
@@ -877,8 +900,14 @@ export class EnemySwarm {
     heroRadius: number,
     contactReach: number,
     blockers?: Blockers,
+    heroWeight: Body["weight"] = 1,
   ): number {
     const now = this.time.value;
+    const { hero } = this;
+    // From where it was after having been held up.
+    carryTo(hero, hx, hz, hero.x + hero.backX, hero.z + hero.backZ);
+    hero.radius = heroRadius;
+    hero.weight = heroWeight;
     this.heroX = hx;
     this.heroZ = hz;
     this.removeExpiredCorpses(now);
@@ -1015,22 +1044,22 @@ export class EnemySwarm {
       x[i] += vx[i] * dt + px * RELAX;
       z[i] += vz[i] * dt + pz * RELAX;
 
-      // Hard keep-out circle around the hero so the swarm surrounds instead of overlapping.
+      // A keep-out circle around the hero, so that the swarm surrounds it instead of overlapping.
       const keepOut = heroRadius + r;
       const hdx = x[i] - hx;
       const hdz = z[i] - hz;
       const hd2 = hdx * hdx + hdz * hdz;
       if (hd2 < keepOut * keepOut) {
-        const hd = Math.sqrt(hd2) || 1e-4;
-        x[i] = hx + (hdx / hd) * keepOut;
-        z[i] = hz + (hdz / hd) * keepOut;
+        const to = makeWay(x[i], z[i], this.stand(i), (this.uid[i] & 1) === 1, keepOut, hero, dt);
+        x[i] = to.x;
+        z[i] = to.z;
       }
       const touch = keepOut + contactReach;
       if (hd2 <= touch * touch) {
         if (contactDamage > touchDamage) touchDamage = contactDamage;
         if ((k.contactBurn ?? 0) > touchBurn) touchBurn = k.contactBurn!;
       }
-      if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach, contactDamage);
+      if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach, contactDamage, dt);
 
       // Face the hero rather than the jittery velocity, so a jammed crowd still reads as "coming at you".
       if (faceX !== 0 || faceZ !== 0) yaw[i] = turnToward(yaw[i], yawToward(faceX, faceZ), turn);
@@ -1100,22 +1129,30 @@ export class EnemySwarm {
     return dx * dx + dz * dz <= reach * reach;
   }
 
-  /** Push enemy `i` out of every blocker and count contacts. */
-  private collideBlockers(i: number, b: Blockers, r: number, reach: number, damage: number): void {
+  /** Keep enemy `i` out of every blocker and count contacts. */
+  private collideBlockers(
+    i: number,
+    b: Blockers,
+    r: number,
+    reach: number,
+    damage: number,
+    dt: number,
+  ): void {
     const { x, z } = this;
     for (let k = 0; k < b.count; k++) {
-      const keep = b.radius[k] + r;
-      const dx = x[i] - b.x[k];
-      const dz = z[i] - b.z[k];
+      const body = b.bodies[k];
+      const keep = body.radius + r;
+      const dx = x[i] - body.x;
+      const dz = z[i] - body.z;
       const d2 = dx * dx + dz * dz;
       const reach2 = (keep + reach) * (keep + reach);
       if (d2 > reach2) continue;
       b.touching[k]++;
       b.pressure[k] += damage;
       if (d2 < keep * keep) {
-        const d = Math.sqrt(d2) || 1e-4;
-        x[i] = b.x[k] + (dx / d) * keep;
-        z[i] = b.z[k] + (dz / d) * keep;
+        const to = makeWay(x[i], z[i], this.stand(i), (this.uid[i] & 1) === 1, keep, body, dt);
+        x[i] = to.x;
+        z[i] = to.z;
       }
     }
   }

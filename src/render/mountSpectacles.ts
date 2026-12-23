@@ -113,7 +113,7 @@ export const MOUNT_SPECTACLES: Partial<Record<MountCue, Spectacle>> = {
       fx.burst(STAR, 14, x, 2.4, z, 6, 5);
     },
   },
-  // Three or four a second: a puff to either side; 推土 shows how wide it sweeps.
+  // Three or four a second: a puff to either side; 開路 shows how wide it sweeps.
   mountStep: {
     play(fx, x, z, r, heading) {
       const [c, s] = [cos(heading), sin(heading)];

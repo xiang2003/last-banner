@@ -125,14 +125,20 @@ describe("a beaten giant", () => {
     expect(run.cues.count("mountGone")).toBe(1);
   });
 
-  it("keeps the crowd off while it waits", () => {
+  it("throws the crowd back as it goes down, and whoever comes again stands in awe", () => {
     const run = field();
-    fell(run, "boneGolem", 6, 0);
-    const uid = run.swarm.uid[enemy(run, 7, 0, { free: true })];
-    wait(run, 1);
     const { swarm, hero } = run;
-    const off = Math.hypot(swarm.x[swarm.indexOf(uid)] - hero.position.x - 6, swarm.z[swarm.indexOf(uid)]);
-    expect(off).toBeGreaterThan(1.8);
+    const near = swarm.uid[enemy(run, 7, 0, { free: true })];
+    step(run);
+    fell(run, "boneGolem", 6, 0);
+    const comes = swarm.uid[enemy(run, 6 + MOUNT.awe.radius + 1, 0.5, { free: true })];
+    const off = (uid: number) =>
+      Math.hypot(swarm.x[swarm.indexOf(uid)] - hero.position.x - 6, swarm.z[swarm.indexOf(uid)]);
+    wait(run, 0.3);
+    expect(off(near)).toBeGreaterThan(1.8);
+    wait(run, 4);
+    expect(off(comes)).toBeGreaterThan(MOUNT.awe.radius - 1);
+    expect(off(comes)).toBeLessThan(MOUNT.awe.radius + 0.1);
   });
 
   it("is the only one: others die meanwhile, and for a while after a ride", () => {
@@ -325,15 +331,15 @@ describe("what each of them is good for", () => {
     expect(run.session.meter.list("mount")[0].id).toBe("magmaColossus");
   });
 
-  it("推土: it reaches farther, and drives them on ahead", () => {
+  it("開路: it reaches farther, and throws them off its way", () => {
     const run = mounted("swampBulwark");
     const { swarm } = run;
     const far = enemy(run, 1, STRIDES.swampBulwark.reach - 0.1);
-    const front = swarm.uid[enemy(run, 2.2, 0, { free: true })];
-    const before = swarm.x[swarm.indexOf(front)];
+    const front = swarm.uid[enemy(run, 2.2, 0.2, { free: true })];
+    const z = swarm.z[swarm.indexOf(front)];
     wait(run, 0.3, EAST);
     expect(lost(run, far)).toBeGreaterThan(0);
-    expect(swarm.x[swarm.indexOf(front)] - before).toBeGreaterThan(1);
+    expect(swarm.z[swarm.indexOf(front)] - z).toBeGreaterThan(1);
   });
 
   it("震地: it stamps as it runs, and holds those around it", () => {

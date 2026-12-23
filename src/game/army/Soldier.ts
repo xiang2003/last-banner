@@ -112,6 +112,8 @@ function makeBanner(color: number): THREE.Object3D {
 export class Soldier {
   readonly object = new THREE.Group();
   readonly position: THREE.Vector3;
+  /** Where the last step left it. */
+  readonly stood = new THREE.Vector3();
   readonly def: SoldierDef;
   /** What its star changes in how it fights (empty at ★1). */
   readonly baseFx: TraitFx;

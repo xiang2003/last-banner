@@ -14,6 +14,20 @@ export const BALANCE = {
     regen: 0.25,
   },
 
+  /** Bodies in each other's way (game/squeeze.ts). */
+  crowd: {
+    /** One of the crowd gives way sideways, and one too near a body on the move gets out, at most this fast (m/s). */
+    aside: 4.5,
+    out: 7,
+    /** Who walks into somebody that does not budge slips to the side by this share of the way lost. */
+    slip: 0.45,
+    /** Every enemy squeezed aside costs the hero this share of its speed, `most` at the worst. */
+    drag: 0.07,
+    most: 0.3,
+    /** Farther than this in one step (m) nobody walks: they were put there. */
+    leap: 1,
+  },
+
   /**
    * Burning (the abyss): fire hits add stacks; each stack burns the hero every tick, and one stack
    * falls off every `decay` seconds away from fire. Ordinary fire never kills: it wears the hero
@@ -71,6 +85,11 @@ export const BALANCE = {
     contactReach: 0.25,
     /** Knock-back speed added on every hit (m/s). */
     knockback: 4,
+    /**
+     * Pushed again and again an enemy stands firmer: pushes adding up to `full` m/s take `most` off the
+     * next one, and it takes `seconds` to forget them. Nobody is held off for good.
+     */
+    brace: { full: 14, most: 0.8, seconds: 1.6 },
     /** Seconds the corpse stays after the death clip starts. */
     corpseTime: 1.6,
     deathClipSpeed: 1.5,
