@@ -14,7 +14,7 @@ export function colossusText(id: FactionId): string {
  * army may be called together (it says whose giant that will be), and counts down while it stands.
  */
 export class ColossusButton {
-  private readonly root: HTMLButtonElement;
+  readonly root: HTMLButtonElement;
   private readonly label: HTMLSpanElement;
   private readonly key: HTMLSpanElement;
   private readonly was: Record<string, unknown> = {};

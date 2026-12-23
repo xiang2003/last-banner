@@ -667,8 +667,8 @@ export class GameUi {
       right: safe.right,
       top: rows.height > 0 ? Math.max(safe.top, rows.bottom) : safe.top,
       bottom: hp.height > 0 ? Math.min(safe.bottom, hp.top) : safe.bottom,
-      panels: [this.synergies.root, this.armyList, this.loadout.root, this.formation].map((panel) =>
-        panel.getBoundingClientRect(),
+      panels: [this.synergies.root, this.armyList, this.loadout.root, this.formation, this.colossus.root].map(
+        (panel) => panel.getBoundingClientRect(),
       ),
     };
   }

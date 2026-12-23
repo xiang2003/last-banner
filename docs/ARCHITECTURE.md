@@ -216,6 +216,10 @@ renderer.setAnimationLoop
 - **武器進化**（`content/evolutions.ts`、`weapons/evolved/`）：
   - `Loadout.evolvable()` 列出滿級且未進化的武器。Session 在擊殺時（`maybeDropSoul`）為其中第一把「還沒有魂晶在路上」的武器擲骰：精英與 Boss 必掉、一般敵人 0.4%、250 次擊殺保底。
   - 魂晶（`SoulCrystals`）記得綁定的武器；撿到時排入 `evolve` 抽卡，卡片是該武器的 3 種型態（`Offer` 的 `evolve` 種類）。
+  - 萬軍化身：
+    - `src/content/colossi.ts`：所有數值、七尊的名稱與說明。`src/game/colossus/Colossus.ts`：軍勢、呼叫、走位、出手、結束；`greatMoves.ts`：七個大招，各是一個小函式；`colossusCues.ts`：提示名稱。
+    - `src/game/army/Army.ts` 的 `gather`／`release`：士兵進入與離開巨像。`Session` 只轉交傷害、更新與重置。
+    - `src/render/colossusFigures.ts`（方塊表）與 `ColossusView.ts`（姿勢與繪製，三次繪製呼叫）；`colossusSpectacles.ts`、`src/feel/colossusResponses.ts` 是特效與音效；`src/ui/ColossusButton.ts` 是按鈕兼量表。
   - 天降異象：
     - 規則：`src/content/omens.ts`（時間、文字、數值）、`src/game/omens/`（`OmenSchedule` 決定何時和哪一種，`Omens` 負責預告、進行、在塔裡暫停和還原，每種異象一個檔案）。`Session` 只問它四件事：`steer`（移動）、`pace`（敵人的時間）、`silent`（武器）、`died`（有人倒下）；`RunMode.calm` 是不放異象的一局。
     - 敵群的鉤子：`EnemySwarm` 的 `mark`（每個敵人一格備註）、`heading`（追擊方向）、`blind`（看不見英雄的距離）、`lookOf`（借用模型）；`Army.fury`（兵種攻速）。見過的異象存在 `SaveData.omens`，舊存檔讀成空的。

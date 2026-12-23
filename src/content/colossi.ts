@@ -46,7 +46,7 @@ export const COLOSSUS = {
  * `big` is what elites and bosses take of it.
  */
 export const BLOWS = {
-  damage: 1.5,
+  damage: 1.3,
   big: 1,
   /** The sweep: how far (m), half of its arc (radians), and the push. */
   sweep: { damage: 1, reach: 4.7, half: 1.35, shove: 11 },
