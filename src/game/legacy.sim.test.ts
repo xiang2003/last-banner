@@ -9,6 +9,8 @@ import type { FallenBanner } from "../content/legacy";
 import type { RunResult } from "./sim/run";
 import { SimPool } from "./sim/pool";
 
+declare const process: { env: Record<string, string | undefined> };
+
 // On foot: the bot never misses a giant to ride, people do. What a ride is worth has a test of its own
 // (mounts.sim.test.ts). SIM_MOUNTS=all brings them in.
 process.env.SIM_MOUNTS ??= "none";
