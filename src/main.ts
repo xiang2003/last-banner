@@ -820,7 +820,9 @@ async function main(): Promise<void> {
     if (giant.stands) shadows.set(shadow++, giant.x, giant.z, giant.radius * 3);
     else for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
     shadows.commit(shadows.crowd(shadow, swarm, time.value));
-    shake.update(frozen ? 0 : dt);
+    // Behind the pause menu and the results the picture stands still.
+    if (frozen) shake.clear();
+    else shake.update(dt);
     follow.setShake(shake.x, shake.y);
     follow.update(hero.position, dt);
     ground.follow(hero.position.x, hero.position.z);
