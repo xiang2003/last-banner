@@ -32,7 +32,9 @@ body {
   overflow: hidden;
   background: #120f16;
   color: #e8e2cf;
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-family:
+    "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -40,8 +42,13 @@ body {
 #app {
   /* UI colours, shared by the in-game overlay and the pause menu. */
   --ui-gold: #e8c46a;
+  --ui-bronze: #8a6d3b;
   --ui-panel: rgb(14 10 18 / 0.86);
   --ui-line: rgb(232 226 207 / 0.22);
+  /* Every panel is the same dark lacquer in a thin bronze frame. */
+  --ui-frame: linear-gradient(180deg, rgb(47 37 56 / 0.95), rgb(18 13 25 / 0.97));
+  --ui-depth: 0 0 0 1px #0b0810, inset 0 1px 0 rgb(255 236 190 / 0.14), 0 8px 22px rgb(0 0 0 / 0.45);
+  --ui-title: "DFKai-SB", "BiauKai", "Kaiti TC", "STKaiti", "Noto Serif TC", "Songti TC", serif;
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -227,22 +234,48 @@ body {
 
 .ui-timer {
   text-align: center;
-  font-size: 22px;
-  letter-spacing: 0.06em;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.ui-kills {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+}
+
+.ui-kills-icon,
+.ui-countdown-icon,
+.ui-hp-icon {
+  width: 22px;
+  height: auto;
+  image-rendering: pixelated;
 }
 
 .ui-hp {
   position: absolute;
-  left: calc(var(--edge-left) + 12px);
-  bottom: calc(var(--edge-bottom) + 40px);
-  width: min(260px, 40vw);
-  height: 16px;
-  background: rgb(10 8 14 / 0.8);
-  border: 1px solid var(--ui-line);
+  left: calc(var(--edge-left) + 24px);
+  bottom: calc(var(--edge-bottom) + 16px);
+  width: min(250px, 38vw);
+  height: 18px;
+  background: rgb(10 8 14 / 0.85);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px #0b0810;
+}
+
+.ui-hp-icon {
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .ui-hp-fill {
   height: 100%;
+  border-radius: 3px;
   width: 100%;
   background: linear-gradient(#ff6a5a, #b8282c);
 }
@@ -287,8 +320,9 @@ body {
   position: absolute;
   inset: 0;
   text-align: center;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
   text-shadow: 0 1px 0 #000;
 }
 
@@ -297,7 +331,7 @@ body {
 .ui-loadout {
   position: absolute;
   left: calc(var(--edge-left) + 12px);
-  bottom: calc(var(--edge-bottom) + 62px);
+  bottom: calc(var(--edge-bottom) + 44px);
   max-width: calc(100vw - var(--edge-left) - var(--edge-right) - 150px);
   display: flex;
   flex-direction: column;
@@ -427,10 +461,11 @@ body {
 }
 
 .ui-modal-title {
-  font-size: 28px;
+  font-size: clamp(24px, 7vw, 34px);
   color: var(--ui-gold);
   letter-spacing: 0.12em;
   text-shadow: 0 2px 0 #000;
+  font-family: var(--ui-title);
 }
 
 .ui-gameover .ui-modal-title {
@@ -442,11 +477,24 @@ body {
 }
 
 .ui-countdown {
-  text-align: center;
-  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
   margin-top: -4px;
-  opacity: 0.75;
+  opacity: 0.8;
   text-shadow: 0 1px 0 #000;
+}
+
+.ui-countdown-icon {
+  width: 11px;
+}
+
+/* The boss is near: who it is, in words. */
+.ui-countdown.soon {
+  color: #ffb0a0;
+  opacity: 1;
 }
 
 .ui-bossbar {
@@ -749,9 +797,11 @@ body {
   text-align: left;
   font: inherit;
   color: inherit;
-  background: var(--ui-panel);
-  border: 2px solid var(--ui-line);
+  background: var(--ui-frame);
+  border: 1px solid var(--ui-bronze);
   cursor: pointer;
+  border-radius: 8px;
+  box-shadow: var(--ui-depth);
 }
 
 .ui-card:hover,
@@ -898,8 +948,8 @@ body {
   position: relative;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 38px;
+  height: 38px;
   background: rgb(12 9 16 / 0.85);
   border: 2px solid var(--tier-off);
   clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
@@ -942,33 +992,6 @@ body {
   text-align: center;
   color: #fff;
   background: #1a1220;
-}
-
-.ui-trait-body {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-}
-
-.ui-trait-name {
-  font-size: 11px;
-}
-
-.ui-trait.off .ui-trait-name {
-  opacity: 0.65;
-}
-
-.ui-trait-steps {
-  font-size: 10px;
-  color: rgb(232 226 207 / 0.5);
-}
-
-.ui-trait-sep {
-  margin: 0 2px;
-}
-
-.ui-trait-step.on {
-  color: var(--ui-gold);
 }
 
 .ui-trait-tip {
@@ -1090,34 +1113,100 @@ body {
 
 .ui-army {
   position: absolute;
-  right: calc(var(--edge-right) + 12px);
-  top: calc(var(--edge-top) + 64px);
-  width: 168px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  text-shadow: 0 1px 0 #000;
+  right: calc(var(--edge-right) + 14px);
+  top: calc(var(--edge-top) + 70px);
 }
 
+/* The army: a tile each, in the colour of its people and with the sign of its class. Stars on top, HP
+   below; a blue rim is a shield, a number on a dark tile the seconds until it stands again. */
 .ui-army-list {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+  display: grid;
+  grid-template-columns: repeat(3, 38px);
+  gap: 14px 8px;
+  direction: rtl;
 }
 
 .ui-soldier {
+  --faction: #8a8494;
+  position: relative;
   display: grid;
-  grid-template-columns: 1fr 56px;
-  grid-template-rows: auto auto;
-  column-gap: 6px;
-  align-items: center;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  box-sizing: border-box;
+  direction: ltr;
+  background: radial-gradient(
+    circle at 50% 30%,
+    color-mix(in srgb, var(--faction) 72%, #17121d),
+    color-mix(in srgb, var(--faction) 22%, #120e18) 85%
+  );
+  border: 2px solid var(--faction);
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px #0b0810,
+    0 2px 5px rgb(0 0 0 / 0.5);
+}
+
+.ui-soldier[data-faction="kingdom"] {
+  --faction: #5f8fe0;
+}
+
+.ui-soldier[data-faction="horde"] {
+  --faction: #d0603f;
+}
+
+.ui-soldier[data-faction="dwarf"] {
+  --faction: #d29a45;
+}
+
+.ui-soldier[data-faction="sylvan"] {
+  --faction: #68b35a;
+}
+
+.ui-soldier[data-faction="demon"] {
+  --faction: #c43f6a;
+}
+
+.ui-soldier[data-faction="lizard"] {
+  --faction: #35b39a;
+}
+
+.ui-soldier[data-faction="heaven"] {
+  --faction: #f0dc96;
+}
+
+.ui-soldier.shielded {
+  box-shadow:
+    0 0 0 2px #7fc8ff,
+    0 0 9px #7fc8ff;
+}
+
+.ui-soldier-icon {
+  width: 22px;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.ui-soldier-stars {
+  position: absolute;
+  inset: -8px 0 auto;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--ui-gold);
+  text-shadow:
+    0 1px 0 #000,
+    0 0 3px #000;
 }
 
 .ui-soldier-hp {
-  height: 5px;
-  background: rgb(10 8 14 / 0.8);
-  border: 1px solid var(--ui-line);
+  position: absolute;
+  inset: auto -2px -8px;
+  height: 4px;
+  overflow: hidden;
+  background: #0b0810;
+  border: 1px solid #0b0810;
+  border-radius: 3px;
 }
 
 .ui-soldier-hp-fill {
@@ -1125,84 +1214,200 @@ body {
   background: #7ad86a;
 }
 
-.ui-soldier-trait {
-  grid-column: 1 / -1;
-  font-size: 10px;
-  color: var(--ui-gold);
+.ui-soldier.low .ui-soldier-hp-fill {
+  background: #ff5a4a;
+}
+
+.ui-soldier.fallen .ui-soldier-icon {
+  filter: grayscale(1);
+  opacity: 0.3;
+}
+
+.ui-soldier.fallen {
+  border-color: #4a4452;
 }
 
 .ui-soldier-status {
-  grid-column: 1 / -1;
-  font-size: 10px;
-  color: #7fc8ff;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ff9a7a;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 4px #000;
 }
 
-.ui-soldier-status:empty {
+.ui-soldier-tip {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 14px);
+  z-index: 3;
   display: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 11px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #cfc7b4;
+  background: rgb(14 10 18 / 0.95);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 4px;
 }
 
-.ui-soldier-status.fallen {
-  color: #ff8a6a;
+.ui-soldier-tip b {
+  color: var(--ui-gold);
 }
 
-.ui-formation,
-.ui-colossus {
+@media (hover: hover) {
+  .ui-soldier {
+    pointer-events: auto;
+  }
+
+  .ui-soldier:hover .ui-soldier-tip {
+    display: flex;
+  }
+}
+
+/* What the player can press during a fight: round, with a rim that may be a gauge, the key on its
+   shoulder and one word below. */
+.ui-dial {
+  --rim: #6f9bff;
+  position: absolute;
+  right: calc(var(--edge-right) + 16px);
+  bottom: calc(var(--edge-bottom) + 34px);
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background:
+    radial-gradient(circle at 50% 40%, #40344c, #1a1422 62%, transparent 64%),
+    conic-gradient(var(--rim) var(--fill, 0%), rgb(232 226 207 / 0.16) 0);
+  border: 0;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #0b0810,
+    0 0 0 3px var(--ui-bronze),
+    0 4px 10px rgb(0 0 0 / 0.55);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ui-dial:active {
+  transform: translateY(1px);
+}
+
+.ui-dial-icon {
+  width: 26px;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.ui-dial-key {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  padding: 1px 5px 2px;
+  font-size: 10px;
+  line-height: 1.2;
+  color: #17121d;
+  background: #e8e2cf;
+  border-radius: 3px;
+  box-shadow: 0 2px 0 #8c8470;
+}
+
+.ui-dial-label {
+  position: absolute;
+  top: calc(100% + 7px);
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 4px #000;
+}
+
+.ui-formation {
+  --rim: var(--ui-bronze);
+  --fill: 100%;
+}
+
+.ui-formation.spread {
+  --rim: var(--ui-gold);
+}
+
+/* 登塔 stands above the dials while the gate is open. */
+.ui-pill {
   position: absolute;
   right: calc(var(--edge-right) + 12px);
-  bottom: calc(var(--edge-bottom) + 40px);
+  bottom: calc(var(--edge-bottom) + 112px);
   padding: 8px 14px;
   font: inherit;
   font-size: 13px;
   color: inherit;
   background: var(--ui-panel);
   border: 2px solid var(--ui-line);
+  border-radius: 18px;
   pointer-events: auto;
   cursor: pointer;
 }
 
-.ui-formation.spread {
-  border-color: var(--ui-gold);
-}
-
-/* 萬軍化身: the button is its gauge, filled from below; above the formation, and above 登塔 when that shows. */
+/* 萬軍化身: the rim is its gauge; it is the larger of the two dials. */
 .ui-colossus {
-  --tint: rgb(96 150 255 / 0.42);
-  bottom: calc(var(--edge-bottom) + 84px);
-  background-color: var(--ui-panel);
-  background-image: linear-gradient(to top, var(--tint) var(--fill, 0%), transparent var(--fill, 0%));
+  right: calc(var(--edge-right) + 88px);
+  width: 62px;
+  height: 62px;
 }
 
-.ui-tower-enter:not([style*="none"]) ~ .ui-colossus {
-  bottom: calc(var(--edge-bottom) + 128px);
+.ui-colossus .ui-dial-icon {
+  width: 33px;
+}
+
+.ui-dial-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 700;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 6px #000;
+}
+
+.ui-colossus.stands .ui-dial-icon {
+  opacity: 0.35;
 }
 
 .ui-colossus.ready {
-  --tint: rgb(232 170 60 / 0.5);
+  --rim: var(--ui-gold);
   color: #fff3c4;
-  border-color: var(--ui-gold);
   animation: colossus-ready 0.8s ease-in-out infinite alternate;
 }
 
 .ui-colossus.stands {
-  --tint: rgb(232 170 60 / 0.5);
-  border-color: var(--ui-gold);
+  --rim: var(--ui-gold);
   cursor: default;
 }
 
 @keyframes colossus-ready {
   from {
-    box-shadow: 0 0 3px var(--ui-gold);
+    filter: drop-shadow(0 0 2px var(--ui-gold));
   }
   to {
-    box-shadow: 0 0 14px var(--ui-gold);
+    filter: drop-shadow(0 0 9px var(--ui-gold));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ui-colossus.ready {
     animation: none;
-    box-shadow: 0 0 8px var(--ui-gold);
+    filter: drop-shadow(0 0 6px var(--ui-gold));
   }
 }
 
@@ -1386,8 +1591,10 @@ body {
   gap: 10px;
   min-width: 260px;
   padding: 16px 20px;
-  background: var(--ui-panel);
-  border: 2px solid var(--ui-line);
+  background: var(--ui-frame);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 8px;
+  box-shadow: var(--ui-depth);
 }
 
 .ui-settings-row {
@@ -1442,8 +1649,10 @@ body {
   max-height: 34vh;
   padding: 10px 14px;
   overflow-y: auto;
-  background: var(--ui-panel);
-  border: 2px solid var(--ui-line);
+  background: var(--ui-frame);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 8px;
+  box-shadow: var(--ui-depth);
 }
 
 .ui-recipes-title {
@@ -1530,10 +1739,15 @@ body {
   padding: 8px 16px;
   font: inherit;
   font-size: 14px;
-  color: inherit;
-  background: var(--ui-panel);
-  border: 2px solid var(--ui-line);
+  color: #f1e7cf;
+  background: linear-gradient(180deg, #4c3d58, #2a2034);
+  border: 1px solid var(--ui-bronze);
   cursor: pointer;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px #0b0810,
+    inset 0 1px 0 rgb(255 236 190 / 0.22),
+    0 3px 0 1px #0b0810;
 }
 
 .menu-button:hover:not(:disabled) {
@@ -1546,13 +1760,24 @@ body {
 }
 
 .menu-button.primary {
-  color: var(--ui-gold);
-  border-color: var(--ui-gold);
+  color: #2a1804;
+  border-color: #ffe9b0;
+  font-weight: 700;
+  background: linear-gradient(180deg, #f8dd92, #c18b33);
 }
 
 .menu-button.danger {
   color: #ff9a7a;
   border-color: rgb(255 120 90 / 0.5);
+}
+
+.menu-button:hover:not(:disabled) {
+  filter: brightness(1.14);
+}
+
+.menu-button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 1px #0b0810;
 }
 
 .menu-button.small {
@@ -1569,11 +1794,14 @@ body {
 
 .title-logo {
   font-size: clamp(32px, 7vw, 64px);
-  color: var(--ui-gold);
+  color: transparent;
   letter-spacing: 0.12em;
-  text-shadow:
-    0 3px 0 #000,
-    0 0 24px rgb(232 196 106 / 0.35);
+  text-shadow: none;
+  font-family: var(--ui-title);
+  background: linear-gradient(180deg, #fff3cc 10%, #e6b352 58%, #9a6420);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 2px 0 #1a0f04) drop-shadow(0 6px 14px rgb(230 160 60 / 0.35));
 }
 
 .title-sub {
@@ -1637,6 +1865,7 @@ body {
   font-size: 24px;
   color: var(--ui-gold);
   letter-spacing: 0.12em;
+  font-family: var(--ui-title);
 }
 
 .camp-merit {
@@ -1705,8 +1934,10 @@ body {
   flex-direction: column;
   gap: 6px;
   padding: 10px 12px;
-  background: rgb(10 8 14 / 0.6);
-  border: 1px solid var(--ui-line);
+  background: var(--ui-frame);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 8px;
+  box-shadow: var(--ui-depth);
 }
 
 .camp-card.maxed {
@@ -2042,8 +2273,10 @@ body {
   align-items: center;
   gap: 6px;
   padding: 10px 18px;
-  background: var(--ui-panel);
-  border: 1px solid var(--ui-line);
+  background: var(--ui-frame);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 8px;
+  box-shadow: var(--ui-depth);
 }
 
 .ui-merit:empty {
@@ -2097,8 +2330,10 @@ body {
   max-height: 52vh;
   overflow-y: auto;
   padding: 8px 12px;
-  background: var(--ui-panel);
-  border: 1px solid var(--ui-line);
+  background: var(--ui-frame);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 8px;
+  box-shadow: var(--ui-depth);
 }
 
 .ui-stats:empty {
@@ -2210,10 +2445,6 @@ html {
     align-content: flex-start;
   }
 
-  .ui-trait-body {
-    display: none;
-  }
-
   .ui-trait-icon {
     width: 24px;
     height: 24px;
@@ -2224,20 +2455,16 @@ html {
   }
 
   .ui-army {
-    top: calc(var(--edge-top) + 56px);
-    width: 140px;
-    gap: 2px;
-    font-size: 10px;
-    max-height: calc(100vh - var(--edge-top) - var(--edge-bottom) - 56px - 92px);
-    overflow: hidden;
+    top: calc(var(--edge-top) + 58px);
   }
 
   .ui-army-list {
-    gap: 1px;
+    grid-template-columns: repeat(4, 32px);
   }
 
-  .ui-soldier-trait {
-    display: none;
+  .ui-soldier {
+    width: 32px;
+    height: 32px;
   }
 
   /* The settings side by side, so the pause menu's buttons stay on screen. */
@@ -2255,10 +2482,6 @@ html {
 /* Narrow screens (a phone held upright): the synergy column shows icons only, and both columns
    start below the boss bar instead of running into it. */
 @media (max-width: 600px) {
-  .ui-trait-body {
-    display: none;
-  }
-
   .ui-traits,
   .ui-army {
     top: calc(var(--edge-top) + 112px);
@@ -2601,7 +2824,6 @@ html {
 }
 
 .ui-tower-enter {
-  bottom: calc(var(--edge-bottom) + 84px);
   color: #ffe6a0;
   border-color: #8f78e0;
 }
@@ -2959,4 +3181,10 @@ html {
   .ui-levelup.inherit .ui-card {
     width: 100%;
   }
+}
+
+/* The line about the keys, once it has been read. */
+.hint.told {
+  opacity: 0;
+  transition: opacity 1s;
 }

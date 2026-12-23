@@ -25,6 +25,7 @@ import { version } from "../../package.json";
 import { endTitle, runRecord, sourceName, dpsText, modeName, towerText } from "./runRecord";
 import { synergyChange } from "./synergyChange";
 import { edgePoint, type PointerBox } from "./edgePointer";
+import { hudIcon } from "./hudIcon";
 import { SynergyPanel, synergyIcon, tierStyle } from "./SynergyPanel";
 import { TOWER_ICON, TowerHud, towerLines, towerTitle } from "./TowerHud";
 import { ColossusButton } from "./ColossusButton";
@@ -50,6 +51,10 @@ const POINTER_NEAR = 1.45;
 const POINTER_LABEL = 34;
 /** At most this many pointers at once (bosses first). */
 const MAX_POINTERS = 4;
+/** Seconds before a boss from which the countdown says who it is. */
+const BOSS_SOON = 45;
+/** Below this share of its HP a soldier's bar turns red. */
+const SOLDIER_LOW = 0.35;
 /** A pointer closer than this (CSS px) to one already placed gives way: they point the same way. */
 const POINTER_CROWD = 56;
 /** At most this many pointers toward relics and chests at once, after the boss pointers. */
@@ -165,13 +170,21 @@ export class GameUi {
   private readonly tower: TowerHud;
   private readonly omen: OmenHud;
   private readonly colossus: ColossusButton;
-  private armyRows: { soldier: Soldier; fill: HTMLDivElement; status: HTMLSpanElement }[] = [];
+  private armyRows: {
+    soldier: Soldier;
+    tile: HTMLDivElement;
+    fill: HTMLDivElement;
+    status: HTMLSpanElement;
+  }[] = [];
   private armyKey = "";
   private readonly levelUp: HTMLDivElement;
   /** Between a draft's title and its cards: the tutorial's hints go here. */
   readonly draftNote: HTMLDivElement;
   private readonly cards: HTMLDivElement;
   private readonly levelUpTitle: HTMLDivElement;
+  private readonly countdownText: HTMLSpanElement;
+  private readonly formationLabel: HTMLSpanElement;
+  private formationIcon: HTMLImageElement;
   private readonly levelUpHint: HTMLDivElement;
   private readonly tools: HTMLDivElement;
   private readonly rerollButton: HTMLButtonElement;
@@ -219,7 +232,9 @@ export class GameUi {
     this.xpFill = el(xp, "div", "ui-xp-fill");
     this.level = el(xp, "span", "ui-xp-level");
     const row = el(top, "div", "ui-row");
-    this.kills = el(row, "span", "ui-kills");
+    const kills = el(row, "span", "ui-kills");
+    kills.append(hudIcon("skull", "ui-kills-icon", "擊殺"));
+    this.kills = el(kills, "span", "ui-kills-count");
     this.timer = el(row, "span", "ui-timer");
     // Touch screens have no Esc: the pause menu (and the retreat in it) needs a button.
     const right = el(row, "span", "ui-row-right");
@@ -230,6 +245,8 @@ export class GameUi {
     this.pauseButton.title = "暫停";
     this.pauseButton.setAttribute("aria-label", "暫停");
     this.countdown = el(top, "div", "ui-countdown");
+    this.countdown.append(hudIcon("crown", "ui-countdown-icon", "首領"));
+    this.countdownText = el(this.countdown, "span", "");
     this.bossBar = el(top, "div", "ui-bossbar");
     const bossHead = el(this.bossBar, "div", "ui-bossbar-head");
     this.bossName = el(bossHead, "span", "ui-bossbar-name");
@@ -257,6 +274,7 @@ export class GameUi {
     this.hpBar = hp;
     this.hpFill = el(hp, "div", "ui-hp-fill");
     this.hpText = el(hp, "span", "ui-hp-text");
+    hp.append(hudIcon("heart", "ui-hp-icon", "生命"));
     this.burn = el(hp, "div", "ui-burn");
     const flame = el(this.burn, "img", "ui-burn-icon");
     flame.src = drawPixelArt(FLAME_ICON).toDataURL();
@@ -267,7 +285,10 @@ export class GameUi {
     this.synergies = new SynergyPanel(this.root);
     const army = el(this.root, "div", "ui-army");
     this.armyList = el(army, "div", "ui-army-list");
-    this.formation = el(this.root, "button", "ui-formation");
+    this.formation = el(this.root, "button", "ui-dial ui-formation");
+    this.formationIcon = this.formation.appendChild(hudIcon("wall", "ui-dial-icon"));
+    el(this.formation, "span", "ui-dial-key key", "空白");
+    this.formationLabel = el(this.formation, "span", "ui-dial-label");
     this.formation.addEventListener("click", () => this.session.toggleFormation());
     // Never take focus: Space already switches formation, and a focused button would switch twice.
     this.formation.tabIndex = -1;
@@ -364,7 +385,7 @@ export class GameUi {
     this.xpFill.style.width = `${Math.min(1, s.xp.progress) * 100}%`;
     this.set(this.level, "level", `Lv ${s.xp.level}`);
     this.set(this.timer, "timer", clock(s.elapsed));
-    this.set(this.kills, "kills", `擊殺 ${s.kills}`);
+    this.set(this.kills, "kills", String(s.kills));
 
     const hero = s.hero;
     this.hpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
@@ -492,11 +513,13 @@ export class GameUi {
   private updateStage(): void {
     const s = this.session;
     const bossIn = s.tower.inside ? 0 : s.bossIn;
-    this.set(
-      this.countdown,
-      "countdown",
-      bossIn > 0 ? `${s.countdownLabel} ${clock(Math.ceil(bossIn))}` : "",
-    );
+    this.countdown.style.display = bossIn > 0 ? "" : "none";
+    // Who comes is worth words only once it is near.
+    const time = clock(Math.ceil(bossIn));
+    const soon = bossIn <= BOSS_SOON;
+    this.countdown.classList.toggle("soon", soon);
+    this.countdown.title = s.countdownLabel;
+    this.set(this.countdownText, "countdown", soon ? `${s.countdownLabel} ${time}` : time);
 
     const bar = s.bossBar();
     this.bossBar.style.display = bar ? "block" : "none";
@@ -680,32 +703,43 @@ export class GameUi {
       this.armyKey = key;
       this.armyList.replaceChildren();
       this.armyRows = army.list.map((soldier) => {
-        const row = el(this.armyList, "div", "ui-soldier");
-        el(row, "span", "ui-soldier-name", `${soldier.def.name}${"★".repeat(soldier.star)}`);
-        const bar = el(row, "div", "ui-soldier-hp");
-        const fill = el(bar, "div", "ui-soldier-hp-fill");
-        // The traits its stars have brought, by name.
-        const traits = STAR_TRAITS[soldier.type].slice(0, soldier.star - 1);
-        if (traits.length > 0) {
-          el(row, "span", "ui-soldier-trait", traits.map((t) => t.name).join("・"));
-        }
-        const status = el(row, "span", "ui-soldier-status");
-        return { soldier, fill, status };
+        const { def, star } = soldier;
+        const tile = el(this.armyList, "div", "ui-soldier");
+        tile.dataset.faction = def.faction;
+        tile.append(synergyIcon(def.class, "ui-soldier-icon"));
+        el(tile, "span", "ui-soldier-stars", "★".repeat(star));
+        const fill = el(el(tile, "div", "ui-soldier-hp"), "div", "ui-soldier-hp-fill");
+        const status = el(tile, "span", "ui-soldier-status");
+        // Its name and the traits its stars have brought, in words: on pointing at it.
+        const tip = el(tile, "div", "ui-soldier-tip");
+        el(tip, "b", "", def.name);
+        for (const trait of STAR_TRAITS[soldier.type].slice(0, star - 1)) el(tip, "span", "", trait.name);
+        return { soldier, tile, fill, status };
       });
     }
     const now = this.session.time;
     for (const r of this.armyRows) {
-      const { soldier } = r;
-      r.fill.style.width = `${(soldier.hp / soldier.maxHp) * 100}%`;
-      const left = Math.ceil(soldier.respawnAt - now);
-      const status = soldier.fallen ? `復活 ${Math.max(0, left)}s` : soldier.shield > 0 ? "護盾" : "";
+      const { soldier, tile } = r;
+      const share = soldier.hp / soldier.maxHp;
+      r.fill.style.width = `${share * 100}%`;
+      tile.classList.toggle("low", share < SOLDIER_LOW);
+      tile.classList.toggle("fallen", soldier.fallen);
+      tile.classList.toggle("shielded", !soldier.fallen && soldier.shield > 0);
+      // Seconds until it stands again.
+      const status = soldier.fallen ? String(Math.max(0, Math.ceil(soldier.respawnAt - now))) : "";
       if (r.status.textContent !== status) r.status.textContent = status;
-      r.status.classList.toggle("fallen", soldier.fallen);
     }
 
     this.synergies.update(army.synergies(), army.heroEmblem);
-    this.set(this.formation, "formation", `陣形：${FORMATIONS[army.formation].name}`);
+    const { name } = FORMATIONS[army.formation];
+    if (this.shown.get("formation") === name) return;
+    this.set(this.formationLabel, "formation", name);
+    this.formation.title = `陣形：${name}`;
+    this.formation.setAttribute("aria-label", `陣形：${name}`);
     this.formation.classList.toggle("spread", army.formation === "spread");
+    const icon = hudIcon(army.formation === "spread" ? "spread" : "wall", "ui-dial-icon");
+    this.formationIcon.replaceWith(icon);
+    this.formationIcon = icon;
   }
 
   private renderCards(): void {

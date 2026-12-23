@@ -153,6 +153,9 @@ function eachTask(n: number, step: () => void): Promise<void> {
   });
 }
 
+/** How long the line about the keys stays when a run begins (s). */
+const HINT_SECONDS = 20;
+
 async function main(): Promise<void> {
   const app = document.getElementById("app")!;
   const loading = new LoadingScreen(app);
@@ -797,6 +800,8 @@ async function main(): Promise<void> {
     profile.begin();
     session.update(simDt, mode !== "run" ? STILL : autoplay ? move : input.read(move));
     profile.mark("sim");
+    // The keys are told while a run begins; after that the line is only in the way.
+    hint.classList.toggle("told", mode === "run" && session.elapsed > HINT_SECONDS);
     feel.update(session.state === "levelup" ? 0 : simDt, hero.position.x, hero.position.z);
     fxPool.update(hitStop.frozen || frozen ? 0 : dt);
     profile.mark("feel");

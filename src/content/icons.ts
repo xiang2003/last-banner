@@ -225,3 +225,86 @@ export const SYNERGY_ICONS: Record<SynergyId, PixelArt> = {
     palette: { k: OUTLINE, y: 0xffd65a, w: 0xfff6c8 },
   },
 };
+
+export type HudIconId = "skull" | "crown" | "heart" | "wall" | "spread";
+
+/** The HUD's own signs, for what used to be written out: kills, the boss to come, HP, the formations. */
+export const HUD_ICONS: Record<HudIconId, PixelArt> = {
+  skull: {
+    rows: [
+      "..kkkkkkk..",
+      ".kwwwwwwwk.",
+      "kwwwwwwwwwk",
+      "kwkkwwwkkwk",
+      "kwkkwwwkkwk",
+      "kwwwwkwwwwk",
+      ".kwwkkkwwk.",
+      "..kwwwwwk..",
+      "..kwkwkwk..",
+      "..kwkwkwk..",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, w: 0xe8e2cf },
+  },
+  crown: {
+    rows: [
+      "k....k....k",
+      "kk..kyk..kk",
+      "kyk.kyk.kyk",
+      "kyykyyykyyk",
+      "kyyyyyyyyyk",
+      "kyryyryyryk",
+      "kyyyyyyyyyk",
+      "koooooooook",
+      "kkkkkkkkkkk",
+    ],
+    palette: { k: OUTLINE, y: 0xf2c84a, r: 0xd83a3a, o: 0xa8741e },
+  },
+  heart: {
+    rows: [
+      ".kkk...kkk.",
+      "krrrk.krrrk",
+      "krwrrkrrrrk",
+      "krwrrrrrrrk",
+      "krrrrrrrrrk",
+      ".krrrrrrrk.",
+      "..krrrrrk..",
+      "...krrrk...",
+      "....krk....",
+      ".....k.....",
+    ],
+    palette: { k: OUTLINE, r: 0xe8453c, w: 0xffc0b0 },
+  },
+  wall: {
+    rows: [
+      "kkkkkkkkkkkkk",
+      "kbbbkbbbkbbbk",
+      "kbybkbybkbybk",
+      "kyyykyyykyyyk",
+      "kbybkbybkbybk",
+      "kbybkbybkbybk",
+      "kbbbkbbbkbbbk",
+      ".kbk.kbk.kbk.",
+      "..k...k...k..",
+    ],
+    palette: { k: OUTLINE, b: 0x4f7fd0, y: 0xf2c84a },
+  },
+  spread: {
+    rows: [
+      "......k......",
+      ".....kyk.....",
+      "....kyyyk....",
+      "....kkkkk....",
+      "..kk.....kk..",
+      ".kyk.....kyk.",
+      "kyyk..k..kyyk",
+      ".kyk.....kyk.",
+      "..kk.....kk..",
+      "....kkkkk....",
+      "....kyyyk....",
+      ".....kyk.....",
+      "......k......",
+    ],
+    palette: { k: OUTLINE, y: 0xf2c84a },
+  },
+};
