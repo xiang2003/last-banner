@@ -31,12 +31,23 @@ function hazard(over: Partial<Hazard>): Hazard {
     share: 0,
     ultimate: false,
     color: 0xff2a55,
+    look: "plain",
+    thrown: null,
+    fromX: 0,
+    fromZ: 0,
     ...over,
   };
 }
 
 function view(list: Hazard[]): { view: HazardView; batches: THREE.Mesh[] } {
-  const hazards = { list, shotCount: 0, shotX: [], shotZ: [], shotColor: [] } as unknown as Hazards;
+  const hazards = {
+    list,
+    shotCount: 0,
+    shotX: [],
+    shotZ: [],
+    shotColor: [],
+    waves: [],
+  } as unknown as Hazards;
   const v = new HazardView(hazards);
   const batches = v.group.children.filter(
     (c): c is THREE.Mesh => c instanceof THREE.Mesh && !(c instanceof THREE.InstancedMesh),

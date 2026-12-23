@@ -1,3 +1,4 @@
+import type { HazardLook } from "../content/enemyArts";
 import { BALANCE } from "../content/balance";
 import type { Effects } from "../render/Effects";
 import type { Army } from "./army/Army";
@@ -15,6 +16,9 @@ import type { Pools } from "./Pools";
  * - arc: within `radius` and within `halfAngle` of (dirX, dirZ) — a cone in front.
  * - ring: between `inner` and `radius`, except a safe gap of `halfAngle` around (dirX, dirZ).
  * - storm: within `radius`, except inside any of the `safe` circles.
+ *
+ * Besides: waves, rings that run outward along the ground and strike whoever they pass, except through
+ * their gap; and shots, which may fly on a curve.
  *
  * Simulation only; render/HazardView draws `list` and `shots` read-only.
  */
@@ -68,7 +72,38 @@ export interface Hazard {
   /** A boss's ultimate: drawn with a heavy edge so it stands out from everything else. */
   ultimate: boolean;
   color: number;
+  /** Whose hand it comes from: how its mark and its landing look. */
+  look: HazardLook;
+  /** Strike: what is thrown there, from where (null = nothing is seen flying). */
+  thrown: Thrown | null;
+  fromX: number;
+  fromZ: number;
 }
+
+/** A ring running outward from (x, z), open within `half` radians of (dirX, dirZ). */
+export interface Wave {
+  id: number;
+  x: number;
+  z: number;
+  dirX: number;
+  dirZ: number;
+  half: number;
+  radius: number;
+  speed: number;
+  color: number;
+  look: HazardLook;
+  damage: number;
+  /** When it sets out, and how far it has run. */
+  born: number;
+  front: number;
+}
+
+/** What may be thrown high through the air. */
+export type Thrown = "arrow" | "flask" | "rock";
+
+/** How a shot looks. */
+export const SHOT_LOOKS = ["orb", "arrow", "spine", "dart", "ring"] as const;
+export type EnemyShotLook = (typeof SHOT_LOOKS)[number];
 
 export type HazardSpec = Partial<Omit<Hazard, "id" | "born" | "at" | "safe">> & {
   shape: HazardShape;
@@ -104,6 +139,11 @@ export class Hazards {
   private readonly shotPool = new Float32Array(MAX_SHOTS);
   private readonly shotPoolRadius = new Float32Array(MAX_SHOTS);
   readonly shotColor = new Uint32Array(MAX_SHOTS);
+  /** How fast it turns (radians a second), and its place in SHOT_LOOKS. */
+  private readonly shotTurn = new Float32Array(MAX_SHOTS);
+  readonly shotLook = new Uint8Array(MAX_SHOTS);
+  /** Rings on their way outward (read-only outside). */
+  readonly waves: Wave[] = [];
 
   /** Hero speed multiplier from zones this frame (1 = none). */
   heroSlow = 1;
@@ -161,6 +201,11 @@ export class Hazards {
     return this.add("warning", now, now + seconds, 0, spec);
   }
 
+  /** Send a ring outward from `born` on. */
+  wave(born: number, damage: number, spec: Omit<Wave, "id" | "born" | "front" | "damage">): void {
+    this.waves.push({ ...spec, id: this.nextId++, born, front: 0, damage });
+  }
+
   /** Fire an enemy projectile. */
   shoot(
     x: number,
@@ -173,6 +218,7 @@ export class Hazards {
     color = 0xff6a7a,
     burn = 0,
     pool?: { radius: number; seconds: number },
+    { turn = 0, look = "orb" }: { turn?: number; look?: EnemyShotLook } = {},
   ): void {
     if (this.shotCount >= MAX_SHOTS) return;
     this.cues?.emit("enemyShot", x, z);
@@ -189,6 +235,8 @@ export class Hazards {
     this.shotPool[s] = pool?.seconds ?? 0;
     this.shotPoolRadius[s] = pool?.radius ?? 0;
     this.shotColor[s] = color;
+    this.shotTurn[s] = turn;
+    this.shotLook[s] = SHOT_LOOKS.indexOf(look);
   }
 
   /** True when a body of radius `r` at (px, pz) is inside hazard `h`. */
@@ -291,7 +339,32 @@ export class Hazards {
       hero.ignite(fire, now, lethalFire);
       this.heroFireAt = now + 1 / BURN.groundStacksPerSecond;
     }
+    this.updateWaves(now, hero, army, harmful);
     this.updateShots(dt, now, hero, army, harmful);
+  }
+
+  /** Each body a ring passes over is struck once: when the front goes by. */
+  private updateWaves(now: number, hero: Hero, army: Army | undefined, harmful: boolean): void {
+    for (let k = this.waves.length - 1; k >= 0; k--) {
+      const w = this.waves[k];
+      if (now < w.born) continue;
+      const from = w.front;
+      w.front = (now - w.born) * w.speed;
+      const passes = (x: number, z: number) => {
+        const dx = x - w.x;
+        const dz = z - w.z;
+        const d = Math.hypot(dx, dz);
+        if (d <= from || d > w.front || d > w.radius) return false;
+        return Math.acos(Math.min(1, Math.max(-1, (dx * w.dirX + dz * w.dirZ) / d))) > w.half;
+      };
+      if (harmful) {
+        if (passes(hero.position.x, hero.position.z)) hero.takeDamage(w.damage, now);
+        for (const s of army?.list ?? []) {
+          if (s.alive && passes(s.position.x, s.position.z)) army!.hurt(s, w.damage, now);
+        }
+      }
+      if (w.front >= w.radius) this.waves.splice(k, 1);
+    }
   }
 
   /** One fire tick for the soldiers standing in burning ground `h`. */
@@ -320,6 +393,7 @@ export class Hazards {
 
   clear(): void {
     for (let k = this.list.length - 1; k >= 0; k--) this.release(k);
+    this.waves.length = 0;
     this.shotCount = 0;
     this.heroPoison = 0;
     this.poisonAt = 0;
@@ -336,6 +410,13 @@ export class Hazards {
     const soldierReach = (SOLDIER_RADIUS + SHOT_RADIUS) ** 2;
     for (let s = this.shotCount - 1; s >= 0; s--) {
       const step = Math.min(this.shotSpeed[s] * dt, this.shotLeft[s]);
+      if (this.shotTurn[s] !== 0) {
+        const c = Math.cos(this.shotTurn[s] * dt);
+        const sn = Math.sin(this.shotTurn[s] * dt);
+        const dx = this.shotDx[s];
+        this.shotDx[s] = dx * c - this.shotDz[s] * sn;
+        this.shotDz[s] = dx * sn + this.shotDz[s] * c;
+      }
       this.shotX[s] += this.shotDx[s] * step;
       this.shotZ[s] += this.shotDz[s] * step;
       this.shotLeft[s] -= step;
@@ -400,6 +481,8 @@ export class Hazards {
     this.shotPool[s] = this.shotPool[last];
     this.shotPoolRadius[s] = this.shotPoolRadius[last];
     this.shotColor[s] = this.shotColor[last];
+    this.shotTurn[s] = this.shotTurn[last];
+    this.shotLook[s] = this.shotLook[last];
   }
 
   /** Report a landed strike at its middle, sized by its reach. */
@@ -421,6 +504,10 @@ export class Hazards {
 
   private landEffect(h: Hazard, effects?: Effects): void {
     if (!effects) return;
+    if (h.look !== "plain") {
+      effects.landing(h);
+      return;
+    }
     switch (h.shape) {
       case "circle":
         effects.blast(h.x, h.z, h.radius, h.color);
@@ -471,6 +558,10 @@ export class Hazards {
     h.share = spec.share ?? 0;
     h.ultimate = spec.ultimate ?? false;
     h.color = spec.color ?? 0xff4a3a;
+    h.look = spec.look ?? "plain";
+    h.thrown = spec.thrown ?? null;
+    h.fromX = spec.fromX ?? h.x;
+    h.fromZ = spec.fromZ ?? h.z;
     this.list.push(h);
     return h;
   }
@@ -530,5 +621,9 @@ function blank(): Hazard {
     share: 0,
     ultimate: false,
     color: 0,
+    look: "plain",
+    thrown: null,
+    fromX: 0,
+    fromZ: 0,
   };
 }

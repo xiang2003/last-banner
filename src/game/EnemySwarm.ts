@@ -194,6 +194,8 @@ export class EnemySwarm {
   /** How firmly it stands for having been pushed (0–1), as of when (see BALANCE.enemy.brace). */
   private readonly braced: Float32Array;
   private readonly bracedAt: Float32Array;
+  /** How many attacks it has begun (EnemyAI takes turns by it). */
+  readonly turns: Uint8Array;
   private readonly rootUntil: Float32Array;
   private readonly exposeUntil: Float32Array;
   /** Poison (the lizardfolk's venom): until when, damage per second, and who applied it. */
@@ -330,6 +332,7 @@ export class EnemySwarm {
     this.staggerUntil = f32();
     this.braced = f32();
     this.bracedAt = f32();
+    this.turns = new Uint8Array(cap);
     this.rootUntil = f32();
     this.exposeUntil = f32();
     this.venomUntil = f32();
@@ -383,6 +386,7 @@ export class EnemySwarm {
       this.staggerUntil,
       this.braced,
       this.bracedAt,
+      this.turns,
       this.rootUntil,
       this.exposeUntil,
       this.venomUntil,
@@ -476,6 +480,7 @@ export class EnemySwarm {
     this.chillUntil[i] = 0;
     this.staggerUntil[i] = 0;
     this.braced[i] = 0;
+    this.turns[i] = 0;
     this.rootUntil[i] = 0;
     this.exposeUntil[i] = 0;
     this.venomUntil[i] = 0;

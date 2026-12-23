@@ -6,10 +6,12 @@ import {
   type EnemyDef,
   type EnemyId,
 } from "../../content/enemies";
+import { type Art, ENEMY_ARTS } from "../../content/enemyArts";
 import type { Effects } from "../../render/Effects";
 import { BALANCE } from "../../content/balance";
 import { ANIM, MODE, type EnemySwarm } from "../EnemySwarm";
-import type { Hazards } from "../Hazards";
+import type { EnemyShotLook, Hazards } from "../Hazards";
+import { begin, type Duel, release } from "./arts";
 
 /** Necromancers keep this far from the hero. */
 const SUMMONER_DISTANCE = 6.5;
@@ -33,8 +35,17 @@ const DASH = 2;
 const CAST = 1;
 /** swarm.phase of a summoner channelling a boss ritual: rooted in place, it never casts. */
 export const RITUAL = 3;
+/** …of anyone in the middle of its art (enemyArts.ts). */
+const ART = 4;
 
 const DEFS: readonly EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id]);
+/** Per kind: its special attack, if it has one. */
+const ARTS: readonly (Art | undefined)[] = ENEMY_IDS.map((id) => ENEMY_ARTS[id]);
+/** Per kind: what its shots look like, when they are no plain orbs. */
+const SHOTS: Partial<Record<EnemyId, EnemyShotLook>> = {
+  spineHurler: "spine",
+  horseArcher: "arrow",
+};
 /** Per kind: what a summoner of that kind calls from bare ground (skeletons unless it says). */
 const SUMMONS: readonly number[] = DEFS.map((def) => ENEMY_INDEX[(def.summons ?? "skeleton") as EnemyId]);
 
@@ -58,6 +69,11 @@ export class EnemyAI {
       // 日蝕: who cannot see the hero acts as if it were nowhere near.
       const hx = s.isBlind(i) ? heroX + NOWHERE : heroX;
       const def = DEFS[s.kind[i]];
+      const art = ARTS[s.kind[i]];
+      if (art && s.phase[i] === ART) {
+        this.perform(i, art, dt, now);
+        continue;
+      }
       switch (def.behavior) {
         case "shooter":
           this.shooter(i, def, dt, now, hx, hz);
@@ -66,17 +82,69 @@ export class EnemyAI {
           this.charger(i, def, dt, now, hx, hz);
           break;
         case "lancer":
-          this.lancer(i, def, dt, now, hx, hz);
+          // Some of them swing where the others thrust.
+          if (art && s.uid[i] % (art.share ?? 1) === 0) this.artist(i, art, dt, now, hx, hz);
+          else this.lancer(i, def, dt, now, hx, hz);
           break;
         case "summoner":
           this.summoner(i, def, dt, now, hx, hz, baseHp);
           break;
         case "chase":
-          if (def.pulse) this.pulser(i, def.pulse, dt, now, hx, hz);
+          if (art) this.artist(i, art, dt, now, hx, hz);
+          else if (def.pulse) this.pulser(i, def.pulse, dt, now, hx, hz);
           else if (def.rally) this.rallier(i, def.rally, dt, hx, hz);
           break;
       }
     }
+  }
+
+  /** Take the stance of its art, aimed at where the hero is now. */
+  private start(i: number, art: Art, now: number, hx: number, hz: number): void {
+    const s = this.swarm;
+    s.phase[i] = ART;
+    s.mode[i] = MODE.hold;
+    s.timer[i] = art.stand;
+    s.goalX[i] = hx;
+    s.goalZ[i] = hz;
+    s.act(i, DEFS[s.kind[i]].behavior === "summoner" ? ANIM.cast : ANIM.attack, art.stand + 0.2);
+    begin(art, this.hazards, now, this.duel(i));
+  }
+
+  private perform(i: number, art: Art, dt: number, now: number): void {
+    const s = this.swarm;
+    s.timer[i] -= dt;
+    if (s.timer[i] > 0) return;
+    release(art, this.hazards, now, this.duel(i));
+    s.turns[i]++;
+    s.phase[i] = APPROACH;
+    s.mode[i] = MODE.chase;
+    s.timer[i] = art.every;
+    s.walk(i);
+  }
+
+  private duel(i: number): Duel {
+    const s = this.swarm;
+    const dx = s.goalX[i] - s.x[i];
+    const dz = s.goalZ[i] - s.z[i];
+    const d = Math.hypot(dx, dz) || 1;
+    return {
+      x: s.x[i],
+      z: s.z[i],
+      hx: s.goalX[i],
+      hz: s.goalZ[i],
+      dirX: dx / d,
+      dirZ: dz / d,
+      might: s.mightOf(i),
+      turn: s.uid[i] + s.turns[i],
+    };
+  }
+
+  /** One of the crowd that walks at the hero and, if it is among those who know it, has an art. */
+  private artist(i: number, art: Art, dt: number, now: number, hx: number, hz: number): void {
+    const s = this.swarm;
+    if (s.uid[i] % (art.share ?? 1) !== 0) return;
+    s.timer[i] -= dt;
+    if (s.timer[i] <= 0 && Math.hypot(hx - s.x[i], hz - s.z[i]) <= art.reach) this.start(i, art, now, hx, hz);
   }
 
   /** Walk into range, aim along a warning line, then loose a shot down that line. */
@@ -89,7 +157,10 @@ export class EnemyAI {
     const dz = hz - s.z[i];
     const d = Math.hypot(dx, dz) || 1;
     if (s.phase[i] === APPROACH) {
-      if (d <= range && s.timer[i] <= 0) {
+      const art = ARTS[s.kind[i]];
+      if (art && s.timer[i] <= 0 && d <= art.reach) {
+        this.start(i, art, now, hx, hz);
+      } else if (!art && d <= range && s.timer[i] <= 0) {
         s.phase[i] = AIM;
         s.mode[i] = MODE.hold;
         s.timer[i] = windup;
@@ -130,6 +201,7 @@ export class EnemyAI {
           def.pool ? BALANCE.poison.color : undefined,
           0,
           def.pool,
+          { look: SHOTS[ENEMY_IDS[s.kind[i]]] },
         );
       });
       s.phase[i] = APPROACH;
@@ -269,6 +341,12 @@ export class EnemyAI {
       const dx = hx - s.x[i];
       const dz = hz - s.z[i];
       const d = Math.hypot(dx, dz) || 1;
+      const art = ARTS[s.kind[i]];
+      // Every other time its art, if it has one.
+      if (art && s.turns[i] % 2 === 1) {
+        if (s.timer[i] <= 0 && d <= art.reach) this.start(i, art, now, hx, hz);
+        return;
+      }
       if (s.timer[i] > 0 || d > (def.dashTrigger ?? 8)) return;
       s.phase[i] = AIM;
       s.mode[i] = MODE.hold;
@@ -305,7 +383,8 @@ export class EnemyAI {
     } else if (s.timer[i] <= 0) {
       s.phase[i] = APPROACH;
       s.mode[i] = MODE.chase;
-      s.timer[i] = def.cooldown ?? 4;
+      s.timer[i] = ARTS[s.kind[i]]?.every ?? def.cooldown ?? 4;
+      s.turns[i]++;
       if (def.pool) {
         this.hazards.poison(now, def.pool.seconds, {
           shape: "circle",
@@ -367,6 +446,12 @@ export class EnemyAI {
       s.goalX[i] = hx + (dx / d) * SUMMONER_DISTANCE;
       s.goalZ[i] = hz + (dz / d) * SUMMONER_DISTANCE;
       if (s.timer[i] > 0) return;
+      // Between two summonings, its art.
+      const art = ARTS[s.kind[i]];
+      if (art && s.turns[i] % 2 === 1 && d <= art.reach) {
+        this.start(i, art, now, hx, hz);
+        return;
+      }
       s.phase[i] = CAST;
       s.mode[i] = MODE.hold;
       s.timer[i] = CAST_TIME;
@@ -415,7 +500,8 @@ export class EnemyAI {
         this.hazards.cues?.emit("ward", x, z, def.raiseRadius ?? 6);
       }
       s.phase[i] = APPROACH;
-      s.timer[i] = def.castEvery ?? 6;
+      s.turns[i]++;
+      s.timer[i] = (def.castEvery ?? 6) - (ARTS[s.kind[i]]?.every ?? 0);
       s.walk(i);
     }
   }
