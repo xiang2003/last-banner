@@ -2,6 +2,7 @@ import { HERO_IDS, heroDef } from "../../content/heroes";
 import { HUD_ICONS, type PixelArt } from "../../content/icons";
 import { PASSIVE_ICONS } from "../../content/loadoutIcons";
 import { MENU_ICONS, recoloured } from "../../content/menuIcons";
+import { MAX_RANK, rankName } from "../../content/ranks";
 import { STAGE_IDS, stageDef } from "../../content/stages";
 import { endlessKey, type Progress } from "../../meta/Progress";
 import type { PortraitSource } from "../../render/Portraits";
@@ -44,19 +45,23 @@ export function records(body: HTMLElement, { data }: Progress, portraits: Portra
     }
   }
 
+  const ranks = Array.from({ length: MAX_RANK + 1 }, (_, rank) => rank);
   const runs = STAGE_IDS.flatMap((stage) =>
-    HERO_IDS.flatMap((hero) => {
-      const best = data.endlessBest[endlessKey(hero, stage)];
-      return best ? [{ hero, stage, ...best }] : [];
-    }),
+    HERO_IDS.flatMap((hero) =>
+      ranks.flatMap((rank) => {
+        const best = data.endlessBest[endlessKey(hero, stage, rank)];
+        return best ? [{ hero, stage, rank, ...best }] : [];
+      }),
+    ),
   );
   if (runs.length === 0) return;
   const list = section(body, "無盡紀錄");
-  for (const { hero, stage, seconds, kills } of runs) {
+  for (const { hero, stage, rank, seconds, kills } of runs) {
     const row = el(list, "div", `camp-best stage-${stage}`);
     row.title = heroDef(hero).name;
     portrait(row, portraits, { kind: "hero", id: hero });
     el(row, "span", "camp-best-name", stageDef(stage).name);
+    if (rank > 0) chip(row, MENU_ICONS.flag, String(rank), rankName(rank));
     chip(row, PASSIVE_ICONS.haste, clock(seconds), "最長存活");
     chip(row, HUD_ICONS.skull, shortNumber(kills), "最多擊殺");
   }

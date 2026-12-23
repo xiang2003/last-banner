@@ -15,8 +15,8 @@ interface Rank {
 
 /**
  * Banner ranks (戰旗階級): harder replays of a stage already won. Each rank keeps everything the
- * ranks below it do and adds one thing; winning one opens the next on that stage. They only change
- * normal runs (endless mode has its curses).
+ * ranks below it do and adds one thing; winning one opens the next on that stage. They hold in endless
+ * mode too, under its curses: there the fall of the stage's master passes the rank.
  */
 export const RANKS: readonly Rank[] = [
   { name: "一階", text: "英雄受到的傷害 +15%", effect: { hurtMul: 1.15 } },

@@ -6,6 +6,7 @@ import { CORRUPTION, endlessHurtMul } from "../content/endless";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX } from "../content/enemies";
 import { SOUL, formsOf } from "../content/evolutions";
 import { HERO_IDS, HEROES } from "../content/heroes";
+import { rankEffects } from "../content/ranks";
 import { STAR_FALL } from "../content/relics";
 import { STAGES } from "../content/stages";
 import { makeArmy, makeGems, makeHero, makeSwarm, place } from "../test-support/fixtures";
@@ -415,6 +416,26 @@ describe("Session", () => {
     session.restart(NO_BOOSTS, "commander", "graveyard", false);
     corrupt(1);
     expect(session.state).toBe("playing");
+  });
+
+  it("a banner rank holds in endless mode as well, and the fall of the stage's master passes it", () => {
+    const { session, swarm, hero } = makeSession();
+    const mode = { rank: 2, daily: null };
+    session.restart(NO_BOOSTS, "commander", "graveyard", true, mode);
+    session.elapsed = 1200;
+    session.update(1 / 60, STILL);
+    expect(hero.hurtMul).toBeCloseTo(HURT * endlessHurtMul(session.elapsed) * rankEffects(2).hurtMul);
+
+    session.restart(NO_BOOSTS, "commander", "graveyard", true, mode);
+    expect(session.report()).toMatchObject({ endless: true, rank: 2, fieldTaken: false });
+    const said = new Set<string>();
+    swarm.damage(swarm.spawnAt(6, 0, 10, ENEMY_INDEX.lichKing), 99, 0, 0);
+    for (let step = 0; step < 600; step++) {
+      session.update(1 / 60, STILL);
+      said.add(session.announcement);
+    }
+    expect(session.report()).toMatchObject({ won: false, fieldTaken: true });
+    expect(said).toContain("戰旗二階通過！");
   });
 
   it("in endless mode blows on the hero grow past ten minutes; a normal run never changes them", () => {

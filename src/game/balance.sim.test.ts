@@ -34,7 +34,7 @@ process.env.SIM_MOUNTS ??= "none";
 // Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss, SIM_ONLY=demon,
 // SIM_ONLY=lizard, SIM_ONLY=celestial, SIM_ONLY=citadel, SIM_ONLY=ranks, SIM_ONLY=endless or SIM_ONLY=tower,
 // SIM_HERO=paladin, SIM_ENTRY=720 (tower: the run's time at which it goes in),
-// SIM_STAGE=abyss (ranks), SIM_SEEDS=1,2,3,
+// SIM_STAGE=abyss (ranks), SIM_RANK=3 (endless), SIM_SEEDS=1,2,3,
 // SIM_WORKERS=n; and sim/run.ts's SIM_FACTION, SIM_TRACE); the sim runs under Node.
 declare const process: { env: Record<string, string | undefined> };
 
@@ -493,13 +493,17 @@ it.concurrent(
 it.concurrent("endless mode: how long a grown camp lasts", { timeout: 3_600_000 }, async ({ expect }) => {
   if (process.env.SIM_ONLY !== "endless") return;
   const seeds = seedsOr(SEEDS);
-  const results = await pool.playAll(seeds.map((seed) => ({ picks: "maxed" as const, seed, endless: true })));
+  const rank = Number(process.env.SIM_RANK ?? 0);
+  const results = await pool.playAll(
+    seeds.map((seed) => ({ picks: "maxed" as const, seed, endless: true, rank })),
+  );
   const rows = results.map((r, k) => row("endless", seeds[k], r));
   const seconds = times(results);
   const sorted = seconds.toSorted((a, b) => a - b).join(" ");
   console.info(["", ...rows, `endless median ${median(seconds)}s (${sorted})`].join("\n"));
   // The Lich King's fall does not end an endless run: only the hero's does (or the cut-off).
   expect(wins(results)).toBe(0);
+  if (rank > 0) return;
   // The target: a grown camp lasts 18–25 minutes (the bot takes every curse offered).
   expect(median(seconds)).toBeGreaterThanOrEqual(18 * 60);
   expect(median(seconds)).toBeLessThanOrEqual(25 * 60);
