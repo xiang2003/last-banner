@@ -1710,6 +1710,7 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   strike: {
     most: 5,
     play(fx, x, z, size) {
+      if (size <= 0) return;
       const r = min(size, 4.5);
       fx.mark(MARK.shock, x, z, r, 0.35, HOSTILE, { from: 0.35, param: 0.2 });
       if (r >= 1.5) fx.mark(MARK.cracks, x, z, r * 0.95, 1.1, HOSTILE);

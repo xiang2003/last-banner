@@ -488,7 +488,10 @@ export class Hazards {
   /** Report a landed strike at its middle, sized by its reach. */
   private strikeCue(h: Hazard): void {
     if (!this.cues) return;
-    if (h.shape === "line") {
+    if (h.look !== "plain") {
+      // It has a landing of its own (vfx/landings.ts): this is only heard.
+      this.cues.emit("strike", h.x, h.z, 0, h.damage);
+    } else if (h.shape === "line") {
       const half = h.length * 0.5;
       this.cues.emit("strike", h.x + h.dirX * half, h.z + h.dirZ * half, h.width * 2, h.damage);
     } else if (h.shape === "arc") {

@@ -125,13 +125,14 @@ function field(id: EnemyId, x: number) {
     return i;
   };
   const modes = new Set<string>();
+  const hero = makeHero();
   const wait = (seconds: number, i = 0) => {
     for (let t = 0; t < seconds; t += DT) {
       time.value += DT;
       ai.update(DT, time.value, 0, 0, 10);
       for (const h of hazards.list) modes.add(`${h.role} ${h.shape}`);
       if (swarm.mode[i] === MODE.dash) modes.add("dash");
-      hazards.update(DT, time.value, makeHero(), undefined, false);
+      hazards.update(DT, time.value, hero, undefined, false);
     }
   };
   return { swarm, hazards, put, wait, modes };

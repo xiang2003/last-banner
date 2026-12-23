@@ -4,7 +4,7 @@ import { LEGACY } from "../content/legacy";
 import type { EnemySwarm } from "./EnemySwarm";
 import type { Gems } from "./Gems";
 import { recipesInReach } from "./fusion";
-import { Hazards } from "./Hazards";
+import { Hazards, type Wave } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
 import { Mountain } from "./omens/mountain";
@@ -73,8 +73,21 @@ for (const r of [1.5, 3, 5, 7.5]) {
   }
 }
 
+/** It looks for the gap of a ring this long before it comes (s). */
+const WAVE_AHEAD = 0.6;
+
+/** Will the ring `w` run over (x, z) any moment now? */
+function comes(w: Wave, x: number, z: number): boolean {
+  const dx = x - w.x;
+  const dz = z - w.z;
+  const d = Math.hypot(dx, dz);
+  if (d <= w.front || d >= w.radius || d - w.front > w.speed * WAVE_AHEAD) return false;
+  return Math.acos(Math.max(-1, Math.min(1, (dx * w.dirX + dz * w.dirZ) / d))) > w.half - 0.08;
+}
+
 function inDanger(hazards: Hazards, x: number, z: number, now: number): boolean {
   if (hazards.bounds?.danger?.(x, z)) return true;
+  if (hazards.waves.some((w) => comes(w, x, z))) return true;
   for (const h of hazards.list) {
     // Strikes about to land, aim lines (an arrow or a charge is coming down them), burning ground
     // and poison (slowing fog is only walked through).
