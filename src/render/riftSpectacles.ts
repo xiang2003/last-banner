@@ -14,6 +14,7 @@ const RIFT_TONES: Readonly<Record<RiftId, Tone>> = {
   dream: TONES.arcane,
   snowball: TONES.frost,
   chess: TONES.holy,
+  maze: TONES.storm,
 };
 const toneAt = (index: number) => RIFT_TONES[RIFT_IDS[Math.round(index) % RIFT_IDS.length]];
 
@@ -60,6 +61,8 @@ const CROWNS = sparkLook({
   gravity: 10,
   solid: true,
 });
+const GLINTS = sparkLook({ color: 0xfff2c0, endColor: 0xffb43c, life: 0.35, size: 0.12, gravity: 2 });
+const WISPS = sparkLook({ color: 0xd8f0ff, endColor: 0x4e6cff, life: 0.6, size: 0.2, gravity: -3 });
 const STEAM = sparkLook({
   shape: SPARK.puff,
   color: 0xf4faff,
@@ -179,6 +182,24 @@ export const RIFT_SPECTACLES: Record<RiftCue, Spectacle> = {
     play(fx, x, z) {
       fx.mark(MARK.shock, x, z, 2.6, 0.4, TONES.fire, { from: 0.2, param: 0.16 });
       fx.burst(CHIPS, 14, x, 0.4, z, 5, 4);
+    },
+  },
+  riftDot: {
+    most: 2,
+    play(fx, x, z) {
+      fx.burst(GLINTS, 3, x, 0.5, z, 1.4, 1.6);
+    },
+  },
+  riftBeacon: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 5, 0.55, TONES.holy, { from: 0.1, param: 0.12 });
+      fx.burst(GLINTS, 22, x, 0.6, z, 5, 4);
+    },
+  },
+  riftBite: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 2.4, 0.4, TONES.storm, { from: 0.2, param: 0.16 });
+      fx.burst(WISPS, 18, x, 0.8, z, 4, 4);
     },
   },
   riftBlow: {

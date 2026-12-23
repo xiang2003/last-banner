@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { ENEMY_INDEX } from "../../content/enemies";
-import { CHESS, DREAM, HUNT, LILLIPUT, RIFT, RIFT_IDS, RIFTS, SNOW, type RiftId } from "../../content/rifts";
+import {
+  CHESS,
+  DREAM,
+  HUNT,
+  LILLIPUT,
+  MAZE,
+  RIFT,
+  RIFT_IDS,
+  RIFTS,
+  SNOW,
+  type RiftId,
+} from "../../content/rifts";
 import { DT, makeRun, step, STILL, type Run } from "../../test-support/towerRun";
 import { CHESS_HALF, type Chess } from "./Chess";
+import type { Maze } from "./Maze";
 import type { Snowball } from "./Snowball";
 import { Dream, type Hunt } from "./worlds";
 
@@ -313,6 +325,68 @@ describe("異界裂縫", () => {
     }
     expect(moved).toBeGreaterThan(20);
     expect(wrong).toEqual([]);
+  });
+
+  it("鬼影迷宮: there is a way to everywhere and no dead end, and nobody walks through a wall", () => {
+    const run = through("maze");
+    const { session, hero } = run;
+    const maze = session.rift.world as Maze;
+    maze["measure"]([0], maze["far"]);
+    expect(Math.min(...maze["far"])).toBe(0);
+    const ends = [...maze.open].filter((ways) => ways.toString(2).replaceAll("0", "").length < 2);
+    expect(ends).toHaveLength(0);
+    const wrong: number[] = [];
+    let was = maze.cellAt(hero.position.x, hero.position.z);
+    let crossed = 0;
+    for (let t = 0; t < 12; t += DT) {
+      // Straight at the walls, one way after another.
+      const a = Math.floor(t / 0.7) * 2.4;
+      maze.thrown = null;
+      step(run, { x: Math.cos(a), z: Math.sin(a) });
+      const cell = maze.cellAt(hero.position.x, hero.position.z);
+      if (cell === was) continue;
+      crossed++;
+      const way = [1, MAZE.wide, -1, -MAZE.wide].indexOf(cell - was);
+      if (way < 0 || !(maze.open[was] & (1 << way))) wrong.push(cell - was);
+      was = cell;
+    }
+    expect(crossed).toBeGreaterThan(3);
+    expect(wrong).toEqual([]);
+  });
+
+  it("鬼影迷宮: a ghost throws the hero far off, and after a big light it is the ghost who is eaten", () => {
+    const run = through("maze");
+    const { session, hero } = run;
+    const { rift } = session;
+    const maze = rift.world as Maze;
+    play(run, RIFT.overture + 0.1);
+    const [ghost] = maze.ghosts;
+    const meet = () => {
+      ghost.x = hero.position.x;
+      ghost.z = hero.position.z;
+      ghost.from = ghost.to = maze.cellAt(ghost.x, ghost.z);
+    };
+    meet();
+    const { score } = rift;
+    step(run, STILL);
+    expect(maze.thrown).not.toBeNull();
+    const { from, to } = maze.thrown!;
+    expect(Math.hypot(from.x - to.x, from.z - to.z)).toBeGreaterThan(2 * MAZE.cell);
+    play(run, MAZE.fling + 0.1);
+    expect(maze.thrown).toBeNull();
+    expect(rift.score).toBeGreaterThanOrEqual(score);
+    const beacon = maze.dots.find((dot) => dot.big)!;
+    hero.position.x = beacon.x;
+    hero.position.z = beacon.z;
+    step(run, STILL);
+    expect(maze.feared).toBe(true);
+    const before = rift.score;
+    meet();
+    step(run, STILL);
+    expect(rift.score).toBeGreaterThanOrEqual(before + MAZE.worth);
+    expect(maze.there(ghost)).toBe(false);
+    play(run, MAZE.gone + 0.1);
+    expect(maze.there(ghost)).toBe(true);
   });
 
   it("a world the battlefield's master is in says so, for he has to be loaded first", () => {

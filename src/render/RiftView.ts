@@ -8,6 +8,7 @@ import { Dream, Hunt } from "../game/rift/worlds";
 import { ChessView } from "./ChessView";
 import { drawArc, groundRing } from "./groundLight";
 import { markerSprite } from "./markers";
+import { MazeView } from "./MazeView";
 import { SnowballView } from "./SnowballView";
 
 /** The rift: half its width and height (m), how far its middle is above the ground, how far it leans back. */
@@ -24,6 +25,7 @@ const RIMS: Readonly<Record<RiftId, number>> = {
   dream: 0xa864ff,
   snowball: 0x7cc8f4,
   chess: 0xff9cc8,
+  maze: 0x5a7cff,
 };
 const GOLDEN = 4;
 
@@ -69,6 +71,7 @@ export class RiftView {
   readonly group = new THREE.Group();
   private readonly snow: SnowballView;
   private readonly chess: ChessView;
+  private readonly maze: MazeView;
   private readonly portal = new THREE.Group();
   private readonly veil: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly ring = groundRing(0.9, 0.35);
@@ -87,7 +90,8 @@ export class RiftView {
   ) {
     this.snow = new SnowballView(swarm, hero);
     this.chess = new ChessView(hero);
-    this.group.add(this.snow.group, this.chess.group);
+    this.maze = new MazeView(swarm, hero);
+    this.group.add(this.snow.group, this.chess.group, this.maze.group);
     this.veil = new THREE.Mesh(
       new THREE.PlaneGeometry(WIDE * 2, HIGH * 2),
       new THREE.ShaderMaterial({
@@ -145,6 +149,7 @@ export class RiftView {
     this.drawGold(now);
     this.snow.update(rift.world, now, dt);
     this.chess.update(rift.world, now);
+    this.maze.update(rift.world, now);
   }
 
   private dress(): void {

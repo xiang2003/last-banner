@@ -144,4 +144,21 @@ export const RIFT_ICONS: Readonly<Record<RiftId, PixelArt>> = {
     ],
     palette: { k: OUTLINE, w: 0xffffff, s: 0xb4bcd8, b: 0x4a5c8c, l: 0xd8dcec },
   },
+  // A ghost, all eyes.
+  maze: {
+    rows: [
+      "...kkkkk...",
+      "..kccccck..",
+      ".kccccccck.",
+      ".kcwwcwwck.",
+      ".kcwbcwbck.",
+      ".kcwwcwwck.",
+      ".kccccccsk.",
+      ".kcccccssk.",
+      ".kcccccssk.",
+      ".kckccksck.",
+      "..k.kk.kk..",
+    ],
+    palette: { k: OUTLINE, c: 0x7ae0ff, s: 0x3a9cdc, w: 0xffffff, b: 0x1c2a7a },
+  },
 };

@@ -25,4 +25,8 @@ export type RiftCue =
   | "riftHop"
   | "riftTake"
   | "riftKing"
-  | "riftCaught";
+  | "riftCaught"
+  /** 鬼影迷宮: a light is picked up, a big one is, a ghost is eaten (a hero caught is as on the board). */
+  | "riftDot"
+  | "riftBeacon"
+  | "riftBite";

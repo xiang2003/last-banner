@@ -36,6 +36,8 @@ import type { Beat, Show } from "./shows";
 
 /** Game pixels per metre, as in a run. */ import { FoeShow, type FoeLook } from "./FoeShow";
 
+/** What the ground all battlefields of the page share is called in the scene. */
+export const FIELD = "field";
 const PPM = CONFIG.pixelHeight / CONFIG.viewHeightMeters;
 const SIN_PITCH = Math.sin((CONFIG.cameraPitchDeg * Math.PI) / 180);
 /** The enemies are as tough as this far into a run (seconds). */
@@ -275,6 +277,8 @@ export class Arena {
 
   /** Draw into the top left corner of `renderer`'s canvas, then onto `out`. */
   draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, out: CanvasRenderingContext2D): void {
+    // A world behind a rift brings its own ground.
+    scene.getObjectByName(FIELD)!.visible = !this.rift;
     const { width: w, height: h } = this;
     const screen = renderer.domElement;
     renderer.setViewport(0, screen.height - h, w, h);
