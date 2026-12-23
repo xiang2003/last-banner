@@ -8,7 +8,10 @@ export type ColossusCue =
   | "colossusRise"
   /** It bursts into light, and the soldiers step out; size and value as above. */
   | "colossusFall"
-  /** Its sweep lands: at its feet, size = how far it reaches, value = its heading. */
+  /**
+   * Its sweep lands: at its feet, size = how far it reaches, value = its heading (−π to π, and a full
+   * turn more when it goes from right to left).
+   */
   | "colossusSweep"
   /** 聖王像: the sword of light; at its feet, size = the lane's length, value = its heading. */
   | "colossusSword"
@@ -17,9 +20,8 @@ export type ColossusCue =
   /** 熔爐巨像: the hammer lands (size = its radius); a ring runs out (size = how far, value = in how long). */
   | "colossusHammer"
   | "colossusRing"
-  /** 古樹之王: roots take hold (size = how far, value = for how long); the hero is healed. */
+  /** 古樹之王: roots take hold; size = how far, value = for how long. */
   | "colossusRoots"
-  | "colossusHeal"
   /** 深淵魔像: it breathes fire (size = how far, value = its heading); a patch burns on (size, value = seconds). */
   | "colossusBreath"
   | "colossusEmber"

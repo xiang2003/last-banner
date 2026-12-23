@@ -98,8 +98,9 @@ function roots(g: Giant): void {
   });
   g.cues?.emit("colossusRoots", g.x, g.z, radius, seconds);
   if (!hero.alive) return;
-  hero.heal(hero.maxHp * heal);
-  g.cues?.emit("colossusHeal", hero.position.x, hero.position.z);
+  const amount = hero.maxHp * heal;
+  hero.heal(amount);
+  g.cues?.emit("heal", hero.position.x, hero.position.z, 0, amount);
 }
 
 /** How far out along the breath (as shares of its length) and how far to a side (m) the ground catches fire. */

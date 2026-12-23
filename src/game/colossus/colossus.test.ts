@@ -363,7 +363,7 @@ describe("the great moves", () => {
       hero.hp = hero.maxHp / 2;
       place(swarm, i, hero.position.x + 2, hero.position.z + 2);
     }
-    expect(run.cues.count("colossusHeal")).toBe(1);
+    expect(run.cues.count("heal")).toBe(1);
     const { x, z } = { x: swarm.x[i], z: swarm.z[i] };
     wait(run, 0.5);
     expect(Math.hypot(swarm.x[i] - x, swarm.z[i] - z)).toBeLessThan(0.3);

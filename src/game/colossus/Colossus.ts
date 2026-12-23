@@ -495,7 +495,9 @@ export class Colossus implements Giant {
     this.swarm.forEachAliveInRadius(this.x, this.z, reach, (i) => {
       if (this.faces(i, half)) this.hit(i, damage, shove);
     });
-    this.cues?.emit("colossusSweep", this.x, this.z, reach, this.aim);
+    const heading = Math.atan2(Math.sin(this.aim), Math.cos(this.aim));
+    const turn = this.swing < 0 ? Math.PI * 2 : 0;
+    this.cues?.emit("colossusSweep", this.x, this.z, reach, heading + turn);
   }
 
   /** What its blows have left behind runs its course, also once it has gone. */
