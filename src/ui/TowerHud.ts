@@ -1,34 +1,6 @@
 import { LAWS } from "../content/tower";
 import type { Session } from "../game/Session";
-import type { PixelArt } from "../render/markers";
 import { el } from "./dom";
-
-/** The tower on the pointer toward it. */
-export const TOWER_ICON: PixelArt = {
-  rows: [
-    "....aa....",
-    "...abba...",
-    "..abbbba..",
-    "..gggggg..",
-    "...scss...",
-    "...scss...",
-    "..gggggg..",
-    "..sscsss..",
-    "..sslsss..",
-    "..sllsss..",
-    ".sssllsss.",
-    "kkkkkkkkkk",
-  ],
-  palette: {
-    a: 0x8f78e0,
-    b: 0x5f49a8,
-    g: 0xe2b04a,
-    s: 0xcfc6e0,
-    c: 0xa89fc0,
-    l: 0xbfe4ff,
-    k: 0x6d6584,
-  },
-};
 
 /** The title over the tower's own drafts, or null for any other. */
 export function towerTitle(s: Session): string | null {

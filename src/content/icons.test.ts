@@ -1,16 +1,68 @@
 import { describe, expect, it } from "vitest";
+import { ACHIEVEMENTS } from "./achievements";
 import { SYNERGY_IDS } from "./army";
-import { SYNERGY_ICONS } from "./icons";
+import { BLESSING_ICONS, BOOST_ICONS, CURSE_ICONS } from "./cardIcons";
+import { ENEMIES } from "./enemies";
+import { SYNERGY_ICONS, type PixelArt } from "./icons";
+import { PASSIVE_ICONS, WEAPON_ICONS } from "./loadoutIcons";
+import { MENU_ICONS, mainColour, recoloured } from "./menuIcons";
 
-describe("synergy icons", () => {
+/** What is wrong with a drawing: rows of another width than the first, cells without a colour. */
+function flaws(name: string, { rows, palette }: PixelArt): string[] {
+  const cells = new Set(rows.join("").replaceAll(".", ""));
+  return [
+    ...rows.filter((row) => row.length !== rows[0].length).map((row) => `${name}: ${row}`),
+    ...[...cells].filter((cell) => palette[cell] === undefined).map((cell) => `${name}: no colour ${cell}`),
+  ];
+}
+
+const flawsOf = (icons: Readonly<Record<string, PixelArt>>): string[] =>
+  Object.entries(icons).flatMap(([id, art]) => flaws(id, art));
+
+describe("icons", () => {
   it("every synergy has a well-formed icon of the same width", () => {
-    for (const id of SYNERGY_IDS) {
-      const art = SYNERGY_ICONS[id];
-      expect(art.rows[0]).toHaveLength(11);
-      for (const row of art.rows) expect(row).toHaveLength(11);
-      for (const ch of new Set(art.rows.join("").replaceAll(".", ""))) {
-        expect(art.palette).toHaveProperty(ch);
-      }
-    }
+    expect(flawsOf(SYNERGY_ICONS)).toEqual([]);
+    expect(new Set(SYNERGY_IDS.map((id) => SYNERGY_ICONS[id].rows[0].length))).toEqual(new Set([11]));
+  });
+
+  it("the menus' and the cards' drawings are well-formed", () => {
+    expect([MENU_ICONS, CURSE_ICONS, BOOST_ICONS, BLESSING_ICONS].flatMap(flawsOf)).toEqual([]);
+  });
+
+  it("every achievement has a picture: a drawing, or an enemy there is", () => {
+    const wrong = ACHIEVEMENTS.flatMap(({ name, art }) => {
+      if ("enemy" in art) return art.enemy in ENEMIES ? [] : [`${name}: ${art.enemy}`];
+      return flaws(name, art);
+    });
+    expect(wrong).toEqual([]);
+  });
+});
+
+/** Red, green and blue of a colour. */
+const parts = (colour: number) => [colour >> 16, (colour >> 8) & 255, colour & 255];
+
+describe("mainColour", () => {
+  it("is what most of a drawing is painted in, not its outline or its shine", () => {
+    const [r, g, b] = parts(mainColour(PASSIVE_ICONS.vigor));
+    expect(r).toBeGreaterThan(g * 2);
+    expect(r).toBeGreaterThan(b * 2);
+  });
+
+  it("falls back to grey where there is nothing else", () => {
+    const art = { rows: ["kkk", "kgk", "kkk"], palette: { k: 0x101010, g: 0xa0a0a0 } };
+    expect(mainColour(art)).toBe(0xa0a0a0);
+    expect(mainColour({ rows: ["kk"], palette: { k: 0x101010 } })).toBe(0x8a8494);
+  });
+
+  it("follows a drawing painted anew", () => {
+    const art = { rows: ["rr", "rk"], palette: { r: 0xe03030, k: 0 } };
+    expect(mainColour(recoloured(art, { r: 0x30c050 }))).toBe(0x30c050);
+    // The first drawing keeps its own colours.
+    expect(mainColour(art)).toBe(0xe03030);
+  });
+
+  it("finds one for every weapon", () => {
+    for (const art of Object.values(WEAPON_ICONS))
+      expect(Object.values(art.palette)).toContain(mainColour(art));
   });
 });

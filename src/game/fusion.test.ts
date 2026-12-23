@@ -117,10 +117,11 @@ describe("a recipe", () => {
     loadout.apply({ kind: "weapon", id: "whirl", level: 5 });
     expect(card("lifesteal", 4)).toMatchObject({ completes: false });
     expect(card("lifesteal", 4)?.text).toContain("旋風劍斬 已滿級");
-    expect(card("lifesteal", 5)).toEqual({
+    expect(card("lifesteal", 5)).toMatchObject({
       id: "bloodTornado",
       text: "選它就達成融合條件 → 噬血龍捲",
       completes: true,
+      others: [{ kind: "weapon", id: "whirl", level: 5, max: 5 }],
     });
   });
 

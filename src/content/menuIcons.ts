@@ -1,0 +1,269 @@
+import type { PixelArt } from "./icons";
+
+const OUTLINE = 0x140d08;
+const STONE = { k: OUTLINE, g: 0xa8a4b4, h: 0x767084, y: 0xffd878 };
+
+/** What the menus and cards show in place of words. */
+export const MENU_ICONS = {
+  /** 戰功. */
+  medal: {
+    rows: [
+      ".kkk...kkk.",
+      ".krbk.kbrk.",
+      "..krbkbrk..",
+      "...krbrk...",
+      "...kkkkk...",
+      "..kyyyyyk..",
+      ".kyywwyyok.",
+      ".kyywyyyok.",
+      ".kyyyyyyok.",
+      "..kyyyook..",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, r: 0xd83a3a, b: 0xe8e2cf, y: 0xf2c84a, w: 0xfff0b8, o: 0xb8801e },
+  },
+  lock: {
+    rows: [
+      "...kkkkk...",
+      "..kgggggk..",
+      ".kggkkkggk.",
+      ".kgk...kgk.",
+      ".kgk...kgk.",
+      "kkkkkkkkkkk",
+      "kyyyyyyyyyk",
+      "kyyyykyyyok",
+      "kyyyykyyyok",
+      "kyyyyyyyook",
+      "kkkkkkkkkkk",
+    ],
+    palette: { k: OUTLINE, g: 0xc9c4d4, y: 0xe8b84a, o: 0xa8741e },
+  },
+  tick: {
+    rows: [
+      ".........kk",
+      "........kgk",
+      ".......kggk",
+      "......kggk.",
+      "kk...kggk..",
+      "kgk.kggk...",
+      "kggkggk....",
+      ".kgggk.....",
+      "..kgk......",
+      "...k.......",
+    ],
+    palette: { k: OUTLINE, g: 0x8be06a },
+  },
+  /** 無盡. */
+  infinity: {
+    rows: [
+      "..kkk...kkk..",
+      ".kpppk.kpppk.",
+      "kppkppkppkppk",
+      "kpk.kpppk.kpk",
+      "kppkppkppkppk",
+      ".kpppk.kpppk.",
+      "..kkk...kkk..",
+    ],
+    palette: { k: OUTLINE, p: 0xd49aff },
+  },
+  /** A 戰旗階級. */
+  flag: {
+    rows: [
+      "kkk........",
+      "kwkkkkkkkk.",
+      "kwkrrrrrrrk",
+      "kwkrryrrrk.",
+      "kwkryyyrk..",
+      "kwkrryrrrk.",
+      "kwkrrrrrrrk",
+      "kwkkkkkkkk.",
+      "kwk........",
+      "kwk........",
+      "kkk........",
+    ],
+    palette: { k: OUTLINE, w: 0x9a6a36, r: 0xd83a3a, y: 0xffd878 },
+  },
+  /** 重抽. */
+  dice: {
+    rows: [
+      ".kkkkkkkkk.",
+      "kwwwwwwwwwk",
+      "kwrwwwwwrwk",
+      "kwwwwwwwwwk",
+      "kwwwwwwwwwk",
+      "kwwwwrwwwwk",
+      "kwwwwwwwwgk",
+      "kwwwwwwwwgk",
+      "kwrwwwwwrgk",
+      "kwwwwgggggk",
+      ".kkkkkkkkk.",
+    ],
+    palette: { k: OUTLINE, w: 0xf0ead8, g: 0xb8b09a, r: 0xc83a3a },
+  },
+  /** 放逐: a card struck out. */
+  banish: {
+    rows: [
+      ".kkkkkkkkk.",
+      ".kbbbbbbbk.",
+      ".krbbbbbrk.",
+      ".kbrbbbrbk.",
+      ".kbbrbrbbk.",
+      ".kbbbrbbbk.",
+      ".kbbrbrbbk.",
+      ".kbrbbbrbk.",
+      ".krbbbbbrk.",
+      ".kbbbbbbbk.",
+      ".kkkkkkkkk.",
+    ],
+    palette: { k: OUTLINE, b: 0xd8c8a4, r: 0xd83a3a },
+  },
+  tent: {
+    rows: [
+      ".....k.....",
+      "....kyk....",
+      "....krk....",
+      "...krwrk...",
+      "...krwrk...",
+      "..krwwwrk..",
+      "..krwkwrk..",
+      ".krwwkwwrk.",
+      ".krwkkkwrk.",
+      "krwwkkkwwrk",
+      "kkkkkkkkkkk",
+    ],
+    palette: { k: OUTLINE, y: 0xffd878, r: 0xc84a3a, w: 0xe8dcc0 },
+  },
+  anvil: {
+    rows: [
+      ".......kkk.",
+      ".kkkkkkkok.",
+      ".kookkkkok.",
+      ".kkkk..kkk.",
+      "kkkkkkkkkk.",
+      "kgggggggggk",
+      ".khhhhhhhk.",
+      "..kkhhhkk..",
+      "...khhhk...",
+      "..kgggggk..",
+      "..kkkkkkk..",
+    ],
+    palette: { ...STONE, o: 0xd8862e },
+  },
+  trophy: {
+    rows: [
+      "..kkkkkkk..",
+      "kkkyywyykkk",
+      "kykyywyykyk",
+      "kykyywyykyk",
+      ".kkyywyykk.",
+      "..kyyyyok..",
+      "...kyyok...",
+      "....kok....",
+      "....kyk....",
+      "...kyyyk...",
+      "..kkkkkkk..",
+    ],
+    palette: { k: OUTLINE, y: 0xf2c84a, w: 0xfff0b8, o: 0xb8801e },
+  },
+  key: {
+    rows: [
+      "..kkkk.......",
+      ".kyyyyk......",
+      "kyykkyykkkkkk",
+      "kyk..kyyyyyyk",
+      "kyykkyykkykyk",
+      ".kyyyyk.kykyk",
+      "..kkkk..kkkkk",
+    ],
+    palette: { k: OUTLINE, y: 0xf2c84a },
+  },
+  /** 通天塔, on the pointer toward it as well. */
+  tower: {
+    rows: [
+      "....aa....",
+      "...abba...",
+      "..abbbba..",
+      "..gggggg..",
+      "...scss...",
+      "...scss...",
+      "..gggggg..",
+      "..sscsss..",
+      "..sslsss..",
+      "..sllsss..",
+      ".sssllsss.",
+      "kkkkkkkkkk",
+    ],
+    palette: { a: 0x8f78e0, b: 0x5f49a8, g: 0xe2b04a, s: 0xcfc6e0, c: 0xa89fc0, l: 0xbfe4ff, k: 0x6d6584 },
+  },
+  /** 每日挑戰. */
+  calendar: {
+    rows: [
+      ".kk.....kk.",
+      "kkkkkkkkkkk",
+      "krrrrrrrrrk",
+      "krrrrrrrrrk",
+      "kkkkkkkkkkk",
+      "kwwwwwwwwwk",
+      "kwgwgwgwgwk",
+      "kwwwwwwwwwk",
+      "kwgwgwrwwwk",
+      "kwwwwwwwwwk",
+      "kkkkkkkkkkk",
+    ],
+    palette: { k: OUTLINE, r: 0xd83a3a, w: 0xf0ead8, g: 0x9a94a4 },
+  },
+  /** Stands in for a portrait whose model is still on the way. */
+  figure: {
+    rows: [
+      "............",
+      "....ffff....",
+      "...ffffff...",
+      "...ffffff...",
+      "...ffffff...",
+      "....ffff....",
+      "...ffffff...",
+      ".ffffffffff.",
+      "ffffffffffff",
+      "ffffffffffff",
+      "ffffffffffff",
+      "ffffffffffff",
+    ],
+    palette: { f: OUTLINE },
+  },
+  /** An entry of the codex not met yet. */
+  unknown: {
+    rows: [
+      "..kkkkk..",
+      ".kgggggk.",
+      "kggkkkggk",
+      "kggk.kggk",
+      ".kk..kggk",
+      "....kggk.",
+      "...kggk..",
+      "...kggk..",
+      "...kkkk..",
+      "...kggk..",
+      "...kkkk..",
+    ],
+    palette: { k: OUTLINE, g: 0xb0a8bc },
+  },
+} as const satisfies Record<string, PixelArt>;
+
+/** The same drawing in other colours. */
+export function recoloured(art: PixelArt, palette: Readonly<Record<string, number>>): PixelArt {
+  return { rows: art.rows, palette: { ...art.palette, ...palette } };
+}
+
+/** The colour a drawing has most of, the outline and white aside: what stands behind it is tinted so. */
+export function mainColour({ rows, palette }: PixelArt): number {
+  const seen = new Map<number, number>();
+  for (const cell of rows.join("")) {
+    const colour = palette[cell];
+    if (colour === undefined) continue;
+    const [r, g, b] = [colour >> 16, (colour >> 8) & 255, colour & 255];
+    // Greys say nothing: they count only when there is nothing else.
+    const weight = Math.max(r, g, b) - Math.min(r, g, b) > 40 ? 1 : 0.01;
+    if (Math.max(r, g, b) > 60) seen.set(colour, (seen.get(colour) ?? 0) + weight);
+  }
+  return [...seen].toSorted((a, b) => b[1] - a[1])[0]?.[0] ?? 0x8a8494;
+}

@@ -7,6 +7,8 @@ export interface SynergyChange {
   kind: "gain" | "lose" | "next" | "top";
   /** Its tier after the change (0: none). */
   tier: number;
+  /** The heads its effect takes. */
+  goal: number;
   label: string;
   text: string;
 }
@@ -16,9 +18,12 @@ export function synergyChange(id: SynergyId, now: number, after: number): Synerg
   const { tiers } = synergyDef(id);
   const was = tierFor(id, now);
   const tier = tierFor(id, after);
-  if (tier > was) return { kind: "gain", tier, label: "啟動", text: tiers[tier - 1].text };
-  if (tier < was) return { kind: "lose", tier, label: "失去", text: tiers[was - 1].text };
+  if (tier > was)
+    return { kind: "gain", tier, goal: tiers[tier - 1].count, label: "啟動", text: tiers[tier - 1].text };
+  if (tier < was)
+    return { kind: "lose", tier, goal: tiers[was - 1].count, label: "失去", text: tiers[was - 1].text };
   const next = tiers[tier];
-  if (!next) return { kind: "top", tier, label: "已滿", text: tiers[tier - 1].text };
-  return { kind: "next", tier, label: `再 ${next.count - after} 名`, text: next.text };
+  if (!next)
+    return { kind: "top", tier, goal: tiers[tier - 1].count, label: "已滿", text: tiers[tier - 1].text };
+  return { kind: "next", tier, goal: next.count, label: `再 ${next.count - after} 名`, text: next.text };
 }

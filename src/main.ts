@@ -45,6 +45,8 @@ import { RelicView } from "./render/RelicView";
 import { Effects } from "./render/Effects";
 import { EnemyModels } from "./render/EnemyModels";
 import { FollowCamera } from "./render/FollowCamera";
+import { MENU_LAYER, MenuCamera, menuPose } from "./render/MenuCamera";
+import { Portraits } from "./render/Portraits";
 import { FxPool } from "./render/FxPool";
 import { FramePacer } from "./render/framePacer";
 import { HazardView } from "./render/HazardView";
@@ -156,6 +158,11 @@ function eachTask(n: number, step: () => void): Promise<void> {
 /** How long the line about the keys stays when a run begins (s). */
 const HINT_SECONDS = 20;
 
+/** Let the menus' camera see an object and all its parts (the rest of the world is not theirs). */
+function inMenus(object: THREE.Object3D): void {
+  object.traverse((o) => o.layers.enable(MENU_LAYER));
+}
+
 async function main(): Promise<void> {
   const app = document.getElementById("app")!;
   const loading = new LoadingScreen(app);
@@ -213,6 +220,7 @@ async function main(): Promise<void> {
       const placements = planScenery(stage.scenery, seededRng(2024), SCATTER_EXTENT, secretClearings(id));
       scenery = buildScenery(sceneryModels, placements, stage.scenery);
       sceneries.set(id, scenery);
+      scenery.traverse((o) => o.layers.enable(MENU_LAYER));
       scene.add(scenery);
     }
     if (scenery) scenery.visible = true;
@@ -225,6 +233,9 @@ async function main(): Promise<void> {
     CONFIG.cameraDistance,
     CONFIG.cameraFollowRate,
   );
+  /** The menus look at the hero from close by, and see nothing of the fight that was left. */
+  const menuCamera = new MenuCamera();
+  for (const object of [ambient, sun, ground.object, ...sceneries.values()]) inMenus(object);
   const fxPool = new FxPool(CONFIG.fxBudget);
   const fxLayer = new PixelFxLayer(app, fxPool, follow.camera);
   view.layers.push(fxLayer.canvas);
@@ -262,6 +273,7 @@ async function main(): Promise<void> {
 
   const hero = new Hero(heroAsset, BALANCE.hero);
   scene.add(hero.object);
+  inMenus(hero.object);
 
   const time: THREE.IUniform<number> = { value: 0 };
   const swarm = new EnemySwarm(enemyKinds({}), time, gameSwarmOptions());
@@ -295,6 +307,7 @@ async function main(): Promise<void> {
 
   const shadows = new BlobShadows(CONFIG.enemyCapacity + ARMY.maxSoldiers + 1);
   scene.add(shadows.mesh);
+  inMenus(shadows.mesh);
 
   const hazards = new Hazards();
   const hazardView = new HazardView(hazards);
@@ -393,6 +406,7 @@ async function main(): Promise<void> {
     if (asset === heroAsset) return;
     heroAsset = asset;
     hero.setModel(heroAsset);
+    inMenus(hero.object);
   };
 
   /** What a run has to have loaded before it starts. */
@@ -467,6 +481,16 @@ async function main(): Promise<void> {
   };
   const showMenu = (next: "title" | "camp" | "heroes" | "stages", notice = "") => {
     if (next === "heroes" && (mode === "title" || mode === "camp")) heroesFrom = mode;
+    if (mode === "run") {
+      // Back from the field: on their feet again, where a run begins.
+      hero.position.set(0, 0, 0);
+      hero.reset();
+      menuCamera.cut();
+      // Nothing of the fight is left hanging over the menus.
+      feel.clear();
+      fxPool.clear();
+      effects.sweep();
+    }
     mode = next;
     pause.enabled = false;
     ui.visible = false;
@@ -489,9 +513,11 @@ async function main(): Promise<void> {
     hint.style.display = "none";
   };
 
+  const portraits = new Portraits(renderer, assets);
   const ui = new GameUi(
     app,
     session,
+    portraits,
     {
       again: () => void startRun(session.heroId, session.stageId, session.endless, session.mode),
       camp: () => showMenu("camp"),
@@ -535,6 +561,7 @@ async function main(): Promise<void> {
   const title = new TitleScreen(
     app,
     progress,
+    portraits,
     {
       start: () => showMenu("heroes"),
       camp: () => showMenu("camp"),
@@ -545,12 +572,14 @@ async function main(): Promise<void> {
   const camp = new CampScreen(
     app,
     progress,
+    portraits,
     { start: () => showMenu("heroes"), back: () => showMenu("title"), ending: () => ending.show() },
     sfx,
   );
   const heroes = new HeroSelect(
     app,
     progress,
+    portraits,
     {
       start: (id) => {
         chosenHero = id;
@@ -563,6 +592,7 @@ async function main(): Promise<void> {
   const stages = new StageSelect(
     app,
     progress,
+    portraits,
     {
       start: (id, endless, rank) => void startRun(chosenHero, id, endless, { rank, daily: null }),
       back: () => showMenu("heroes"),
@@ -581,7 +611,11 @@ async function main(): Promise<void> {
       if (mode === "heroes" && shownHero === id) wearHero(id);
     });
   };
-  stages.onChoice = (id, endless) => assets.wantEnemies(needsOf(chosenHero, id, endless).enemies);
+  stages.onChoice = (id, endless) => {
+    // The hero already stands on the battlefield being looked at.
+    dressStage(id);
+    assets.wantEnemies(needsOf(chosenHero, id, endless).enemies);
+  };
   const ending = new EndingScreen(app, progress, sfx);
   const hud = new Hud(app, CONFIG.showHud);
   watchTouch();
@@ -821,19 +855,27 @@ async function main(): Promise<void> {
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
+    const menu = mode === "run" || mode === "loading" ? null : mode;
     const giant = session.colossus;
-    if (giant.stands) shadows.set(shadow++, giant.x, giant.z, giant.radius * 3);
-    else for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
-    shadows.commit(shadows.crowd(shadow, swarm, time.value));
+    if (menu) shadows.commit(shadow);
+    else {
+      if (giant.stands) shadows.set(shadow++, giant.x, giant.z, giant.radius * 3);
+      else for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
+      shadows.commit(shadows.crowd(shadow, swarm, time.value));
+    }
     // Behind the pause menu and the results the picture stands still.
     if (frozen) shake.clear();
     else shake.update(dt);
     follow.setShake(shake.x, shake.y);
     follow.update(hero.position, dt);
     ground.follow(hero.position.x, hero.position.z);
-    view.shift(follow.subPixel.x, follow.subPixel.y);
+    if (menu) {
+      hero.pose(dt);
+      menuCamera.update(hero.position, menuPose(menu, innerWidth, innerHeight), view.width, view.height, dt);
+      view.shift(0, 0);
+    } else view.shift(follow.subPixel.x, follow.subPixel.y);
     profile.mark("world");
-    renderer.render(scene, follow.camera);
+    renderer.render(scene, menu ? menuCamera.camera : follow.camera);
     profile.mark("render");
     fxLayer.render();
     profile.mark("fx");
@@ -841,6 +883,7 @@ async function main(): Promise<void> {
       endingDue = false;
       ending.show();
     }
+    portraits.update();
     ui.update();
     lessons.show(mode === "run" && !autoplay ? tutorial.update(dt, tutorialScene()) : null);
     updateMusic(simDt);

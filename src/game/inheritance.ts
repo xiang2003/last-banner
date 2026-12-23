@@ -108,11 +108,9 @@ export function inherit(loadout: Loadout, gift: Heirloom): void {
 }
 
 /** One thing a banner holds. */
-export interface Bequest {
-  what: Heirloom["what"];
-  id: Heirloom["id"];
-  name: string;
-}
+export type Bequest = { name: string } & (
+  { what: "weapon"; id: WeaponId } | { what: "soldier"; id: SoldierId } | { what: "passive"; id: PassiveId }
+);
 
 /** All that `banner` holds, in the order of its cards. (How much of it is inherited, the cards say.) */
 export function bequest({ weapon, soldier, passive }: FallenBanner): Bequest[] {

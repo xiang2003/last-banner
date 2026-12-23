@@ -55,6 +55,12 @@ export class LoadQueue<K, V> {
     return this.entries.get(key)!.promise;
   }
 
+  /** Ask for `key` in its turn and wait for it. */
+  arrival(key: K): Promise<V> {
+    this.want([key]);
+    return this.entries.get(key)!.promise;
+  }
+
   /** How much of `key` has arrived, 0–1 (1 only once it is ready to use). */
   fraction(key: K): number {
     return this.entries.get(key)?.fraction ?? 0;

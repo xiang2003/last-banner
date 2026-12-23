@@ -151,7 +151,7 @@ export function offerIcon(offer: Offer): { icon: string; state: SlotState } | nu
 }
 
 /** The pixel art behind an icon key. */
-function artOf(icon: string): PixelArt {
+export function artOf(icon: string): PixelArt {
   const [kind, id, form] = icon.split(":") as [string, string, string | undefined];
   if (kind === "w") return WEAPON_ICONS[id as WeaponId];
   if (kind === "p") return PASSIVE_ICONS[id as PassiveId];

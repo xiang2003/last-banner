@@ -1,8 +1,13 @@
-import { dailyCurseText, dailyFor, dayKey, type Daily } from "../content/daily";
+import { CURSE_ICONS } from "../content/cardIcons";
+import { dailyFor, dayKey, type Daily } from "../content/daily";
+import { CURSES } from "../content/endless";
 import { heroDef } from "../content/heroes";
+import { MENU_ICONS } from "../content/menuIcons";
 import { stageDef } from "../content/stages";
 import type { SoundSink } from "../feel/Feel";
 import type { Progress } from "../meta/Progress";
+import type { PortraitSource } from "../render/Portraits";
+import { artImage, chip, portrait } from "./art";
 import { button, clock, el } from "./dom";
 
 /** The first screen: the name, set out on a run (Enter), visit the camp (C) or fight the daily challenge (D). */
@@ -10,11 +15,11 @@ export class TitleScreen {
   private readonly root: HTMLDivElement;
   private readonly merit: HTMLDivElement;
   private readonly dailyButton: HTMLButtonElement;
-  private readonly dailyText: HTMLDivElement;
 
   constructor(
     parent: HTMLElement,
     private readonly progress: Progress,
+    private readonly portraits: PortraitSource,
     private readonly actions: { start: () => void; camp: () => void; daily: (d: Daily) => void },
     private readonly sound?: SoundSink,
   ) {
@@ -22,12 +27,12 @@ export class TitleScreen {
     el(this.root, "div", "title-logo", "殘旗：萬軍突圍");
     el(this.root, "div", "title-sub", "LAST BANNER");
     const buttons = el(this.root, "div", "title-buttons");
-    button(buttons, "menu-button primary big", "出征", () => this.start());
-    button(buttons, "menu-button big", "營地", () => this.camp());
-    this.dailyButton = button(buttons, "menu-button big", "每日挑戰", () => this.daily());
-    this.dailyText = el(this.root, "div", "title-daily");
+    const main = button(buttons, "menu-button primary big", "出征", () => this.start(), "Enter");
+    main.prepend(artImage(MENU_ICONS.flag, "title-icon"));
+    const camp = button(buttons, "menu-button big", "營地", () => this.camp(), "C");
+    camp.prepend(artImage(MENU_ICONS.tent, "title-icon"));
+    this.dailyButton = button(this.root, "menu-button title-daily", "", () => this.daily());
     this.merit = el(this.root, "div", "title-merit");
-    el(this.root, "div", "ui-modal-hint key", "Enter 出征　C 營地　D 每日挑戰");
 
     window.addEventListener("keydown", (e) => {
       if (!this.visible) return;
@@ -43,9 +48,13 @@ export class TitleScreen {
 
   show(): void {
     const { merit, records } = this.progress.data;
-    this.merit.textContent =
-      records.runs > 0 ? `戰功 ${merit}　出征 ${records.runs} 次　通關 ${records.wins} 次` : "";
+    this.merit.replaceChildren();
     if (this.progress.readOnly) this.merit.textContent = "存檔來自較新的版本：本次進度不會儲存";
+    else if (records.runs > 0) {
+      chip(this.merit, MENU_ICONS.medal, String(merit), "戰功");
+      chip(this.merit, MENU_ICONS.flag, String(records.runs), "出征次數");
+      chip(this.merit, MENU_ICONS.trophy, String(records.wins), "通關次數");
+    }
     this.showDaily();
     this.root.style.display = "flex";
   }
@@ -54,27 +63,50 @@ export class TitleScreen {
     this.root.style.display = "none";
   }
 
+  /** Today's challenge in pictures: who sets out, against whom, and under which curse. */
   private showDaily(): void {
+    const box = this.dailyButton;
     const open = this.progress.dailyOpen;
-    this.dailyButton.disabled = !open;
-    this.dailyText.replaceChildren();
+    box.disabled = !open;
+    box.replaceChildren();
     if (!open) {
-      this.dailyText.textContent = "每日挑戰：贏得第一場勝利後開啟";
+      box.append(artImage(MENU_ICONS.lock, "chip-icon", "未開啟"));
+      el(box, "span", "title-daily-line", "每日挑戰：贏得第一場勝利後開啟");
       return;
     }
     const today = dailyFor(dayKey(new Date()));
+    const { name: hero, emblem } = heroDef(today.hero);
+    const { name: stage, finalBoss } = stageDef(today.stage);
+    const { name: curse, text } = CURSES[today.curse];
+    box.title = "所有人的英雄、戰場與亂數都相同，營地一律全滿";
+    const faces = el(box, "span", "title-daily-faces");
+    const face = (look: string, title: string) => {
+      const slot = el(faces, "span", `title-daily-face ${look}`);
+      slot.title = title;
+      return slot;
+    };
+    const champion = face("", hero);
+    champion.dataset.faction = emblem;
+    portrait(champion, this.portraits, { kind: "hero", id: today.hero });
+    portrait(face(`stage-${today.stage}`, stage), this.portraits, { kind: "enemy", id: finalBoss });
+    face("curse", curse).append(artImage(CURSE_ICONS[today.curse], "title-daily-curse"));
+
+    const words = el(box, "span", "title-daily-words");
+    const head = el(words, "span", "title-daily-name", "每日挑戰");
+    el(head, "span", "key", "D");
+    el(words, "span", "title-daily-line", `${hero}・${stage}`);
+    el(words, "span", "title-daily-line curse", text);
+
     const best = this.progress.data.daily;
-    el(
-      this.dailyText,
-      "div",
-      "",
-      `今日：${heroDef(today.hero).name}・${stageDef(today.stage).name}・${dailyCurseText(today)}`,
+    if (best.date !== today.date) return;
+    const result = `今日最佳：${best.won ? "獲勝，" : ""}擊殺 ${best.kills}`;
+    chip(
+      box,
+      best.won ? MENU_ICONS.trophy : MENU_ICONS.flag,
+      clock(best.seconds),
+      result,
+      "title-daily-best",
     );
-    const done =
-      best.date === today.date
-        ? `今日最佳 ${best.won ? "獲勝　" : ""}${clock(best.seconds)}・擊殺 ${best.kills}`
-        : "今日尚未挑戰";
-    el(this.dailyText, "div", "", `所有人的英雄、戰場與亂數都相同，營地一律全滿　${done}`);
   }
 
   private daily(): void {

@@ -1,15 +1,26 @@
 import type { RunReport } from "../game/Session";
 import type { SaveData } from "../meta/Progress";
+import type { EnemyId } from "./enemies";
+import { FUSION_ICONS } from "./fusionIcons";
 import { HERO_IDS } from "./heroes";
+import { FLAME_ICON, HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "./icons";
+import { TORN_FLAG } from "./legacy";
+import { PASSIVE_ICONS, WEAPON_ICONS } from "./loadoutIcons";
+import { MENU_ICONS, recoloured } from "./menuIcons";
+import { OMEN_ICONS } from "./omenIcons";
 import { COLOSSUS_IDS } from "./colossi";
 import { OMEN_IDS } from "./omens";
 import { MAX_RANK } from "./ranks";
 import { SECRET_IDS } from "./secrets";
 import { STAGE_IDS, stageDef } from "./stages";
 
+/** What stands on an achievement's tile: a drawing, or the likeness of the enemy it was won over. */
+export type AchievementArt = PixelArt | { enemy: EnemyId };
+
 export interface Achievement {
   id: string;
   name: string;
+  art: AchievementArt;
   text: string;
   merit: number;
   /**
@@ -35,6 +46,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "firstRun",
     name: "扛起殘旗",
+    art: TORN_FLAG,
     text: "完成第一次出征",
     merit: 20,
     goal: 1,
@@ -43,6 +55,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   ...STAGE_IDS.map((stage) => ({
     id: `clear:${stage}`,
     name: `收復${stageDef(stage).name}`,
+    art: { enemy: stageDef(stage).finalBoss },
     text: `在${stageDef(stage).name}獲勝`,
     merit: 50,
     goal: 1,
@@ -51,6 +64,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "allHeroes",
     name: "五旗同心",
+    art: HUD_ICONS.crown,
     text: "用每一位英雄各獲勝一次",
     merit: 200,
     goal: HERO_IDS.length,
@@ -59,6 +73,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "allSecrets",
     name: "尋秘者",
+    art: MENU_ICONS.key,
     text: "發現每一個戰場秘密",
     merit: 150,
     goal: SECRET_IDS.length,
@@ -67,6 +82,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "allOmens",
     name: "觀天者",
+    art: OMEN_ICONS.eclipse,
     text: "見過每一種天降異象",
     merit: 100,
     goal: OMEN_IDS.length,
@@ -75,6 +91,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "colossus",
     name: "千軍一體",
+    art: HUD_ICONS.wall,
     text: "讓全軍合體成一尊化身",
     merit: 30,
     goal: 1,
@@ -83,6 +100,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "allColossi",
     name: "七像齊聚",
+    art: OMEN_ICONS.mountain,
     text: "召喚過每一個陣營的化身",
     merit: 150,
     goal: COLOSSUS_IDS.length,
@@ -91,6 +109,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "kills10k",
     name: "萬軍突圍",
+    art: HUD_ICONS.skull,
     text: "累計擊殺 10,000 名敵人",
     merit: 60,
     goal: 10000,
@@ -99,6 +118,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "kills100k",
     name: "屍山血海",
+    art: recoloured(HUD_ICONS.skull, { w: 0xf0685a }),
     text: "累計擊殺 100,000 名敵人",
     merit: 200,
     goal: 100000,
@@ -107,6 +127,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "forms10",
     name: "魂晶學徒",
+    art: WEAPON_ICONS.arcane,
     text: "進化出 10 種不同的武器型態",
     merit: 60,
     goal: 10,
@@ -115,6 +136,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "forms30",
     name: "魂晶大師",
+    art: FUSION_ICONS.constellation,
     text: "進化出 30 種不同的武器型態",
     merit: 150,
     goal: 30,
@@ -123,6 +145,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "soldiers12",
     name: "八方來援",
+    art: SYNERGY_ICONS.guardian,
     text: "招募過 12 種不同的兵種",
     merit: 60,
     goal: 12,
@@ -131,6 +154,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "level40",
     name: "百戰之身",
+    art: PASSIVE_ICONS.learning,
     text: "單局達到 40 級",
     merit: 60,
     goal: 1,
@@ -139,6 +163,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "kills2500",
     name: "以一敵千",
+    art: PASSIVE_ICONS.drill,
     text: "單局擊殺 2,500 名敵人",
     merit: 80,
     goal: 1,
@@ -147,6 +172,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "endless20",
     name: "永夜行軍",
+    art: MENU_ICONS.infinity,
     text: "在無盡模式存活 20 分鐘",
     merit: 100,
     goal: 1,
@@ -155,15 +181,25 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "cursed",
     name: "以身試咒",
+    art: FLAME_ICON,
     text: "在無盡模式一局接受 2 項詛咒",
     merit: 80,
     goal: 1,
     count: feat((r) => r.endless && r.curses >= 2),
   },
-  { id: "rank1", name: "再揚戰旗", text: "在任一戰場通過一階", merit: 60, goal: 1, count: highestRank },
+  {
+    id: "rank1",
+    name: "再揚戰旗",
+    art: MENU_ICONS.flag,
+    text: "在任一戰場通過一階",
+    merit: 60,
+    goal: 1,
+    count: highestRank,
+  },
   {
     id: "rank5",
     name: "不倒之旗",
+    art: recoloured(MENU_ICONS.flag, { r: 0xe8b84a, y: 0xfff6d8 }),
     text: "在任一戰場通過五階",
     merit: 250,
     goal: MAX_RANK,
@@ -172,6 +208,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "daily1",
     name: "今日之戰",
+    art: MENU_ICONS.calendar,
     text: "贏得一次每日挑戰",
     merit: 60,
     goal: 1,
@@ -180,6 +217,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "daily7",
     name: "七日烽火",
+    art: recoloured(MENU_ICONS.calendar, { r: 0xe8b84a }),
     text: "在 7 個不同的日子完成每日挑戰",
     merit: 150,
     goal: 7,
@@ -188,6 +226,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "legacyRaise",
     name: "薪火相傳",
+    art: TORN_FLAG,
     text: "升起一面倒下的殘旗",
     merit: 40,
     goal: 1,
@@ -196,6 +235,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "legacyWin",
     name: "捲土重來",
+    art: MENU_ICONS.trophy,
     text: "在升起殘旗的那一局獲勝",
     merit: 120,
     goal: 1,
@@ -204,6 +244,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "tower3",
     name: "初登高塔",
+    art: MENU_ICONS.tower,
     text: "一局內通過通天塔 3 層",
     merit: 80,
     goal: 3,
@@ -212,6 +253,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "tower7",
     name: "凌雲之志",
+    art: recoloured(MENU_ICONS.tower, { a: 0x6ac8f0, b: 0x2f7ab0 }),
     text: "一局內通過通天塔 7 層",
     merit: 160,
     goal: 7,
@@ -220,6 +262,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "tower12",
     name: "通天之人",
+    art: recoloured(MENU_ICONS.tower, { a: 0xffd878, b: 0xc8822a, s: 0xf4ead0 }),
     text: "一局內通過通天塔 12 層",
     merit: 300,
     goal: 12,

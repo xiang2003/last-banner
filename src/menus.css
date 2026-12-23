@@ -1,0 +1,1907 @@
+/* The menus: picking a hero and a battlefield, and the camp. Everything is a picture in a tile; words
+   are for the one thing chosen. */
+
+/* ---------- Shared pieces ---------- */
+
+.portrait {
+  display: block;
+  width: 96px;
+  height: 96px;
+  image-rendering: pixelated;
+}
+
+/* Its model is still on the way: a figure in the dark. */
+.waiting {
+  opacity: 0.45;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.chip-icon {
+  flex: none;
+  width: auto;
+  height: 18px;
+  image-rendering: pixelated;
+}
+
+/* Steps done, as small marks. */
+.pips {
+  display: flex;
+  gap: 3px;
+}
+
+.pip {
+  width: 10px;
+  height: 5px;
+  background: #0b0810;
+  box-shadow: inset 0 0 0 1px rgb(232 226 207 / 0.22);
+}
+
+.pip.on {
+  background: linear-gradient(180deg, #ffe9a8, #d79c38);
+  box-shadow: 0 0 0 1px #0b0810;
+}
+
+.menu-title-text,
+.pick-title {
+  font-family: var(--ui-title);
+  color: transparent;
+  letter-spacing: 0.24em;
+  background: linear-gradient(180deg, #fff3cc 10%, #e6b352 58%, #9a6420);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 2px 0 #1a0f04) drop-shadow(0 4px 10px rgb(0 0 0 / 0.8));
+}
+
+/* ---------- The title ---------- */
+
+/* The name above the hero, the buttons below: the middle of the picture is theirs. */
+.menu-title {
+  justify-content: flex-start;
+  gap: 16px;
+  padding: calc(var(--edge-top) + 11vh) calc(var(--edge-right) + 16px) calc(var(--edge-bottom) + 6vh)
+    calc(var(--edge-left) + 16px);
+  background: linear-gradient(
+    to bottom,
+    rgb(8 6 12 / 0.55),
+    rgb(8 6 12 / 0.1) 36%,
+    rgb(8 6 12 / 0.1) 58%,
+    rgb(8 6 12 / 0.72) 84%
+  );
+}
+
+.title-logo {
+  font-family: var(--ui-title);
+  font-size: clamp(38px, 7vw, 68px);
+  color: transparent;
+  letter-spacing: 0.12em;
+  padding-left: 0.12em;
+  text-shadow: none;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #fff3cc 10%, #e6b352 58%, #9a6420);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 2px 0 #1a0f04) drop-shadow(0 6px 14px rgb(230 160 60 / 0.35));
+}
+
+.title-sub {
+  margin-top: -12px;
+  padding-left: 0.6em;
+  font-size: 14px;
+  letter-spacing: 0.6em;
+  opacity: 0.75;
+}
+
+.title-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-top: auto;
+}
+
+.title-buttons .menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 190px;
+  font-size: 22px;
+}
+
+.title-buttons .key {
+  margin-left: -10px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 0.65;
+}
+
+.title-icon {
+  width: auto;
+  height: 33px;
+  max-width: 34px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* Today's challenge: who sets out, against whom, and under which curse. */
+.title-daily {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 20px 9px 11px;
+  text-align: left;
+}
+
+.title-daily:disabled {
+  gap: 8px;
+  padding: 8px 16px;
+  opacity: 0.7;
+}
+
+.title-daily-faces {
+  display: flex;
+  gap: 7px;
+}
+
+.title-daily-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 60px;
+  height: 60px;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 50% 30%,
+    color-mix(in srgb, var(--faction) 62%, #17121d),
+    color-mix(in srgb, var(--faction) 18%, #120e18) 85%
+  );
+  border: 2px solid #5c4a30;
+  border-radius: 8px;
+}
+
+.title-daily-face .portrait {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.title-daily-face.curse {
+  --faction: #b02a34;
+}
+
+.title-daily-curse {
+  height: 33px;
+  max-width: 44px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.title-daily-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title-daily-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--ui-title);
+  font-size: 19px;
+  letter-spacing: 0.08em;
+  color: #ffe08a;
+}
+
+.title-daily-name .key {
+  padding: 0 6px;
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  line-height: 17px;
+  letter-spacing: 0;
+  color: #d8cfbc;
+  background: #0b0810;
+  border-radius: 4px;
+}
+
+.title-daily-line {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #d8cfbc;
+}
+
+.title-daily-line.curse {
+  color: #ff9a86;
+}
+
+.title-daily-best {
+  padding-left: 16px;
+  font-size: 16px;
+  color: #ffe08a;
+  border-left: 1px solid var(--ui-line);
+}
+
+.title-merit {
+  display: flex;
+  gap: 22px;
+  min-height: 22px;
+  font-size: 15px;
+  color: #d8cfbc;
+}
+
+.title-merit .chip-icon {
+  height: 22px;
+}
+
+/* ---------- Picking a hero and a battlefield ---------- */
+
+/* The one chosen stands in the middle of the picture; the choices lie below. */
+.menu-pick {
+  justify-content: flex-end;
+  gap: 0;
+  padding: calc(var(--edge-top) + 16px) calc(var(--edge-right) + 16px) calc(var(--edge-bottom) + 20px)
+    calc(var(--edge-left) + 16px);
+  background: linear-gradient(
+    to bottom,
+    rgb(8 6 12 / 0.6),
+    transparent 20%,
+    transparent 45%,
+    rgb(8 6 12 / 0.75) 80%
+  );
+}
+
+.pick-head {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  margin-bottom: auto;
+}
+
+.pick-head .menu-button {
+  position: absolute;
+  left: 0;
+}
+
+.pick-title {
+  padding-left: 0.24em;
+  font-size: 32px;
+}
+
+.pick-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: min(860px, 100%);
+}
+
+.pick-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.pick-tile {
+  position: relative;
+  box-sizing: border-box;
+  width: 104px;
+  height: 104px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: radial-gradient(
+    circle at 50% 30%,
+    color-mix(in srgb, var(--faction) 66%, #17121d),
+    color-mix(in srgb, var(--faction) 20%, #120e18) 85%
+  );
+  border: 2px solid var(--ui-bronze);
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 2px #0b0810,
+    0 5px 12px rgb(0 0 0 / 0.55);
+  transition:
+    transform 0.14s ease-out,
+    filter 0.14s;
+}
+
+/* The likeness ends at the tile's edge (what joins the tiles does not). */
+.pick-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.pick-tile .portrait {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+
+.pick-tile:not(.on) {
+  filter: brightness(0.78) saturate(0.85);
+}
+
+.pick-tile:hover:not(.on) {
+  filter: none;
+}
+
+.pick-tile.on {
+  z-index: 1;
+  border-color: #ffe08a;
+  transform: translateY(-8px);
+  box-shadow:
+    0 0 0 2px #0b0810,
+    0 0 20px 3px rgb(255 206 110 / 0.5),
+    0 10px 18px rgb(0 0 0 / 0.6);
+}
+
+/* Someone not unlocked yet is a shape in the dark. */
+.pick-tile.locked .portrait {
+  filter: brightness(0) drop-shadow(0 0 1px rgb(232 226 207 / 0.35));
+  opacity: 0.8;
+}
+
+.pick-lock {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 22px;
+  image-rendering: pixelated;
+}
+
+.pick-key {
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  font-size: 12px;
+  opacity: 0.75;
+  text-shadow: 0 1px 0 #000;
+}
+
+/* A flag on the battlefields already won, with the highest rank. */
+.pick-won {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffe08a;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 3px #000;
+}
+
+.pick-won .chip-icon {
+  height: 22px;
+}
+
+/* A fallen army's banner still stands there. */
+.pick-tile.banner:not(.on) {
+  box-shadow:
+    0 0 0 2px #0b0810,
+    0 0 14px 2px rgb(90 168 240 / 0.6);
+}
+
+.pick-card {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  align-self: stretch;
+  box-sizing: border-box;
+  min-height: 162px;
+  padding: 14px 18px 14px 20px;
+  background: var(--ui-frame);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 12px;
+  box-shadow: var(--ui-depth);
+}
+
+.pick-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 8px 26px;
+  align-items: start;
+}
+
+.pick-who,
+.pick-trait {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pick-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--ui-title);
+  font-size: 25px;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  color: #ffe08a;
+}
+
+.pick-style {
+  flex: none;
+  padding: 1px 8px 2px;
+  font-family: "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: #1b1208;
+  background: color-mix(in srgb, var(--faction) 75%, #fff);
+  border-radius: 4px;
+}
+
+.pick-line {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #cfc7b4;
+}
+
+.pick-text {
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.pick-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pick-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.pick-bar .chip-icon {
+  width: 20px;
+  object-fit: contain;
+}
+
+.pick-track {
+  position: relative;
+  flex: 1;
+  max-width: 220px;
+  height: 9px;
+  overflow: hidden;
+  background: #0b0810;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgb(232 226 207 / 0.2);
+}
+
+.pick-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(180deg, #ff9a86, #d8413a);
+  transition: width 0.18s ease-out;
+}
+
+.pick-bar + .pick-bar .pick-fill {
+  background: linear-gradient(180deg, #a8ecff, #3f9fd8);
+}
+
+.pick-value {
+  min-width: 26px;
+  font-size: 13px;
+}
+
+.pick-kit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.pick-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.pick-slot {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  background: #17111d;
+  border: 1px solid var(--ui-bronze);
+  border-radius: 6px;
+}
+
+.pick-icon {
+  width: auto;
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.pick-slot .portrait {
+  width: 48px;
+  height: 48px;
+}
+
+.pick-trait-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #7af0ff;
+}
+
+.pick-need {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #ffd27a;
+}
+
+.pick-go {
+  flex: none;
+  min-width: 128px;
+  padding: 15px 18px;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+}
+
+/* Not to be set out with yet: what unlocks it instead. */
+.pick-go.need {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 150px;
+  font-size: 14px;
+  letter-spacing: 0;
+  line-height: 1.35;
+  color: #ffd27a;
+  background: #17111d;
+  border-color: var(--ui-bronze);
+  opacity: 1;
+}
+
+.pick-go-lock {
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.pick-go .key {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 0.75;
+}
+
+.pick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+/* The banner a fallen army left there, and what it holds. */
+.stage-legacy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 5px 9px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #cfe6ff;
+  background: rgb(90 168 240 / 0.12);
+  border-left: 2px solid #6f9cd0;
+}
+
+.stage-legacy-flag {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+}
+
+/* The way to the battlefields yet to come. */
+.pick-path .pick-tile + .pick-tile::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: 14px;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, var(--ui-gold) 0 4px, transparent 4px 7px);
+  opacity: 0.8;
+}
+
+.pick-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.pick-ranks {
+  display: flex;
+  gap: 4px;
+}
+
+.pick-rank {
+  padding: 5px 5px 4px;
+  font: inherit;
+  line-height: 0;
+  background: #17111d;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pick-flag {
+  height: 24px;
+  image-rendering: pixelated;
+  filter: grayscale(1) brightness(0.55);
+}
+
+.pick-rank:hover:not(:disabled) {
+  border-color: var(--ui-gold);
+}
+
+.pick-rank.on {
+  border-color: var(--ui-gold);
+  background: #3a2418;
+}
+
+.pick-rank.on .pick-flag {
+  filter: none;
+}
+
+.pick-rank:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pick-endless {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.pick-endless .chip-icon {
+  height: 13px;
+}
+
+.pick-endless.on {
+  color: #f0d8ff;
+  border-color: #c070ff;
+  background: linear-gradient(180deg, #7a45a4, #40215c);
+  box-shadow:
+    0 0 0 1px #0b0810,
+    0 0 12px rgb(192 112 255 / 0.55);
+}
+
+/* The colours of each battlefield. */
+.stage-graveyard {
+  --faction: #8f7fa6;
+}
+
+.stage-abyss {
+  --faction: #e0622a;
+}
+
+.stage-swamp {
+  --faction: #6ab042;
+}
+
+.stage-heaven {
+  --faction: #ecd68c;
+}
+
+.stage-citadel {
+  --faction: #c84a5a;
+}
+
+/* ---------- The camp ---------- */
+
+/* On a wide screen the hero stands at the left, beside the panel. */
+.menu-camp {
+  align-items: flex-end;
+  padding: calc(var(--edge-top) + 14px) calc(var(--edge-right) + 20px) calc(var(--edge-bottom) + 14px)
+    calc(var(--edge-left) + 20px);
+  background: linear-gradient(90deg, transparent 12%, rgb(8 6 12 / 0.62) 42%);
+}
+
+.camp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(900px, 100%);
+  height: min(700px, 100%);
+  padding: 14px 18px 16px;
+  background: var(--ui-frame);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 14px;
+  box-shadow: var(--ui-depth);
+}
+
+.camp-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.camp-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  font-size: 26px;
+}
+
+.camp-title-icon {
+  height: 33px;
+  image-rendering: pixelated;
+}
+
+.camp-merit {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px 5px 10px;
+  font-size: 19px;
+  font-weight: 700;
+  color: #ffe08a;
+  background: #0f0b14;
+  border: 1px solid var(--ui-bronze);
+  border-radius: 20px;
+}
+
+.camp-merit .chip-icon {
+  height: 22px;
+}
+
+.camp-notice {
+  padding: 5px 12px;
+  font-size: 13px;
+  color: #ffe08a;
+  background: rgb(232 196 106 / 0.1);
+  border-left: 3px solid var(--ui-gold);
+}
+
+.camp-tabs,
+.camp-books {
+  display: flex;
+  gap: 6px;
+}
+
+.camp-tabs {
+  border-bottom: 1px solid var(--ui-bronze);
+}
+
+.camp-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font: inherit;
+  font-size: 15px;
+  color: #b8b0a0;
+  cursor: pointer;
+  background: rgb(255 236 190 / 0.05);
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 9px 9px 0 0;
+}
+
+.camp-tab-icon {
+  width: auto;
+  max-width: 26px;
+  height: 22px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: grayscale(0.7) brightness(0.8);
+}
+
+.camp-tab:hover {
+  color: #f1e7cf;
+}
+
+.camp-tab.on {
+  color: #ffe08a;
+  background: linear-gradient(180deg, #5a4527, #33261f);
+  border-color: var(--ui-bronze);
+}
+
+.camp-tab.on .camp-tab-icon {
+  filter: none;
+}
+
+.camp-books .camp-tab {
+  padding: 5px 12px;
+  font-size: 13px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+}
+
+.camp-books .camp-tab.on {
+  border-color: var(--ui-bronze);
+}
+
+.camp-books .camp-tab-icon {
+  height: 18px;
+}
+
+.camp-body {
+  flex: 1;
+  display: flex;
+  gap: 16px;
+  min-height: 0;
+}
+
+.camp-shelves {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 4px 6px 4px 4px;
+  overflow-y: auto;
+  scrollbar-color: var(--ui-bronze) transparent;
+  scrollbar-width: thin;
+}
+
+.camp-shelf-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: #ffe08a;
+}
+
+.camp-shelf-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  align-self: center;
+  background: linear-gradient(90deg, var(--ui-bronze), transparent);
+}
+
+.camp-shelf-count {
+  font-size: 12px;
+  color: #b8b0a0;
+}
+
+.camp-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* What a picture stands on. */
+.camp-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 58px;
+  height: 58px;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 50% 30%,
+    color-mix(in srgb, var(--faction) 58%, #17121d),
+    color-mix(in srgb, var(--faction) 18%, #120e18) 85%
+  );
+  border: 2px solid #5c4a30;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #0b0810;
+}
+
+.camp-face .portrait {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 48px;
+  height: 48px;
+  transform: translateX(-50%);
+}
+
+.camp-icon {
+  width: auto;
+  max-width: 84%;
+  height: 33px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.camp-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  color: #cfc7b4;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+.camp-tile:hover .camp-face {
+  border-color: var(--ui-gold);
+}
+
+.camp-tile.on {
+  color: #ffe08a;
+}
+
+.camp-tile.on .camp-face {
+  border-color: #ffe08a;
+  box-shadow:
+    0 0 0 1px #0b0810,
+    0 0 14px 2px rgb(255 206 110 / 0.45);
+}
+
+.camp-corner {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: auto;
+  height: 17px;
+  image-rendering: pixelated;
+}
+
+/* Someone not unlocked, or something not reached: a shape in the dark. */
+.camp-tile.locked .portrait {
+  filter: brightness(0) drop-shadow(0 0 1px rgb(232 226 207 / 0.35));
+  opacity: 0.8;
+}
+
+.camp-tile.locked .camp-icon,
+.camp-tile.undone .camp-icon,
+.camp-tile.unknown .camp-icon {
+  filter: grayscale(1) brightness(0.55);
+}
+
+.camp-tile.undone .portrait {
+  filter: grayscale(1) brightness(0.4);
+}
+
+.camp-tile.undone,
+.camp-tile.unknown {
+  --faction: #4a4454;
+}
+
+/* The merit reaches for it. */
+.camp-tile.ready .camp-face {
+  border-color: #d79c38;
+}
+
+.camp-tile.ready:not(.on) .camp-face::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 8px;
+  height: 8px;
+  background: #ffe08a;
+  border-radius: 50%;
+  box-shadow: 0 0 6px 1px rgb(255 206 110 / 0.9);
+}
+
+.camp-tile.elite .camp-face {
+  border-color: #b9a06a;
+}
+
+.camp-tile.boss .camp-face {
+  border-color: #c8413a;
+}
+
+/* 軍備 and 解鎖 are few: large tiles with their names. */
+[data-shelf="armory"] .camp-tiles,
+[data-shelf="unlocks"] .camp-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 16px 12px;
+}
+
+[data-shelf="armory"] .camp-shelves .camp-face,
+[data-shelf="unlocks"] .camp-shelves .camp-face {
+  width: 104px;
+  height: 104px;
+}
+
+[data-shelf="armory"] .camp-shelves .camp-icon,
+[data-shelf="unlocks"] .camp-shelves .camp-icon {
+  height: 55px;
+}
+
+[data-shelf="armory"] .camp-shelves .camp-icon {
+  margin-bottom: 10px;
+}
+
+[data-shelf="unlocks"] .camp-shelves .portrait {
+  width: 96px;
+  height: 96px;
+}
+
+.camp-face .pips {
+  position: absolute;
+  bottom: 7px;
+}
+
+.camp-face .pip {
+  width: 8px;
+}
+
+.camp-face .camp-gauge {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  height: 5px;
+}
+
+.camp-gauge {
+  position: relative;
+  display: block;
+  height: 18px;
+  overflow: hidden;
+  background: #0b0810;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgb(232 226 207 / 0.22);
+}
+
+.camp-gauge-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(180deg, #ffd978, #b87a24);
+}
+
+.camp-gauge-text {
+  position: absolute;
+  inset: 0;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 3px #000;
+}
+
+/* The one chosen, in words. */
+.camp-detail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 296px;
+  padding: 16px;
+  overflow-y: auto;
+  background: rgb(8 6 12 / 0.55);
+  border: 1px solid #5c4a30;
+  border-radius: 10px;
+  scrollbar-color: var(--ui-bronze) transparent;
+  scrollbar-width: thin;
+}
+
+.camp-about {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.camp-about .camp-face {
+  flex: none;
+  width: 104px;
+  height: 104px;
+}
+
+.camp-about .portrait {
+  width: 96px;
+  height: 96px;
+}
+
+.camp-about .camp-icon {
+  height: 66px;
+}
+
+.camp-about-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+}
+
+.camp-about-name {
+  font-family: var(--ui-title);
+  font-size: 22px;
+  line-height: 1.2;
+  color: #ffe08a;
+}
+
+.camp-about-sub {
+  font-size: 13px;
+  color: #b8b0a0;
+}
+
+.camp-about .pips {
+  flex-wrap: wrap;
+}
+
+.camp-about .pip {
+  width: 14px;
+  height: 7px;
+}
+
+.camp-text {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.camp-text.riddle {
+  font-family: var(--ui-title);
+  font-size: 17px;
+  color: #d8c8ff;
+}
+
+.camp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 14px;
+}
+
+.camp-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.camp-step.next {
+  color: #7af0ff;
+}
+
+.camp-step.next::before {
+  content: "▲ ";
+  font-size: 11px;
+}
+
+.camp-buy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 11px 16px;
+  font-size: 17px;
+}
+
+.camp-buy .chip-icon {
+  height: 22px;
+}
+
+.camp-short {
+  margin-top: -6px;
+  font-size: 12px;
+  text-align: center;
+  color: #ff9a7a;
+}
+
+.camp-finished {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #a8e88c;
+}
+
+.camp-trait {
+  display: flex;
+  gap: 9px;
+  padding-top: 9px;
+  font-size: 13px;
+  line-height: 1.5;
+  border-top: 1px solid var(--ui-line);
+}
+
+.camp-trait div {
+  display: flex;
+  flex-direction: column;
+}
+
+.camp-trait b {
+  color: #7af0ff;
+}
+
+.camp-trait-star {
+  flex: none;
+  color: #ffe08a;
+}
+
+/* 戰績. */
+.camp-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  padding-right: 4px;
+  overflow-y: auto;
+  scrollbar-color: var(--ui-bronze) transparent;
+  scrollbar-width: thin;
+}
+
+.camp-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.camp-stat {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 0 10px;
+  padding: 10px 12px;
+  background: rgb(8 6 12 / 0.5);
+  border: 1px solid #5c4a30;
+  border-radius: 9px;
+}
+
+.camp-stat-icon {
+  grid-row: 1 / 3;
+  justify-self: center;
+  width: auto;
+  height: 36px;
+  image-rendering: pixelated;
+}
+
+.camp-stat-value {
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #ffe08a;
+}
+
+.camp-stat-label {
+  font-size: 12px;
+  color: #b8b0a0;
+}
+
+.camp-bests {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px;
+}
+
+.camp-best {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 12px;
+  overflow: hidden;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--faction) 50%, #17121d), rgb(8 6 12 / 0.5) 70%);
+  border: 1px solid #5c4a30;
+  border-radius: 9px;
+}
+
+.camp-best .portrait {
+  width: 48px;
+  height: 48px;
+}
+
+.camp-best-name {
+  flex: 1;
+  font-size: 14px;
+}
+
+.camp-ending {
+  align-self: flex-start;
+}
+
+.camp-saves {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.camp-save-label {
+  font-size: 13px;
+  color: #b8b0a0;
+}
+
+.camp-save {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.camp-save-text {
+  height: 64px;
+  padding: 6px;
+  font: inherit;
+  font-size: 11px;
+  color: inherit;
+  word-break: break-all;
+  background: rgb(10 8 14 / 0.85);
+  border: 1px solid var(--ui-line);
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.camp-save-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.camp-save-row .ui-spacer {
+  flex: 1;
+}
+
+.camp-save-message {
+  font-size: 12px;
+  color: #ffe08a;
+}
+
+/* ---------- A phone held upright ---------- */
+
+@media (max-width: 600px) {
+  .menu-title {
+    padding-top: calc(var(--edge-top) + 8vh);
+    padding-bottom: calc(var(--edge-bottom) + 14px);
+  }
+
+  .title-buttons {
+    align-self: stretch;
+    gap: 12px;
+  }
+
+  .title-buttons .menu-button {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .title-daily {
+    align-self: stretch;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 9px 13px;
+    padding: 9px 12px;
+  }
+
+  .title-daily-face {
+    width: 48px;
+    height: 48px;
+  }
+
+  .title-daily-best {
+    padding-left: 0;
+    border-left: none;
+  }
+
+  .menu-pick {
+    padding: calc(var(--edge-top) + 10px) calc(var(--edge-right) + 10px) calc(var(--edge-bottom) + 10px)
+      calc(var(--edge-left) + 10px);
+    background: linear-gradient(
+      to bottom,
+      rgb(8 6 12 / 0.6),
+      transparent 16%,
+      transparent 40%,
+      rgb(8 6 12 / 0.75) 62%
+    );
+  }
+
+  .pick-title {
+    font-size: 25px;
+  }
+
+  .pick-dock {
+    gap: 13px;
+  }
+
+  .pick-row {
+    align-self: stretch;
+    gap: 7px;
+  }
+
+  /* Close to the face: a tile this small has no room for the shoulders. */
+  .pick-tile {
+    flex: 1;
+    min-width: 0;
+    height: 68px;
+  }
+
+  .pick-tile .portrait {
+    top: 0;
+    bottom: auto;
+  }
+
+  .pick-won {
+    right: 1px;
+    top: 1px;
+  }
+
+  .pick-won .chip-icon {
+    height: 16px;
+  }
+
+  .pick-lock {
+    right: 3px;
+    bottom: 3px;
+  }
+
+  .pick-path .pick-tile + .pick-tile::before {
+    width: 9px;
+  }
+
+  .pick-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 13px;
+    min-height: 0;
+    padding: 13px 14px 14px;
+  }
+
+  .pick-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+
+  .pick-go {
+    padding: 13px;
+  }
+
+  .pick-go.need {
+    flex-direction: row;
+    max-width: none;
+    min-height: 52px;
+    padding: 6px 12px;
+  }
+
+  /* The longest trait takes three lines: the portraits above must not jump from hero to hero. */
+  .menu-heroes .pick-body {
+    min-height: 245px;
+    align-content: start;
+  }
+
+  .pick-track {
+    max-width: none;
+  }
+
+  /* The camp: tiles above, words below, and the tabs as pictures with only the open one named. */
+  .menu-camp {
+    padding: calc(var(--edge-top) + 4px) calc(var(--edge-right) + 4px) calc(var(--edge-bottom) + 4px)
+      calc(var(--edge-left) + 4px);
+  }
+
+  .camp-panel {
+    gap: 10px;
+    height: 100%;
+    padding: 10px;
+  }
+
+  .camp-head {
+    gap: 9px;
+  }
+
+  .camp-head .menu-button {
+    padding: 8px 13px;
+  }
+
+  .camp-title {
+    gap: 7px;
+    font-size: 21px;
+  }
+
+  .camp-title-icon {
+    height: 22px;
+  }
+
+  .camp-merit {
+    padding: 3px 11px 3px 8px;
+    font-size: 16px;
+  }
+
+  .camp-tabs {
+    gap: 4px;
+  }
+
+  .camp-tabs .camp-tab {
+    flex: 1;
+    padding: 9px 4px;
+  }
+
+  .camp-tabs .camp-tab.on {
+    flex: 2;
+  }
+
+  .camp-tab:not(.on) span {
+    display: none;
+  }
+
+  .camp-body {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .camp-detail {
+    width: auto;
+    max-height: 45%;
+    padding: 12px 14px;
+  }
+
+  .camp-about .camp-face {
+    width: 80px;
+    height: 80px;
+  }
+
+  .camp-about .portrait {
+    top: 0;
+    bottom: auto;
+  }
+
+  .camp-about .camp-icon {
+    height: 55px;
+  }
+
+  .camp-tiles {
+    gap: 8px;
+  }
+
+  .camp-face .pips {
+    gap: 2px;
+  }
+
+  .camp-face .pip {
+    width: 7px;
+  }
+
+  [data-shelf="armory"] .camp-tiles,
+  [data-shelf="unlocks"] .camp-tiles {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px 6px;
+  }
+
+  [data-shelf="armory"] .camp-shelves .camp-face,
+  [data-shelf="unlocks"] .camp-shelves .camp-face {
+    width: 92px;
+    height: 92px;
+  }
+
+  .camp-stats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .camp-stat {
+    grid-template-columns: 34px 1fr;
+    padding: 9px;
+  }
+
+  .camp-stat-icon {
+    height: 30px;
+  }
+}
+
+/* ---------- A phone held sideways ---------- */
+
+@media (max-height: 520px) {
+  /* The hero at the left, everything else at the right. */
+  .menu-title {
+    align-items: center;
+    justify-content: center;
+    gap: 11px;
+    padding: calc(var(--edge-top) + 6px) calc(var(--edge-right) + 8px) calc(var(--edge-bottom) + 6px)
+      calc(var(--edge-left) + 38%);
+    background: linear-gradient(90deg, rgb(8 6 12 / 0.1) 24%, rgb(8 6 12 / 0.66) 52%);
+  }
+
+  .title-logo {
+    font-size: 42px;
+  }
+
+  .title-buttons {
+    margin-top: 6px;
+  }
+
+  .title-buttons .menu-button {
+    min-width: 150px;
+    padding: 9px 18px;
+    font-size: 19px;
+  }
+
+  .title-icon {
+    height: 22px;
+  }
+
+  .title-daily {
+    padding: 7px 15px 7px 9px;
+  }
+
+  .title-daily-face {
+    width: 48px;
+    height: 48px;
+  }
+
+  .menu-pick {
+    align-items: flex-end;
+    justify-content: flex-start;
+    padding: calc(var(--edge-top) + 6px) calc(var(--edge-right) + 8px) calc(var(--edge-bottom) + 6px)
+      calc(var(--edge-left) + 8px);
+    background: linear-gradient(90deg, transparent 24%, rgb(8 6 12 / 0.7) 46%);
+  }
+
+  .pick-head {
+    min-height: 32px;
+    margin-bottom: 9px;
+  }
+
+  .pick-title {
+    margin-left: 38%;
+    font-size: 23px;
+  }
+
+  .pick-dock {
+    flex: 1;
+    gap: 13px;
+    width: 62%;
+    min-height: 0;
+  }
+
+  .pick-row {
+    gap: 9px;
+  }
+
+  .pick-tile {
+    width: 62px;
+    height: 62px;
+  }
+
+  .pick-tile .portrait {
+    top: 0;
+    bottom: auto;
+  }
+
+  .pick-tile.on {
+    transform: translateY(-3px);
+  }
+
+  .pick-won .chip-icon {
+    height: 16px;
+  }
+
+  .pick-lock {
+    right: 3px;
+    bottom: 3px;
+  }
+
+  .pick-path .pick-tile + .pick-tile::before {
+    width: 11px;
+  }
+
+  .pick-card {
+    flex: 1;
+    align-items: stretch;
+    gap: 13px;
+    min-height: 0;
+    padding: 10px 11px 10px 14px;
+  }
+
+  .pick-body {
+    gap: 6px 15px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .pick-who,
+  .pick-trait {
+    gap: 6px;
+  }
+
+  .pick-name {
+    font-size: 20px;
+  }
+
+  .pick-line,
+  .pick-text,
+  .pick-item,
+  .pick-need {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .pick-go {
+    min-width: 0;
+    width: 82px;
+    padding: 8px;
+    font-size: 16px;
+  }
+
+  .pick-go.need {
+    font-size: 12px;
+  }
+
+  .pick-rank {
+    padding: 4px 3px;
+  }
+
+  .pick-flag {
+    height: 20px;
+  }
+
+  /* The tabs stand in a column at the left; the panel takes the whole screen. */
+  .menu-camp {
+    padding: calc(var(--edge-top) + 3px) calc(var(--edge-right) + 3px) calc(var(--edge-bottom) + 3px)
+      calc(var(--edge-left) + 3px);
+  }
+
+  .camp-panel {
+    display: grid;
+    grid-template:
+      "head head" auto
+      "tabs notice" auto
+      "tabs books" auto
+      "tabs body" minmax(0, 1fr) / auto minmax(0, 1fr);
+    gap: 7px 11px;
+    width: 100%;
+    height: 100%;
+    padding: 8px 11px 9px;
+  }
+
+  .camp-head {
+    grid-area: head;
+  }
+
+  .camp-head .menu-button {
+    padding: 5px 14px;
+  }
+
+  .camp-title {
+    font-size: 21px;
+  }
+
+  .camp-title-icon {
+    height: 22px;
+  }
+
+  .camp-merit {
+    padding: 2px 11px 2px 8px;
+    font-size: 16px;
+  }
+
+  .camp-notice {
+    grid-area: notice;
+  }
+
+  .camp-tabs {
+    grid-area: tabs;
+    flex-direction: column;
+    gap: 4px;
+    border-right: 1px solid var(--ui-bronze);
+    border-bottom: none;
+  }
+
+  .camp-tabs .camp-tab {
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    padding: 2px 11px;
+    font-size: 11px;
+    border: 1px solid transparent;
+    border-right: none;
+    border-radius: 9px 0 0 9px;
+  }
+
+  .camp-tabs .camp-tab.on {
+    border-color: var(--ui-bronze);
+  }
+
+  .camp-books {
+    grid-area: books;
+  }
+
+  .camp-books .camp-tab {
+    padding: 3px 12px;
+  }
+
+  .camp-body,
+  .camp-page {
+    grid-area: body;
+  }
+
+  .camp-body {
+    gap: 11px;
+  }
+
+  .camp-detail {
+    gap: 8px;
+    width: 268px;
+    padding: 10px 12px;
+  }
+
+  .camp-about .camp-face {
+    width: 72px;
+    height: 72px;
+  }
+
+  .camp-about .portrait {
+    top: 0;
+    bottom: auto;
+  }
+
+  .camp-about .camp-icon {
+    height: 44px;
+  }
+
+  .camp-face .pips {
+    gap: 2px;
+  }
+
+  .camp-face .pip {
+    width: 6px;
+  }
+
+  .camp-text {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .camp-buy {
+    padding: 8px 14px;
+    font-size: 15px;
+  }
+
+  .camp-steps {
+    gap: 3px;
+    font-size: 12px;
+  }
+
+  [data-shelf="armory"] .camp-tiles,
+  [data-shelf="unlocks"] .camp-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 10px 6px;
+  }
+
+  [data-shelf="armory"] .camp-shelves .camp-face,
+  [data-shelf="unlocks"] .camp-shelves .camp-face {
+    width: 78px;
+    height: 78px;
+  }
+
+  [data-shelf="armory"] .camp-shelves .camp-icon,
+  [data-shelf="unlocks"] .camp-shelves .camp-icon {
+    height: 44px;
+  }
+
+  [data-shelf="unlocks"] .camp-shelves .portrait {
+    top: 0;
+    bottom: auto;
+  }
+}
