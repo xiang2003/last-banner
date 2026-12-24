@@ -373,12 +373,12 @@ describe("亡者倒戈", () => {
     step(run);
     hit(run, dead, 5);
     const rule = run.session.omens.rule as Ghosts;
-    expect(rule.count).toBe(1);
+    expect(rule.pack.count).toBe(1);
     wait(run, 2);
     expect(run.swarm.hp[run.swarm.indexOf(uid)]).toBeLessThan(1e6);
     expect(run.session.meter.list("omen").map((r) => r.id)).toEqual(["ghosts"]);
     wait(run, GHOSTS.seconds);
-    expect(rule.count).toBe(0);
+    expect(rule.pack.count).toBe(0);
   });
 
   it("a fallen soldier's ghost goes for the hero until it stands again", () => {

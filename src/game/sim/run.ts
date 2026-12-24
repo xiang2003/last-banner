@@ -142,6 +142,8 @@ export interface RunResult {
   /** 降將: every mini-boss who went down on his knee; and the share of all damage they dealt in service. */
   generals: GeneralResult[];
   generalShare: number;
+  /** 亡者大軍: the share of all damage the risen dealt (the lich king's runs). */
+  risenShare: number;
   /** 異界裂縫 it went through (SIM_RIFTS=all). */
   rifts: RiftRecord[];
   /** 叫陣: who called the hero out, and how it went (null: the hero fell in it, or nobody came). */
@@ -531,6 +533,9 @@ export function play(
     duel: duel && { ...duel, end: session.challenge.end },
     generalShare:
       session.meter.list("general").reduce((sum, row) => sum + row.damage, 0) /
+      Math.max(1, session.meter.total),
+    risenShare:
+      session.meter.list("risen").reduce((sum, row) => sum + row.damage, 0) /
       Math.max(1, session.meter.total),
     legacy: banner
       ? {

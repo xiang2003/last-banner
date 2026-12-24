@@ -178,6 +178,42 @@ export const FUSIONS = {
       splash: 1.6,
     },
   },
+  hungrySerpent: {
+    name: "貪食冥蛇",
+    needs: { weapons: ["poison"], passive: "vigor" },
+    text: "毒霧聚成一條白骨冥蛇，自己在敵群裡穿梭，遇到精英與頭目就纏上去；吃得越多越長，長到底便蛻皮，從尾巴一路炸到頸子",
+    color: 0x9ae85a,
+    stats: {
+      /** Its bite: how hard, how wide and how often (s); an elite or boss takes this share of it. */
+      bite: 90,
+      jaws: 1.9,
+      biteEvery: 0.32,
+      eliteBite: 0.18,
+      /** The venom for whoever touches its body, every `tick` (s). */
+      venom: 60,
+      reach: 1.5,
+      tick: 0.5,
+      /** Elites and bosses lie in its coils all the time: they take this share of venom and bursts. */
+      eliteMul: 0.09,
+      /** How fast it goes and turns (radians a second), and how near it winds round a big one (m). */
+      speed: 7,
+      turn: 5.5,
+      coil: 1.3,
+      /** Links: at first, at most (and with every extra shot), how far apart (m), what each takes to grow. */
+      young: 10,
+      most: 28,
+      perShot: 3,
+      gap: 0.5,
+      meals: 2,
+      /** What a bite out of a big one counts for. */
+      morsel: 2,
+      /** The shedding: it begins after (s), a link goes every (s), what each does and how far (m). */
+      shedAfter: 0.4,
+      fuse: 0.05,
+      burst: 120,
+      burstRadius: 2.2,
+    },
+  },
   frostfire: {
     name: "冰火輪迴",
     needs: { weapons: ["fireball", "frost"], passive: "multicast" },

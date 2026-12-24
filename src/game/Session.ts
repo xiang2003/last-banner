@@ -67,6 +67,7 @@ import { Challenge } from "./generals/Challenge";
 import { Generals } from "./generals/Generals";
 import { Mounts } from "./mounts/Mounts";
 import { Omens } from "./omens/Omens";
+import { Risen } from "./Risen";
 import { Rift, type RiftRecord } from "./rift/Rift";
 import type { InheritOffer } from "./inheritance";
 import { Legacy, type LegacyRecord } from "./Legacy";
@@ -277,6 +278,8 @@ export class Session {
   readonly colossus: Colossus;
   readonly mounts: Mounts;
   readonly generals: Generals;
+  /** 亡者大軍: those who get up again for the lich king. */
+  readonly risen: Risen;
   /** 叫陣: the duel a mini-boss of another battlefield asks for. */
   readonly challenge: Challenge;
   /** 異界裂縫: the way into another world, once a run. */
@@ -562,6 +565,15 @@ export class Session {
       chests: this.chests,
       loot: (x, z, kind, share) => parts.gems.drop(x, z, DEFS[kind].xp * BALANCE.xp.gemValue * share),
     });
+    this.risen = new Risen({
+      hero: parts.hero,
+      swarm: parts.swarm,
+      cues: parts.cues,
+      baseHp: () => this.commonHp,
+      level: () => this.xp.level,
+      open: () => this.challenge.phase !== "fight",
+      meter: this.meter,
+    });
     this.hazards.guest = parts.army.comrade = this.generals;
     this.challenge = new Challenge({
       hero: parts.hero,
@@ -610,6 +622,7 @@ export class Session {
       // Nobody in another world is anybody's kill.
       if (this.rift.inside) return;
       this.omens.died(x, z, kind, i);
+      this.risen.fell(x, z, i);
       const shade = parts.swarm.shade[i] === 1;
       const id = ENEMY_IDS[kind];
       const { yaw } = parts.swarm;
@@ -635,7 +648,8 @@ export class Session {
     parts.swarm.onDamage = (kind, id, amount) => {
       this.meter.hit(kind, id, amount);
       if (kind === "weapon") this.stolen += amount;
-      else if (kind === "soldier") this.colossus.feed(amount * (1 + percent(this.gear.gather)));
+      else if (kind === "soldier" || kind === "risen")
+        this.colossus.feed(amount * (1 + percent(this.gear.gather)));
     };
     parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value) || this.tower.rekindle();
     parts.hero.onWings = () => this.wingsBlast();
@@ -686,6 +700,7 @@ export class Session {
     this.colossus.reset();
     this.mounts.reset();
     this.generals.reset();
+    this.risen.reset(this.heroDef.raises ?? false, heroId);
     const own = this.stage.events.find((ev) => isGeneral(ev.enemy))?.enemy;
     this.challenge.reset(this.stream("duel"), own, mode.calm);
     this.boons.length = 0;
@@ -709,7 +724,8 @@ export class Session {
     this.loadout.recruitDraftSize = ARMY.recruitDraftSize + boosts.recruitChoices + (def.recruitChoices ?? 0);
     this.loadout.startSoldierDraftSize = boosts.startSoldierChoices;
     this.loadout.startSkillDraftSize = boosts.startSkillChoices;
-    this.loadout.factions = new Set([...BASE_FACTIONS, ...boosts.factions]);
+    // (The hero's own people always come.)
+    this.loadout.factions = new Set([...BASE_FACTIONS, ...boosts.factions, def.emblem]);
     this.loadout.soldiers = new Set(boosts.soldiers);
     this.rerolls = boosts.rerolls;
     this.banishes = boosts.banishes;
@@ -1030,6 +1046,7 @@ export class Session {
       this.colossus.update(dt, now);
       this.mounts.update(dt, now);
       this.generals.update(dt, now);
+      this.risen.update(dt, this.tower.inside);
     }
     army.room = this.mounts.riding ? MOUNT.room : 0;
     army.update(dt, now, swarm, hero, this.state === "playing");
@@ -1407,7 +1424,10 @@ export class Session {
       if (!master) this.blackBanner.arrived(uid);
     }
     if (master) this.blackBanner.court(this.stage);
-    if (ev.announce) this.announce(ev.announce);
+    // The lich king at the end of the graveyard, before the one who has his face.
+    const double = ENEMIES[ev.enemy].unit === this.heroDef.unit;
+    if (double) this.announce("另一個你從王座上站了起來");
+    else if (ev.announce) this.announce(ev.announce);
   }
 
   /** An elite or boss has been put on the field as enemy `i`: its ways, its bar. Its uid (-1: there was no room). */
@@ -1928,7 +1948,8 @@ export class Session {
     this.shotDamageMul = stats.shotDamageMul;
     this.xpMul = stats.xpMul * (1 + percent(this.gear.wisdom));
     this.ctx.areaMul = stats.areaMul;
-    this.weaponDamageMul = stats.damageMul * (this.heroDef.banner?.weaponDamageMul ?? 1);
+    const def = this.heroDef;
+    this.weaponDamageMul = stats.damageMul * (def.banner?.weaponDamageMul ?? def.weaponDamageMul ?? 1);
     this.baseCooldownMul = stats.cooldownMul;
     this.ctx.cooldownMul = stats.cooldownMul;
     this.pickupRadius = BALANCE.hero.pickupRadius * stats.pickupRadiusMul * this.boosts.pickupMul;

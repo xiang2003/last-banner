@@ -386,6 +386,17 @@ export const SOUNDS = {
     tone(v, { type: "sawtooth", freq: 880, to: 55, attack: 0.01, decay: 0.6, gain: 0.1, lowpass: 1800 });
     noise(v, { filter: "highpass", freq: 5200, attack: 0.02, decay: 0.5, gain: 0.08 });
   }),
+  serpent: sfx(1, 1, 0.5, (v) => {
+    // A long hiss, and the rattle of its tail.
+    noise(v, { filter: "highpass", freq: 3400, attack: 0.12, decay: 0.7, gain: 0.15 });
+    noise(v, { filter: "bandpass", freq: 1500, to: 700, q: 3, attack: 0.05, decay: 0.5, gain: 0.14 });
+    for (let k = 0; k < 6; k++)
+      noise(v, { filter: "bandpass", freq: 2600, q: 6, at: 0.3 + k * 0.05, decay: 0.03, gain: 0.16 });
+  }),
+  bonePop: sfx(0.16, 3, 0.045, (v) => {
+    tone(v, { type: "square", freq: 320, to: 110, decay: 0.07, gain: 0.07, lowpass: 1400 });
+    noise(v, { filter: "bandpass", freq: 1300, to: 500, q: 1.4, decay: 0.1, gain: 0.16 });
+  }),
   phoenix: sfx(1.1, 1, 0.3, (v) => {
     // A cry over the roar of the fire.
     tone(v, { type: "sawtooth", freq: 1100, to: 2100, attack: 0.04, decay: 0.3, gain: 0.06, lowpass: 3600 });
@@ -490,6 +501,22 @@ export const SOUNDS = {
     for (const [k, f] of [3136, 4186, 2637, 3520, 2093, 2794].entries())
       tone(v, { type: "triangle", freq: f, at: 0.03 + k * 0.07, decay: 0.3, gain: 0.05 });
   }),
+  // One of the lich king's dead has had its time: a rattle of bones, thrown apart.
+  boneBurst: sfx(
+    0.35,
+    3,
+    0.08,
+    (v) => {
+      noise(v, { filter: "lowpass", freq: 900, to: 260, decay: 0.16, gain: 0.22 });
+      for (const [at, freq] of [
+        [0, 1250],
+        [0.035, 1620],
+        [0.08, 1060],
+      ] as const)
+        noise(v, { at, filter: "bandpass", freq, q: 7, decay: 0.045, gain: 0.2 });
+    },
+    0.12,
+  ),
   // Somebody stands up again: a breath drawn backward.
   omenRise: sfx(0.4, 2, 0.12, (v) => {
     noise(v, { filter: "bandpass", freq: 500, to: 1500, q: 1.6, attack: 0.24, decay: 0.06, gain: 0.07 });

@@ -7,6 +7,7 @@ import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES, type EnemyId } from "../content/enemies";
 import { GEAR_SLOTS } from "../content/gear";
 import type { GeneralId } from "../content/generals";
+import { heroDef, type HeroId } from "../content/heroes";
 import type { MountId } from "../content/mounts";
 import { LILLIPUT } from "../content/rifts";
 import { CRIT, PASSIVES } from "../content/upgrades";
@@ -14,9 +15,11 @@ import { Feel } from "../feel/Feel";
 import { Army } from "../game/army/Army";
 import { Roster } from "../game/army/Roster";
 import type { CueName, Cues } from "../game/cues";
+import { DamageMeter } from "../game/DamageMeter";
 import { enemyKinds, gameSwarmOptions } from "../game/enemies/kinds";
 import { EnemySwarm } from "../game/EnemySwarm";
 import { Hero } from "../game/Hero";
+import { Risen } from "../game/Risen";
 import { GearView } from "../render/GearView";
 import type { MoveVector } from "../game/Input";
 import { createWeapon, type CombatContext, type Weapon } from "../game/weapons";
@@ -27,6 +30,7 @@ import { Effects } from "../render/Effects";
 import { FollowCamera } from "../render/FollowCamera";
 import { FxPool } from "../render/FxPool";
 import { PixelFxLayer } from "../render/PixelFxLayer";
+import { RisenView } from "../render/RisenView";
 import { Spectacles } from "../render/spectacles";
 import type { VatData } from "../render/vat";
 import { viewHeightFor } from "../render/viewFit";
@@ -34,13 +38,13 @@ import { GeneralShow } from "./GeneralShow";
 import { ColossusShow, MountShow, type GiantShow } from "./GiantShows";
 import { OmenShow } from "./OmenShow";
 import { RiftShow } from "./RiftShow";
+import { RivalShow } from "./RivalShow";
 import type { Beat, Show } from "./shows";
-
-/** Game pixels per metre, as in a run. */ import { RivalShow } from "./RivalShow";
 import { FoeShow, type FoeLook } from "./FoeShow";
 
 /** What the ground all battlefields of the page share is called in the scene. */
 export const FIELD = "field";
+/** Game pixels per metre, as in a run. */
 const PPM = CONFIG.pixelHeight / CONFIG.viewHeightMeters;
 const SIN_PITCH = Math.sin((CONFIG.cameraPitchDeg * Math.PI) / 180);
 /** The enemies are as tough as this far into a run (seconds). */
@@ -62,7 +66,10 @@ const RECRUITS_FOR_THREE_STARS = 9;
 
 /** The models every arena shares. */
 export interface ArenaKit {
+  /** The commander, who shows whatever is not another hero's own. */
   hero: UnitSource;
+  /** The others loaded so far. */
+  heroes: ReadonlyMap<HeroId, UnitSource>;
   enemy: VatData;
   soldiers: ReturnType<typeof createSoldierKit>;
   /** The giants loaded so far: a show's own is, before its curtain rises. */
@@ -92,6 +99,8 @@ export class Arena {
   private readonly giant?: GiantShow;
   private readonly foe?: FoeShow | RivalShow;
   private readonly rift?: RiftShow;
+  private readonly risen?: Risen;
+  private readonly dead?: RisenView;
   private readonly ctx: CombatContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
   private gear?: GearView;
@@ -117,7 +126,7 @@ export class Arena {
         this.feel.emit(name, x, z, size, value);
       },
     };
-    this.hero = new Hero(kit.hero, BALANCE.hero);
+    this.hero = new Hero((show.hero && kit.heroes.get(show.hero)) ?? kit.hero, BALANCE.hero);
     const look = show.foe && kit.foes.get(show.foe);
     const vats = { skeleton: kit.enemy, ...(look?.vat && { [show.foe!]: look.vat }) };
     this.swarm = new EnemySwarm(enemyKinds(vats), this.time, {
@@ -126,6 +135,7 @@ export class Arena {
     });
     this.swarm.onDeath = (x, z, kind, i) => {
       this.omen?.omens.died(x, z, kind, i);
+      this.risen?.fell(x, z, i);
       this.cues.emit("enemyDeath", x, z, 0, kind);
     };
     this.shadows = new BlobShadows(LILLIPUT.crowd + 40);
@@ -191,6 +201,14 @@ export class Arena {
       this.foe = new RivalShow(show.rival, { hero, swarm, effects, cues });
       this.group.add(this.foe.group);
     }
+    if (show.hero && heroDef(show.hero).raises) {
+      const { hero, swarm, cues } = this;
+      const host = { hero, swarm, cues, meter: new DamageMeter(), level: () => 1, open: () => true };
+      this.risen = new Risen({ ...host, baseHp: () => enemyHpAt(HP_AT) });
+      this.risen.reset(true, show.name);
+      this.dead = new RisenView(this.risen, swarm);
+      this.group.add(this.dead.group);
+    }
     this.ctx = {
       swarm: this.swarm,
       effects: this.effects,
@@ -212,12 +230,16 @@ export class Arena {
     for (let k = 0; k < show.crowd; k++) {
       const a = turn + k * 2.399963;
       const r = 2.4 + 3 * Math.sqrt((k + 0.5) / show.crowd);
-      this.swarm.spawnAt(Math.cos(a) * r, Math.sin(a) * r, enemyHpAt(HP_AT));
+      this.swarm.spawnAt(Math.cos(a) * r, Math.sin(a) * r, this.crowdHp);
     }
   }
 
   get camera(): THREE.Camera {
     return this.follow.camera;
+  }
+
+  private get crowdHp(): number {
+    return enemyHpAt(HP_AT) * (this.show.tough ?? 1);
   }
 
   /** Show `width` × `height` game pixels, at a run's scale. */
@@ -270,6 +292,9 @@ export class Arena {
     weapon?.update(dt, ctx);
     giant?.update(dt, now);
     this.foe?.update(dt, now);
+    this.risen?.update(dt, false);
+    this.dead?.prepare(now);
+    this.dead?.update(now, false);
     // One piece after the other shines, as it does when it is at work.
     this.gear?.update(
       now,
@@ -327,7 +352,7 @@ export class Arena {
     const deep = this.height / PPM / 2 / SIN_PITCH + 1;
     for (let k = 0; k < INFLOW && this.swarm.alive < this.show.crowd; k++) {
       const a = Math.random() * Math.PI * 2;
-      this.swarm.spawnAt(x + Math.cos(a) * wide, z + Math.sin(a) * deep, enemyHpAt(HP_AT), 0, x, z);
+      this.swarm.spawnAt(x + Math.cos(a) * wide, z + Math.sin(a) * deep, this.crowdHp, 0, x, z);
     }
   }
 

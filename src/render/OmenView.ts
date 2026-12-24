@@ -615,17 +615,18 @@ export class OmenView {
         if (swarm.common(i) && ghosts.prepare(swarm.kind[i])) this.foeKind = swarm.kind[i];
     ghosts.begin();
     if (rule instanceof Ghosts) {
-      for (let k = 0; k < rule.count; k++) {
-        const left = rule.until[k] - ruled;
+      const { pack } = rule;
+      for (let k = 0; k < pack.count; k++) {
+        const left = pack.until[k] - ruled;
         const risen = Math.min(1, (GHOSTS.seconds - left) * 3);
-        const seed = rule.until[k] * 7.3;
+        const seed = pack.until[k] * 7.3;
         ghosts.add(
-          rule.kind[k],
-          rule.x[k],
+          pack.kind[k],
+          pack.x[k],
           0.12 + Math.sin(now * 5 + seed) * 0.06 - (1 - risen) * 0.6,
-          rule.z[k],
-          rule.yaw[k],
-          rule.scale[k] * 1.05,
+          pack.z[k],
+          pack.yaw[k],
+          pack.scale[k] * 1.05,
           OURS,
           0.74 * Math.min(1, left * 1.5) * risen,
           seed,

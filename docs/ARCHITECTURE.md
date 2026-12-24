@@ -255,6 +255,11 @@ renderer.setAnimationLoop
     - 時光殘影：`omens/echo.ts` 記下英雄兩秒內走過的路、打出的傷害（`guard`）和武器發出的提示（`Omen.heard`，由 `Session` 給武器的 `ctx.cues` 轉來），時間到就重播。
     - 兩者都用 `src/render/HeroDouble.ts` 複製英雄的模型，再由 `MirrorView.ts`、`EchoView.ts` 決定顏色與標記。`Omen.over` 讓異象可以提早結束。
     - 眾神的遊戲（木頭人、岩漿地板、蹴鞠）的畫面在 `src/render/GamesView.ts`：地上的眼睛和岩漿各是一個著色器平面，島的位置每幀以 uniform 傳入；`EnemySwarm.meek` 讓天眼底下誰也不咬人。
+  - 亡者大軍（巫妖王的特性）：
+    - 規則：`src/content/risen.ts`（數值）、`src/game/Risen.ts`（誰站起來、何時炸開、傷害記成 `risen`）。`src/game/Pack.ts` 是一群「站在英雄這邊、長得像小兵」的人形：追擊、出手、彼此隔開，異象「亡者倒戈」也用它。
+    - 掛鉤：`HeroDef.raises` 打開；`Session` 在有人倒下時呼叫 `risen.fell()`；`EnemySwarm.lure` 讓附近的敵人改追亡者（只在場上有亡者時才掛上）。
+    - 畫面：`src/render/RisenView.ts` 用 `GhostCrowd` 畫，每種兵一次繪製，場上出現新的兵種時先編譯好著色器；`risenSpectacles.ts` 是爬起來與炸開的特效。圖鑑的「英雄」一區直接跑同一份規則。
+    - 模擬：`RunResult.risenShare` 是亡者佔的傷害。
   - 異界裂縫：
     - 規則：`src/content/rifts.ts`（時間、每個世界的文字、星數門檻、光線、地面與景物）、`src/game/rift/Rift.ts`（何時裂開、進出、計分、獎勵）、`world.ts`（每個世界要有的東西與共用的小工具）、`worlds.ts`（小人國、獵場、夢境，以及 `createWorld`）、`Snowball.ts`、`Chess.ts`、`Maze.ts`（每個世界一個類別：`start`、`update`，可選的 `heading` 決定小兵往哪走，`lure` 是玩家此刻會去的地方，給機器人與圖鑑用）、`riftCues.ts`。
     - 收起戰場：`src/game/aside.ts` 的 `putFieldAside` 把敵人、寶石、寶箱、掉落物整組收走，回來時照原樣放回，所有計時往後延；通天塔也用它。士兵用 `Army.gather`／`release` 收放，不會因此復活。

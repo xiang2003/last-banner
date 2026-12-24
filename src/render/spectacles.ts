@@ -13,6 +13,7 @@ import { BLACK_SPECTACLES } from "./blackSpectacles";
 import { RIVAL_SPECTACLES } from "./rivalSpectacles";
 import { COLOSSUS_SPECTACLES } from "./colossusSpectacles";
 import { GENERAL_SPECTACLES } from "./generalSpectacles";
+import { RISEN_SPECTACLES } from "./risenSpectacles";
 import { MOUNT_SPECTACLES } from "./mountSpectacles";
 
 /**
@@ -734,6 +735,7 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   ...COLOSSUS_SPECTACLES,
   ...MOUNT_SPECTACLES,
   ...GENERAL_SPECTACLES,
+  ...RISEN_SPECTACLES,
 
   // 旋風劍斬
   whirl: {

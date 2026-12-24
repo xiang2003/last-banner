@@ -10,6 +10,7 @@ import { BloodTornado } from "./BloodTornado";
 import { Constellation } from "./Constellation";
 import { Frostfire } from "./Frostfire";
 import { GemStorm } from "./GemStorm";
+import { HungrySerpent } from "./HungrySerpent";
 import { PhoenixTrail } from "./PhoenixTrail";
 import { PilgrimLight } from "./PilgrimLight";
 import { StillTime } from "./StillTime";
@@ -196,6 +197,121 @@ describe("巡行聖光", () => {
     const duel = new Duel(new PilgrimLight(), arena([[0.5, 0]], 1e6)).run(life);
     expect(duel.healed).toBeGreaterThan(heal * (life - 2));
     expect(duel.healed).toBeLessThanOrEqual(heal * life);
+  });
+});
+
+/** Weak enemies all round the hero, a few metres off. */
+const meal = (n: number, hp = 10) =>
+  arena(
+    Array.from({ length: n }, (_, k): [number, number] => {
+      const a = k * 2.4;
+      return [Math.cos(a) * (3 + (k % 5)), Math.sin(a) * (3 + (k % 5))];
+    }),
+    hp,
+  );
+/** The widest gap between two of its links. */
+const widest = (w: HungrySerpent) => {
+  let gap = 0;
+  for (let k = 1; k < w.length; k++)
+    gap = Math.max(gap, Math.hypot(w.x[k] - w.x[k - 1], w.z[k] - w.z[k - 1]));
+  return gap;
+};
+
+describe("貪食冥蛇", () => {
+  const { young, most, meals, perShot } = FUSIONS.hungrySerpent.stats;
+
+  it("comes out of the ground young, hunts by itself and never comes apart", () => {
+    const swarm = arena([[8, 0]], 1e6);
+    const w = new HungrySerpent();
+    const duel = new Duel(w, swarm).run(0.4);
+    expect(w.length).toBe(0);
+    let gap = 0;
+    duel.run(3, () => {
+      gap = Math.max(gap, widest(w));
+      return [0, 0];
+    });
+    expect(duel.cues.count("serpentRise")).toBe(1);
+    expect(w.length).toBeGreaterThanOrEqual(young);
+    expect(Math.hypot(w.x[0] - 8, w.z[0])).toBeLessThan(3);
+    expect(lost(swarm, 0, 1e6)).toBeGreaterThan(0);
+    expect(gap).toBeLessThanOrEqual(FUSIONS.hungrySerpent.stats.gap + 1e-4);
+  });
+
+  it("snaps up the few there are one after the other, wherever they stand", () => {
+    const ring = Array.from({ length: 10 }, (_, k): [number, number] => {
+      const a = (k / 10) * Math.PI * 2;
+      return [Math.cos(a) * 7, Math.sin(a) * 7];
+    });
+    const swarm = arena(ring, 1);
+    new Duel(new HungrySerpent(), swarm).run(12);
+    expect(swarm.alive).toBe(0);
+  });
+
+  it("goes through a crowd in long passes, from one side of the hero to the other", () => {
+    const crowd = Array.from({ length: 120 }, (_, k): [number, number] => {
+      const a = k * 2.4;
+      const r = 2 + (k / 120) * 6;
+      return [Math.cos(a) * r, Math.sin(a) * r];
+    });
+    const w = new HungrySerpent();
+    const sides: number[] = [];
+    new Duel(w, arena(crowd, 1e6)).run(1).run(10, () => {
+      const r = Math.hypot(w.x[0], w.z[0]);
+      const side = Math.round((Math.atan2(w.z[0], w.x[0]) / Math.PI) * 2);
+      if (r > 3 && sides.at(-1) !== side) sides.push(side);
+      return [0, 0];
+    });
+    // Not round and round in one place: it keeps coming out on another side.
+    expect(new Set(sides.map((side) => (side + 4) % 4)).size).toBeGreaterThan(2);
+    expect(sides.length).toBeGreaterThan(5);
+  });
+
+  it("grows a link with every few it has eaten", () => {
+    const swarm = meal(12);
+    const w = new HungrySerpent();
+    new Duel(w, swarm).run(8);
+    const eaten = 12 - swarm.alive;
+    expect(eaten).toBeGreaterThan(meals);
+    expect(w.length).toBe(young + Math.floor(eaten / meals));
+  });
+
+  it("sheds at its longest, from the tail to the neck, and starts over", () => {
+    const w = new HungrySerpent();
+    const swarm = meal((most - young + 4) * meals);
+    const lengths: number[] = [];
+    const duel = new Duel(w, swarm).run(40, () => {
+      lengths.push(w.length);
+      return [0, 0];
+    });
+    expect(Math.max(...lengths)).toBe(most);
+    expect(duel.cues.count("serpentShed")).toBe(1);
+    expect(duel.cues.count("serpentBurst")).toBe(most - young);
+    expect(w.sheds).toBe(false);
+    expect(w.length).toBeLessThan(most);
+    w.clear(duel.ctx);
+    expect(w.length).toBe(0);
+  });
+
+  it("coils round a boss, tearing pieces out of it to grow on", () => {
+    const boss = arena([[6, 0]], 1e9, ENEMY_INDEX.deathKnight);
+    const w = new HungrySerpent();
+    const near: number[] = [];
+    const duel = new Duel(w, boss).run(4).run(4, () => {
+      near.push(Math.hypot(w.x[0] - 6, w.z[0]));
+      return [0, 0];
+    });
+    expect(Math.max(...near)).toBeLessThan(3);
+    expect(Math.min(...near)).toBeGreaterThan(0.3);
+    expect([boss.x[0], boss.z[0]]).toEqual([6, 0]);
+    expect(duel.cues.count("serpentBite")).toBeGreaterThan(5);
+    expect(w.length).toBeGreaterThan(young);
+  });
+
+  it("can grow longer with every extra shot", () => {
+    const w = new HungrySerpent();
+    const { ctx } = new Duel(w, arena([]));
+    expect(w.most(ctx)).toBe(most);
+    expect(w.most({ ...ctx, extraShots: 2 })).toBe(most + 2 * perShot);
   });
 });
 

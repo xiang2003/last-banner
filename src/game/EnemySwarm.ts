@@ -302,6 +302,8 @@ export class EnemySwarm {
   blind = 0;
   /** Turns a chasing enemy elsewhere than to the hero: `way` comes in pointing at it (omens). */
   heading?: (i: number, way: Heading) => void;
+  /** The same, for whoever stands in its way beside the hero (the risen); it comes first. */
+  lure?: (i: number, way: Heading) => void;
   private readonly way: Heading = { x: 0, z: 0 };
 
   constructor(
@@ -1021,11 +1023,12 @@ export class EnemySwarm {
       let steerRate = STEER_RATE;
       const m = mode[i];
       if (m === MODE.chase) {
-        if (this.heading) {
+        if (this.heading || this.lure) {
           const { way } = this;
           way.x = dx;
           way.z = dz;
-          this.heading(i, way);
+          this.lure?.(i, way);
+          this.heading?.(i, way);
           dx = faceX = way.x;
           dz = faceZ = way.z;
         }
