@@ -1,13 +1,24 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CAMP, CLUTTER, SPOTS } from "../../content/campGround";
+import { FESTIVALS } from "../../content/festivals";
 import type { CampGrowth } from "../../game/camp/growth";
+import { festiveKit } from "./festive";
+import {
+  box,
+  crate,
+  DARK_WOOD,
+  GOLD,
+  painted,
+  paintedBy,
+  PAPER,
+  put,
+  rod,
+  snowed,
+  WOOD,
+  type Parts,
+} from "./solids";
 
-/** Something built of simple solids, each in one colour; drawn as one mesh with all the others. */
-type Parts = THREE.BufferGeometry[];
-
-const WOOD = 0x7a5432;
-const DARK_WOOD = 0x553820;
 const ROPE = 0xb89a62;
 const STEEL = 0xaab6c8;
 const IRON = 0x565c6a;
@@ -15,8 +26,6 @@ const STONE = 0x7c7684;
 const SOOT = 0x322c34;
 const EMBER = 0xff8a30;
 const BRASS = 0xc89a40;
-const GOLD = 0xffce50;
-const PAPER = 0xe8d8b0;
 const LEATHER = 0x8a4a34;
 
 /** Each tent has its own cloth: two colours in turn round its roof. */
@@ -32,48 +41,6 @@ const TENTS: readonly { x: number; z: number; cloth: readonly [number, number] }
 /** Where the wall of logs runs (half its width and depth, m), and how wide the gate in it is. */
 export const WALL = { x: 13.6, z: 11.9, gate: 1.9 } as const;
 export const GATE = { x: 0, z: -11.2, wide: 1.75, tall: 3.3 } as const;
-
-/** `geometry` in one colour. */
-function painted(geometry: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
-  return paintedBy(geometry, () => color);
-}
-
-/** …or each of its faces in the colour `pick` gives for the face's middle. */
-function paintedBy(
-  geometry: THREE.BufferGeometry,
-  pick: (middle: THREE.Vector3) => number,
-): THREE.BufferGeometry {
-  const g = geometry.index ? geometry.toNonIndexed() : geometry;
-  const { position } = g.attributes;
-  const colors = new Float32Array(position.count * 3);
-  const middle = new THREE.Vector3();
-  const color = new THREE.Color();
-  for (let v = 0; v < position.count; v += 3) {
-    middle.set(0, 0, 0);
-    for (let k = v; k < v + 3; k++) {
-      middle.x += position.getX(k) / 3;
-      middle.y += position.getY(k) / 3;
-      middle.z += position.getZ(k) / 3;
-    }
-    color.setHex(pick(middle));
-    for (let k = v; k < v + 3; k++) color.toArray(colors, k * 3);
-  }
-  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  return g;
-}
-
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: number) =>
-  painted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
-
-/** An upright rod with its foot at (x, y, z). */
-const rod = (r: number, h: number, x: number, y: number, z: number, color: number, sides = 6) =>
-  painted(new THREE.CylinderGeometry(r * 0.85, r, h, sides).translate(x, y + h / 2, z), color);
-
-/** Turn a thing and put it in its place. */
-function put(parts: Parts, x: number, z: number, yaw = 0): Parts {
-  for (const part of parts) part.rotateY(yaw).translate(x, 0, z);
-  return parts;
-}
 
 function tent([a, b]: readonly [number, number]): Parts {
   const sides = 10;
@@ -127,15 +94,6 @@ function rack(filled: number): Parts {
   if (filled > 2) parts.push(...crate(0.62, -2, 0.2));
   if (filled > 4) parts.push(...crate(0.5, -1.95, 0.1, 0.62), ...crate(0.55, 1.95, 0.1));
   return parts;
-}
-
-function crate(size: number, x: number, z: number, y = 0): Parts {
-  const h = size * 0.86;
-  return [
-    box(size, h, size, x, y + h / 2, z, WOOD),
-    box(size * 1.04, h * 0.14, size * 1.04, x, y + h * 0.12, z, DARK_WOOD),
-    box(size * 1.04, h * 0.14, size * 1.04, x, y + h * 0.88, z, DARK_WOOD),
-  ];
 }
 
 function anvil(): Parts {
@@ -381,12 +339,23 @@ function hearth(): Parts {
   return parts;
 }
 
-/** Everything in the camp that stands still, for a camp grown so far: one geometry, coloured by its vertices. */
-export function campGeometry(camp: CampGrowth): THREE.BufferGeometry {
+function merge(parts: Parts): THREE.BufferGeometry {
+  const merged = mergeGeometries(parts);
+  for (const part of parts) part.dispose();
+  return merged;
+}
+
+/**
+ * Everything in the camp that stands still, for a camp grown so far: one geometry, coloured by its vertices;
+ * and what shines by itself on a festival (null: nothing does).
+ */
+export function campGeometry(camp: CampGrowth): {
+  still: THREE.BufferGeometry;
+  glow: THREE.BufferGeometry | null;
+} {
   const { armory, achievements, board: notices } = SPOTS;
   const { anvil: block, desk: table, chest: savings } = CLUTTER;
   const parts: Parts = [
-    ...hearth(),
     ...wall(),
     ...put(gate(), GATE.x, GATE.z),
     ...TENTS.slice(0, camp.tents).flatMap(({ x, z, cloth }) => put(tent(cloth), x, z, Math.atan2(-x, 3 - z))),
@@ -400,9 +369,13 @@ export function campGeometry(camp: CampGrowth): THREE.BufferGeometry {
     ...put(chest(), savings.x, savings.z, -0.3),
     ...pen(),
   ];
-  const merged = mergeGeometries(parts);
-  for (const part of parts) part.dispose();
-  return merged;
+  const { festival } = camp;
+  const cover = festival && FESTIVALS[festival].dress.cover;
+  if (cover) for (const part of parts) snowed(part, cover.color, cover.share, [EMBER, GOLD]);
+  parts.push(...hearth());
+  const kit = festival ? festiveKit(festival, camp.gift) : null;
+  if (kit) parts.push(...kit.still);
+  return { still: merge(parts), glow: kit && kit.glow.length > 0 ? merge(kit.glow) : null };
 }
 
 /** How far in the light of the fire reaches (0–1) at `d` metres from it. */

@@ -4,10 +4,12 @@ import type { UnitSource } from "../../assets/unitLoader";
 import { CAMP, CLUTTER, SPOTS, type SpotId } from "../../content/campGround";
 import type { HeroId } from "../../content/heroes";
 import type { StageId } from "../../content/stages";
+import { FESTIVALS, type FestivalId } from "../../content/festivals";
 import type { CampWalk } from "../../game/camp/CampWalk";
 import type { CampGrowth } from "../../game/camp/growth";
 import { clothTexture } from "../LegacyView";
-import { firelight, Flames, flicker, ring, Rising, trodden } from "./fires";
+import { airsOf, Cheer, type Bits } from "./airs";
+import { COMMON_FIRE, firelight, Flames, flicker, ring, Rising, trodden } from "./fires";
 import { Person, type Role } from "./Person";
 import { campGeometry, GATE, WALL } from "./props";
 
@@ -88,6 +90,8 @@ const flagAt = (k: number, black: boolean) => ({
 /** Whoever arrives within this many seconds of the player has been here all along. */
 const SETTLED = 0.25;
 
+const EARTH = 0x5a4a38;
+
 const CHIMNEY = { x: -8.95, y: 3.6, z: 1.05 };
 
 interface Flag {
@@ -122,7 +126,7 @@ export class CampView {
   ]);
   private readonly sparks = new Rising(
     18,
-    [0xffd860, 0xff9a2c, 0xff6a20],
+    COMMON_FIRE.flames.slice(0, 3),
     { x: 0, y: 0.7, z: 0 },
     { size: 0.075, drift: 0.55, high: 3.6, lasts: 2.6 },
   );
@@ -133,6 +137,18 @@ export class CampView {
     lasts: 5,
   });
   private readonly lights: { mesh: THREE.Mesh; strength: number }[] = [];
+  /** The fire's light on faces, as bright as it burns now. */
+  readonly light = new THREE.Color();
+  private readonly faces = new THREE.Color(...COMMON_FIRE.faces);
+  private readonly earth = [trodden(0, 0.2, 9.6, 10.2, EARTH), trodden(0, -WALL.z - 1.5, 2.3, 9, EARTH)];
+  /** On a festival: what shines by itself, what is in the air, and the ribbons when a gift is opened. */
+  private readonly glow = new THREE.Mesh(
+    new THREE.BufferGeometry(),
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+  );
+  private airs: Bits[] = [];
+  private readonly ribbons = new Cheer();
+  private festival: FestivalId | null = null;
   /** Under one's own hero, and where a tap has sent them. */
   private readonly own = ring(0.62, 0xffce50, 0.75);
   private readonly aim = ring(0.36, 0xffe08a, 0.9);
@@ -156,9 +172,11 @@ export class CampView {
       this.smoke.mesh,
       this.own,
       this.aim,
-      trodden(0, 0.2, 9.6, 10.2, 0x5a4a38),
-      trodden(0, -WALL.z - 1.5, 2.3, 9, 0x5a4a38),
+      this.glow,
+      this.ribbons.mesh,
+      ...this.earth,
     );
+    this.glow.visible = false;
     const lit = (x: number, z: number, reach: number, color: number, strength: number) => {
       const mesh = firelight(x, z, reach, color, strength);
       this.lights.push({ mesh, strength });
@@ -178,13 +196,20 @@ export class CampView {
 
   /** Show what the save has made of the camp by now; whatever is new comes up at once. */
   grow(camp: CampGrowth): void {
-    const { tents, rack, forge, cups, books, board } = camp;
-    const now = JSON.stringify([tents, rack, forge, cups, books, board]);
+    const { tents, rack, forge, cups, books, board, festival, gift } = camp;
+    const now = JSON.stringify([tents, rack, forge, cups, books, board, festival, gift]);
     if (now !== this.built) {
       this.built = now;
+      const { still, glow } = campGeometry(camp);
       this.still.geometry.dispose();
-      this.still.geometry = campGeometry(camp);
+      this.still.geometry = still;
+      this.glow.visible = glow !== null;
+      if (glow) {
+        this.glow.geometry.dispose();
+        this.glow.geometry = glow;
+      }
     }
+    if (festival !== this.festival) this.dress(festival);
     this.smoke.mesh.visible = forge >= 2;
     camp.flags.forEach((id, k) => this.raise(id, k, false));
     camp.black.forEach((id, k) => this.raise(id, k, true));
@@ -196,6 +221,38 @@ export class CampView {
     }
     for (const key of this.people.keys())
       if (key.startsWith("hero:") && !camp.heroes.some((id) => key === `hero:${id}`)) this.dismiss(key);
+  }
+
+  /** A gift has been opened: ribbons fly, and those round the fire are glad. */
+  cheer(now: number): void {
+    this.ribbons.start(now);
+    for (const [key, person] of this.people) if (key.startsWith("hero:")) person?.cheer();
+  }
+
+  /** The fire, the earth round it and the air as they are on a festival (null: on any other night). */
+  private dress(festival: FestivalId | null): void {
+    this.festival = festival;
+    const dress = festival && FESTIVALS[festival].dress;
+    const { flames, ground, faces } = (dress && dress.fire) || COMMON_FIRE;
+    this.flames.burn(flames);
+    this.sparks.tint(flames.slice(0, 3));
+    this.faces.setRGB(faces[0], faces[1], faces[2]);
+    // (The last of the lights is the forge's: that one burns as always.)
+    for (const { mesh } of this.lights.slice(0, -1))
+      (mesh.material as THREE.MeshBasicMaterial).color.setHex(ground);
+    for (const { material } of this.earth)
+      (material as THREE.MeshLambertMaterial).color.setHex((dress && dress.earth) || EARTH);
+    for (const { mesh } of this.airs) {
+      this.group.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+      mesh.dispose();
+    }
+    this.airs = airsOf(festival);
+    for (const { mesh } of this.airs) {
+      this.group.add(mesh);
+      this.fresh(mesh);
+    }
   }
 
   /** The heroes round the fire, each on the seat the walk has given them. */
@@ -219,7 +276,10 @@ export class CampView {
 
   update(dt: number, now: number, walk: CampWalk, marked = true): void {
     const bright = flicker(now);
+    this.light.copy(this.faces).multiplyScalar(bright);
     this.open += dt;
+    for (const air of this.airs) air.update(now, walk.x, walk.z);
+    this.ribbons.update(now);
     this.flames.update(now);
     this.sparks.update(now);
     if (this.smoke.mesh.visible) this.smoke.update(now);
@@ -243,7 +303,7 @@ export class CampView {
     this.shadows.length = 0;
     for (const person of this.people.values()) {
       if (!person) continue;
-      person.update(dt, walk.x, walk.z, bright);
+      person.update(dt, walk.x, walk.z, this.light);
       const { x, z, shadow } = person.role;
       this.shadows.push({ x: CAMP.place.x + x, z: CAMP.place.z + z, size: shadow });
     }

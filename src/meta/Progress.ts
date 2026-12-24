@@ -59,6 +59,9 @@ import {
   type Loot,
 } from "./forge";
 import { newStable, readStable, steedOf, type Stable } from "./stable";
+import { newFestivals, readFestivals, type Festivals } from "./festivals";
+import { GIFT, type FestivalId } from "../content/festivals";
+import { giftWaits, type Feast } from "../game/camp/growth";
 import type { Rng } from "../util/rng";
 import { fillBoard, newBoard, readBoard, type Board } from "./board";
 import {
@@ -154,6 +157,8 @@ export interface SaveData {
   forge: Forge;
   /** 馴獸師, the giants he has tamed, and the one that goes along. */
   stable: Stable;
+  /** 時節: the festivals kept, the gifts taken, and the dress the camp keeps. */
+  festivals: Festivals;
   /** 懸賞榜: the posters up there, and how many were fulfilled. */
   board: Board;
 }
@@ -209,6 +214,7 @@ export function emptySave(): SaveData {
     rivals: newRivals(),
     forge: newForge(),
     stable: newStable(),
+    festivals: newFestivals(),
     board: newBoard(),
   };
 }
@@ -315,6 +321,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.rivals = readRivals(data.rivals);
   save.forge = readForge(data.forge);
   save.stable = readStable(data.stable);
+  save.festivals = readFestivals(data.festivals);
   save.board = readBoard(data.board);
   const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
   if (daily) {
@@ -743,6 +750,34 @@ export class Progress {
     const { stable } = this.data;
     if (id !== null && !stable.tamed.includes(id)) return false;
     stable.steed = id;
+    this.save();
+    return true;
+  }
+
+  /** A festival has been kept in the camp. */
+  keepFestival(id: FestivalId): void {
+    const { festivals } = this.data;
+    if (festivals.seen.includes(id)) return;
+    festivals.seen.push(id);
+    this.save();
+  }
+
+  /** Take the gift that waits beside the fire; false: there is none (any more). */
+  takeGift(feast: Feast | null): boolean {
+    const { data } = this;
+    if (!feast || !giftWaits(data, feast)) return false;
+    data.festivals.gifts[feast.id] = feast.since;
+    data.merit += GIFT.merit;
+    data.forge.iron += GIFT.iron;
+    this.save();
+    return true;
+  }
+
+  /** What the camp wears on ordinary days (null: nothing). */
+  dressCamp(id: FestivalId | null): boolean {
+    const { festivals } = this.data;
+    if (id !== null && !festivals.seen.includes(id)) return false;
+    festivals.dress = id;
     this.save();
     return true;
   }

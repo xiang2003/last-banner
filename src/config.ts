@@ -47,6 +47,9 @@ export const CONFIG = {
   /** Debug: the balance sim's bot plays every run (`?bot=1`), for playtests and benchmarks. */
   bot: params.get("bot") === "1",
 
+  /** Debug: the day the camp goes by (`?day=2027-02-06`), for its festivals. */
+  day: params.get("day"),
+
   /** Debug performance overlay (`?hud=1`, or press H). */
   showHud: params.get("hud") === "1",
 } as const;

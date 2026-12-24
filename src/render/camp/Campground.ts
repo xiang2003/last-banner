@@ -1,9 +1,12 @@
 import * as THREE from "three";
 import type { GameAssets } from "../../assets/GameAssets";
 import { CAMP, CAMP_SCENERY, SPOTS, type SpotId } from "../../content/campGround";
+import { campLook, FESTIVALS, type FestivalId } from "../../content/festivals";
 import type { HeroId } from "../../content/heroes";
+import type { StageLook } from "../../content/stages";
+import { festivalOn, firstDay, today } from "../../game/camp/calendar";
 import { CampWalk } from "../../game/camp/CampWalk";
-import { campOf } from "../../game/camp/growth";
+import { campOf, type CampGrowth } from "../../game/camp/growth";
 import { Talk } from "../../game/camp/talk";
 import type { Hero } from "../../game/Hero";
 import type { MoveVector } from "../../game/Input";
@@ -12,7 +15,6 @@ import { seededRng } from "../../util/rng";
 import { buildScenery, planScenery, type Placement } from "../../world/Scenery";
 import { menuPose, strollPose, type MenuCamera } from "../MenuCamera";
 import { CampView } from "./CampView";
-import { flicker } from "./fires";
 import { warmth } from "./props";
 
 /** How far the woods round it reach (m). */
@@ -33,8 +35,8 @@ interface World {
   camera: MenuCamera;
   progress: Progress;
   sceneryModels: Map<string, THREE.BufferGeometry> | null;
-  /** Put the floor and the light where the camp is, or back to the battlefield. */
-  move: (toCamp: boolean) => void;
+  /** Put the floor and the light where the camp is, as it looks tonight; null: back to the battlefield. */
+  move: (camp: StageLook | null) => void;
   /** Something new stands in the camp: let the menus see it, and have its shaders ready. */
   fresh: (object: THREE.Object3D) => void;
 }
@@ -55,11 +57,14 @@ export class Campground {
   readonly view: CampView;
   readonly talk: Talk;
   inside = false;
-  private woods: THREE.Object3D | null = null;
+  private woods: THREE.BatchedMesh | null = null;
+  /** The festival the woods and the light are dressed for (undefined: not at all yet). */
+  private dressed: FestivalId | null | undefined;
   /** The point looked at, on the camp's ground. */
   private readonly focus = new THREE.Vector3();
   private readonly target = new THREE.Vector3();
   private readonly head = new THREE.Vector3();
+  private readonly light = new THREE.Color();
   private cut = true;
   private clock = 0;
   /** A page was open in the last frame. */
@@ -76,7 +81,8 @@ export class Campground {
     // (From the title the picture glides out over the camp: it was taken here already.)
     const glides = this.inside && from === "title";
     this.inside = true;
-    this.walk.enter(campOf(this.world.progress.data), from);
+    this.look();
+    this.walk.enter(this.camp, from);
     this.view.staffed = true;
     this.view.begin();
     this.grow();
@@ -86,7 +92,8 @@ export class Campground {
   /** The title: one's hero before the fire, the others round it, and nobody walks. */
   front(): void {
     this.inside = true;
-    this.walk.enter(campOf(this.world.progress.data), "title");
+    this.look();
+    this.walk.enter(this.camp, "title");
     this.talk.turnTo(null);
     this.view.begin();
     this.grow();
@@ -95,10 +102,37 @@ export class Campground {
 
   private arrive(): void {
     this.cut = true;
-    this.plant();
+    this.dress();
     this.view.group.visible = true;
-    this.world.move(true);
     this.world.camera.cut();
+  }
+
+  /** What day is it? */
+  private look(): void {
+    const { talk, world } = this;
+    talk.date = today();
+    const id = festivalOn(talk.date);
+    talk.feast = id && { id, since: firstDay(id, talk.date) };
+    if (id) world.progress.keepFestival(id);
+  }
+
+  private get camp(): CampGrowth {
+    return campOf(this.world.progress.data, this.talk.feast);
+  }
+
+  /** The woods, the ground and the light of tonight. */
+  private dress(): void {
+    const { festival } = this.camp;
+    this.plant(festival);
+    this.world.move(campLook(festival));
+  }
+
+  /** Take the gift that waits beside the fire: what it was, in words (null: there is none). */
+  takeGift(): string | null {
+    const { feast } = this.talk;
+    if (!feast || !this.world.progress.takeGift(feast)) return null;
+    this.view.cheer(this.clock);
+    return FESTIVALS[feast.id].gift;
   }
 
   leave(): void {
@@ -108,17 +142,19 @@ export class Campground {
     this.view.group.visible = false;
     if (this.woods) this.woods.visible = false;
     this.world.hero.position.set(0, 0, 0);
-    this.world.move(false);
+    this.world.move(null);
     this.world.camera.cut();
   }
 
   /** The save has changed: show what has come of it. */
   grow(): void {
-    const camp = campOf(this.world.progress.data);
+    const { camp } = this;
     this.walk.furnish(camp);
     this.view.grow(camp);
     this.view.seat(this.walk);
     this.talk.renew();
+    // (Another dress was chosen for it.)
+    if (this.inside && this.dressed !== undefined && this.dressed !== camp.festival) this.dress();
   }
 
   /** The title's frame: the hero stands and looks out of the picture. */
@@ -129,7 +165,8 @@ export class Campground {
     view.update(dt, this.clock, walk, false);
     const place = { x: CAMP.place.x + walk.x, z: CAMP.place.z + walk.z };
     const viewer = { x: place.x, z: place.z + 9 };
-    world.hero.stroll(dt, place, STILL, viewer, warmth(Math.hypot(walk.x, walk.z)) * flicker(this.clock), 1);
+    this.light.copy(view.light).multiplyScalar(warmth(Math.hypot(walk.x, walk.z)));
+    world.hero.stroll(dt, place, STILL, viewer, this.light, 1);
     focus.set(walk.x, 0, walk.z);
     this.cut = false;
     target.set(place.x, 0, place.z);
@@ -150,7 +187,8 @@ export class Campground {
     const { x, z } = walk;
     const place = { x: CAMP.place.x + x, z: CAMP.place.z + z };
     const at = other ? { x: CAMP.place.x + other.x, z: CAMP.place.z + other.z } : null;
-    world.hero.stroll(dt, place, walk.way, at, warmth(Math.hypot(x, z)) * flicker(this.clock), 1.15);
+    this.light.copy(view.light).multiplyScalar(warmth(Math.hypot(x, z)));
+    world.hero.stroll(dt, place, walk.way, at, this.light, 1.15);
 
     const pose = open ? menuPose("camp", innerWidth, innerHeight) : strollPose(width, height);
     if (open) {
@@ -195,11 +233,19 @@ export class Campground {
     this.walk.send(gx - CAMP.place.x, gz - CAMP.place.z);
   }
 
-  private plant(): void {
+  private plant(festival: FestivalId | null): void {
     const { sceneryModels, scene, fresh } = this.world;
+    if (this.woods && this.dressed !== festival) {
+      scene.remove(this.woods);
+      this.woods.dispose();
+      this.woods = null;
+    }
+    this.dressed = festival;
     if (!this.woods && sceneryModels) {
-      const plan = planScenery(CAMP_SCENERY, seededRng(31), WOODS).filter(clear);
-      this.woods = buildScenery(sceneryModels, plan, CAMP_SCENERY);
+      const { grade } = CAMP_SCENERY;
+      const set = { ...CAMP_SCENERY, grade: { ...grade, ...(festival && FESTIVALS[festival].dress.woods) } };
+      const plan = planScenery(set, seededRng(31), WOODS).filter(clear);
+      this.woods = buildScenery(sceneryModels, plan, set);
       this.woods.position.set(CAMP.place.x, 0, CAMP.place.z);
       scene.add(this.woods);
       fresh(this.woods);

@@ -1,6 +1,7 @@
 import { ARMORY_IDS, unlockDef } from "../../content/armory";
 import { HEROES_SAY, KEEPERS_SAY, RUMOURS, type SpotId } from "../../content/campGround";
 import { ENEMIES } from "../../content/enemies";
+import { FESTIVALS, SOON } from "../../content/festivals";
 import { heroDef, HEROES, HERO_IDS, type HeroId } from "../../content/heroes";
 import { OMEN_IDS } from "../../content/omens";
 import { rivalName } from "../../content/rivals";
@@ -8,6 +9,8 @@ import { SECRETS } from "../../content/secrets";
 import { STABLE } from "../../content/stable";
 import { STAGE_IDS, STAGES } from "../../content/stages";
 import type { Progress } from "../../meta/Progress";
+import { festivalSoon } from "./calendar";
+import type { Feast } from "./growth";
 
 const isHero = (who: SpotId | HeroId): who is HeroId => who in HEROES;
 
@@ -50,8 +53,25 @@ const NEWS: Partial<Record<SpotId, (progress: Progress) => (string | false | und
   ],
 };
 
-/** All that somebody in the camp has to say now, the news first. */
-export function wordsOf(who: SpotId | HeroId, progress: Progress): string[] {
+/** Who counts the days to the next festival. */
+const COUNTS_DAYS: SpotId = "unlocks";
+
+/** All that somebody in the camp has to say now: what day it is, the news, and what they always say. */
+export function wordsOf(
+  who: SpotId | HeroId,
+  progress: Progress,
+  feast: Feast | null = null,
+  date: Date | null = null,
+): string[] {
+  const greeting = feast && FESTIVALS[feast.id].says[who];
+  const words = everyday(who, progress);
+  if (greeting) words.unshift(greeting);
+  const next = who === COUNTS_DAYS && date ? festivalSoon(date, SOON) : null;
+  if (next) words.push(`再過 ${next.days} 天就是${FESTIVALS[next.id].name}了。`);
+  return words;
+}
+
+function everyday(who: SpotId | HeroId, progress: Progress): string[] {
   if (!isHero(who)) {
     const news = NEWS[who]?.(progress).filter((line) => typeof line === "string") ?? [];
     return [...news, ...(KEEPERS_SAY[who] ?? [])];
@@ -70,6 +90,9 @@ export function wordsOf(who: SpotId | HeroId, progress: Progress): string[] {
 export class Talk {
   text = "";
   who: SpotId | HeroId | null = null;
+  /** The festival kept today, and the day itself. */
+  feast: Feast | null = null;
+  date: Date | null = null;
   private readonly said = new Map<string, number>();
 
   constructor(private readonly progress: Progress) {}
@@ -77,7 +100,7 @@ export class Talk {
   /** The save has changed: whoever speaks of something that is no longer so goes on to their next line. */
   renew(): void {
     if (!this.who || !this.text) return;
-    const lines = wordsOf(this.who, this.progress);
+    const lines = this.lines(this.who);
     if (!lines.includes(this.text)) this.text = lines[0] ?? "";
   }
 
@@ -87,10 +110,14 @@ export class Talk {
     this.who = who;
     this.text = "";
     if (!who) return;
-    const lines = wordsOf(who, this.progress);
+    const lines = this.lines(who);
     if (lines.length === 0) return;
     const turn = this.said.get(who) ?? 0;
     this.said.set(who, turn + 1);
     this.text = lines[turn % lines.length];
+  }
+
+  private lines(who: SpotId | HeroId): string[] {
+    return wordsOf(who, this.progress, this.feast, this.date);
   }
 }

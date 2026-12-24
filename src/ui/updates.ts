@@ -1,3 +1,4 @@
+import { FESTIVAL_ICONS, GIFT_ICON } from "../content/festivalIcons";
 import { FUSION_ICONS } from "../content/fusionIcons";
 import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import { HUD_ICONS, type PixelArt } from "../content/icons";
@@ -23,6 +24,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.30.0",
+    date: "2026-12-24",
+    name: "時節",
+    news: [
+      { art: FESTIVAL_ICONS.spring, text: "營地會過節：一年有九個節日" },
+      { art: FESTIVAL_ICONS.snow, text: "冬至到新年是歲末雪夜，下雪了" },
+      { art: GIFT_ICON, text: "每個節日火邊有一份禮物，記得領" },
+      { art: FESTIVAL_ICONS.moon, text: "看過的佈置，平常也能擺出來" },
+    ],
+  },
   {
     version: "1.29.0",
     date: "2026-12-24",
