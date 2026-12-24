@@ -29,8 +29,18 @@ const ECHOES = [
 ] as const;
 /** The hero's own place, seen from the hero. */
 const HERE = [0, 0] as const;
+/** How full the air is: over how long that is told (s), from how much on (m²), and where it is full. */
+const CROWD = { over: 0.5, from: 40, full: 200 } as const;
+/** The same for the ground, which burns or bubbles (shares of what is seen of it). */
+const FLOOR = { over: 0.4, from: 0.15, full: 0.65 } as const;
+/** What is kept clear round the middle of the hero (m, half the width and height on the screen), and their height. */
+const CLEAR = { wide: 0.6, high: 0.75, middle: 0.9 } as const;
 /** Seconds a held aura takes to come and go. */
 const AURA_FADE = 0.35;
+
+/** Where `much` is between the first of these and the second (0–1). */
+const fullness = (much: number, { from, full }: { from: number; full: number }) =>
+  Math.max(0, Math.min(1, (much - from) / (full - from)));
 
 interface Aura {
   shape: number;
@@ -82,6 +92,7 @@ export class Effects {
   private readonly shots: Shots;
   private readonly auras = new Map<string, Aura>();
   private readonly debris = new Map<number, Debris>();
+  private readonly at = new THREE.Vector3();
   private time = 0;
   /** Where the hero stood at the last update: what follows them is kept relative to it. */
   private heroX = 0;
@@ -91,7 +102,8 @@ export class Effects {
     const u = this.uniforms;
     // One game pixel is this much ground at the default zoom: nothing is drawn thinner.
     u.uPixel.value = CONFIG.viewHeightMeters / CONFIG.pixelHeight;
-    // Below the enemies' warnings (HazardView, 1 to 4), which must read through anything.
+    // Under the enemies' warnings: their edges are over all of this (HOSTILE_ORDER), as they must read
+    // through anything.
     const onGround = markMaterial(u);
     this.lasting = new Marks(onGround, 160, 0);
     this.held = new Marks(onGround, 12, 0.2);
@@ -612,6 +624,10 @@ export class Effects {
     this.heroZ = heroZ;
     this.uniforms.uTime.value = this.time;
     this.uniforms.uHero.value.set(heroX, heroZ);
+    this.streaks.covered *= Math.exp(-dt / CROWD.over);
+    this.uniforms.uCrowd.value = fullness(this.streaks.covered / CROWD.over, CROWD);
+    const smothered = fullness(this.lasting.smothered(this.time, heroX, heroZ), FLOOR);
+    this.uniforms.uFloor.value += (smothered - this.uniforms.uFloor.value) * (1 - Math.exp(-dt / FLOOR.over));
     this.held.clear();
     for (const [id, a] of this.auras) {
       a.shown = Math.min(1, a.shown + (a.held ? dt : -dt) / AURA_FADE);
@@ -624,6 +640,26 @@ export class Effects {
     }
     this.shots.update(dt, this.time, this.density);
     for (const pool of this.pools()) pool.commit(this.time);
+  }
+
+  /** How strongly all of it shows (0–1): the player's wish. */
+  set strength(share: number) {
+    this.uniforms.uStrength.value = share;
+  }
+
+  /**
+   * Keep the hero in sight, seen by `camera` in a picture of `width` × `height` pixels: what is over the
+   * field shows little in front of them. `size`: how big they are (1: on foot; 0: they are not there).
+   */
+  keepClear(camera: THREE.Camera, width: number, height: number, pixelsPerMeter: number, size: number): void {
+    const { x, y } = this.at.set(this.heroX, CLEAR.middle * size, this.heroZ).project(camera);
+    const r = pixelsPerMeter * size;
+    this.uniforms.uClear.value.set(
+      ((x + 1) * width) / 2,
+      ((y + 1) * height) / 2,
+      CLEAR.wide * r,
+      CLEAR.high * r,
+    );
   }
 
   /** Forget all that is only there to be seen; what is in flight stays with whoever fired it. */

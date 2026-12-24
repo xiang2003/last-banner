@@ -58,6 +58,7 @@ void main() {
     : vDeep;
   // Crystal glows toward its tip; stone is dark at its foot.
   color *= vInfo.z > 0.5 ? 0.7 + 0.4 * vHeight : 0.85 + 0.35 * vHeight;
+  thinned(clearing() * uStrength);
   gl_FragColor = vec4(color, 1.0);
 }
 `;

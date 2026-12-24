@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { COMMON } from "./shaders";
+import { COMMON, ON_SCREEN } from "./shaders";
 
 /** Floats in one instance's record: four vec4 attributes, a0 to a3. */
 export const STRIDE = 16;
@@ -15,16 +15,31 @@ export interface VfxUniforms {
   uPixel: THREE.IUniform<number>;
   /** Where the hero stands (x, z): what is marked `follow` moves with them. */
   uHero: THREE.IUniform<THREE.Vector2>;
+  /** Where the hero is on the screen (game pixels): middle, half the width, half the height (0: nowhere). */
+  uClear: THREE.IUniform<THREE.Vector4>;
+  /** How full the air is of effects (0–1). */
+  uCrowd: THREE.IUniform<number>;
+  /** How much of the ground burns or bubbles (0–1). */
+  uFloor: THREE.IUniform<number>;
+  /** How strongly the player wants to see them (0–1). */
+  uStrength: THREE.IUniform<number>;
 }
 
 export function vfxUniforms(): VfxUniforms {
-  return { uTime: { value: 0 }, uPixel: { value: 0.045 }, uHero: { value: new THREE.Vector2() } };
+  return {
+    uTime: { value: 0 },
+    uPixel: { value: 0.045 },
+    uHero: { value: new THREE.Vector2() },
+    uClear: { value: new THREE.Vector4() },
+    uCrowd: { value: 0 },
+    uFloor: { value: 0 },
+    uStrength: { value: 1 },
+  };
 }
 
 /**
- * The material of an effect batch. Shaders write colours as they appear on screen, premultiplied:
- * alpha 0 adds light, alpha 1 covers what is behind, and one draw can hold both (a fireball's glow
- * and its smoke).
+ * The material of an effect batch. Shaders write colours as they appear on screen, premultiplied, by way of
+ * `shown` (shaders.ts): one draw can hold a fireball's glow and its smoke.
  */
 export function vfxMaterial(
   uniforms: VfxUniforms,
@@ -36,7 +51,7 @@ export function vfxMaterial(
     // The same uniform objects in every material: one write moves them all.
     uniforms: { ...uniforms },
     vertexShader: COMMON + vertexShader,
-    fragmentShader: COMMON + fragmentShader,
+    fragmentShader: COMMON + ON_SCREEN + fragmentShader,
     transparent: true,
     depthWrite: false,
     depthTest,

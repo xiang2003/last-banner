@@ -51,6 +51,7 @@ void main() {
   vec3 color = lit > 0.1 ? mix(vBright, vec3(1.0), 0.65) : vBright;
   // The hilt is of its colour, the blade of light.
   if (vAt.x > 0.72) color = lit > 0.1 ? vBase : vBase * 0.65;
+  thinned(clearing() * uStrength);
   gl_FragColor = vec4(color, 1.0);
 }
 `;

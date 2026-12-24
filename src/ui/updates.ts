@@ -26,6 +26,17 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "1.35.0",
+    date: "2026-12-24",
+    name: "看得清",
+    news: [
+      { art: MENU_ICONS.eye, text: "招式放得再滿，畫面也不會燒成一片白" },
+      { art: HUD_ICONS.heart, text: "英雄身邊留一塊清楚的地方，找得到自己" },
+      { art: MENU_ICONS.flag, text: "敵人的警示線永遠蓋在你的招式上面" },
+      { art: WEAPON_ICONS.fireball, text: "暫停選單可以調「技能特效」的濃淡" },
+    ],
+  },
+  {
     version: "1.34.0",
     date: "2026-12-24",
     name: "裝備詞墜",

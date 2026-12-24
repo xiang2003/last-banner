@@ -167,7 +167,7 @@ void main() {
     float n = noise(vec2(u * vMore.y * 2.2 - uTime * 17.0, v * 2.0 + seed * 30.0));
     float body = step(d, 0.62 + 0.38 * n);
     float coil = line(v - 0.72 * sin(u * vMore.y * 2.6 - uTime * 20.0), 0.16);
-    light = d < 0.32 + 0.12 * n ? vec3(1.0) : d < 0.6 ? vBright : vDeep;
+    light = d < (0.32 + 0.12 * n) * (1.0 - 0.6 * uCrowd) ? vec3(1.0) : d < 0.6 ? vBright : vDeep;
     light = mix(light, vec3(1.0), coil * 0.7);
     a = max(body * (d < 0.6 ? 0.95 : 0.6), coil) * min(1.0, u * 24.0 + 0.4);
   } else {
@@ -179,7 +179,7 @@ void main() {
   }
   a *= vMore.x;
   if (a <= 0.0) discard;
-  gl_FragColor = vec4(light * a, cover * a);
+  gl_FragColor = shown(light, cover) * a * airy();
 }
 `;
 
@@ -342,6 +342,9 @@ export class Streaks extends InstanceRing {
     this.write(bits, now, x, 0.05, z, x, height, z, width, color, deep, life, alpha);
   }
 
+  /** How much of the field they have covered (m² × s), for whoever takes it down again. */
+  covered = 0;
+
   /** Where the last record written starts. */
   private at = 0;
 
@@ -363,6 +366,8 @@ export class Streaks extends InstanceRing {
     const o = this.take(now + life);
     const d = this.data;
     this.at = o;
+    const length = (bits & 15) === ARC ? 2 * Math.abs(y2) * z2 : Math.hypot(x2 - x1, y2 - y1, z2 - z1);
+    this.covered += 2 * length * width * life * alpha;
     d[o] = x1;
     d[o + 1] = y1;
     d[o + 2] = z1;

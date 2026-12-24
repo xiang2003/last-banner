@@ -265,6 +265,20 @@ export const MENU_ICONS = {
     ],
     palette: { k: OUTLINE, r: 0xd83a3a, w: 0xf0ead8, g: 0x9a94a4 },
   },
+  eye: {
+    rows: [
+      "....kkkkk....",
+      "..kkwwwwwkk..",
+      ".kwwwbbbwwwk.",
+      "kwwwbddhbwwwk",
+      "kwwwbdddbwwwk",
+      "kwwwbdddbwwwk",
+      ".kwwwbbbwwwk.",
+      "..kkwwwwwkk..",
+      "....kkkkk....",
+    ],
+    palette: { k: OUTLINE, w: 0xf0ead8, b: 0x4a9ae0, d: 0x16324a, h: 0xffffff },
+  },
   /** Stands in for a portrait whose model is still on the way. */
   figure: {
     rows: [

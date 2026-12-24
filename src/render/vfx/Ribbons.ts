@@ -25,7 +25,7 @@ varying vec4 vTint;
 void main() {
   float heat = vTint.a * (1.0 - abs(vSide) * 0.8);
   if (heat < 0.1) discard;
-  gl_FragColor = vec4(ramp(heat, mix(vTint.rgb, vec3(1.0), 0.5), vTint.rgb), 0.35);
+  gl_FragColor = shown(ramp(heat, mix(vTint.rgb, vec3(1.0), 0.5), vTint.rgb), 0.35) * airy();
 }
 `;
 
