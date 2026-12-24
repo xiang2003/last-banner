@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { MenuCamera, menuPose, type MenuPose } from "./MenuCamera";
+import { MenuCamera, menuPose, strollPose, type MenuPose } from "./MenuCamera";
 
 const MENUS = ["title", "camp", "heroes", "stages"] as const;
 const SCREENS = [
@@ -11,12 +11,7 @@ const SCREENS = [
   [812, 375],
 ] as const;
 
-/** Where a point of the world lies in the picture, in shares from its top left corner. */
-function onScreen(menu: MenuCamera, point: THREE.Vector3) {
-  menu.camera.updateMatrixWorld(true);
-  const p = point.clone().project(menu.camera);
-  return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
-}
+const onScreen = (menu: MenuCamera, point: THREE.Vector3) => menu.onScreen(point);
 
 describe("MenuCamera", () => {
   const feet = new THREE.Vector3(12, 0, -7);
@@ -43,6 +38,32 @@ describe("MenuCamera", () => {
     menu.cut();
     menu.update(feet, { x: 0.2, feet: 0.8, height: 0.5 }, 1280, 800, 1 / 60);
     expect(onScreen(menu, feet).x).toBeCloseTo(0.2, 3);
+  });
+
+  it("finds the ground under a point of the picture, however one looks at it", () => {
+    for (const [width, height] of SCREENS)
+      for (const pose of [strollPose(width, height), menuPose("title", width, height)]) {
+        const menu = new MenuCamera();
+        menu.update(feet, pose, width, height, 0);
+        const seen = menu.onScreen(new THREE.Vector3(14, 0, -9));
+        const ground = menu.onGround(seen.x, seen.y);
+        expect(ground.x).toBeCloseTo(14, 3);
+        expect(ground.z).toBeCloseTo(-9, 3);
+      }
+  });
+
+  it("shows enough of the camp on every window, and figures one can still tell apart", () => {
+    for (const [width, height] of SCREENS) {
+      const pose = strollPose(width, height);
+      const menu = new MenuCamera();
+      menu.update(feet, pose, width, height, 0);
+      const across = menu.onGround(1, 0.5).x - menu.onGround(0, 0.5).x;
+      expect(across).toBeGreaterThan(9);
+      expect(across).toBeLessThan(23);
+      // In a picture some 270 lines high (more on an upright phone).
+      const lines = 270 * Math.max(1, height / width);
+      expect(pose.height * lines).toBeGreaterThan(24);
+    }
   });
 
   it("leaves the whole hero in the picture in every menu", () => {

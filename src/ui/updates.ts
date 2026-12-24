@@ -3,7 +3,7 @@ import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import { HUD_ICONS, type PixelArt } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { TORN_FLAG } from "../content/legacy";
-import { BLACK_FLAG, GUARD_SHIELD, MENU_ICONS } from "../content/menuIcons";
+import { BLACK_FLAG, GUARD_SHIELD, MENU_ICONS, recoloured } from "../content/menuIcons";
 import { HORSESHOE } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
 import { LIFE_SIGN, RIFT_ICON, RIFT_ICONS, TURNED_SIGN } from "../content/riftIcons";
@@ -23,6 +23,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.29.0",
+    date: "2026-12-24",
+    name: "走進營地",
+    news: [
+      { art: MENU_ICONS.campfire, text: "營地可以走進去了：想找誰就走過去" },
+      { art: MENU_ICONS.anvil, text: "買下的、贏來的，營地裡都看得到" },
+      { art: recoloured(MENU_ICONS.figure, { f: 0xf0c060 }), text: "請來的英雄圍著營火，各有話說" },
+      { art: MENU_ICONS.unknown, text: "聽仔細：有人知道戰場秘密的下落" },
+    ],
+  },
   {
     version: "1.28.0",
     date: "2026-12-24",

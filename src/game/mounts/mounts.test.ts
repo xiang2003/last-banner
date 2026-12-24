@@ -297,6 +297,16 @@ describe("riding", () => {
     expect(run.session.mounts.kneeling).toBeNull();
   });
 
+  it("no longer carries the hero once the run is put away", () => {
+    const { session, hero } = mounted("armoredGiant");
+    session.retreat();
+    // (The results still show how it ended.)
+    expect(session.mounts.riding).toBe("armoredGiant");
+    session.disband();
+    expect(session.mounts.riding).toBeNull();
+    expect(hero.guard).toBeNull();
+  });
+
   it("is told of when the run is over, and gone in the next", () => {
     const run = mounted("magmaColossus");
     const { session, hero } = run;

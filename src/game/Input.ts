@@ -3,6 +3,9 @@ const DOWN = ["KeyS", "ArrowDown"];
 const LEFT = ["KeyA", "ArrowLeft"];
 const RIGHT = ["KeyD", "ArrowRight"];
 const STICK_RADIUS = 50;
+/** A tap is no longer than this (ms), and moves no further (px). */
+const TAP_MS = 350;
+const TAP_MOVES = 14;
 
 export interface MoveVector {
   /** Screen right, in [-1, 1]. */
@@ -21,6 +24,8 @@ export class Input {
   private readonly stick = { id: -1, ox: 0, oy: 0, x: 0, y: 0 };
   private readonly base: HTMLDivElement;
   private readonly knob: HTMLDivElement;
+  /** A short touch or click on the picture that did not pull at the stick (window coordinates). */
+  onTap: ((x: number, y: number) => void) | null = null;
 
   constructor(surface: HTMLElement, overlay: HTMLElement) {
     this.base = overlay.appendChild(document.createElement("div"));
@@ -63,6 +68,15 @@ export class Input {
       this.stick.x = dx / STICK_RADIUS;
       this.stick.y = dy / STICK_RADIUS;
       this.drawStick();
+    });
+    let press = { id: -1, x: 0, y: 0, at: 0 };
+    surface.addEventListener("pointerdown", (e) => {
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp };
+    });
+    surface.addEventListener("pointerup", (e) => {
+      const { id, x, y, at } = press;
+      if (id !== e.pointerId || e.timeStamp - at > TAP_MS) return;
+      if (Math.hypot(e.clientX - x, e.clientY - y) < TAP_MOVES) this.onTap?.(e.clientX, e.clientY);
     });
     const end = (e: PointerEvent) => {
       if (e.pointerId === this.stick.id) this.releaseStick();

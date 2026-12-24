@@ -16,6 +16,7 @@ import {
 import type { RunBoosts } from "./content/armory";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { dailyBoosts } from "./content/daily";
+import { CAMP, CAMP_LOOK } from "./content/campGround";
 import { ENEMIES, ENEMY_INDEX, type EnemyId } from "./content/enemies";
 import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
 import { secretClearings } from "./content/secrets";
@@ -47,6 +48,7 @@ import { BannerView } from "./render/BannerView";
 import { TowerView, VOID } from "./render/TowerView";
 import { OmenView } from "./render/OmenView";
 import { ColossusView } from "./render/ColossusView";
+import { Campground } from "./render/camp/Campground";
 import { ChallengeView } from "./render/ChallengeView";
 import { GearView } from "./render/GearView";
 import { GeneralView } from "./render/GeneralView";
@@ -463,6 +465,38 @@ async function main(): Promise<void> {
     omenView.reset();
     follow.snapTo(hero.position);
   };
+  /** The battlefield as it is while nobody fights: everything in its place, in its own light. */
+  const tidy = () => {
+    outside.visible = landmarks.visible = true;
+    scene.background = sky;
+    elsewhere = false;
+    for (const object of worlds.values()) object.visible = false;
+    const scenery = sceneries.get(dressed!);
+    if (scenery) scenery.visible = true;
+    ground.object.position.set(0, 0, 0);
+    dress(STAGES[dressed!].look);
+  };
+  const campground = new Campground({
+    scene,
+    hero,
+    assets,
+    camera: menuCamera,
+    progress,
+    sceneryModels,
+    move: (toCamp) => {
+      tidy();
+      follow.snapTo(hero.position);
+      if (!toCamp) return;
+      const scenery = sceneries.get(dressed!);
+      if (scenery) scenery.visible = false;
+      ground.object.position.set(CAMP.place.x, 0, CAMP.place.z);
+      dress(CAMP_LOOK);
+    },
+    fresh: (object) => {
+      inMenus(object);
+      void renderer.compileAsync(object, menuCamera.camera, scene);
+    },
+  });
   session.onRestart = () => {
     mood.reset();
     omenView.reset();
@@ -557,6 +591,7 @@ async function main(): Promise<void> {
     camp.hide();
     heroes.hide();
     stages.hide();
+    campground.leave();
     const needs = needsOf(id, stageId, endless);
     if (!assets.ready(needs)) {
       mode = "loading";
@@ -601,8 +636,10 @@ async function main(): Promise<void> {
   };
   const showMenu = (next: "title" | "camp" | "heroes" | "stages", notice = "") => {
     if (next === "heroes" && (mode === "title" || mode === "camp")) heroesFrom = mode;
+    const from = mode === "run" ? "field" : mode === "title" ? "title" : "menu";
     if (mode === "run") {
-      // Back from the field: on their feet again, where a run begins.
+      // Back from the field: on their own feet again, where a run begins.
+      session.disband();
       hero.position.set(0, 0, 0);
       hero.reset();
       menuCamera.cut();
@@ -610,8 +647,17 @@ async function main(): Promise<void> {
       feel.clear();
       fxPool.clear();
       effects.sweep();
+      omenView.reset();
+      tidy();
     }
     mode = next;
+    if (next !== "camp" && next !== "title") campground.leave();
+    if (next === "camp" || next === "title") {
+      // Whoever was looked at on the hero select has gone again.
+      const own = progress.heroOpen(progress.data.hero) ? progress.data.hero : HERO_IDS[0];
+      if (assets.heroReady(own)) wearHero(own);
+      else void assets.loadHero(own).then(() => (mode === "camp" || mode === "title") && wearHero(own));
+    }
     pause.enabled = false;
     ui.visible = false;
     hint.style.display = "none";
@@ -619,9 +665,13 @@ async function main(): Promise<void> {
     camp.hide();
     heroes.hide();
     stages.hide();
-    if (next === "title") title.show();
-    else if (next === "camp") camp.show(notice);
-    else if (next === "heroes") heroes.show();
+    if (next === "title") {
+      campground.front();
+      title.show();
+    } else if (next === "camp") {
+      campground.enter(from);
+      camp.show(notice);
+    } else if (next === "heroes") heroes.show();
     else stages.show();
   };
   session.onEnd = (report) => {
@@ -697,9 +747,16 @@ async function main(): Promise<void> {
     app,
     progress,
     portraits,
-    { start: () => showMenu("heroes"), back: () => showMenu("title"), ending: () => ending.show() },
+    {
+      start: () => showMenu("heroes"),
+      back: () => showMenu("title"),
+      ending: () => ending.show(),
+      board: () => board.open(),
+      changed: () => campground.grow(),
+    },
     sfx,
   );
+  campground.walk.onArrive = (spot) => camp.use(spot);
   const heroes = new HeroSelect(
     app,
     progress,
@@ -760,6 +817,11 @@ async function main(): Promise<void> {
   showMenu("title");
 
   const input = new Input(renderer.domElement, app);
+  input.onTap = (x, y) => {
+    if (mode !== "camp" || camp.reading) return;
+    const { left, top, width, height } = renderer.domElement.getBoundingClientRect();
+    campground.tap((x - left) / width, (y - top) / height);
+  };
   input.onPress("KeyH", () => hud.toggle());
   input.onPress("KeyT", () => {
     if (mode === "run" && session.state === "playing") session.tower.ask();
@@ -958,7 +1020,9 @@ async function main(): Promise<void> {
       hero.immortal = god;
     }
     profile.begin();
-    session.update(simDt, mode !== "run" ? STILL : autoplay ? move : input.read(move));
+    // (In the camp the hero goes by the camp's own rules.)
+    if (!campground.inside)
+      session.update(simDt, mode !== "run" ? STILL : autoplay ? move : input.read(move));
     profile.mark("sim");
     // The keys are told while a run begins; after that the line is only in the way.
     hint.classList.toggle("told", mode === "run" && session.elapsed > HINT_SECONDS);
@@ -978,7 +1042,7 @@ async function main(): Promise<void> {
     rivalView.update(time.value);
     guardView.update(time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
-    omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
+    if (mode === "run") omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
     // In the menus the hero wears what the camp has on now; a run keeps what it set out with.
     if (mode !== "run" && mode !== "loading") gearView.wear(wornPieces(progress.data.forge));
     if (!pause.paused) waves += dt;
@@ -999,8 +1063,11 @@ async function main(): Promise<void> {
       if (cast.size > 0) shadows.set(shadow++, cast.x, cast.z, cast.size);
     const menu = mode === "run" || mode === "loading" ? null : mode;
     const giant = session.colossus;
-    if (menu) shadows.commit(shadow);
-    else {
+    if (menu) {
+      if (campground.inside)
+        for (const { x, z, size } of campground.view.shadows) shadows.set(shadow++, x, z, size);
+      shadows.commit(shadow);
+    } else {
       if (giant.stands) shadows.set(shadow++, giant.x, giant.z, giant.radius * 3);
       else for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
       shadows.commit(shadows.crowd(shadow, swarm, time.value));
@@ -1012,7 +1079,15 @@ async function main(): Promise<void> {
     follow.update(hero.position, dt);
     const { x: groundX, z: groundZ } = ground.object.position;
     ground.follow(hero.position.x - groundX, hero.position.z - groundZ);
-    if (menu) {
+    if (menu === "camp") {
+      const goes = board.visible ? STILL : input.read(move);
+      campground.update(dt, goes, camp.reading, view.width, view.height);
+      camp.mark(campground.sign, campground.words);
+      view.shift(0, 0);
+    } else if (menu === "title") {
+      campground.rest(dt, view.width, view.height);
+      view.shift(0, 0);
+    } else if (menu) {
       hero.pose(dt);
       menuCamera.update(hero.position, menuPose(menu, innerWidth, innerHeight), view.width, view.height, dt);
       view.shift(0, 0);

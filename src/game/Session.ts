@@ -1219,6 +1219,12 @@ export class Session {
     this.onEnd?.(this.report());
   }
 
+  /** The run has been shown to its end and is put away: nobody carries the hero or goes with them any more. */
+  disband(): void {
+    this.mounts.reset();
+    this.generals.reset();
+  }
+
   /** What the hero fights with, most damage first. */
   private weaponsByDamage(): WeaponId[] {
     const dealt = new Map<string, number>(this.meter.list("weapon").map((r) => [r.id, r.damage]));

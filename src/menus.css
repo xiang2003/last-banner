@@ -67,12 +67,14 @@
   gap: 16px;
   padding: calc(var(--edge-top) + 11vh) calc(var(--edge-right) + 16px) calc(var(--edge-bottom) + 6vh)
     calc(var(--edge-left) + 16px);
+  /* (Behind it is the camp's fire: the name stands on the night above it.) */
   background: linear-gradient(
     to bottom,
-    rgb(8 6 12 / 0.55),
-    rgb(8 6 12 / 0.1) 36%,
-    rgb(8 6 12 / 0.1) 58%,
-    rgb(8 6 12 / 0.72) 84%
+    rgb(8 6 12 / 0.86),
+    rgb(8 6 12 / 0.66) 21%,
+    rgb(8 6 12 / 0.06) 38%,
+    rgb(8 6 12 / 0.06) 58%,
+    rgb(8 6 12 / 0.78) 84%
   );
 }
 
@@ -1228,6 +1230,164 @@
   box-shadow: var(--ui-depth);
 }
 
+/* No page is open: the hero walks about, and only the bar with the pictures is left. */
+.menu-camp.walking {
+  align-items: center;
+  justify-content: flex-start;
+  pointer-events: none;
+  background: none;
+}
+
+.menu-camp.walking .camp-panel {
+  width: min(860px, 100%);
+  height: auto;
+  padding: 0;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.menu-camp.walking :is(.camp-body, .camp-page, .camp-books, .camp-means) {
+  display: none !important;
+}
+
+.menu-camp.walking :is(.camp-head button, .camp-tab) {
+  pointer-events: auto;
+}
+
+/* One sees where one is. */
+.menu-camp.walking .camp-title {
+  visibility: hidden;
+}
+
+.menu-camp.walking .camp-tabs {
+  justify-content: center;
+  border-bottom: none;
+}
+
+.menu-camp.walking .camp-tab {
+  padding: 7px 10px;
+  background: rgb(15 11 20 / 0.72);
+  border: 1px solid rgb(138 106 58 / 0.55);
+  border-radius: 10px;
+}
+
+.menu-camp.walking .camp-tab:hover {
+  border-color: var(--ui-gold);
+}
+
+.menu-camp.walking .camp-tab span {
+  display: none;
+}
+
+.menu-camp.walking .camp-tab-icon {
+  filter: none;
+}
+
+.menu-camp.walking .camp-notice {
+  align-self: center;
+  background: rgb(15 11 20 / 0.82);
+}
+
+/* Over the place the hero has come up to: what it is, and the way in. */
+.camp-sign,
+.camp-words {
+  position: absolute;
+  z-index: 1;
+  visibility: hidden;
+  opacity: 0;
+  transform: translate(-50%, -100%) scale(0.9);
+  transition:
+    opacity 0.14s,
+    transform 0.14s;
+}
+
+.camp-sign.on,
+.camp-words.on {
+  visibility: visible;
+  opacity: 1;
+  transform: translate(-50%, -100%);
+}
+
+.camp-sign {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 10px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffe08a;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  background: linear-gradient(180deg, #5a4527, #33261f);
+  border: 1px solid var(--ui-gold);
+  border-radius: 10px;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.6);
+}
+
+.camp-sign-icon {
+  width: auto;
+  height: 22px;
+  image-rendering: pixelated;
+}
+
+.camp-sign .key {
+  padding: 1px 7px;
+  font-size: 12px;
+  color: #1a1206;
+  background: #ffe08a;
+  border-radius: 5px;
+}
+
+.camp-words {
+  max-width: min(300px, 78vw);
+  width: max-content;
+  padding: 7px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #2a1c0c;
+  text-align: center;
+  pointer-events: none;
+  background: #f0dcae;
+  border: 2px solid #5a3a1c;
+  border-radius: 9px;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.5);
+}
+
+.camp-hint {
+  position: absolute;
+  bottom: calc(var(--edge-bottom) + 14px);
+  left: 50%;
+  display: none;
+  padding: 5px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+  background: rgb(15 11 20 / 0.72);
+  border-radius: 999px;
+  transform: translateX(-50%);
+  transition: opacity 0.8s;
+}
+
+.menu-camp.walking .camp-hint {
+  display: block;
+}
+
+.camp-hint.told {
+  opacity: 0;
+}
+
+.camp-hint .key {
+  font-size: inherit;
+}
+
+/* Its sign stands under what a keeper says. */
+.camp-words.over {
+  margin-top: -44px;
+}
+
 .camp-head {
   display: flex;
   align-items: center;
@@ -2008,6 +2168,13 @@
   .title-buttons .menu-button {
     flex: 1;
     min-width: 0;
+    white-space: nowrap;
+  }
+
+  /* (A narrow window has no room for the shortcuts beside the words.) */
+  .title-buttons .key,
+  .camp-panel .key {
+    display: none;
   }
 
   .title-daily {

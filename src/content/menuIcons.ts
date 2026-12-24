@@ -169,6 +169,23 @@ export const MENU_ICONS = {
     ],
     palette: { k: OUTLINE, y: 0xffd878, r: 0xc84a3a, w: 0xe8dcc0 },
   },
+  campfire: {
+    rows: [
+      ".....r.....",
+      "....rr.....",
+      "....rrr..r.",
+      "..r.rorr.r.",
+      "..rrroorrr.",
+      ".rroooyorr.",
+      ".rooyyyyor.",
+      "..royyyor..",
+      ".kkkyyykkk.",
+      "kbbbkkkbbbk",
+      "kkkbbbbbkkk",
+      "..kkkkkkk..",
+    ],
+    palette: { k: OUTLINE, r: 0xd8432a, o: 0xf59a34, y: 0xffe28a, b: 0x8a5a34 },
+  },
   anvil: {
     rows: [
       ".......kkk.",
