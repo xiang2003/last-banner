@@ -3,6 +3,7 @@ import { ACHIEVEMENTS } from "./achievements";
 import { SYNERGY_IDS } from "./army";
 import { BLESSING_ICONS, BOOST_ICONS, CURSE_ICONS } from "./cardIcons";
 import { ENEMIES } from "./enemies";
+import { GEAR_ICONS, MATERIAL_ICONS, SLOT_ICONS } from "./gearIcons";
 import { SYNERGY_ICONS, type PixelArt } from "./icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "./loadoutIcons";
 import { MENU_ICONS, mainColour, recoloured } from "./menuIcons";
@@ -27,6 +28,12 @@ describe("icons", () => {
 
   it("the menus' and the cards' drawings are well-formed", () => {
     expect([MENU_ICONS, CURSE_ICONS, BOOST_ICONS, BLESSING_ICONS].flatMap(flawsOf)).toEqual([]);
+  });
+
+  it("equipment and what it is made of are drawn well, and no two pieces alike", () => {
+    expect([GEAR_ICONS, SLOT_ICONS, MATERIAL_ICONS].flatMap(flawsOf)).toEqual([]);
+    const drawings = Object.values(GEAR_ICONS).map(({ rows }) => rows.join("\n"));
+    expect(new Set(drawings).size).toBe(drawings.length);
   });
 
   it("every achievement has a picture: a drawing, or an enemy there is", () => {

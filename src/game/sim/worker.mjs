@@ -14,7 +14,7 @@ const { module: run } = await runnerImport(entry, {
 
 parentPort.on("message", ({ id, job }) => {
   try {
-    const { picks, seed, hero, stage, endless, rank, towerAt, banner, onFoot, generals, rifts } = job;
+    const { picks, seed, hero, stage, endless, rank, towerAt, banner, onFoot, generals, rifts, gear } = job;
     const result = run.play(
       picks,
       seed,
@@ -27,6 +27,7 @@ parentPort.on("message", ({ id, job }) => {
       onFoot,
       generals,
       rifts,
+      gear,
     );
     parentPort.postMessage({ id, result });
   } catch (error) {

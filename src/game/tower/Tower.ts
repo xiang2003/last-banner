@@ -1,6 +1,7 @@
 import { ARMY } from "../../content/army";
 import { ENEMIES, ENEMY_INDEX } from "../../content/enemies";
 import { fusionDef } from "../../content/fusions";
+import { yieldText } from "../../content/gear";
 import {
   BLESSED,
   BLESSING_IDS,
@@ -442,7 +443,7 @@ export class Tower {
     relics.magnetAll();
     this.rewardAt = now + TOWER.restFor;
     this.gatherUntil = 0;
-    this.host.announce(`第 ${n} 層通過！`);
+    this.host.announce(`第 ${n} 層通過！帶走${yieldText(n).join("、")}`);
     cues?.emit("towerClear", hero.position.x, hero.position.z, TOWER.radius, n);
   }
 

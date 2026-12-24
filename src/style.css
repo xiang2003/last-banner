@@ -1208,6 +1208,13 @@ body {
   --rim: var(--ui-gold);
 }
 
+/* 衝鋒旗: the next change of formation sounds the charge. */
+.ui-formation.primed {
+  --rim: #ffb040;
+
+  filter: drop-shadow(0 0 6px rgb(255 176 64 / 0.75));
+}
+
 /* 登塔 stands above the dials while the gate is open. */
 .ui-pill {
   position: absolute;
@@ -1647,6 +1654,37 @@ body {
 .ui-merit-endless {
   font-size: 13px;
   color: #e2b8ff;
+}
+
+/* What the run brought back for the craftsman. */
+.ui-loot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.ui-loot-piece {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.gear-tile {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: color-mix(in srgb, var(--quality) 30%, #17121d);
+  border: 1px solid var(--quality);
+  border-radius: 5px;
+}
+
+.gear-tile-icon {
+  height: 22px;
+  image-rendering: pixelated;
 }
 
 .ui-merit-notes {

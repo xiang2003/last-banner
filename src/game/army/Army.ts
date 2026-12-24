@@ -22,6 +22,7 @@ import {
 import type { Banners } from "../Banners";
 import type { Effects } from "../../render/Effects";
 import type { CueName, Cues } from "../cues";
+import { GEAR_RULES } from "../../content/gear";
 import { AWAKEN } from "../../content/upgrades";
 import { defaultRng, type Rng } from "../../util/rng";
 import type { Blockers, EnemySwarm } from "../EnemySwarm";
@@ -212,6 +213,11 @@ export class Army {
   /** 衝鋒號: when the horn sounds next, and until when the soldiers attack faster. */
   private hornAt = 0;
   private hornUntil = -Infinity;
+  /** 衝鋒旗 and 殉旗: until when the whole army attacks faster, and how much. */
+  private chargeUntil = -Infinity;
+  private chargeMul = 1;
+  /** 殉旗: a soldier's fall hurts the enemies around it and has the others attack so much faster. */
+  martyr: { damage: number; fury: number } | null = null;
   /** 靜默: every soldier's attack speed is multiplied by this while the omen holds. */
   fury = 1;
   /** 萬軍化身: the giant the soldiers are in now. They are nowhere on the field, and nothing hurts them. */
@@ -497,6 +503,7 @@ export class Army {
     this.within = null;
     this.hornAt = 0;
     this.hornUntil = -Infinity;
+    this.chargeUntil = -Infinity;
     for (const s of this.soldiers) this.group.remove(s.object);
     this.soldiers = [];
     this.aura.clear();
@@ -627,7 +634,14 @@ export class Army {
     }
     this.opts.cues?.emit("soldierDown", s.position.x, s.position.z);
     if (this.upgrades.medic) this.firstAid(s);
-    if (this.tier.dwarf >= 3 && this.swarm) this.blast(s, this.swarm);
+    if (this.tier.dwarf >= 3 && this.swarm)
+      this.blast(s, this.swarm, SYNERGY.dwarfBlastDamage, SYNERGY.dwarfBlastRadius);
+    if (this.martyr && this.swarm) {
+      const { radius, seconds } = GEAR_RULES.martyr;
+      this.blast(s, this.swarm, this.martyr.damage, radius);
+      this.chargeMul = this.martyr.fury;
+      this.chargeUntil = now + seconds;
+    }
   }
 
   /** 戰地急救: when a soldier falls, those standing near it are patched up. */
@@ -642,17 +656,18 @@ export class Army {
   }
 
   /** Dwarven powder keg: a fallen soldier takes the enemies around it down with it. */
-  private blast(s: Soldier, swarm: EnemySwarm): void {
+  /** It takes the enemies around it along. */
+  private blast(s: Soldier, swarm: EnemySwarm, damage: number, radius: number): void {
     const x = s.position.x;
     const z = s.position.z;
     this.hitBy = s;
-    this.hitDamage = SYNERGY.dwarfBlastDamage * ARMY.starMul[s.star - 1] * this.upgrades.damageMul;
+    this.hitDamage = damage * ARMY.starMul[s.star - 1] * this.upgrades.damageMul;
     this.hitX = x;
     this.hitZ = z;
     this.hitRoot = 0;
     this.hitShove = 0;
-    swarm.forEachAliveInRadius(x, z, SYNERGY.dwarfBlastRadius, this.hitOne);
-    this.opts.cues?.emit("fireballBlast", x, z, SYNERGY.dwarfBlastRadius);
+    swarm.forEachAliveInRadius(x, z, radius, this.hitOne);
+    this.opts.cues?.emit("fireballBlast", x, z, radius);
   }
 
   /** Share of damage soldier `s` takes: formation, kingdom armour, its own armour, rune auras. */
@@ -665,6 +680,13 @@ export class Army {
       mul *= guard.damageTakenMul;
     }
     return mul * this.auraBonus(s, "damageTaken");
+  }
+
+  /** 衝鋒旗: everybody attacks `mul` times as fast until then. */
+  charge(mul: number, until: number): void {
+    this.chargeMul = mul;
+    this.chargeUntil = until;
+    this.opts.cues?.emit("warhorn", this.heroX, this.heroZ);
   }
 
   /** Whether 衝鋒號's horn is speeding the soldiers up now. */
@@ -1443,6 +1465,7 @@ export class Army {
     if (this.warBanners?.guards(s.position.x, s.position.z)) mul *= this.warBanners.def!.guardSpeed;
     mul *= this.upgrades.attackSpeedMul ?? 1;
     if (now < this.hornUntil) mul *= AWAKEN.warhorn.attackSpeedMul;
+    if (now < this.chargeUntil) mul *= this.chargeMul;
     mul *= this.fury;
     return mul * this.auraBonus(s, "attackSpeed");
   }

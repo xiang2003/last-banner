@@ -1,3 +1,4 @@
+import type { PixelArt } from "../../content/icons";
 import { MENU_ICONS } from "../../content/menuIcons";
 import { artImage } from "../art";
 import { button, el } from "../dom";
@@ -33,14 +34,31 @@ export function finished(panel: HTMLElement, text: string): void {
   el(row, "span", "", text);
 }
 
-/** The button that buys it; while the merit does not reach, it says how much is missing. */
-export function price(panel: HTMLElement, verb: string, cost: number, merit: number, buy: () => void): void {
+/** A part of a price: of what, how much, and how much there is. */
+export interface Due {
+  art: PixelArt;
+  name: string;
+  cost: number;
+  have: number;
+}
+
+/** A price in 戰功 alone. */
+export const inMerit = (cost: number, have: number): Due[] => [
+  { art: MENU_ICONS.medal, name: "戰功", cost, have },
+];
+
+/** The button that buys it; while something does not reach, it says how much is missing. */
+export function price(panel: HTMLElement, verb: string, dues: readonly Due[], buy: () => void): void {
   const b = button(panel, "menu-button primary camp-buy", "", buy);
   el(b, "span", "", verb);
-  b.append(artImage(MENU_ICONS.medal, "chip-icon", "戰功"));
-  el(b, "span", "", String(cost));
-  b.disabled = cost > merit;
-  if (b.disabled) el(panel, "div", "camp-short", `還差 ${cost - merit} 戰功`);
+  for (const { art, name, cost } of dues) {
+    b.append(artImage(art, "chip-icon", name));
+    el(b, "span", "", String(cost));
+  }
+  const short = dues.filter(({ cost, have }) => cost > have);
+  b.disabled = short.length > 0;
+  if (b.disabled)
+    el(panel, "div", "camp-short", `還差 ${short.map((d) => `${d.cost - d.have} ${d.name}`).join("、")}`);
 }
 
 /** How far along something is: a bar with the numbers on it. */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { yieldText } from "../../content/gear";
 import { NO_BOOSTS } from "../../content/armory";
 import { describeOffer } from "../progression";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX } from "../../content/enemies";
@@ -285,6 +286,7 @@ describe("inside the tower", () => {
     expect(hero.hp).toBeCloseTo(20 + (hero.maxHp - 20) * TOWER.heal, 0);
     expect(s.alive).toBe(true);
     expect(session.tower.cleared).toBe(1);
+    expect(session.announcement).toBe(`第 1 層通過！帶走${yieldText(1).join("、")}`);
     expect(run.cues.count("towerClear")).toBe(1);
     toPanel(run);
     const next = session.tower.ahead;

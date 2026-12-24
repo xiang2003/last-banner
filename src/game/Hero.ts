@@ -84,6 +84,11 @@ export class Hero {
   /** Told when 天使之翼 lifts the hero (the session strikes the holy blast). */
   onWings?: () => void;
   private winged = false;
+  /** 涅槃甲: once a run, rise from a killing blow after all the others; null when not worn. */
+  phoenix: { hpShare: number; invulnerable: number } | null = null;
+  private risen = false;
+  /** Told of every blow that got through (回擊甲); null when nobody asks. */
+  onHurt: ((now: number) => void) | null = null;
   /** Seconds the hero has kept moving (for 疾風步). */
   private movedFor = 0;
   /** When 疾風步 may dodge again. */
@@ -179,6 +184,7 @@ export class Hero {
     this.movedFor = 0;
     this.dodgeAt = 0;
     this.rallied = false;
+    this.risen = false;
     this.extinguish();
     this.position.set(0, 0, 0);
     this.seat(0, 0, 0);
@@ -219,13 +225,14 @@ export class Hero {
       this.cues?.emit("heroHurt", this.position.x, this.position.z, 0, amount - absorbed);
     this.invulnerableUntil = now + this.stats.invulnerableFor;
     this.hurtUntil = now + HURT_FLASH;
+    this.onHurt?.(now);
     if (this.hp <= 0) this.fall(now);
     return true;
   }
 
   /**
    * HP reached 0: a soldier may take the blow (the kingdom's last stand), else 不屈 gets the hero
-   * back up once a run, else 天使之翼 does, else the hero dies.
+   * back up once a run, else 天使之翼 does, else 涅槃甲, else the hero dies.
    */
   private fall(now: number): void {
     if (this.immortal) {
@@ -249,6 +256,14 @@ export class Hero {
       this.extinguish();
       this.cues?.emit("heroWings", this.position.x, this.position.z);
       this.onWings?.();
+      return;
+    }
+    if (this.phoenix && !this.risen) {
+      this.risen = true;
+      this.hp = Math.round(this.maxHp * this.phoenix.hpShare);
+      this.invulnerableUntil = now + this.phoenix.invulnerable;
+      this.extinguish();
+      this.cues?.emit("heroRally", this.position.x, this.position.z);
       return;
     }
     this.extinguish();

@@ -6,6 +6,7 @@
  */
 
 import { FACTIONS, SOLDIERS, type FactionId, type SoldierDef, type SoldierId } from "./army";
+import type { WornGear } from "./gear";
 import type { StageId } from "./stages";
 
 /** What the camp hands to the next run. Multipliers (`…Mul`) start at 1, counts at 0. */
@@ -34,6 +35,8 @@ export interface RunBoosts {
   soldiers: readonly SoldierId[];
   /** Stages won: their bosses join endless mode's rotation. */
   cleared: readonly StageId[];
+  /** 裝備: the craftsman's pieces the hero sets out with. */
+  gear: readonly WornGear[];
 }
 
 export const NO_BOOSTS: RunBoosts = {
@@ -52,6 +55,7 @@ export const NO_BOOSTS: RunBoosts = {
   factions: [],
   soldiers: [],
   cleared: [],
+  gear: [],
 };
 
 /** How a run earns merit. A loss still pays for the time and kills it got (about half a win). */

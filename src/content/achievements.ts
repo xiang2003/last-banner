@@ -2,6 +2,8 @@ import type { RunReport } from "../game/Session";
 import type { SaveData } from "../meta/Progress";
 import type { EnemyId } from "./enemies";
 import { FUSION_ICONS } from "./fusionIcons";
+import { FORGE_TOP, GEAR_SLOTS } from "./gear";
+import { GEAR_ICONS, MATERIAL_ICONS } from "./gearIcons";
 import { HERO_IDS } from "./heroes";
 import { FLAME_ICON, HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "./icons";
 import { TORN_FLAG } from "./legacy";
@@ -325,6 +327,33 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     merit: 300,
     goal: 12,
     count: highestFloor,
+  },
+  {
+    id: "outfitted",
+    name: "全副武裝",
+    art: GEAR_ICONS.bulwark,
+    text: "旗、甲、符各穿一件，打完一局",
+    merit: 80,
+    goal: GEAR_SLOTS.length,
+    count: (save) => Object.keys(save.forge.worn).length,
+  },
+  {
+    id: "legendary",
+    name: "神兵天降",
+    art: GEAR_ICONS.phoenix,
+    text: "擁有一件傳說裝備",
+    merit: 200,
+    goal: 1,
+    count: (save) => Number(save.forge.pieces.some((p) => p.quality === 3)),
+  },
+  {
+    id: "masterSmith",
+    name: "百鍊成鋼",
+    art: MATERIAL_ICONS.hammer,
+    text: `工匠升到 Lv ${FORGE_TOP}`,
+    merit: 300,
+    goal: FORGE_TOP,
+    count: (save) => save.forge.level,
   },
 ];
 

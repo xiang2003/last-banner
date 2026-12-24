@@ -22,6 +22,8 @@ import type { RunOutcome } from "../meta/Progress";
 import { shortNumber } from "../util/format";
 import { clock } from "./dom";
 import { isFusion } from "../game/fusion";
+import type { Loot } from "../meta/forge";
+import { gearName } from "./gearUi";
 
 /** The name a damage source goes by in the end-of-run table: ✦ an evolved form, ◆ a fused skill, ✧ an awakening. */
 export function sourceName(s: Session, r: MeterRow): string {
@@ -68,6 +70,16 @@ export function riftText({ id, score, stars }: RiftRecord): string {
   return `異界・${name} ${"★".repeat(stars)}${"☆".repeat(3 - stars)}　${counts} ${score}`;
 }
 
+/** What the run brought back for the craftsman, if anything. */
+function lootText({ iron, core, pieces }: Loot): string[] {
+  const got = [
+    ...(iron > 0 ? [`天鐵 ${iron}`] : []),
+    ...(core > 0 ? [`塔心 ${core}`] : []),
+    ...pieces.map(gearName),
+  ];
+  return got.length > 0 ? [`帶回：${got.join("、")}`] : [];
+}
+
 /** A damage rate: whole and shortened from 10 up, one decimal below. */
 export function dpsText(v: number): string {
   return v >= 10 ? shortNumber(v) : v.toFixed(1);
@@ -94,6 +106,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   ];
   if (s.tower.record) lines.push(towerText(s.tower.record));
   lines.push(...s.rift.past.map(riftText));
+  if (outcome) lines.push(...lootText(outcome.loot));
   if (s.mode.daily) lines.push(`詛咒：${dailyCurseText(dailyFor(s.mode.daily.date))}`);
   const weapons = [...s.weaponLevels()].map(([id, level]) => {
     const fusion = s.fusedSkill(id);
@@ -113,6 +126,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   if (army.length > 0) lines.push(`軍隊：${army.join("、")}`);
   if (s.loadout.blessings.length > 0)
     lines.push(`塔之恩賜：${s.loadout.blessings.map((b) => BLESSINGS[b].name).join("、")}`);
+  if (s.boosts.gear.length > 0) lines.push(`裝備：${s.boosts.gear.map(gearName).join("、")}`);
   if (s.boons.length > 0) lines.push(`秘能：${s.boons.map((b) => BOONS[b].name).join("、")}`);
 
   const total = s.meter.total;
