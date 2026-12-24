@@ -585,6 +585,35 @@ export const SOUNDS = {
     );
   }),
 
+  // The puppets' band: a hop, a wooden block for every head, and the little gong the house shouts to.
+  puppetHop: sfx(
+    0.14,
+    2,
+    0.05,
+    (v) => tone(v, { type: "triangle", freq: 260, to: 520, decay: 0.08, gain: 0.07 }),
+    0.12,
+  ),
+  puppetKnock: sfx(0.2, 4, 0.05, (v) => {
+    tone(v, { type: "sine", freq: 1180, to: 980, decay: 0.05, gain: 0.16 });
+    tone(v, { type: "triangle", freq: 590, decay: 0.07, gain: 0.12 });
+    noise(v, { filter: "bandpass", freq: 2600, q: 5, decay: 0.02, gain: 0.12 });
+  }),
+  puppetGong: sfx(0.7, 1, 0.3, (v) => {
+    tone(v, { type: "square", freq: 620, to: 880, attack: 0.01, decay: 0.32, gain: 0.05 });
+    tone(v, { type: "sine", freq: 1310, to: 1720, decay: 0.42, gain: 0.07 });
+    noise(v, { filter: "bandpass", freq: 3400, q: 1.2, decay: 0.3, gain: 0.08 });
+    noise(v, {
+      filter: "bandpass",
+      freq: 900,
+      to: 1300,
+      q: 1,
+      at: 0.05,
+      attack: 0.08,
+      decay: 0.4,
+      gain: 0.07,
+    });
+  }),
+
   // 萬軍化身: the army called together, the giant's coming, its blows, and its end.
   colossusCall: sfx(
     0.9,

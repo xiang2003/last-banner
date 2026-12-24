@@ -147,6 +147,16 @@ export class Rift {
     this.onMove?.();
   }
 
+  /** How wide the hero is in there (m). */
+  get body(): number {
+    return this.world?.body ?? RIFT.body;
+  }
+
+  /** The hero's button is pressed in there. */
+  press(): void {
+    if (this.inside) this.world?.press?.();
+  }
+
   /** Where a player in there would run now (null: to where they stand thickest). */
   lure(): Spot | null {
     return this.world?.lure(this.c) ?? null;

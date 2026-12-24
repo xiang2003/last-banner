@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { ENEMY_INDEX, type EnemyId } from "../content/enemies";
-import { RIFT, RIFTS, type RiftId } from "../content/rifts";
+import { RIFT, RIFTS, type RiftId, type Shot } from "../content/rifts";
 import type { Cues } from "../game/cues";
 import type { UnitSource } from "../assets/unitLoader";
 import type { EnemySwarm } from "../game/EnemySwarm";
@@ -59,6 +59,7 @@ export class RiftShow {
     this.view.wear(source);
     this.ground = createGround(RIFTS[id].look);
     this.ground.object.position.y = 0.004;
+    this.ground.object.visible = !RIFTS[id].shot;
     this.group.add(this.ground.object, this.hazardView.group, this.models.group, this.view.group);
     this.begin();
   }
@@ -74,6 +75,21 @@ export class RiftShow {
     const world = (sight.world = createWorld(this.id));
     swarm.heading = world.heading && ((i, way) => world.heading!(i, way));
     world.start(c);
+  }
+
+  /** How wide the hero is in there (m). */
+  get body(): number {
+    return this.sight.world.body ?? RIFT.body;
+  }
+
+  /** How it is looked at, if not as a battlefield is. */
+  get shot(): Shot | null {
+    return RIFTS[this.id].shot ?? null;
+  }
+
+  /** The camera is at `x` now. */
+  stage(x: number): void {
+    this.view.stage(x);
   }
 
   /** To where a player would run, or on as before. */

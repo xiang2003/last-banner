@@ -17,6 +17,7 @@ const RIFT_TONES: Readonly<Record<RiftId, Tone>> = {
   maze: TONES.storm,
   overlord: TONES.arcane,
   gates: TONES.wind,
+  puppets: TONES.holy,
 };
 const toneAt = (index: number) => RIFT_TONES[RIFT_IDS[Math.round(index) % RIFT_IDS.length]];
 
@@ -72,6 +73,15 @@ const STEAM = sparkLook({
   life: 0.9,
   size: 0.3,
   endSize: 0.7,
+});
+/** Gold paper, thrown before the cloth. */
+const PAPERS = sparkLook({
+  color: 0xffa838,
+  endColor: 0xffe89a,
+  life: 0.6,
+  size: 0.16,
+  gravity: 9,
+  solid: true,
 });
 const EMBER = sparkLook({ color: 0xecc8ff, endColor: 0x6b2cc0, life: 0.6, size: 0.18, endSize: 0.04 });
 
@@ -244,6 +254,28 @@ export const RIFT_SPECTACLES: Record<RiftCue, Spectacle> = {
     play(fx, x, z) {
       fx.mark(MARK.shock, x, z, 2.4, 0.4, TONES.arcane, { from: 0.2, param: 0.18 });
       fx.burst(CHIPS, 12, x, 0.6, z, 4.5, 4);
+    },
+  },
+  riftSpring: {
+    play(fx, x, z) {
+      fx.burst(DUST, 2, x, 0.1, z, 1.4, 0.5);
+    },
+  },
+  riftHead: {
+    most: 3,
+    play(fx, x, z, y, row) {
+      fx.burst(PAPERS, Math.min(12, 4 + row), x, y, z, 3, 3);
+    },
+  },
+  riftLantern: {
+    most: 3,
+    play(fx, x, z, y, row) {
+      fx.burst(GLINTS, 10 + Math.min(10, row), x, y, z, 4, 1.5);
+    },
+  },
+  riftCheer: {
+    play(fx, x, z, y, row) {
+      fx.burst(CROWNS, 14 + Math.min(20, row), x, y + 1, z, 5, 5);
     },
   },
   riftBlow: {

@@ -195,6 +195,23 @@ export const RIFT_ICONS: Readonly<Record<RiftId, PixelArt>> = {
     ],
     palette: { k: OUTLINE, j: 0x3fae94, s: 0xb8c4c0, g: 0x58e08a, w: 0xf4fff0 },
   },
+  // A lit cloth, and a puppet on its stick that leaps before it.
+  puppets: {
+    rows: [
+      "kkkkkkkkkkk",
+      "krrrrrrrrrk",
+      "kryyyyyyyrk",
+      "kryyykkyyrk",
+      "krykykkyyrk",
+      "kryykkkkyrk",
+      "kryyykkyyrk",
+      "krykkyykyrk",
+      "kryyybyyyrk",
+      "krrrrbrrrrk",
+      "kkkkkbkkkkk",
+    ],
+    palette: { k: OUTLINE, r: 0xc8382c, y: 0xffd880, b: 0x7a4a24 },
+  },
 };
 
 /** The signs over the gates of 八陣圖: a sprout, a skull, and what is on the back of both. */

@@ -462,6 +462,10 @@ async function main(): Promise<void> {
     if (there) there.visible = true;
     ground.object.position.set(inside ? RIFT.place.x : 0, 0, inside ? RIFT.place.z : 0);
     dress(inside ? def.look : session.stage.look);
+    // (Seen from the side a floor without an end would hide what stands before it.)
+    const shot = (inside && def.shot) || null;
+    ground.object.visible = !shot;
+    follow.frame(shot);
     omenView.reset();
     follow.snapTo(hero.position);
   };
@@ -831,7 +835,9 @@ async function main(): Promise<void> {
     if (mode === "run" && !pause.paused) session.colossus.call();
   });
   input.onPress("Space", () => {
-    if (mode === "run") session.toggleFormation();
+    if (mode !== "run") return;
+    if (session.rift.inside && !pause.paused) session.rift.press();
+    else session.toggleFormation();
   });
 
   let lastFps = 0;
@@ -1078,6 +1084,7 @@ async function main(): Promise<void> {
     else shake.update(dt);
     follow.setShake(shake.x, shake.y);
     follow.update(hero.position, dt);
+    riftView.stage(follow.camera.position.x);
     const { x: groundX, z: groundZ } = ground.object.position;
     ground.follow(hero.position.x - groundX, hero.position.z - groundZ);
     if (menu === "camp") {
@@ -1114,7 +1121,10 @@ async function main(): Promise<void> {
       bakeClock = 0;
       // The next floors' bosses long before one stands on them.
       const { tower, challenge, elapsed, rift } = session;
-      if (rift.phase === "open") worldScenery(rift.id);
+      if (rift.phase === "open") {
+        worldScenery(rift.id);
+        if (riftView.prepare()) void renderer.compileAsync(riftView.group, follow.camera, scene);
+      }
       if (tower.phase !== "none") assets.wantEnemies(callers(tower.coming));
       // Whoever will call the hero out is from another battlefield: he does not come before his looks do.
       else if (mode === "run" && elapsed > CHALLENGER_FROM) assets.wantEnemies([challenge.id]);

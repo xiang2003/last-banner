@@ -12,6 +12,7 @@ import { drawArc, groundRing } from "./groundLight";
 import { markerSprite } from "./markers";
 import { MazeView } from "./MazeView";
 import { OverlordView } from "./OverlordView";
+import { PuppetView } from "./PuppetView";
 import { SnowballView } from "./SnowballView";
 
 /** The rift: half its width and height (m), how far its middle is above the ground, how far it leans back. */
@@ -31,6 +32,7 @@ const RIMS: Readonly<Record<RiftId, number>> = {
   maze: 0x5a7cff,
   overlord: 0xff5a4a,
   gates: 0x58e0b0,
+  puppets: 0xffc860,
 };
 const GOLDEN = 4;
 
@@ -79,6 +81,7 @@ export class RiftView {
   private readonly maze: MazeView;
   private readonly lord: OverlordView;
   private readonly gates = new GatesView();
+  private readonly puppets: PuppetView;
   private readonly portal = new THREE.Group();
   private readonly veil: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly ring = groundRing(0.9, 0.35);
@@ -99,7 +102,9 @@ export class RiftView {
     this.chess = new ChessView(hero);
     this.maze = new MazeView(swarm, hero);
     this.lord = new OverlordView(hero);
+    this.puppets = new PuppetView(swarm, hero);
     this.group.add(this.snow.group, this.chess.group, this.maze.group, this.lord.group, this.gates.group);
+    this.group.add(this.puppets.group);
     this.veil = new THREE.Mesh(
       new THREE.PlaneGeometry(WIDE * 2, HIGH * 2),
       new THREE.ShaderMaterial({
@@ -165,6 +170,17 @@ export class RiftView {
     this.maze.update(rift.world, now);
     this.lord.update(rift.world, now, dt);
     this.gates.update(rift.world, now);
+    this.puppets.update(rift.world, now, dt);
+  }
+
+  /** While the rift stands open: make what its world needs. Whether there is something new to compile. */
+  prepare(): boolean {
+    return this.rift.id === "puppets" && this.puppets.prepare();
+  }
+
+  /** What goes along with the picture: the camera is at `x` now. */
+  stage(x: number): void {
+    this.puppets.follow(x);
   }
 
   private dress(): void {
