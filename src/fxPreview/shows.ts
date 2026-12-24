@@ -5,7 +5,7 @@ import { FACTIONS, SOLDIERS, STAR_TRAITS, type FactionId, type SoldierId } from 
 import { COLOSSI, COLOSSUS_IDS } from "../content/colossi";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../content/icons";
-import { HERO_IDS, HEROES } from "../content/heroes";
+import { HERO_IDS, heroDef, HEROES, type HeroId } from "../content/heroes";
 import { formIcon, PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { ENEMIES, type EnemyId } from "../content/enemies";
 import { GEAR_IDS, GEAR_SLOTS, gearDef, QUALITIES, type Quality, type WornGear } from "../content/gear";
@@ -45,6 +45,8 @@ export interface Show {
   name: string;
   text: string;
   icon?: PixelArt;
+  /** Who fights here, if not the commander. */
+  hero?: HeroId;
   /** The hero's weapon, at its top level. */
   weapon?: { id: WeaponId; form?: FormId };
   /** Or a fused skill of theirs. */
@@ -72,6 +74,8 @@ export interface Show {
   beats?: { every: number; list: readonly Beat[] };
   /** Enemies kept on the field. */
   crowd: number;
+  /** How tough they are (1: as seven minutes into a run). */
+  tough?: number;
   /** The hero keeps running (what trails behind them needs that). (a number: this many metres wide to either side) */
   runs?: boolean | number;
 }
@@ -304,6 +308,24 @@ function fusionShow(id: FusionId): Show {
   };
 }
 
+/** A hero with the weapon they start with. */
+function heroShow(id: HeroId): Show {
+  const { name, trait, weapon, raises } = heroDef(id);
+  return {
+    id: `hero-${id}`,
+    name: `${name}・${trait.name}`,
+    text: `${trait.text}。`,
+    icon: WEAPON_ICONS[weapon],
+    hero: id,
+    weapon: { id: weapon },
+    soldiers: ["footman"],
+    // Many have to fall, and near him, before anyone gets up again.
+    crowd: raises ? 38 : CROWD,
+    tough: raises ? 0.12 : 1,
+    runs: !raises,
+  };
+}
+
 function omenShow(id: OmenId): Show {
   const { name, text, advice } = OMENS[id];
   return {
@@ -456,6 +478,7 @@ function outfitShow(name: string, k: number): Show {
 
 export function sections(): Section[] {
   return [
+    { id: "heroes", name: "英雄", icon: HUD_ICONS.crown, shows: HERO_IDS.map(heroShow) },
     ...(Object.keys(WEAPONS) as WeaponId[]).map(weaponSection),
     { id: "fusions", name: "融合技", shows: FUSION_IDS.map(fusionShow) },
     HEALING,

@@ -219,6 +219,13 @@ export const UNLOCKS = {
     condition: { text: "需要：擊敗巫妖王一次", met: (f: ProgressFacts) => f.wins > 0 },
     apply: noBoost,
   },
+  lich: {
+    name: "英雄：巫妖王",
+    text: "起手毒霧瓶；倒在他身邊的敵人會站起來替他作戰，招募較慢",
+    cost: 300,
+    condition: { text: "需要：獲勝 5 次", met: (f: ProgressFacts) => f.wins >= 5 },
+    apply: noBoost,
+  },
   reroll: {
     name: "重抽令",
     text: "每局可重抽 2 次升級或招募卡",

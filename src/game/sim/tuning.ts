@@ -3,9 +3,11 @@ import { BALANCE } from "../../content/balance";
 import { BLOWS, COLOSSUS } from "../../content/colossi";
 import { ENEMIES } from "../../content/enemies";
 import { FUSIONS, REMNANT } from "../../content/fusions";
+import { HEROES } from "../../content/heroes";
 import { MOUNT, STRIDES, TRAMPLE } from "../../content/mounts";
 import { BALL, LAVA, STATUES } from "../../content/omens";
 import { BLACK } from "../../content/ranks";
+import { RISEN } from "../../content/risen";
 import { STABLE } from "../../content/stable";
 
 /** What may be tried out without editing content/ (the names are those of the constants there). */
@@ -18,9 +20,11 @@ const TABLES = {
   COLOSSUS,
   ENEMIES,
   FUSIONS,
+  HEROES,
   LAVA,
   MOUNT,
   REMNANT,
+  RISEN,
   STABLE,
   STATUES,
   STRIDES,

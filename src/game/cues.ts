@@ -306,6 +306,12 @@ export type CueName =
   /** 晶石雷網: a leap of the lightning (size: how far, value: its heading); the last bolt (value: gems). */
   | "gemArc"
   | "gemThunder"
+  /** 貪食冥蛇: it comes out of the ground; bites (size: how wide, value: its heading); begins to shed (value: in so
+   * many seconds); a link of it bursts (size: how far). */
+  | "serpentRise"
+  | "serpentBite"
+  | "serpentShed"
+  | "serpentBurst"
   /** 冰火輪迴: the cold (size: radius), the heat, one enemy's shards (value: links down the chain). */
   | "frostfireCold"
   | "frostfireHeat"
@@ -340,6 +346,9 @@ export type CueName =
   | "fury"
   | "restless"
   | "rivalFell"
+  /** 亡者大軍: one of the fallen gets up again on the hero's side; its time is up and it bursts (size). */
+  | "risen"
+  | "risenBurst"
   | "legacyWake"
   | "shadeRise"
   /** The fallen banner is up: size = how far the crowd is thrown back, value = whose it was (HERO_IDS). */

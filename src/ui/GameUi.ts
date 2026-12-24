@@ -454,7 +454,10 @@ export class GameUi {
     const frenzy = s.frenzyLeft;
     this.hpFill.classList.toggle("frenzy", frenzy > 0);
     const hpLine = `${Math.ceil(hero.hp)} / ${hero.maxHp}`;
-    this.set(this.hpText, "hp", frenzy > 0 ? `${hpLine}　狂暴 ${Math.ceil(frenzy)}` : hpLine);
+    // So does how many of the dead the lich king has about him.
+    const more =
+      frenzy > 0 ? `　狂暴 ${Math.ceil(frenzy)}` : s.risen.raises ? `　亡者 ${s.risen.pack.count}` : "";
+    this.set(this.hpText, "hp", hpLine + more);
     const stacks = hero.burnStacks;
     this.burn.style.display = stacks > 0 ? "flex" : "none";
     this.hpFill.classList.toggle("burning", stacks > 0);
@@ -550,7 +553,7 @@ export class GameUi {
         el(row, "td", "", dpsText(dps(r)));
       }
     };
-    const heroRows = (["weapon", "awaken", "secret", "mount"] as const)
+    const heroRows = (["weapon", "awaken", "secret", "risen", "mount"] as const)
       .flatMap((kind) => meter.list(kind))
       .toSorted((a, b) => b.damage - a.damage);
     section("英雄", heroRows);

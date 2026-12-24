@@ -15,7 +15,7 @@ const BODIES = 96;
 /** Where a shot waits before its first placing, out of sight. */
 const NOWHERE = -50;
 
-type Body = "arrow" | "axe" | "shield" | "spiked" | "blade" | "flask" | "tornado";
+type Body = "arrow" | "axe" | "shield" | "spiked" | "blade" | "flask" | "tornado" | "skull" | "link";
 
 interface ShotStyle {
   /** A solid shape, turned and sized by whoever flies it. */
@@ -75,6 +75,9 @@ export const SHOTS = {
   blade: { body: "blade", halo: 1, trail: 0.3, span: 0.26 },
   /** 噬血龍捲's funnel, standing on the ground (about 1.7 m across at scale 1). */
   tornado: { body: "tornado", halo: 3, trail: 0, span: 0.2, shed: ember, every: 0.35, painted: true },
+  /** 貪食冥蛇: its skull, and one of the bones behind it (each about 0.6 m long). */
+  serpentHead: { body: "skull", halo: 1.8, trail: 0, span: 0.2, shed: drip, every: 0.4, painted: true },
+  serpentLink: { body: "link", halo: 0.95, trail: 0, span: 0.2, shed: drip, every: 2.5, painted: true },
   /** A soldier's arrow, axe or bullet. */
   arrow: { body: "arrow", halo: 0, trail: 0.07, span: 0.12 },
 } as const satisfies Record<string, ShotStyle>;
@@ -187,8 +190,67 @@ function funnel(): THREE.BufferGeometry[] {
   });
 }
 
+const BONE = 0xe4ffc0;
+const OLD_BONE = 0x9ce070;
+const VENOM = 0x54e028;
+const SOCKET = 0x14280c;
+const GLARE = 0xf8ff70;
+
+/** A serpent's skull along its local −Z: a broad brow, sunken eyes that glow, the jaws open, horns swept back. */
+function skull(): THREE.BufferGeometry[] {
+  return [
+    paint(new THREE.BoxGeometry(0.6, 0.32, 0.44).translate(0, 0.1, 0.18), BONE),
+    paint(
+      new THREE.CylinderGeometry(0.2, 0.42, 0.56, 4, 1)
+        .rotateY(Math.PI / 4)
+        .rotateX(-Math.PI / 2)
+        .scale(1, 0.5, 1)
+        .translate(0, 0.12, -0.3),
+      BONE,
+    ),
+    paint(new THREE.BoxGeometry(0.1, 0.06, 0.6).translate(0, 0.27, 0.1), OLD_BONE),
+    paint(new THREE.BoxGeometry(0.4, 0.09, 0.66).rotateX(0.36).translate(0, -0.2, -0.3), OLD_BONE),
+    ...[-1, 1].flatMap((side) => [
+      paint(
+        new THREE.BoxGeometry(0.17, 0.12, 0.24).rotateY(side * 0.35).translate(side * 0.2, 0.23, -0.06),
+        SOCKET,
+      ),
+      paint(new THREE.BoxGeometry(0.08, 0.1, 0.1).translate(side * 0.2, 0.27, -0.08), GLARE),
+      paint(new THREE.BoxGeometry(0.06, 0.08, 0.08).translate(side * 0.07, 0.24, -0.46), SOCKET),
+      paint(
+        new THREE.ConeGeometry(0.05, 0.28, 4).rotateX(Math.PI).translate(side * 0.14, -0.08, -0.52),
+        0xffffff,
+      ),
+      paint(
+        new THREE.ConeGeometry(0.1, 0.74, 4)
+          .rotateX(1.25)
+          .rotateY(side * 0.45)
+          .translate(side * 0.4, 0.24, 0.56),
+        OLD_BONE,
+      ),
+    ]),
+  ];
+}
+
+/** One of its bones: a vertebra with a spine on it and a rib to either side, venom between them. */
+function link(): THREE.BufferGeometry[] {
+  return [
+    paint(new THREE.BoxGeometry(0.3, 0.28, 0.4), BONE),
+    paint(new THREE.IcosahedronGeometry(0.24, 0).translate(0, -0.06, 0), VENOM),
+    paint(new THREE.ConeGeometry(0.09, 0.34, 4).rotateX(0.5).translate(0, 0.28, 0.06), OLD_BONE),
+    ...[-1, 1].map((side) =>
+      paint(
+        new THREE.BoxGeometry(0.44, 0.1, 0.13).rotateZ(side * -0.6).translate(side * 0.3, -0.06, 0.02),
+        OLD_BONE,
+      ),
+    ),
+  ];
+}
+
 const BODY: Record<Body, () => THREE.BufferGeometry> = {
   tornado: () => merge(funnel()),
+  skull: () => merge(skull()),
+  link: () => merge(link()),
   // Along its local −Z, like the units.
   arrow: () =>
     merge([

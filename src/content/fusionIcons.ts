@@ -56,6 +56,23 @@ export const FUSION_ICONS: Record<FusionId, PixelArt> = {
     ],
     palette: { k: OUTLINE, w: 0xf0fff8, g: 0x4ad8a0 },
   },
+  // A coil of bones, its skull in the middle.
+  hungrySerpent: {
+    rows: [
+      "..kkkkkkk..",
+      ".kwgwgwgwk.",
+      "kgkkkkkkkgk",
+      "kwk.kkkk.kw",
+      "kgkkwwwwkgk",
+      "kwkwewwekwk",
+      "kgkkwwwwkgk",
+      "kwkkwkwkkwk",
+      "kgwgkkkkkgk",
+      ".kkwgwgwgk.",
+      "...kkkkkk..",
+    ],
+    palette: { k: OUTLINE, w: 0xf0f4dc, g: 0x7ac844, e: 0x2a6a1c },
+  },
   // A pillar of light that has grown a halo.
   pilgrimLight: {
     rows: [

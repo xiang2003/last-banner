@@ -21,7 +21,7 @@ const SLOWEST = 3.6;
 /**
  * Pick the hero for the next run. Everyone is a portrait; only the chosen one is described, and stands
  * behind the menu in person. Locked heroes are a silhouette, and say what unlocks them once chosen.
- * ←/→ (or A/D, or 1–5) move the choice, Enter goes on, Esc goes back. The pick is remembered.
+ * ←/→ (or A/D, or 1–6) move the choice, Enter goes on, Esc goes back. The pick is remembered.
  */
 export class HeroSelect {
   private readonly root: HTMLDivElement;

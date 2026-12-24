@@ -5,8 +5,12 @@ import { VAT_ANIM_ATTRIBUTE, VAT_FX_ATTRIBUTE } from "./vat";
 /** Per-instance colour (as linear light) and opacity of a ghost. */
 const GHOST_ATTRIBUTE = "aGhost";
 
+/** How the light on a figure turns into the light it gives off: in the dark, and how much more at its brightest. */
+type Glow = readonly [number, number];
+const GHOSTLY: Glow = [0.5, 1.7];
+
 /** A crowd kind's material, turned to one colour of light one can see through. */
-function ghostMaterial(source: THREE.Material): THREE.Material {
+function ghostMaterial(source: THREE.Material, [dark, light]: Glow): THREE.Material {
   const material = source.clone();
   material.transparent = true;
   // Its own far side stays hidden, so it reads as a figure and not as a tangle.
@@ -28,10 +32,10 @@ varying vec4 vGhost;`,
         "#include <opaque_fragment>",
         /* glsl */ `#include <opaque_fragment>
 float ghostLight = dot(gl_FragColor.rgb, vec3(0.3, 0.55, 0.15));
-gl_FragColor = vec4(vGhost.rgb * (0.5 + 1.7 * ghostLight), vGhost.a);`,
+gl_FragColor = vec4(vGhost.rgb * (${dark.toFixed(2)} + ${light.toFixed(2)} * ghostLight), vGhost.a);`,
       );
   };
-  material.customProgramCacheKey = () => "vat-toon-ghost";
+  material.customProgramCacheKey = () => `vat-toon-ghost ${dark} ${light}`;
   return material;
 }
 
@@ -59,6 +63,7 @@ export class GhostCrowd {
     private readonly capacity: number,
     /** Not ghosts after all, but more of the crowd as it is. */
     private readonly solid = false,
+    private readonly glow: Glow = GHOSTLY,
   ) {}
 
   /** Have kind `kind` ready to draw; false while its model is not in. */
@@ -84,7 +89,7 @@ export class GhostCrowd {
     const ghost = own(GHOST_ATTRIBUTE, 4);
     const mesh = new THREE.InstancedMesh(
       geometry,
-      this.solid ? look.mesh.material : ghostMaterial(look.mesh.material as THREE.Material),
+      this.solid ? look.mesh.material : ghostMaterial(look.mesh.material as THREE.Material, this.glow),
       this.capacity,
     );
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

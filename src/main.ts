@@ -51,6 +51,7 @@ import { ChallengeView } from "./render/ChallengeView";
 import { GearView } from "./render/GearView";
 import { GeneralView } from "./render/GeneralView";
 import { MountView } from "./render/MountView";
+import { RisenView } from "./render/RisenView";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
 import { LegacyView } from "./render/LegacyView";
@@ -405,6 +406,8 @@ async function main(): Promise<void> {
   const mountView = new MountView(session.mounts, hero);
   scene.add(mountView.group);
   const generalView = new GeneralView(session.generals);
+  const risenView = new RisenView(session.risen, swarm);
+  scene.add(risenView.group);
   const challengeView = new ChallengeView(session.challenge, session.generals);
   scene.add(generalView.group, challengeView.group);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
@@ -511,9 +514,9 @@ async function main(): Promise<void> {
     const enemies = [...new Set([...stageEnemies(stageId, endless, cleared), ...(steed ? [steed.id] : [])])];
     return { hero: id, enemies, soldiers: own ? [own] : [] };
   };
-  /** Every soldier the next run could offer. */
-  const recruitable = (boosts: RunBoosts = progress.boosts()): SoldierId[] => {
-    const factions = new Set([...BASE_FACTIONS, ...boosts.factions]);
+  /** Every soldier the next run could offer, with this hero. */
+  const recruitable = (leader: HeroId, boosts: RunBoosts = progress.boosts()): SoldierId[] => {
+    const factions = new Set([...BASE_FACTIONS, ...boosts.factions, heroDef(leader).emblem]);
     return (Object.keys(SOLDIERS) as SoldierId[]).filter((id) => {
       const def: SoldierDef = SOLDIERS[id];
       return factions.has(def.faction) && (!def.opensAfter || boosts.soldiers.includes(id));
@@ -523,7 +526,7 @@ async function main(): Promise<void> {
   const loadAhead = () => {
     const { stage, endless } = progress.data;
     assets.wantEnemies(needsOf(titleHero, stage, endless).enemies);
-    assets.wantSoldiers(recruitable());
+    assets.wantSoldiers(recruitable(titleHero));
     assets.wantHeroes(HERO_IDS.filter((id) => progress.heroOpen(id)));
   };
 
@@ -572,7 +575,7 @@ async function main(): Promise<void> {
     // The daily challenge brings its own camp: full, whatever the player has.
     const boosts = runMode.daily ? dailyBoosts() : progress.boosts();
     gearView.wear(boosts.gear);
-    assets.wantSoldiers(recruitable(boosts));
+    assets.wantSoldiers(recruitable(id, boosts));
     tutorial.reset();
     // A new save's first run has the lessons to teach: no 天降異象 yet.
     const calm = !runMode.daily && progress.data.records.runs === 0;
@@ -843,7 +846,7 @@ async function main(): Promise<void> {
     autoplay = true;
     god = true;
     if (!keep || mode !== "run") {
-      await assets.loadSoldiers(recruitable());
+      await assets.loadSoldiers(recruitable(heroId ?? session.heroId));
       await startRun(heroId ?? session.heroId, stageId ?? session.stageId, endless ?? session.endless);
       skip(at);
     }
@@ -985,6 +988,9 @@ async function main(): Promise<void> {
     colossusView.update(time.value);
     mountView.update(time.value);
     generalView.update(time.value);
+    risenView.update(time.value, session.rift.inside);
+    // (So that the first to rise does not stall a frame.)
+    if (risenView.prepare(time.value)) void renderer.compileAsync(risenView.group, follow.camera, scene);
     challengeView.update(time.value);
 
     let shadow = 0;

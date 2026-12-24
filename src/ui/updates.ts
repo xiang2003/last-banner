@@ -1,3 +1,4 @@
+import { FUSION_ICONS } from "../content/fusionIcons";
 import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import { HUD_ICONS, type PixelArt } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
@@ -22,6 +23,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.28.0",
+    date: "2026-12-24",
+    name: "巫妖王",
+    news: [
+      { art: HUD_ICONS.crown, text: "新英雄巫妖王：贏 5 場後在營地解鎖" },
+      { art: HUD_ICONS.skull, text: "倒在他身邊的敵人，會站起來替他打" },
+      { art: OMEN_ICONS.ghosts, text: "亡者拖住敵人，時間到就炸開" },
+      { art: FUSION_ICONS.hungrySerpent, text: "融合技貪食冥蛇：毒霧瓶＋堅韌" },
+    ],
+  },
   {
     version: "1.27.0",
     date: "2026-12-24",

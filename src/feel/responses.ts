@@ -201,6 +201,10 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   phoenixLoop: { sound: "phoenix" },
   gemArc: { sound: "chainHit" },
   gemThunder: { sound: "thunder" },
+  serpentRise: { sound: "serpent" },
+  serpentBite: { sound: "bladeHit" },
+  serpentShed: { sound: "serpent" },
+  serpentBurst: { sound: "bonePop" },
   frostfireCold: { sound: "frostNova" },
   frostfireHeat: { sound: "flame" },
   frostfireShatter: { sound: "shatter" },
@@ -254,6 +258,8 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   restless: {},
   rivalFell: { sound: "rivalFell", hitStop: 0.08 },
   // 殘旗遺志
+  risen: { sound: "omenRise" },
+  risenBurst: { sound: "boneBurst" },
   legacyWake: { sound: "summon" },
   legacyRaised: {
     fx: { id: "levelUp", priority: 5, options: { text: "RISE AGAIN!" } },

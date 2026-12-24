@@ -39,6 +39,10 @@ export interface HeroDef {
    * also attack faster.
    */
   banner?: { weaponDamageMul: number; soldierDamageMul: number; radius: number; attackSpeedMul: number };
+  /** Some of those who fall near the hero get up and fight on its side (see `RISEN`). */
+  raises?: true;
+  /** What the hero's own weapons deal (default 1). */
+  weaponDamageMul?: number;
 }
 
 export const HEROES = {
@@ -111,6 +115,24 @@ export const HEROES = {
     recruitEvery: 2,
     startSoldier: "footman",
     banner: { weaponDamageMul: 0.65, soldierDamageMul: 1.25, radius: 5, attackSpeedMul: 1.15 },
+  },
+  lich: {
+    name: "巫妖王",
+    style: "亡者",
+    role: "打倒的敵人站起來替你打，殺得越多軍隊越大",
+    unit: "lich-king",
+    emblem: "demon",
+    weapon: "poison",
+    maxHp: 110,
+    speed: 4.8,
+    trait: {
+      name: "亡者大軍",
+      text: "身邊每倒下 6 名敵人，就有 1 名站起來為你作戰 10 秒，最後炸開；同時最多 8 名，每 4 級多 1 名。每 4 級才一次招募關；自己的武器傷害 −40%",
+    },
+    unlock: "lich",
+    recruitEvery: 4,
+    raises: true,
+    weaponDamageMul: 0.6,
   },
 } as const satisfies Record<string, HeroDef>;
 

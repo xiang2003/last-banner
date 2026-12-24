@@ -78,6 +78,22 @@ const CHIP = sparkLook({
   gravity: 9,
   solid: true,
 });
+const FUME = sparkLook({
+  color: TONES.venom.bright,
+  endColor: TONES.venom.deep,
+  life: 0.7,
+  size: 0.2,
+  endSize: 0.06,
+  gravity: -1.5,
+});
+const BONE_CHIP = sparkLook({
+  color: 0xf4f4dc,
+  endColor: 0x8a9060,
+  life: 0.55,
+  size: 0.17,
+  gravity: 14,
+  solid: true,
+});
 const HOT_STAR = sparkLook({
   shape: SPARK.star,
   color: 0xfff0c0,
@@ -224,6 +240,35 @@ export const FUSION_SPECTACLES: Partial<Record<CueName, Spectacle>> = {
       fx.pillar(x, z, TONES.holy, r * 0.3, 0.5, 9, { alpha: 0.5 });
       fx.mark(MARK.ripple, x, z, r, 0.5, TONES.holy, { alpha: 0.6 });
       fx.rise(MOTE, 3, x, z, r * 0.9, 2, 0.25);
+    },
+  },
+
+  // 貪食冥蛇
+  serpentRise: {
+    play(fx, x, z, r) {
+      fx.mark(MARK.swirl, x, z, r, 0.8, TONES.venom, { param: 2.6 });
+      fx.mark(MARK.shock, x, z, r * 1.3, 0.5, TONES.venom, { from: 0.1, param: 0.12 });
+      fx.burst(RUBBLE, 10, x, 0.2, z, 3, 6);
+      fx.rise(FUME, 10, x, z, 1, 2, 0.6);
+    },
+  },
+  serpentBite: {
+    most: 3,
+    play(fx, x, z, _r, heading) {
+      fx.fan(FUME, 4, x, 0.9, z, heading, 0.9, 5, 1.5);
+    },
+  },
+  serpentShed: {
+    play(fx, x, z) {
+      fx.mark(MARK.rune, x, z, 1.8, 0.7, TONES.venom, { param: 2 });
+    },
+  },
+  serpentBurst: {
+    most: 8,
+    play(fx, x, z, r) {
+      fx.mark(MARK.shock, x, z, r, 0.35, TONES.venom, { from: 0.1, param: 0.16 });
+      fx.burst(BONE_CHIP, 5, x, 0.5, z, 5, 5);
+      fx.rise(FUME, 2, x, z, r * 0.5, 1.6, 0.5);
     },
   },
 
