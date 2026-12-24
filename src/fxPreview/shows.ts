@@ -18,6 +18,8 @@ import { OMEN_ICONS } from "../content/omenIcons";
 import { OMEN_IDS, OMENS, type OmenId } from "../content/omens";
 import { RIFT_ICON, RIFT_ICONS } from "../content/riftIcons";
 import { RIFT_IDS, RIFTS, type RiftId } from "../content/rifts";
+import { STAGE_IDS, STAGES, type StageId } from "../content/stages";
+import { MENU_ICONS } from "../content/menuIcons";
 import { RELICS } from "../content/relics";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
 import { TURN_IDS, TURNS, type TurnId } from "../content/affixes";
@@ -55,6 +57,8 @@ export interface Show {
   fusion?: FusionId;
   /** 質變: what a line of the equipment has made of the weapon. */
   turn?: TurnId;
+  /** The battlefield whose evening, night and morning go by here. */
+  sky?: StageId;
   /** An omen that holds here, over and over (it needs soldiers too). */
   omen?: OmenId;
   /** A giant that kneels here and is ridden, over and over (it needs soldiers too). */
@@ -376,6 +380,26 @@ function omenShow(id: OmenId): Show {
   };
 }
 
+/** 天色: what each stage's night brings, as the caption tells it. */
+const NIGHTS: Record<StageId, string> = {
+  graveyard: "黃昏的長影、夜雨、巫妖王帶來的雪",
+  abyss: "落灰遮住天光，入夜後地火從下方照上來",
+  swamp: "一場大雨過後，螢火蟲在月光裡亮起來",
+  heaven: "雲影掠過地面，晚霞之後是滿天星光",
+  citadel: "殘陽下火星橫飛，決戰的那一夜下起雨",
+};
+
+function skyShow(id: StageId): Show {
+  return {
+    id: `sky-${id}`,
+    name: STAGES[id].name,
+    text: `${NIGHTS[id]}。打倒首領，天就亮了。`,
+    sky: id,
+    crowd: 10,
+    runs: true,
+  };
+}
+
 function riftShow(id: RiftId): Show {
   const { name, goal, counts, marks, master } = RIFTS[id];
   return {
@@ -524,6 +548,7 @@ export function sections(): Section[] {
     { id: "generals", name: "降將", icon: WHITE_FLAG, shows: GENERAL_IDS.map(generalShow) },
     { id: "gear", name: "裝備", icon: GEAR_ICONS.unyielding, shows: QUALITIES.map(outfitShow) },
     TURNED_SKILLS,
+    { id: "skies", name: "天色", icon: MENU_ICONS.moon, shows: STAGE_IDS.map(skyShow) },
     { id: "omens", name: "天降異象", icon: OMEN_ICONS.eclipse, shows: OMEN_IDS.map(omenShow) },
     { id: "rifts", name: "異界裂縫", icon: RIFT_ICON, shows: RIFT_IDS.map(riftShow) },
     {

@@ -1,36 +1,57 @@
 import * as THREE from "three";
 import type { EnemySwarm } from "../game/EnemySwarm";
+import { castNow, lyingMaterial } from "./castShadow";
 
-/** Soft dark ellipses under units: cheap grounding without a shadow map. One draw call. */
+/** How much of its true length a body's shadow gets: a crowd's would cover the whole field. */
+const STRETCH = 0.75;
+
+/** Dark ellipses under units, pointing away from the light: grounding without a shadow map. One draw call. */
 export class BlobShadows {
   readonly mesh: THREE.InstancedMesh;
+  /** For a diameter of 1 m: the ellipse's axes (x to x, x to z, z to z), and how far it is shifted. */
+  private xx = 1;
+  private xz = 0;
+  private zz = 1;
+  private dx = 0;
+  private dz = 0;
 
   constructor(capacity: number) {
     const geometry = new THREE.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2);
-    const material = new THREE.MeshBasicMaterial({
-      color: 0x000000,
-      transparent: true,
-      opacity: 0.32,
-      depthWrite: false,
-    });
-    this.mesh = new THREE.InstancedMesh(geometry, material, capacity);
+    this.mesh = new THREE.InstancedMesh(geometry, lyingMaterial, capacity);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -1;
     this.mesh.count = 0;
+    this.turn();
   }
 
-  /** Place shadow `i` at (x, z) with diameter `size` metres. */
+  /** The way the light throws shadows now. */
+  private turn(): void {
+    const { x, y: z } = castNow();
+    const long = Math.hypot(x, z);
+    const dx = long > 0 ? x / long : 0;
+    const dz = long > 0 ? z / long : 0;
+    const more = long * STRETCH;
+    this.xx = 1 + more * dx * dx;
+    this.xz = more * dx * dz;
+    this.zz = 1 + more * dz * dz;
+    // The near end stays at the feet.
+    this.dx = (more / 2) * dx;
+    this.dz = (more / 2) * dz;
+  }
+
+  /** Place shadow `i` under a body at (x, z) that takes `size` metres of the ground. */
   set(i: number, x: number, z: number, size: number): void {
     const m = this.mesh.instanceMatrix.array as Float32Array;
     const o = i * 16;
     m.fill(0, o, o + 16);
-    m[o] = size;
+    m[o] = size * this.xx;
+    m[o + 2] = m[o + 8] = size * this.xz;
     m[o + 5] = 1;
-    m[o + 10] = size;
-    m[o + 12] = x;
+    m[o + 10] = size * this.zz;
+    m[o + 12] = x + size * this.dx;
     m[o + 13] = 0.02;
-    m[o + 14] = z;
+    m[o + 14] = z + size * this.dz;
     m[o + 15] = 1;
   }
 
@@ -49,5 +70,7 @@ export class BlobShadows {
   commit(count: number): void {
     this.mesh.count = count;
     this.mesh.instanceMatrix.needsUpdate = true;
+    // For the next frame's.
+    this.turn();
   }
 }

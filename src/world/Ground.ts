@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { StageLook } from "../content/stages";
+import { castMaterial } from "../render/castShadow";
 
 const SIZE = 400;
 /** Half the side of the square that scenery and gravestones are scattered over. */
@@ -71,6 +72,11 @@ function scatter(
     mesh.setMatrixAt(i, m);
   }
   mesh.computeBoundingSphere();
+  const shadows = new THREE.InstancedMesh(geometry, castMaterial, count);
+  shadows.instanceMatrix = mesh.instanceMatrix;
+  shadows.boundingSphere = mesh.boundingSphere;
+  shadows.renderOrder = -1;
+  mesh.add(shadows);
   return mesh;
 }
 

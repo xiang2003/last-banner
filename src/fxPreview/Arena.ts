@@ -40,8 +40,10 @@ import { viewHeightFor } from "../render/viewFit";
 import { GeneralShow } from "./GeneralShow";
 import { ColossusShow, MountShow, type GiantShow } from "./GiantShows";
 import { OmenShow } from "./OmenShow";
+import type { StageLight, WorldLight } from "../render/OmenView";
 import { RiftShow } from "./RiftShow";
 import { RivalShow } from "./RivalShow";
+import { SkyShow } from "./SkyShow";
 import type { Beat, Show } from "./shows";
 import { FoeShow, type FoeLook } from "./FoeShow";
 
@@ -79,6 +81,11 @@ export interface ArenaKit {
   giants: ReadonlyMap<MountId | GeneralId | FactionId, UnitSource>;
   /** So are the enemies who show their attacks. */
   foes: ReadonlyMap<EnemyId, FoeLook>;
+  /** The light all battlefields share, and what it is when nobody turns it. */
+  world: WorldLight;
+  plain: StageLight;
+  /** The trees and rocks, once a show has asked for them. */
+  scenery: Map<string, THREE.BufferGeometry> | null;
 }
 
 /**
@@ -103,6 +110,7 @@ export class Arena {
   private readonly giant?: GiantShow;
   private readonly foe?: FoeShow | RivalShow;
   private readonly rift?: RiftShow;
+  private readonly sky?: SkyShow;
   private readonly risen?: Risen;
   private readonly dead?: RisenView;
   private readonly ctx: TurnContext;
@@ -119,7 +127,7 @@ export class Arena {
   private begun = false;
 
   constructor(
-    kit: ArenaKit,
+    private readonly kit: ArenaKit,
     readonly show: Show,
   ) {
     const spectacles = new Spectacles(this.effects);
@@ -190,6 +198,10 @@ export class Arena {
       else if (show.general) this.giant = new GeneralShow(show.general, source, parts);
       else this.giant = new ColossusShow(source, parts);
       this.group.add(this.giant.group);
+    }
+    if (show.sky) {
+      this.sky = new SkyShow(show.sky, kit.world, kit.scenery);
+      this.group.add(this.sky.group);
     }
     if (show.rift) {
       const { hero, swarm, cues } = this;
@@ -325,7 +337,9 @@ export class Arena {
     effects.update(dt, x, z);
     this.follow.update(this.sight(), dt);
     rift?.stage(this.camera.position.x);
+    this.sky?.on(dt, x, z);
     this.placeShadows();
+    this.sky?.off(this.kit.plain);
   }
 
   /** Where the camera looks. */
@@ -338,7 +352,8 @@ export class Arena {
   /** Draw into the top left corner of `renderer`'s canvas, then onto `out`. */
   draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, out: CanvasRenderingContext2D): void {
     // A world behind a rift brings its own ground.
-    scene.getObjectByName(FIELD)!.visible = !this.rift;
+    scene.getObjectByName(FIELD)!.visible = !this.rift && !this.sky;
+    this.sky?.on(0, this.hero.position.x, this.hero.position.z);
     const { width: w, height: h } = this;
     const screen = renderer.domElement;
     renderer.setViewport(0, screen.height - h, w, h);
@@ -346,6 +361,7 @@ export class Arena {
     this.group.visible = true;
     renderer.render(scene, this.camera);
     this.group.visible = false;
+    this.sky?.off(this.kit.plain);
     out.drawImage(screen, 0, 0, w, h, 0, 0, w, h);
     this.layer.render();
     out.drawImage(this.layer.canvas, 0, 0);

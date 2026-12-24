@@ -26,6 +26,17 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "1.36.0",
+    date: "2026-12-24",
+    name: "天色",
+    news: [
+      { art: MENU_ICONS.moon, text: "從黃昏打到深夜，打倒首領天就亮" },
+      { art: WEAPON_ICONS.frost, text: "每個戰場有自己的雨、雪、灰與螢火" },
+      { art: MENU_ICONS.campfire, text: "枯樹與墓碑的影子跟著日月轉動" },
+      { art: MENU_ICONS.painting, text: "特效圖鑑多了「天色」，半分鐘看完一夜" },
+    ],
+  },
+  {
     version: "1.35.0",
     date: "2026-12-24",
     name: "看得清",

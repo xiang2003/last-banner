@@ -12,7 +12,9 @@ import type { MountId } from "../content/mounts";
 import { DEFAULT_STAGE, STAGES } from "../content/stages";
 import { drawPixelArt } from "../render/markers";
 import type { VatData } from "../render/vat";
+import type { WorldLight } from "../render/OmenView";
 import { createGround } from "../world/Ground";
+import { loadSceneryModels } from "../world/Scenery";
 import { Arena, FIELD, type ArenaKit } from "./Arena";
 import type { FoeLook } from "./FoeShow";
 import { sections, type Show } from "./shows";
@@ -108,17 +110,17 @@ class Card {
 }
 
 /** Light and ground, the same for every battlefield: the graveyard's. */
-function stage(): THREE.Scene {
+function stage(): { scene: THREE.Scene; world: WorldLight } {
   const { look } = STAGES[DEFAULT_STAGE];
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(look.sky);
-  scene.add(new THREE.HemisphereLight(look.ambient[0], look.ambient[1], 1.4));
+  const sky = (scene.background = new THREE.Color(look.sky));
+  const ambient = new THREE.HemisphereLight(look.ambient[0], look.ambient[1], 1.4);
   const sun = new THREE.DirectionalLight(look.sun, 2.2);
   sun.position.set(-4, 10, 6);
   const field = createGround(look).object;
   field.name = FIELD;
-  scene.add(sun, field);
-  return scene;
+  scene.add(ambient, sun, field);
+  return { scene, world: { sky, ambient, sun } };
 }
 
 /** Lay out the index and the cards; returns the cards in page order. */
@@ -181,6 +183,7 @@ async function main(): Promise<void> {
   if (!enemy) throw new Error("the gallery's enemy has no crowd animation");
   const giants = new Map<MountId | GeneralId | FactionId, UnitSource>();
   const heroes = new Map<HeroId, UnitSource>();
+  const { scene, world } = stage();
   const kit: ArenaKit = {
     hero: assets.hero("commander"),
     heroes,
@@ -188,14 +191,16 @@ async function main(): Promise<void> {
     soldiers: createSoldierKit((id) => assets.soldier(id)),
     giants,
     foes,
+    world,
+    plain: STAGES[DEFAULT_STAGE].look,
+    scenery: null,
   };
   status.remove();
 
-  const renderer = new THREE.WebGLRenderer({ antialias: false, stencil: false });
+  const renderer = new THREE.WebGLRenderer({ antialias: false, stencil: true });
   renderer.setPixelRatio(1);
   renderer.setSize(CARD_WIDTH, CARD_WIDTH, false);
   renderer.setScissorTest(true);
-  const scene = stage();
 
   let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let speed = 1;
@@ -210,7 +215,8 @@ async function main(): Promise<void> {
       standing.push(...standing.splice(standing.indexOf(card), 1));
       return;
     }
-    const { soldiers, mount, general, colossus, foe, hero } = card.show;
+    const { soldiers, mount, general, colossus, foe, hero, sky } = card.show;
+    if (sky) kit.scenery ??= await loadSceneryModels(CONFIG.sceneryUrl).catch(() => null);
     if (foe && !foes.has(foe)) await assets.prepare({ hero: "commander", enemies: [foe], soldiers: [] });
     if (soldiers) await assets.loadSoldiers(soldiers);
     if (hero) heroes.set(hero, await assets.unitOf({ kind: "hero", id: hero }));

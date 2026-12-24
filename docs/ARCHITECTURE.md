@@ -389,6 +389,16 @@ Hero／Army／Hazards／Chests／weapons／bosses／Session
 
 加一個新特效：在 `SPECTACLES` 加一筆，用上面的積木拼；`npm run dev` 後開 `/fx-preview.html` 看成果。
 
+### 天色與影子（`render/skies.ts`、`render/SkyView.ts`、`render/castShadow.ts`）
+
+[決策 114](DECISIONS.md)。只在戰場上生效；選單、營地、裂縫、通天塔由 `main.ts` 的 `dress(look)` 決定光線，它會先叫 `SkyView.rest()`。
+
+- **時刻表**：`SKIES` 每個戰場 3～4 個 `Hour`（天空、上光、反光、日月光的顏色與方向、亮度、影子濃度、遠處多暗、雲影）加一個黎明；`at` 是到首領登場為止的比例。`lightAt(stage, hour)` 是純函式，兩個時刻之間直線過渡。
+- **天降異象在它之上**：`OmenView` 從 `skyView.light` 混到自己的光，再混回來。
+- **天氣**：`MoteCloud`（`render/motes.ts`，天降異象也用）一次繪製，位置在 GPU 算，跟著英雄循環；雨另外有一次繪製的水花圈。
+- **影子**：`castShadows(x, y, z, shade)` 一次轉動全部。會站著的東西用 `castMaterial` 再畫一次，頂點著色器把它沿光線壓到地面；人物用 `BlobShadows` 的橢圓。兩種材質都用模板緩衝，同一個像素只暗一次。
+- **附近的樹石**：`world/Scenery.ts` 的 `Nearby` 把樹石分成 12 公尺一格，鏡頭移動 2 公尺才重挑，`BatchedMesh` 只逐件檢查這些格子。
+
 ### 像素特效（`render/FxPool.ts`、`render/PixelFxLayer.ts`）
 
 pixelfx 是側面視角、畫在所有東西上面，所以只留給稀有時刻（首領登場與換階段、升級、開寶箱、治療…）、文字與數字；技能打在場上的樣子由場上特效負責。英雄武器的命中一秒好幾次，一律不用像素特效，有測試守著。

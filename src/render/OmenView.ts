@@ -17,6 +17,7 @@ import { EchoView } from "./EchoView";
 import { GamesView } from "./GamesView";
 import { GhostCrowd } from "./GhostCrowd";
 import { MirrorView } from "./MirrorView";
+import { MoteCloud, onScreen, overlay, type Motes } from "./motes";
 import { HOSTILE_FX } from "./teamColor";
 import { COMMON } from "./vfx/shaders";
 
@@ -32,19 +33,8 @@ export interface StageLight {
   sky: number;
   ambient: readonly [number, number];
   sun: number;
-}
-
-/** What hangs in the air: sizes in game pixels, speeds in m/s. */
-interface Motes {
-  color: number;
-  size: number;
-  /** Share of all the motes there are. */
-  share: number;
-  /** Up (negative: falling) and sideways. */
-  rise: number;
-  drift: number;
-  /** Drawn as a stroke of this many pixels along its way instead of a dot. */
-  streak?: number;
+  /** How strong it all is (by default 1). */
+  bright?: number;
 }
 
 /** How the world looks while an omen rules. */
@@ -223,8 +213,6 @@ const GO = 0.8;
 const FORETASTE = 0.35;
 
 const MOTES = 150;
-/** The space the motes fill round the hero (m): across, up, deep. */
-const BOX = [28, 7, 24] as const;
 /** How wide the film is (m): past every screen's edge. */
 const FILM = 90;
 /** Above the film (−1), so that light stands out of the dark. */
@@ -235,13 +223,6 @@ const THEIRS = new THREE.Color(HOSTILE_FX);
 const PINK = new THREE.Color(0xff7ac0);
 const BLUE = new THREE.Color(0x6cb8ff);
 const WHITE = new THREE.Color(0xffffff);
-
-/** 0xRRGGBB as it appears on screen, for the shaders here. */
-const onScreen = (hex: number, into = new THREE.Vector3()) =>
-  into.set(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
-
-const light = (parameters: THREE.ShaderMaterialParameters) =>
-  new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, ...parameters });
 
 /**
  * 天降異象's looks: the light turns, a film of colour lies over the ground, motes hang in the air, and
@@ -256,7 +237,7 @@ export class OmenView {
   private readonly ambientPower: number;
   private readonly sunPower: number;
 
-  private readonly film = light({
+  private readonly film = overlay({
     uniforms: {
       uTime: { value: 0 },
       uPixel: { value: 0 },
@@ -284,8 +265,7 @@ export class OmenView {
         gl_FragColor = vec4(uColor, a);
       }`,
   });
-  private readonly motes: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private readonly moved = new THREE.Vector3();
+  private readonly motes = new MoteCloud(MOTES, ON_TOP + 3);
 
   /** A thin ring round the hero with a gauge inside it: 山勢, the light's edge, the charge. */
   private readonly ring: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -328,18 +308,7 @@ export class OmenView {
     film.renderOrder = -1;
     this.group.add(film);
 
-    this.motes = new THREE.Points(new THREE.BufferGeometry(), moteMaterial());
-    const seeds = new Float32Array(MOTES * 3);
-    // Sunflower seeds: evenly spread, in no visible order.
-    for (let k = 0; k < MOTES; k++) {
-      seeds[k * 3] = (k * 0.754877) % 1;
-      seeds[k * 3 + 1] = (k * 0.569841) % 1;
-      seeds[k * 3 + 2] = (k * 0.341553) % 1;
-    }
-    this.motes.geometry.setAttribute("position", new THREE.BufferAttribute(seeds, 3));
-    this.motes.frustumCulled = false;
-    this.motes.renderOrder = ON_TOP + 3;
-    this.group.add(this.motes);
+    this.group.add(this.motes.points);
 
     this.ring = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4).rotateX(-Math.PI / 2), ringMaterial());
     this.ring.renderOrder = 0.5;
@@ -462,8 +431,9 @@ export class OmenView {
     world.ambient.color.setHex(own.ambient[0]).lerp(c.setHex(look.above), k);
     world.ambient.groundColor.setHex(own.ambient[1]).lerp(c.setHex(look.below), k);
     world.sun.color.setHex(own.sun).lerp(c.setHex(look.sun), k);
-    world.ambient.intensity = this.ambientPower * (1 + (look.bright - 1) * k);
-    world.sun.intensity = this.sunPower * (1 + (look.bright - 1) * k);
+    const bright = THREE.MathUtils.lerp(own.bright ?? 1, look.bright, k);
+    world.ambient.intensity = this.ambientPower * bright;
+    world.sun.intensity = this.sunPower * bright;
     const u = this.film.uniforms;
     onScreen(look.film, u.uColor.value as THREE.Vector3);
     u.uNear.value = look.near * k;
@@ -475,22 +445,8 @@ export class OmenView {
   /** The film over the ground, and what hangs in the air. */
   private drawAir(dt: number, hx: number, hz: number): void {
     this.group.children[0].position.set(hx, 0, hz);
-    const { motes } = LOOKS[this.id];
-    this.motes.visible = motes !== undefined;
-    if (!motes) return;
-    const u = this.motes.material.uniforms;
     // They keep the time the enemies walk in (不動如山 holds them where they are).
-    const step = dt * this.omens.pace;
-    this.moved.x += motes.drift * step;
-    this.moved.y += motes.rise * step;
-    (u.uMoved.value as THREE.Vector3).copy(this.moved);
-    (u.uHero.value as THREE.Vector2).set(hx, hz);
-    onScreen(motes.color, u.uColor.value as THREE.Vector3);
-    const long = Math.hypot(motes.drift, motes.rise);
-    (u.uWay.value as THREE.Vector2).set(motes.drift / long, -motes.rise / long);
-    u.uStreak.value = motes.streak ? 1 : 0;
-    u.uSize.value = motes.streak ?? motes.size;
-    u.uShare.value = motes.share * this.k;
+    this.motes.draw(LOOKS[this.id].motes, this.k, dt * this.omens.pace, hx, hz);
   }
 
   private drawRing(now: number, hx: number, hz: number): void {
@@ -660,55 +616,8 @@ function upload(attribute: THREE.BufferAttribute, floats: number): void {
   attribute.needsUpdate = true;
 }
 
-function moteMaterial(): THREE.ShaderMaterial {
-  return light({
-    uniforms: {
-      uHero: { value: new THREE.Vector2() },
-      uMoved: { value: new THREE.Vector3() },
-      uBox: { value: new THREE.Vector3(...BOX) },
-      uColor: { value: new THREE.Vector3() },
-      uWay: { value: new THREE.Vector2(0, 1) },
-      uStreak: { value: 0 },
-      uSize: { value: 2 },
-      uShare: { value: 1 },
-    },
-    vertexShader: /* glsl */ `
-      uniform vec2 uHero;
-      uniform vec3 uMoved, uBox;
-      uniform float uSize, uShare;
-      varying float vShow;
-      void main() {
-        float own = fract(position.x * 7.31 + position.z * 3.17);
-        vec3 p = position * uBox + uMoved * (0.65 + 0.7 * own);
-        p.xz -= uHero;
-        // They fill a box round the hero: whoever leaves on one side comes in on the other.
-        p = mod(p, uBox);
-        p.xz += uHero - uBox.xz * 0.5;
-        // Fewer near the top and the bottom, so that none pops in or out.
-        float edge = min(p.y, uBox.y - p.y);
-        vShow = step(fract(position.y * 13.7 + position.x), uShare) * clamp(edge * 1.5, 0.0, 1.0);
-        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-        gl_PointSize = uSize;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uColor;
-      uniform vec2 uWay;
-      uniform float uStreak, uSize;
-      varying float vShow;
-      void main() {
-        float a = vShow;
-        if (uStreak > 0.5) {
-          vec2 at = (gl_PointCoord - 0.5) * uSize;
-          if (abs(at.x * uWay.y - at.y * uWay.x) > 0.55) discard;
-          a *= 0.35 + 0.65 * smoothstep(-0.5, 0.5, dot(at, uWay) / uSize);
-        }
-        gl_FragColor = vec4(uColor, a * 0.75);
-      }`,
-  });
-}
-
 function ringMaterial(): THREE.ShaderMaterial {
-  return light({
+  return overlay({
     uniforms: {
       uTime: { value: 0 },
       uPixel: { value: 0 },
@@ -751,7 +660,7 @@ function ringMaterial(): THREE.ShaderMaterial {
 }
 
 function eyeMaterial(): THREE.ShaderMaterial {
-  return light({
+  return overlay({
     uniforms: { uAlpha: { value: 0 } },
     vertexShader: /* glsl */ `
       void main() {
