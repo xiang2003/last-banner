@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import { ACHIEVEMENT_IDS } from "../../content/achievements";
 import { ARMORY_IDS, armoryDef, UNLOCK_IDS } from "../../content/armory";
 import { CAMP, CAMP_PAGES, HEROES_SAY, KEEPERS_SAY, SEATS, SPOT_IDS, SPOTS } from "../../content/campGround";
+import { FESTIVAL_IDS, FESTIVALS, GIFT, type FestivalId } from "../../content/festivals";
 import { HERO_IDS } from "../../content/heroes";
 import { MAX_RANK } from "../../content/ranks";
 import { STAGE_IDS } from "../../content/stages";
-import { emptySave, Progress, type SaveData } from "../../meta/Progress";
+import { emptySave, Progress, readSave, type SaveData } from "../../meta/Progress";
+import { dayAfter, daysUntil, festivalOn, festivalsOn, festivalSoon, firstDay } from "./calendar";
 import { CampWalk } from "./CampWalk";
-import { campOf, FULL_CAMP } from "./growth";
+import { campOf, FULL_CAMP, type Feast } from "./growth";
 import { Talk, wordsOf } from "./talk";
 
 const DT = 1 / 60;
@@ -28,9 +30,9 @@ function richSave(): SaveData {
   return save;
 }
 
-function walkIn(save = richSave()): CampWalk {
+function walkIn(save = richSave(), today: Feast | null = null): CampWalk {
   const walk = new CampWalk();
-  walk.enter(campOf(save), "title");
+  walk.enter(campOf(save, today), "title");
   return walk;
 }
 
@@ -55,7 +57,8 @@ const tellsOfAltars = (progress: Progress) =>
 describe("the camp's plan", () => {
   it("has a keeper's place for every page", () => {
     expect(CAMP_PAGES.every((page) => SPOT_IDS.includes(page))).toBe(true);
-    expect(new Set(CAMP_PAGES).size).toBe(SPOT_IDS.length - 2);
+    // (Besides them: 懸賞榜, a festival's gift, and the way out.)
+    expect(new Set(CAMP_PAGES).size).toBe(SPOT_IDS.length - 3);
   });
 
   it("keeps the places apart: at one of them one is at no other", () => {
@@ -96,6 +99,8 @@ describe("campOf", () => {
       cups: 0,
       books: 1,
       board: false,
+      festival: null,
+      gift: false,
     });
   });
 
@@ -143,7 +148,7 @@ describe("campOf", () => {
 describe("what the people in the camp say", () => {
   it("always has something, and nothing too long for a bubble, however far the save has come", () => {
     const everyone = [...SPOT_IDS, ...HERO_IDS];
-    const silent = new Set(["achievements", "board"]);
+    const silent = new Set(["achievements", "board", "gift"]);
     const rich = progressWith((save) => Object.assign(save, richSave(), { merit: 99999 }));
     rich.data.records.totalKills = 1234567;
     for (const progress of [progressWith(() => {}), rich])
@@ -246,7 +251,8 @@ describe("CampWalk", () => {
     for (const from of SPOT_IDS)
       for (const to of SPOT_IDS) {
         if (from === to) continue;
-        const walk = walkIn();
+        // (On a festival: then there is the most of everything in the way.)
+        const walk = walkIn(richSave(), { id: "snow", since: "2026-12-20" });
         const arrived: string[] = [];
         walk.onArrive = (spot) => arrived.push(spot);
         walk.send(SPOTS[from].x, SPOTS[from].z);
@@ -343,5 +349,145 @@ describe("CampWalk", () => {
     walk.x = 4;
     walk.enter(campOf(richSave()), "menu");
     expect(walk.x).toBe(4);
+  });
+});
+
+const on = (day: string) => new Date(`${day}T12:00:00`);
+const feast = (id: FestivalId, since = "2026-12-20"): Feast => ({ id, since });
+
+describe("時節", () => {
+  it("knows this year's days and the next one's", () => {
+    const days: [string, FestivalId | null][] = [
+      ["2026-12-24", "snow"],
+      ["2027-01-02", "snow"],
+      ["2027-01-03", null],
+      ["2027-02-06", "spring"],
+      ["2027-02-20", "lanterns"],
+      ["2027-04-01", "blossom"],
+      ["2027-06-09", "boats"],
+      ["2027-08-08", "bridge"],
+      ["2027-08-16", "ghosts"],
+      ["2027-09-15", "moon"],
+      ["2027-10-31", "pumpkins"],
+      ["2027-11-20", null],
+    ];
+    expect(days.map(([day]) => [day, festivalOn(on(day))])).toEqual(days);
+  });
+
+  it("keeps each of them once a year, and never two at a time", () => {
+    const starts = new Map<FestivalId, number[]>();
+    let most = 0;
+    let before: FestivalId | null = null;
+    for (let n = 0; n < 365 * 8 + 2; n++) {
+      const date = dayAfter(on("2026-02-10"), n);
+      const now = festivalsOn(date);
+      most = Math.max(most, now.length);
+      const id = now[0] ?? null;
+      if (id && id !== before) starts.set(id, [...(starts.get(id) ?? []), n]);
+      before = id;
+    }
+    expect(most).toBe(1);
+    expect([...starts.keys()].toSorted()).toEqual(FESTIVAL_IDS.toSorted());
+    const gaps = [...starts.values()].flatMap((days) => days.slice(1).map((day, k) => day - days[k]));
+    // (By the moon a year has 354 days or 384.)
+    expect(Math.min(...gaps)).toBeGreaterThan(350);
+    expect(Math.max(...gaps)).toBeLessThan(388);
+  });
+
+  it("tells one year's festival from the next one's, however late in it one asks", () => {
+    expect(["2026-12-20", "2026-12-31", "2027-01-02"].map((day) => firstDay("snow", on(day)))).toEqual(
+      Array.from({ length: 3 }, () => "2026-12-20"),
+    );
+    expect(firstDay("snow", on("2027-12-25"))).toBe("2027-12-20");
+  });
+
+  it("counts the days", () => {
+    expect(daysUntil("snow", on("2026-12-24"))).toBe(0);
+    expect(daysUntil("snow", on("2026-12-10"))).toBe(10);
+    expect(festivalSoon(on("2026-12-15"), 7)).toEqual({ id: "snow", days: 5 });
+    expect(festivalSoon(on("2026-12-01"), 7)).toBeNull();
+    // On the day itself nobody waits for it any more.
+    expect(festivalSoon(on("2026-12-24"), 7)).toBeNull();
+  });
+
+  it("has a gift waiting once, and again when the festival comes round", () => {
+    const progress = progressWith(() => {});
+    const { merit, forge } = progress.data;
+    const iron = forge.iron;
+    expect(campOf(progress.data, feast("snow")).gift).toBe(true);
+    expect(progress.takeGift(feast("snow"))).toBe(true);
+    expect(progress.takeGift(feast("snow"))).toBe(false);
+    expect(campOf(progress.data, feast("snow")).gift).toBe(false);
+    expect([progress.data.merit, progress.data.forge.iron]).toEqual([merit + GIFT.merit, iron + GIFT.iron]);
+    expect(progress.takeGift(feast("snow", "2027-12-20"))).toBe(true);
+    expect(progress.takeGift(null)).toBe(false);
+  });
+
+  it("wears today's dress, else the one chosen, and only one that has been seen", () => {
+    const progress = progressWith(() => {});
+    expect(campOf(progress.data).festival).toBeNull();
+    expect(progress.dressCamp("moon")).toBe(false);
+    progress.keepFestival("moon");
+    expect(progress.dressCamp("moon")).toBe(true);
+    expect(campOf(progress.data).festival).toBe("moon");
+    expect(campOf(progress.data).gift).toBe(false);
+    expect(campOf(progress.data, feast("snow")).festival).toBe("snow");
+    expect(progress.dressCamp(null)).toBe(true);
+    expect(campOf(progress.data).festival).toBeNull();
+  });
+
+  it("comes back from a stored save, without what is not known", () => {
+    const progress = progressWith((save) => {
+      save.festivals = { seen: ["moon", "snow"], gifts: { snow: "2026-12-20" }, dress: "moon" };
+    });
+    const again = readSave(JSON.parse(JSON.stringify(progress.data)));
+    expect(again?.festivals).toEqual(progress.data.festivals);
+    const odd = readSave({
+      festivals: { seen: ["snow", "x"], gifts: { snow: 3, x: "2026-01-01" }, dress: "moon" },
+    });
+    expect(odd?.festivals).toEqual({ seen: ["snow"], gifts: {}, dress: null });
+  });
+
+  it("puts nothing in the way: every place can still be reached, the gift first of all", () => {
+    const reached = SPOT_IDS.filter((spot) => {
+      const walk = walkIn(richSave(), feast("snow"));
+      const there: string[] = [];
+      walk.onArrive = (at) => there.push(at);
+      walk.send(SPOTS[spot].x, SPOTS[spot].z);
+      for (let k = 0; k < 60 * 8; k++) walk.update(DT, STILL, PACE);
+      return there[0] === spot;
+    });
+    expect(reached).toEqual(SPOT_IDS);
+  });
+
+  it("leaves what was put up where it is when the gift is gone", () => {
+    const save = richSave();
+    save.festivals.gifts.snow = "2026-12-20";
+    const walk = walkIn(save, feast("snow"));
+    expect(walk.spots).not.toContain("gift");
+    const { x, z, body } = SPOTS.gift;
+    walk.x = x + body + 1;
+    walk.z = z;
+    for (let k = 0; k < 60; k++) walk.update(DT, { x: -1, z: 0 }, PACE);
+    expect(Math.hypot(walk.x - x, walk.z - z)).toBeGreaterThan(body);
+  });
+
+  it("is spoken of: first of all on the day, and by the drummer in the days before", () => {
+    const progress = progressWith(() => {});
+    const silent = FESTIVAL_IDS.filter((id) => {
+      const { says } = FESTIVALS[id];
+      const who = Object.keys(says) as (keyof typeof says)[];
+      return who.length < 3 || who.some((w) => wordsOf(w, progress, feast(id))[0] !== says[w]);
+    });
+    expect(silent).toEqual([]);
+    expect(wordsOf("unlocks", progress, null, on("2026-12-15")).at(-1)).toBe("再過 5 天就是歲末雪夜了。");
+    expect(wordsOf("unlocks", progress, null, on("2026-12-01")).join("")).not.toContain("天就是");
+  });
+
+  it("keeps its words short enough for a bubble", () => {
+    const long = FESTIVAL_IDS.flatMap((id) => Object.values(FESTIVALS[id].says)).filter(
+      (line) => line.length > 26,
+    );
+    expect(long).toEqual([]);
   });
 });

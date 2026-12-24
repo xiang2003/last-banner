@@ -29,6 +29,8 @@ export interface SceneryGrade {
   desaturate: number;
   /** Linear RGB multiplier after desaturating. */
   tint: readonly [number, number, number];
+  /** What lies on whatever looks up at least so far (1: straight up). */
+  cover?: { color: number; from: number };
 }
 
 export interface ScenerySet {

@@ -14,8 +14,6 @@ const MINDS = 3.3;
 /** Between two of the things they do now and then (s, give or take a half). */
 const EVERY = 9;
 
-const FIRELIGHT = new THREE.Color(0.2, 0.082, 0.02);
-
 export interface Role {
   x: number;
   z: number;
@@ -80,8 +78,8 @@ export class Person {
     this.nextAct = 2 + ((seed * 1.7) % EVERY);
   }
 
-  /** `flicker` is how bright the fire burns now (about 1). */
-  update(dt: number, heroX: number, heroZ: number, flicker: number): void {
+  /** `light` is what falls from the fire on whoever sits close to it. */
+  update(dt: number, heroX: number, heroZ: number, light: THREE.Color): void {
     const { object, role, act, mixer } = this;
     this.came += dt;
     const k = Math.min(1, this.came / COMES);
@@ -107,7 +105,12 @@ export class Person {
     }
     this.minded = minds;
     mixer.update(dt);
-    for (const m of this.materials) m.emissive.copy(FIRELIGHT).multiplyScalar(this.warm * flicker);
+    for (const m of this.materials) m.emissive.copy(light).multiplyScalar(this.warm);
+  }
+
+  /** Something to be glad of: they do what they do at once. */
+  cheer(): void {
+    this.nextAct = this.came;
   }
 
   private play(next: THREE.AnimationAction): void {

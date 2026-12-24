@@ -227,7 +227,8 @@ renderer.setAnimationLoop
     - `src/render/MenuCamera.ts`：選單後面的鏡頭。`menuPose` 決定英雄在每個畫面站哪裡，`strollPose` 是在營地走動時的取景；要出現在選單背景的物件得打開 `MENU_LAYER`（`main.ts` 的 `inMenus`）。
     - 營地（標題畫面也在這裡）：
       - `src/content/campGround.ts`：每個地方的位置、說的話、布景。營地在世界的另一頭（z = 6000），看不到任何戰場。
-      - `src/game/camp/`：純邏輯，Node 可測。`growth.ts` 從存檔算出營地長到哪裡；`CampWalk.ts` 走動、碰撞、走近誰、點擊後自己走過去；`talk.ts` 誰說哪一句。
+      - `src/game/camp/`：純邏輯，Node 可測。`growth.ts` 從存檔算出營地長到哪裡；`CampWalk.ts` 走動、碰撞、走近誰、點擊後自己走過去；`talk.ts` 誰說哪一句；`calendar.ts` 今天是哪個節日（農曆由 `Intl` 的中國曆換算）。
+      - `src/content/festivals.ts`：九個節日的日期、台詞與佈置的顏色。`src/render/camp/festive.ts` 蓋出火邊、角落、牆上與營門的東西（併進營地的網格，發亮的另成一個），`airs.ts` 是空中飄的；`solids.ts` 是兩邊共用的積木，朝上的面在這裡塗上雪或花。
       - `src/render/camp/`：`Campground` 把走動、說話、鏡頭與畫面接起來，`main` 只跟它說話；`CampView` 決定擺什麼、誰在場；`props.ts` 把帳篷、工坊、木牆合成一個網格；`fires.ts` 火、火星、煙與地上的光；`Person.ts` 住在營地的人。
       - `src/ui/CampScreen.ts` 有兩種樣子：走動時只有上方的列、牌子與對話；打開分頁時才是整片面板。
     - `src/ui/art.ts`：圖示、頭像、小格、標籤四個積木。`src/ui/draftCard.ts`：一張抽卡。`src/ui/camp/`：`Showcase`（圖示格加說明欄）與五個分頁的內容。

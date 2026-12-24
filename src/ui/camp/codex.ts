@@ -13,6 +13,7 @@ import { EVOLUTIONS, formInfo, formsOf, type FormId } from "../../content/evolut
 import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../../content/loadoutIcons";
 import { MENU_ICONS } from "../../content/menuIcons";
+import { FESTIVAL_ICONS } from "../../content/festivalIcons";
 import { GENERAL_ICONS } from "../../content/generalIcons";
 import { GENERAL_IDS, GENERALS, generalName, type GeneralId } from "../../content/generals";
 import { MOUNT_IDS, MOUNTS, mountName, type MountId } from "../../content/mounts";
@@ -31,29 +32,35 @@ import { heading, need } from "./parts";
 import type { Exhibit, Shelf } from "./Showcase";
 
 /** The codex's books. */
-export type BookId = "enemies" | "soldiers" | "forms" | "lore";
+export type BookId = "enemies" | "soldiers" | "forms" | "lore" | "seasons";
 export const BOOKS: readonly { id: BookId; name: string; art: PixelArt }[] = [
   { id: "enemies", name: "敵人", art: HUD_ICONS.skull },
   { id: "soldiers", name: "兵種", art: SYNERGY_ICONS.guardian },
   { id: "forms", name: "武器型態", art: WEAPON_ICONS.arcane },
   { id: "lore", name: "奇聞", art: OMEN_ICONS.eclipse },
+  { id: "seasons", name: "時節", art: FESTIVAL_ICONS.lanterns },
 ];
 
-export function codexShelves(book: BookId, progress: Progress, portraits: PortraitSource): Shelf[] {
+/** (時節 is in seasons.ts: there is something to do in that one.) */
+export function codexShelves(
+  book: Exclude<BookId, "seasons">,
+  progress: Progress,
+  portraits: PortraitSource,
+): Shelf[] {
   if (book === "enemies") return enemyShelves(progress, portraits);
   if (book === "soldiers") return soldierShelves(progress, portraits);
   if (book === "forms") return formShelves(progress);
   return loreShelves(progress, portraits);
 }
 
-const tally = (exhibits: readonly Exhibit[]) =>
+export const tally = (exhibits: readonly Exhibit[]) =>
   `${exhibits.filter((e) => !e.look?.includes("unknown")).length} / ${exhibits.length}`;
 
 const questionMark = (face: HTMLElement) => face.append(artImage(MENU_ICONS.unknown, "camp-icon"));
 const keyFound = (face: HTMLElement) => face.append(artImage(MENU_ICONS.key, "camp-icon"));
 
 /** Somebody or something not met yet: a mark on the tile, and where to look for it. */
-function unknown(id: string, hint: string, extra: Partial<Exhibit> = {}): Exhibit {
+export function unknown(id: string, hint: string, extra: Partial<Exhibit> = {}): Exhibit {
   return {
     id,
     name: "？？？",

@@ -1,5 +1,6 @@
 import { ACHIEVEMENTS } from "../../content/achievements";
 import { ARMORY_IDS, armoryDef } from "../../content/armory";
+import type { FestivalId } from "../../content/festivals";
 import { heroDef, HERO_IDS, type HeroId } from "../../content/heroes";
 import type { MountId } from "../../content/mounts";
 import { PLAIN_RANKS } from "../../content/ranks";
@@ -26,6 +27,16 @@ export interface CampGrowth {
   books: number;
   /** 懸賞榜 stands once the first run is over. */
   board: boolean;
+  /** Whose dress the camp wears: today's festival, or one the player has chosen to keep. */
+  festival: FestivalId | null;
+  /** A festival's gift waits beside the fire. */
+  gift: boolean;
+}
+
+/** The festival that is kept today, and its first day. */
+export interface Feast {
+  id: FestivalId;
+  since: string;
 }
 
 /** The most there can be of each. */
@@ -47,7 +58,11 @@ function armoryShare({ armory }: SaveData): number {
   return bought / all;
 }
 
-export function campOf(save: SaveData): CampGrowth {
+/** Whether today's gift has not been taken yet. */
+export const giftWaits = ({ festivals }: SaveData, feast: Feast | null): boolean =>
+  feast !== null && festivals.gifts[feast.id] !== feast.since;
+
+export function campOf(save: SaveData, feast: Feast | null = null): CampGrowth {
   const arms = armoryShare(save);
   const joined = (id: HeroId) => {
     const { unlock } = heroDef(id);
@@ -65,6 +80,8 @@ export function campOf(save: SaveData): CampGrowth {
     cups: steps(save.achievements.length / ACHIEVEMENTS.length, FULL_CAMP.cups, 0),
     books: steps((enemies.length + soldiers.length + forms.length) / BOOKS_FULL, FULL_CAMP.books, 1),
     board: save.records.runs > 0,
+    festival: feast?.id ?? save.festivals.dress,
+    gift: giftWaits(save, feast),
   };
 }
 

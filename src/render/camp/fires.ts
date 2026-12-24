@@ -8,17 +8,24 @@ export interface Fire {
   size: number;
 }
 
-/** The tongues of a fire: the tall red ones behind, the short bright ones in front (where they are seen). */
-const TONGUES: readonly { x: number; z: number; wide: number; tall: number; color: number }[] = [
-  { x: -0.2, z: -0.2, wide: 0.3, tall: 1.25, color: 0xe8501c },
-  { x: 0.18, z: -0.22, wide: 0.32, tall: 1.45, color: 0xf0601c },
-  { x: 0.36, z: -0.04, wide: 0.22, tall: 0.85, color: 0xe8501c },
-  { x: -0.38, z: 0, wide: 0.22, tall: 0.8, color: 0xf0601c },
-  { x: -0.08, z: 0.06, wide: 0.27, tall: 1.05, color: 0xff9a2c },
-  { x: 0.2, z: 0.12, wide: 0.22, tall: 0.78, color: 0xffa838 },
-  { x: -0.22, z: 0.2, wide: 0.18, tall: 0.56, color: 0xffd860 },
-  { x: 0.04, z: 0.26, wide: 0.19, tall: 0.62, color: 0xfff0a0 },
+/** The tongues of a fire: the tall dark ones behind, the short bright ones in front (where they are seen). */
+const TONGUES: readonly { x: number; z: number; wide: number; tall: number; heat: 0 | 1 | 2 | 3 }[] = [
+  { x: -0.2, z: -0.2, wide: 0.3, tall: 1.25, heat: 0 },
+  { x: 0.18, z: -0.22, wide: 0.32, tall: 1.45, heat: 0 },
+  { x: 0.36, z: -0.04, wide: 0.22, tall: 0.85, heat: 0 },
+  { x: -0.38, z: 0, wide: 0.22, tall: 0.8, heat: 0 },
+  { x: -0.08, z: 0.06, wide: 0.27, tall: 1.05, heat: 1 },
+  { x: 0.2, z: 0.12, wide: 0.22, tall: 0.78, heat: 1 },
+  { x: -0.22, z: 0.2, wide: 0.18, tall: 0.56, heat: 2 },
+  { x: 0.04, z: 0.26, wide: 0.19, tall: 0.62, heat: 3 },
 ];
+
+/** A fire like any other: its flames from the dark rim to the bright middle, its light on the ground and on faces. */
+export const COMMON_FIRE = {
+  flames: [0xec581c, 0xffa032, 0xffd860, 0xfff0a0],
+  ground: 0xff8a3a,
+  faces: [0.2, 0.082, 0.02],
+} as const;
 
 /** How bright a fire burns at `now`: about 1, never still. */
 export const flicker = (now: number): number =>
@@ -33,10 +40,18 @@ export class Flames {
     const cone = new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0);
     this.mesh = new THREE.InstancedMesh(cone, new THREE.MeshBasicMaterial(), fires.length * TONGUES.length);
     this.mesh.frustumCulled = false;
+    this.burn(COMMON_FIRE.flames);
+  }
+
+  /** In these colours from now on. */
+  burn(flames: readonly [number, number, number, number]): void {
     const color = new THREE.Color();
-    fires.forEach((_, f) =>
-      TONGUES.forEach((t, k) => this.mesh.setColorAt(f * TONGUES.length + k, color.setHex(t.color))),
+    this.fires.forEach((_, f) =>
+      TONGUES.forEach(({ heat }, k) =>
+        this.mesh.setColorAt(f * TONGUES.length + k, color.setHex(flames[heat])),
+      ),
     );
+    this.mesh.instanceColor!.needsUpdate = true;
   }
 
   update(now: number): void {
@@ -70,8 +85,15 @@ export class Rising {
   ) {
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), count);
     this.mesh.frustumCulled = false;
+    this.tint(colors);
+  }
+
+  /** In these colours from now on. */
+  tint(colors: readonly number[]): void {
+    const { mesh } = this;
     const color = new THREE.Color();
-    for (let k = 0; k < count; k++) this.mesh.setColorAt(k, color.setHex(colors[k % colors.length]));
+    for (let k = 0; k < mesh.count; k++) mesh.setColorAt(k, color.setHex(colors[k % colors.length]));
+    mesh.instanceColor!.needsUpdate = true;
   }
 
   update(now: number): void {

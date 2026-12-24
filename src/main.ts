@@ -16,7 +16,7 @@ import {
 import type { RunBoosts } from "./content/armory";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { dailyBoosts } from "./content/daily";
-import { CAMP, CAMP_LOOK } from "./content/campGround";
+import { CAMP } from "./content/campGround";
 import { ENEMIES, ENEMY_INDEX, type EnemyId } from "./content/enemies";
 import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
 import { secretClearings } from "./content/secrets";
@@ -483,14 +483,14 @@ async function main(): Promise<void> {
     camera: menuCamera,
     progress,
     sceneryModels,
-    move: (toCamp) => {
+    move: (camp) => {
       tidy();
       follow.snapTo(hero.position);
-      if (!toCamp) return;
+      if (!camp) return;
       const scenery = sceneries.get(dressed!);
       if (scenery) scenery.visible = false;
       ground.object.position.set(CAMP.place.x, 0, CAMP.place.z);
-      dress(CAMP_LOOK);
+      dress(camp);
     },
     fresh: (object) => {
       inMenus(object);
@@ -752,6 +752,7 @@ async function main(): Promise<void> {
       back: () => showMenu("title"),
       ending: () => ending.show(),
       board: () => board.open(),
+      gift: () => campground.takeGift(),
       changed: () => campground.grow(),
     },
     sfx,

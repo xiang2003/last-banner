@@ -1,3 +1,4 @@
+import { GIFT_ICON } from "./festivalIcons";
 import { MATERIAL_ICONS } from "./gearIcons";
 import type { HeroId } from "./heroes";
 import type { PixelArt } from "./icons";
@@ -17,8 +18,8 @@ import type { StageLook } from "./stages";
  */
 export type CampPage = "armory" | "smithy" | "stable" | "unlocks" | "achievements" | "codex" | "records";
 
-/** Somewhere to go up to: a page of the camp, 懸賞榜, or the way out. */
-export type SpotId = CampPage | "board" | "gate";
+/** Somewhere to go up to: a page of the camp, 懸賞榜, a festival's gift, or the way out. */
+export type SpotId = CampPage | "board" | "gift" | "gate";
 
 export interface Spot {
   name: string;
@@ -39,6 +40,7 @@ export const SPOTS: Readonly<Record<SpotId, Spot>> = {
   codex: { name: "圖鑑", art: PASSIVE_ICONS.learning, x: -4.2, z: 6, body: 0.45, reach: 2 },
   records: { name: "戰績", art: MENU_ICONS.flag, x: 3.3, z: -7.5, body: 0.45, reach: 2 },
   board: { name: "懸賞榜", art: MENU_ICONS.wanted, x: 6.3, z: -4.7, body: 0.9, reach: 2 },
+  gift: { name: "節禮", art: GIFT_ICON, x: -4, z: -0.8, body: 0.6, reach: 1.75 },
   gate: { name: "出征", art: MENU_ICONS.tower, x: 0, z: -9.9, body: 0, reach: 2 },
 };
 
@@ -83,6 +85,16 @@ export const CLUTTER = {
   desk: { x: -5.2, z: 6.1, r: 0.45 },
   chest: { x: 6.35, z: 4.7, r: 0.5 },
 } as const;
+
+/** On a festival, small things stand about in these places: beside the fire, by the way in, and at the gate. */
+export const NOOKS: readonly { x: number; z: number; r: number }[] = [
+  { x: 4.3, z: -2.4, r: 0.3 },
+  { x: 2.7, z: 6.9, r: 0.35 },
+  { x: -2.2, z: 8.1, r: 0.35 },
+  { x: -3, z: -4.4, r: 0.3 },
+  { x: 2.3, z: -9, r: 0.3 },
+  { x: -7.6, z: 4.6, r: 0.35 },
+];
 
 /** Seats round the fire, as angles (0: to the right, a quarter turn on: toward the viewer); the front stays open. */
 export const SEATS: readonly number[] = [2.8, 0.34, 3.88, 5.54, 4.71];

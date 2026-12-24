@@ -1,4 +1,5 @@
 import { CAMP_PAGES, SPOTS, type CampPage, type SpotId } from "../content/campGround";
+import { GIFT } from "../content/festivals";
 import type { PixelArt } from "../content/icons";
 import { MENU_ICONS } from "../content/menuIcons";
 import type { SoundSink } from "../feel/Feel";
@@ -8,6 +9,7 @@ import { artImage } from "./art";
 import { BOOKS, codexShelves, type BookId } from "./camp/codex";
 import { achievementShelves } from "./camp/feats";
 import { records } from "./camp/records";
+import { seasonShelves } from "./camp/seasons";
 import { SaveBox } from "./camp/SaveBox";
 import { armoryShelves, unlockShelves } from "./camp/shop";
 import { Showcase, type Shelf } from "./camp/Showcase";
@@ -68,6 +70,8 @@ export class CampScreen {
       ending: () => void;
       /** 懸賞榜. */
       board: () => void;
+      /** Take a festival's gift: what it was (null: there is none). */
+      gift: () => string | null;
       /** Something was bought, made or brought from elsewhere. */
       changed: () => void;
     },
@@ -167,8 +171,7 @@ export class CampScreen {
 
   /** Come into the camp; `notice` is a line on top (the last run's merit). */
   show(notice = ""): void {
-    this.notice.textContent = notice;
-    this.notice.style.display = notice ? "block" : "none";
+    this.tell(notice);
     this.root.style.display = "flex";
     this.saves.open(null);
     this.tab = null;
@@ -188,7 +191,22 @@ export class CampScreen {
     if (!spot) return;
     if (spot === "gate") this.start();
     else if (spot === "board") this.actions.board();
+    else if (spot === "gift") this.unwrap();
     else this.open(spot);
+  }
+
+  private unwrap(): void {
+    const gift = this.actions.gift();
+    if (gift === null) return;
+    this.sound?.play("uiPick");
+    this.tell(`${gift}：戰功 +${GIFT.merit}、天鐵 +${GIFT.iron}`);
+    this.render();
+  }
+
+  /** A line on top. */
+  private tell(notice: string): void {
+    this.notice.textContent = notice;
+    this.notice.style.display = notice ? "block" : "none";
   }
 
   /** The sign over the place the hero is at, and what somebody says to them; call once a frame. */
@@ -255,7 +273,10 @@ export class CampScreen {
     if (this.tab === "stable") return stableShelves(this.shop);
     if (this.tab === "unlocks") return unlockShelves(this.shop);
     if (this.tab === "achievements") return achievementShelves(this.progress, this.portraits);
-    if (this.tab === "codex") return codexShelves(this.book, this.progress, this.portraits);
+    if (this.tab === "codex")
+      return this.book === "seasons"
+        ? seasonShelves(this.shop)
+        : codexShelves(this.book, this.progress, this.portraits);
     return null;
   }
 

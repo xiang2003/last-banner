@@ -140,6 +140,13 @@ function prepare(source: THREE.BufferGeometry, grade: SceneryGrade, tint?: Rgb):
     const graded = gradeColor([color.getX(i), color.getY(i), color.getZ(i)], grade, tint);
     rgb.set(graded, i * 3);
   }
+  if (grade.cover) {
+    const cover = new THREE.Color(grade.cover.color);
+    geometry.computeVertexNormals();
+    const normal = geometry.getAttribute("normal");
+    for (let i = 0; i < color.count; i++) if (normal.getY(i) >= grade.cover.from) cover.toArray(rgb, i * 3);
+    geometry.deleteAttribute("normal");
+  }
   geometry.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
   geometry.computeBoundingBox();
   return geometry;
