@@ -21,7 +21,7 @@ import type { Hero } from "../Hero";
 import type { MoveVector } from "../Input";
 import { Bot, BOT_STEP } from "../Bot";
 import type { RiftRecord } from "../rift/Rift";
-import { Session } from "../Session";
+import { Session, type RunReport } from "../Session";
 import { tryOut } from "./tuning";
 
 // SIM_FACTION=horde builds the "demon" runs around another faction; SIM_TRACE=1 logs boss fights
@@ -96,6 +96,8 @@ const GIVE_UP_AT = 900;
 const ENDLESS_GIVE_UP_AT = 2700;
 
 export interface RunResult {
+  /** What the camp would be told of it. */
+  report: RunReport;
   seconds: number;
   won: boolean;
   level: number;
@@ -457,6 +459,7 @@ export function play(
   }
   const won = session.state === "won";
   return {
+    report: session.report(),
     seconds: Math.round(session.elapsed),
     won,
     level: session.xp.level,

@@ -79,6 +79,9 @@ import { PauseMenu } from "./ui/PauseMenu";
 import { Settings, type SettingsData } from "./ui/Settings";
 import { StageSelect } from "./ui/StageSelect";
 import { TitleScreen } from "./ui/TitleScreen";
+import { BountyBoard } from "./ui/BountyBoard";
+import { BountyWatch } from "./ui/bountyUi";
+import type { Bounty } from "./content/bounties";
 import { TutorialView } from "./ui/TutorialView";
 import { createGround, SCATTER_EXTENT } from "./world/Ground";
 import { buildScenery, loadSceneryModels, planScenery } from "./world/Scenery";
@@ -520,6 +523,12 @@ async function main(): Promise<void> {
   /** The hero picked on the hero select, waiting for a stage. */
   let chosenHero: HeroId = session.heroId;
   /** Start a run: at once when its models are in, else behind a loading screen. */
+  /** 懸賞 on the board when the run began, and who tells the player that one is fulfilled. */
+  let wanted: readonly Bounty[] = [];
+  const bountyWatch = new BountyWatch(session, ({ name }) => {
+    session.announce(`懸賞達成：${name}`);
+    sfx.play("bounty");
+  });
   const startRun = async (
     id: HeroId = session.heroId,
     stageId: StageId = session.stageId,
@@ -552,6 +561,9 @@ async function main(): Promise<void> {
     // A new save's first run has the lessons to teach: no 天降異象 yet.
     const calm = !runMode.daily && progress.data.records.runs === 0;
     session.restart(boosts, id, stageId, endless, { ...runMode, calm }, progress.data.legacies[stageId]);
+    // The day's challenge borrows everything, so it fulfils nobody's 懸賞.
+    wanted = runMode.daily ? [] : progress.bounties;
+    bountyWatch.begin(wanted);
     legacyView.clear(sceneries.get(stageId));
     endingDue = false;
     ui.showOutcome(null);
@@ -635,9 +647,12 @@ async function main(): Promise<void> {
         }
       },
     },
+    portraits,
+    () => wanted,
   );
   pause.onRetreat = () => session.retreat();
   ui.onPause = () => pause.toggle();
+  const board = new BountyBoard(app, progress, portraits, sfx);
   const title = new TitleScreen(
     app,
     progress,
@@ -647,6 +662,7 @@ async function main(): Promise<void> {
       camp: () => showMenu("camp"),
       daily: (d) => void startRun(d.hero, d.stage, false, { rank: 0, daily: d }),
     },
+    board,
     sfx,
   );
   const camp = new CampScreen(
@@ -667,6 +683,7 @@ async function main(): Promise<void> {
       },
       back: () => showMenu(heroesFrom),
     },
+    board,
     sfx,
   );
   const stages = new StageSelect(
@@ -677,6 +694,7 @@ async function main(): Promise<void> {
       start: (id, endless, rank) => void startRun(chosenHero, id, endless, { rank, daily: null }),
       back: () => showMenu("heroes"),
     },
+    board,
     sfx,
   );
   /** The hero highlighted last on the hero select. */
@@ -972,6 +990,7 @@ async function main(): Promise<void> {
       ending.show();
     }
     portraits.update();
+    if (mode === "run") bountyWatch.update();
     ui.update();
     lessons.show(mode === "run" && !autoplay ? tutorial.update(dt, tutorialScene()) : null);
     updateMusic(simDt);

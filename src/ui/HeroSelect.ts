@@ -11,6 +11,7 @@ import type { Progress } from "../meta/Progress";
 import type { PortraitSource } from "../render/Portraits";
 import { artImage, chip, portrait } from "./art";
 import { button, el, keyLabel } from "./dom";
+import type { BountyBoard } from "./BountyBoard";
 
 /** The full length of the bars: a little more than the best hero has. */
 const FULL = { hp: 220, speed: 5.8 };
@@ -39,6 +40,7 @@ export class HeroSelect {
     private readonly progress: Progress,
     private readonly portraits: PortraitSource,
     private readonly actions: { start: (id: HeroId) => void; back: () => void },
+    private readonly board: BountyBoard,
     private readonly sound?: SoundSink,
   ) {
     this.choice = progress.data.hero;
@@ -46,6 +48,7 @@ export class HeroSelect {
     const head = el(this.root, "div", "pick-head");
     button(head, "menu-button", "返回", () => this.back(), "Esc");
     el(head, "div", "pick-title", "選擇英雄");
+    board.opener(head);
     const dock = el(this.root, "div", "pick-dock");
     this.row = el(dock, "div", "pick-row");
     const card = el(dock, "div", "pick-card");
@@ -72,6 +75,7 @@ export class HeroSelect {
 
   show(): void {
     this.choice = this.progress.heroOpen(this.progress.data.hero) ? this.progress.data.hero : HERO_IDS[0];
+    this.board.refresh();
     this.root.style.display = "flex";
     this.openedAt = performance.now();
     // Someone may have been unlocked at the camp since.

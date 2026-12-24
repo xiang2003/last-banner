@@ -157,7 +157,7 @@ function craftsman({ progress, portraits, buy }: Smithy): Exhibit {
     describe: (panel) => {
       panel.dataset.faction = "dwarf";
       pips(heading(panel, "工匠", `Lv ${level} / ${FORGE_TOP}`, picture), level, FORGE_TOP);
-      el(panel, "div", "camp-text", "用天鐵打造裝備。天鐵與塔心在通天塔裡，戰場的首領身上也有一點。");
+      el(panel, "div", "camp-text", "用天鐵打造裝備。天鐵與塔心來自通天塔和懸賞，戰場的首領也有一點天鐵。");
       odds(panel, "現在", level);
       if (!cost) return finished(panel, "已滿級");
       odds(panel, "下一級", level + 1);

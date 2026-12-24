@@ -133,13 +133,281 @@
 
 /* Today's challenge: who sets out, against whom, and under which curse. */
 /* 更新日誌: its button in the corner, and the panel over the title screen. */
-.title-news {
+.title-corner {
   position: absolute;
   top: calc(var(--edge-top) + 4px);
   right: calc(var(--edge-right) + 4px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.title-corner .menu-button,
+.bounty-open {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+}
+
+/* 懸賞榜: planks, and three sheets of paper pinned to them. */
+.bounty-board {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  width: min(760px, 100%);
+  max-height: 100%;
+  padding: 14px 18px 16px;
+  overflow-y: auto;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgb(0 0 0 / 0.42) 0 2px,
+      rgb(255 214 150 / 0.05) 2px 4px,
+      transparent 4px 74px
+    ),
+    linear-gradient(180deg, #4b301c, #2e1c12);
+  border: 2px solid #7b532b;
+  border-radius: 8px;
+  box-shadow: var(--ui-depth);
+}
+
+.bounty-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bounty-title {
+  font-family: var(--ui-title);
+  font-size: 28px;
+  letter-spacing: 0.2em;
+  color: var(--ui-gold);
+  text-shadow: 0 2px 0 #1b0f07;
+}
+
+.bounty-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.bounty {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 12px 12px;
+  color: #3a2614;
+  text-align: center;
+  background: radial-gradient(circle at 50% 32%, #f3e2b8, #dcc08a 72%, #bd9a5f);
+  border-radius: 2px;
+  box-shadow: 0 5px 10px rgb(0 0 0 / 0.55);
+}
+
+.bounty-row .tier-0 {
+  transform: rotate(-1.4deg);
+}
+
+.bounty-row .tier-1 {
+  transform: rotate(0.7deg) translateY(4px);
+}
+
+.bounty-row .tier-2 {
+  transform: rotate(1.6deg);
+}
+
+.bounty::before {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin-left: -5px;
+  content: "";
+  background: radial-gradient(circle at 35% 30%, #ff9a86, #c22c22 55%, #6d120d);
+  border-radius: 50%;
+  box-shadow: 1px 3px 3px rgb(0 0 0 / 0.5);
+}
+
+.bounty-face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  background: radial-gradient(circle at 50% 40%, #6b5038, #33221a);
+  border: 2px solid #7a5a34;
+}
+
+.bounty-face .portrait {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.bounty-art {
+  height: 54%;
+  image-rendering: pixelated;
+}
+
+.bounty-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.bounty-stars {
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  color: #a8371d;
+}
+
+.bounty-name {
+  font-family: var(--ui-title);
+  font-size: 23px;
+  letter-spacing: 0.1em;
+}
+
+.bounty-text {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.bounty-pay {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.bounty-swap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: #3a2614;
+  cursor: pointer;
+  background: rgb(122 90 52 / 0.2);
+  border: 1px solid rgb(90 58 28 / 0.55);
+  border-radius: 5px;
+}
+
+.bounty-swap:hover:not(:disabled) {
+  background: rgb(122 90 52 / 0.4);
+}
+
+.bounty-swap:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.bounty-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: #d9c39a;
+}
+
+.pick-head .menu-button.bounty-open {
+  right: 0;
+  left: auto;
+}
+
+@media (max-width: 600px) {
+  .title-corner {
+    flex-direction: row-reverse;
+  }
+
+  .bounty-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .bounty-row .bounty {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    gap: 6px 12px;
+    align-items: center;
+    padding: 14px 10px 9px;
+    text-align: left;
+    transform: none;
+  }
+
+  .bounty-row .bounty-face {
+    grid-row: 1 / 3;
+    width: 72px;
+    height: 72px;
+  }
+
+  .bounty-row .bounty-words {
+    align-items: flex-start;
+    gap: 3px;
+  }
+
+  .bounty-row .bounty-stars {
+    position: absolute;
+    top: 13px;
+    right: 12px;
+  }
+
+  .bounty-row .bounty-name {
+    font-size: 20px;
+  }
+
+  .bounty-row .bounty-pay {
+    gap: 4px;
+    justify-content: flex-start;
+  }
+
+  .bounty-row .bounty-pay .chip {
+    gap: 3px;
+    font-size: 12px;
+  }
+
+  .bounty-row .bounty-swap {
+    justify-self: end;
+    margin-top: -31px;
+    padding: 4px 8px;
+  }
+}
+
+@media (max-height: 520px) {
+  .bounty-board {
+    gap: 8px;
+    padding: 8px 14px 10px;
+  }
+
+  .bounty-title {
+    font-size: 21px;
+  }
+
+  .bounty-row .bounty {
+    gap: 4px;
+    padding: 17px 10px 8px;
+  }
+
+  .bounty-row .bounty-face {
+    width: 62px;
+    height: 62px;
+  }
+
+  .bounty-row .bounty-name {
+    font-size: 18px;
+  }
+
+  .bounty-row .bounty-words {
+    gap: 2px;
+  }
 }
 
 .news {

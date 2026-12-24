@@ -10,6 +10,7 @@ import type { SoundSink } from "../feel/Feel";
 import type { Progress, StageMode } from "../meta/Progress";
 import type { PortraitSource } from "../render/Portraits";
 import { artImage, chip, portrait } from "./art";
+import type { BountyBoard } from "./BountyBoard";
 import { button, el } from "./dom";
 import { bannerWaiting } from "./legacyUi";
 
@@ -39,6 +40,7 @@ export class StageSelect {
       start: (id: StageId, endless: boolean, rank: number) => void;
       back: () => void;
     },
+    private readonly board: BountyBoard,
     private readonly sound?: SoundSink,
   ) {
     this.choice = progress.data.stage;
@@ -46,6 +48,7 @@ export class StageSelect {
     const head = el(this.root, "div", "pick-head");
     button(head, "menu-button", "返回", () => this.back(), "Esc");
     el(head, "div", "pick-title", "選擇戰場");
+    board.opener(head);
     const dock = el(this.root, "div", "pick-dock");
     this.row = el(dock, "div", "pick-row pick-path");
     const card = el(dock, "div", "pick-card");
@@ -76,6 +79,7 @@ export class StageSelect {
   show(): void {
     const last = this.progress.data.stage;
     this.choice = this.progress.stageOpen(last) ? last : STAGE_IDS[0];
+    this.board.refresh();
     this.root.style.display = "flex";
     this.openedAt = performance.now();
     this.row.replaceChildren();
