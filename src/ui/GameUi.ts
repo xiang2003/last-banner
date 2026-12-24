@@ -330,7 +330,7 @@ export class GameUi {
     this.armyList = el(army, "div", "ui-army-list");
     this.formation = el(this.root, "button", "ui-dial ui-formation");
     this.formationIcon = this.formation.appendChild(hudIcon("wall", "ui-dial-icon"));
-    el(this.formation, "span", "ui-dial-key key", "空白");
+    el(this.formation, "span", "ui-dial-key key", "空白").dataset.pad = "A";
     this.formationLabel = el(this.formation, "span", "ui-dial-label");
     this.formation.addEventListener("click", () => this.session.toggleFormation());
     // Never take focus: Space already switches formation, and a focused button would switch twice.
@@ -990,10 +990,16 @@ export class GameUi {
     this.tools.style.display = gift || rerolls > 0 || banishes > 0 ? "flex" : "none";
     this.takeButton.style.display = gift ? "" : "none";
     this.rerollButton.style.display = rerolls > 0 && !gift ? "" : "none";
-    toolLabel(this.rerollButton, MENU_ICONS.dice, `重抽 ×${s.rerolls}`, "R");
+    toolLabel(this.rerollButton, MENU_ICONS.dice, `重抽 ×${s.rerolls}`, "R", "X");
     this.rerollButton.disabled = !s.canReroll;
     this.banishButton.style.display = banishes > 0 && !gift ? "" : "none";
-    toolLabel(this.banishButton, MENU_ICONS.banish, this.banishing ? "取消放逐" : `放逐 ×${s.banishes}`, "B");
+    toolLabel(
+      this.banishButton,
+      MENU_ICONS.banish,
+      this.banishing ? "取消放逐" : `放逐 ×${s.banishes}`,
+      "B",
+      "Y",
+    );
     this.banishButton.disabled = !this.banishing && !s.offers.some((_, i) => s.canBanish(i));
     this.banishButton.classList.toggle("danger", this.banishing);
     this.levelUp.classList.toggle("banishing", this.banishing);
@@ -1045,7 +1051,7 @@ function damageText(d: number): string {
 }
 
 /** A draft tool: its picture, what it does and how often, and its key. */
-function toolLabel(target: HTMLElement, art: PixelArt, text: string, key: string): void {
-  keyLabel(target, text, key);
+function toolLabel(target: HTMLElement, art: PixelArt, text: string, key: string, pad: string): void {
+  keyLabel(target, text, key, pad);
   target.prepend(artImage(art, "chip-icon"));
 }

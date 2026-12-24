@@ -82,6 +82,8 @@ import { EndingScreen } from "./ui/EndingScreen";
 import { GAME_OVER_DELAY, GameUi, recruitsIn } from "./ui/GameUi";
 import { HeroSelect } from "./ui/HeroSelect";
 import { LoadingScreen } from "./ui/LoadingScreen";
+import { padInHand, PadControl, rumble } from "./ui/PadControl";
+import { keepOffline } from "./offline";
 import { PauseMenu } from "./ui/PauseMenu";
 import { Settings, type SettingsData } from "./ui/Settings";
 import { StageSelect } from "./ui/StageSelect";
@@ -815,6 +817,9 @@ async function main(): Promise<void> {
   const touchHint = hint.appendChild(document.createElement("span"));
   touchHint.className = "touch-only";
   touchHint.textContent = "按住畫面拖曳移動　點羈絆圖示看效果";
+  const padHint = hint.appendChild(document.createElement("span"));
+  padHint.className = "pad-only";
+  padHint.textContent = "左搖桿 移動　A 切換陣形　X 萬軍化身　Start 暫停";
   // A phone switching apps (or a call coming in) leaves the run paused, not running unseen.
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && mode === "run") pause.suspend();
@@ -827,6 +832,20 @@ async function main(): Promise<void> {
     const { left, top, width, height } = renderer.domElement.getBoundingClientRect();
     campground.tap((x - left) / width, (y - top) / height);
   };
+  const padControl = new PadControl({
+    root: app,
+    read: padInHand,
+    scene: () => {
+      if (mode === "camp" && !camp.reading && !board.visible) return "walk";
+      if (mode !== "run") return "menu";
+      if (pause.paused) return "pause";
+      if (session.state === "playing") return "field";
+      return session.state === "levelup" ? "draft" : "menu";
+    },
+  });
+  input.pad = padControl.pad.stick;
+  /** The hero's life in the last frame: a pad hums when some of it is lost. */
+  let felt = 0;
   input.onPress("KeyH", () => hud.toggle());
   input.onPress("KeyT", () => {
     if (mode === "run" && session.state === "playing") session.tower.ask();
@@ -981,6 +1000,7 @@ async function main(): Promise<void> {
   effects.sweep();
   loading.hide();
   loadAhead();
+  void keepOffline();
 
   let bakeClock = 0;
   /** Tell the music how the fight goes (cheap: it acts only when something is due). */
@@ -1011,8 +1031,12 @@ async function main(): Promise<void> {
     formation: army.formation,
     pointing: ui.pointing,
   });
+  /** Seconds of the display, paused or not. */
+  let padClock = 0;
   /** One frame: simulate `realDt` seconds, draw, and time every part. */
   const tick = (realDt: number) => {
+    padClock += realDt;
+    padControl.update(padClock);
     // Clamp the simulation step so a stalled tab does not teleport the swarm on resume.
     const dt = Math.min(realDt, 0.05);
 
@@ -1026,6 +1050,9 @@ async function main(): Promise<void> {
       if (god) hero.hp = hero.maxHp;
       hero.immortal = god;
     }
+    if (mode === "run" && padControl.active && settings.data.shake && hero.hp < felt - 1)
+      rumble(0.25 + (2 * (felt - hero.hp)) / hero.maxHp, 140);
+    felt = hero.hp;
     profile.begin();
     // (In the camp the hero goes by the camp's own rules.)
     if (!campground.inside)

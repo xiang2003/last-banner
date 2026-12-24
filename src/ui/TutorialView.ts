@@ -34,9 +34,10 @@ export class TutorialView {
     box.replaceChildren();
     const body = el(box, "div", "lesson-body");
     el(body, "span", "lesson-title", lesson.title);
-    // Both wordings are there; the `touch` class on <html> picks one (ui/dom.ts watchTouch).
+    // Every wording is there; the classes `touch` and `pad` on <html> pick one (watchTouch, PadControl).
     el(body, "span", "key", lesson.keys);
     el(body, "span", "touch-only", lesson.touch);
+    el(body, "span", "pad-only", lesson.pad ?? lesson.keys);
     button(box, "lesson-skip", "跳過教學", this.onSkip);
     box.style.display = "";
   }

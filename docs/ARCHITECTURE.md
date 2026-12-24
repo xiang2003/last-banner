@@ -50,6 +50,8 @@ src/
     Gems.ts            經驗寶石：掉落、吸附、拾取
     progression.ts     等級、裝備欄、升級選項（純邏輯）
     Tutorial.ts        新手教學：只讀遊戲狀態，決定現在該顯示哪一步
+    Pad.ts             手把：搖桿推哪邊、哪些按鈕剛按下（純邏輯；ui/PadControl 決定按鈕做什麼，
+                       ui/padNav 在選單裡找那個方向最近的按鈕）
     Bot.ts             簡單的玩家：平衡模擬、瀏覽器的自動遊玩（?bot=1）與效能測試共用
     weapons/           每把武器一個檔案，實作 Weapon 介面；evolved/ 是 39 種進化型態（每把武器一個檔案）
     SoulCrystals.ts    魂晶：綁定一把滿級武器的掉落物，撿到開啟進化抽卡
@@ -83,6 +85,7 @@ vendor/rts-units/      完整素材包（不進版控）
 vendor/pixelfx/        pixelfx（git submodule，指向上游 repo，sync-pixelfx 的來源）
 vendor/nature/         CC0 自然素材包原始 OBJ（進版控，build-scenery 的來源）
 public/scenery/        build-scenery 產生的 nature.glb（進版控）
+public/icons/          build-icons 逐點畫出的主畫面圖示（進版控）；manifest.webmanifest 指向它們
 public/units/          同步後實際提供給遊戲的模型（不進版控）
 docs/                  文件
 ```
@@ -153,6 +156,18 @@ renderer.setAnimationLoop
 - 會召喚的 Boss 必須在 `BOSS_SUMMONS` 登記召喚誰：漏了整筆編譯不會過，內容不符測試會失敗。
 - 下載遇到網路錯誤會重試兩次；檔案不存在（沒有素材包）才用替代模型。
 - 在主控台用 `__game.skip()` 快轉時不等招募的模型，剛開頁面就快轉可能看到替代兵種。
+
+### 離線（`scripts/lib/offline.mjs`、`src/offline.ts`）
+
+`vite build` 的最後由 `vite.config.ts` 的 `offline` 外掛產生 `sw.js`，把這一版的程式檔名與全部模型的清單寫進去；只有正式建置會註冊它。
+
+| 要的是                  | 怎麼給                                           | 存在                             |
+| ----------------------- | ------------------------------------------------ | -------------------------------- |
+| 頁面                    | 先問網路；4 秒沒回答、斷線或伺服器出錯就用上次的 | `last-banner-<雜湊>`（每版一個） |
+| `assets/`（檔名有雜湊） | 存著的，沒有才下載                               | 同上；安裝時就全部存好           |
+| 模型、圖示              | 存著的先用，背景問有沒有新的；沒有就下載         | `last-banner-models`（各版共用） |
+
+存不下（空間滿了）不影響遊戲。新版的 service worker 等舊頁面都關掉才接手，並刪掉舊版那一份。內建瀏覽器面板不支援 service worker，要用一般瀏覽器試。
 
 ## 渲染管線
 

@@ -54,7 +54,7 @@ export class TowerHud {
 
     this.enter = el(root, "button", "ui-pill ui-tower-enter");
     this.enterLabel = el(this.enter, "span", "");
-    el(this.enter, "span", "key", "　T");
+    el(this.enter, "span", "key", "　T").dataset.pad = "　Y";
     this.enter.addEventListener("click", () => {
       if (session.state === "playing") session.tower.ask();
     });

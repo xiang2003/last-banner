@@ -1,13 +1,34 @@
+import { existsSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+import { serviceWorker } from "./scripts/lib/offline.mjs";
 
 const root = fileURLToPath(new URL("./", import.meta.url));
 const three = dirname(dirname(createRequire(import.meta.url).resolve("three")));
 const pixelfx = fileURLToPath(new URL("./third_party/pixelfx/src/", import.meta.url));
 
+/** Adds sw.js to a build: the service worker that names its files (the preview page's own are left out). */
+const offline = (): Plugin => ({
+  name: "offline",
+  apply: "build",
+  generateBundle: {
+    order: "post",
+    handler(_, bundle) {
+      const files = Object.keys(bundle).filter((f) => f.startsWith("assets/") && !f.includes("fxPreview"));
+      // (Not everybody who builds the game has the soldiers' models.)
+      const stock = ["units", "scenery"].flatMap((folder) => {
+        const there = new URL(`./public/${folder}/`, import.meta.url);
+        return existsSync(there) ? readdirSync(there).map((f) => `${folder}/${f}`) : [];
+      });
+      this.emitFile({ type: "asset", fileName: "sw.js", source: serviceWorker(files, stock) });
+    },
+  },
+});
+
 export default defineConfig({
+  plugins: [offline()],
   // "/" locally; scripts/deploy-pages.mjs builds with "/<repo>/" for GitHub Pages.
   base: process.env.BASE_PATH ?? "/",
   build: {

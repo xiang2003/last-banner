@@ -22,7 +22,7 @@ export class ColossusButton {
     this.root = el(parent, "button", "ui-dial ui-colossus");
     this.icon = this.root.appendChild(synergyIcon("kingdom", "ui-dial-icon"));
     this.count = el(this.root, "span", "ui-dial-count");
-    el(this.root, "span", "ui-dial-key key", "F");
+    el(this.root, "span", "ui-dial-key key", "F").dataset.pad = "X";
     this.label = el(this.root, "span", "ui-dial-label");
     this.root.addEventListener("click", () => session.colossus.call());
     // As with the formation button: a focused button would answer to Space as well.

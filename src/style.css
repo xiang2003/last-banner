@@ -1916,6 +1916,43 @@ body {
   display: inline;
 }
 
+/* ---------- Gamepads ---------- */
+
+/* While one is in use (ui/PadControl.ts) its own names stand in place of the keys', and a frame shows
+   which button it would press. */
+.pad .key:not([data-pad]),
+.pad-only,
+.pad .touch-only {
+  display: none;
+}
+
+.pad .key[data-pad] {
+  display: inline-block !important;
+  font-size: 0 !important;
+}
+
+.pad .key[data-pad]::after {
+  content: attr(data-pad);
+  font-size: 11px;
+}
+
+.pad .pad-only {
+  display: inline;
+}
+
+.pad-at {
+  outline: 3px solid #ffd27a !important;
+  outline-offset: 3px;
+  box-shadow:
+    0 0 0 6px rgb(20 12 8 / 0.75),
+    0 0 18px 4px rgb(255 200 90 / 0.55) !important;
+}
+
+/* (In a list that scrolls, whatever stands out beyond a tile is cut off.) */
+.camp-tile.pad-at {
+  outline-offset: -3px;
+}
+
 /* Tap a synergy for its effects (the mouse hovers instead). */
 .touch .ui-trait {
   pointer-events: auto;

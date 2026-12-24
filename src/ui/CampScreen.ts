@@ -83,6 +83,7 @@ export class CampScreen {
     this.hint = el(this.root, "div", "camp-hint");
     el(this.hint, "span", "key", "WASD 或點地面走動，走到人物身邊按 E");
     el(this.hint, "span", "touch-only", "拖曳或點地面走動，走近人物就能交談");
+    el(this.hint, "span", "pad-only", "推左搖桿走動，走到人物身邊按 A");
     const panel = el(this.root, "div", "camp-panel");
 
     const head = el(panel, "div", "camp-head");
@@ -155,7 +156,9 @@ export class CampScreen {
       else if (e.code === "Escape") {
         if (this.tab) this.open(null);
         else this.back();
-      } else if (!this.tab && !e.repeat && (e.code === "KeyE" || e.code === "Space")) this.use(this.spot);
+      } else if (this.tab && (e.code === "ArrowLeft" || e.code === "ArrowRight"))
+        this.leaf(e.code === "ArrowLeft" ? -1 : 1);
+      else if (!this.tab && !e.repeat && (e.code === "KeyE" || e.code === "Space")) this.use(this.spot);
     });
     this.hide();
   }
@@ -184,6 +187,13 @@ export class CampScreen {
     this.sound?.play("uiMove");
     this.showcase.rewind();
     this.render();
+  }
+
+  /** To the page `by` pages on (round and round). */
+  private leaf(by: number): void {
+    const pages = [...this.tabs.keys()];
+    const at = pages.findIndex((page) => page === this.tab);
+    this.open(pages[(at + by + pages.length) % pages.length]);
   }
 
   /** What the hero does at a place: ask whoever keeps it, read the board, go out. */
@@ -219,7 +229,7 @@ export class CampScreen {
         const { name, art } = SPOTS[spot];
         this.sign.append(artImage(art, "camp-sign-icon"));
         el(this.sign, "span", "", name);
-        el(this.sign, "span", "key", "E");
+        el(this.sign, "span", "key", "E").dataset.pad = "A";
       }
       this.sign.classList.toggle("on", spot !== null);
       if (spot) this.hint.classList.add("told");

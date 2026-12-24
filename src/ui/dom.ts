@@ -11,13 +11,19 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
+/** What a gamepad has in place of a key, wherever that key means the same (ui/PadControl.ts). */
+const PAD_KEYS: Readonly<Record<string, string | undefined>> = { Enter: "Start", Esc: "B" };
+
 /**
  * Set `target`'s text to `text` followed by its keyboard shortcut, e.g. 出征（Enter）. The shortcut
- * sits in a `key` span, which touch screens hide (see the `touch` class in watchTouch).
+ * sits in a `key` span, which touch screens hide (see the `touch` class in watchTouch), and which shows the
+ * gamepad's button instead while one is in use.
  */
-export function keyLabel(target: HTMLElement, text: string, key?: string): void {
+export function keyLabel(target: HTMLElement, text: string, key?: string, pad = PAD_KEYS[key ?? ""]): void {
   target.textContent = text;
-  if (key) el(target as HTMLElement, "span", "key", `（${key}）`);
+  if (!key) return;
+  const label = el(target, "span", "key", `（${key}）`);
+  if (pad) label.dataset.pad = `（${pad}）`;
 }
 
 /**
