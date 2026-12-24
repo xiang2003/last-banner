@@ -9,6 +9,7 @@ import { TORN_FLAG } from "../content/legacy";
 import { BLACK_FLAG, GUARD_SHIELD, MENU_ICONS, recoloured } from "../content/menuIcons";
 import { HORSESHOE } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
+import { BAG_ICON, FAN_ICON, PLOY_ICONS } from "../content/ployIcons";
 import { LIFE_SIGN, RIFT_ICON, RIFT_ICONS, TURNED_SIGN } from "../content/riftIcons";
 import { RIVAL_ICON } from "../content/rivals";
 import { CHEST_ICON } from "../render/markers";
@@ -26,6 +27,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.38.0",
+    date: "2026-12-24",
+    name: "三十六計",
+    news: [
+      { art: FAN_ICON, text: "敵方來了一位軍師，一局用兩三條計" },
+      { art: PLOY_ICONS.feint, text: "每條計都有破綻，卷軸上那一句就是線索" },
+      { art: BAG_ICON, text: "識破得到錦囊，危急時會自己打開" },
+      { art: MENU_ICONS.eye, text: "圖鑑記下你識破過的計與開過的錦囊" },
+    ],
+  },
   {
     version: "1.37.0",
     date: "2026-12-24",

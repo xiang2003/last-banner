@@ -41,6 +41,7 @@ import { SynergyPanel } from "./SynergyPanel";
 import { TowerHud, towerTitle } from "./TowerHud";
 import { ColossusButton } from "./ColossusButton";
 import { OmenHud } from "./OmenHud";
+import { PloyHud } from "./PloyHud";
 import { RiftHud } from "./RiftHud";
 
 /** Seconds the death animation plays before the game-over panel appears. */
@@ -208,6 +209,7 @@ export class GameUi {
   private readonly formation: HTMLButtonElement;
   private readonly tower: TowerHud;
   private readonly omen: OmenHud;
+  private readonly ploy: PloyHud;
   private readonly riftHud: RiftHud;
   private readonly colossus: ColossusButton;
   private readonly offerCard: GeneralCard;
@@ -345,6 +347,7 @@ export class GameUi {
     this.formation.addEventListener("mousedown", (e) => e.preventDefault());
     this.tower = new TowerHud(this.root, this.bossBar, this.session);
     this.omen = new OmenHud(this.root, this.countdown, this.session);
+    this.ploy = new PloyHud(this.root, this.countdown, this.session);
     this.riftHud = new RiftHud(this.root, this.countdown, this.session);
     this.offerCard = new GeneralCard(this.root, this.portraits);
     this.colossus = new ColossusButton(this.root, this.session);
@@ -610,6 +613,7 @@ export class GameUi {
     }
     this.tower.update();
     this.omen.update();
+    this.ploy.update();
     this.riftHud.update();
     this.colossus.update();
     this.offerCard.update(s.generals, s.challenge, s.state === "playing");

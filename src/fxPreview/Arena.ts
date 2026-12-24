@@ -44,6 +44,7 @@ import type { StageLight, WorldLight } from "../render/OmenView";
 import { RiftShow } from "./RiftShow";
 import { RivalShow } from "./RivalShow";
 import { SkyShow } from "./SkyShow";
+import { PLOY_CAST, PloyShow } from "./PloyShow";
 import type { Beat, Show } from "./shows";
 import { FoeShow, type FoeLook } from "./FoeShow";
 
@@ -84,6 +85,8 @@ export interface ArenaKit {
   /** The light all battlefields share, and what it is when nobody turns it. */
   world: WorldLight;
   plain: StageLight;
+  /** Whoever plays the lute over the open gate, once that has been asked for. */
+  lutist?: UnitSource;
   /** The trees and rocks, once a show has asked for them. */
   scenery: Map<string, THREE.BufferGeometry> | null;
 }
@@ -107,6 +110,7 @@ export class Arena {
   private readonly weapon?: Weapon;
   private readonly honed?: HonedSkill;
   private readonly omen?: OmenShow;
+  private readonly ploy?: PloyShow;
   private readonly giant?: GiantShow;
   private readonly foe?: FoeShow | RivalShow;
   private readonly rift?: RiftShow;
@@ -133,20 +137,25 @@ export class Arena {
     const spectacles = new Spectacles(this.effects);
     this.cues = {
       emit: (name, x, z, size, value) => {
-        this.begun ||= !COMMON.has(name);
+        this.begun ||= !this.ploy && !COMMON.has(name);
         spectacles.emit(name, x, z, size, value);
         this.feel.emit(name, x, z, size, value);
       },
     };
     this.hero = new Hero((show.hero && kit.heroes.get(show.hero)) ?? kit.hero, BALANCE.hero);
     const look = show.foe && kit.foes.get(show.foe);
-    const vats = { skeleton: kit.enemy, ...(look?.vat && { [show.foe!]: look.vat }) };
+    const vats: Partial<Record<EnemyId, VatData>> = { skeleton: kit.enemy };
+    for (const id of [show.foe, ...(show.ploy ? PLOY_CAST : [])]) {
+      const vat = id && kit.foes.get(id)?.vat;
+      if (vat) vats[id] = vat;
+    }
     this.swarm = new EnemySwarm(enemyKinds(vats), this.time, {
       ...gameSwarmOptions(),
       capacity: show.rift ? LILLIPUT.crowd : 120,
     });
     this.swarm.onDeath = (x, z, kind, i) => {
       this.omen?.omens.died(x, z, kind, i);
+      this.ploy?.ploys.died(i);
       this.risen?.fell(x, z, i);
       this.cues.emit("enemyDeath", x, z, 0, kind);
     };
@@ -188,6 +197,11 @@ export class Arena {
       const { hero, swarm, army, effects, cues, time } = this;
       this.omen = new OmenShow(show.omen, { hero, swarm, army, effects, cues, time }, kit.hero, 120);
       this.group.add(this.omen.group);
+    }
+    if ((show.ploy ?? show.bag) && this.army) {
+      const { hero, swarm, army, effects, cues, time } = this;
+      this.ploy = new PloyShow(show, { hero, swarm, army, effects, cues, time }, kit.foes, kit.lutist);
+      this.group.add(this.ploy.group);
     }
     const giant = show.mount ?? show.general ?? show.colossus;
     const source = giant && kit.giants.get(giant);
@@ -291,7 +305,7 @@ export class Arena {
   }
 
   update(dt: number): void {
-    const { hero, swarm, army, weapon, omen, giant, rift, ctx, effects, show } = this;
+    const { hero, swarm, army, weapon, omen, ploy, giant, rift, ctx, effects, show } = this;
     const now = (this.time.value += dt);
     if (show.runs) {
       const a = (now * hero.speed) / (show.runs === true ? LAP : show.runs);
@@ -299,7 +313,9 @@ export class Arena {
       this.move.z = Math.sin(a);
     }
     const { move } = this;
-    hero.update(dt, omen?.steer(move, dt, now) ?? giant?.steer(move) ?? rift?.steer(move) ?? move, now);
+    const way = omen?.steer(move, dt, now) ?? ploy?.steer(move) ?? giant?.steer(move) ?? rift?.steer(move);
+    hero.update(dt, way ?? move, now);
+    ploy?.update(dt, now, enemyHpAt(HP_AT));
     const { x, z } = hero.position;
     this.refill(x, z);
     omen?.update(dt, now, enemyHpAt(HP_AT));
@@ -329,7 +345,7 @@ export class Arena {
       now,
       (slot) => Math.floor(now) % (2 * GEAR_SLOTS.length) === 2 * GEAR_SLOTS.indexOf(slot),
     );
-    this.begun ||= this.foe?.begun ?? false;
+    this.begun ||= (this.ploy ?? this.foe)?.begun ?? false;
     army?.update(dt, now, swarm, hero, true);
     this.announce(dt);
     this.feel.update(dt, x, z);
@@ -414,6 +430,6 @@ export class Arena {
     if (giant) k = giant.shade(shadows, k);
     if (!giant?.holdsArmy)
       for (const s of this.army?.list ?? []) shadows.set(k++, s.position.x, s.position.z, 0.85);
-    shadows.commit(shadows.crowd(k, swarm, this.time.value));
+    shadows.commit(shadows.crowd(k, swarm, this.time.value, this.ploy?.ploys.shadows));
   }
 }

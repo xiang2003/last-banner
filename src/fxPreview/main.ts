@@ -17,6 +17,7 @@ import { createGround } from "../world/Ground";
 import { loadSceneryModels } from "../world/Scenery";
 import { Arena, FIELD, type ArenaKit } from "./Arena";
 import type { FoeLook } from "./FoeShow";
+import { PLOY_CAST } from "./PloyShow";
 import { sections, type Show } from "./shows";
 
 /**
@@ -88,7 +89,8 @@ class Card {
     const { clientWidth, clientHeight } = this.screen;
     if (clientWidth === 0) return;
     const wide = clientWidth * dpr;
-    const scale = Math.max(1, Math.round(wide / (this.open ? OPEN_WIDTH : CARD_WIDTH)));
+    const across = (this.open ? OPEN_WIDTH : CARD_WIDTH) * (this.show.wide ?? 1);
+    const scale = Math.max(1, Math.round(wide / across));
     const w = Math.ceil(wide / scale);
     const h = Math.ceil((clientHeight * dpr) / scale);
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -215,9 +217,12 @@ async function main(): Promise<void> {
       standing.push(...standing.splice(standing.indexOf(card), 1));
       return;
     }
-    const { soldiers, mount, general, colossus, foe, hero, sky } = card.show;
+    const { soldiers, mount, general, colossus, foe, hero, sky, ploy } = card.show;
     if (sky) kit.scenery ??= await loadSceneryModels(CONFIG.sceneryUrl).catch(() => null);
-    if (foe && !foes.has(foe)) await assets.prepare({ hero: "commander", enemies: [foe], soldiers: [] });
+    const asked = [...(foe ? [foe] : []), ...(ploy ? PLOY_CAST : [])];
+    const enemies = asked.filter((id) => id !== "skeleton" && !foes.has(id));
+    if (enemies.length > 0) await assets.prepare({ hero: "commander", enemies, soldiers: [] });
+    if (ploy === "fort") kit.lutist ??= await assets.unitOf({ kind: "soldier", id: "priest" });
     if (soldiers) await assets.loadSoldiers(soldiers);
     if (hero) heroes.set(hero, await assets.unitOf({ kind: "hero", id: hero }));
     if (mount) giants.set(mount, await assets.unitOf({ kind: "mount", id: mount }));

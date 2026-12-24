@@ -72,13 +72,21 @@ export class EnemyAI {
 
   /**
    * `baseHp` is the stage's current HP for a 1× enemy (raised dead use it). While they are `watching`
-   * a duel nobody lifts a hand.
+   * a duel nobody lifts a hand, and whoever `acts` a part in a stratagem does nothing else.
    */
-  update(dt: number, now: number, heroX: number, hz: number, baseHp: number, watching = false): void {
+  update(
+    dt: number,
+    now: number,
+    heroX: number,
+    hz: number,
+    baseHp: number,
+    watching = false,
+    acts?: (i: number) => boolean,
+  ): void {
     const s = this.swarm;
     this.count();
     for (let i = 0; i < s.count; i++) {
-      if (!s.isAlive(i) || s.named[i]) continue;
+      if (!s.isAlive(i) || s.named[i] || acts?.(i)) continue;
       // 日蝕: who cannot see the hero acts as if it were nowhere near.
       const hx = watching || s.isBlind(i) ? heroX + NOWHERE : heroX;
       const def = DEFS[s.kind[i]];

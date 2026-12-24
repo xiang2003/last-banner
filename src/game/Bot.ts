@@ -2,6 +2,7 @@ import { SOLDIERS } from "../content/army";
 import { ENEMIES, type EnemyDef } from "../content/enemies";
 import { DUEL } from "../content/generals";
 import { LEGACY } from "../content/legacy";
+import { PLOYS } from "../content/ploys";
 import { DREAM } from "../content/rifts";
 import type { EnemySwarm } from "./EnemySwarm";
 import type { Gems } from "./Gems";
@@ -13,6 +14,7 @@ import { Ball } from "./omens/ball";
 import { Lava } from "./omens/lava";
 import { Mountain } from "./omens/mountain";
 import { Statues } from "./omens/statues";
+import { answerTo } from "./ploys/answer";
 import type { Offer } from "./progression";
 import { Dream } from "./rift/worlds";
 import type { Session } from "./Session";
@@ -26,6 +28,8 @@ export class Bot {
   private wander: number;
   /** The run's time from which it enters 通天塔 and climbs until it falls (never, unless told to). */
   towerAt = Infinity;
+  /** Whether it sees through 三十六計: every other one, always, or never. */
+  wits: "half" | "all" | "none" = "half";
 
   constructor(private readonly seed: number) {
     this.wander = seed;
@@ -36,7 +40,9 @@ export class Bot {
     this.wander += 0.002 * (dt / BOT_STEP);
     if (session.elapsed >= this.towerAt) session.tower.ask();
     callGiant(session, swarm, session.hero);
-    steer(session, swarm, gems, move, this.wander);
+    const { wits, seed } = this;
+    const sees = wits === "all" || (wits === "half" && (seed + session.ploys.record.length) % 2 === 0);
+    steer(session, swarm, gems, move, this.wander, sees);
   }
 
   /** Index of the card to take from the current offers. */
@@ -366,7 +372,15 @@ function makeFor(
   }
 }
 
-function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector, wander: number): void {
+function steer(
+  session: Session,
+  swarm: EnemySwarm,
+  gems: Gems,
+  move: MoveVector,
+  wander: number,
+  /** Whether it has seen through what the strategist plays. */
+  sees: boolean,
+): void {
   const hero = session.hero;
   // In the saddle the blows are the giant's to take.
   if (session.mounts.riding) {
@@ -385,7 +399,8 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
   if (session.omens.rule instanceof Statues && plays(session, swarm, move)) return;
   const { rule } = session.omens;
   const firm = rule instanceof Lava ? (x: number, z: number) => rule.stands(x, z) : undefined;
-  const out = escape(session.hazards, hero, session.time, gap ?? relic ?? beast, firm);
+  const scheme = sees ? answer(session, swarm) : null;
+  const out = escape(session.hazards, hero, session.time, scheme?.way ?? gap ?? relic ?? beast, firm);
   if (out) {
     const d = Math.hypot(out[0], out[1]) || 1;
     move.x = out[0] / d;
@@ -393,6 +408,12 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
     return;
   }
   if (!(session.omens.rule instanceof Statues) && plays(session, swarm, move)) return;
+  if (scheme) {
+    if (scheme.off < THERE) move.x = move.z = 0;
+    else if (scheme.off < MOUNT_NEAR) [move.x, move.z] = scheme.way;
+    else makeFor(scheme.way, hero, swarm, move, PLOY_WILL);
+    return;
+  }
   if (gathers(session, swarm)) {
     move.x = move.z = 0;
     return;
@@ -627,6 +648,22 @@ function hop(rule: Lava, { position: { x, z } }: Hero, swarm: EnemySwarm, move: 
     move.x = cx;
     move.z = cz;
   }
+}
+
+/** 三十六計: seconds it takes to think, as near as it goes to where it wants to be (m), and through whom. */
+const THINKS = 1.5;
+const THERE = 0.2;
+const PLOY_WILL = 40;
+
+/** Which way, and how far, a stratagem's tell sends one (null: nowhere in particular). */
+function answer({ ploys, hero }: Session, swarm: EnemySwarm): { way: [number, number]; off: number } | null {
+  if (ploys.phase !== "playing" || !ploys.id || PLOYS[ploys.id].seconds - ploys.left < THINKS) return null;
+  const { x, z } = hero.position;
+  const goal = answerTo(ploys.rule, swarm, x, z);
+  if (!goal) return null;
+  const [dx, dz] = [goal.x - x, goal.z - z];
+  const off = Math.hypot(dx, dz);
+  return { way: [dx / (off || 1), dz / (off || 1)], off };
 }
 
 /** 不動如山: with enemies this near (m), stand until the mountain's might is full; the next step frees it. */

@@ -15,6 +15,8 @@ import { COLOSSUS_IDS } from "./colossi";
 import { GENERAL_IDS, WHITE_FLAG } from "./generals";
 import { HORSESHOE, MOUNT_IDS } from "./mounts";
 import { OMEN_IDS } from "./omens";
+import { FAN_ICON } from "./ployIcons";
+import { PLOY_IDS } from "./ploys";
 import { MAX_RANK, PLAIN_RANKS } from "./ranks";
 import { RIFT_ICON } from "./riftIcons";
 import { RIFT_IDS } from "./rifts";
@@ -43,6 +45,9 @@ const feat =
   (test: (run: RunReport) => boolean): Achievement["count"] =>
   (_save, run) =>
     run && test(run) ? 1 : 0;
+
+/** How many of the kinds of stratagem have been seen through. */
+const schemes = (save: SaveData) => Object.values(save.ploys.played).filter(({ seen }) => seen > 0).length;
 
 const highestRank = (save: SaveData) => Math.max(0, ...Object.values(save.ranks));
 
@@ -94,6 +99,33 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     merit: 100,
     goal: OMEN_IDS.length,
     count: (s) => s.omens.length,
+  },
+  {
+    id: "ploy",
+    name: "洞若觀火",
+    art: FAN_ICON,
+    text: "識破敵方軍師的一條計策",
+    merit: 30,
+    goal: 1,
+    count: schemes,
+  },
+  {
+    id: "allPloys",
+    name: "將計就計",
+    art: recoloured(FAN_ICON, { w: 0xffe08a, g: 0xc8862c }),
+    text: "識破過每一條計策",
+    merit: 150,
+    goal: PLOY_IDS.length,
+    count: schemes,
+  },
+  {
+    id: "ploys3",
+    name: "算無遺策",
+    art: recoloured(FAN_ICON, { w: 0x9fe0ff, g: 0x3f7ac0 }),
+    text: "一局識破三條計策並獲勝",
+    merit: 120,
+    goal: 1,
+    count: feat((r) => r.won && (r.ploys ?? []).filter(({ outcome }) => outcome === "seen").length >= 3),
   },
   {
     id: "colossus",

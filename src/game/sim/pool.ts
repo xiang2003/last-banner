@@ -46,6 +46,8 @@ export interface PlayJob {
   rival?: Rival;
   /** 馴獸師: the giant that goes along. */
   steed?: Steed;
+  /** 三十六計: none is played, or the bot sees through none of them, or through all (else through half). */
+  ploys?: "none" | "fool" | "sage";
 }
 
 interface Pending {
@@ -92,6 +94,7 @@ export class SimPool {
       job.gear ?? [],
       job.rival ?? null,
       job.steed ?? null,
+      job.ploys ?? null,
     ]);
     let result = this.played.get(key);
     if (!result) {

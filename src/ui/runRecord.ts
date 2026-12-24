@@ -13,6 +13,7 @@ import { RIFTS } from "../content/rifts";
 import { BOONS, type BoonId } from "../content/secrets";
 import { STAGES } from "../content/stages";
 import { OMENS, type OmenId } from "../content/omens";
+import { BAGS, type BagId } from "../content/ploys";
 import { BLESSINGS } from "../content/tower";
 import { PASSIVES, WEAPONS, type WeaponId } from "../content/upgrades";
 import { dps, type MeterRow } from "../game/DamageMeter";
@@ -33,6 +34,7 @@ import type { RivalRecord } from "../game/rival/Vendetta";
 export function sourceName(s: Session, r: MeterRow): string {
   if (r.kind === "soldier") return SOLDIERS[r.id as SoldierId].name;
   if (r.kind === "omen") return `象・${OMENS[r.id as OmenId].name}`;
+  if (r.kind === "ploy") return `錦囊・${BAGS[r.id as BagId].name}`;
   if (r.kind === "colossus") return `化身・${COLOSSI[r.id as FactionId].name}`;
   if (r.kind === "mount") return `坐騎・${mountName(r.id as MountId)}`;
   if (r.kind === "general") return `降將・${generalName(r.id as GeneralId)}`;
@@ -157,7 +159,18 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   if (total > 0) {
     lines.push("傷害：");
     const rows = (
-      ["weapon", "awaken", "secret", "risen", "mount", "soldier", "general", "omen", "colossus"] as const
+      [
+        "weapon",
+        "awaken",
+        "secret",
+        "risen",
+        "mount",
+        "soldier",
+        "general",
+        "omen",
+        "ploy",
+        "colossus",
+      ] as const
     )
       .flatMap((kind) => s.meter.list(kind))
       .filter((r) => r.damage > 0)

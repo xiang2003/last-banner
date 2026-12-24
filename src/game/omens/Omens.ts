@@ -177,6 +177,11 @@ export class Omens {
     this.force?.heard?.(this.c, name, x, z, size, value);
   }
 
+  /** Whether one holds, or will be announced before the run's second `until`. */
+  before(until: number): boolean {
+    return this.phase !== "idle" || (!this.calm && this.schedule.at - OMEN.lead < until);
+  }
+
   /** Bring omen `id` down now, whatever the schedule says (tests, the gallery, the console). */
   summon(id: OmenId): void {
     this.stop();

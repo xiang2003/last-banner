@@ -13,6 +13,11 @@ import type { Picks, RunResult } from "./sim/run";
 declare const process: { env: Record<string, string | undefined> };
 
 const SEEDS = process.env.SIM_SEEDS?.split(",").map(Number) ?? Array.from({ length: 60 }, (_, k) => k + 1);
+/**
+ * Which world is behind the rift, and what it looks like there, hangs on the seed alone: every stage has its
+ * own, or five stages would tell of the same few visits.
+ */
+const seedsOn = (stage: StageId) => SEEDS.map((seed) => seed + 1000 * STAGE_IDS.indexOf(stage));
 /** The camp that plays each stage (see Picks). */
 const CAMP: Record<StageId, Picks> = {
   graveyard: "army",
@@ -40,7 +45,7 @@ describe("the worlds behind the rifts", () => {
     "are worth a visit without deciding the run: %s",
     { timeout: 1_800_000 },
     async (stage) => {
-      const jobs = SEEDS.map((seed) => ({ picks: CAMP[stage], seed, stage, generals: true }));
+      const jobs = seedsOn(stage).map((seed) => ({ picks: CAMP[stage], seed, stage, generals: true }));
       const [without, runs] = await Promise.all([
         pool.playAll(jobs),
         pool.playAll(jobs.map((job) => ({ ...job, rifts: true }))),

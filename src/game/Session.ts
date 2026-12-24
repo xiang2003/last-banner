@@ -39,6 +39,7 @@ import {
 } from "../content/upgrades";
 import { BLESSINGS, floorHp, TOWER } from "../content/tower";
 import type { OmenId } from "../content/omens";
+import { PLOY, type BagId } from "../content/ploys";
 import type { RiftId } from "../content/rifts";
 import type { Effects } from "../render/Effects";
 import { BLACK, rankEffects, rankName } from "../content/ranks";
@@ -69,7 +70,9 @@ import { Colossus } from "./colossus/Colossus";
 import { Challenge } from "./generals/Challenge";
 import { Generals } from "./generals/Generals";
 import { Mounts } from "./mounts/Mounts";
+import type { OmenHost } from "./omens/Omen";
 import { Omens } from "./omens/Omens";
+import { Ploys } from "./ploys/Ploys";
 import { Risen } from "./Risen";
 import { Rift, type RiftRecord } from "./rift/Rift";
 import type { InheritOffer } from "./inheritance";
@@ -187,6 +190,9 @@ export interface RunReport {
   tower?: TowerRecord;
   /** 天降異象 seen this run. */
   omens?: OmenId[];
+  /** 三十六計 played against the hero, and what came of them; the bags that opened. */
+  ploys?: Ploys["record"];
+  bags?: BagId[];
   /** 萬軍化身: whose giants the army became. */
   colossi?: FactionId[];
   /** 坐騎: the giants the hero rode. */
@@ -209,7 +215,7 @@ export interface RunReport {
 export interface RunMode {
   rank: number;
   daily: { date: string; curse: CurseId; seed: number } | null;
-  /** Without 天降異象, and nobody calls the hero out: a new save's first run, while the lessons show. */
+  /** Without 天降異象 and 三十六計, and nobody calls the hero out: a new save's first run, while the lessons show. */
   calm?: boolean;
 }
 
@@ -280,6 +286,8 @@ export class Session {
   readonly tower: Tower;
   /** 天降異象: the heavens change the rules for a while. */
   readonly omens: Omens;
+  /** 三十六計: the enemy's strategist, and the bags won from him. */
+  readonly ploys: Ploys;
   /** 萬軍化身: the giant the army melts into when it is called. */
   readonly colossus: Colossus;
   readonly mounts: Mounts;
@@ -500,13 +508,32 @@ export class Session {
       },
       weapons: () => this.weaponsByDamage(),
     });
-    this.omens = new Omens({
+    const world: OmenHost = {
       ...parts,
       hazards: this.hazards,
       stillWeapons: () => this.stillWeapons(),
       arms: () => [...this.loadout.weapons.keys()],
       send: (id, x, z, hp) =>
         this.enter(id, parts.swarm.spawnAt(x, z, hp, ENEMY_INDEX[id], x, parts.hero.position.z)),
+    };
+    this.omens = new Omens(world);
+    this.ploys = new Ploys({
+      ...world,
+      busy: (seconds) =>
+        this.omens.before(this.elapsed + seconds) ||
+        this.bossIn < seconds + PLOY.clear ||
+        this.bosses.length > 0 ||
+        this.challenge.phase !== "none" ||
+        this.colossus.stands ||
+        this.mounts.riding !== null ||
+        this.mounts.coming !== null ||
+        this.mounts.kneeling !== null ||
+        this.generals.offer !== null ||
+        this.rift.phase !== "none" ||
+        this.vendetta.due(this.elapsed + seconds) ||
+        this.legacy.raising,
+      free: () => !this.challenge.closed,
+      chest: (x, z) => void this.chests.drop(x, z),
     });
     this.legacy = new Legacy({
       swarm: parts.swarm,
@@ -546,6 +573,7 @@ export class Session {
       legacy: this.legacy,
       busy: () =>
         this.omens.phase !== "idle" ||
+        this.ploys.phase !== "idle" ||
         this.challenge.phase !== "none" ||
         this.generals.offer !== null ||
         this.rift.phase !== "none" ||
@@ -594,6 +622,7 @@ export class Session {
       cues: parts.cues,
       busy: () =>
         this.omens.phase !== "idle" ||
+        this.ploys.phase !== "idle" ||
         this.colossus.stands ||
         this.mounts.riding !== null ||
         this.mounts.coming !== null ||
@@ -623,6 +652,7 @@ export class Session {
       quiet: () =>
         onFoot() &&
         this.omens.phase === "idle" &&
+        this.ploys.phase === "idle" &&
         this.challenge.phase === "none" &&
         this.mounts.kneeling === null &&
         this.generals.offer === null &&
@@ -635,6 +665,7 @@ export class Session {
       // Nobody in another world is anybody's kill.
       if (this.rift.inside) return;
       this.omens.died(x, z, kind, i);
+      this.ploys.died(i);
       this.risen.fell(x, z, i);
       const shade = parts.swarm.shade[i] === 1;
       const id = ENEMY_IDS[kind];
@@ -650,7 +681,7 @@ export class Session {
         parts.swarm.vanish(i);
         this.hazards.withdraw(parts.swarm.uid[i]);
       }
-      const empty = this.blackBanner.rose(parts.swarm.uid[i]);
+      const empty = this.blackBanner.rose(parts.swarm.uid[i]) || this.ploys.straw(i);
       this.onEnemyDeath(x, z, kind, { shade, kneels, called, rival, empty });
     };
     parts.swarm.onBigHit = (i, amount) =>
@@ -699,6 +730,7 @@ export class Session {
     this.blackBanner.reset(mode.rank);
     const skies = this.blackBanner.has("skies") ? BLACK.skies : undefined;
     this.omens.reset(deriveSeed(this.runSeed, "omens"), this.stage, endless, mode.calm ?? false, skies);
+    this.ploys.reset(deriveSeed(this.runSeed, "ploys"), this.stage, endless, mode.calm ?? false);
     this.finalKind = ENEMY_INDEX[this.stage.finalBoss];
     this.eruptions.use(this.stage.eruptions);
     this.pools.use(this.stage.pools);
@@ -933,6 +965,7 @@ export class Session {
     const hx = hero.position.x;
     const hz = hero.position.z;
 
+    if (elsewhere && this.ploys.phase !== "idle") this.ploys.stop();
     // Inside the tower the field and its clock stand still.
     if (playing && this.tower.inside) this.tower.update(dt, now, hx, hz);
     else if (playing && !away) {
@@ -947,10 +980,11 @@ export class Session {
       const baseHp = enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
       this.omens.update(dt, now, this.elapsed, baseHp, this.endless ? this.director.nextBossAt : undefined);
       if (this.omens.ruling) this.meter.tick("omen", this.omens.ruling, dt);
+      this.ploys.update(dt, now, this.elapsed, baseHp);
       this.blackBanner.update(now, hx, hz, this.tracked);
       const theirs = dt * this.omens.pace;
       this.challenge.update(dt, now, this.elapsed, baseHp);
-      this.ai.update(theirs, now, hx, hz, baseHp, this.challenge.closed);
+      this.ai.update(theirs, now, hx, hz, baseHp, this.challenge.closed, this.ploys.acts);
       this.updateBosses(theirs, now, hx, hz, baseHp);
       this.eruptions.update(
         dt,
@@ -979,6 +1013,7 @@ export class Session {
     } else if (!playing) {
       this.deadFor += dt;
       this.omens.stop();
+      this.ploys.stop();
       this.colossus.end();
       this.challenge.stop();
     }
@@ -1296,6 +1331,8 @@ export class Session {
       daily: this.mode.daily?.date ?? null,
       tower: this.tower.record,
       omens: [...this.omens.seen],
+      ploys: [...this.ploys.record],
+      bags: [...new Set(this.ploys.bags.record)],
       colossi: [...new Set(this.colossus.called)],
       mounts: [...new Set(this.mounts.ridden)],
       rescues: this.mounts.came,

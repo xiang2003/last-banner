@@ -2,6 +2,7 @@ import type { ColossusCue } from "./colossus/colossusCues";
 import type { GeneralCue } from "./generals/generalCues";
 import type { MountCue } from "./mounts/mountCues";
 import type { OmenCue } from "./omens/omenCues";
+import type { PloyCue } from "./ploys/ployCues";
 import type { RiftCue } from "./rift/riftCues";
 
 /**
@@ -394,6 +395,7 @@ export type CueName =
   | "mistStep"
   | "arenaSpring"
   | OmenCue
+  | PloyCue
   | RiftCue
   | ColossusCue
   | MountCue

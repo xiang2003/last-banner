@@ -73,6 +73,7 @@ import { Portraits } from "./render/Portraits";
 import { FxPool } from "./render/FxPool";
 import { FramePacer } from "./render/framePacer";
 import { HazardView } from "./render/HazardView";
+import { PloyView } from "./render/PloyView";
 import { PixelFxLayer } from "./render/PixelFxLayer";
 import { PixelView } from "./render/PixelView";
 import { PillarView } from "./render/PillarView";
@@ -434,7 +435,9 @@ async function main(): Promise<void> {
     CONFIG.enemyCapacity,
   );
   omenView.wear(heroAsset);
-  scene.add(omenView.group, skyView.group);
+  const ployView = new PloyView(session.ploys, swarm);
+  scene.add(omenView.group, ployView.group, skyView.group);
+  let lutist = false;
   const colossusView = new ColossusView(session.colossus, hero, (id) => assets.colossus(id));
   scene.add(colossusView.group);
   let nextColossus: FactionId | null = null;
@@ -512,6 +515,7 @@ async function main(): Promise<void> {
     ground.object.visible = !shot;
     follow.frame(shot);
     omenView.reset();
+    ployView.reset();
     follow.snapTo(hero.position);
   };
   /** The battlefield as it is while nobody fights: everything in its place, in its own light. */
@@ -549,6 +553,7 @@ async function main(): Promise<void> {
   session.onRestart = () => {
     mood.reset();
     omenView.reset();
+    ployView.reset();
     feel.clear();
     fxPool.clear();
     shake.clear();
@@ -701,6 +706,7 @@ async function main(): Promise<void> {
       fxPool.clear();
       effects.sweep();
       omenView.reset();
+      ployView.reset();
       tidy();
     }
     mode = next;
@@ -1134,7 +1140,13 @@ async function main(): Promise<void> {
     feel.update(session.state === "levelup" ? 0 : simDt, hero.position.x, hero.position.z);
     fxPool.update(hitStop.frozen || frozen ? 0 : dt);
     profile.mark("feel");
-    models.update(swarm, session.state === "levelup" ? 0 : simDt * session.omens.pace, time.value);
+    const { ploys } = session;
+    models.update(
+      swarm,
+      session.state === "levelup" ? 0 : simDt * session.omens.pace,
+      time.value,
+      ploys.acts,
+    );
     hazardView.update(time.value);
     ventView.update(hero.position.x, hero.position.z, time.value);
     poolView.update(hero.position.x, hero.position.z, time.value);
@@ -1159,7 +1171,14 @@ async function main(): Promise<void> {
         hero.position.x,
         hero.position.z,
       );
-    if (mode === "run") omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
+    if (mode === "run") {
+      omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
+      ployView.update(time.value, hero.position.x, hero.position.z);
+      if (session.ploys.id === "fort" && !lutist) {
+        lutist = true;
+        void assets.unitOf({ kind: "soldier", id: "priest" }).then((source) => ployView.wear(source));
+      }
+    }
     // In the menus the hero wears what the camp has on now; a run keeps what it set out with.
     if (mode !== "run" && mode !== "loading") gearView.wear(wornPieces(progress.data.forge));
     if (!pause.paused) waves += dt;
@@ -1187,7 +1206,7 @@ async function main(): Promise<void> {
     } else {
       if (giant.stands) shadows.set(shadow++, giant.x, giant.z, giant.radius * 3);
       else for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
-      shadows.commit(shadows.crowd(shadow, swarm, time.value));
+      shadows.commit(shadows.crowd(shadow, swarm, time.value, ploys.shadows));
     }
     // Behind the pause menu and the results the picture stands still.
     if (frozen) shake.clear();

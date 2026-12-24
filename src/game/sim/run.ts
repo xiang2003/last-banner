@@ -30,6 +30,7 @@ import { tryOut } from "./tuning";
 
 // SIM_FACTION=horde builds the "demon" runs around another faction; SIM_TRACE=1 logs boss fights
 // every 20 s; SIM_OMENS=none plays without 天降異象, SIM_OMENS=twins with that one every time;
+// SIM_PLOYS=none plays without 三十六計 (fool: the bot sees through none, sage: through all);
 // SIM_COLOSSUS=none plays without 萬軍化身, SIM_MOUNTS=none without 坐騎, SIM_GENERALS=all has the bot take 降將 into service,
 // SIM_RIFTS=all has 異界裂縫 open; SIM_TRY tries other numbers
 // (./tuning.ts). The sim runs under Node.
@@ -297,6 +298,7 @@ export function play(
   gear: readonly WornGear[] = [],
   rival: Rival | null = null,
   steed?: Steed,
+  ploys = process.env.SIM_PLOYS as PlayJob["ploys"],
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
@@ -322,6 +324,7 @@ export function play(
   const wanted = process.env.SIM_OMENS;
   const calm = wanted === "none";
   if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => wanted.split(",").includes(id));
+  if (ploys === "none") session.ploys.ids = [];
   const mode = { rank, daily: null, calm };
   session.restart({ ...boosts, gear, steed }, heroId, stageId, endless, mode, banner, rival);
   const { colossus, mounts } = session;
@@ -358,6 +361,7 @@ export function play(
   const strict = process.env.SIM_STRICT === "1";
   let lookAt = 0;
   const bot = new Bot(seed);
+  if (ploys) bot.wits = ploys === "sage" ? "all" : "none";
   /** When each fused skill was made (seconds), by the weapon whose slot it took. */
   const fusedAt = new Map<string, number>();
   bot.towerAt = towerAt;
@@ -566,5 +570,6 @@ export function playJob(job: PlayJob): RunResult {
     job.gear,
     job.rival,
     job.steed,
+    job.ploys,
   );
 }
