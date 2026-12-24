@@ -523,6 +523,11 @@ body {
   color: #ff6a5a;
 }
 
+/* The morning shows through. */
+.ui-gameover.won {
+  background: rgb(24 12 16 / 0.38);
+}
+
 .ui-gameover.won .ui-modal-title {
   color: var(--ui-gold);
 }

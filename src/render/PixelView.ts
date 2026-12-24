@@ -31,7 +31,8 @@ export class PixelView {
     this.renderer = new THREE.WebGLRenderer({
       antialias: false,
       powerPreference: "high-performance",
-      stencil: false,
+      // For the shadows: each dot of the ground is darkened once.
+      stencil: true,
     });
     this.renderer.setPixelRatio(1);
     container.appendChild(this.renderer.domElement);

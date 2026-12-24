@@ -279,6 +279,22 @@ export const MENU_ICONS = {
     ],
     palette: { k: OUTLINE, w: 0xf0ead8, b: 0x4a9ae0, d: 0x16324a, h: 0xffffff },
   },
+  moon: {
+    rows: [
+      "....kkkk...",
+      "..kkyyyk...",
+      ".kyyykk..k.",
+      ".kyyk...kwk",
+      "kyyyk....k.",
+      "kyyyk......",
+      "kyyyyk....k",
+      ".kyyyykkkyk",
+      ".kdyyyyyydk",
+      "..kkdddddk.",
+      "....kkkkk..",
+    ],
+    palette: { k: OUTLINE, y: 0xf6e6a0, d: 0xc8a860, w: 0xffffff },
+  },
   /** Stands in for a portrait whose model is still on the way. */
   figure: {
     rows: [

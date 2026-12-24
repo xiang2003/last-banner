@@ -58,6 +58,7 @@ import { GeneralView } from "./render/GeneralView";
 import { MountView } from "./render/MountView";
 import { RisenView } from "./render/RisenView";
 import { BlobShadows } from "./render/BlobShadows";
+import { SkyView } from "./render/SkyView";
 import { ChestBeacons } from "./render/ChestBeacons";
 import { LegacyView } from "./render/LegacyView";
 import { GuardView } from "./render/GuardView";
@@ -236,8 +237,9 @@ async function main(): Promise<void> {
   const ambient = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.4);
   scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-  sun.position.set(-4, 10, 6);
   scene.add(sun);
+  /** 天色: the light, shadows and weather of the run's hour. Everywhere else `dress` decides. */
+  const skyView = new SkyView({ sky, ambient, sun });
   const ground = createGround(STAGES[DEFAULT_STAGE].look);
   scene.add(ground.object);
   const sceneryModels = await loadSceneryModels(
@@ -253,6 +255,7 @@ async function main(): Promise<void> {
   let dressed: StageId | null = null;
   /** Sky, light and floor. */
   const dress = (look: StageLook) => {
+    skyView.rest();
     sky.setHex(look.sky);
     ambient.color.setHex(look.ambient[0]);
     ambient.groundColor.setHex(look.ambient[1]);
@@ -427,11 +430,11 @@ async function main(): Promise<void> {
     session.omens,
     swarm,
     { sky, ambient, sun },
-    () => (session.rift.inside ? session.rift.def : STAGES[dressed!]).look,
+    () => (skyView.open ? skyView.light : (session.rift.inside ? session.rift.def : STAGES[dressed!]).look),
     CONFIG.enemyCapacity,
   );
   omenView.wear(heroAsset);
-  scene.add(omenView.group);
+  scene.add(omenView.group, skyView.group);
   const colossusView = new ColossusView(session.colossus, hero, (id) => assets.colossus(id));
   scene.add(colossusView.group);
   let nextColossus: FactionId | null = null;
@@ -467,6 +470,8 @@ async function main(): Promise<void> {
     const scenery = sceneries.get(session.stageId);
     if (scenery) scenery.visible = !inside;
     scene.background = inside ? VOID : sky;
+    // (Outside, the sky takes over again by itself.)
+    if (inside) dress(session.stage.look);
     follow.snapTo(hero.position);
   };
   // 異界裂縫: another floor, light and scenery, far off from the battlefield.
@@ -1142,6 +1147,18 @@ async function main(): Promise<void> {
     rivalView.update(time.value);
     guardView.update(time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
+    if (mode === "run" && !session.tower.inside && !session.rift.inside)
+      skyView.update(
+        pause.paused ? 0 : dt,
+        {
+          stage: session.stageId,
+          elapsed: session.elapsed,
+          endless: session.endless,
+          won: session.state === "won",
+        },
+        hero.position.x,
+        hero.position.z,
+      );
     if (mode === "run") omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
     // In the menus the hero wears what the camp has on now; a run keeps what it set out with.
     if (mode !== "run" && mode !== "loading") gearView.wear(wornPieces(progress.data.forge));
