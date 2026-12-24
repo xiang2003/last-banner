@@ -38,7 +38,7 @@ import {
 } from "../content/upgrades";
 import { BLESSINGS, floorHp, TOWER } from "../content/tower";
 import type { OmenId } from "../content/omens";
-import { RIFT, type RiftId } from "../content/rifts";
+import type { RiftId } from "../content/rifts";
 import type { Effects } from "../render/Effects";
 import { BLACK, rankEffects, rankName } from "../content/ranks";
 import { defaultRng, deriveSeed, seededRng, type Rng } from "../util/rng";
@@ -965,7 +965,7 @@ export class Session {
       dt * (away ? 1 : this.omens.pace),
       hx,
       hz,
-      away ? RIFT.body : this.mounts.riding ? MOUNT.radius : BALANCE.hero.radius,
+      away ? this.rift.body : this.mounts.riding ? MOUNT.radius : BALANCE.hero.radius,
       BALANCE.enemy.contactReach,
       army.blockers,
       away || this.mounts.riding ? 2 : 1,

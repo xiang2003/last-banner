@@ -7,7 +7,8 @@ import type { StageLook } from "./stages";
  * battlefield stands still meanwhile. What goes on there is in game/rift, how it looks in
  * render/RiftView.
  */
-export type RiftId = "lilliput" | "hunt" | "dream" | "snowball" | "chess" | "maze" | "overlord" | "gates";
+export type RiftId =
+  "lilliput" | "hunt" | "dream" | "snowball" | "chess" | "maze" | "overlord" | "gates" | "puppets";
 
 export const RIFT = {
   /** When it tears open (s), give or take `jitter`; in endless mode again after so long. */
@@ -49,6 +50,17 @@ export interface RiftDef {
   scenery: ScenerySet;
   /** The battlefield's own master is in it: not to be entered before he can be drawn. */
   master?: true;
+  /** Seen from another side than the battlefield is. */
+  shot?: Shot;
+}
+
+/** How a scene is looked at: from how far up (degrees), so many metres of it from top to bottom and at least
+ * so many across, its middle so high above the hero's feet (m). */
+export interface Shot {
+  pitch: number;
+  tall: number;
+  across: number;
+  lift: number;
 }
 
 const range = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}_${i + 1}`);
@@ -264,9 +276,75 @@ export const RIFTS: Readonly<Record<RiftId, RiftDef>> = {
       clearRadius: 6,
     },
   },
+  puppets: {
+    name: "皮影戲",
+    goal: "你成了皮影！往上跳，踩著他們的頭別落地",
+    counts: "喝采",
+    marks: [25, 60, 120],
+    look: {
+      sky: 0x120a08,
+      ambient: [0x8a5a3c, 0x40241a],
+      sun: 0x6a4024,
+      floor: ["#2a1810", "#24140e"],
+      specks: ["#3a2418", "#1a0e0a"],
+      stones: { color: 0x3a2418, shape: "slab" },
+    },
+    // All there is hangs on the cloth: render/PuppetView draws it.
+    scenery: { kinds: [], grade: { desaturate: 0, tint: [1, 1, 1] }, clearRadius: 0 },
+    shot: { pitch: 8, tall: 13.4, across: 10.5, lift: 3.5 },
+  },
 };
 
 export const RIFT_IDS = Object.keys(RIFTS) as RiftId[];
+
+/** 皮影戲: a line of boards before a lit cloth, and processions of puppets along it. */
+export const PUPPETS = {
+  /** The hero's hop, and how a head or a lantern throws it up again (m/s); its weight (m/s²). */
+  hop: 10.6,
+  bounce: 10.2,
+  fall: 27,
+  /** Held up it rises on this share of its weight; pulled down it falls with so many times as much. */
+  floats: 0.72,
+  dives: 2.4,
+  /** The stick means up or down from this much of its way on, and across from this much. */
+  slant: 0.45,
+  slack: 0.3,
+  /** A head is this much higher than its body is wide (m); one lands on it so far beside it, and so deep in it. */
+  head: 1.15,
+  foot: 0.34,
+  sinks: 0.7,
+  /** Heads in a row count one, two, three … and at most so many each; the house shouts at these. */
+  most: 5,
+  cheers: [4, 8, 12, 16, 20, 25, 30] as readonly number[],
+  /** Whoever comes this near on the boards (m, besides its own width) knocks the hero over: so fast up and
+   * back (m/s), and nobody does again for so long (s). */
+  elbow: 0.2,
+  trips: 6.4,
+  thrown: 5.2,
+  spares: 1.1,
+  /** A procession: so many, so far apart (m), at this pace (m/s); its leader is so much bigger. */
+  troupe: [4, 7] as readonly [number, number],
+  apart: 1.5,
+  pace: 1.8,
+  leads: 1.2,
+  /** Those who walk one way and those who walk the other keep this far from the line (m), being so slim that
+   * even the stoutest pass each other. */
+  lane: 0.55,
+  girth: 0.5,
+  /** One more every so often (s), from so far off (m), the first two from nearer, while no more than so many are about. */
+  every: 1.7,
+  edge: 11.5,
+  near: 4.5,
+  crowd: 30,
+  /** Whoever is this far away has gone by (m). */
+  gone: 24,
+  /** Lanterns: one every so many metres, so many of these stretches to each side; how high (m, from and how
+   * much more); how near the hero's waist, which is so high, has to come; they burn for so long (s). */
+  lantern: { every: 4.6, near: 4, low: 3.3, high: 1.1, wide: 0.8, waist: 0.95, tall: 0.9, burns: 5 },
+  /** The bot: how far from the next head it hops (m), and how far beside one it may come down (m). */
+  springs: 2.7,
+  misses: 1.25,
+} as const;
 
 /** 八陣圖: eight gates round the hero, one of them the way out. They show it, turn their signs over and move. */
 export const GATES = {

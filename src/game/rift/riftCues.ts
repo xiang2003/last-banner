@@ -39,4 +39,10 @@ export type RiftCue =
   | "riftSlide"
   | "riftGong"
   | "riftBreak"
-  | "riftShut";
+  | "riftShut"
+  /** 皮影戲: the hero hops; it lands on a head, or knocks a lantern (size = how high, value = how many in a
+   * row); the house shouts for it (the same). (Knocked over is as on the board.) */
+  | "riftSpring"
+  | "riftHead"
+  | "riftLantern"
+  | "riftCheer";

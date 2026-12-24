@@ -251,6 +251,7 @@ export class Arena {
     const base = height / PPM / viewHeightFor(width / height, 1, cameraPitchDeg);
     this.follow = new FollowCamera(base, cameraPitchDeg, cameraDistance, cameraFollowRate);
     this.follow.setViewport(width, height);
+    this.follow.frame(this.rift?.shot ?? null);
     this.follow.snapTo(this.sight());
     this.layer = new PixelFxLayer(document.createElement("div"), this.pool, this.follow.camera);
     this.layer.resize(width, height, "", "");
@@ -282,7 +283,7 @@ export class Arena {
       dt * (omen?.omens.pace ?? 1),
       x,
       z,
-      BALANCE.hero.radius,
+      rift?.body ?? BALANCE.hero.radius,
       BALANCE.enemy.contactReach,
       army?.blockers,
     );
@@ -307,6 +308,7 @@ export class Arena {
     this.pool.update(dt);
     effects.update(dt, x, z);
     this.follow.update(this.sight(), dt);
+    rift?.stage(this.camera.position.x);
     this.placeShadows();
   }
 

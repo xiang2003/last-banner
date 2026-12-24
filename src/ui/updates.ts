@@ -25,6 +25,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "1.31.0",
+    date: "2026-12-24",
+    name: "皮影戲",
+    news: [
+      { art: RIFT_ICONS.puppets, text: "第九個異界：你成了戲台上的皮影" },
+      { art: HUD_ICONS.skull, text: "往上推就跳，踩到頭會再彈起來" },
+      { art: FESTIVAL_ICONS.lanterns, text: "連著踩一個比一個值錢，燈籠也算" },
+    ],
+  },
+  {
     version: "1.30.0",
     date: "2026-12-24",
     name: "時節",

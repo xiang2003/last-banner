@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Shot } from "../content/rifts";
 import { atLeastOne, viewHeightFor } from "./viewFit";
 
 /**
@@ -12,11 +13,15 @@ export class FollowCamera {
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   private readonly focus = new THREE.Vector3();
   private readonly snapped = new THREE.Vector3();
-  private readonly offset: THREE.Vector3;
-  private readonly sinPitch: number;
+  private readonly offset = new THREE.Vector3();
+  private sinPitch = 1;
   private unitsPerPixel = 0.05;
   /** Screen metres from top to bottom for the current viewport's shape. */
   private viewHeight: number;
+  /** The scene is looked at like this for now (null: as the battlefield is). */
+  private shot: Shot | null = null;
+  private width = 16;
+  private height = 9;
   private shakeX = 0;
   private shakeY = 0;
   /** Game pixels (right, down) to move the rendered picture by to put the camera back on its focus. */
@@ -25,20 +30,34 @@ export class FollowCamera {
   constructor(
     private readonly baseHeight: number,
     private readonly pitchDeg: number,
-    distance: number,
+    private readonly distance: number,
     private readonly followRate: number,
   ) {
+    this.viewHeight = baseHeight;
+    this.tilt(pitchDeg);
+  }
+
+  private tilt(pitchDeg: number): void {
     const pitch = THREE.MathUtils.degToRad(pitchDeg);
     this.sinPitch = Math.sin(pitch);
-    this.offset = new THREE.Vector3(0, Math.sin(pitch) * distance, Math.cos(pitch) * distance);
-    this.viewHeight = baseHeight;
+    this.offset.set(0, this.sinPitch * this.distance, Math.cos(pitch) * this.distance);
+  }
+
+  /** Look at the scene as `shot` says from the next `snapTo` on; without one as at the battlefield. */
+  frame(shot: Shot | null): void {
+    this.shot = shot;
+    this.tilt(shot?.pitch ?? this.pitchDeg);
+    this.setViewport(this.width, this.height);
   }
 
   setViewport(rawWidth: number, rawHeight: number): void {
     // A viewport with no size must not put NaN into the projection.
-    const width = atLeastOne(rawWidth);
-    const height = atLeastOne(rawHeight);
-    this.viewHeight = viewHeightFor(width / height, this.baseHeight, this.pitchDeg);
+    const width = (this.width = atLeastOne(rawWidth));
+    const height = (this.height = atLeastOne(rawHeight));
+    const { shot } = this;
+    this.viewHeight = shot
+      ? Math.max(shot.tall, (shot.across * height) / width)
+      : viewHeightFor(width / height, this.baseHeight, this.pitchDeg);
     const halfH = this.viewHeight / 2;
     const halfW = (halfH * width) / height;
     this.camera.left = -halfW;
@@ -82,7 +101,7 @@ export class FollowCamera {
     // The camera sits short of its focus by the rounding; the picture moves the other way.
     this.subPixel.x = Math.round(px) - px;
     this.subPixel.y = py - Math.round(py);
-    this.snapped.set(x, 0, -screenUp / this.sinPitch);
+    this.snapped.set(x, this.shot?.lift ?? 0, -screenUp / this.sinPitch);
     this.camera.position.copy(this.snapped).add(this.offset);
     this.camera.lookAt(this.snapped);
   }

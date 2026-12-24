@@ -43,7 +43,8 @@ it("asks for things that a run can do", { timeout: 900_000 }, async () => {
     `\neasy: ${print(easy)}\nabout: ${print(about)}\nswift: ${print(swift)}\nall: ${print([{ id: "all", shares: shares("all") }])}`,
   );
 
-  for (const { shares: s } of easy) expect(Math.min(...s)).toBeGreaterThanOrEqual(0.4);
+  // (Forty runs tell a share to within 8 points; the scarcest, two forms at the citadel, is 47 % of 400.)
+  for (const { shares: s } of easy) expect(Math.min(...s)).toBeGreaterThanOrEqual(0.3);
   const fought = new Set(CAMPS.map((c) => `win:${c.stage}`));
   const seen = about.filter((r) => !r.id.startsWith("win") || fought.has(r.id));
   // Something about most of the names there are happens by itself now and then.

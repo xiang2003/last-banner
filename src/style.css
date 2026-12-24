@@ -2519,6 +2519,10 @@ html {
   z-index: 1;
 }
 
+.ui-omen-notice.low {
+  bottom: 2%;
+}
+
 .ui-omen-notice.show {
   opacity: 1;
   visibility: visible;
@@ -2567,6 +2571,10 @@ html {
     gap: 9px;
   }
 
+  .ui-omen-notice.low {
+    bottom: calc(var(--edge-bottom) + 112px);
+  }
+
   .ui-omen-notice-icon {
     width: 33px;
   }
@@ -2578,6 +2586,11 @@ html {
     bottom: calc(var(--edge-bottom) + 46px);
     max-width: 56vw;
     padding: 4px 12px 5px 8px;
+  }
+
+  .ui-omen-notice.low {
+    bottom: 4px;
+    left: 64%;
   }
 
   .ui-omen-notice-icon {

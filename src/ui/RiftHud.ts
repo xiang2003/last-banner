@@ -89,5 +89,7 @@ export class RiftHud {
     this.icon.src = this.noticeIcon.src = riftIconUrl(id);
     this.name.textContent = `異界　${name}`;
     this.goal.textContent = goal;
+    // On a stage one's feet are at the bottom of the picture: the words sit with the house.
+    this.notice.classList.toggle("low", RIFTS[id].shot !== undefined);
   }
 }

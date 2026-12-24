@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENEMY_INDEX } from "../../content/enemies";
+import { ENEMIES, ENEMY_INDEX } from "../../content/enemies";
 import {
   CHESS,
   DREAM,
@@ -8,6 +8,7 @@ import {
   LILLIPUT,
   MAZE,
   OVERLORD,
+  PUPPETS,
   RIFT,
   RIFT_IDS,
   RIFTS,
@@ -19,6 +20,7 @@ import { CHESS_HALF, type Chess } from "./Chess";
 import type { Gates } from "./Gates";
 import type { Maze } from "./Maze";
 import type { Overlord } from "./Overlord";
+import type { Puppets } from "./Puppets";
 import type { Snowball } from "./Snowball";
 import { Dream, type Hunt } from "./worlds";
 
@@ -58,6 +60,24 @@ function through(id: RiftId, run = quiet()): Run {
 const until = (run: Run, gates: Gates, phase: Gates["phase"]) => {
   for (let t = 0; t < 6 && gates.phase !== phase; t += DT) step(run, STILL);
   expect(gates.phase).toBe(phase);
+};
+/** Before the lit cloth, the curtain up and nobody else on the boards. */
+const onStage = () => {
+  const run = through("puppets");
+  const world = run.session.rift.world as Puppets;
+  play(run, RIFT.overture + 0.1);
+  run.swarm.clear();
+  return { run, world };
+};
+/** The hero comes down on somebody's head. */
+const stomp = (run: Run, world: Puppets) => {
+  const { swarm, hero } = run;
+  swarm.clear();
+  const i = swarm.spawnAt(hero.position.x, hero.position.z, 1, ENEMY_INDEX.skeleton);
+  swarm.mark[i] = 1;
+  world.y = world.headOf(i) + 0.05;
+  world["vy"] = -4;
+  step(run, STILL);
 };
 /** In the middle of the first formation, or on until its gates are in `phase`. */
 const gatesIn = (phase: Gates["phase"] = "show") => {
@@ -576,6 +596,103 @@ describe("異界裂縫", () => {
         expect(seen[k][1]).toBeGreaterThan(seen[k - 1][1]);
       }
       expect(seen[3]).toEqual([GATES.moves.most, -GATES.move.least]);
+    });
+  });
+
+  describe("皮影戲", () => {
+    it("the hero keeps to its line; pushed up it hops, and so it does by its button", () => {
+      const { run, world } = onStage();
+      const { position } = run.hero;
+      const line = position.z;
+      play(run, 0.2, () => UP);
+      expect(world.y).toBeGreaterThan(1);
+      expect(position.z).toBe(line);
+      // Pulled down it drops at once; let go of, it would have risen on.
+      play(run, 0.4, () => ({ x: 0, z: 1 }));
+      expect(world.y).toBe(0);
+      const from = position.x;
+      play(run, 0.5, () => ({ x: 1, z: 0 }));
+      expect(position.x).toBeGreaterThan(from + 1);
+      expect(world.y).toBe(0);
+      run.session.rift.press();
+      play(run, 0.1);
+      expect(world.y).toBeGreaterThan(0.5);
+    });
+
+    it("every head in a row counts one more, up to so many, and the boards end the row", () => {
+      const { run, world } = onStage();
+      const { rift } = run.session;
+      const counted = Array.from({ length: PUPPETS.most + 2 }, () => {
+        const before = rift.score;
+        stomp(run, world);
+        return rift.score - before;
+      });
+      expect(counted).toEqual([1, 2, 3, 4, 5, 5, 5]);
+      expect(world.row).toBe(counted.length);
+      run.swarm.clear();
+      play(run, 1.2);
+      expect(world).toMatchObject({ y: 0, row: 0, best: counted.length });
+      stomp(run, world);
+      expect(world.row).toBe(1);
+    });
+
+    it("a lantern throws the hero up once, burns out, and hangs there again", () => {
+      const { run, world } = onStage();
+      const [lantern] = world.lanterns;
+      const knock = () => {
+        run.hero.position.x = world["x"] = lantern.x;
+        world.y = lantern.y - PUPPETS.lantern.waist;
+        world["vy"] = 1;
+        step(run, STILL);
+      };
+      knock();
+      expect(world.row).toBe(1);
+      expect(world["vy"]).toBeGreaterThan(5);
+      expect(lantern.litAt).toBeCloseTo(world.t);
+      knock();
+      expect(world.row).toBe(1);
+      play(run, PUPPETS.lantern.burns + 0.1);
+      expect(lantern.litAt).toBe(-1);
+      knock();
+      expect(world.row).toBeGreaterThan(0);
+    });
+
+    it("whoever walks into the hero on the boards knocks it over, and nobody does again at once", () => {
+      const { run } = onStage();
+      const { swarm, hero, cues } = run;
+      const caught = () => cues.list.filter(({ name }) => name === "riftCaught");
+      const walkIn = () => {
+        const i = swarm.spawnAt(hero.position.x + 0.3, hero.position.z, 1, ENEMY_INDEX.skeleton);
+        swarm.mark[i] = -1;
+      };
+      walkIn();
+      const from = hero.position.x;
+      step(run, STILL);
+      expect(caught()).toHaveLength(1);
+      play(run, 0.3);
+      // Thrown the way it was pushed, and in no state to hop off somebody's head.
+      expect(hero.position.x).toBeLessThan(from - 0.5);
+      swarm.clear();
+      play(run, 0.4);
+      walkIn();
+      step(run, STILL);
+      expect(caught()).toHaveLength(1);
+    });
+
+    it("even the stoutest of them pass each other", () => {
+      const stoutest = Math.max(...Object.values(ENEMIES).map(({ radius }) => radius));
+      expect(2 * stoutest * PUPPETS.girth).toBeLessThan(2 * PUPPETS.lane);
+    });
+
+    it("they pass each other on two sides of the line, and more of them come", () => {
+      const { run, world } = onStage();
+      const { swarm } = run;
+      play(run, 6);
+      const alive = Array.from({ length: swarm.count }, (_, i) => i).filter((i) => swarm.isAlive(i));
+      expect(alive.length).toBeGreaterThan(8);
+      expect(new Set(alive.map((i) => swarm.mark[i]))).toEqual(new Set([1, -1]));
+      for (const i of alive)
+        expect(Math.abs(swarm.z[i] - world.z - swarm.mark[i] * PUPPETS.lane)).toBeLessThan(0.2);
     });
   });
 

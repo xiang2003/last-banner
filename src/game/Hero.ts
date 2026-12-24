@@ -413,6 +413,11 @@ export class Hero {
     this.model.position.set(x, y, z);
   }
 
+  /** The model head over heels by `a` (radians), about its feet. */
+  tumble(a: number): void {
+    this.model.rotation.x = -a;
+  }
+
   /** Back on their feet by 涅槃甲, and not yet to be hurt. */
   rising(now: number): boolean {
     return now < this.risenUntil;

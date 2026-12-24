@@ -35,11 +35,15 @@ export interface Spot {
 
 /** The rules of one world. */
 export interface World {
+  /** How wide the hero is in there for those it squeezes aside (m), if not as anywhere behind a rift. */
+  readonly body?: number;
   start(c: RiftContext): void;
   /** A step, before the enemies move. */
   update(c: RiftContext): void;
   /** Where chasing enemy `i` turns (`way` is toward the hero). */
   heading?(i: number, way: Heading): void;
+  /** The hero's button (on the field: the formation), where it does something. */
+  press?(): void;
   /** Where a player would run now; null: to where they stand thickest. */
   lure(c: RiftContext): Spot | null;
 }
