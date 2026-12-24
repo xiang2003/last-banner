@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_BOOSTS } from "../content/armory";
 import { ENEMY_INDEX } from "../content/enemies";
-import { GEAR_RULES, gearDef, type GearId, type Quality } from "../content/gear";
+import { GEAR_RULES, gearDef, type GearId, type GearSlot, type Quality } from "../content/gear";
 import { DT, makeRun, step, STILL, type Run } from "../test-support/towerRun";
 import { seededRng } from "../util/rng";
 
@@ -20,6 +20,7 @@ function wearing(id?: GearId, quality: Quality = 3): Run {
 }
 
 const best = (id: GearId) => gearDef(id).values[3];
+const works = (run: Run, slot: GearSlot) => run.session.gearAtWork(slot);
 
 /** Enemy `kind` at (x, z) of the hero, held where it is. */
 function enemy(run: Run, x: number, z: number, kind: keyof typeof ENEMY_INDEX = "skeleton"): number {
@@ -187,6 +188,60 @@ describe("裝備 in a run", () => {
     const more = raisedPerChest("fortune") - raisedPerChest();
     expect(more).toBeGreaterThan(best("fortune") / 100 - 0.12);
     expect(more).toBeLessThan(best("fortune") / 100 + 0.12);
+  });
+
+  it("a piece says when it is at work", () => {
+    const bulwark = wearing("bulwark");
+    step(bulwark);
+    expect(works(bulwark, "armor")).toBe(true);
+    step(bulwark, LEFT);
+    expect(works(bulwark, "armor")).toBe(false);
+
+    const gale = wearing("gale");
+    step(gale);
+    expect(works(gale, "armor")).toBe(false);
+    gale.hero.hp = gale.hero.maxHp * (GEAR_RULES.gale.below - 0.05);
+    expect(works(gale, "armor")).toBe(true);
+
+    const recoil = wearing("recoil");
+    step(recoil);
+    expect(works(recoil, "armor")).toBe(false);
+    recoil.hero.takeDamage(5, recoil.time.value);
+    expect(works(recoil, "armor")).toBe(true);
+    recoil.time.value += GEAR_RULES.shines + 0.1;
+    expect(works(recoil, "armor")).toBe(false);
+
+    const phoenix = wearing("phoenix");
+    step(phoenix);
+    phoenix.hero.takeDamage(1e6, phoenix.time.value);
+    expect(phoenix.hero.hp).toBeGreaterThan(0);
+    expect(works(phoenix, "armor")).toBe(true);
+    phoenix.time.value += GEAR_RULES.phoenix.invulnerable + 0.1;
+    expect(works(phoenix, "armor")).toBe(false);
+
+    const charge = wearing("charge");
+    step(charge);
+    expect(works(charge, "banner")).toBe(false);
+    charge.session.toggleFormation();
+    expect(works(charge, "banner")).toBe(true);
+    charge.time.value += GEAR_RULES.charge.seconds + 0.1;
+    expect(works(charge, "banner")).toBe(false);
+
+    const martyr = wearing("martyr");
+    step(martyr);
+    expect(works(martyr, "banner")).toBe(false);
+    martyr.army["fell"](martyr.army.list[0], martyr.time.value);
+    expect(works(martyr, "banner")).toBe(true);
+
+    const echo = wearing("echo");
+    step(echo);
+    expect(works(echo, "charm")).toBe(false);
+    echo.session["ctx"].echoedAt = echo.time.value;
+    expect(works(echo, "charm")).toBe(true);
+
+    // What always holds has nothing to say; nor has a slot with nothing in it.
+    expect(works(wearing("wisdom"), "charm")).toBe(false);
+    expect(works(wearing(), "armor")).toBe(false);
   });
 
   it("the next run without it is a plain one again", () => {

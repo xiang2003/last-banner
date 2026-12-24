@@ -1432,9 +1432,12 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
       healing(fx, x, z, 1.2, TONES.blood, LOOK.heart);
     },
   },
+  // (Twice, as the shot is. It comes more than once a second to who has 連環符: it stays at the hero's feet.)
   echo: {
+    every: 0.2,
     play(fx, x, z) {
-      fx.mark(MARK.ripple, x, z, 1.8, 0.45, TONES.wind, { param: 2.5 });
+      fx.mark(MARK.shock, x, z, 1.5, 0.3, TONES.wind, { from: 0.4, param: 0.16 });
+      fx.mark(MARK.shock, x, z, 1.9, 0.36, TONES.wind, { from: 0.4, param: 0.14, delay: 0.1 });
     },
   },
   gravity: {

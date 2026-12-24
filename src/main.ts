@@ -41,12 +41,14 @@ import { Hero } from "./game/Hero";
 import { Input, type MoveVector } from "./game/Input";
 import { PLAIN_RUN, Session, type RunMode } from "./game/Session";
 import { Tutorial } from "./game/Tutorial";
+import { wornPieces } from "./meta/forge";
 import { Progress } from "./meta/Progress";
 import { BannerView } from "./render/BannerView";
 import { TowerView, VOID } from "./render/TowerView";
 import { OmenView } from "./render/OmenView";
 import { ColossusView } from "./render/ColossusView";
 import { ChallengeView } from "./render/ChallengeView";
+import { GearView } from "./render/GearView";
 import { GeneralView } from "./render/GeneralView";
 import { MountView } from "./render/MountView";
 import { BlobShadows } from "./render/BlobShadows";
@@ -301,6 +303,7 @@ async function main(): Promise<void> {
 
   const hero = new Hero(heroAsset, BALANCE.hero);
   scene.add(hero.object);
+  const gearView = new GearView(hero);
   inMenus(hero.object);
 
   const time: THREE.IUniform<number> = { value: 0 };
@@ -520,6 +523,8 @@ async function main(): Promise<void> {
   };
 
   // Screens: the menus freeze the world behind them; a run plays it.
+  /** How long the hero's banner has been waving (s). */
+  let waves = 0;
   let mode: "title" | "camp" | "heroes" | "stages" | "loading" | "run" = "title";
   /** Where Esc on the hero select goes back to. */
   let heroesFrom: "title" | "camp" = "title";
@@ -561,6 +566,7 @@ async function main(): Promise<void> {
     dressStage(stageId);
     // The daily challenge brings its own camp: full, whatever the player has.
     const boosts = runMode.daily ? dailyBoosts() : progress.boosts();
+    gearView.wear(boosts.gear);
     assets.wantSoldiers(recruitable(boosts));
     tutorial.reset();
     // A new save's first run has the lessons to teach: no 天降異象 yet.
@@ -964,6 +970,10 @@ async function main(): Promise<void> {
     rivalView.update(time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
     omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
+    // In the menus the hero wears what the camp has on now; a run keeps what it set out with.
+    if (mode !== "run" && mode !== "loading") gearView.wear(wornPieces(progress.data.forge));
+    if (!pause.paused) waves += dt;
+    gearView.update(waves, (slot) => mode === "run" && session.gearAtWork(slot));
     riftView.update(time.value);
     foreseeColossus();
     colossusView.update(time.value);

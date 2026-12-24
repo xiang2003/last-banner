@@ -22,6 +22,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "1.23.0",
+    date: "2026-12-24",
+    name: "披掛上陣",
+    news: [
+      { art: GEAR_ICONS.charge, text: "工匠打造的裝備，穿上就看得到" },
+      { art: GEAR_ICONS.bulwark, text: "裝備發動的時候，身上那件會發亮" },
+      { art: GEAR_ICONS.echo, text: "武器連發時，不再跳出擋住英雄的大字" },
+    ],
+  },
+  {
     version: "1.22.0",
     date: "2026-12-24",
     name: "換你當王",

@@ -86,7 +86,8 @@ export class Hero {
   private winged = false;
   /** 涅槃甲: once a run, rise from a killing blow after all the others; null when not worn. */
   phoenix: { hpShare: number; invulnerable: number } | null = null;
-  private risen = false;
+  /** 涅槃甲 has raised the hero, who cannot be hurt until then (-1: not yet). */
+  private risenUntil = -1;
   /** Told of every blow that got through (回擊甲); null when nobody asks. */
   onHurt: ((now: number) => void) | null = null;
   /** Seconds the hero has kept moving (for 疾風步). */
@@ -184,7 +185,7 @@ export class Hero {
     this.movedFor = 0;
     this.dodgeAt = 0;
     this.rallied = false;
-    this.risen = false;
+    this.risenUntil = -1;
     this.extinguish();
     this.position.set(0, 0, 0);
     this.seat(0, 0, 0);
@@ -258,10 +259,9 @@ export class Hero {
       this.onWings?.();
       return;
     }
-    if (this.phoenix && !this.risen) {
-      this.risen = true;
+    if (this.phoenix && this.risenUntil < 0) {
       this.hp = Math.round(this.maxHp * this.phoenix.hpShare);
-      this.invulnerableUntil = now + this.phoenix.invulnerable;
+      this.risenUntil = this.invulnerableUntil = now + this.phoenix.invulnerable;
       this.extinguish();
       this.cues?.emit("heroRally", this.position.x, this.position.z);
       return;
@@ -406,6 +406,16 @@ export class Hero {
   /** Where the model is drawn: off the hero's place on the ground (m; `y` up, `z` the way it faces). */
   seat(x: number, y: number, z: number): void {
     this.model.position.set(x, y, z);
+  }
+
+  /** Back on their feet by 涅槃甲, and not yet to be hurt. */
+  rising(now: number): boolean {
+    return now < this.risenUntil;
+  }
+
+  /** Where `seat` put the model last. */
+  get seated(): Readonly<THREE.Vector3> {
+    return this.model.position;
   }
 
   /** Behind the menus the world stands still; only the hero breathes, turned toward the viewer. */

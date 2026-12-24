@@ -368,13 +368,19 @@ describe("Feel", () => {
   });
 
   it("the awakenings' pixel effects are their own, none of the generic ones", () => {
-    const cues = ["heroDodge", "heroRally", "gravity", "echo", "wellspring", "firstAid"] as const;
+    const cues = ["heroDodge", "heroRally", "gravity", "wellspring", "firstAid"] as const;
     const { feel, fx } = feelWithFakes();
     for (const cue of cues) feel.emit(cue, 0, 0, 2);
     const ids = fx.spawned.map((s) => s.id);
     expect(ids).toHaveLength(cues.length);
     expect(new Set(ids).size).toBe(cues.length);
     for (const generic of ["manaBurst", "smite", "collectBurst", "heal"]) expect(ids).not.toContain(generic);
+  });
+
+  it("what comes every other moment writes nothing over the hero", () => {
+    const { feel, fx } = feelWithFakes();
+    for (const cue of ["echo", "crit", "deadlyCrit"] as const) feel.emit(cue, 0, 0, 2);
+    expect(fx.spawned).toEqual([]);
   });
 
   it("sizes effects from the cue's size in game pixels", () => {
