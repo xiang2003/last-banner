@@ -25,6 +25,7 @@ import { Bot, BOT_STEP } from "../Bot";
 import type { RiftRecord } from "../rift/Rift";
 import type { PlayJob } from "./pool";
 import { Session, type RunReport } from "../Session";
+import { flaws } from "./sound";
 import { tryOut } from "./tuning";
 
 // SIM_FACTION=horde builds the "demon" runs around another faction; SIM_TRACE=1 logs boss fights
@@ -351,6 +352,9 @@ export function play(
   const giveUpAt = endless ? ENDLESS_GIVE_UP_AT : GIVE_UP_AT;
   const taken = trackDamage(session);
   const move: MoveVector = { x: 0, z: 0 };
+  // SIM_STRICT=1: look once a second whether everything is still sound.
+  const strict = process.env.SIM_STRICT === "1";
+  let lookAt = 0;
   const bot = new Bot(seed);
   /** When each fused skill was made (seconds), by the weapon whose slot it took. */
   const fusedAt = new Map<string, number>();
@@ -444,6 +448,12 @@ export function play(
       beast.seconds = mounts.rode;
       beast.kills = session.kills - mountKills;
       beast.lost = (lostSoFar() - mountLost) / hero.maxHp;
+    }
+    if (strict && session.time >= lookAt) {
+      lookAt = session.time + 1;
+      const found = flaws(session);
+      if (found.length > 0)
+        throw new Error(`at ${session.elapsed.toFixed(1)}s of seed ${seed}: ${found.slice(0, 4).join("; ")}`);
     }
     // A hero who is nowhere cannot be hurt, and hurts nobody: such a run must not count as one.
     if (!Number.isFinite(hero.position.x + hero.position.z))

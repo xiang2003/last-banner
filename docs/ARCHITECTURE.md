@@ -394,6 +394,8 @@ Music.ts           把音符變成節點：每首一個 Deck（聲道、回音�
 
 `npm run sim` 執行，不在 `npm test` 裡。一局的程式在 `game/sim/run.ts`；`game/sim/pool.ts` 開一組 worker thread，每個用 Vite 的 `runnerImport` 載入 `run.ts`（遊戲是 TypeScript，又要 Vite 的模組解析），測試把所有局一起丟進去，完全相同的局只跑一次。每局由種子決定，換哪個執行緒跑結果都一樣。完整執行時會檢查：army 勝率在 30%～90%、存活中位數 ≥ 480 秒、比 solo 長、兵種擊殺至少 12%。
 
+`mixed.sim.test.ts` 不看勝負，只看會不會壞：戰旗的階級、英雄、裝備、坐騎、宿敵、降將、異界、無盡與通天塔隨機混搭，每秒由 `game/sim/sound.ts` 檢查一次（數值是不是數字、活著的有沒有生命、時鐘有沒有卡住）。任何一組模擬設 `SIM_STRICT=1` 也會這樣檢查。
+
 M4 調整後的結果（10 個種子）：army 勝 6／10、中位數約 660 秒、兵種擊殺約 30%；solo 中位數約 205 秒、0 勝。改 `content/` 的數值後請重跑。
 
 ## 效能預算與實測

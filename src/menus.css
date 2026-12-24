@@ -1884,6 +1884,42 @@
   gap: 8px;
 }
 
+.camp-worlds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 8px;
+}
+
+.camp-world {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 2px 6px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.04);
+  font-size: 12px;
+  text-align: center;
+}
+
+.camp-world.unseen {
+  opacity: 0.45;
+}
+
+.camp-world-icon {
+  width: 33px;
+  height: 33px;
+  image-rendering: pixelated;
+}
+
+.camp-world-stars {
+  color: #5c5468;
+  letter-spacing: 1px;
+}
+
+.camp-world-stars .won {
+  color: var(--ui-gold);
+}
+
 .camp-best {
   display: flex;
   align-items: center;

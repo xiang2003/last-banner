@@ -3,6 +3,8 @@ import { HUD_ICONS, type PixelArt } from "../../content/icons";
 import { PASSIVE_ICONS } from "../../content/loadoutIcons";
 import { MENU_ICONS, recoloured } from "../../content/menuIcons";
 import { MAX_RANK, rankName } from "../../content/ranks";
+import { RIFT_ICON, RIFT_ICONS } from "../../content/riftIcons";
+import { RIFT_IDS, RIFTS } from "../../content/rifts";
 import { STAGE_IDS, stageDef } from "../../content/stages";
 import { endlessKey, type Progress } from "../../meta/Progress";
 import type { PortraitSource } from "../../render/Portraits";
@@ -30,6 +32,20 @@ export function records(body: HTMLElement, { data }: Progress, portraits: Portra
   stat(RED_SKULL, shortNumber(r.totalKills), "累計擊殺");
   stat(MENU_ICONS.medal, shortNumber(r.meritEarned), "累計戰功");
   stat(MENU_ICONS.calendar, `${daily.wins} / ${daily.days}`, "每日獲勝");
+
+  // 異界: each world with the stars won there; one not seen yet is only the rift to it.
+  if (RIFT_IDS.some((id) => data.rifts[id])) {
+    const worlds = el(shelf(body, "異界"), "div", "camp-worlds");
+    for (const id of RIFT_IDS) {
+      const best = data.rifts[id];
+      const box = el(worlds, "div", best ? "camp-world" : "camp-world unseen");
+      box.append(artImage(best ? RIFT_ICONS[id] : RIFT_ICON, "camp-world-icon"));
+      el(box, "span", "camp-world-name", best ? RIFTS[id].name : "？？？");
+      const stars = el(box, "span", "camp-world-stars");
+      for (let k = 0; k < 3; k++) el(stars, "span", best && k < best.stars ? "won" : "", "★");
+      if (best) box.title = `${RIFTS[id].counts} ${best.score}`;
+    }
+  }
 
   const floors = HERO_IDS.flatMap((hero) => {
     const best = tower.best[hero];
@@ -67,8 +83,11 @@ export function records(body: HTMLElement, { data }: Progress, portraits: Portra
   }
 }
 
-function section(body: HTMLElement, title: string): HTMLDivElement {
+function shelf(body: HTMLElement, title: string): HTMLDivElement {
   const box = el(body, "div", "camp-shelf");
   el(box, "div", "camp-shelf-title", title);
-  return el(box, "div", "camp-bests");
+  return box;
 }
+
+const section = (body: HTMLElement, title: string): HTMLDivElement =>
+  el(shelf(body, title), "div", "camp-bests");

@@ -178,4 +178,71 @@ export const RIFT_ICONS: Readonly<Record<RiftId, PixelArt>> = {
     ],
     palette: { k: OUTLINE, y: 0xf0c040, r: 0xff4a3a, v: 0x8a5ad8, d: 0x3a2660 },
   },
+  // A gate of stone with light in it.
+  gates: {
+    rows: [
+      "k.........k",
+      "kkkkkkkkkkk",
+      "kjjjjjjjjjk",
+      ".kkkkkkkkk.",
+      ".ksssssssk.",
+      ".kskkkkksk.",
+      ".kskgwgksk.",
+      ".kskgwgksk.",
+      ".kskgwgksk.",
+      ".kskgwgksk.",
+      ".kkkkkkkkk.",
+    ],
+    palette: { k: OUTLINE, j: 0x3fae94, s: 0xb8c4c0, g: 0x58e08a, w: 0xf4fff0 },
+  },
+};
+
+/** The signs over the gates of 八陣圖: a sprout, a skull, and what is on the back of both. */
+export const LIFE_SIGN: PixelArt = {
+  rows: [
+    "...kkkkk...",
+    "..kgggggk..",
+    ".kgwgggwgk.",
+    "kggwwgwwggk",
+    "kgggwwwgggk",
+    "kggggwggggk",
+    "kggggwggggk",
+    "kggggwggggk",
+    ".kgwwwwwgk.",
+    "..kgggggk..",
+    "...kkkkk...",
+  ],
+  palette: { k: OUTLINE, g: 0x2fb45c, w: 0xf6fff0 },
+};
+export const DEATH_SIGN: PixelArt = {
+  rows: [
+    "...kkkkk...",
+    "..krrrrrk..",
+    ".krwwwwwrk.",
+    "krwwwwwwwrk",
+    "krwkkwkkwrk",
+    "krwkkwkkwrk",
+    "krwwwkwwwrk",
+    "krrwwwwwrrk",
+    ".krwkwkwrk.",
+    "..krrrrrk..",
+    "...kkkkk...",
+  ],
+  palette: { k: OUTLINE, r: 0x8e2434, w: 0xe8dcc8 },
+};
+export const TURNED_SIGN: PixelArt = {
+  rows: [
+    "...kkkkk...",
+    "..kwwwwwk..",
+    ".kwwwwwddk.",
+    "kwwwdwwdddk",
+    "kwwwwwwdddk",
+    "kwwwwwddddk",
+    "kwwwddddddk",
+    "kwwdddwdddk",
+    ".kwwdddddk.",
+    "..kwddddk..",
+    "...kkkkk...",
+  ],
+  palette: { k: OUTLINE, w: 0xf0ecdc, d: 0x2c3a44 },
 };

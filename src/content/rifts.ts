@@ -7,7 +7,7 @@ import type { StageLook } from "./stages";
  * battlefield stands still meanwhile. What goes on there is in game/rift, how it looks in
  * render/RiftView.
  */
-export type RiftId = "lilliput" | "hunt" | "dream" | "snowball" | "chess" | "maze" | "overlord";
+export type RiftId = "lilliput" | "hunt" | "dream" | "snowball" | "chess" | "maze" | "overlord" | "gates";
 
 export const RIFT = {
   /** When it tears open (s), give or take `jitter`; in endless mode again after so long. */
@@ -221,7 +221,7 @@ export const RIFTS: Readonly<Record<RiftId, RiftDef>> = {
     goal: "這次你是魔王！把來討伐你的每一個你打飛",
     counts: "打飛",
     master: true,
-    marks: [7, 13, 18],
+    marks: [7, 13, 17],
     look: {
       sky: 0x2a0c16,
       ambient: [0xffc0a8, 0x5a2a3a],
@@ -244,9 +244,72 @@ export const RIFTS: Readonly<Record<RiftId, RiftDef>> = {
       clearRadius: 5,
     },
   },
+  gates: {
+    name: "八陣圖",
+    goal: "八座門只有一座是生門！盯緊它，再衝過去",
+    counts: "破陣",
+    marks: [2, 4, 6],
+    look: {
+      sky: 0x16262a,
+      ambient: [0xd8eeea, 0x48605e],
+      sun: 0xfaf0cc,
+      floor: ["#4a5c58", "#445551", "#536661", "#3c4c49", "#5c706a"],
+      specks: ["#7c9088", "#2e3c3a"],
+      stones: { color: 0x7c8c88, shape: "slab" },
+    },
+    // (He built it of stones, they say.)
+    scenery: {
+      kinds: [{ models: ROCKS, density: 14, height: [0.35, 0.8], spacing: 1.8, tilt: 0.4 }],
+      grade: { desaturate: 0.6, tint: [0.92, 1.08, 1.04] },
+      clearRadius: 6,
+    },
+  },
 };
 
 export const RIFT_IDS = Object.keys(RIFTS) as RiftId[];
+
+/** 八陣圖: eight gates round the hero, one of them the way out. They show it, turn their signs over and move. */
+export const GATES = {
+  count: 8,
+  /** They stand on an oval, so far from its middle (m): an upright phone has all of them in sight. */
+  across: 4.1,
+  along: 4.35,
+  /** So near its middle one is through (m); between them there is no way out (as a share of the oval). */
+  mouth: 0.9,
+  wall: 0.93,
+  /** Until they open the hero is held this near the middle (m). */
+  held: 0.5,
+  /** Seconds: the signs are up; they turn; the ring of soldiers has closed; the formation has fallen. */
+  shows: 0.9,
+  turns: 0.18,
+  closes: 2.7,
+  breaks: 0.45,
+  /** After a wrong one: so long all the signs are up again (s). */
+  told: 0.8,
+  /** So many moves, so many more with every formation broken, at most so many; each lasts so long (s). */
+  moves: { first: 2, more: 0.7, most: 5 },
+  move: { first: 0.46, less: 0.03, least: 0.32 },
+  /** A gate changes places with one at most so many places away, passing it by so much of the oval. */
+  reach: 3,
+  swings: 0.24,
+  /** After so many formations all of them wheel round now and then; after so many two pairs move at once. */
+  wheels: 1,
+  pairs: 2,
+  /** The soldiers: so many ranks of so many, so far behind the gates and one another (m). */
+  rows: 2,
+  row: 36,
+  behind: 2.1,
+  apart: 1.1,
+  /** They leap in from so many times as far, in so long (s), and go round at this share of their pace. */
+  from: 1.6,
+  leap: 0.4,
+  drift: 0.3,
+  /** They fall as far as this from the gate of life by the end (m). */
+  wave: 20,
+  /** The bot's eyes: how likely it follows a single move, and how long it takes to start running (s). */
+  sees: 0.95,
+  blink: 0.3,
+} as const;
 
 /** 換你當王: the hero is the battlefield's master, and those who come for him are the hero, many times over. */
 export const OVERLORD = {
