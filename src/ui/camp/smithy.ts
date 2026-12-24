@@ -9,18 +9,16 @@ import {
   gearText,
   pieceCost,
   salvageOf,
-  type Cost,
   type GearId,
   type GearSlot,
 } from "../../content/gear";
 import { GEAR_ICONS, MATERIAL_ICONS, SLOT_ICONS } from "../../content/gearIcons";
 import { MENU_ICONS } from "../../content/menuIcons";
-import type { Progress } from "../../meta/Progress";
 import { pieceOf, storedPieces, type GearPiece } from "../../meta/forge";
 import { artImage, pips, portrait } from "../art";
 import { button, el } from "../dom";
 import { gearName } from "../gearUi";
-import { finished, heading, need, price, type Due } from "./parts";
+import { dues, finished, heading, need, price } from "./parts";
 import type { Shop } from "./shop";
 import type { Exhibit, Shelf } from "./Showcase";
 
@@ -206,13 +204,4 @@ function odds(panel: HTMLElement, label: string, level: number): void {
   FORGE.odds[level - 1].forEach((chance, q) => {
     if (chance > 0) el(row, "span", "gear-name", `${QUALITIES[q]} ${chance}%`).dataset.quality = String(q);
   });
-}
-
-function dues({ merit, iron, core }: Cost, { data }: Progress): Due[] {
-  const all = [
-    { art: MENU_ICONS.medal, name: "戰功", cost: merit, have: data.merit },
-    { art: MATERIAL_ICONS.iron, name: "天鐵", cost: iron, have: data.forge.iron },
-    { art: MATERIAL_ICONS.core, name: "塔心", cost: core, have: data.forge.core },
-  ];
-  return all.filter((due) => due.cost > 0);
 }

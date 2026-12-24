@@ -7,6 +7,7 @@
 
 import { FACTIONS, SOLDIERS, type FactionId, type SoldierDef, type SoldierId } from "./army";
 import type { WornGear } from "./gear";
+import type { Steed } from "./stable";
 import type { StageId } from "./stages";
 
 /** What the camp hands to the next run. Multipliers (`…Mul`) start at 1, counts at 0. */
@@ -31,6 +32,8 @@ export interface RunBoosts {
   startSoldierChoices: number;
   /** Factions opened by stages won, whose soldiers join the recruit pool. */
   factions: readonly FactionId[];
+  /** 馴獸師: the giant that goes along. */
+  steed?: Steed;
   /** Soldiers of an open faction that a stage won has added to the recruit pool. */
   soldiers: readonly SoldierId[];
   /** Stages won: their bosses join endless mode's rotation. */

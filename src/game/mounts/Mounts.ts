@@ -9,6 +9,7 @@ import {
   TRAMPLE,
   type MountId,
 } from "../../content/mounts";
+import { STABLE, type Steed } from "../../content/stable";
 import type { Cues } from "../cues";
 import type { DamageMeter } from "../DamageMeter";
 import type { EnemySwarm } from "../EnemySwarm";
@@ -28,6 +29,15 @@ export interface MountsHost {
   /** Announce something: in place of what is being announced, or (`tell`) only if nothing is. */
   announce(text: string): void;
   tell(text: string): boolean;
+  /** Nothing keeps the hero's own giant from them: no duel, no 萬軍化身. */
+  open(): boolean;
+}
+
+/** The hero's own giant on its way to them. */
+export interface Coming {
+  id: MountId;
+  x: number;
+  z: number;
 }
 
 /** One on its knees, waiting for the hero. */
@@ -55,7 +65,8 @@ const REMEMBER = 600;
 /**
  * 坐騎: a beaten giant kneels, and the hero who walks up to it rides it. While it lasts, moving is the
  * attack: whoever is run over is struck and thrown aside, and every blow meant for the hero wears the
- * mount down instead. Simulation only: render/MountView draws it, content/mounts has the numbers.
+ * mount down instead. The one the hero has had tamed comes of itself, when they are nearly down.
+ * Simulation only: render/MountView draws it, content/mounts and content/stable have the numbers.
  */
 export class Mounts {
   /** Whether giants kneel at all (the balance sim can play without it). */
@@ -73,10 +84,19 @@ export class Mounts {
   /** Whether it runs, and which way. */
   moving = false;
   heading = 0;
-  /** Every one ridden this run, in order. */
+  /** Every one ridden this run, in order (the hero's own does not count). */
   readonly ridden: MountId[] = [];
+  /** 馴獸師: the hero's own, somewhere near; how often it can still come, and how often it has. */
+  steed: Steed | null = null;
+  calls = 0;
+  came = 0;
+  /** It is on its way. */
+  coming: Coming | null = null;
 
   private rest = 0;
+  private callAt = 0;
+  /** What a ride lasts if nothing touches it (s). */
+  private lasts: number = MOUNT.seconds;
   private now = 0;
   private lastX = 0;
   private lastZ = 0;
@@ -105,6 +125,15 @@ export class Mounts {
     this.aweAt = this.burnAt = this.bonesAt = 0;
     this.ridden.length = 0;
     this.fires.count = 0;
+    this.bring(undefined);
+  }
+
+  /** This run the hero's own giant is at hand (none: undefined). */
+  bring(steed: Steed | undefined): void {
+    this.steed = steed ?? null;
+    this.calls = steed ? STABLE.times[steed.level - 1] : 0;
+    this.came = this.callAt = 0;
+    this.coming = null;
   }
 
   /**
@@ -117,7 +146,7 @@ export class Mounts {
       this.strength = Math.min(1, this.strength + MOUNT.again);
       return false;
     }
-    if (this.kneeling || this.rest > 0) return false;
+    if (this.kneeling || this.coming || this.rest > 0) return false;
     this.kneeling = { id: enemy, x, z, yaw, left: MOUNT.kneels + MOUNT.waits };
     const { swarm } = this.host;
     const { radius, shove } = MOUNT.awe;
@@ -140,20 +169,82 @@ export class Mounts {
     if (this.host.tower.inside) {
       // Another field: whoever it was stays outside.
       this.dismount();
-      this.kneeling = null;
+      this.kneeling = this.coming = null;
       this.fires.count = 0;
       return;
     }
     this.smoulder();
-    if (this.riding) this.ride(this.riding, dt, dx, dz);
-    else if (this.kneeling) this.wait(this.kneeling, dt, x, z);
+    if (this.riding) return this.ride(this.riding, dt, dx, dz);
+    if (this.coming) return this.approach(this.coming, dt, x, z);
+    if (this.kneeling) this.wait(this.kneeling, dt, x, z);
     else this.rest = Math.max(0, this.rest - dt);
+    if (this.steed && !this.riding) this.heed(this.steed);
+  }
+
+  /** Does the hero need it? */
+  private heed(steed: Steed): void {
+    const { hero } = this.host;
+    if (this.calls === 0 || this.now < this.callAt || !hero.alive || !this.host.open()) return;
+    if (hero.hp < hero.maxHp * STABLE.below[steed.level - 1]) this.call(steed);
+  }
+
+  /** The hero's own sets out for them, from where most of the enemies are, right over them. */
+  call({ id }: Steed): void {
+    const { hero, swarm, cues } = this.host;
+    const { x, z } = hero.position;
+    let ex = 0;
+    let ez = 0;
+    const { from, pace, roar } = STABLE;
+    const there = this.now + from / pace + 0.2;
+    swarm.forEachAliveInRadius(x, z, from, (i) => {
+      const d = Math.hypot(swarm.x[i] - x, swarm.z[i] - z);
+      ex += (swarm.x[i] - x) / (d || 1);
+      ez += (swarm.z[i] - z) / (d || 1);
+      if (d <= roar && swarm.common(i)) swarm.root(i, there);
+    });
+    const way = Math.atan2(ez, ex);
+    this.calls--;
+    this.callAt = this.now + STABLE.rest;
+    // One that knelt nearby makes way.
+    const other = this.kneeling;
+    if (other) cues?.emit("mountGone", other.x, other.z, 0, MOUNT_IDS.indexOf(other.id));
+    this.kneeling = null;
+    this.coming = { id, x: x + Math.cos(way) * from, z: z + Math.sin(way) * from };
+    this.charge = this.walked = 0;
+    this.struck.clear();
+    hero.extinguish();
+    hero.spare(there);
+    cues?.emit("steedCall", x, z, roar, MOUNT_IDS.indexOf(id));
+    this.host.announce(`${mountName(id)}來接你了！`);
+  }
+
+  /** On its way, over whoever is in between; once it is there the hero is on its back. */
+  private approach(beast: Coming, dt: number, x: number, z: number): void {
+    const { id } = beast;
+    const left = Math.hypot(x - beast.x, z - beast.z);
+    const step = STABLE.pace * dt;
+    if (left <= step + MOUNT.radius) {
+      this.came++;
+      this.mount(id, STABLE.seconds[this.steed!.level - 1]);
+      return;
+    }
+    this.heading = Math.atan2(z - beast.z, x - beast.x);
+    beast.x += Math.cos(this.heading) * step;
+    beast.z += Math.sin(this.heading) * step;
+    this.trample(id, beast.x, beast.z);
+    this.walked += step;
+    if (this.walked < MOUNT.stride) return;
+    this.walked %= MOUNT.stride;
+    this.host.cues?.emit("mountStep", beast.x, beast.z, TRAMPLE.reach, this.heading);
   }
 
   private wait(beast: Kneeling, dt: number, x: number, z: number): void {
     beast.left -= dt;
-    if (beast.left <= MOUNT.waits && Math.hypot(beast.x - x, beast.z - z) <= MOUNT.reach) this.mount(beast);
-    else if (beast.left <= 0) {
+    if (beast.left <= MOUNT.waits && Math.hypot(beast.x - x, beast.z - z) <= MOUNT.reach) {
+      this.ridden.push(beast.id);
+      this.mount(beast.id);
+      this.host.announce(`${MOUNTS[beast.id].trait}：${MOUNTS[beast.id].text}`);
+    } else if (beast.left <= 0) {
       this.kneeling = null;
       this.host.cues?.emit("mountGone", beast.x, beast.z, 0, MOUNT_IDS.indexOf(beast.id));
     } else if (this.now >= this.aweAt) {
@@ -166,12 +257,12 @@ export class Mounts {
     }
   }
 
-  private mount({ id }: Kneeling): void {
+  private mount(id: MountId, seconds: number = MOUNT.seconds): void {
     const { hero, cues } = this.host;
     const { x, z } = hero.position;
-    this.kneeling = null;
+    this.kneeling = this.coming = null;
     this.riding = id;
-    this.ridden.push(id);
+    this.lasts = seconds;
     this.strength = 1;
     this.rode = 0;
     this.charge = 0;
@@ -181,19 +272,19 @@ export class Mounts {
     hero.extinguish();
     this.hurtAt = -Infinity;
     hero.guard = (amount) => {
-      this.strength -= (amount / hero.maxHp) * MOUNT.blow;
+      // (The same blow costs every ride the same time.)
+      this.strength -= (amount / hero.maxHp) * MOUNT.blow * (MOUNT.seconds / this.lasts);
       this.hurtAt = this.now;
     };
     this.throwBack(MOUNT.up.radius, MOUNT.up.shove, 0);
     cues?.emit("mountUp", x, z, MOUNT.up.radius, MOUNT_IDS.indexOf(id));
-    this.host.announce(`${MOUNTS[id].trait}：${MOUNTS[id].text}`);
   }
 
   private ride(id: MountId, dt: number, dx: number, dz: number): void {
     const { hero, meter } = this.host;
     const { x, z } = hero.position;
     this.rode += dt;
-    this.strength -= dt / MOUNT.seconds;
+    this.strength -= dt / this.lasts;
     meter.tick("mount", id, dt);
     const speed = Math.hypot(dx, dz) / dt;
     this.moving = speed > MOUNT.still;
@@ -253,7 +344,7 @@ export class Mounts {
       const side = Math.abs(off) > 0.1 ? Math.sign(off) : uid & 1 ? 1 : -1;
       const fromX = ax + sin * side - cos * 0.5;
       const fromZ = az - cos * side - sin * 0.5;
-      const killed = this.hit(i, force * (big ? TRAMPLE.big : 1), shove, fromX, fromZ);
+      const killed = this.hit(i, force * (big ? TRAMPLE.big : 1), shove, fromX, fromZ, id);
       if (!killed) return;
       if (!big) swarm.fling(i, FLIGHT * (1 + (uid % 5) * 0.12 + this.charge * 0.5));
       if (id === "boneGolem") this.mend(ax, az, x, z);

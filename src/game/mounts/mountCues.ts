@@ -4,6 +4,8 @@ export type MountCue =
   | "mountKneel"
   /** Nobody came: it sinks into the ground. */
   | "mountGone"
+  /** 馴獸師: the hero's own hears them and sets out; size = how far its roar holds the crowd. */
+  | "steedCall"
   /** The hero is on its back; size = how far the crowd is thrown back. */
   | "mountUp"
   /** A foot comes down at a run; size = how far it tramples, value = its heading. */

@@ -3,8 +3,9 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { CLIPS, requireClip, type UnitSource } from "../assets/unitLoader";
 import type { EnemyId } from "../content/enemies";
 import { isMount, MOUNT, type MountId } from "../content/mounts";
+import { STABLE } from "../content/stable";
 import type { Hero } from "../game/Hero";
-import type { Kneeling, Mounts } from "../game/mounts/Mounts";
+import type { Coming, Kneeling, Mounts } from "../game/mounts/Mounts";
 import { drawArc, groundRing, lightMaterial } from "./groundLight";
 import { markerSprite, MOUNT_ARROW } from "./markers";
 import { applyUnitMaterials } from "./materials";
@@ -55,7 +56,7 @@ interface Beast {
   materials: THREE.MeshToonMaterial[];
 }
 
-type Phase = "none" | "knees" | "ridden" | "leaving";
+type Phase = "none" | "knees" | "coming" | "ridden" | "leaving";
 
 /** A flat disc of radius 1 in the player's blue, fading to nothing at its rim. */
 function pool(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
@@ -135,11 +136,13 @@ export class MountView {
     const dt = restarted ? 0 : Math.min(0.1, now - this.last);
     this.last = now;
     if (restarted) this.enter("none", now);
-    if (mounts.riding) {
+    if (mounts.coming) {
+      if (this.phase !== "coming") this.enter("coming", now, mounts.coming.id);
+    } else if (mounts.riding) {
       if (this.phase !== "ridden") this.enter("ridden", now, mounts.riding);
     } else if (mounts.kneeling) {
       if (this.knelt !== mounts.kneeling) this.enter("knees", now, mounts.kneeling.id);
-    } else if (this.phase === "knees" || this.phase === "ridden") this.enter("leaving", now);
+    } else if (this.phase !== "none" && this.phase !== "leaving") this.enter("leaving", now);
     this.knelt = mounts.kneeling;
 
     const { beast, phase } = this;
@@ -148,6 +151,7 @@ export class MountView {
     if (!beast) return;
     const age = now - this.since;
     if (phase === "knees") this.kneel(beast, mounts.kneeling!, age, now);
+    else if (phase === "coming") this.come(beast, mounts.coming!);
     else if (phase === "ridden") this.ride(beast, age, now);
     else if (age > LEAVES) return this.enter("none", now);
     else this.leave(beast, age);
@@ -178,6 +182,14 @@ export class MountView {
       fall.reset().setLoop(THREE.LoopOnce, 1).setEffectiveWeight(1).play();
       fall.clampWhenFinished = true;
     }
+    if (phase === "coming") {
+      beast.mixer.stopAllAction();
+      beast.object.position.y = 0;
+      beast.object.scale.setScalar(1);
+      run.reset().setEffectiveWeight(1).play();
+      run.timeScale = (STABLE.pace / (2 * MOUNT.stride)) * run.getClip().duration;
+      for (const m of beast.materials) m.emissive.copy(SHEEN);
+    }
     if (phase === "ridden") {
       this.fromX = beast.object.position.x;
       this.fromZ = beast.object.position.z;
@@ -195,6 +207,15 @@ export class MountView {
       fall.time = LOOKS[id].knees * fall.getClip().duration;
       fall.timeScale = 1.8;
     }
+  }
+
+  /** The hero's own, at a run towards them. */
+  private come({ object }: Beast, { x, z }: Coming): void {
+    const { heading } = this.mounts;
+    object.position.set(x, 0, z);
+    // (Models face −Z.)
+    object.rotation.y = Math.atan2(-Math.cos(heading), -Math.sin(heading));
+    this.shadowAt(x, z, 2.1);
   }
 
   /** On its knees: it breathes, and the ring runs out. */

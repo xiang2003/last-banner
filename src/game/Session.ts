@@ -183,6 +183,8 @@ export interface RunReport {
   colossi?: FactionId[];
   /** 坐騎: the giants the hero rode. */
   mounts?: MountId[];
+  /** 馴獸師: how often the hero's own giant came for them. */
+  rescues?: number;
   /** 降將 taken into service. */
   generals?: GeneralId[];
   /** 異界裂縫 the hero went through. */
@@ -535,6 +537,7 @@ export class Session {
         this.announce(text);
         return true;
       },
+      open: () => this.commanding && !this.colossus.stands && this.challenge.phase !== "fight",
     };
     this.colossus = new Colossus(giants);
     this.mounts = new Mounts(giants);
@@ -552,6 +555,7 @@ export class Session {
         this.omens.phase !== "idle" ||
         this.colossus.stands ||
         this.mounts.riding !== null ||
+        this.mounts.coming !== null ||
         this.mounts.kneeling !== null ||
         this.generals.offer !== null ||
         this.rift.phase !== "none" ||
@@ -562,7 +566,8 @@ export class Session {
       withdraw: (uid) => this.hazards.withdraw(uid),
       announce: (text) => this.announce(text),
     });
-    const onFoot = () => !this.mounts.riding && !this.colossus.stands && this.challenge.phase !== "fight";
+    const onFoot = () =>
+      !this.mounts.riding && !this.mounts.coming && !this.colossus.stands && this.challenge.phase !== "fight";
     this.rift = new Rift({
       ...parts,
       hazards: this.hazards,
@@ -678,6 +683,7 @@ export class Session {
     army.heroGuard = def.guard ?? null;
     army.heroBanner = def.banner ?? null;
     this.dress(boosts.gear);
+    this.mounts.bring(boosts.steed);
     this.frenzyUntil = 0;
     this.frenzyKills = 0;
     this.loadout.recruitDraftSize = ARMY.recruitDraftSize + boosts.recruitChoices + (def.recruitChoices ?? 0);
@@ -1211,6 +1217,7 @@ export class Session {
       omens: [...this.omens.seen],
       colossi: [...new Set(this.colossus.called)],
       mounts: [...new Set(this.mounts.ridden)],
+      rescues: this.mounts.came,
       generals: [...new Set(this.generals.served)],
       rifts: [...this.rift.past],
       legacy: this.legacy.record(fell ? { hero: this.heroId, seconds: this.elapsed } : null),

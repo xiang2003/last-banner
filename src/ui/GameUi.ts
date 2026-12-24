@@ -8,6 +8,7 @@ import { generalName, GENERALS, WHITE_FLAG, type GeneralId } from "../content/ge
 import { HORSESHOE } from "../content/mounts";
 import { RELICS, type RelicId } from "../content/relics";
 import { RIFT_ICON } from "../content/riftIcons";
+import { STABLE } from "../content/stable";
 import type { Floor } from "../content/tower";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Army } from "../game/army/Army";
@@ -190,6 +191,8 @@ export class GameUi {
   private readonly hpBar: HTMLDivElement;
   private readonly announce: HTMLDivElement;
   private readonly hpFill: HTMLDivElement;
+  /** Where on the bar the hero's own giant would come, as long as it still can. */
+  private readonly steed: HTMLImageElement;
   private readonly hpText: HTMLSpanElement;
   /** The burning status beside the HP bar: a flame and the stack count. */
   private readonly burn: HTMLDivElement;
@@ -311,6 +314,8 @@ export class GameUi {
     const hp = el(this.root, "div", "ui-hp");
     this.hpBar = hp;
     this.hpFill = el(hp, "div", "ui-hp-fill");
+    this.steed = el(hp, "img", "ui-hp-steed");
+    this.steed.src = drawPixelArt(HORSESHOE).toDataURL();
     this.hpText = el(hp, "span", "ui-hp-text");
     hp.append(hudIcon("heart", "ui-hp-icon", "生命"));
     this.burn = el(hp, "div", "ui-burn");
@@ -441,6 +446,9 @@ export class GameUi {
 
     const hero = s.hero;
     this.hpFill.style.width = `${(hero.hp / hero.maxHp) * 100}%`;
+    const { steed, calls } = s.mounts;
+    this.steed.style.display = steed && calls > 0 ? "" : "none";
+    if (steed) this.steed.style.left = `${STABLE.below[steed.level - 1] * 100}%`;
     this.updateFeedback();
     // The blademaster's frenzy shows on the bar: its length is the one number worth reading.
     const frenzy = s.frenzyLeft;

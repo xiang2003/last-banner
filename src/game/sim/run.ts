@@ -9,6 +9,7 @@ import { DEFAULT_HERO, type HeroId } from "../../content/heroes";
 import type { WornGear } from "../../content/gear";
 import type { FallenBanner } from "../../content/legacy";
 import type { Rival } from "../../content/rivals";
+import type { Steed } from "../../content/stable";
 import type { GeneralId } from "../../content/generals";
 import type { DuelEnd } from "../generals/Challenge";
 import type { MountId } from "../../content/mounts";
@@ -22,6 +23,7 @@ import type { Hero } from "../Hero";
 import type { MoveVector } from "../Input";
 import { Bot, BOT_STEP } from "../Bot";
 import type { RiftRecord } from "../rift/Rift";
+import type { PlayJob } from "./pool";
 import { Session, type RunReport } from "../Session";
 import { tryOut } from "./tuning";
 
@@ -125,6 +127,8 @@ export interface RunResult {
   omens: OmenResult[];
   /** 殘旗遺志, for a run on a field with a fallen banner. */
   legacy?: LegacyResult;
+  /** 馴獸師: how often the hero's own giant came. */
+  rescues: number;
   /** 宿敵, for a run on a field where one waits. */
   rival?: RivalResult;
   /** 萬軍化身: every one the army was called into (SIM_COLOSSUS=none: a run without). */
@@ -289,6 +293,7 @@ export function play(
   rifts = false,
   gear: readonly WornGear[] = [],
   rival: Rival | null = null,
+  steed?: Steed,
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
@@ -315,7 +320,7 @@ export function play(
   const calm = wanted === "none";
   if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => wanted.split(",").includes(id));
   const mode = { rank, daily: null, calm };
-  session.restart({ ...boosts, gear }, heroId, stageId, endless, mode, banner, rival);
+  session.restart({ ...boosts, gear, steed }, heroId, stageId, endless, mode, banner, rival);
   const { colossus, mounts } = session;
   colossus.enabled = process.env.SIM_COLOSSUS !== "none";
   mounts.enabled = !onFoot && process.env.SIM_MOUNTS !== "none";
@@ -329,6 +334,7 @@ export function play(
   let duel: RunResult["duel"] = null;
   let duelLost = 0;
   const beasts: MountResult[] = [];
+  let rescues = 0;
   const falls = new Map<number, number>();
   let chests = 0;
   const lift = session.chests.update.bind(session.chests);
@@ -427,6 +433,10 @@ export function play(
     if (mounts.riding && !riding) {
       mountLost = lostSoFar();
       mountKills = session.kills;
+      // (The hero's own giant comes without having knelt.)
+      if (mounts.came > rescues)
+        beasts.push({ id: mounts.riding, at: Math.round(session.elapsed), seconds: 0, kills: 0, lost: 0 });
+      rescues = mounts.came;
     }
     for (const s of session.army.list) if (s.falls > 0) falls.set(s.uid, s.falls);
     if (mounts.riding) {
@@ -519,6 +529,27 @@ export function play(
           fell: session.state === "dead" && raisedAt === null && session.elapsed - lastAt <= 15,
         }
       : undefined,
+    rescues,
     rival: rival ? { wokeAt, beatenAt, won: session.report().rival?.won === true } : undefined,
   };
+}
+
+/** The same, for a job of the pool: the one place that knows the order of `play`'s many arguments. */
+export function playJob(job: PlayJob): RunResult {
+  return play(
+    job.picks,
+    job.seed,
+    job.hero,
+    job.stage,
+    job.endless,
+    job.rank,
+    job.towerAt,
+    job.banner,
+    job.onFoot,
+    job.generals,
+    job.rifts,
+    job.gear,
+    job.rival,
+    job.steed,
+  );
 }

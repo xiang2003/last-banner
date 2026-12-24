@@ -172,7 +172,7 @@ export class Arena {
     if (source && this.army) {
       const { hero, swarm, army, cues } = this;
       const parts = { hero, swarm, army, cues, baseHp: () => enemyHpAt(HP_AT) };
-      if (show.mount) this.giant = new MountShow(show.mount, source, parts);
+      if (show.mount) this.giant = new MountShow(show.mount, source, parts, show.own);
       else if (show.general) this.giant = new GeneralShow(show.general, source, parts);
       else this.giant = new ColossusShow(source, parts);
       this.group.add(this.giant.group);

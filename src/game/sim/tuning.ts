@@ -4,9 +4,10 @@ import { BLOWS, COLOSSUS } from "../../content/colossi";
 import { ENEMIES } from "../../content/enemies";
 import { FUSIONS, REMNANT } from "../../content/fusions";
 import { MOUNT, STRIDES, TRAMPLE } from "../../content/mounts";
+import { STABLE } from "../../content/stable";
 
 /** What may be tried out without editing content/ (the names are those of the constants there). */
-const TABLES = { ARMY, BALANCE, BLOWS, COLOSSUS, ENEMIES, FUSIONS, MOUNT, REMNANT, STRIDES, TRAMPLE };
+const TABLES = { ARMY, BALANCE, BLOWS, COLOSSUS, ENEMIES, FUSIONS, MOUNT, REMNANT, STABLE, STRIDES, TRAMPLE };
 
 type Numbers = Record<string, unknown>;
 

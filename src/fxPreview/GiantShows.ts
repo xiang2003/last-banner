@@ -50,10 +50,12 @@ export class MountShow implements GiantShow {
   private readonly view: MountView;
   private quiet = QUIET / 2;
 
+  /** (`own`: it is the hero's, and comes running instead of kneeling.) */
   constructor(
     private readonly id: MountId,
     source: UnitSource,
     private readonly parts: GiantParts,
+    private readonly own = false,
   ) {
     this.mounts = new Mounts({
       ...parts,
@@ -61,6 +63,7 @@ export class MountShow implements GiantShow {
       tower: { inside: false },
       announce: () => undefined,
       tell: () => true,
+      open: () => true,
     });
     this.view = new MountView(this.mounts, parts.hero);
     this.view.add(id, source);
@@ -82,9 +85,15 @@ export class MountShow implements GiantShow {
   update(dt: number, now: number): void {
     const { mounts, parts } = this;
     const { hero } = parts;
-    if (!mounts.kneeling && !mounts.riding && (this.quiet += dt) >= QUIET) {
+    if (!mounts.kneeling && !mounts.coming && !mounts.riding && (this.quiet += dt) >= QUIET) {
       this.quiet = 0;
       mounts.reset();
+      if (this.own) {
+        const steed = { id: this.id, level: 1 };
+        mounts.bring(steed);
+        mounts.call(steed);
+        return;
+      }
       const yaw = hero.object.rotation.y;
       // (Models face −Z.) It has fallen on its way to the hero.
       const [x, z] = [hero.position.x - Math.sin(yaw) * AHEAD, hero.position.z - Math.cos(yaw) * AHEAD];

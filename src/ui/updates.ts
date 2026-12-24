@@ -3,6 +3,7 @@ import { HUD_ICONS, type PixelArt } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { TORN_FLAG } from "../content/legacy";
 import { MENU_ICONS } from "../content/menuIcons";
+import { HORSESHOE } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
 import { RIFT_ICON, RIFT_ICONS } from "../content/riftIcons";
 import { RIVAL_ICON } from "../content/rivals";
@@ -21,6 +22,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.24.0",
+    date: "2026-12-24",
+    name: "馴獸師",
+    news: [
+      { art: HORSESHOE, text: "營地多了獸欄：馴服你騎過的巨獸" },
+      { art: HUD_ICONS.heart, text: "快倒下時，牠會衝進來把你載走" },
+      { art: MENU_ICONS.trophy, text: "兩個新成就：過命的交情、獸王" },
+    ],
+  },
   {
     version: "1.23.0",
     date: "2026-12-24",

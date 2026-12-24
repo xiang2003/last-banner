@@ -102,6 +102,16 @@ export const MOUNT_SPECTACLES: Partial<Record<MountCue, Spectacle>> = {
       fx.burst(STONE, 10, x, 0.8, z, 2, 3);
     },
   },
+  // Its roar goes out from the hero it is coming for, and leaves a light on the ground to run to.
+  steedCall: {
+    play(fx, x, z, size, value) {
+      const tone = toneFor(value);
+      for (let k = 0; k < 2; k++)
+        fx.mark(MARK.shock, x, z, size, 0.6, tone, { from: 0.1, param: 0.14, delay: k * 0.16 });
+      fx.mark(MARK.rune, x, z, 2.1, 1.2, TONES.holy, { param: 1.4 });
+      fx.burst(STAR, 10, x, 0.6, z, 5, 5);
+    },
+  },
   mountUp: {
     play(fx, x, z, r, whose) {
       const tone = toneFor(whose);
