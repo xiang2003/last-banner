@@ -14,8 +14,16 @@ import { clock, el } from "../dom";
 
 const RED_SKULL = recoloured(HUD_ICONS.skull, { w: 0xf0685a });
 
-/** 戰績: the whole save in numbers, then the best of endless mode and of 通天塔. */
-export function records(body: HTMLElement, { data }: Progress, portraits: PortraitSource): void {
+/**
+ * 戰績: the whole save in numbers, the last runs' scrolls (`scrolls` puts them in their row, if there are any),
+ * then the best of endless mode and of 通天塔.
+ */
+export function records(
+  body: HTMLElement,
+  { data }: Progress,
+  portraits: PortraitSource,
+  scrolls: (row: HTMLElement) => Promise<boolean>,
+): void {
   const { records: r, daily, tower } = data;
   const grid = el(body, "div", "camp-stats");
   const stat = (art: PixelArt, value: string, label: string) => {
@@ -32,6 +40,10 @@ export function records(body: HTMLElement, { data }: Progress, portraits: Portra
   stat(RED_SKULL, shortNumber(r.totalKills), "累計擊殺");
   stat(MENU_ICONS.medal, shortNumber(r.meritEarned), "累計戰功");
   stat(MENU_ICONS.calendar, `${daily.wins} / ${daily.days}`, "每日獲勝");
+
+  const kept = shelf(body, "藏卷");
+  kept.style.display = "none";
+  void scrolls(el(kept, "div", "camp-scrolls")).then((any) => (kept.style.display = any ? "" : "none"));
 
   // 異界: each world with the stars won there; one not seen yet is only the rift to it.
   if (RIFT_IDS.some((id) => data.rifts[id])) {

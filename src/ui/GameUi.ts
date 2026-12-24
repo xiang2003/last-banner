@@ -145,6 +145,8 @@ export interface RecruitModels {
 export interface EndActions {
   again: () => void;
   camp: () => void;
+  /** 繪卷: lay out the scroll of the run. */
+  scroll: () => void;
 }
 
 /** How often a soldier has fallen, and what the next time would cost. */
@@ -363,6 +365,8 @@ export class GameUi {
     const endButtons = el(this.gameOver, "div", "ui-end-buttons");
     button(endButtons, "menu-button primary", "再戰", () => this.again(), "Enter");
     button(endButtons, "menu-button", "回營地", () => this.toCamp(), "C");
+    const scroll = button(endButtons, "menu-button", "繪卷", () => this.end.scroll());
+    scroll.prepend(artImage(MENU_ICONS.painting, "chip-icon"));
     this.copyButton = button(endButtons, "menu-button", COPY_LABEL, () => void this.copyRecord());
     this.recordText = el(this.gameOver, "textarea", "ui-record-text");
     this.recordText.readOnly = true;

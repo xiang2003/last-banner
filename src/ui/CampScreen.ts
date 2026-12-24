@@ -70,6 +70,8 @@ export class CampScreen {
       ending: () => void;
       /** 懸賞榜. */
       board: () => void;
+      /** 藏卷: put the kept scrolls in their row; whether there are any. */
+      scrolls: (row: HTMLElement) => Promise<boolean>;
       /** Take a festival's gift: what it was (null: there is none). */
       gift: () => string | null;
       /** Something was bought, made or brought from elsewhere. */
@@ -313,7 +315,7 @@ export class CampScreen {
   /** The records, and what is done with the save itself. */
   private recordsPage(): void {
     this.page.replaceChildren();
-    records(this.page, this.progress, this.portraits);
+    records(this.page, this.progress, this.portraits, this.actions.scrolls);
     if (this.progress.endingSeen) {
       button(this.page, "menu-button small camp-ending", "重看結局", () => {
         this.sound?.play("uiPick");

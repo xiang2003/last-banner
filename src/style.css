@@ -2130,6 +2130,11 @@ html {
   justify-content: center;
 }
 
+.ui-end-buttons .chip-icon {
+  margin-right: 7px;
+  vertical-align: -4px;
+}
+
 /* Modals taller than the screen scroll from their first line. Centred content would overflow at
    both ends, and what sticks out of the top cannot be scrolled to. */
 .ui-modal {
