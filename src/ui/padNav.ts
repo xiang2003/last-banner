@@ -41,6 +41,21 @@ export function nextBox(from: Box, boxes: readonly Box[], way: Way): number {
   return best;
 }
 
+/** Which of `boxes` in the first row below `from` is nearest to it (-1: there is nothing below). */
+export function firstBelow(from: Box, boxes: readonly Box[]): number {
+  const below = boxes.map(({ top }) => (top >= from.bottom - 2 ? top : Infinity));
+  const row = Math.min(...below) + SAME;
+  let best = -1;
+  let least = Infinity;
+  boxes.forEach((b, i) => {
+    const aside = Math.abs(b.left + b.right - from.left - from.right);
+    if (below[i] >= row || aside >= least) return;
+    least = aside;
+    best = i;
+  });
+  return best;
+}
+
 /** What an element can be scrolled in: the nearest box around it that is longer than it shows. */
 function scrollerOf(e: Element | null): HTMLElement | null {
   for (let p = e instanceof HTMLElement ? e : null; p; p = p.parentElement)
@@ -105,11 +120,11 @@ export class PadNav {
     this.keep();
     if (!this.at) return;
     const here = this.reach().filter((e) => e !== this.at);
-    const k = nextBox(
-      this.at.getBoundingClientRect(),
-      here.map((e) => e.getBoundingClientRect()),
-      way,
-    );
+    const boxes = here.map((e) => e.getBoundingClientRect());
+    const from = this.at.getBoundingClientRect();
+    // From a tab one comes to the beginning of its page, however far aside that is.
+    const k =
+      way === "down" && this.at.matches(".camp-tab") ? firstBelow(from, boxes) : nextBox(from, boxes, way);
     if (k >= 0) this.mark(here[k]);
   }
 

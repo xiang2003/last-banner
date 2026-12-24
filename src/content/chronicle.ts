@@ -1,0 +1,105 @@
+/** What a run is remembered by: the moments worth a picture in its scroll (game/Chronicle.ts), and its words. */
+
+export interface MomentDef {
+  /** How much it is worth: a scroll has room for a few. */
+  weight: number;
+  /** It looks best so long after it began (s). */
+  after: number;
+  /** What is written beside it; `who` is whoever, or whatever, it is about. */
+  says: (who: string) => string;
+  /** The picture is of the place it happened at, and not of the hero. */
+  there?: true;
+}
+
+export const MOMENTS = {
+  start: { weight: 100, after: 1.5, says: (who) => `${who}出陣` },
+  boss: { weight: 52, after: 1.6, there: true, says: (who) => `${who}現身` },
+  slain: { weight: 80, after: 0.3, there: true, says: (who) => `斬${who}` },
+  duel: { weight: 74, after: 2.5, there: true, says: (who) => `與${who}單挑` },
+  beaten: { weight: 84, after: 0.5, there: true, says: (who) => `單挑勝${who}` },
+  joined: { weight: 66, after: 0.8, there: true, says: (who) => `收降${who}` },
+  ride: { weight: 78, after: 1.2, says: (who) => `騎上${who}` },
+  steed: { weight: 86, after: 1, there: true, says: (who) => `${who}來接` },
+  colossus: { weight: 92, after: 1.1, there: true, says: (who) => `萬軍化身${who}` },
+  rift: { weight: 88, after: 7, says: (who) => `走進${who}` },
+  omen: { weight: 60, after: 3.5, says: (who) => `天降${who}` },
+  fusion: { weight: 72, after: 2.5, says: (who) => `悟得${who}` },
+  evolve: { weight: 48, after: 2, says: () => "兵器進化" },
+  rival: { weight: 70, after: 1.2, there: true, says: () => "宿敵攔路" },
+  avenged: { weight: 90, after: 0.4, there: true, says: () => "雪恥" },
+  legacy: { weight: 74, after: 0.8, there: true, says: (who) => `升起${who}的旗` },
+  secret: { weight: 76, after: 0.6, there: true, says: () => "揭開秘密" },
+  tower: { weight: 70, after: 4, says: () => "登通天塔" },
+  feat: { weight: 82, after: 0, says: (many) => `一瞬斬敵${many}` },
+  brink: { weight: 57, after: 0.1, says: () => "命懸一線" },
+  lost: { weight: 100, after: 0.4, says: () => "旗倒於此" },
+  won: { weight: 100, after: 0.9, says: (who) => (who ? `大敗${who}` : "奪下戰場") },
+  home: { weight: 100, after: 0, says: () => "收兵回營" },
+} as const satisfies Readonly<Record<string, MomentDef>>;
+export type MomentId = keyof typeof MOMENTS;
+
+/** How a run ended, for the last lines and the seal (`mark`: on the outside of the scroll). */
+export type Ending = "won" | "lost" | "home";
+
+export const EPILOGUES: Readonly<Record<Ending, { seal: string; mark: string; lines: readonly string[] }>> = {
+  won: { seal: "大捷", mark: "捷", lines: ["殘旗所向，萬軍辟易", "旗在，城就在", "一人出陣，千軍歸心"] },
+  lost: {
+    seal: "殘旗",
+    mark: "殘",
+    lines: ["旗倒之處，自有後人", "一人之力，亦動千軍", "來日再來，取回此旗"],
+  },
+  home: { seal: "收兵", mark: "歸", lines: ["留得殘旗，明日再來", "知進知退，方為良將"] },
+};
+
+const DIGITS = "〇一二三四五六七八九";
+const PLACES = ["", "十", "百", "千"];
+
+/** A number below ten thousand in words, without the zeros in front. */
+function small(n: number): string {
+  let out = "";
+  let gap = false;
+  for (let place = 3; place >= 0; place--) {
+    const digit = Math.floor(n / 10 ** place) % 10;
+    if (digit === 0) {
+      gap = out !== "";
+      continue;
+    }
+    out += (gap ? "零" : "") + DIGITS[digit] + PLACES[place];
+    gap = false;
+  }
+  return out;
+}
+
+/** 1204 → 一千二百零四. */
+export function inWords(n: number): string {
+  const whole = Math.max(0, Math.floor(n));
+  if (whole === 0) return "零";
+  const high = Math.floor(whole / 10_000);
+  const low = whole % 10_000;
+  const zero = high > 0 && low > 0 && low < 1000 ? "零" : "";
+  const words = (high > 0 ? `${inWords(high)}萬` : "") + zero + small(low);
+  // (Ten is 十, not 一十, where nothing stands before it.)
+  return words.startsWith("一十") ? words.slice(1) : words;
+}
+
+/** 200 → 三分二十秒, 241 → 四分零一秒. */
+export function clockInWords(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  if (s < 60) return `${inWords(s)}秒`;
+  const rest = s % 60;
+  const zero = rest > 0 && rest < 10 ? "零" : "";
+  return `${inWords(s / 60)}分${rest > 0 ? `${zero}${inWords(rest)}秒` : ""}`;
+}
+
+/** What a scroll of that battlefield is called. */
+export function scrollTitle(field: string): string {
+  return field.includes("之") ? `決戰${field}` : `${field}之戰`;
+}
+
+/** 二〇二六年十二月廿四日. */
+export function dateInWords(date: Date): string {
+  const year = [...String(date.getFullYear())].map((d) => DIGITS[Number(d)]).join("");
+  const day = date.getDate();
+  const days = day > 20 && day < 30 ? `廿${DIGITS[day - 20]}` : inWords(day);
+  return `${year}年${inWords(date.getMonth() + 1)}月${days}日`;
+}

@@ -25,6 +25,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "1.33.0",
+    date: "2026-12-24",
+    name: "繪卷",
+    news: [
+      { art: MENU_ICONS.painting, text: "每一局畫成一幅手卷，結算時攤開看" },
+      { art: MENU_ICONS.flag, text: "營地的戰績收著最近十二卷" },
+      { art: MENU_ICONS.install, text: "喜歡的可以存成圖片" },
+    ],
+  },
+  {
     version: "1.32.0",
     date: "2026-12-24",
     name: "隨身帶著走",

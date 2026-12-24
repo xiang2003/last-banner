@@ -293,6 +293,11 @@ renderer.setAnimationLoop
     - `src/render/LegacyView.ts` 畫旗、武器、圈與光柱，並藏起擋住它的樹石；`src/render/legacySpectacles.ts` 是三個時刻的特效；亡魂的顏色在 `vat.ts`（人群）與 `EnemyModels.ts`（精英）。
     - `src/ui/legacyUi.ts`：標題、卡片下半、戰場選擇與陣亡畫面的文字。`src/meta/fallenBanners.ts`：存檔欄位 `legacies`（每個戰場一面，預設空物件，舊存檔可直接讀）。
     - 模擬器：`play(…, banner)` 可以放一面殘旗；`src/game/legacy.sim.test.ts` 量第 1 代與第 3 代的價值（`npx vitest run --mode sim src/game/legacy.sim.test.ts`，4 個行程約一分半）。
+  - 繪卷：
+    - `src/content/chronicle.ts`：每種時刻的分量、多久之後最好看、題字，以及數字的中文讀法與跋語。`src/game/Chronicle.ts`：聽提示、排隊拍照、挑出八幕（泛型，不知道圖片是什麼）。
+    - `src/render/ink.ts`：把一張戰場畫面畫成設色紙本（純函式）。`src/render/scrollPaint.ts`：取景（`sceneFrame`）、紙、綾、遠山、題字、印章，組成一幅手卷。`src/render/scrollFile.ts`：圖片與檔案互轉。
+    - `src/ui/ScrollView.ts`：攤開、自己展開、拖曳與存圖。`src/meta/ScrollShelf.ts`：藏卷，存在 IndexedDB（資料庫 `lastBanner.scrolls`），`src/ui/camp/scrolls.ts` 把它們排在戰績頁。樣式在 `src/scroll.css`。
+    - `main.ts` 的 `portray` 在畫完一幀的同一刻，從 WebGL 畫布與特效層各抄一塊；除錯用 `__game.chronicle.story`。
   - 通天塔：
     - `src/content/tower.ts`：數值、塔律、恩賜，以及由種子排出樓層的 `FloorPlan`。
     - `src/game/tower/Tower.ts`：塔的流程（升起、進出、開戰、休息、獎勵）。`src/game/tower/laws.ts`：每條塔律一個類別。`Session` 只留掛鉤。

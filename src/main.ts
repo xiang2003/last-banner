@@ -15,7 +15,7 @@ import {
 } from "./content/army";
 import type { RunBoosts } from "./content/armory";
 import { BALANCE, enemyHpAt } from "./content/balance";
-import { dailyBoosts } from "./content/daily";
+import { dailyBoosts, dayKey } from "./content/daily";
 import { CAMP } from "./content/campGround";
 import { ENEMIES, ENEMY_INDEX, type EnemyId } from "./content/enemies";
 import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
@@ -32,6 +32,7 @@ import { Shake } from "./feel/Shake";
 import { Army } from "./game/army/Army";
 import { Bot, BOT_STEP } from "./game/Bot";
 import { Chests } from "./game/Chests";
+import { Chronicle, type Spot } from "./game/Chronicle";
 import type { Cues } from "./game/cues";
 import { SoulCrystals } from "./game/SoulCrystals";
 import { enemyKinds, gameSwarmOptions } from "./game/enemies/kinds";
@@ -44,6 +45,7 @@ import { PLAIN_RUN, Session, type RunMode } from "./game/Session";
 import { Tutorial } from "./game/Tutorial";
 import { wornPieces } from "./meta/forge";
 import { Progress } from "./meta/Progress";
+import { ScrollShelf } from "./meta/ScrollShelf";
 import { BannerView } from "./render/BannerView";
 import { TowerView, VOID } from "./render/TowerView";
 import { OmenView } from "./render/OmenView";
@@ -73,9 +75,12 @@ import { PixelFxLayer } from "./render/PixelFxLayer";
 import { PixelView } from "./render/PixelView";
 import { PillarView } from "./render/PillarView";
 import { PoolView } from "./render/PoolView";
+import { packTale, unpackTale } from "./render/scrollFile";
+import { paintScroll, sceneFrame, type Tale } from "./render/scrollPaint";
 import { SecretView } from "./render/SecretView";
 import { Spectacles } from "./render/spectacles";
 import { VentView } from "./render/VentView";
+import { scrollRow } from "./ui/camp/scrolls";
 import { CampScreen } from "./ui/CampScreen";
 import { watchTouch } from "./ui/dom";
 import { EndingScreen } from "./ui/EndingScreen";
@@ -83,6 +88,7 @@ import { GAME_OVER_DELAY, GameUi, recruitsIn } from "./ui/GameUi";
 import { HeroSelect } from "./ui/HeroSelect";
 import { LoadingScreen } from "./ui/LoadingScreen";
 import { padInHand, PadControl, rumble } from "./ui/PadControl";
+import { ScrollView } from "./ui/ScrollView";
 import { keepOffline } from "./offline";
 import { PauseMenu } from "./ui/PauseMenu";
 import { Settings, type SettingsData } from "./ui/Settings";
@@ -125,6 +131,8 @@ declare global {
   interface Window {
     __game?: {
       session: Session;
+      /** The run's pictures: `__game.chronicle.story`. */
+      chronicle: Chronicle<HTMLCanvasElement>;
       swarm: EnemySwarm;
       army: Army;
       /** Plays a moment by hand: `__game.cues.emit("eliteDeath", x, z)`. */
@@ -328,11 +336,14 @@ async function main(): Promise<void> {
   const effects = new Effects();
   scene.add(effects.group);
   const spectacles = new Spectacles(effects);
+  /** Who keeps the run's scroll: nobody yet (a session tells of things while it is being made). */
+  let remember: Cues["emit"] | null = null;
   /** Every moment of the fight is drawn on the field, and felt (pixel effects, sound, shake). */
   const cues: Cues = {
     emit(name, x, z, size, value) {
       spectacles.emit(name, x, z, size, value);
       feel.emit(name, x, z, size, value);
+      remember?.(name, x, z, size, value);
     },
   };
 
@@ -368,6 +379,26 @@ async function main(): Promise<void> {
     time,
     cues,
   });
+  /** 藏卷: the last runs' scrolls. One too short to tell of is not among them (s). */
+  const scrolls = new ScrollShelf();
+  const TOLD_FROM = 60;
+  const putAway = async () => {
+    if (session.elapsed < TOLD_FROM) return;
+    await scrolls.keep({ ...(await packTale(tale())), id: Date.now() });
+  };
+  /** What the run will be remembered by: pictures of its great moments, for its 繪卷. */
+  const portray = (spot: Spot | null) => {
+    const seen = spot && new THREE.Vector3(spot.x, 0, spot.z).project(follow.camera);
+    const { x, y, width, height } = sceneFrame(view, seen);
+    const picture = document.createElement("canvas");
+    picture.width = width;
+    picture.height = height;
+    for (const layer of [renderer.domElement, fxLayer.canvas])
+      picture.getContext("2d")!.drawImage(layer, x, y, width, height, 0, 0, width, height);
+    return picture;
+  };
+  const chronicle = new Chronicle(session, portray, () => void putAway());
+  remember = (name, x, z, _size, value) => chronicle.hear(name, x, z, value);
   const ventView = new VentView(session.eruptions);
   scene.add(ventView.group);
   const poolView = new PoolView(session.pools);
@@ -630,6 +661,7 @@ async function main(): Promise<void> {
       legacies[stageId],
       rivals.on[stageId],
     );
+    chronicle.begin();
     // The day's challenge borrows everything, so it fulfils nobody's 懸賞.
     wanted = runMode.daily ? [] : progress.bounties;
     bountyWatch.begin(wanted);
@@ -684,6 +716,7 @@ async function main(): Promise<void> {
     // A retreat shows the same end panel as a death: the damage table and the merit earned.
     const outcome = progress.recordRun(report);
     ui.showOutcome(outcome);
+    chronicle.finish();
     endingDue = outcome.ending;
     // The controls line would lie over the results on a small screen.
     hint.style.display = "none";
@@ -697,9 +730,23 @@ async function main(): Promise<void> {
     {
       again: () => void startRun(session.heroId, session.stageId, session.endless, session.mode),
       camp: () => showMenu("camp"),
+      scroll: () => unroll(tale()),
     },
     sfx,
   );
+  const scrollView = new ScrollView(app, sfx);
+  /** The scroll of the run that is over. */
+  const tale = (): Tale<HTMLCanvasElement> => {
+    const { heroId, stageId, endless, elapsed, kills, mode: played } = session;
+    const ending = chronicle.ending ?? "home";
+    const facts = { hero: heroId, stage: stageId, rank: played.rank, endless, ending };
+    return { facts: { ...facts, seconds: elapsed, kills, date: new Date() }, leaves: chronicle.story };
+  };
+  const unroll = (scroll: Tale<HTMLCanvasElement>) => {
+    const { stage, date } = scroll.facts;
+    const name = `殘旗繪卷-${STAGES[stage].name}-${dayKey(date)}`;
+    scrollView.open((scale) => paintScroll(scroll, scale), name);
+  };
   ui.recruitModels = {
     ready: (ids) => assets.soldiersReady(ids),
     load: (ids) => assets.loadSoldiers(ids),
@@ -758,6 +805,11 @@ async function main(): Promise<void> {
       back: () => showMenu("title"),
       ending: () => ending.show(),
       board: () => board.open(),
+      scrolls: async (row) => {
+        const kept = await scrolls.list();
+        scrollRow(row, kept, portraits, (scroll) => void unpackTale(scroll).then(unroll));
+        return kept.length > 0;
+      },
       gift: () => campground.takeGift(),
       changed: () => campground.grow(),
     },
@@ -966,6 +1018,7 @@ async function main(): Promise<void> {
   };
   window.__game = {
     session,
+    chronicle,
     swarm,
     army,
     cues,
@@ -1131,6 +1184,7 @@ async function main(): Promise<void> {
     renderer.render(scene, menu ? menuCamera.camera : follow.camera);
     profile.mark("render");
     fxLayer.render();
+    if (mode === "run") chronicle.update();
     profile.mark("fx");
     if (endingDue && session.deadFor >= GAME_OVER_DELAY) {
       endingDue = false;

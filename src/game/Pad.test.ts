@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextBox, type Box } from "../ui/padNav";
+import { firstBelow, nextBox, type Box } from "../ui/padNav";
 import { Pad, PAD, type PadButton, type PadState } from "./Pad";
 
 const state = (x = 0, z = 0, ...down: PadButton[]): PadState => ({
@@ -95,5 +95,13 @@ describe("the next button that way", () => {
     expect(nextBox(box(600, 600), [box(20, 20, 60, 30)], "up")).toBe(0);
     expect(nextBox(box(0, 0), [box(300, 0)], "left")).toBe(-1);
     expect(nextBox(box(0, 0), [], "down")).toBe(-1);
+  });
+
+  it("from a tab is the nearest in the first row of its page, however far aside that begins", () => {
+    const tab = box(800, 100);
+    const page = [box(780, 700), box(20, 200), box(90, 205), box(20, 420), box(700, 100)];
+    expect(nextBox(tab, page, "down")).toBe(0);
+    expect(firstBelow(tab, page)).toBe(2);
+    expect(firstBelow(tab, [box(700, 100), box(20, 20)])).toBe(-1);
   });
 });

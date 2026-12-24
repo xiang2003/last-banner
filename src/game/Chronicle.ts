@@ -1,0 +1,213 @@
+import { inWords, MOMENTS, type Ending, type MomentDef, type MomentId } from "../content/chronicle";
+import { COLOSSI, COLOSSUS_IDS } from "../content/colossi";
+import { ENEMIES, ENEMY_IDS } from "../content/enemies";
+import { FUSION_IDS, fusionDef } from "../content/fusions";
+import { GENERAL_IDS, generalName } from "../content/generals";
+import { HERO_IDS, HEROES } from "../content/heroes";
+import { MOUNT_IDS, mountName } from "../content/mounts";
+import { OMEN_IDS, OMENS } from "../content/omens";
+import { RIFT_IDS, RIFTS } from "../content/rifts";
+import type { CueName } from "./cues";
+import type { Session } from "./Session";
+
+/** A moment of the run that is over, with its picture. */
+export interface Scene<P> {
+  id: MomentId;
+  title: string;
+  /** On the run's clock (s). */
+  at: number;
+  weight: number;
+  picture: P;
+}
+
+/** A place on the field. */
+export interface Spot {
+  x: number;
+  z: number;
+}
+
+/** A moment whose picture is still to be taken: `when` is on the clock that never stands still. */
+type Due = Omit<Scene<never>, "picture"> & { when: number; spot: Spot | null };
+
+/** So many pictures are kept while the run goes on, and so many are in its scroll. */
+const KEPT = 24;
+const SHOWN = 8;
+/** Of two moments this near to each other only the better one is shown (s). */
+const APART = 9;
+/** The same once more is worth this much less. */
+const AGAIN = 14;
+/** Later than this a picture would be of something else (s). */
+const LATE = 1.2;
+/** So many falling within this time (s) are a feat; the next one has to be so much greater. */
+const FEAT = 24;
+const BLOW = 0.5;
+const GREATER = 1.25;
+/** The hero is on the brink below this share of their life, and well again above that one. */
+const BRINK = 0.12;
+const WELL = 0.4;
+
+/** What a cue tells of: which moment, and who it is about. */
+const TOLD: Partial<Record<CueName, (value: number, slain: string) => [MomentId, string]>> = {
+  bossArrive: (k) => ["boss", ENEMIES[ENEMY_IDS[k]].name],
+  bossDeath: (k) => ["slain", ENEMIES[ENEMY_IDS[k]].name],
+  duelBegin: (k) => ["duel", generalName(GENERAL_IDS[k])],
+  generalJoin: (k) => ["joined", generalName(GENERAL_IDS[k])],
+  mountUp: (k) => ["ride", mountName(MOUNT_IDS[k])],
+  steedCall: (k) => ["steed", mountName(MOUNT_IDS[k])],
+  colossusRise: (k) => ["colossus", COLOSSI[COLOSSUS_IDS[k]].name],
+  riftEnter: (k) => ["rift", RIFTS[RIFT_IDS[k]].name],
+  omenBegin: (k) => ["omen", OMENS[OMEN_IDS[k]].name],
+  fuse: (k) => ["fusion", fusionDef(FUSION_IDS[k]).name],
+  evolve: () => ["evolve", ""],
+  rivalWakes: () => ["rival", ""],
+  rivalFell: () => ["avenged", ""],
+  legacyRaised: (k) => ["legacy", HEROES[HERO_IDS[k]].name],
+  secretSolve: () => ["secret", ""],
+  towerEnter: () => ["tower", ""],
+  heroDeath: () => ["lost", ""],
+  victory: (_, slain) => ["won", slain],
+};
+
+/** The best of `scenes`, in the order they happened: the first and the last, and between them what counts most. */
+export function pickScenes<P>(scenes: readonly Scene<P>[], most = SHOWN): Scene<P>[] {
+  if (scenes.length === 0) return [];
+  const picked = new Set([scenes[0], scenes.at(-1)!]);
+  const best = scenes.toSorted((a, b) => b.weight - a.weight);
+  for (const apart of [APART, APART / 3])
+    for (const scene of best) {
+      if (picked.size >= most) break;
+      // Nothing twice, and nothing of the same breath.
+      const other = [...picked].every((p) => p.title !== scene.title && Math.abs(p.at - scene.at) >= apart);
+      if (other) picked.add(scene);
+    }
+  return scenes.filter((scene) => picked.has(scene));
+}
+
+/**
+ * Watches a run for what is worth a picture, and has it taken when it looks best. It only looks on: the game
+ * is the same without it.
+ */
+export class Chronicle<P> {
+  private scenes: Scene<P>[] = [];
+  private due: Due[] = [];
+  private readonly times = new Map<MomentId, number>();
+  private low = false;
+  /** The boss that fell last. */
+  private slain = "";
+  /** How many had fallen at each moment of the last BLOW, the most within one just now, and in the best. */
+  private fallen: { time: number; kills: number }[] = [];
+  private blow = 0;
+  private best = 0;
+  private told = false;
+  /** How the run ended, once it has. */
+  ending: Ending | null = null;
+
+  /**
+   * `take` takes a picture of a place on the field (null: of the hero), and `done` is called when the run is
+   * over and the last one taken.
+   */
+  constructor(
+    private readonly session: Session,
+    private readonly take: (spot: Spot | null) => P,
+    private readonly done?: () => void,
+  ) {}
+
+  begin(): void {
+    this.scenes = [];
+    this.due = [];
+    this.times.clear();
+    this.low = this.told = false;
+    this.slain = "";
+    this.fallen = [];
+    this.blow = this.best = 0;
+    this.ending = null;
+    this.note("start", HEROES[this.session.heroId].name);
+  }
+
+  /** Something happened (every cue comes by here). */
+  hear(name: CueName, x = 0, z = 0, value = 0): void {
+    if (name === "duelWon") this.note("beaten", generalName(this.session.challenge.id), { x, z });
+    else {
+      const told = TOLD[name]?.(value, this.slain);
+      if (told) this.note(...told, { x, z });
+      if (name === "bossDeath") this.slain = ENEMIES[ENEMY_IDS[value]].name;
+    }
+    if (name === "heroDeath") this.ending = "lost";
+    else if (name === "victory") this.ending = "won";
+  }
+
+  /** The run is over, one way or another. */
+  finish(): void {
+    if (this.ending) return;
+    this.ending = "home";
+    this.note("home", "");
+  }
+
+  /** Once a frame, when it has been drawn. */
+  update(): void {
+    const { time, hero } = this.session;
+    const share = hero.hp / hero.maxHp;
+    if (this.ending) this.low = true;
+    else if (!this.low && share > 0 && share < BRINK) this.note("brink", "");
+    this.low = share < BRINK || (this.low && share < WELL);
+    this.count();
+    if (this.due.some(({ when }) => when <= time)) {
+      // (A picture taken in another world is of nothing that happened on the field, and the other way round.)
+      const away = this.session.rift.inside;
+      for (const { when, spot, ...scene } of this.due)
+        if (when <= time && time - when < LATE && away === (scene.id === "rift"))
+          this.keep({ ...scene, picture: this.take(spot) });
+      this.due = this.due.filter(({ when }) => when > time);
+    }
+    if (!this.ending || this.told || this.due.length > 0) return;
+    this.told = true;
+    this.done?.();
+  }
+
+  /** Whether many have fallen at one blow: told when no more do. */
+  private count(): void {
+    const { time, kills } = this.session;
+    this.fallen.push({ time, kills });
+    while (time - this.fallen[0].time > BLOW) this.fallen.shift();
+    const now = kills - this.fallen[0].kills;
+    if (now >= this.blow) this.blow = now;
+    else if (now < this.blow * 0.8) {
+      if (this.blow >= Math.max(FEAT, this.best * GREATER)) {
+        this.best = this.blow;
+        this.note("feat", inWords(this.blow));
+      }
+      this.blow = now;
+    }
+  }
+
+  /** What the run's scroll shows. */
+  get story(): Scene<P>[] {
+    return pickScenes(this.scenes);
+  }
+
+  private note(id: MomentId, who: string, at: Spot | null = null): void {
+    const { weight, after, says, there }: MomentDef = MOMENTS[id];
+    const times = this.times.get(id) ?? 0;
+    this.times.set(id, times + 1);
+    const { elapsed, time } = this.session;
+    const again = id === "feat" ? 0 : AGAIN * times;
+    this.due.push({
+      id,
+      title: says(who),
+      at: elapsed,
+      weight: weight - again,
+      when: time + after,
+      spot: there ? at : null,
+    });
+  }
+
+  private keep(scene: Scene<P>): void {
+    // (Of the great blows only the greatest.)
+    if (scene.id === "feat") this.scenes = this.scenes.filter(({ id }) => id !== "feat");
+    this.scenes.push(scene);
+    if (this.scenes.length <= KEPT) return;
+    // The least of them goes (never the first, nor the one just taken).
+    const least = this.scenes.slice(1, -1).toSorted((a, b) => a.weight - b.weight)[0];
+    this.scenes = this.scenes.filter((s) => s !== least);
+  }
+}

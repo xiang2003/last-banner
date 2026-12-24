@@ -306,6 +306,22 @@ export const MENU_ICONS = {
       c: 0x7ad86a,
     },
   },
+  // A scroll laid open, with a mountain and the sun on it.
+  painting: {
+    rows: [
+      "ww........ww",
+      "rwkkkkkkkkwr",
+      "rwppppppppwr",
+      "rwpspppmppwr",
+      "rwppppmmmpwr",
+      "rwpmpmmmmmwr",
+      "rwmmmmmmmmwr",
+      "rwppppppppwr",
+      "rwkkkkkkkkwr",
+      "ww........ww",
+    ],
+    palette: { k: OUTLINE, r: 0x8a4a26, w: 0xe8d8b0, p: 0xf2e4bc, s: 0xc83a28, m: 0x4a5a78 },
+  },
   // An arrow into a tray: keep it here.
   install: {
     rows: [

@@ -1,0 +1,210 @@
+/* The painted scroll of a run (ui/ScrollView.ts), laid out over the results. */
+
+.scroll-view {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
+  background: rgb(9 5 10 / 0.9);
+  pointer-events: auto;
+}
+
+/* It opens from the right to the left. */
+.scroll-laid {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: calc(100% - 24px);
+  height: min(400px, 100% - 104px);
+  filter: drop-shadow(0 18px 22px rgb(0 0 0 / 0.6));
+}
+
+.scroll-paper {
+  width: 0;
+  height: 100%;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  cursor: grab;
+  touch-action: pan-x;
+  transition: width 1.4s cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+
+.scroll-paper::-webkit-scrollbar {
+  display: none;
+}
+
+.scroll-paper:active {
+  cursor: grabbing;
+}
+
+.scroll-view.open .scroll-paper {
+  width: 100%;
+}
+
+/* (Unlike the canvas of the field it is moved with a finger, and is a painting with words on it.) */
+#app .scroll-paper canvas {
+  position: static;
+  display: block;
+  touch-action: pan-x;
+  image-rendering: auto;
+  height: 100%;
+  width: auto;
+}
+
+/* A rod of dark wood with a knob of bone at either end. */
+.scroll-rod {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 18px;
+  height: calc(100% + 16px);
+  background: linear-gradient(90deg, #2a140c, #7a4424 35%, #a86a3a 48%, #6a3a1e 65%, #22100a);
+  border-radius: 3px;
+}
+
+.scroll-rod::before,
+.scroll-rod::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  width: 12px;
+  height: 13px;
+  background: linear-gradient(90deg, #8a7a5c, #f4e8c8 45%, #9a8866);
+  border-radius: 3px;
+}
+
+.scroll-rod::before {
+  top: -12px;
+}
+
+.scroll-rod::after {
+  bottom: -12px;
+}
+
+/* 藏卷: rolled up, standing in a row in the camp's records. */
+.camp-scrolls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 10px;
+  padding: 8px 2px 2px;
+}
+
+.kept-scroll {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* A roll of silk on its rod, with a slip of paper on it: the battlefield, and a seal for how it ended. */
+.kept-roll {
+  --silk: #2b3850;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 34px;
+  height: 122px;
+  padding: 7px 0 6px;
+  box-sizing: border-box;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.55),
+      transparent 28%,
+      rgb(255 255 255 / 0.16) 46%,
+      transparent 62%,
+      rgb(0 0 0 / 0.6)
+    ),
+    var(--silk);
+  border-radius: 3px;
+  box-shadow: 0 5px 9px rgb(0 0 0 / 0.5);
+  transition: transform 0.15s;
+}
+
+.kept-roll::before,
+.kept-roll::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  width: 12px;
+  height: 8px;
+  background: linear-gradient(90deg, #8a7a5c, #f4e8c8 45%, #9a8866);
+}
+
+.kept-roll::before {
+  top: -8px;
+  border-radius: 3px 3px 0 0;
+}
+
+.kept-roll::after {
+  bottom: -8px;
+  border-radius: 0 0 3px 3px;
+}
+
+.kept-scroll:hover .kept-roll,
+.kept-scroll:focus-visible .kept-roll,
+.kept-scroll.pad-at .kept-roll {
+  transform: translateY(-6px);
+}
+
+.kept-scroll .portrait {
+  width: auto;
+  height: 38px;
+}
+
+.kept-name {
+  flex: 1;
+  width: 18px;
+  margin-bottom: 5px;
+  background: #e2cfa2;
+  color: #2a1c1a;
+  font: 15px/18px var(--ui-title);
+  letter-spacing: 1px;
+  text-align: center;
+  writing-mode: vertical-rl;
+}
+
+.kept-seal {
+  width: 18px;
+  height: 18px;
+  background: #a8281c;
+  color: #f0dcb4;
+  font: 14px/18px var(--ui-title);
+  text-align: center;
+  border-radius: 2px;
+}
+
+.scroll-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.scroll-buttons .menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Where there is room for it, it is half as large again. */
+@media (width >= 1500px) and (height >= 860px) {
+  .scroll-laid {
+    height: 600px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-paper {
+    transition: none;
+  }
+}
