@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { ENEMY_INDEX, type EnemyId } from "../content/enemies";
 import { RIFT, RIFTS, type RiftId } from "../content/rifts";
 import type { Cues } from "../game/cues";
+import type { UnitSource } from "../assets/unitLoader";
 import type { EnemySwarm } from "../game/EnemySwarm";
 import { Hazards } from "../game/Hazards";
 import type { Hero } from "../game/Hero";
@@ -32,6 +33,8 @@ export class RiftShow {
     /** The dreamer, for his dream. */
     dreamer: { id: EnemyId; look: FoeLook } | null,
     parts: { hero: Hero; swarm: EnemySwarm; cues: Cues },
+    /** What the hero looks like. */
+    source: UnitSource,
   ) {
     const { swarm, hero, cues } = parts;
     this.hazards.cues = cues;
@@ -53,6 +56,7 @@ export class RiftShow {
     if (dreamer && !dreamer.look.vat) this.models.add(dreamer.id, dreamer.look.source);
     this.sight = { phase: "inside", inside: true, id, x: 0, z: 0, waits: 0, world: createWorld(id) };
     this.view = new RiftView(this.sight, swarm, hero);
+    this.view.wear(source);
     this.ground = createGround(RIFTS[id].look);
     this.ground.object.position.y = 0.004;
     this.group.add(this.ground.object, this.hazardView.group, this.models.group, this.view.group);

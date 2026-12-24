@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { HEART_FLAME, RIFT_COIN } from "../content/riftIcons";
 import { DREAM, RIFT, RIFTS, type RiftId } from "../content/rifts";
+import type { UnitSource } from "../assets/unitLoader";
 import type { EnemySwarm } from "../game/EnemySwarm";
 import type { Rift } from "../game/rift/Rift";
 import type { Hero } from "../game/Hero";
@@ -9,6 +10,7 @@ import { ChessView } from "./ChessView";
 import { drawArc, groundRing } from "./groundLight";
 import { markerSprite } from "./markers";
 import { MazeView } from "./MazeView";
+import { OverlordView } from "./OverlordView";
 import { SnowballView } from "./SnowballView";
 
 /** The rift: half its width and height (m), how far its middle is above the ground, how far it leans back. */
@@ -26,6 +28,7 @@ const RIMS: Readonly<Record<RiftId, number>> = {
   snowball: 0x7cc8f4,
   chess: 0xff9cc8,
   maze: 0x5a7cff,
+  overlord: 0xff5a4a,
 };
 const GOLDEN = 4;
 
@@ -72,6 +75,7 @@ export class RiftView {
   private readonly snow: SnowballView;
   private readonly chess: ChessView;
   private readonly maze: MazeView;
+  private readonly lord: OverlordView;
   private readonly portal = new THREE.Group();
   private readonly veil: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly ring = groundRing(0.9, 0.35);
@@ -91,7 +95,8 @@ export class RiftView {
     this.snow = new SnowballView(swarm, hero);
     this.chess = new ChessView(hero);
     this.maze = new MazeView(swarm, hero);
-    this.group.add(this.snow.group, this.chess.group, this.maze.group);
+    this.lord = new OverlordView(hero);
+    this.group.add(this.snow.group, this.chess.group, this.maze.group, this.lord.group);
     this.veil = new THREE.Mesh(
       new THREE.PlaneGeometry(WIDE * 2, HIGH * 2),
       new THREE.ShaderMaterial({
@@ -129,6 +134,11 @@ export class RiftView {
     return this.snow.shadow;
   }
 
+  /** The hero whose model `source` is plays from now on. */
+  wear(source: UnitSource): void {
+    this.lord.wear(source);
+  }
+
   private hide(): void {
     this.portal.visible = false;
     for (const { sprite, ring } of this.flames) sprite.visible = ring.visible = false;
@@ -150,6 +160,7 @@ export class RiftView {
     this.snow.update(rift.world, now, dt);
     this.chess.update(rift.world, now);
     this.maze.update(rift.world, now);
+    this.lord.update(rift.world, now, dt);
   }
 
   private dress(): void {

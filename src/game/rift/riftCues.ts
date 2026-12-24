@@ -29,4 +29,8 @@ export type RiftCue =
   /** 鬼影迷宮: a light is picked up, a big one is, a ghost is eaten (a hero caught is as on the board). */
   | "riftDot"
   | "riftBeacon"
-  | "riftBite";
+  | "riftBite"
+  /** 換你當王: his blow lands (size = how wide); one of them is hit and flies; one of them has struck him. */
+  | "riftCrash"
+  | "riftFelled"
+  | "riftSting";

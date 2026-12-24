@@ -173,7 +173,7 @@ export class Arena {
     if (show.rift) {
       const { hero, swarm, cues } = this;
       const dreamer = show.foe && look ? { id: show.foe, look } : null;
-      this.rift = new RiftShow(show.rift, dreamer, { hero, swarm, cues });
+      this.rift = new RiftShow(show.rift, dreamer, { hero, swarm, cues }, kit.hero);
       this.group.add(this.rift.group);
     } else if (show.foe && look) {
       const { hero, swarm, effects, cues } = this;

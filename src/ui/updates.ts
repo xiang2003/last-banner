@@ -1,6 +1,7 @@
 import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import { HUD_ICONS, type PixelArt } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
+import { TORN_FLAG } from "../content/legacy";
 import { MENU_ICONS } from "../content/menuIcons";
 import { OMEN_ICONS } from "../content/omenIcons";
 import { RIFT_ICON, RIFT_ICONS } from "../content/riftIcons";
@@ -20,6 +21,15 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.22.0",
+    date: "2026-12-24",
+    name: "換你當王",
+    news: [
+      { art: RIFT_ICONS.overlord, text: "第七個異界：這次你就是這個戰場的首領" },
+      { art: TORN_FLAG, text: "來討伐你的是一群你，追上去把他們打飛" },
+    ],
+  },
   {
     version: "1.21.0",
     date: "2026-12-24",

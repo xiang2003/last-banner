@@ -6,6 +6,7 @@ import {
   HUNT,
   LILLIPUT,
   MAZE,
+  OVERLORD,
   RIFT,
   RIFT_IDS,
   RIFTS,
@@ -15,6 +16,7 @@ import {
 import { DT, makeRun, step, STILL, type Run } from "../../test-support/towerRun";
 import { CHESS_HALF, type Chess } from "./Chess";
 import type { Maze } from "./Maze";
+import type { Overlord } from "./Overlord";
 import type { Snowball } from "./Snowball";
 import { Dream, type Hunt } from "./worlds";
 
@@ -409,6 +411,59 @@ describe("異界裂縫", () => {
     expect(maze.there(ghost)).toBe(false);
     play(run, MAZE.gone + 0.1);
     expect(maze.there(ghost)).toBe(true);
+  });
+
+  it("on his throne the hero strikes the many who are the hero: they see it coming, and one caught flies", () => {
+    const run = through("overlord");
+    const { session, swarm, hero } = run;
+    const { rift } = session;
+    const lord = rift.world as Overlord;
+    play(run, RIFT.overture + 0.1);
+    expect(lord.foes).toHaveLength(OVERLORD.foes);
+    // The master is wherever the hero goes.
+    for (let t = 0; t < 1; t += DT) step(run, { x: 1, z: 0 });
+    const i = swarm.indexOf(lord.uid);
+    expect(Math.hypot(swarm.x[i] - hero.position.x, swarm.z[i] - hero.position.z)).toBeLessThan(0.2);
+    // One stands at the edge of a blow, one in the middle of it, the others far off.
+    const [edge, middle, ...others] = lord.foes;
+    for (const foe of others) foe.x += 500;
+    lord["blows"].length = 0;
+    const { x, z } = hero.position;
+    lord["next"] = Infinity;
+    const now = run.time.value;
+    lord["blows"].push({ x: x + 6, z, wide: 2.5, seenAt: now, landsAt: now + 0.6 });
+    Object.assign(edge, { x: x + 8.2, z, vx: 0, vz: 0, dares: Infinity, slow: 0.1 });
+    Object.assign(middle, { x: x + 6, z: z + 0.1, vx: 0, vz: 0, dares: Infinity, slow: 0.34 });
+    const { score } = rift;
+    const { id } = middle;
+    play(run, 0.65);
+    expect(edge.hitAt).toBe(0);
+    expect(middle.hitAt).toBeGreaterThan(0);
+    expect(rift.score).toBe(score + 1);
+    // He leaves a banner where he came down, and another comes for him.
+    play(run, OVERLORD.flies + 0.1);
+    expect(lord.flags).toHaveLength(1);
+    play(run, OVERLORD.again + 0.1);
+    expect(middle.hitAt).toBe(0);
+    expect(middle.id).not.toBe(id);
+  });
+
+  it("whoever dares to come up to him puts his next blow off", () => {
+    const run = through("overlord");
+    const { session, hero } = run;
+    const lord = session.rift.world as Overlord;
+    play(run, RIFT.overture + 0.1);
+    for (const foe of lord.foes.slice(1)) foe.dares = Infinity;
+    const [foe] = lord.foes;
+    const { x, z } = hero.position;
+    Object.assign(foe, { x: x + 2, z, dares: 0 });
+    lord["blows"].length = 0;
+    const next = (lord["next"] = run.time.value + 5);
+    const { stung } = lord;
+    play(run, 0.4);
+    expect(lord.stung).toBe(stung + 1);
+    expect(lord["next"]).toBeCloseTo(next + OVERLORD.shaken, 5);
+    expect(foe.dares).toBeGreaterThan(run.time.value + 1);
   });
 
   it("a world the battlefield's master is in says so, for he has to be loaded first", () => {

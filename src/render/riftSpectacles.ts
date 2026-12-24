@@ -15,6 +15,7 @@ const RIFT_TONES: Readonly<Record<RiftId, Tone>> = {
   snowball: TONES.frost,
   chess: TONES.holy,
   maze: TONES.storm,
+  overlord: TONES.arcane,
 };
 const toneAt = (index: number) => RIFT_TONES[RIFT_IDS[Math.round(index) % RIFT_IDS.length]];
 
@@ -200,6 +201,25 @@ export const RIFT_SPECTACLES: Record<RiftCue, Spectacle> = {
     play(fx, x, z) {
       fx.mark(MARK.shock, x, z, 2.4, 0.4, TONES.storm, { from: 0.2, param: 0.16 });
       fx.burst(WISPS, 18, x, 0.8, z, 4, 4);
+    },
+  },
+  riftCrash: {
+    play(fx, x, z, r) {
+      fx.mark(MARK.shock, x, z, r * 1.15, 0.4, TONES.arcane, { from: 0.3, param: 0.14 });
+      fx.mark(MARK.cracks, x, z, r * 0.8, 0.9, TONES.arcane);
+      fx.burst(CHIPS, 10, x, 0.3, z, 4.5, 4);
+    },
+  },
+  riftFelled: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 1.7, 0.35, TONES.holy, { from: 0.2, param: 0.18 });
+      fx.burst(GLINTS, 12, x, 0.9, z, 4.5, 4.5);
+    },
+  },
+  riftSting: {
+    most: 2,
+    play(fx, x, z) {
+      fx.burst(GLINTS, 5, x, 1.2, z, 2.4, 2);
     },
   },
   riftBlow: {
