@@ -20,6 +20,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "1.20.0",
+    date: "2026-12-24",
+    name: "懸賞榜",
+    news: [
+      { art: MENU_ICONS.wanted, text: "右上角多了懸賞榜，一次三張，難度不同" },
+      { art: MATERIAL_ICONS.iron, text: "一局內做到就發天鐵、塔心與戰功" },
+      { art: MENU_ICONS.dice, text: "不想做的花 30 戰功換一張" },
+    ],
+  },
+  {
     version: "1.19.0",
     date: "2026-12-24",
     name: "營地工匠",

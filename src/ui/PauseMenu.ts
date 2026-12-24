@@ -1,5 +1,8 @@
 import type { Session } from "../game/Session";
 import { keyLabel } from "./dom";
+import type { Bounty } from "../content/bounties";
+import type { PortraitSource } from "../render/Portraits";
+import { BountyList } from "./bountyUi";
 import { RecipeList } from "./RecipeList";
 import type { Settings, SettingsData } from "./Settings";
 
@@ -16,6 +19,7 @@ export class PauseMenu {
   private readonly saver: HTMLButtonElement;
   private readonly tutorial: HTMLButtonElement;
   private readonly recipes: RecipeList;
+  private readonly wanted: BountyList;
   private open = false;
   /** Only a run can be paused (not the title or the camp). */
   enabled = false;
@@ -29,6 +33,9 @@ export class PauseMenu {
     private readonly apply: (data: SettingsData, changed: keyof SettingsData | "pause") => void,
     /** The first-run hints: whether any are left to show, and turning them on (again) or off. */
     private readonly hints: { active: () => boolean; toggle: () => void },
+    portraits: PortraitSource,
+    /** 懸賞 that this run can fulfil. */
+    wanted: () => readonly Bounty[],
   ) {
     this.panel = parent.appendChild(document.createElement("div"));
     this.panel.className = "ui-modal ui-pause";
@@ -61,6 +68,7 @@ export class PauseMenu {
       this.render();
     });
 
+    this.wanted = new BountyList(this.panel, session, portraits, wanted);
     this.recipes = new RecipeList(this.panel, session);
 
     const resume = this.panel.appendChild(document.createElement("button"));
@@ -126,7 +134,10 @@ export class PauseMenu {
   }
 
   private render(): void {
-    if (this.open) this.recipes.render();
+    if (this.open) {
+      this.wanted.render();
+      this.recipes.render();
+    }
     const d = this.settings.data;
     this.volume.textContent = `${Math.round(d.volume * 100)}%`;
     this.music.textContent = `${Math.round(d.music * 100)}%`;

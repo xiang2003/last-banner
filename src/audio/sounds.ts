@@ -785,6 +785,22 @@ export const SOUNDS = {
     ),
     bus: "ui",
   },
+  /** 懸賞: the stamp comes down on the paper, and the coins ring. */
+  bounty: {
+    ...sfx(
+      1,
+      1,
+      0.2,
+      (v) => {
+        noise(v, { filter: "lowpass", freq: 700, q: 1, decay: 0.09, gain: 0.3 });
+        tone(v, { type: "sine", freq: 130, decay: 0.12, gain: 0.22 });
+        for (const [k, freq] of [1568, 1976, 2349].entries())
+          tone(v, { type: "triangle", freq, at: 0.16 + k * 0.07, decay: 0.16, gain: 0.07 });
+      },
+      0,
+    ),
+    bus: "ui",
+  },
   /** 工匠: two strikes on the anvil, and the piece rings. */
   forge: {
     ...sfx(

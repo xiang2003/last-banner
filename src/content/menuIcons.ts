@@ -22,6 +22,25 @@ export const MENU_ICONS = {
     ],
     palette: { o: 0x5a3a1c, p: 0xf0dcae, d: 0xc9a86a, i: 0x8a6a40 },
   },
+  /** 懸賞: a paper with a face on it, pinned up. */
+  wanted: {
+    rows: [
+      "ooooorooooo",
+      "opppprppppo",
+      "oppkkkkkppo",
+      "opkkkkkkkpo",
+      "opkpkkkpkpo",
+      "opkkkkkkkpo",
+      "oppkkkkkppo",
+      "oppkpkpkppo",
+      "opppppppppo",
+      "opxxxxxxxpo",
+      "opppppppppo",
+      "opoopopoopo",
+      "oo..o.o..oo",
+    ],
+    palette: { o: 0x5a3a1c, p: 0xf0dcae, r: 0xe04040, k: 0x3a2416, x: 0xb0532e },
+  },
   /** 戰功. */
   medal: {
     rows: [

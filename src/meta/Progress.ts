@@ -1,4 +1,4 @@
-import { FACTIONS, SOLDIERS, type FactionId, type SoldierId } from "../content/army";
+import { FACTIONS, FACTION_IDS, SOLDIERS, type FactionId, type SoldierId } from "../content/army";
 import {
   ARMORY_IDS,
   MERIT,
@@ -56,6 +56,16 @@ import {
   type Loot,
 } from "./forge";
 import type { Rng } from "../util/rng";
+import { fillBoard, newBoard, readBoard, type Board } from "./board";
+import {
+  SWAP_MERIT,
+  bountyOf,
+  drawPoster,
+  isMet,
+  type Bounty,
+  type BountyCamp,
+  type Tier,
+} from "../content/bounties";
 
 export const SAVE_VERSION = 1;
 const KEY = "lastBanner.save";
@@ -136,6 +146,8 @@ export interface SaveData {
   legacies: FallenBanners;
   /** 營地工匠: his level, the materials, and the equipment. */
   forge: Forge;
+  /** 懸賞榜: the posters up there, and how many were fulfilled. */
+  board: Board;
 }
 
 /** The most stars and the highest count in one of 異界裂縫's worlds. */
@@ -187,6 +199,7 @@ export function emptySave(): SaveData {
     tower: { best: {}, holder: null },
     legacies: {},
     forge: newForge(),
+    board: newBoard(),
   };
 }
 
@@ -290,6 +303,7 @@ export function readSave(raw: unknown): SaveData | null {
   if (typeof data.news === "string") save.news = data.news.slice(0, 16);
   save.legacies = readBanners(data.legacies);
   save.forge = readForge(data.forge);
+  save.board = readBoard(data.board);
   const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
   if (daily) {
     save.daily = {
@@ -381,6 +395,8 @@ export interface RunOutcome {
   loot: Loot;
   /** It is the first 天鐵 ever: the player should hear what it is for. */
   firstIron: boolean;
+  /** 懸賞 it fulfilled (paid already, and other posters hang in their places). */
+  bounties: Bounty[];
   /** Names of the stages this run's win opened. */
   opened: string[];
   /** Names of the factions and lone soldiers this run's win brought into the recruit pool. */
@@ -423,6 +439,7 @@ export class Progress {
     }
     this.readOnly = loaded === null;
     this.data = loaded ?? emptySave();
+    fillBoard(this.data.board, this.bountyCamp, Math.random);
   }
 
   get unlocked(): ReadonlySet<UnlockId> {
@@ -494,6 +511,37 @@ export class Progress {
   rankOpen(id: StageId): number {
     if (!this.data.cleared.includes(id)) return 0;
     return Math.min((this.data.ranks[id] ?? 0) + 1, MAX_RANK);
+  }
+
+  /** What the camp has opened, as far as 懸賞 may ask for it. */
+  private get bountyCamp(): BountyCamp {
+    const { cleared, tower, legacies } = this.data;
+    const joined = openedFactions(cleared);
+    return {
+      heroes: HERO_IDS.filter((id) => this.heroOpen(id)),
+      stages: STAGE_IDS.filter((id) => this.stageOpen(id)),
+      cleared,
+      factions: FACTION_IDS.filter((id) => !FACTIONS[id].opensAfter || joined.includes(id)),
+      rankOpen: (id) => this.rankOpen(id),
+      floor: Math.max(0, ...Object.values(tower.best)),
+      banners: STAGE_IDS.filter((id) => legacies[id]),
+    };
+  }
+
+  /** 懸賞: the posters on the board, the easiest first. */
+  get bounties(): Bounty[] {
+    return this.data.board.posters.map(bountyOf);
+  }
+
+  /** Have another poster put up in the place of one that nobody wants. */
+  swapBounty(tier: Tier, rng: Rng = Math.random): boolean {
+    const { data } = this;
+    if (data.merit < SWAP_MERIT) return false;
+    data.merit -= SWAP_MERIT;
+    const { posters } = data.board;
+    posters[tier] = drawPoster(tier, this.bountyCamp, rng, posters[tier]);
+    this.save();
+    return true;
   }
 
   /** Remember the rank picked (it is capped per stage when used). */
@@ -681,6 +729,7 @@ export class Progress {
     const own = report.daily === null;
     const clears = own && report.won;
     const lines = meritFor(report, own && !d.cleared.includes(report.stage));
+    const bounties = own ? this.bounties.filter((b) => isMet(b, report)) : [];
     if (!own) lines.push(...this.recordDaily(report));
     const found = report.secrets.filter((id) => !d.secrets.includes(id));
     if (found.length > 0) lines.push({ label: "首次發現秘密", amount: found.length * SECRET_MERIT });
@@ -749,9 +798,11 @@ export class Progress {
     const legacy = bookBanner(d.legacies, report.stage, report.legacy, report.seconds);
     const loot = lootOf(report, rng);
     const { level, iron, made } = d.forge;
-    const firstIron = loot.iron > 0 && level === 1 && iron === 0 && made === 0;
-    d.forge.iron += loot.iron;
-    d.forge.core += loot.core;
+    for (const { pay } of [{ pay: loot }, ...bounties]) {
+      d.forge.iron += pay.iron;
+      d.forge.core += pay.core;
+    }
+    const firstIron = d.forge.iron > 0 && level === 1 && iron === 0 && made === 0;
     for (const piece of loot.pieces) keepPiece(d.forge, piece);
     r.runs++;
     if (report.won) r.wins++;
@@ -761,6 +812,12 @@ export class Progress {
     d.codex.soldiers = [...new Set([...d.codex.soldiers, ...report.soldiers])];
     d.codex.forms = [...new Set([...d.codex.forms, ...report.forms])];
     const after = d.codex.enemies.length + d.codex.soldiers.length + d.codex.forms.length;
+    if (bounties.length > 0) {
+      lines.push({ label: "懸賞", amount: bounties.reduce((sum, b) => sum + b.pay.merit, 0) });
+      d.board.done += bounties.length;
+      for (const { id, tier } of bounties) d.board.posters[tier] = drawPoster(tier, this.bountyCamp, rng, id);
+    }
+    fillBoard(d.board, this.bountyCamp, rng);
     const reached = this.reachAchievements(report);
     if (reached.length > 0)
       lines.push({ label: "成就", amount: reached.reduce((sum, a) => sum + a.merit, 0) });
@@ -781,6 +838,7 @@ export class Progress {
       legacy,
       loot,
       firstIron,
+      bounties,
       opened,
       joined,
       secrets,
@@ -812,6 +870,7 @@ export class Progress {
     }
     if (!save) return false;
     this.data = save;
+    fillBoard(save.board, this.bountyCamp, Math.random);
     this.readOnly = false;
     this.save();
     return true;
@@ -820,6 +879,7 @@ export class Progress {
   /** Start over: no merit, no upgrades, no records. */
   reset(): void {
     this.data = emptySave();
+    fillBoard(this.data.board, this.bountyCamp, Math.random);
     this.readOnly = false;
     this.save();
   }

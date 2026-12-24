@@ -68,3 +68,12 @@ it("names the equipment worn and what was brought back for the craftsman", () =>
   expect(written(outcome)).toContain("裝備：史詩不屈旗");
   expect(written(outcome)).toContain("帶回：天鐵 27、塔心 1、精良不屈旗");
 });
+
+it("names the 懸賞 that the run fulfilled", () => {
+  const session = makeSession();
+  const progress = new Progress(undefined);
+  const plain = progress.recordRun(session.report());
+  expect(runRecord(session, plain, DEVICE)).not.toContain("懸賞");
+  const outcome = progress.recordRun({ ...session.report(), mounts: ["boneGolem"] });
+  expect(runRecord(session, outcome, DEVICE).split("\n")).toContain("懸賞：馴獸");
+});

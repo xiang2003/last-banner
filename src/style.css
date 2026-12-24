@@ -1665,6 +1665,123 @@ body {
   gap: 6px 14px;
 }
 
+/* 懸賞 fulfilled in the run, each with the stamp coming down on it. */
+.ui-bounties {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 12px;
+  margin-top: 4px;
+}
+
+.bounty.met {
+  flex-direction: row;
+  gap: 9px;
+  padding: 6px 62px 6px 7px;
+  text-align: left;
+}
+
+.bounty.met::before {
+  display: none;
+}
+
+.bounty.met .bounty-face {
+  width: 38px;
+  height: 38px;
+}
+
+.bounty.met .bounty-words {
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.bounty.met .bounty-name {
+  font-size: 16px;
+}
+
+.bounty.met .chip {
+  font-size: 12px;
+}
+
+.bounty.met .chip-icon {
+  height: 14px;
+}
+
+.bounty-stamp {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  padding: 2px 5px;
+  font-family: var(--ui-title);
+  font-size: 15px;
+  line-height: 1.1;
+  color: #b3261a;
+  border: 2px solid currentcolor;
+  border-radius: 4px;
+  transform: translateY(-50%) rotate(-13deg);
+  animation: stamped 0.32s 0.55s cubic-bezier(0.5, 0, 1, 0.6) backwards;
+}
+
+@keyframes stamped {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) rotate(-24deg) scale(2.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bounty-stamp {
+    animation: none;
+  }
+}
+
+.ui-wanted {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ui-wanted-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.ui-wanted-face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: rgb(8 6 12 / 0.5);
+  border: 1px solid var(--ui-line);
+  border-radius: 5px;
+}
+
+.ui-wanted-face .portrait {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.ui-wanted-face .bounty-art {
+  height: 18px;
+}
+
+.ui-wanted-text {
+  flex: 1;
+}
+
+.ui-wanted-count {
+  font-size: 12px;
+  color: #cbbd9f;
+}
+
+.ui-wanted-row.done {
+  color: #9be37a;
+}
+
 .ui-loot-piece {
   display: inline-flex;
   align-items: center;

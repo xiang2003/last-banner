@@ -27,6 +27,7 @@ import { draftCard, evolveTitle } from "./draftCard";
 import { bannerLeft, legacyTitle } from "./legacyUi";
 import { LoadoutBar } from "./LoadoutBar";
 import { version } from "../../package.json";
+import { stamped } from "./bountyUi";
 import { lootLine } from "./gearUi";
 import { endTitle, riftText, runRecord, sourceName, dpsText, modeName, towerText } from "./runRecord";
 import { GeneralCard } from "./GeneralCard";
@@ -408,6 +409,7 @@ export class GameUi {
       el(this.meritBox, "div", "ui-merit-endless", `${towerText(outcome.tower)}${best}`);
     }
     lootLine(this.meritBox, outcome.loot);
+    stamped(this.meritBox, outcome.bounties, this.portraits);
     for (const visit of outcome.rifts) {
       const best = visit.best === 0 ? "" : visit.score > visit.best ? "　新紀錄" : `　最佳 ${visit.best}`;
       el(this.meritBox, "div", "ui-merit-endless", `${riftText(visit)}${best}`);

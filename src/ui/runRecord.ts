@@ -80,6 +80,11 @@ function lootText({ iron, core, pieces }: Loot): string[] {
   return got.length > 0 ? [`帶回：${got.join("、")}`] : [];
 }
 
+/** 懸賞 the run fulfilled. */
+function metLine({ bounties }: RunOutcome): string[] {
+  return bounties.length > 0 ? [`懸賞：${bounties.map((b) => b.name).join("、")}`] : [];
+}
+
 /** A damage rate: whole and shortened from 10 up, one decimal below. */
 export function dpsText(v: number): string {
   return v >= 10 ? shortNumber(v) : v.toFixed(1);
@@ -106,7 +111,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   ];
   if (s.tower.record) lines.push(towerText(s.tower.record));
   lines.push(...s.rift.past.map(riftText));
-  if (outcome) lines.push(...lootText(outcome.loot));
+  if (outcome) lines.push(...lootText(outcome.loot), ...metLine(outcome));
   if (s.mode.daily) lines.push(`詛咒：${dailyCurseText(dailyFor(s.mode.daily.date))}`);
   const weapons = [...s.weaponLevels()].map(([id, level]) => {
     const fusion = s.fusedSkill(id);

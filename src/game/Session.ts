@@ -1473,7 +1473,8 @@ export class Session {
     this.parts.hero.healMul = this.curse.healMul;
   }
 
-  private announce(text: string): void {
+  /** A line across the top of the field for a moment. */
+  announce(text: string): void {
     this.announcement = text;
     this.announceUntil = this.parts.time.value + ANNOUNCE_TIME;
   }

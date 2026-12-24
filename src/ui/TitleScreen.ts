@@ -9,6 +9,7 @@ import type { Progress } from "../meta/Progress";
 import type { PortraitSource } from "../render/Portraits";
 import { artImage, chip, portrait } from "./art";
 import { button, clock, el } from "./dom";
+import type { BountyBoard } from "./BountyBoard";
 import { UpdateLog } from "./UpdateLog";
 
 /**
@@ -26,6 +27,7 @@ export class TitleScreen {
     private readonly progress: Progress,
     private readonly portraits: PortraitSource,
     private readonly actions: { start: () => void; camp: () => void; daily: (d: Daily) => void },
+    private readonly board: BountyBoard,
     private readonly sound?: SoundSink,
   ) {
     this.root = el(parent, "div", "menu menu-title");
@@ -39,11 +41,13 @@ export class TitleScreen {
     this.dailyButton = button(this.root, "menu-button title-daily", "", () => this.daily());
     this.merit = el(this.root, "div", "title-merit");
     this.updates = new UpdateLog(parent, progress, sound);
-    const log = button(this.root, "menu-button small title-news", "更新日誌", () => {
+    const corner = el(this.root, "div", "title-corner");
+    const log = button(corner, "menu-button small", "更新日誌", () => {
       sound?.play("uiMove");
       this.updates.open();
     });
     log.prepend(artImage(MENU_ICONS.scroll, "chip-icon"));
+    board.opener(corner);
 
     window.addEventListener("keydown", (e) => {
       if (!this.visible) return;
@@ -67,6 +71,7 @@ export class TitleScreen {
       chip(this.merit, MENU_ICONS.trophy, String(records.wins), "通關次數");
     }
     this.showDaily();
+    this.board.refresh();
     this.root.style.display = "flex";
     this.updates.offer();
   }
