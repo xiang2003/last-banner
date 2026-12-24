@@ -17,7 +17,6 @@ import * as dirtExplosion from "pixelfx/fx/explosions/dirt-explosion";
 import * as haste from "pixelfx/fx/status/haste";
 import * as resurrection from "pixelfx/fx/holy/resurrection";
 import * as implosion from "pixelfx/fx/explosions/implosion";
-import * as comboCounter from "pixelfx/fx/ui/combo-counter";
 import * as divineShield from "pixelfx/fx/holy/divine-shield";
 import * as healAoe from "pixelfx/fx/holy/heal-aoe";
 
@@ -58,7 +57,6 @@ export const FX_LIBRARY = {
   haste: { mod: haste, cost: 0.2, cap: 1 },
   resurrection: { mod: resurrection, cost: 0.85, cap: 1 },
   implosion: { mod: implosion, cost: 0.65, cap: 1 },
-  comboCounter: { mod: comboCounter, cost: 0.55, cap: 1 },
   divineShield: { mod: divineShield, cost: 0.55, cap: 1 },
   healAoe: { mod: healAoe, cost: 0.45, cap: 2 },
 } as const satisfies Record<string, FxEntry>;

@@ -15,6 +15,8 @@ export type Quality = 0 | 1 | 2 | 3;
 
 /** How the pieces that act at a moment do it (s, m). */
 export const GEAR_RULES = {
+  /** A piece that acts in a flash shines on the hero for so long. */
+  shines: 0.5,
   charge: { seconds: 5, every: 12 },
   /** (hurt: in shares of a common enemy's HP; the fallen's stars count.) */
   martyr: { radius: 3, hurt: 1.5, seconds: 6 },

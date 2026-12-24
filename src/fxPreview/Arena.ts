@@ -5,6 +5,7 @@ import { CONFIG } from "../config";
 import type { FactionId } from "../content/army";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES, type EnemyId } from "../content/enemies";
+import { GEAR_SLOTS } from "../content/gear";
 import type { GeneralId } from "../content/generals";
 import type { MountId } from "../content/mounts";
 import { LILLIPUT } from "../content/rifts";
@@ -16,6 +17,7 @@ import type { CueName, Cues } from "../game/cues";
 import { enemyKinds, gameSwarmOptions } from "../game/enemies/kinds";
 import { EnemySwarm } from "../game/EnemySwarm";
 import { Hero } from "../game/Hero";
+import { GearView } from "../render/GearView";
 import type { MoveVector } from "../game/Input";
 import { createWeapon, type CombatContext, type Weapon } from "../game/weapons";
 import { createEvolved } from "../game/weapons/evolved";
@@ -92,6 +94,7 @@ export class Arena {
   private readonly rift?: RiftShow;
   private readonly ctx: CombatContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
+  private gear?: GearView;
   private follow!: FollowCamera;
   private readonly seen = new THREE.Vector3();
   private layer!: PixelFxLayer;
@@ -128,6 +131,10 @@ export class Arena {
     this.shadows = new BlobShadows(LILLIPUT.crowd + 40);
     this.group.add(this.hero.object, this.swarm.group, this.shadows.mesh, this.effects.group);
 
+    if (show.gear) {
+      this.gear = new GearView(this.hero);
+      this.gear.wear(show.gear);
+    }
     if (show.weapon) {
       const { id, form } = show.weapon;
       this.weapon = form ? createEvolved(form) : createWeapon(id);
@@ -263,6 +270,11 @@ export class Arena {
     weapon?.update(dt, ctx);
     giant?.update(dt, now);
     this.foe?.update(dt, now);
+    // One piece after the other shines, as it does when it is at work.
+    this.gear?.update(
+      now,
+      (slot) => Math.floor(now) % (2 * GEAR_SLOTS.length) === 2 * GEAR_SLOTS.indexOf(slot),
+    );
     this.begun ||= this.foe?.begun ?? false;
     army?.update(dt, now, swarm, hero, true);
     this.announce(dt);

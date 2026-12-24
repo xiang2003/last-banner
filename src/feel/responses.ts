@@ -212,9 +212,6 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
     shake: 0.4,
     hitStop: 0.12,
   },
-  echo: {
-    fx: { id: "comboCounter", palette: WIND, priority: 1, every: 1, options: { count: 2, label: "ECHO" } },
-  },
   gravity: { fx: { id: "implosion", palette: RUNE, priority: 3 }, sound: "soulPickup" },
   awaken: {
     fx: { id: "levelUp", priority: 5, options: { text: "AWAKEN!" } },

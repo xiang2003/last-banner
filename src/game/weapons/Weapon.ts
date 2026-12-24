@@ -25,6 +25,8 @@ export interface CombatContext {
   cooldownMul: number;
   /** 連發 (急速's awakening): chance that a weapon fires again at once instead of cooling down. */
   echoChance?: number;
+  /** When a weapon last went off again at once (s). */
+  echoedAt?: number;
   /** Where 連發 rolls (the run's seeded RNG); only read while `echoChance` > 0. */
   rng?: () => number;
   /** 多重施放: shots added to the weapon now firing (only MULTI_SHOT_WEAPONS get any). */
@@ -51,6 +53,7 @@ export function nextCooldown(ctx: CombatContext, base: number): number {
   const chance = ctx.echoChance ?? 0;
   if (chance > 0 && (ctx.rng ?? Math.random)() < chance) {
     ctx.cues?.emit("echo", ctx.heroX, ctx.heroZ);
+    ctx.echoedAt = ctx.now;
     return ECHO_DELAY;
   }
   return base * ctx.cooldownMul;

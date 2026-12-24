@@ -689,6 +689,11 @@ export class Army {
     this.opts.cues?.emit("warhorn", this.heroX, this.heroZ);
   }
 
+  /** Is the hero's banner driving everybody on just now? */
+  charged(now: number): boolean {
+    return now < this.chargeUntil;
+  }
+
   /** Whether 衝鋒號's horn is speeding the soldiers up now. */
   get hornSounding(): boolean {
     return this.now < this.hornUntil;

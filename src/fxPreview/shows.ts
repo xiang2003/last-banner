@@ -8,6 +8,8 @@ import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../content/icons";
 import { HERO_IDS, HEROES } from "../content/heroes";
 import { formIcon, PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { ENEMIES, type EnemyId } from "../content/enemies";
+import { GEAR_IDS, GEAR_SLOTS, gearDef, QUALITIES, type Quality, type WornGear } from "../content/gear";
+import { GEAR_ICONS } from "../content/gearIcons";
 import { ENEMY_ARTS, type Art, type ArtKind } from "../content/enemyArts";
 import { GENERAL_ICONS } from "../content/generalIcons";
 import { GENERAL_IDS, generalName, GENERALS, WHITE_FLAG, type GeneralId } from "../content/generals";
@@ -59,6 +61,8 @@ export interface Show {
   foe?: EnemyId;
   /** 宿敵, who goes for the hero with what he took from them. */
   rival?: Rival;
+  /** 裝備 the hero wears. */
+  gear?: readonly WornGear[];
   /** The soldiers melt into their faction's giant, over and over. */
   colossus?: FactionId;
   /** Who stands with the hero, each at ★3. */
@@ -421,6 +425,24 @@ function rivalShow(id: WeaponId, k: number): Show {
   };
 }
 
+/** The hero in one piece a slot, all of one quality; between them the four show every piece there is. */
+function outfitShow(name: string, k: number): Show {
+  const gear = GEAR_SLOTS.map((slot) => ({
+    id: GEAR_IDS.filter((id) => gearDef(id).slot === slot)[k],
+    quality: k as Quality,
+  }));
+  return {
+    id: `gear-${k}`,
+    name: `${name}裝備`,
+    text: gear.map(({ id }) => gearDef(id).name).join("、"),
+    icon: GEAR_ICONS[gear[0].id],
+    gear,
+    runs: true,
+    weapon: { id: "whirl" },
+    crowd: 8,
+  };
+}
+
 export function sections(): Section[] {
   return [
     ...(Object.keys(WEAPONS) as WeaponId[]).map(weaponSection),
@@ -432,6 +454,7 @@ export function sections(): Section[] {
     { id: "colossi", name: "萬軍化身", icon: HUD_ICONS.wall, shows: COLOSSUS_IDS.map(colossusShow) },
     { id: "mounts", name: "坐騎", icon: HORSESHOE, shows: MOUNT_IDS.map(mountShow) },
     { id: "generals", name: "降將", icon: WHITE_FLAG, shows: GENERAL_IDS.map(generalShow) },
+    { id: "gear", name: "裝備", icon: GEAR_ICONS.unyielding, shows: QUALITIES.map(outfitShow) },
     { id: "omens", name: "天降異象", icon: OMEN_ICONS.eclipse, shows: OMEN_IDS.map(omenShow) },
     { id: "rifts", name: "異界裂縫", icon: RIFT_ICON, shows: RIFT_IDS.map(riftShow) },
     {

@@ -323,11 +323,14 @@
   left: auto;
 }
 
-@media (max-width: 600px) {
+/* Side by side where the title comes up to them. */
+@media (max-width: 600px), (max-height: 520px) {
   .title-corner {
     flex-direction: row-reverse;
   }
+}
 
+@media (max-width: 600px) {
   .bounty-row {
     grid-template-columns: 1fr;
     gap: 10px;

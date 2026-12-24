@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { GEAR_RULES, gearValues, type GearValues, type WornGear } from "../content/gear";
+import { GEAR_RULES, gearValues, type GearSlot, type GearValues, type WornGear } from "../content/gear";
 import { ARMY, BASE_FACTIONS, type FactionId, type SoldierId } from "../content/army";
 import { NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE, enemyHpAt } from "../content/balance";
@@ -355,6 +355,8 @@ export class Session {
   private gear: GearValues = {};
   private chargeAt = 0;
   private recoilAt = 0;
+  /** The hero stands still (堅守甲). */
+  private stands = false;
   private retreated = false;
   private elites = 0;
   private bossKills = 0;
@@ -761,11 +763,30 @@ export class Session {
     return left > 0 ? 1 - left / GEAR_RULES.charge.every : 1;
   }
 
+  /** 裝備: is the piece in `slot` at work just now? For the eye: what always holds never says so. */
+  gearAtWork(slot: GearSlot): boolean {
+    const { gear } = this;
+    const { hero, army, time } = this.parts;
+    const now = time.value;
+    const since = (at: number) => now >= at && now < at + GEAR_RULES.shines;
+    if (slot === "charm") return !!gear.echo && since(this.ctx.echoedAt ?? Infinity);
+    if (slot === "banner") {
+      const { every, seconds } = GEAR_RULES.charge;
+      if (gear.charge) return now < this.chargeAt - every + seconds;
+      return !!gear.martyr && army.charged(now);
+    }
+    if (gear.gale) return hero.hp < hero.maxHp * GEAR_RULES.gale.below;
+    if (gear.bulwark) return this.stands;
+    if (gear.recoil) return since(this.recoilAt - gear.recoil);
+    return !!gear.phoenix && hero.rising(now);
+  }
+
   /** 裝備: put on what the hero sets out with. */
   private dress(worn: readonly WornGear[]): void {
     const { hero, army, swarm } = this.parts;
     const { fortune, hunter, martyr, phoenix, recoil } = (this.gear = gearValues(worn));
     this.chargeAt = this.recoilAt = 0;
+    this.ctx.echoedAt = undefined;
     this.loadout.chestLuck = percent(fortune);
     swarm.bigMul = 1 + percent(hunter);
     army.martyr = martyr ? { damage: 0, fury: 1 + percent(martyr) } : null;
@@ -829,14 +850,14 @@ export class Session {
       (frenzy?.speedMul ?? 1) *
       this.mounts.pace *
       (hunted ? 1 + percent(this.gear.gale) : 1);
-    const stands = move.x === 0 && move.z === 0;
+    this.stands = move.x === 0 && move.z === 0;
     hero.hurtMul =
       BALANCE.hero.hurt *
       (this.tower.inside
         ? this.tower.hurt
         : this.stage.hurtMul * (this.endless ? endlessHurtMul(this.elapsed) : 1)) *
       this.rankHurt *
-      (stands ? 1 - percent(this.gear.bulwark) : 1);
+      (this.stands ? 1 - percent(this.gear.bulwark) : 1);
     this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
     const elsewhere = this.tower.inside || this.rift.inside;
     hero.update(own, playing ? this.omens.steer(move, own, elsewhere) : STILL, now);
