@@ -261,6 +261,8 @@ export class EnemySwarm {
   rouseDamage = 1;
   /** Multiplies every hit while set (endless mode's might, around the hero's weapons). */
   damageMul = 1;
+  /** 獵首符: every blow on an elite or a boss is multiplied by this (set by the session). */
+  bigMul = 1;
   /**
    * 利刃: the chance that a hit is critical, and what a critical hit multiplies by. Set while the
    * hero's weapons strike (as `damageMul` is), zero otherwise.
@@ -554,6 +556,7 @@ export class EnemySwarm {
     this.flashUntil[i] = now + this.opts.flashTime;
     if (this.invulnerable[i]) return false;
     amount *= this.damageMul;
+    if (this.bigMul !== 1 && !this.kinds[this.kind[i]].raisable) amount *= this.bigMul;
     // Rolled only with a chance to win: a run without 利刃 draws nothing extra from the RNG.
     if (this.critChance > 0 && this.critRng() < this.critChance) {
       amount *= this.critMul;

@@ -1,3 +1,4 @@
+import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import { HUD_ICONS, type PixelArt } from "../content/icons";
 import { PASSIVE_ICONS } from "../content/loadoutIcons";
 import { MENU_ICONS } from "../content/menuIcons";
@@ -18,6 +19,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.19.0",
+    date: "2026-12-24",
+    name: "營地工匠",
+    news: [
+      { art: MATERIAL_ICONS.hammer, text: "營地來了工匠：打造裝備，旗甲符各穿一件" },
+      { art: MATERIAL_ICONS.iron, text: "通天塔每層都有天鐵，每 5 層還有裝備" },
+      { art: GEAR_ICONS.phoenix, text: "工匠越厲害，越容易打出傳說品質" },
+    ],
+  },
   {
     version: "1.18.0",
     date: "2026-12-24",

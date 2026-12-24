@@ -6,6 +6,7 @@ import { SOLDIERS } from "../../content/army";
 import { ARMORY, ARMORY_IDS, UNLOCK_IDS, boostsFor, NO_BOOSTS, type RunBoosts } from "../../content/armory";
 import { BALANCE } from "../../content/balance";
 import { DEFAULT_HERO, type HeroId } from "../../content/heroes";
+import type { WornGear } from "../../content/gear";
 import type { FallenBanner } from "../../content/legacy";
 import type { GeneralId } from "../../content/generals";
 import type { DuelEnd } from "../generals/Challenge";
@@ -273,6 +274,7 @@ export function play(
   onFoot = false,
   generals = false,
   rifts = false,
+  gear: readonly WornGear[] = [],
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
@@ -298,7 +300,7 @@ export function play(
   const wanted = process.env.SIM_OMENS;
   const calm = wanted === "none";
   if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => wanted.split(",").includes(id));
-  session.restart(boosts, heroId, stageId, endless, { rank, daily: null, calm }, banner);
+  session.restart({ ...boosts, gear }, heroId, stageId, endless, { rank, daily: null, calm }, banner);
   const { colossus, mounts } = session;
   colossus.enabled = process.env.SIM_COLOSSUS !== "none";
   mounts.enabled = !onFoot && process.env.SIM_MOUNTS !== "none";
@@ -367,6 +369,11 @@ export function play(
       continue;
     }
     bot.steer(session, swarm, gems, move);
+    // 衝鋒旗: whoever wears it changes the formation, and back, as often as that sounds the charge.
+    if (session.chargeShare === 1) {
+      session.toggleFormation();
+      session.toggleFormation();
+    }
     // What is measured is the climb: nobody falls on the way to it, or finds no tower there.
     hero.immortal = climbs && floors.length === 0;
     if (session.elapsed >= towerAt) tower.rise();

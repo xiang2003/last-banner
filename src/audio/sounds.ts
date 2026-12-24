@@ -785,6 +785,24 @@ export const SOUNDS = {
     ),
     bus: "ui",
   },
+  /** 工匠: two strikes on the anvil, and the piece rings. */
+  forge: {
+    ...sfx(
+      1,
+      1,
+      0.2,
+      (v) => {
+        for (const at of [0, 0.17]) {
+          noise(v, { filter: "bandpass", freq: 3200, q: 2, at, decay: 0.05, gain: 0.2 });
+          tone(v, { type: "triangle", freq: 1244, at, decay: 0.18, gain: 0.1 });
+          tone(v, { type: "sine", freq: 2960, at, decay: 0.35, gain: 0.04 });
+        }
+        tone(v, { type: "sine", freq: 2093, at: 0.36, attack: 0.02, decay: 0.5, gain: 0.06 });
+      },
+      0,
+    ),
+    bus: "ui",
+  },
   uiPause: {
     ...sfx(0.2, 1, 0.1, (v) => tone(v, { type: "sine", freq: 660, to: 440, decay: 0.15, gain: 0.08 }), 0),
     bus: "ui",

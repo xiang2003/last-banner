@@ -14,15 +14,15 @@ import type { Progress } from "../../meta/Progress";
 import type { PortraitSource } from "../../render/Portraits";
 import { artImage, pips, portrait } from "../art";
 import { el } from "../dom";
-import { finished, heading, need, price } from "./parts";
+import { finished, heading, inMerit, need, price } from "./parts";
 import type { Exhibit, Shelf } from "./Showcase";
 
 /** What the shelves of the camp's shop need. */
 export interface Shop {
   progress: Progress;
   portraits: PortraitSource;
-  /** Runs a purchase, and shows what came of it. */
-  buy: (purchase: () => boolean) => void;
+  /** Runs a purchase, and shows what came of it (`next`: the tile to turn to). */
+  buy: (purchase: () => boolean, next?: string) => void;
 }
 
 const ARMORY_ART: Readonly<Record<ArmoryId, PixelArt>> = {
@@ -67,7 +67,7 @@ function armoryTile({ progress, buy }: Shop, id: ArmoryId): Exhibit {
       if (closed) return need(panel, `需要先解鎖「${unlockDef(def.needs!).name}」`);
       if (cost === null) return finished(panel, "已滿級");
       el(steps, "div", "camp-step next", def.describe(level + 1));
-      price(panel, "強化", cost, merit, () => buy(() => progress.buyArmory(id)));
+      price(panel, "強化", inMerit(cost, merit), () => buy(() => progress.buyArmory(id)));
     },
   };
 }
@@ -108,7 +108,7 @@ function unlockTile({ progress, portraits, buy }: Shop, id: UnlockId): Exhibit {
       el(panel, "div", "camp-text", def.text);
       if (have) return finished(panel, "已解鎖");
       if (!open) return need(panel, def.condition!.text);
-      price(panel, "解鎖", def.cost, merit, () => buy(() => progress.buyUnlock(id)));
+      price(panel, "解鎖", inMerit(def.cost, merit), () => buy(() => progress.buyUnlock(id)));
     },
   };
 }

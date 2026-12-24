@@ -90,7 +90,7 @@ export class TitleScreen {
     const { name: hero, emblem } = heroDef(today.hero);
     const { name: stage, finalBoss } = stageDef(today.stage);
     const { name: curse, text } = CURSES[today.curse];
-    box.title = "所有人的英雄、戰場與亂數都相同，營地一律全滿";
+    box.title = "所有人的英雄、戰場與亂數都相同，營地一律全滿、不帶裝備";
     const faces = el(box, "span", "title-daily-faces");
     const face = (look: string, title: string) => {
       const slot = el(faces, "span", `title-daily-face ${look}`);

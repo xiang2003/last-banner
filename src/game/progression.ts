@@ -189,6 +189,8 @@ export class Loadout {
   readonly banished = new Set<string>();
   /** Soldiers on a recruit draft (the camp's herald adds one). */
   recruitDraftSize: number = ARMY.recruitDraftSize;
+  /** 尋寶符: the chance that a chest raises one more. */
+  chestLuck = 0;
   /** Cards on an opening draft (the camp's barracks and arsenal). */
   startSoldierDraftSize = 0;
   startSkillDraftSize = 0;
@@ -351,11 +353,13 @@ export class Loadout {
     return this.weighted(pool, rng).slice(0, size);
   }
 
-  /** What a chest raises, a level each: up to three of the weapons and passives the hero has. */
+  /** What a chest raises, a level each: up to three of the weapons and passives the hero has (尋寶符: four). */
   private chestOffers(rng: Rng): Offer[] {
     const { two, three } = BALANCE.chest;
     const luck = rng();
-    const count = luck < three ? 3 : luck < three + two ? 2 : 1;
+    // (Rolled only by who wears the charm: without it the draws stay as they are.)
+    const more = this.chestLuck > 0 && rng() < this.chestLuck ? 1 : 0;
+    const count = more + (luck < three ? 3 : luck < three + two ? 2 : 1);
     return this.weighted(this.upgradeCandidates().filter(isRaise), rng).slice(0, count);
   }
 

@@ -1,4 +1,5 @@
 import type { FactionId } from "../../content/army";
+import type { Quality } from "../../content/gear";
 import { button, el } from "../dom";
 
 /** One thing on the shelves: a picture on a tile, and what there is to say about it. */
@@ -11,6 +12,8 @@ export interface Exhibit {
   look?: string;
   /** Whose colours the tile wears. */
   faction?: FactionId;
+  /** How well it is made: the colour of its frame. */
+  quality?: Quality;
   picture: (tile: HTMLElement) => void;
   describe: (panel: HTMLElement) => void;
 }
@@ -82,8 +85,13 @@ export class Showcase {
     this.shelves.scrollTop = 0;
   }
 
+  /** Scroll until the chosen tile is in view. */
+  reveal(): void {
+    this.shelves.querySelector(".camp-tile.on")?.scrollIntoView({ block: "nearest" });
+  }
+
   private tile(row: HTMLElement, exhibit: Exhibit): void {
-    const { id, name, label, look, faction } = exhibit;
+    const { id, name, label, look, faction, quality } = exhibit;
     const tile = button(row, look ? `camp-tile ${look}` : "camp-tile", "", () => {
       this.choose(exhibit);
       this.onPick(id);
@@ -91,6 +99,7 @@ export class Showcase {
     tile.title = name;
     tile.setAttribute("aria-label", name);
     if (faction) tile.dataset.faction = faction;
+    if (quality !== undefined) tile.dataset.quality = String(quality);
     const face = el(tile, "span", "camp-face");
     if (label) el(tile, "span", "camp-tile-name", name);
     this.tiles.set(id, tile);
@@ -101,7 +110,9 @@ export class Showcase {
   private choose(exhibit: Exhibit | undefined): void {
     this.panel.replaceChildren();
     delete this.panel.dataset.faction;
+    delete this.panel.dataset.quality;
     if (!exhibit) return;
+    if (exhibit.quality !== undefined) this.panel.dataset.quality = String(exhibit.quality);
     for (const [id, tile] of this.tiles) tile.classList.toggle("on", id === exhibit.id);
     this.panel.scrollTop = 0;
     exhibit.describe(this.panel);

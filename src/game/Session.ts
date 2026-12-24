@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { GEAR_RULES, gearValues, type GearValues, type WornGear } from "../content/gear";
 import { ARMY, BASE_FACTIONS, type FactionId, type SoldierId } from "../content/army";
 import { NO_BOOSTS, type RunBoosts } from "../content/armory";
 import { BALANCE, enemyHpAt } from "../content/balance";
@@ -189,6 +190,7 @@ export const PLAIN_RUN: Readonly<RunMode> = { rank: 0, daily: null };
 /** The light a captured war banner gives off. */
 const BANNER_LIGHT = 0xffd060;
 const STILL: MoveVector = { x: 0, z: 0 };
+const percent = (value = 0) => value / 100;
 const DEFS: readonly EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id]);
 const ANNOUNCE_TIME = 3.5;
 
@@ -328,6 +330,10 @@ export class Session {
   private bloodKills = 0;
   /** 學識: experience multiplier. */
   private xpMul = 1;
+  /** 裝備: what the pieces worn into this run do, and when the ones that act at a moment can again. */
+  private gear: GearValues = {};
+  private chargeAt = 0;
+  private recoilAt = 0;
   private retreated = false;
   private elites = 0;
   private bossKills = 0;
@@ -481,10 +487,7 @@ export class Session {
       ...parts,
       meter: this.meter,
       tower: this.tower,
-      baseHp: () =>
-        this.tower.inside
-          ? floorHp(this.tower.floor)
-          : enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul,
+      baseHp: () => this.commonHp,
       commanding: () => this.commanding,
       announce: (text: string) => this.announce(text),
       tell: (text: string) => {
@@ -567,7 +570,7 @@ export class Session {
     parts.swarm.onDamage = (kind, id, amount) => {
       this.meter.hit(kind, id, amount);
       if (kind === "weapon") this.stolen += amount;
-      else if (kind === "soldier") this.colossus.feed(amount);
+      else if (kind === "soldier") this.colossus.feed(amount * (1 + percent(this.gear.gather)));
     };
     parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value) || this.tower.rekindle();
     parts.hero.onWings = () => this.wingsBlast();
@@ -628,6 +631,7 @@ export class Session {
     army.setHeroEmblem(def.emblem);
     army.heroGuard = def.guard ?? null;
     army.heroBanner = def.banner ?? null;
+    this.dress(boosts.gear);
     this.frenzyUntil = 0;
     this.frenzyKills = 0;
     this.loadout.recruitDraftSize = ARMY.recruitDraftSize + boosts.recruitChoices + (def.recruitChoices ?? 0);
@@ -700,6 +704,45 @@ export class Session {
     if (this.drafts.length > 0) this.openDraft();
   }
 
+  /** The HP of a common enemy of this minute, or of this floor of the tower. */
+  private get commonHp(): number {
+    if (this.tower.inside) return floorHp(this.tower.floor);
+    return enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
+  }
+
+  /** 衝鋒旗: how much of the wait for the next charge is over (1: ready), or null without it. */
+  get chargeShare(): number | null {
+    if (!this.gear.charge) return null;
+    const left = this.chargeAt - this.parts.time.value;
+    return left > 0 ? 1 - left / GEAR_RULES.charge.every : 1;
+  }
+
+  /** 裝備: put on what the hero sets out with. */
+  private dress(worn: readonly WornGear[]): void {
+    const { hero, army, swarm } = this.parts;
+    const { fortune, hunter, martyr, phoenix, recoil } = (this.gear = gearValues(worn));
+    this.chargeAt = this.recoilAt = 0;
+    this.loadout.chestLuck = percent(fortune);
+    swarm.bigMul = 1 + percent(hunter);
+    army.martyr = martyr ? { damage: 0, fury: 1 + percent(martyr) } : null;
+    hero.phoenix = phoenix ? { hpShare: percent(phoenix), ...GEAR_RULES.phoenix } : null;
+    hero.onHurt = recoil ? (now) => this.recoil(now, recoil) : null;
+  }
+
+  /** 回擊甲: whoever is near a hero who is hurt is thrown back. */
+  private recoil(now: number, every: number): void {
+    if (now < this.recoilAt) return;
+    this.recoilAt = now + every;
+    const { hero, swarm, cues } = this.parts;
+    const { x, z } = hero.position;
+    const { radius, shove, hold } = GEAR_RULES.recoil;
+    swarm.forEachAliveInRadius(x, z, radius, (i) => {
+      swarm.shove(i, x, z, shove);
+      swarm.root(i, now + hold);
+    });
+    cues?.emit("thorns", x, z, radius);
+  }
+
   /** Give the new run its own streams, derived from the session's seed and the run's number. */
   private reseed(): void {
     const own = deriveSeed(this.seed, `run ${++this.runs}`);
@@ -735,13 +778,21 @@ export class Session {
         ? 1
         : (1 - slow * (steadfast ? 1 - steadfast.slowResist : 1)) * wading(swarm.hero.pressed);
     const frenzy = this.heroDef.frenzy && now < this.frenzyUntil ? this.heroDef.frenzy : null;
-    hero.speedMul = this.baseSpeedMul * (frenzy?.speedMul ?? 1) * this.mounts.pace;
+    if (army.martyr) army.martyr.damage = GEAR_RULES.martyr.hurt * this.commonHp;
+    const hunted = hero.hp < hero.maxHp * GEAR_RULES.gale.below;
+    hero.speedMul =
+      this.baseSpeedMul *
+      (frenzy?.speedMul ?? 1) *
+      this.mounts.pace *
+      (hunted ? 1 + percent(this.gear.gale) : 1);
+    const stands = move.x === 0 && move.z === 0;
     hero.hurtMul =
       BALANCE.hero.hurt *
       (this.tower.inside
         ? this.tower.hurt
         : this.stage.hurtMul * (this.endless ? endlessHurtMul(this.elapsed) : 1)) *
-      this.rankHurt;
+      this.rankHurt *
+      (stands ? 1 - percent(this.gear.bulwark) : 1);
     this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
     const elsewhere = this.tower.inside || this.rift.inside;
     hero.update(own, playing ? this.omens.steer(move, own, elsewhere) : STILL, now);
@@ -1209,7 +1260,12 @@ export class Session {
 
   /** Switch between shield wall and spread (only while the army is at hand). */
   toggleFormation(): void {
-    if (this.commanding) this.parts.army.toggleFormation();
+    if (!this.commanding) return;
+    const { army, time } = this.parts;
+    army.toggleFormation();
+    if (!this.gear.charge || time.value < this.chargeAt) return;
+    this.chargeAt = time.value + GEAR_RULES.charge.every;
+    army.charge(1 + percent(this.gear.charge), time.value + GEAR_RULES.charge.seconds);
   }
 
   /** Weapons the hero has, for the UI. */
@@ -1742,7 +1798,7 @@ export class Session {
       hpMul: stats.soldierHpMul * this.boosts.soldierHpMul,
       damageMul:
         stats.soldierDamageMul * this.boosts.soldierDamageMul * (this.heroDef.banner?.soldierDamageMul ?? 1),
-      respawnMul: stats.respawnMul * this.boosts.respawnMul,
+      respawnMul: stats.respawnMul * this.boosts.respawnMul * (1 - percent(this.gear.unyielding)),
       brace: this.loadout.isAwakened("armory"),
       drill: this.loadout.isAwakened("drill"),
       medic: this.loadout.isAwakened("medic"),
@@ -1759,13 +1815,13 @@ export class Session {
     hero.rally = awake("vigor") ? AWAKEN.vigor : null;
     hero.burnCap = awake("armor") ? AWAKEN.armor.maxBurnStacks : BALANCE.burn.maxStacks;
     hero.overflowShield = awake("regen") ? AWAKEN.regen.maxShield : 0;
-    this.ctx.echoChance = awake("haste") ? AWAKEN.haste.chance : 0;
+    this.ctx.echoChance = (awake("haste") ? AWAKEN.haste.chance : 0) + percent(this.gear.echo);
     this.lifesteal = stats.lifesteal;
     this.critChance = stats.critChance;
     this.critMul = awake("keen") ? AWAKEN.keen.critMul : CRIT.mul;
     this.extraShots = stats.extraShots + (awake("multicast") ? AWAKEN.multicast.extraShots : 0);
     this.shotDamageMul = stats.shotDamageMul;
-    this.xpMul = stats.xpMul;
+    this.xpMul = stats.xpMul * (1 + percent(this.gear.wisdom));
     this.ctx.areaMul = stats.areaMul;
     this.weaponDamageMul = stats.damageMul * (this.heroDef.banner?.weaponDamageMul ?? 1);
     this.baseCooldownMul = stats.cooldownMul;

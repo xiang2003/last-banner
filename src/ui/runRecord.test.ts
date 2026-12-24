@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { NO_BOOSTS } from "../content/armory";
 import { Session } from "../game/Session";
+import { Progress, type RunOutcome } from "../meta/Progress";
 import { makeArmy, makeGems, makeHero, makeSwarm } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
 import { modeName, riftText, runRecord } from "./runRecord";
@@ -52,4 +53,18 @@ it("writes a run down with its result, build, damage shares and screen", () => {
   expect(table[0]).toContain("750（75%）");
   expect(table[1]).toContain("步兵　250（25%）");
   expect(lines.at(-1)).toBe("觸控 375×812");
+});
+
+it("names the equipment worn and what was brought back for the craftsman", () => {
+  const session = makeSession();
+  const written = (outcome: RunOutcome | null) => runRecord(session, outcome, DEVICE).split("\n");
+  expect(written(null).some((l) => l.startsWith("裝備") || l.startsWith("帶回"))).toBe(false);
+  session.restart({ ...NO_BOOSTS, gear: [{ id: "unyielding", quality: 2 }] }, "commander", "graveyard");
+  const progress = new Progress(undefined);
+  const outcome = progress.recordRun(
+    { ...session.report(), won: true, tower: { cleared: 5, fell: 0 } },
+    () => 0,
+  );
+  expect(written(outcome)).toContain("裝備：史詩不屈旗");
+  expect(written(outcome)).toContain("帶回：天鐵 27、塔心 1、精良不屈旗");
 });

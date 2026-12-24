@@ -1,5 +1,6 @@
 import { deriveSeed, seededRng, shuffled, type Rng } from "../util/rng";
 import { ENEMIES } from "./enemies";
+import { yieldText } from "./gear";
 import type { ScriptedId } from "./stageEnemies";
 import { STAGES, type StageId } from "./stages";
 import type { PassiveStats } from "./upgrades";
@@ -327,5 +328,5 @@ export function floorRewards(n: number): string[] {
   const out = ["寶箱強化一次", `恢復已失生命的 ${TOWER.heal * 100}%`, "倒下的兵種歸隊"];
   if (n % TOWER.starEvery === 0) out.push("將星一顆");
   if (n % TOWER.blessingEvery === 0) out.push("塔之恩賜（三選一）");
-  return out;
+  return [...out, ...yieldText(n)];
 }

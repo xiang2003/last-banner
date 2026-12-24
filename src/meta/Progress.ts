@@ -18,6 +18,16 @@ import { CORRUPTION } from "../content/endless";
 import { ENEMY_IDS, type EnemyId } from "../content/enemies";
 import { EVOLUTIONS, formsOf, type FormId } from "../content/evolutions";
 import type { FallenBanner } from "../content/legacy";
+import {
+  FORGE,
+  gearDef,
+  pieceCost,
+  rollQuality,
+  salvageOf,
+  type Cost,
+  type GearId,
+  type GearSlot,
+} from "../content/gear";
 import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes";
 import { MAX_RANK, RANKS, RANK_MERIT } from "../content/ranks";
 import { RIFT_IDS, type RiftId } from "../content/rifts";
@@ -33,6 +43,19 @@ import type { RunReport } from "../game/Session";
 import type { RiftRecord } from "../game/rift/Rift";
 import type { TowerRecord } from "../game/tower/Tower";
 import { bookBanner, readBanners, type FallenBanners } from "./fallenBanners";
+import {
+  keepPiece,
+  lootOf,
+  newForge,
+  pieceOf,
+  readForge,
+  storedPieces,
+  wornPieces,
+  type Forge,
+  type GearPiece,
+  type Loot,
+} from "./forge";
+import type { Rng } from "../util/rng";
 
 export const SAVE_VERSION = 1;
 const KEY = "lastBanner.save";
@@ -111,6 +134,8 @@ export interface SaveData {
   tower: { best: Partial<Record<HeroId, number>>; holder: HeroId | null };
   /** 殘旗遺志: the banner left on each battlefield where an army fell. */
   legacies: FallenBanners;
+  /** 營地工匠: his level, the materials, and the equipment. */
+  forge: Forge;
 }
 
 /** The most stars and the highest count in one of 異界裂縫's worlds. */
@@ -161,6 +186,7 @@ export function emptySave(): SaveData {
     daily: { date: "", seconds: 0, kills: 0, won: false, days: 0, wins: 0 },
     tower: { best: {}, holder: null },
     legacies: {},
+    forge: newForge(),
   };
 }
 
@@ -263,6 +289,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.rank = Math.min(count(data.rank), MAX_RANK);
   if (typeof data.news === "string") save.news = data.news.slice(0, 16);
   save.legacies = readBanners(data.legacies);
+  save.forge = readForge(data.forge);
   const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
   if (daily) {
     save.daily = {
@@ -350,6 +377,10 @@ export interface RunOutcome {
   rifts: (RiftRecord & { best: number })[];
   /** 殘旗遺志: the banner this run left on its battlefield, if it did. */
   legacy: FallenBanner | null;
+  /** What it brought back for the craftsman. */
+  loot: Loot;
+  /** It is the first 天鐵 ever: the player should hear what it is for. */
+  firstIron: boolean;
   /** Names of the stages this run's win opened. */
   opened: string[];
   /** Names of the factions and lone soldiers this run's win brought into the recruit pool. */
@@ -525,7 +556,8 @@ export class Progress {
 
   /** The bonuses the next run starts with (factions opened by stages won included). */
   boosts(): RunBoosts {
-    return boostsFor(this.data.armory, this.unlocked, this.data.cleared);
+    const { armory, cleared, forge } = this.data;
+    return { ...boostsFor(armory, this.unlocked, cleared), gear: wornPieces(forge) };
   }
 
   armoryLevel(id: ArmoryId): number {
@@ -544,6 +576,75 @@ export class Progress {
     if (cost === null || cost > this.data.merit) return false;
     this.data.merit -= cost;
     this.data.armory[id] = this.armoryLevel(id) + 1;
+    this.save();
+    return true;
+  }
+
+  /** Whether there is enough of everything `cost` asks. */
+  affords({ merit, iron, core }: Cost): boolean {
+    const { data } = this;
+    return merit <= data.merit && iron <= data.forge.iron && core <= data.forge.core;
+  }
+
+  private pay({ merit, iron, core }: Cost): void {
+    this.data.merit -= merit;
+    this.data.forge.iron -= iron;
+    this.data.forge.core -= core;
+  }
+
+  /** What the craftsman asks for his next level; null once he has learned all there is. */
+  get forgeCost(): Cost | null {
+    return FORGE.levels[this.data.forge.level - 1] ?? null;
+  }
+
+  raiseForge(): boolean {
+    const cost = this.forgeCost;
+    if (!cost || !this.affords(cost)) return false;
+    this.pay(cost);
+    this.data.forge.level++;
+    this.save();
+    return true;
+  }
+
+  /** Have a piece made; how well it turns out is luck, more so the lower his level. Null if it cannot be. */
+  makeGear(id: GearId, rng: Rng = Math.random): GearPiece | null {
+    const { forge } = this.data;
+    const cost = pieceCost(id);
+    const full = storedPieces(forge).length >= FORGE.room;
+    if (gearDef(id).level > forge.level || full || !this.affords(cost)) return null;
+    this.pay(cost);
+    const piece = keepPiece(forge, { id, quality: rollQuality(forge.level, rng) });
+    this.save();
+    return piece;
+  }
+
+  /** Wear piece `no` in its slot, in place of the one there. */
+  wearGear(no: number): boolean {
+    const { forge } = this.data;
+    const piece = pieceOf(forge, no);
+    if (!piece) return false;
+    forge.worn[gearDef(piece.id).slot] = no;
+    this.save();
+    return true;
+  }
+
+  takeOffGear(slot: GearSlot): boolean {
+    const { worn } = this.data.forge;
+    if (worn[slot] === undefined) return false;
+    delete worn[slot];
+    this.save();
+    return true;
+  }
+
+  /** Take piece `no` apart for some of what it cost (not one that is worn). */
+  salvageGear(no: number): boolean {
+    const { forge } = this.data;
+    const piece = pieceOf(forge, no);
+    if (!piece || forge.worn[gearDef(piece.id).slot] === no) return false;
+    forge.pieces = forge.pieces.filter((p) => p !== piece);
+    const { iron, core } = salvageOf(piece);
+    forge.iron += iron;
+    forge.core += core;
     this.save();
     return true;
   }
@@ -572,8 +673,8 @@ export class Progress {
     return true;
   }
 
-  /** Book a finished run: merit, records and codex. */
-  recordRun(report: RunReport): RunOutcome {
+  /** Book a finished run: merit, records, codex and materials (`rng` picks what the tower gives). */
+  recordRun(report: RunReport, rng: Rng = Math.random): RunOutcome {
     const d = this.data;
     const r = d.records;
     // A daily run borrows its hero, stage and camp, so it opens nothing and sets no normal record.
@@ -646,6 +747,12 @@ export class Progress {
       }
     }
     const legacy = bookBanner(d.legacies, report.stage, report.legacy, report.seconds);
+    const loot = lootOf(report, rng);
+    const { level, iron, made } = d.forge;
+    const firstIron = loot.iron > 0 && level === 1 && iron === 0 && made === 0;
+    d.forge.iron += loot.iron;
+    d.forge.core += loot.core;
+    for (const piece of loot.pieces) keepPiece(d.forge, piece);
     r.runs++;
     if (report.won) r.wins++;
     r.totalKills += report.kills;
@@ -672,6 +779,8 @@ export class Progress {
       tower,
       rifts,
       legacy,
+      loot,
+      firstIron,
       opened,
       joined,
       secrets,

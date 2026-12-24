@@ -27,6 +27,7 @@ import { draftCard, evolveTitle } from "./draftCard";
 import { bannerLeft, legacyTitle } from "./legacyUi";
 import { LoadoutBar } from "./LoadoutBar";
 import { version } from "../../package.json";
+import { lootLine } from "./gearUi";
 import { endTitle, riftText, runRecord, sourceName, dpsText, modeName, towerText } from "./runRecord";
 import { GeneralCard } from "./GeneralCard";
 import { edgePoint, type PointerBox } from "./edgePointer";
@@ -406,11 +407,13 @@ export class GameUi {
       const best = outcome.tower.best > 0 ? `　先前最高 ${outcome.tower.best} 層` : "";
       el(this.meritBox, "div", "ui-merit-endless", `${towerText(outcome.tower)}${best}`);
     }
+    lootLine(this.meritBox, outcome.loot);
     for (const visit of outcome.rifts) {
       const best = visit.best === 0 ? "" : visit.score > visit.best ? "　新紀錄" : `　最佳 ${visit.best}`;
       el(this.meritBox, "div", "ui-merit-endless", `${riftText(visit)}${best}`);
     }
     const notes = [
+      ...(outcome.firstIron ? ["得到天鐵：營地的工匠能把它打成裝備"] : []),
       ...outcome.records.map((r) => `新紀錄：${r}`),
       ...(outcome.discovered > 0 ? [`圖鑑新增 ${outcome.discovered} 項`] : []),
       ...outcome.opened.map((name) => `新戰場開啟：${name}`),
@@ -812,6 +815,10 @@ export class GameUi {
     }
 
     this.synergies.update(army.synergies(), army.heroEmblem);
+    // 衝鋒旗: the ring around the dial fills until the next change of formation sounds the charge.
+    const charge = this.session.chargeShare;
+    this.formation.style.setProperty("--fill", charge === null ? "" : `${Math.round(charge * 100)}%`);
+    this.formation.classList.toggle("primed", charge === 1);
     const { name } = FORMATIONS[army.formation];
     if (this.shown.get("formation") === name) return;
     this.set(this.formationLabel, "formation", name);

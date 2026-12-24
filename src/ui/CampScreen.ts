@@ -1,3 +1,4 @@
+import { MATERIAL_ICONS } from "../content/gearIcons";
 import type { PixelArt } from "../content/icons";
 import { PASSIVE_ICONS } from "../content/loadoutIcons";
 import { MENU_ICONS } from "../content/menuIcons";
@@ -9,13 +10,16 @@ import { BOOKS, codexShelves, type BookId } from "./camp/codex";
 import { achievementShelves } from "./camp/feats";
 import { records } from "./camp/records";
 import { SaveBox } from "./camp/SaveBox";
-import { armoryShelves, unlockShelves, type Shop } from "./camp/shop";
+import { armoryShelves, unlockShelves } from "./camp/shop";
 import { Showcase, type Shelf } from "./camp/Showcase";
+import { pieceTileId, smithyShelves, type Smithy } from "./camp/smithy";
 import { button, el } from "./dom";
+import { materials } from "./gearUi";
 
-type Tab = "armory" | "unlocks" | "achievements" | "codex" | "records";
+type Tab = "armory" | "smithy" | "unlocks" | "achievements" | "codex" | "records";
 const TABS: readonly { id: Tab; name: string; art: PixelArt }[] = [
   { id: "armory", name: "軍備", art: MENU_ICONS.anvil },
+  { id: "smithy", name: "工匠", art: MATERIAL_ICONS.hammer },
   { id: "unlocks", name: "解鎖", art: MENU_ICONS.key },
   { id: "achievements", name: "成就", art: MENU_ICONS.trophy },
   { id: "codex", name: "圖鑑", art: PASSIVE_ICONS.learning },
@@ -23,8 +27,8 @@ const TABS: readonly { id: Tab; name: string; art: PixelArt }[] = [
 ];
 
 /**
- * The camp between runs: spend war merit on armory levels and unlocks, look through achievements, codex and
- * records, and carry the save to another browser. Everything is a picture on a tile; the one chosen is
+ * The camp between runs: spend war merit on armory levels and unlocks, have the craftsman make equipment, look
+ * through achievements, codex and records, and carry the save to another browser. Everything is a picture on a tile; the one chosen is
  * described beside them. Enter sets out on a run, Esc goes back.
  */
 export class CampScreen {
@@ -34,15 +38,17 @@ export class CampScreen {
   private readonly tabs = new Map<Tab, HTMLButtonElement>();
   private readonly books = new Map<BookId, HTMLButtonElement>();
   private readonly bookRow: HTMLDivElement;
+  /** The craftsman's materials. */
+  private readonly means: HTMLDivElement;
   private readonly body: HTMLDivElement;
   private readonly page: HTMLDivElement;
   private readonly showcase: Showcase;
   private readonly saves: SaveBox;
-  private readonly shop: Shop;
+  private readonly shop: Smithy;
   private tab: Tab = "armory";
   private book: BookId = "enemies";
-  /** The tile chosen last on each set of shelves. */
-  private readonly chosen = new Map<string, string>();
+  /** The tile chosen last on each set of shelves (at the craftsman's: he says what he is for). */
+  private readonly chosen = new Map([["smithy", "craftsman"]]);
 
   constructor(
     parent: HTMLElement,
@@ -80,6 +86,8 @@ export class CampScreen {
         this.switch(this.bookRow, name, art, () => (this.book = id)),
       );
 
+    this.means = el(panel, "div", "camp-means");
+
     this.body = el(panel, "div", "camp-body");
     this.showcase = new Showcase(this.body, (id) => {
       this.sound?.play("uiMove");
@@ -90,10 +98,22 @@ export class CampScreen {
     this.shop = {
       progress,
       portraits,
-      buy: (purchase) => {
+      fresh: 0,
+      buy: (purchase, next) => {
         if (!purchase()) return;
         this.sound?.play("uiPick");
+        if (next) this.chosen.set(this.shelfKey, next);
         this.render();
+      },
+      make: (id) => {
+        const piece = progress.makeGear(id);
+        if (!piece) return;
+        this.sound?.play("forge");
+        this.shop.fresh = piece.no;
+        this.chosen.set(this.shelfKey, pieceTileId(piece.no));
+        this.render();
+        this.showcase.reveal();
+        this.shop.fresh = 0;
       },
     };
 
@@ -157,6 +177,7 @@ export class CampScreen {
 
   private shelves(): Shelf[] | null {
     if (this.tab === "armory") return armoryShelves(this.shop);
+    if (this.tab === "smithy") return smithyShelves(this.shop);
     if (this.tab === "unlocks") return unlockShelves(this.shop);
     if (this.tab === "achievements") return achievementShelves(this.progress, this.portraits);
     if (this.tab === "codex") return codexShelves(this.book, this.progress, this.portraits);
@@ -168,6 +189,10 @@ export class CampScreen {
     for (const [id, b] of this.tabs) b.classList.toggle("on", id === this.tab);
     for (const [id, b] of this.books) b.classList.toggle("on", id === this.book);
     this.bookRow.style.display = this.tab === "codex" ? "flex" : "none";
+    this.means.style.display = this.tab === "smithy" ? "flex" : "none";
+    this.means.replaceChildren();
+    const { iron, core } = this.progress.data.forge;
+    materials(this.means, iron.toLocaleString("en-US"), core);
     const shelves = this.shelves();
     this.body.style.display = shelves ? "flex" : "none";
     this.page.style.display = shelves ? "none" : "flex";

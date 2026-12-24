@@ -12,6 +12,7 @@
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
+import type { WornGear } from "../../content/gear";
 import type { HeroId } from "../../content/heroes";
 import type { FallenBanner } from "../../content/legacy";
 import type { StageId } from "../../content/stages";
@@ -37,6 +38,8 @@ export interface PlayJob {
   generals?: boolean;
   /** 異界裂縫 open, and the bot goes through. */
   rifts?: boolean;
+  /** 裝備 the hero sets out with. */
+  gear?: readonly WornGear[];
 }
 
 interface Pending {
@@ -80,6 +83,7 @@ export class SimPool {
       !!job.onFoot,
       !!job.generals,
       !!job.rifts,
+      job.gear ?? [],
     ]);
     let result = this.played.get(key);
     if (!result) {
@@ -98,6 +102,7 @@ export class SimPool {
                 job.onFoot,
                 job.generals,
                 job.rifts,
+                job.gear,
               ),
             )
           : new Promise<RunResult>((resolve, reject) => {
