@@ -289,6 +289,13 @@ renderer.setAnimationLoop
     - 畫面和聲音：`src/render/PloyView.ts`（旗、鳥、會呼吸的寶箱、城門與彈琴的人、鐵鍊、火）、`ploySpectacles.ts`、`src/feel/ployResponses.ts`、`src/ui/PloyHud.ts`（卷軸、倒數、錦囊）、`src/fxPreview/PloyShow.ts`（圖鑑）。`BlobShadows.crowd` 照 `Ploys.shadows` 畫影子，`EnemyModels.update` 的 `plain` 藏起演戲者的精英標記。
     - 遇過、識破與開過的錦囊存在 `SaveData.ploys`（`src/meta/ploys.ts`），舊存檔讀成空的。
     - 模擬：`SIM_PLOYS=none|fool|sage`（不來、完全看不懂、全都看得懂；預設一半一半），`src/game/ploys.sim.test.ts` 比較四種。
+  - 遠征：
+    - 規則：`src/content/march.ts`（站的種類、強度、文字）、`src/game/march/Route.ts`（由種子畫出疆土、落點與不交叉的道路）、`March.ts`（一站的開始、等待、收場與下一站）。`Session` 只負責把這一局搬到那個戰場（`layField`）與出題：地圖是一種抽卡（`draft === "road"`），紮營是另一種（`draft === "rest"`），所以鍵盤、手把、機器人與測試都走 `session.choose`。
+    - `March.stage` 是「這一站當下的戰場」：借用原戰場的兵種表，時間換成一站的長度，強度照走到第幾站。`enemiesAt(stop)` 列出可能出現的敵人，讓模型在走路的時候先載入。
+    - 輿圖：`src/render/mapPaint.ts` 算出紙、疆土的水彩、地形筆觸與道路，全部是像素點，不用圖檔；地形會避開落點、道路與地名。`src/ui/MarchMap.ts` 放上可以點的落點、英雄與說明，直立的手機上地圖由下往上走。繪卷用同一套畫法（`paintChart`）。
+    - 畫面與聲音：`src/ui/MarchHud.ts`（倒數旁的圖示與九個小點）、`src/ui/marchTrail.ts`（結算的一排站）、`src/render/marchSpectacles.ts`、`src/feel/marchResponses.ts`，樣式在 `src/march.css`。
+    - 存檔：`SaveData.march`（`src/meta/march.ts`）記出征、完成、最遠與累計站數，以及上次是不是選遠征。
+    - 模擬：`PlayJob.march`（走哪些戰場、偏好哪種站），`src/game/march.sim.test.ts`。
   - 亡者大軍（巫妖王的特性）：
     - 規則：`src/content/risen.ts`（數值）、`src/game/Risen.ts`（誰站起來、何時炸開、傷害記成 `risen`）。`src/game/Pack.ts` 是一群「站在英雄這邊、長得像小兵」的人形：追擊、出手、彼此隔開，異象「亡者倒戈」也用它。
     - 掛鉤：`HeroDef.raises` 打開；`Session` 在有人倒下時呼叫 `risen.fell()`；`EnemySwarm.lure` 讓附近的敵人改追亡者（只在場上有亡者時才掛上）。

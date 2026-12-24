@@ -38,8 +38,10 @@ export class Omens {
   ids: readonly OmenId[] = OMEN_IDS;
 
   private seed = 0;
-  /** None in this run: the first one of a new save, while the lessons show. */
+  /** None comes by itself in this run: the first one of a new save, while the lessons show, or 遠征. */
   private calm = true;
+  /** The one announced was called (遠征), and has no place in the schedule. */
+  private called = false;
   private schedule = new OmenSchedule(0);
   /** When the battlefield's own bosses arrive. */
   private bosses: number[] = [];
@@ -147,6 +149,13 @@ export class Omens {
       this.rule!.update(c);
       return;
     }
+    if (this.called) {
+      this.left -= dt;
+      if (this.left > 0) return;
+      this.called = false;
+      this.begin();
+      return;
+    }
     if (this.calm) return;
     const { schedule } = this;
     // Set ahead past it (tests, the bench): that one is gone.
@@ -182,6 +191,13 @@ export class Omens {
     return this.phase !== "idle" || (!this.calm && this.schedule.at - OMEN.lead < until);
   }
 
+  /** Omen `id` has been waiting here (遠征): it is announced now, and comes like any other. */
+  call(id: OmenId): void {
+    this.stop();
+    this.announce(id);
+    this.called = true;
+  }
+
   /** Bring omen `id` down now, whatever the schedule says (tests, the gallery, the console). */
   summon(id: OmenId): void {
     this.stop();
@@ -197,6 +213,7 @@ export class Omens {
       this.rule = null;
     }
     this.phase = "idle";
+    this.called = false;
     this.id = null;
     this.left = 0;
     this.c.t = 0;

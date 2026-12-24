@@ -37,6 +37,14 @@ function calledBy(id: EnemyId): readonly EnemyId[] {
   return [];
 }
 
+/** `ids`, and whoever those can call, and those again. */
+export function withCalled(ids: readonly EnemyId[]): EnemyId[] {
+  // A set grows while it is walked, so whoever is called is asked in turn whom it calls.
+  const out = new Set(ids);
+  for (const id of out) for (const called of calledBy(id)) out.add(called);
+  return [...out];
+}
+
 /**
  * Every enemy a run on `stage` can meet: its waves and events, in endless mode the bosses of the
  * other stages won, and whoever those summon. The earliest arrivals come first.
@@ -48,9 +56,5 @@ export function stageEnemies(stage: StageId, endless = false, cleared: readonly 
     ...events.map((e) => ({ at: e.at, ids: [e.enemy] })),
   ].toSorted((a, b) => a.at - b.at);
   const plan = endless ? endlessPlan(stage, cleared) : null;
-  const out = new Set<EnemyId>(arrivals.flatMap((a) => a.ids));
-  for (const id of [...(plan?.elites ?? []), ...(plan?.bosses ?? [])]) out.add(id);
-  // A set grows while it is walked, so whoever is called is asked in turn whom it calls.
-  for (const id of out) for (const called of calledBy(id)) out.add(called);
-  return [...out];
+  return withCalled([...arrivals.flatMap((a) => a.ids), ...(plan?.elites ?? []), ...(plan?.bosses ?? [])]);
 }

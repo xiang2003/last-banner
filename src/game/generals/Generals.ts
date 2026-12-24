@@ -207,6 +207,13 @@ export class Generals implements Captain {
     this.unsaid = `${generalName(this.id)}：「${GENERALS[this.id].line}」`;
   }
 
+  /** The hero has gone on to another field (遠征): he comes along, whoever still kneels does not. */
+  follow(): void {
+    this.offer = null;
+    this.drop();
+    this.join();
+  }
+
   /** A step of the run, once the hero has moved. */
   update(dt: number, now: number): void {
     this.now = now;

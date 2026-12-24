@@ -9,6 +9,7 @@ import { GEAR_ICONS, MATERIAL_ICONS, SLOT_ICONS } from "./gearIcons";
 import { SYNERGY_ICONS, type PixelArt } from "./icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "./loadoutIcons";
 import { BAG_ICON, FAN_ICON, PLOY_ICONS } from "./ployIcons";
+import * as marchIcons from "./marchIcons";
 import { MENU_ICONS, mainColour, recoloured } from "./menuIcons";
 import { seededRng } from "../util/rng";
 
@@ -32,6 +33,13 @@ describe("icons", () => {
 
   it("the menus' and the cards' drawings are well-formed", () => {
     expect([MENU_ICONS, CURSE_ICONS, BOOST_ICONS, BLESSING_ICONS].flatMap(flawsOf)).toEqual([]);
+  });
+
+  it("the map's drawings are well-formed", () => {
+    const { SWORDS_ICON, HORNS_ICON, MARCH_ICON, COMPASS } = marchIcons;
+    expect(flawsOf({ SWORDS_ICON, HORNS_ICON, MARCH_ICON, COMPASS })).toEqual([]);
+    for (const [stage, glyphs] of Object.entries(marchIcons.LAND_GLYPHS))
+      expect(glyphs.flatMap((art, k) => flaws(`${stage} ${k}`, art))).toEqual([]);
   });
 
   it("equipment and what it is made of are drawn well, and no two pieces alike", () => {

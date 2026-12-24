@@ -132,6 +132,11 @@ export class Relics {
     return this.picked;
   }
 
+  /** They have come along to another field (遠征): all of them lie at (x, z). */
+  gather(x: number, z: number): void {
+    for (const r of this.list) [r.x, r.z] = [x, z];
+  }
+
   /** Take every relic off the field; the function returned puts them back (通天塔). */
   putAside(): () => void {
     const kept = this.list.splice(0);

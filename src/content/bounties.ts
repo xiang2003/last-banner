@@ -16,6 +16,7 @@ import { TORN_FLAG } from "./legacy";
 import { RIVAL_ICON } from "./rivals";
 import { WEAPON_ICONS } from "./loadoutIcons";
 import { MENU_ICONS } from "./menuIcons";
+import { MARCH_ICON } from "./marchIcons";
 import { FAN_ICON } from "./ployIcons";
 import { isMount, mountName, type MountId } from "./mounts";
 import { RANKS } from "./ranks";
@@ -46,6 +47,7 @@ export const BOUNTY_GOALS = {
   forms: 2,
   recruits: 4,
   schemes: 2,
+  stops: 5,
   /** The hard ones: more kills than a run of ten minutes has, the boss down so soon (s), and so long in endless mode (min). */
   slaughter: 5000,
   swift: 15,
@@ -92,6 +94,8 @@ export interface BountyCamp {
   /** Where a banner of the player's lies, and where a 宿敵 waits. */
   banners: readonly StageId[];
   rivals: readonly StageId[];
+  /** 遠征 can set out. */
+  march: boolean;
 }
 
 interface Kind {
@@ -195,7 +199,8 @@ const KINDS: Readonly<Record<string, Kind>> = {
         text: `在${name}獲勝`,
         art: { kind: "enemy", id: finalBoss },
         goal: 1,
-        count: yes((r) => won(r) && r.stage === id),
+        // (A march that ends there has come from elsewhere.)
+        count: yes((r) => won(r) && !r.march && r.stage === id),
       };
     },
   },
@@ -261,6 +266,28 @@ const KINDS: Readonly<Record<string, Kind>> = {
     goal: G.schemes,
     count: (r) => (r.ploys ?? []).filter(({ outcome }) => outcome === "seen").length,
   }),
+  march: {
+    tier: 1,
+    subjects: (camp) => (camp.march ? always() : []),
+    poster: () => ({
+      name: "行軍",
+      text: `一次遠征走過 ${G.stops} 站`,
+      art: MARCH_ICON,
+      goal: G.stops,
+      count: (r) => r.march?.stops ?? 0,
+    }),
+  },
+  marchEnd: {
+    tier: 2,
+    subjects: (camp) => (camp.march ? always() : []),
+    poster: () => ({
+      name: "遠征功成",
+      text: "走完一次遠征",
+      art: MARCH_ICON,
+      goal: 1,
+      count: yes((r) => r.won && r.march),
+    }),
+  },
   stars: {
     tier: 1,
     subjects: always,
@@ -348,7 +375,9 @@ const KINDS: Readonly<Record<string, Kind>> = {
         text: `在${name}，首領登場 ${G.swift} 秒內打倒他`,
         art: { kind: "enemy", id: finalBoss },
         goal: 1,
-        count: yes((r) => r.won && r.stage === id && r.seconds <= masterAt(id as StageId) + G.swift),
+        count: yes(
+          (r) => r.won && !r.march && r.stage === id && r.seconds <= masterAt(id as StageId) + G.swift,
+        ),
       };
     },
   },
@@ -417,4 +446,5 @@ export const FULL_CAMP: BountyCamp = {
   floor: 20,
   banners: STAGE_IDS,
   rivals: STAGE_IDS,
+  march: true,
 };

@@ -125,6 +125,15 @@ export class Challenge {
     else if (this.left <= 0) this.leave(i, "drawn", now);
   }
 
+  /** `id` has been waiting here (遠征): he calls the hero out now. */
+  summon(id: GeneralId): void {
+    if (!this.enabled) return;
+    this.stop();
+    this.id = id;
+    this.end = null;
+    this.call();
+  }
+
   /** Whoever has `uid` has fallen. True when it was he: the duel is won. */
   fell(uid: number): boolean {
     if (!this.is(uid)) return false;

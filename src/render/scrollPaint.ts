@@ -60,6 +60,8 @@ export interface ScrollFacts {
   seconds: number;
   kills: number;
   date: Date;
+  /** A march: whose seat it led to, and the stops left behind. */
+  march?: { goal: StageId; stops: number };
 }
 
 /** One of its pictures, and the words beside it. */
@@ -68,6 +70,8 @@ export interface Leaf<P> {
   /** On the run's clock (s). */
   at: number;
   picture: P;
+  /** It is a drawing already, and goes on the scroll as it is. */
+  drawn?: boolean;
 }
 
 /** All there is on a scroll. */
@@ -196,6 +200,20 @@ function seal(ctx: Ctx, text: string, x: number, y: number, seed: number): void 
   ctx.restore();
 }
 
+/** A picture of the field painted over with a brush. */
+function inInk(picture: HTMLCanvasElement, seed: number): HTMLCanvasElement {
+  const { width, height } = picture;
+  const from = picture.getContext("2d")!.getImageData(0, 0, width, height);
+  const leaf = document.createElement("canvas");
+  leaf.width = width;
+  leaf.height = height;
+  const ctx = leaf.getContext("2d")!;
+  const dots = ctx.createImageData(width, height);
+  dots.data.set(paint(from.data, width, height, seed));
+  ctx.putImageData(dots, 0, 0);
+  return leaf;
+}
+
 /** The whole scroll of a run, `scale` times its size: read from the right to the left, as it is unrolled. */
 export function paintScroll({ facts, leaves }: Tale<HTMLCanvasElement>, scale = 1): HTMLCanvasElement {
   const widths = leaves.map(({ picture }) => picture.width * DOT + WORDS + GAP);
@@ -211,29 +229,26 @@ export function paintScroll({ facts, leaves }: Tale<HTMLCanvasElement>, scale = 
   hills(ctx, long, HILLS[facts.stage], seed);
 
   let right = long - END;
-  column(ctx, scrollTitle(STAGES[facts.stage].name), right - 58, SILK + 26, 46);
-  const how = `${facts.rank > 0 ? `${inWords(facts.rank)}階戰旗` : ""}${facts.endless ? "無盡" : ""}`;
+  const { march } = facts;
+  const title = march ? `遠征${STAGES[march.goal].name}` : scrollTitle(STAGES[facts.stage].name);
+  column(ctx, title, right - 58, SILK + 26, 46);
+  const how = march
+    ? `走過${inWords(march.stops)}站`
+    : `${facts.rank > 0 ? `${inWords(facts.rank)}階戰旗` : ""}${facts.endless ? "無盡" : ""}`;
   const { name } = heroDef(facts.hero);
   column(ctx, name, right - 118, SILK + 44, 24);
   if (how) column(ctx, how, right - 118, SILK + 64 + name.length * 26, 18, RED);
   column(ctx, dateInWords(facts.date), right - 158, SILK + 44, 16, "#6a5546");
   right -= TITLE;
 
-  leaves.forEach(({ title, at, picture }, i) => {
+  leaves.forEach(({ title: said, at, picture, drawn }, i) => {
     const { width, height } = picture;
-    const from = picture.getContext("2d")!.getImageData(0, 0, width, height);
-    const painted = paint(from.data, width, height, seed + i);
-    const leaf = document.createElement("canvas");
-    leaf.width = width;
-    leaf.height = height;
-    const dots = leaf.getContext("2d")!.createImageData(width, height);
-    dots.data.set(painted);
-    leaf.getContext("2d")!.putImageData(dots, 0, 0);
+    const leaf = drawn ? picture : inInk(picture, seed + i);
     const top = SILK + (PAPER - height * DOT) / 2;
     ctx.drawImage(leaf, right - WORDS - width * DOT, top, width * DOT, height * DOT);
-    column(ctx, title, right - 20, SILK + 30, title.length > 9 ? 25 : 28);
-    // (The first one is where the clock begins.)
-    if (i > 0) column(ctx, clockInWords(at), right - 47, SILK + 62, 15, RED);
+    column(ctx, said, right - 20, SILK + 30, said.length > 9 ? 25 : 28);
+    // (The first one is where the clock begins, and a map has none.)
+    if (i > 0 && at > 0) column(ctx, clockInWords(at), right - 47, SILK + 62, 15, RED);
     right -= widths[i];
   });
 

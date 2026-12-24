@@ -299,6 +299,7 @@ export function play(
   rival: Rival | null = null,
   steed?: Steed,
   ploys = process.env.SIM_PLOYS as PlayJob["ploys"],
+  march?: PlayJob["march"],
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
@@ -325,7 +326,8 @@ export function play(
   const calm = wanted === "none";
   if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => wanted.split(",").includes(id));
   if (ploys === "none") session.ploys.ids = [];
-  const mode = { rank, daily: null, calm };
+  if (ploys === "none") session.march.ploys = [];
+  const mode = { rank, daily: null, calm, march: march?.over };
   session.restart({ ...boosts, gear, steed }, heroId, stageId, endless, mode, banner, rival);
   const { colossus, mounts } = session;
   colossus.enabled = process.env.SIM_COLOSSUS !== "none";
@@ -362,6 +364,7 @@ export function play(
   let lookAt = 0;
   const bot = new Bot(seed);
   if (ploys) bot.wits = ploys === "sage" ? "all" : "none";
+  bot.likes = march?.likes ?? [];
   /** When each fused skill was made (seconds), by the weapon whose slot it took. */
   const fusedAt = new Map<string, number>();
   bot.towerAt = towerAt;
@@ -571,5 +574,6 @@ export function playJob(job: PlayJob): RunResult {
     job.rival,
     job.steed,
     job.ploys,
+    job.march,
   );
 }

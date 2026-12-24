@@ -7,6 +7,7 @@ import { dailyCurseText, dailyFor } from "../content/daily";
 import type { WornGear } from "../content/gear";
 import { HEROES, type HeroId } from "../content/heroes";
 import { generalName, type GeneralId } from "../content/generals";
+import { STOPS } from "../content/march";
 import { mountName, type MountId } from "../content/mounts";
 import { rankName } from "../content/ranks";
 import { RIFTS } from "../content/rifts";
@@ -17,6 +18,7 @@ import { BAGS, type BagId } from "../content/ploys";
 import { BLESSINGS } from "../content/tower";
 import { PASSIVES, WEAPONS, type WeaponId } from "../content/upgrades";
 import { dps, type MeterRow } from "../game/DamageMeter";
+import type { March } from "../game/march/March";
 import type { Session } from "../game/Session";
 import type { RiftRecord } from "../game/rift/Rift";
 import { STAR_SOURCE } from "../game/tower/laws";
@@ -56,12 +58,14 @@ function keptForm(s: Session, id: WeaponId): FormId | undefined {
 
 /** How the run ended, as the end panel's title. */
 export function endTitle(s: Session): string {
-  return s.state === "won" ? "勝利！" : s.hasRetreated ? "撤退" : "陣亡";
+  if (s.state === "won") return s.march.on ? "遠征完成！" : "勝利！";
+  return s.hasRetreated ? "撤退" : "陣亡";
 }
 
 /** What set the run apart from a plain one, or "". */
 export function modeName(s: Session): string {
   if (s.mode.daily) return `每日挑戰 ${s.mode.daily.date}`;
+  if (s.march.on) return "遠征";
   const flags = s.mode.rank > 0 ? [rankName(s.mode.rank)] : [];
   return [...(s.endless ? ["無盡"] : []), ...flags].join("・");
 }
@@ -69,6 +73,12 @@ export function modeName(s: Session): string {
 /** How far the run got in 通天塔. */
 export function towerText({ cleared, fell }: TowerRecord): string {
   return fell > 0 ? `通天塔 第 ${fell} 層（通過 ${cleared} 層）` : `通天塔 通過 ${cleared} 層`;
+}
+
+/** The way a march took: every stop it came to, and what waited there. */
+function marchText({ path }: March): string[] {
+  const way = path.map(({ name, kind }) => `${name}（${STOPS[kind].name}）`);
+  return way.length > 0 ? [`路線：${way.join("→")}`] : [];
 }
 
 /** How a visit to another world went. */
@@ -129,6 +139,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
     `${HEROES[s.heroId].name}・${STAGES[s.stageId].name}${mode && `（${mode}）`}`,
     `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}${outcome ? `　戰功 ${outcome.merit}` : ""}`,
   ];
+  if (s.march.on) lines.push(...marchText(s.march));
   if (s.tower.record) lines.push(towerText(s.tower.record));
   lines.push(...s.rift.past.map(riftText));
   lines.push(...rivalText(s.vendetta.record(s.state === "dead" ? [] : null)));

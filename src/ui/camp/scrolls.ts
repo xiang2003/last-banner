@@ -15,12 +15,12 @@ export function scrollRow(
   open: (scroll: KeptScroll) => void,
 ): void {
   for (const scroll of scrolls) {
-    const { hero, stage, ending, seconds, kills, date } = scroll.facts;
+    const { hero, stage, ending, seconds, kills, date, march } = scroll.facts;
     const kept = button(row, "kept-scroll", "", () => open(scroll));
     kept.title = `${heroDef(hero).name}・${clock(seconds)}・擊殺 ${kills.toLocaleString("en-US")}・${date.toLocaleDateString("zh-TW")}`;
     const roll = el(kept, "span", "kept-roll");
     roll.style.setProperty("--silk", SILKS[stage][0]);
-    el(roll, "span", "kept-name", STAGES[stage].name);
+    el(roll, "span", "kept-name", march ? "遠征" : STAGES[stage].name);
     el(roll, "span", "kept-seal", EPILOGUES[ending].mark);
     portrait(kept, portraits, { kind: "hero", id: hero });
   }

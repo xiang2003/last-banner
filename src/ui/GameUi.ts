@@ -14,6 +14,7 @@ import type { Floor } from "../content/tower";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Army } from "../game/army/Army";
 import type { Soldier } from "../game/army/Soldier";
+import type { Stop } from "../game/march/Route";
 import type { Offer } from "../game/progression";
 import type { Session } from "../game/Session";
 import type { SoundSink } from "../feel/Feel";
@@ -30,6 +31,9 @@ import { draftCard, evolveTitle, turnedCard } from "./draftCard";
 import { bannerLeft, legacyTitle } from "./legacyUi";
 import { rivalNews } from "./rivalUi";
 import { LoadoutBar } from "./LoadoutBar";
+import { MarchHud } from "./MarchHud";
+import { MarchMap, marchTitle } from "./MarchMap";
+import { marchTrail } from "./marchTrail";
 import { version } from "../../package.json";
 import { stamped } from "./bountyUi";
 import { lootLine } from "./gearUi";
@@ -70,6 +74,8 @@ const POINTER_LABEL = 34;
 const MAX_POINTERS = 4;
 /** Seconds before a boss from which the countdown says who it is. */
 const BOSS_SOON = 45;
+/** On a march it says so this long before a stop is over. */
+const CAMP_BREAKS = 10;
 /** Below this share of its HP a soldier's bar turns red. */
 const SOLDIER_LOW = 0.35;
 /** A pointer closer than this (CSS px) to one already placed gives way: they point the same way. */
@@ -223,11 +229,14 @@ export class GameUi {
   }[] = [];
   private armyKey = "";
   private readonly levelUp: HTMLDivElement;
+  private readonly map: MarchMap;
   /** Between a draft's title and its cards: the tutorial's hints go here. */
   readonly draftNote: HTMLDivElement;
   private readonly cards: HTMLDivElement;
   private readonly levelUpTitle: HTMLDivElement;
   private readonly levelUpLine: HTMLDivElement;
+  private readonly way: MarchHud;
+  private readonly trail: HTMLDivElement;
   private readonly countdownText: HTMLSpanElement;
   private readonly formationLabel: HTMLSpanElement;
   private formationIcon: HTMLImageElement;
@@ -258,6 +267,8 @@ export class GameUi {
   recruitModels?: RecruitModels;
   /** Set by main: fetches the models a tower floor needs; null when they are in. */
   floorModels?: (floor: Floor) => Promise<void> | null;
+  /** The same for a stop of 遠征: whoever can come there. */
+  roadModels?: (stop: Stop) => Promise<void> | null;
   /** An arrow on the screen edge points at something. */
   pointing = false;
   private readonly shown = new Map<string, string>();
@@ -295,7 +306,8 @@ export class GameUi {
     this.pauseButton.title = "暫停";
     this.pauseButton.setAttribute("aria-label", "暫停");
     this.countdown = el(top, "div", "ui-countdown");
-    this.countdown.append(hudIcon("crown", "ui-countdown-icon", "首領"));
+    const crown = hudIcon("crown", "ui-countdown-icon", "首領");
+    this.countdown.append(crown);
     this.countdownText = el(this.countdown, "span", "");
     this.bossBar = el(top, "div", "ui-bossbar");
     const bossHead = el(this.bossBar, "div", "ui-bossbar-head");
@@ -346,6 +358,7 @@ export class GameUi {
     this.formation.tabIndex = -1;
     this.formation.addEventListener("mousedown", (e) => e.preventDefault());
     this.tower = new TowerHud(this.root, this.bossBar, this.session);
+    this.way = new MarchHud(this.countdown, crown, this.session);
     this.omen = new OmenHud(this.root, this.countdown, this.session);
     this.ploy = new PloyHud(this.root, this.countdown, this.session);
     this.riftHud = new RiftHud(this.root, this.countdown, this.session);
@@ -357,6 +370,10 @@ export class GameUi {
     this.levelUpTitle = el(draftHead, "div", "ui-modal-title");
     this.levelUpLine = el(draftHead, "div", "ui-draft-line");
     this.draftNote = el(this.levelUp, "div", "ui-draft-note");
+    this.map = new MarchMap(this.levelUp, this.session, this.portraits, {
+      light: (index) => this.lightCard(index),
+      pick: (index) => this.pick(index),
+    });
     this.cards = el(this.levelUp, "div", "ui-cards");
     this.tools = el(this.levelUp, "div", "ui-tools");
     this.takeButton = button(this.tools, "menu-button primary", "收下", () => this.takeAll(), "Enter");
@@ -367,6 +384,7 @@ export class GameUi {
     this.gameOver = el(this.root, "div", "ui-modal ui-gameover");
     this.endTitle = el(this.gameOver, "div", "ui-modal-title");
     this.summary = el(this.gameOver, "div", "ui-summary");
+    this.trail = el(this.gameOver, "div", "ui-trail");
     const endBody = el(this.gameOver, "div", "ui-end-body");
     this.statsBox = el(endBody, "div", "ui-stats");
     this.meritBox = el(endBody, "div", "ui-merit");
@@ -494,7 +512,14 @@ export class GameUi {
 
     this.levelUp.style.display = s.state === "levelup" ? "flex" : "none";
     if (s.state === "levelup" && this.shownOffers !== s.offers) this.renderCards();
-    if (s.state !== "levelup") this.banishing = false;
+    if (s.state !== "levelup") {
+      this.banishing = false;
+      this.root.classList.remove("mapping");
+    } else if (s.draft === "road") {
+      this.map.update();
+      const marked = [...this.cards.children].findIndex((c) => c.classList.contains("pad-at"));
+      if (marked >= 0) this.lightCard(marked);
+    }
 
     this.updateStage();
 
@@ -512,6 +537,7 @@ export class GameUi {
       );
       if (!this.statsShown) {
         this.renderStats();
+        marchTrail(this.trail, s.march.path, !won);
         this.copyButton.textContent = COPY_LABEL;
         this.recordText.style.display = "none";
       }
@@ -595,7 +621,7 @@ export class GameUi {
     this.countdown.style.display = bossIn > 0 ? "" : "none";
     // Who comes is worth words only once it is near.
     const time = clock(Math.ceil(bossIn));
-    const soon = bossIn <= BOSS_SOON;
+    const soon = bossIn <= (s.march.leftAt(s.elapsed) > 0 ? CAMP_BREAKS : BOSS_SOON);
     this.countdown.classList.toggle("soon", soon);
     this.countdown.title = s.countdownLabel;
     this.set(this.countdownText, "countdown", soon ? `${s.countdownLabel} ${time}` : time);
@@ -612,6 +638,7 @@ export class GameUi {
       this.bossBar.classList.toggle("warded", bar.invulnerable);
     }
     this.tower.update();
+    this.way.update();
     this.omen.update();
     this.ploy.update();
     this.riftHud.update();
@@ -910,7 +937,7 @@ export class GameUi {
                       ? evolveTitle(s, s.evolving!)
                       : "升級！選擇一項";
     // A word in large, and what to do in small.
-    const [word, line = ""] = (towerTitle(s) ?? legacyTitle(s) ?? title).split("！");
+    const [word, line = ""] = (towerTitle(s) ?? legacyTitle(s) ?? marchTitle(s) ?? title).split("！");
     this.levelUpTitle.textContent = word;
     this.levelUpLine.textContent = line;
     this.levelUp.classList.toggle("tower", s.draft === "tower");
@@ -923,6 +950,10 @@ export class GameUi {
     this.levelUp.classList.toggle("promote", promote);
     this.levelUp.classList.toggle("fuse", s.draft === "fuse");
     this.levelUp.classList.toggle("inherit", s.draft === "inherit");
+    this.levelUp.classList.toggle("road", s.draft === "road");
+    this.levelUp.classList.toggle("rest", s.draft === "rest");
+    // The map covers the field up to the clock.
+    this.root.classList.toggle("mapping", s.draft === "road");
     this.draftShownAt = performance.now();
     this.turning = null;
     this.renderTools();
@@ -930,13 +961,26 @@ export class GameUi {
     s.offers.forEach((offer, i) => {
       const card = draftCard(this.cards, offer, i, s, this.portraits);
       card.style.animationDelay = `${i * (chest ? GIFT_STAGGER : CARD_STAGGER)}s`;
-      card.addEventListener("mouseenter", () => this.sound?.play("uiMove"));
+      card.addEventListener("mouseenter", () => {
+        this.sound?.play("uiMove");
+        this.lightCard(i);
+      });
+      card.addEventListener("focus", () => this.lightCard(i));
       card.addEventListener("click", () => {
         // A finger still on the screen from steering must not pick a card that just appeared under it.
         if (performance.now() - this.draftShownAt < TAP_GUARD_MS) return;
         this.pick(i);
       });
     });
+    if (s.draft === "road") this.map.show();
+    else this.map.hide();
+  }
+
+  /** On the map a card and the road to where it leads light up together. */
+  private lightCard(index: number): void {
+    if (this.session.draft !== "road") return;
+    [...this.cards.children].forEach((c, i) => c.classList.toggle("lit", i === index));
+    this.map.light(index);
   }
 
   private pick(index: number): void {
@@ -948,6 +992,13 @@ export class GameUi {
       return;
     }
     if (this.awaitModel(index) || this.turnOver(index)) return;
+    if (this.session.draft === "road") {
+      // The hero walks there first.
+      const { offers } = this.session;
+      if (!this.map.walks) this.sound?.play("marchDrum");
+      this.map.go(index, () => this.session.offers === offers && this.session.choose(index));
+      return;
+    }
     this.sound?.play("uiPick");
     this.session.choose(index);
   }
@@ -997,7 +1048,9 @@ export class GameUi {
     const loading =
       offer.kind === "tower"
         ? offer.go && this.floorModels?.(offer.floor)
-        : models && !models.ready(ids) && models.load(ids);
+        : offer.kind === "road"
+          ? this.roadModels?.(offer.stop)
+          : models && !models.ready(ids) && models.load(ids);
     if (!loading) return false;
     for (const c of this.cards.children) c.classList.toggle("fetching", c === card);
     void loading.then(() => {
@@ -1033,7 +1086,9 @@ export class GameUi {
     const s = this.session;
     const { rerolls, banishes } = s.boosts;
     const gift = s.draft === "chest";
-    this.tools.style.display = gift || rerolls > 0 || banishes > 0 ? "flex" : "none";
+    // (Neither a road nor a night in the camp comes out of a bag.)
+    const drawn = s.draft !== "road" && s.draft !== "rest";
+    this.tools.style.display = gift || (drawn && (rerolls > 0 || banishes > 0)) ? "flex" : "none";
     this.takeButton.style.display = gift ? "" : "none";
     this.rerollButton.style.display = rerolls > 0 && !gift ? "" : "none";
     toolLabel(this.rerollButton, MENU_ICONS.dice, `重抽 ×${s.rerolls}`, "R", "X");

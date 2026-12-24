@@ -34,6 +34,8 @@ import {
   type WeaponId,
 } from "../content/upgrades";
 import { shuffled, weightedOrder, type Rng } from "../util/rng";
+import { RESTS, STOPS, type RestId } from "../content/march";
+import type { Stop } from "./march/Route";
 import { Roster } from "./army/Roster";
 import { describeFusion, fuse, fusionCards, recipeWeights, remnantsOf, type Remnant } from "./fusion";
 import { describeHeirloom, heirlooms, inherit, type Heirloom, type InheritOffer } from "./inheritance";
@@ -78,7 +80,9 @@ export type DraftKind =
   | "fuse"
   | "tower"
   | "blessing"
-  | "inherit";
+  | "inherit"
+  | "road"
+  | "rest";
 
 /** Whether `kind` is one of the camp's opening drafts. */
 export function isOpeningDraft(kind: DraftKind): kind is "startSoldier" | "startSkill" {
@@ -124,7 +128,10 @@ export type Offer =
   /** 塔之恩賜. */
   | { kind: "blessing"; id: BlessingId }
   /** 殘旗遺志: a weapon, a soldier or a passive of the army that fell here before. */
-  | InheritOffer;
+  | InheritOffer
+  /** 遠征: the road to one of the stops ahead, and what a night in the camp is spent on. */
+  | { kind: "road"; stop: Stop }
+  | { kind: "rest"; id: RestId };
 
 /**
  * A corruption draft: up to `CORRUPTION.choices` curses not taken yet, then a refuse card; empty
@@ -563,6 +570,12 @@ export function describeOffer(offer: Offer): {
     const tag = offer.into ? `${fusionDef(offer.into).name}・殘響` : `${WEAPONS[offer.id].name}・進化`;
     return { title: form.name, tag, text: form.blurb };
   }
+  if (offer.kind === "road") {
+    const { kind, name } = offer.stop;
+    return { title: name, tag: STOPS[kind].name, text: STOPS[kind].text, note: STOPS[kind].gain };
+  }
+  if (offer.kind === "rest")
+    return { title: RESTS[offer.id].name, tag: "過一夜", text: RESTS[offer.id].text };
   if (offer.kind === "fuse") return describeFusion(offer.id);
   if (offer.kind === "inherit") return describeHeirloom(offer);
   if (offer.kind === "recruit") {

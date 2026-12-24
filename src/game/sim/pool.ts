@@ -17,6 +17,7 @@ import type { Rival } from "../../content/rivals";
 import type { Steed } from "../../content/stable";
 import type { HeroId } from "../../content/heroes";
 import type { FallenBanner } from "../../content/legacy";
+import type { StopKind } from "../../content/march";
 import type { StageId } from "../../content/stages";
 import { playJob, type Picks, type RunResult } from "./run";
 
@@ -48,6 +49,8 @@ export interface PlayJob {
   steed?: Steed;
   /** 三十六計: none is played, or the bot sees through none of them, or through all (else through half). */
   ploys?: "none" | "fool" | "sage";
+  /** 遠征 over these battlefields; the bot takes the first of these kinds a road leads to (else any road). */
+  march?: { over: readonly StageId[]; likes?: readonly StopKind[] };
 }
 
 interface Pending {
@@ -95,6 +98,7 @@ export class SimPool {
       job.rival ?? null,
       job.steed ?? null,
       job.ploys ?? null,
+      job.march ?? null,
     ]);
     let result = this.played.get(key);
     if (!result) {

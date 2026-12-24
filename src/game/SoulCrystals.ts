@@ -68,6 +68,11 @@ export class SoulCrystals {
     this.magnet[k] = 0;
   }
 
+  /** They have come along to another field (遠征): all of them lie at (x, z). */
+  gather(x: number, z: number): void {
+    for (let k = 0; k < this.count; k++) this.meshes[k].position.set(x, 0.5, z);
+  }
+
   /** Take every crystal off the field; the function returned puts them back (通天塔). */
   putAside(): () => void {
     const kept = this.meshes
