@@ -25,6 +25,7 @@ import { PROMOTION_CARDS } from "../content/relics";
 import { BLESSINGS, LAWS, floorRewards, type BlessingId, type Floor } from "../content/tower";
 import {
   AWAKEN,
+  GAMBLE,
   NO_PASSIVES,
   PASSIVES,
   WEAPONS,
@@ -89,10 +90,15 @@ export function draftKindAt(level: number, every: number = ARMY.recruitEvery): "
   return level % every === 0 ? "recruit" : "upgrade";
 }
 
+/** A weapon or a passive, and the level it reaches. */
+export type SkillOffer =
+  { kind: "weapon"; id: WeaponId; level: number } | { kind: "passive"; id: PassiveId; level: number };
+
 /** One level-up card. `level` is the level the item reaches if the card is taken. */
 export type Offer =
-  | { kind: "weapon"; id: WeaponId; level: number }
-  | { kind: "passive"; id: PassiveId; level: number }
+  | SkillOffer
+  /** 蓋牌: a card face down. A die has said already what is under it: a skill so many levels up, or nothing. */
+  | { kind: "gamble"; pips: number; prize: SkillOffer | null }
   /** `star` is the star the new soldier ends up as (> 1 when the card completes a merge). */
   | { kind: "recruit"; id: SoldierId; star: number; isNew: boolean }
   | { kind: "heal"; amount: number }
@@ -169,12 +175,24 @@ export function offerKey(offer: Offer): string | null {
   return null;
 }
 
-/** What the hero carries: weapon and passive levels, and who is in the army. */
+/** The last level a weapon or a passive has. */
+export function maxLevel({ kind, id }: SkillOffer): number {
+  return kind === "weapon" ? WEAPONS[id].levels.length : PASSIVES[id].levels.length;
+}
+
+/** 蓋牌: what a card turned over had under it, in a few words. */
+export function gambleResult({ pips, prize }: Extract<Offer, { kind: "gamble" }>): string {
+  if (!prize) return `擲出 ${pips} 點：落空！下一張至少升兩級`;
+  const { name } = prize.kind === "weapon" ? WEAPONS[prize.id] : PASSIVES[prize.id];
+  return `擲出 ${pips} 點：${name} Lv ${prize.level}`;
+}
+
 /** Whether `offer` raises a weapon or passive the hero already has. */
 export function isRaise(offer: Offer): boolean {
   return (offer.kind === "weapon" || offer.kind === "passive") && offer.level > 1;
 }
 
+/** What the hero carries: weapon and passive levels, and who is in the army. */
 export class Loadout {
   readonly weapons = new Map<WeaponId, number>();
   readonly passives = new Map<PassiveId, number>();
@@ -206,6 +224,9 @@ export class Loadout {
   private leaning: ReadonlyMap<string, number> = new Map();
   /** Endless mode: when upgrades run short, the draft fills with endless boosts. */
   endless = false;
+  /** 蓋牌: an upgrade draft has one more card, face down; and the last one turned over was empty. */
+  gambles = false;
+  private consoled = false;
   /** Endless boosts taken, and how many times each. */
   readonly boosts = new Map<EndlessBoostId, number>();
   /** 塔之恩賜 received, and floors of 通天塔 cleared (some count with them). */
@@ -223,6 +244,7 @@ export class Loadout {
     this.boosts.clear();
     this.blessings.length = 0;
     this.towerFloors = 0;
+    this.consoled = false;
     this.roster.reset();
     this.weapons.set(startingWeapon, 1);
   }
@@ -357,10 +379,29 @@ export class Loadout {
     const size = this.upgradeDraftSize;
     if (this.endless && pool.length < size) {
       const boosts = shuffled(this.endlessCandidates(), rng);
-      return [...this.weighted(pool, rng), ...boosts].slice(0, size);
+      return this.withGamble([...this.weighted(pool, rng), ...boosts].slice(0, size), pool, rng);
     }
     if (pool.length === 0) return [{ kind: "heal", amount: HEAL_OFFER_AMOUNT }];
-    return this.weighted(pool, rng).slice(0, size);
+    return this.withGamble(this.weighted(pool, rng).slice(0, size), pool, rng);
+  }
+
+  /** `draft`, and for who plays it one card more, face down: any skill of `pool`, if possible none that shows. */
+  private withGamble(draft: Offer[], pool: readonly Offer[], rng: Rng): Offer[] {
+    // (The dice are only thrown for the gambler: everybody else's drafts stay as they are.)
+    if (!this.gambles) return draft;
+    const skills = pool.filter((o): o is SkillOffer => o.kind === "weapon" || o.kind === "passive");
+    if (skills.length === 0) return draft;
+    const least = this.consoled ? GAMBLE.consolation : 1;
+    const pips = least + Math.floor(rng() * (7 - least));
+    const levels = GAMBLE.levels[pips - 1];
+    const hidden = skills.filter((o) => !draft.includes(o));
+    const from = hidden.length > 0 ? hidden : skills;
+    // One that can rise that far, if there is any.
+    const roomy = from.filter((o) => maxLevel(o) - o.level + 1 >= levels);
+    const choice = roomy.length > 0 ? roomy : from;
+    const skill = choice[Math.floor(rng() * choice.length)];
+    const level = Math.min(maxLevel(skill), skill.level + levels - 1);
+    return [...draft, { kind: "gamble", pips, prize: levels > 0 ? { ...skill, level } : null }];
   }
 
   /** What a chest raises, a level each: up to three of the weapons and passives the hero has (尋寶符: four). */
@@ -400,7 +441,10 @@ export class Loadout {
   }
 
   apply(offer: Offer): void {
-    if (offer.kind === "weapon") this.weapons.set(offer.id, offer.level);
+    if (offer.kind === "gamble") {
+      this.consoled = offer.prize === null;
+      if (offer.prize) this.apply(offer.prize);
+    } else if (offer.kind === "weapon") this.weapons.set(offer.id, offer.level);
     else if (offer.kind === "passive") this.passives.set(offer.id, offer.level);
     else if (offer.kind === "recruit") this.roster.recruit(offer.id);
     else if (offer.kind === "promote") this.roster.promote(offer.id, offer.from);
@@ -503,6 +547,13 @@ export function describeOffer(offer: Offer): {
     return { title: "拒絕腐化", tag: "維持現狀", text: "不接受詛咒，功勳也不加成" };
   }
   if (offer.kind === "heal") return { title: "急救", tag: "回復", text: `回復 ${offer.amount} 生命` };
+  if (offer.kind === "gamble") {
+    return {
+      title: "蓋著的牌",
+      tag: "隨機技能",
+      text: "擲一顆骰子：1 落空，2–3 升一級，4–5 升兩級，6 升三級",
+    };
+  }
   if (offer.kind === "endless") {
     const boost = ENDLESS_BOOSTS[offer.id];
     return { title: boost.name, tag: `無盡強化 ×${offer.stacks}`, text: boost.text };

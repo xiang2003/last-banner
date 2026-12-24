@@ -692,6 +692,7 @@ function pick(offers: Offer[], session: Session, seed: number): number {
     find((o) => o.kind === "weapon" && favoured.has(o.id) && (owned.has(o.id) || owned.size < 4)),
     find((o) => o.kind === "weapon" && owned.has(o.id)),
     owned.size < 4 ? find((o) => o.kind === "weapon") : -1,
+    find((o) => o.kind === "gamble"),
     find((o) => o.kind === "passive" && DEFENSIVE.has(o.id)),
     find((o) => o.kind === "weapon"),
     find((o) => o.kind === "passive"),

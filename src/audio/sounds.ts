@@ -217,6 +217,35 @@ export const SOUNDS = {
       noise(v, { filter: "bandpass", freq: 1800, to: 5200, q: 2.2, attack: 0.01, decay: 0.09, gain: 0.2 }),
     0.12,
   ),
+  // Bone on stone, and once more as it settles.
+  diceLand: sfx(
+    0.2,
+    3,
+    0.05,
+    (v) => {
+      noise(v, { filter: "bandpass", freq: 1900, q: 3, decay: 0.03, gain: 0.3 });
+      tone(v, { type: "triangle", freq: 340, to: 180, decay: 0.07, gain: 0.15 });
+      noise(v, { filter: "bandpass", freq: 2400, q: 4, at: 0.08, decay: 0.025, gain: 0.15 });
+    },
+    0.12,
+  ),
+  diceSix: sfx(0.35, 2, 0.1, (v) => arpeggio(v, "triangle", [E6, 1567.98], 0.06, 0.18, 0.07)),
+  diceTriple: sfx(1.1, 1, 0.3, (v) => {
+    boom(v, 1.4, 0.8);
+    arpeggio(v, "triangle", [C5, E5, G5, C6, E6], 0.07, 0.34, 0.1);
+  }),
+  diceRoll: sfx(0.3, 2, 0.12, (v) => {
+    noise(v, { filter: "lowpass", freq: 320, to: 70, attack: 0.01, decay: 0.2, gain: 0.3 });
+  }),
+  // A win: a rising run of bells, and coins pouring out after it.
+  windfall: sfx(1.3, 1, 0.4, (v) => {
+    boom(v, 1.2, 0.6);
+    arpeggio(v, "triangle", [C5, G5, C6, E6], 0.06, 0.3, 0.1);
+    for (let k = 0; k < 9; k++) {
+      const freq = 2300 + ((k * 7) % 5) * 260;
+      tone(v, { type: "sine", freq, at: 0.3 + k * 0.075, decay: 0.09, gain: 0.05 });
+    }
+  }),
   quake: sfx(0.7, 2, 0.15, (v) => {
     boom(v, 1.6, 0.9);
     noise(v, { filter: "lowpass", freq: 400, to: 60, attack: 0.02, decay: 0.45, gain: 0.3 });

@@ -39,6 +39,23 @@ export const FUSION_ICONS: Record<FusionId, PixelArt> = {
     ],
     palette: { k: OUTLINE, p: 0x9a48ec, w: 0xf0d8ff, s: 0x6c6070 },
   },
+  // Dice of bone and of jade, falling among sparks of gold.
+  windfall: {
+    rows: [
+      "y....y....y",
+      ".kkkkk...y.",
+      ".kwwwk.y...",
+      ".kwpwkkkkk.",
+      ".kwwwkgggk.",
+      ".kkkkkgpgk.",
+      "y..y.kgggk.",
+      "..y..kkkkk.",
+      ".y..y...y..",
+      "yyy..yyy..y",
+      ".y....y....",
+    ],
+    palette: { k: OUTLINE, w: 0xfff6dc, g: 0x5ae0a4, p: 0x0f3c2c, y: 0xffcf4a },
+  },
   // Blades flying in from every side.
   thousandBlades: {
     rows: [

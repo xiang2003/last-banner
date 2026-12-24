@@ -4,6 +4,7 @@ import { ChainLightning } from "./ChainLightning";
 import { Fireball } from "./Fireball";
 import { FrostNova } from "./FrostNova";
 import { GuardShield } from "./GuardShield";
+import { FateDice } from "./FateDice";
 import { GaleSlash } from "./GaleSlash";
 import { HammerQuake } from "./HammerQuake";
 import { FlameTrail } from "./FlameTrail";
@@ -41,6 +42,8 @@ export function createWeapon(id: WeaponId): Weapon {
       return new GuardShield();
     case "lance":
       return new BreakerLance();
+    case "dice":
+      return new FateDice();
     case "gale":
       return new GaleSlash();
     case "quake":

@@ -116,6 +116,7 @@ export const TITLES: Record<WeaponId, string> = {
   shield: "裂盾者",
   lance: "折槍者",
   gale: "逐風者",
+  dice: "出千者",
   quake: "撼地者",
 };
 
@@ -305,6 +306,20 @@ export const STOLEN_ARTS: Record<WeaponId, Art> = {
     damage: 14,
     length: 16,
     width: 0.8,
+  },
+  dice: {
+    kind: "rain",
+    name: WEAPONS.dice.name,
+    look: "steel",
+    reach: 11,
+    stand: 0.8,
+    every: 0,
+    damage: 12,
+    count: 6,
+    spread: 4.2,
+    radius: 1.5,
+    warn: 0.85,
+    gap: 0.16,
   },
   gale: {
     kind: "rain",

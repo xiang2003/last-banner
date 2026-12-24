@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { PIPS, TOPS } from "./dieFaces";
 import type { VfxUniforms } from "./InstanceRing";
 import { toneOf, type Tone } from "./palette";
 import { Ribbons } from "./Ribbons";
@@ -16,7 +17,7 @@ const BODIES = 96;
 /** Where a shot waits before its first placing, out of sight. */
 const NOWHERE = -50;
 
-type Body = "arrow" | "axe" | "shield" | "spiked" | "blade" | "flask" | "tornado" | "skull" | "link";
+type Body = "arrow" | "axe" | "shield" | "spiked" | "blade" | "flask" | "tornado" | "skull" | "link" | "die";
 
 interface ShotStyle {
   /** A solid shape, turned and sized by whoever flies it. */
@@ -38,6 +39,8 @@ interface ShotStyle {
   disc?: number;
   /** Its body keeps the colours it was painted with; the shot's own tints the rest. */
   painted?: boolean;
+  /** Its body in this colour, whatever the shot's own is. */
+  tint?: number;
 }
 
 const ember = (tone: Tone) =>
@@ -79,6 +82,12 @@ export const SHOTS = {
   /** 貪食冥蛇: its skull, and one of the bones behind it (each about 0.6 m long). */
   serpentHead: { body: "skull", halo: 1.8, trail: 0, span: 0.2, shed: drip, every: 0.4, painted: true },
   serpentLink: { body: "link", halo: 0.95, trail: 0, span: 0.2, shed: drip, every: 2.5, painted: true },
+  /** 命運骰子: a die of bone, of gold (豹子) and of lead (灌鉛骰); and 巨骰, of jade. */
+  die: { body: "die", halo: 0.9, trail: 0.2, span: 0.2, painted: true },
+  goldDie: { body: "die", halo: 1.1, trail: 0.22, span: 0.2, tint: 0xffc94a },
+  leadDie: { body: "die", halo: 0.9, trail: 0.2, span: 0.2, tint: 0x9cb4e0 },
+  giantDie: { body: "die", halo: 0, trail: 0, span: 0.2, tint: 0x8af0c4 },
+  crownDie: { body: "die", halo: 0, trail: 0, span: 0.2, tint: 0xffc94a },
   /** A soldier's arrow, axe or bullet. */
   arrow: { body: "arrow", halo: 0, trail: 0.07, span: 0.12 },
 } as const satisfies Record<string, ShotStyle>;
@@ -248,7 +257,34 @@ function link(): THREE.BufferGeometry[] {
   ];
 }
 
+/** Half a die's side (m, at scale 1). */
+export const DIE_HALF = 0.42;
+const BONE_WHITE = 0xfff4d8;
+const PIP = 0x0c3a2a;
+
+/** A die, its edges cut off, with dark pips; the one is a single large one. */
+function die(): THREE.BufferGeometry[] {
+  const long = DIE_HALF * 2;
+  const short = long * 0.84;
+  const parts = [
+    paint(new THREE.BoxGeometry(long, short, short), BONE_WHITE),
+    paint(new THREE.BoxGeometry(short, long, short), BONE_WHITE),
+    paint(new THREE.BoxGeometry(short, short, long), BONE_WHITE),
+  ];
+  PIPS.forEach((spots, k) => {
+    // Laid out on top, then turned to the face that number has.
+    const face = TOPS[k].clone().invert();
+    const size = k === 0 ? 0.3 : 0.18;
+    for (const [u, v] of spots) {
+      const pip = new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2);
+      parts.push(paint(pip.translate(u * 0.21, DIE_HALF + 0.012, v * 0.21).applyQuaternion(face), PIP));
+    }
+  });
+  return parts;
+}
+
 const BODY: Record<Body, () => THREE.BufferGeometry> = {
+  die: () => merge(die()),
   tornado: () => merge(funnel()),
   skull: () => merge(skull()),
   link: () => merge(link()),
@@ -461,7 +497,8 @@ export class Shots {
     if (mesh.count >= BODIES) return;
     shot.updateMatrix();
     mesh.setMatrixAt(mesh.count, shot.matrix);
-    mesh.setColorAt(mesh.count++, this.tint.setHex(shot.style.painted ? 0xffffff : shot.tone.bright));
+    const { painted, tint } = shot.style;
+    mesh.setColorAt(mesh.count++, this.tint.setHex(tint ?? (painted ? 0xffffff : shot.tone.bright)));
   }
 
   /** Remember where the shot is, and let fall what it sheds on the way. */

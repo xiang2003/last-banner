@@ -5,6 +5,7 @@ import { AxeStorm, GreatAxe, TwinAxes } from "./axe";
 import { BallLightning, Overload, Thunderstorm } from "./chain";
 import { ClusterBomb, Flamethrower, Meteor } from "./fireball";
 import { Blizzard, Permafrost, Shatter } from "./frost";
+import { ColossalDie, Jackpot, LoadedDice } from "./dice";
 import { Afterimage, FrenzyEdge, VacuumBlade } from "./gale";
 import { HolyCross, JudgmentHammer, Sanctuary } from "./holy";
 import { CrossLances, DragonLance, LanceFlurry } from "./lance";
@@ -17,6 +18,12 @@ import { BladeStorm, BloodWhirl, RendingWave } from "./whirl";
 /** Create the behaviour of an evolved form. Its weapon id is implied by the form. */
 export function createEvolved(form: FormId): Weapon {
   switch (form) {
+    case "jackpot":
+      return new Jackpot();
+    case "loaded":
+      return new LoadedDice();
+    case "colossal":
+      return new ColossalDie();
     case "bladeStorm":
       return new BladeStorm();
     case "rendingWave":

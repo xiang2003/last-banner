@@ -17,6 +17,26 @@ export interface Seat {
   z: number;
 }
 
+/** Where somebody was sent. */
+interface Goal {
+  x: number;
+  z: number;
+  /** Near enough (m). */
+  at: number;
+  /** The place, or who by the fire, that was meant. */
+  spot: SpotId | null;
+  hero: HeroId | null;
+  /** The nearest one has been, and how long it has got no nearer (s). */
+  best: number;
+  since: number;
+  /** The side everything is gone round on (0: the one that is nearer), and the last one taken. */
+  side: number;
+  last: number;
+}
+
+/** Setting out. */
+const GOING = { spot: null, hero: null, best: Infinity, since: 0, side: 0, last: 1 } as const;
+
 /** Leaving a place takes this much more than coming to it, so that its sign does not flicker. */
 const LINGER = 1.2;
 /** Whoever is sent somewhere starts to go round what is in the way from this far off (m). */
@@ -29,8 +49,8 @@ const FACING = 1.25;
 const BESIDE = { x: 0.95, z: 0.32 };
 /** A tap this near to one of those by the fire (m) means them. */
 const MEANT = 1;
-/** Sent somewhere and no nearer after so long (s): given up. */
-const STUCK = 0.7;
+/** Sent somewhere and no nearer after so long (s): the other way round is tried, and then it is given up. */
+const STUCK = { first: 0.6, again: 1.5 } as const;
 
 /**
  * Walking about in the camp: the hero goes where the keys or the stick say, or straight to a place that was
@@ -50,15 +70,7 @@ export class CampWalk {
   /** The places there are today. */
   spots: readonly SpotId[] = SPOT_IDS;
   private posts: readonly Post[] = [];
-  private goal: {
-    x: number;
-    z: number;
-    /** Near enough (m). */
-    at: number;
-    spot: SpotId | null;
-    best: number;
-    since: number;
-  } | null = null;
+  private goal: Goal | null = null;
   /** Between the posts of the gate: they have been told. */
   private leaving = false;
 
@@ -103,7 +115,7 @@ export class CampWalk {
   send(x: number, z: number): void {
     const seat = this.seats.find((s) => Math.hypot(s.x - x, s.z - z) < MEANT);
     if (seat) {
-      this.goal = { x: seat.x, z: seat.z, at: FACING, spot: null, best: Infinity, since: 0 };
+      this.goal = { ...GOING, x: seat.x, z: seat.z, at: FACING, hero: seat.hero };
       return;
     }
     let spot: SpotId | null = null;
@@ -118,7 +130,7 @@ export class CampWalk {
     if (spot) ({ x, z } = SPOTS[spot]);
     // (The gate is walked through, not up to.)
     const at = spot && spot !== "gate" ? SPOTS[spot].body + CAMP.hero + BEFORE : THERE;
-    this.goal = { x, z, at, spot, best: Infinity, since: 0 };
+    this.goal = { ...GOING, x, z, at, spot };
   }
 
   /** Beside whoever keeps the place one is at, on the side of the fire: so that both are seen. */
@@ -126,12 +138,10 @@ export class CampWalk {
     if (!this.near || SPOTS[this.near].body > BESIDE.x) return;
     const { x, z } = SPOTS[this.near];
     this.goal = {
+      ...GOING,
       x: x + (x < 0 ? BESIDE.x : -BESIDE.x),
       z: z + BESIDE.z,
       at: THERE,
-      spot: null,
-      best: Infinity,
-      since: 0,
     };
   }
 
@@ -167,12 +177,21 @@ export class CampWalk {
     if (d <= goal.at) {
       this.goal = null;
       if (goal.spot) this.onArrive?.(goal.spot);
+      // (Between two of them, it is the one that was meant who talks.)
+      if (goal.hero) this.hears = goal.hero;
       return;
     }
     if (d < goal.best - 0.02) {
       goal.best = d;
       goal.since = 0;
-    } else if ((goal.since += dt) > STUCK) {
+    } else if ((goal.since += dt) > (goal.side ? STUCK.again : STUCK.first)) {
+      if (!goal.side && !(goal.spot && this.near === goal.spot)) {
+        // Caught between two of them: round the other way, once.
+        goal.side = -goal.last;
+        goal.best = Infinity;
+        goal.since = 0;
+        return;
+      }
       // As near as one can get: near enough for a place, or else that is that.
       this.goal = null;
       if (goal.spot && this.near === goal.spot) this.onArrive?.(goal.spot);
@@ -190,7 +209,8 @@ export class CampWalk {
       const aside = ox * (-dz / d) + oz * (dx / d);
       const room = r + CAMP.hero + 0.15;
       if (Math.abs(aside) >= room) continue;
-      const turn = (aside > 0 ? -1 : 1) * (1.4 - Math.max(0, ahead - room) / FORESEES);
+      goal.last = goal.side || (aside > 0 ? -1 : 1);
+      const turn = goal.last * (1.4 - Math.max(0, ahead - room) / FORESEES);
       way.x += (-dz / d) * turn;
       way.z += (dx / d) * turn;
     }

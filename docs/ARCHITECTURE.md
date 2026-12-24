@@ -55,7 +55,7 @@ src/
     Pad.ts             手把：搖桿推哪邊、哪些按鈕剛按下（純邏輯；ui/PadControl 決定按鈕做什麼，
                        ui/padNav 在選單裡找那個方向最近的按鈕）
     Bot.ts             簡單的玩家：平衡模擬、瀏覽器的自動遊玩（?bot=1）與效能測試共用
-    weapons/           每把武器一個檔案，實作 Weapon 介面；evolved/ 是 39 種進化型態（每把武器一個檔案）
+    weapons/           每把武器一個檔案，實作 Weapon 介面；evolved/ 是 42 種進化型態（每把武器一個檔案）
     HonedSkill.ts      帶著裝備詞墜的一招：包在武器外面，改它的數值、染色、施放節奏與分身；
                        turns.ts 是十種質變各自做的事
     SoulCrystals.ts    魂晶：綁定一把滿級武器的掉落物，撿到開啟進化抽卡
@@ -248,7 +248,7 @@ renderer.setAnimationLoop
     - `src/render/MenuCamera.ts`：選單後面的鏡頭。`menuPose` 決定英雄在每個畫面站哪裡，`strollPose` 是在營地走動時的取景；要出現在選單背景的物件得打開 `MENU_LAYER`（`main.ts` 的 `inMenus`）。
     - 營地（標題畫面也在這裡）：
       - `src/content/campGround.ts`：每個地方的位置、說的話、布景。營地在世界的另一頭（z = 6000），看不到任何戰場。
-      - `src/game/camp/`：純邏輯，Node 可測。`growth.ts` 從存檔算出營地長到哪裡；`CampWalk.ts` 走動、碰撞、走近誰、點擊後自己走過去；`talk.ts` 誰說哪一句；`calendar.ts` 今天是哪個節日（農曆由 `Intl` 的中國曆換算）。
+      - `src/game/camp/`：純邏輯，Node 可測。`growth.ts` 從存檔算出營地長到哪裡；`CampWalk.ts` 走動、碰撞、走近誰、點擊後自己走過去（被擋住就換另一邊繞，到了說話的一定是點的那一位）；`talk.ts` 誰說哪一句；`calendar.ts` 今天是哪個節日（農曆由 `Intl` 的中國曆換算）。
       - `src/content/festivals.ts`：九個節日的日期、台詞與佈置的顏色。`src/render/camp/festive.ts` 蓋出火邊、角落、牆上與營門的東西（併進營地的網格，發亮的另成一個），`airs.ts` 是空中飄的；`solids.ts` 是兩邊共用的積木，朝上的面在這裡塗上雪或花。
       - `src/render/camp/`：`Campground` 把走動、說話、鏡頭與畫面接起來，`main` 只跟它說話；`CampView` 決定擺什麼、誰在場；`props.ts` 把帳篷、工坊、木牆合成一個網格；`fires.ts` 火、火星、煙與地上的光；`Person.ts` 住在營地的人。
       - `src/ui/CampScreen.ts` 有兩種樣子：走動時只有上方的列、牌子與對話；打開分頁時才是整片面板。
@@ -287,6 +287,10 @@ renderer.setAnimationLoop
     - 掛鉤：`HeroDef.raises` 打開；`Session` 在有人倒下時呼叫 `risen.fell()`；`EnemySwarm.lure` 讓附近的敵人改追亡者（只在場上有亡者時才掛上）。
     - 畫面：`src/render/RisenView.ts` 用 `GhostCrowd` 畫，每種兵一次繪製，場上出現新的兵種時先編譯好著色器；`risenSpectacles.ts` 是爬起來與炸開的特效。圖鑑的「英雄」一區直接跑同一份規則。
     - 模擬：`RunResult.risenShare` 是亡者佔的傷害。
+  - 命運賭徒：
+    - 骰子：`src/game/weapons/FateDice.ts`。點數在擲出的那一刻就決定，`DiceTray` 管飛行、落地與躺著的時間，`blast` 把點數換成傷害與範圍；三種型態在 `evolved/dice.ts`，融合技在 `fused/Windfall.ts`。
+    - 畫面：`src/render/vfx/dieFaces.ts` 算出「讓這一面朝上」的旋轉，飛行時由翻滾慢慢轉到那一面；地上的點數是 `Marks.ts` 的 `MARK.pips`；時刻與特效的對照在 `src/render/diceSpectacles.ts`。
+    - 蓋牌：`HeroDef.gambles` 打開，`Loadout.withGamble` 在一般升級的後面多放一張 `gamble`，內容抽牌時就決定。亂數只在賭徒的局裡多抽，其他英雄同一個種子的抽卡不變。`GameUi.turnOver` 翻牌、停 1.1 秒再收下。
   - 異界裂縫：
     - 規則：`src/content/rifts.ts`（時間、每個世界的文字、星數門檻、光線、地面與景物）、`src/game/rift/Rift.ts`（何時裂開、進出、計分、獎勵）、`world.ts`（每個世界要有的東西與共用的小工具）、`worlds.ts`（小人國、獵場、夢境，以及 `createWorld`）、`Snowball.ts`、`Chess.ts`、`Maze.ts`、`Overlord.ts`、`Gates.ts`、`Puppets.ts`（每個世界一個類別：`start`、`update`，可選的 `heading` 決定小兵往哪走、`press` 是英雄的那顆按鈕、`body` 是英雄在裡面有多寬，`lure` 是玩家此刻會去的地方，給機器人與圖鑑用）、`riftCues.ts`。
     - 收起戰場：`src/game/aside.ts` 的 `putFieldAside` 把敵人、寶石、寶箱、掉落物整組收走，回來時照原樣放回，所有計時往後延；通天塔也用它。士兵用 `Army.gather`／`release` 收放，不會因此復活。

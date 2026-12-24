@@ -7,6 +7,53 @@ import type { BlessingId } from "./tower";
 
 /** Pictures for the cards that are neither a weapon, a passive nor a soldier. */
 
+/** A die lying flat, for each of its numbers (12 by 12, its pips 2 by 2). */
+const PIPS_AT: readonly (readonly [number, number])[][] = [
+  [[5, 5]],
+  [
+    [2, 8],
+    [8, 2],
+  ],
+  [
+    [2, 8],
+    [5, 5],
+    [8, 2],
+  ],
+  [
+    [2, 2],
+    [8, 2],
+    [2, 8],
+    [8, 8],
+  ],
+  [
+    [2, 2],
+    [8, 2],
+    [5, 5],
+    [2, 8],
+    [8, 8],
+  ],
+  [
+    [2, 2],
+    [8, 2],
+    [2, 5],
+    [8, 5],
+    [2, 8],
+    [8, 8],
+  ],
+];
+
+export const DIE_FACES: readonly PixelArt[] = PIPS_AT.map((pips) => ({
+  rows: Array.from({ length: 12 }, (_, y) =>
+    Array.from({ length: 12 }, (__, x) => {
+      const edges = Number(x === 0 || x === 11) + Number(y === 0 || y === 11);
+      if (edges === 2) return ".";
+      if (edges === 1) return "k";
+      return pips.some(([px, py]) => (x === px || x === px + 1) && (y === py || y === py + 1)) ? "p" : "w";
+    }).join(""),
+  ),
+  palette: { k: 0x140d08, w: 0xfff4d8, p: 0x0c3a2a },
+}));
+
 /** A heart cracked through, its colour gone. */
 const BROKEN_HEART: PixelArt = {
   rows: [

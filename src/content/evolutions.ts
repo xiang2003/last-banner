@@ -17,6 +17,32 @@ export const SOUL = {
 } as const;
 
 export const EVOLUTIONS = {
+  dice: {
+    jackpot: {
+      name: "豹子",
+      blurb: "三顆骰子一起擲：對子威力 1.8 倍、順子範圍更大，三顆同點就是豹子，震翻整個畫面",
+      stats: {
+        damage: 34,
+        radius: 2.2,
+        cooldown: 1.1,
+        rerolls: 0,
+        pair: 1.8,
+        straight: 1.5,
+        triple: 9,
+        wave: 9.5,
+      },
+    },
+    loaded: {
+      name: "灌鉛骰",
+      blurb: "每顆至少 4 點，而且每個 6 都再擲一次，最多連 6 次",
+      stats: { damage: 26, count: 3, radius: 2.1, cooldown: 1.1, rerolls: 6, lowest: 4 },
+    },
+    colossal: {
+      name: "巨骰",
+      blurb: "擲出一顆比人還高的骰子，一路輾過敵群，停在最硬的敵人身上依點數炸開",
+      stats: { damage: 150, radius: 3.4, cooldown: 2.5, crush: 45, length: 9, speed: 9, width: 1.5 },
+    },
+  },
   gale: {
     afterimage: {
       name: "殘影連斬",
@@ -411,6 +437,7 @@ export function formInfo(weapon: WeaponId, form: FormId): { name: string; blurb:
 
 /** Each weapon's theme colour: its crystal, and its evolved effects. */
 export const WEAPON_COLORS: Record<WeaponId, number> = {
+  dice: 0x3ee09a,
   gale: 0xa8ffd8,
   quake: 0xffc85a,
   whirl: 0xdfe8ff,

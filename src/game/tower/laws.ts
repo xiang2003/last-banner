@@ -326,6 +326,7 @@ const TRICKS: Readonly<Record<WeaponId, readonly [Trick, number]>> = {
   shield: ["fan", 0xf0d070],
   lance: ["line", 0xcfe0ff],
   gale: ["line", 0xa8f0d8],
+  dice: ["rain", 0x7af0c0],
   quake: ["ring", 0xe8b060],
 };
 

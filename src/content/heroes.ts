@@ -41,6 +41,8 @@ export interface HeroDef {
   banner?: { weaponDamageMul: number; soldierDamageMul: number; radius: number; attackSpeedMul: number };
   /** Some of those who fall near the hero get up and fight on its side (see `RISEN`). */
   raises?: true;
+  /** 蓋牌: every upgrade draft has one more card, face down (progression.ts). */
+  gambles?: true;
   /** What the hero's own weapons deal (default 1). */
   weaponDamageMul?: number;
 }
@@ -133,6 +135,22 @@ export const HEROES = {
     recruitEvery: 4,
     raises: true,
     weaponDamageMul: 0.6,
+  },
+  gambler: {
+    name: "命運賭徒",
+    style: "賭運",
+    role: "把一切交給骰子：輸贏都比別人大",
+    unit: "goblin-porter",
+    emblem: "horde",
+    weapon: "dice",
+    maxHp: 115,
+    speed: 5.3,
+    trait: {
+      name: "蓋牌",
+      text: "每次升級多一張蓋著的牌：隨機一項技能，由骰子決定升 1～3 級，或是落空",
+    },
+    unlock: "gambler",
+    gambles: true,
   },
 } as const satisfies Record<string, HeroDef>;
 

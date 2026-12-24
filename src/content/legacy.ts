@@ -61,6 +61,7 @@ export const BANNER_CLOTH: Record<HeroId, number> = {
   thane: 0x3fc0d4,
   banner: 0xa062e0,
   lich: 0x2f9c86,
+  gambler: 0x7a9a2e,
 };
 
 const two = (n: number): string => String(n).padStart(2, "0");

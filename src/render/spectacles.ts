@@ -5,6 +5,7 @@ import { HOSTILE_FX } from "./teamColor";
 import { MARK } from "./vfx/Marks";
 import { TONES, toneOf, type Tone } from "./vfx/palette";
 import { SPARK, sparkLook, type SparkLook } from "./vfx/Sparks";
+import { DICE_SPECTACLES } from "./diceSpectacles";
 import { FUSION_SPECTACLES } from "./fusionSpectacles";
 import { OMEN_SPECTACLES } from "./omenSpectacles";
 import { RIFT_SPECTACLES } from "./riftSpectacles";
@@ -727,6 +728,7 @@ const SPRAY_WIDTH = Math.tan(EVOLUTIONS.fireball.flamethrower.stats.halfAngle);
 /** Everything the field shows, by cue. */
 export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   // The fused skills have a file of their own.
+  ...DICE_SPECTACLES,
   ...FUSION_SPECTACLES,
   ...OMEN_SPECTACLES,
   ...RIFT_SPECTACLES,

@@ -82,6 +82,7 @@ import {
   Loadout,
   curseOffers,
   draftKindAt,
+  gambleResult,
   isOpeningDraft,
   isRaise,
   offerKey,
@@ -736,6 +737,7 @@ export class Session {
     this.loadout.recruitDraftSize = ARMY.recruitDraftSize + boosts.recruitChoices + (def.recruitChoices ?? 0);
     this.loadout.startSoldierDraftSize = boosts.startSoldierChoices;
     this.loadout.startSkillDraftSize = boosts.startSkillChoices;
+    this.loadout.gambles = def.gambles ?? false;
     // (The hero's own people always come.)
     this.loadout.factions = new Set([...BASE_FACTIONS, ...boosts.factions, def.emblem]);
     this.loadout.soldiers = new Set(boosts.soldiers);
@@ -1131,8 +1133,14 @@ export class Session {
     if (this.state !== "levelup") return;
     const offer = this.offers[index];
     if (!offer) return;
-    const gains = this.draft === "chest" ? this.offers : [offer];
-    for (const gain of gains) this.loadout.apply(gain);
+    const taken = this.draft === "chest" ? this.offers : [offer];
+    for (const card of taken) this.loadout.apply(card);
+    if (offer.kind === "gamble") {
+      const { x, z } = this.parts.hero.position;
+      this.announce(gambleResult(offer));
+      this.parts.cues?.emit("gamble", x, z, 0, offer.pips);
+    }
+    const gains = offer.kind === "gamble" ? [offer.prize ?? offer] : taken;
     if (offer.kind === "recruit") this.recruited.add(offer.id);
     const awakened = gains.flatMap((o) =>
       o.kind === "passive" && this.loadout.isAwakened(o.id) ? [PASSIVES[o.id].awakening.name] : [],

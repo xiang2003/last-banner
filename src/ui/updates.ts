@@ -1,4 +1,5 @@
 import { TURN_ICONS } from "../content/affixIcons";
+import { DIE_FACES } from "../content/cardIcons";
 import { FESTIVAL_ICONS, GIFT_ICON } from "../content/festivalIcons";
 import { FUSION_ICONS } from "../content/fusionIcons";
 import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
@@ -25,6 +26,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.37.0",
+    date: "2026-12-24",
+    name: "命運賭徒",
+    news: [
+      { art: WEAPON_ICONS.dice, text: "新英雄命運賭徒：點數多大，打得就多痛" },
+      { art: DIE_FACES[5], text: "擲出 6 再擲一次，擲出 1 下一顆補償" },
+      { art: MENU_ICONS.unknown, text: "每次升級多一張蓋著的牌，選了才翻開" },
+      { art: FUSION_ICONS.windfall, text: "融合技天降橫財：骰子雨，滿 100 點開獎" },
+    ],
+  },
   {
     version: "1.36.0",
     date: "2026-12-24",

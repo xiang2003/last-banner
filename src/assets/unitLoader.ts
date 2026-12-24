@@ -95,6 +95,7 @@ export async function fetchUnit(
     const data = await download(url, report);
     if (data) {
       const gltf = await gltfLoader().parseAsync(data, CONFIG.unitsBasePath);
+      gltf.scene.scale.setScalar(UNITS[id].scale ?? 1);
       return { name: id, scene: gltf.scene, animations: gltf.animations, source: "glb" };
     }
     console.info(`[units] ${url} not found, using placeholder (see docs/ASSETS.md)`);
