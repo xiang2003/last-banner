@@ -5,7 +5,7 @@ import { TORN_FLAG } from "../content/legacy";
 import { BLACK_FLAG, GUARD_SHIELD, MENU_ICONS } from "../content/menuIcons";
 import { HORSESHOE } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
-import { RIFT_ICON, RIFT_ICONS } from "../content/riftIcons";
+import { LIFE_SIGN, RIFT_ICON, RIFT_ICONS, TURNED_SIGN } from "../content/riftIcons";
 import { RIVAL_ICON } from "../content/rivals";
 import { CHEST_ICON } from "../render/markers";
 
@@ -22,6 +22,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.26.0",
+    date: "2026-12-24",
+    name: "八陣圖",
+    news: [
+      { art: RIFT_ICONS.gates, text: "第八個異界：八座門，只有一座是生門" },
+      { art: TURNED_SIGN, text: "門牌翻面、繞圈換位，看你盯不盯得住" },
+      { art: LIFE_SIGN, text: "衝過生門，圍住你的陰兵一路倒下" },
+      { art: MENU_ICONS.flag, text: "營地的戰績看得到每個異界拿了幾星" },
+    ],
+  },
   {
     version: "1.25.0",
     date: "2026-12-24",

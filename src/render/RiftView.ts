@@ -7,6 +7,7 @@ import type { Rift } from "../game/rift/Rift";
 import type { Hero } from "../game/Hero";
 import { Dream, Hunt } from "../game/rift/worlds";
 import { ChessView } from "./ChessView";
+import { GatesView } from "./GatesView";
 import { drawArc, groundRing } from "./groundLight";
 import { markerSprite } from "./markers";
 import { MazeView } from "./MazeView";
@@ -29,6 +30,7 @@ const RIMS: Readonly<Record<RiftId, number>> = {
   chess: 0xff9cc8,
   maze: 0x5a7cff,
   overlord: 0xff5a4a,
+  gates: 0x58e0b0,
 };
 const GOLDEN = 4;
 
@@ -76,6 +78,7 @@ export class RiftView {
   private readonly chess: ChessView;
   private readonly maze: MazeView;
   private readonly lord: OverlordView;
+  private readonly gates = new GatesView();
   private readonly portal = new THREE.Group();
   private readonly veil: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly ring = groundRing(0.9, 0.35);
@@ -96,7 +99,7 @@ export class RiftView {
     this.chess = new ChessView(hero);
     this.maze = new MazeView(swarm, hero);
     this.lord = new OverlordView(hero);
-    this.group.add(this.snow.group, this.chess.group, this.maze.group, this.lord.group);
+    this.group.add(this.snow.group, this.chess.group, this.maze.group, this.lord.group, this.gates.group);
     this.veil = new THREE.Mesh(
       new THREE.PlaneGeometry(WIDE * 2, HIGH * 2),
       new THREE.ShaderMaterial({
@@ -161,6 +164,7 @@ export class RiftView {
     this.chess.update(rift.world, now);
     this.maze.update(rift.world, now);
     this.lord.update(rift.world, now, dt);
+    this.gates.update(rift.world, now);
   }
 
   private dress(): void {

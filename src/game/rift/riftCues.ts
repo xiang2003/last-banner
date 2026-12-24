@@ -33,4 +33,10 @@ export type RiftCue =
   /** 換你當王: his blow lands (size = how wide); one of them is hit and flies; one of them has struck him. */
   | "riftCrash"
   | "riftFelled"
-  | "riftSting";
+  | "riftSting"
+  /** 八陣圖: gates change places; they stand open (size = how wide); through the right one (value = how many
+   * formations by now); the wrong one, or too late. */
+  | "riftSlide"
+  | "riftGong"
+  | "riftBreak"
+  | "riftShut";

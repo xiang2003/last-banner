@@ -3,6 +3,7 @@ import { ENEMY_INDEX } from "../../content/enemies";
 import {
   CHESS,
   DREAM,
+  GATES,
   HUNT,
   LILLIPUT,
   MAZE,
@@ -15,6 +16,7 @@ import {
 } from "../../content/rifts";
 import { DT, makeRun, step, STILL, type Run } from "../../test-support/towerRun";
 import { CHESS_HALF, type Chess } from "./Chess";
+import type { Gates } from "./Gates";
 import type { Maze } from "./Maze";
 import type { Overlord } from "./Overlord";
 import type { Snowball } from "./Snowball";
@@ -51,6 +53,32 @@ function through(id: RiftId, run = quiet()): Run {
   step(run, STILL);
   return run;
 }
+
+/** Wait until the gates of 八陣圖 are in `phase`. */
+const until = (run: Run, gates: Gates, phase: Gates["phase"]) => {
+  for (let t = 0; t < 6 && gates.phase !== phase; t += DT) step(run, STILL);
+  expect(gates.phase).toBe(phase);
+};
+/** In the middle of the first formation, or on until its gates are in `phase`. */
+const gatesIn = (phase: Gates["phase"] = "show") => {
+  const run = through("gates");
+  const gates = run.session.rift.world as Gates;
+  until(run, gates, phase);
+  return { run, gates };
+};
+/** Run at gate `k` until something comes of it. */
+const enter = (run: Run, gates: Gates, k: number) => {
+  const { position } = run.hero;
+  for (let t = 0; t < 2 && gates.phase === "open"; t += DT) {
+    const dx = gates.gates[k].x - position.x;
+    const dz = gates.gates[k].z - position.z;
+    const d = Math.hypot(dx, dz);
+    step(run, { x: dx / d, z: dz / d });
+  }
+};
+/** Which places on the oval the gates have, in eighths of a turn. */
+const places = ({ gates }: Gates) =>
+  gates.map(({ a }) => ((Math.round((a / Math.PI) * 4 - 0.5) % 8) + 8) % 8);
 
 /** Run to where a player would. */
 const chase = ({ session, hero }: Run) => {
@@ -464,6 +492,91 @@ describe("異界裂縫", () => {
     expect(lord.stung).toBe(stung + 1);
     expect(lord["next"]).toBeCloseTo(next + OVERLORD.shaken, 5);
     expect(foe.dares).toBeGreaterThan(run.time.value + 1);
+  });
+
+  describe("八陣圖", () => {
+    it("behind the one gate of life the formation falls, and another rises round the hero", () => {
+      const { run, gates } = gatesIn("open");
+      const { swarm, hero, session } = run;
+      const soldiers = GATES.rows * GATES.row;
+      expect(swarm.alive).toBe(soldiers);
+      enter(run, gates, gates.right);
+      expect(gates.phase).toBe("broken");
+      expect(session.rift.score).toBe(1);
+      play(run, GATES.breaks - 0.05, () => ({ x: 0, z: 1 }));
+      expect(swarm.alive).toBeLessThan(soldiers / 2);
+      until(run, gates, "show");
+      expect(swarm.alive).toBe(soldiers);
+      expect(Math.hypot(gates.x - hero.position.x, gates.z - hero.position.z)).toBeLessThan(GATES.held + 0.1);
+      expect(gates.moves).toBeGreaterThanOrEqual(GATES.moves.first);
+    });
+
+    it("the wrong gate throws the hero back to the middle, and so does waiting", () => {
+      const { run, gates } = gatesIn("open");
+      const { hero, session, swarm } = run;
+      const { x, z } = gates;
+      enter(run, gates, (gates.right + 3) % GATES.count);
+      expect(gates.phase).toBe("told");
+      play(run, GATES.told - 0.1);
+      expect(Math.hypot(hero.position.x - x, hero.position.z - z)).toBeLessThan(GATES.held + 0.01);
+      until(run, gates, "open");
+      expect([gates.x, gates.z, gates.broken]).toEqual([x, z, 0]);
+      expect(swarm.alive).toBe(GATES.rows * GATES.row);
+      const { hp } = hero;
+      play(run, GATES.closes + 0.05);
+      expect(gates.phase).toBe("told");
+      expect(gates.chosen).toBe(-1);
+      expect(hero.hp).toBeGreaterThanOrEqual(hp);
+      expect(session.rift.score).toBe(0);
+    });
+
+    it("the gates change places, the gate of life first of all, and end up one in every place", () => {
+      const { run, gates } = gatesIn();
+      const before = places(gates);
+      expect(new Set(before).size).toBe(GATES.count);
+      until(run, gates, "move");
+      expect(gates.gates[gates.right].side).not.toBe(0);
+      gates.broken = GATES.pairs + 2;
+      until(run, gates, "open");
+      const after = places(gates);
+      expect(new Set(after).size).toBe(GATES.count);
+      expect(after).not.toEqual(before);
+      for (const { x, z } of gates.gates)
+        expect(Math.hypot((x - gates.x) / GATES.across, (z - gates.z) / GATES.along)).toBeCloseTo(1, 5);
+    });
+
+    it("nobody leaves the middle before they open, nor the formation but through a gate", () => {
+      const { run, gates } = gatesIn("move");
+      const { hero } = run;
+      const out = () =>
+        Math.hypot((hero.position.x - gates.x) / GATES.across, (hero.position.z - gates.z) / GATES.along);
+      play(run, 0.4, () => ({ x: 1, z: 0 }));
+      expect(hero.position.x - gates.x).toBeLessThanOrEqual(GATES.held + 1e-6);
+      until(run, gates, "open");
+      // Straight at the wall between two gates.
+      let most = 0;
+      for (let t = 0; t < 1.6 && gates.phase === "open"; t += DT) {
+        step(run, { x: 1, z: 0 });
+        most = Math.max(most, out());
+      }
+      expect(gates.phase).toBe("open");
+      expect(most).toBeLessThanOrEqual(GATES.wall + 0.05);
+    });
+
+    it("every formation moves more often than the last, and faster, up to a point", () => {
+      const { run, gates } = gatesIn();
+      const seen: number[][] = [];
+      for (const broken of [0, 2, 4, 40]) {
+        gates.broken = broken;
+        gates["raise"](run.session.rift["c"], gates.x, gates.z);
+        seen.push([gates.moves, -gates["lasts"]]);
+      }
+      for (let k = 1; k < seen.length; k++) {
+        expect(seen[k][0]).toBeGreaterThanOrEqual(seen[k - 1][0]);
+        expect(seen[k][1]).toBeGreaterThan(seen[k - 1][1]);
+      }
+      expect(seen[3]).toEqual([GATES.moves.most, -GATES.move.least]);
+    });
   });
 
   it("a world the battlefield's master is in says so, for he has to be loaded first", () => {
