@@ -290,6 +290,11 @@ export class Hero {
     this.invulnerableUntil = Math.max(this.invulnerableUntil, until);
   }
 
+  /** The next blow lands, whatever spared the hero until now. */
+  bare(): void {
+    this.invulnerableUntil = 0;
+  }
+
   /** Put out every stack at once. */
   extinguish(): void {
     this.burnStacks = 0;

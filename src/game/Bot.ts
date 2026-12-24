@@ -9,7 +9,10 @@ import { recipesInReach } from "./fusion";
 import { Hazards, type Wave } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
+import { Ball } from "./omens/ball";
+import { Lava } from "./omens/lava";
 import { Mountain } from "./omens/mountain";
+import { Statues } from "./omens/statues";
 import type { Offer } from "./progression";
 import { Dream } from "./rift/worlds";
 import type { Session } from "./Session";
@@ -106,6 +109,9 @@ function inDanger(hazards: Hazards, x: number, z: number, now: number): boolean 
   return hazards.pools?.contains(x, z, 0.4) ?? false;
 }
 
+/** 岩漿地板: firm ground comes before any goal. */
+const FIRM = 100;
+
 /**
  * If a strike is about to land on the hero (or it stands in fire), the nearest safe spot to run to:
  * of those equally near the one most on the way to `goal` (a direction), if the hero has one.
@@ -115,6 +121,8 @@ function escape(
   hero: Hero,
   now: number,
   goal: readonly [number, number] | null,
+  /** 岩漿地板: is there ground? */
+  firm?: (x: number, z: number) => boolean,
 ): readonly [number, number] | null {
   const hx = hero.position.x;
   const hz = hero.position.z;
@@ -124,7 +132,8 @@ function escape(
     let gain = -Infinity;
     for (let k = ring; k < ring + ESCAPE_WAYS; k++) {
       const [ox, oz] = ESCAPES[k];
-      const along = goal ? ox * goal[0] + oz * goal[1] : 0;
+      let along = goal ? ox * goal[0] + oz * goal[1] : 0;
+      if (firm?.(hx + ox, hz + oz)) along += FIRM;
       if (along <= gain || inDanger(hazards, hx + ox, hz + oz, now)) continue;
       best = ESCAPES[k];
       gain = along;
@@ -373,13 +382,17 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
   const relic = rages ? null : towardRelic(session);
   const beast = towardMount(session);
   const gap = towardRift(session);
-  const out = escape(session.hazards, hero, session.time, gap ?? relic ?? beast);
+  if (session.omens.rule instanceof Statues && plays(session, swarm, move)) return;
+  const { rule } = session.omens;
+  const firm = rule instanceof Lava ? (x: number, z: number) => rule.stands(x, z) : undefined;
+  const out = escape(session.hazards, hero, session.time, gap ?? relic ?? beast, firm);
   if (out) {
     const d = Math.hypot(out[0], out[1]) || 1;
     move.x = out[0] / d;
     move.z = out[1] / d;
     return;
   }
+  if (!(session.omens.rule instanceof Statues) && plays(session, swarm, move)) return;
   if (gathers(session, swarm)) {
     move.x = move.z = 0;
     return;
@@ -557,6 +570,63 @@ function spar({ challenge, hero }: Session, swarm: EnemySwarm, move: MoveVector)
     }
   }
   return true;
+}
+
+/** 木頭人: seconds the bot takes to stop, and when it dozes (one look in five). */
+const HALT = 0.2;
+const DOZE = 0.5;
+/** 蹴鞠: a ball this near (m) and slower than this (m/s) is worth a kick. */
+const BALL_NEAR = 5;
+const BALL_SLOW = 6;
+
+/** 眾神的遊戲: stand under the eye, hop from island to island, run into the ball. False: do as usual. */
+function plays(session: Session, swarm: EnemySwarm, move: MoveVector): boolean {
+  const { hero, omens } = session;
+  const rule = omens.ruling ? omens.rule : null;
+  const { x, z } = hero.position;
+  if (rule instanceof Statues) {
+    if (rule.seen < (Math.floor(session.elapsed / 4) % 5 === 0 ? DOZE : HALT)) return false;
+    move.x = move.z = 0;
+    return true;
+  }
+  if (rule instanceof Lava) {
+    hop(rule, hero, swarm, move);
+    return true;
+  }
+  if (!(rule instanceof Ball) || rule.theirs || rule.high > 0 || rule.speed > BALL_SLOW) return false;
+  const dx = rule.x - x;
+  const dz = rule.z - z;
+  const d = Math.hypot(dx, dz);
+  if (d > BALL_NEAR || d < 1e-3) return false;
+  makeFor([dx / d, dz / d], hero, swarm, move);
+  return true;
+}
+
+/** 岩漿地板: how far ahead (m) the bot looks for ground, and how near (m) an enemy is too near. */
+const HOP_STEP = 0.7;
+const HOP_ROOM = 2.4;
+
+/** Dry ground first: on to the next island when this one goes, and on it wherever there is room. */
+function hop(rule: Lava, { position: { x, z } }: Hero, swarm: EnemySwarm, move: MoveVector): void {
+  const way = rule.refuge(x, z, move);
+  const [wx, wz] = way ? [way.x, way.z] : [0, 0];
+  let best = -Infinity;
+  for (const [cx, cz] of [[0, 0], ...COURSES]) {
+    const px = x + cx * HOP_STEP;
+    const pz = z + cz * HOP_STEP;
+    let crowd = 0;
+    for (let i = 0; i < swarm.count; i++) {
+      if (!swarm.isAlive(i)) continue;
+      const d2 = (swarm.x[i] - px) ** 2 + (swarm.z[i] - pz) ** 2;
+      if (d2 < HOP_ROOM * HOP_ROOM) crowd += 0.5 / (d2 + 0.4);
+    }
+    // Better among enemies than in the lava.
+    const score = 1.6 * (cx * wx + cz * wz) - (rule.stands(px, pz) ? 0 : 3) - 2 * (1 - Math.exp(-crowd));
+    if (score <= best) continue;
+    best = score;
+    move.x = cx;
+    move.z = cz;
+  }
 }
 
 /** 不動如山: with enemies this near (m), stand until the mountain's might is full; the next step frees it. */

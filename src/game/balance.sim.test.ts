@@ -99,16 +99,18 @@ const CITADEL_WIN_RATE: [number, number] = [0.2, 0.9];
  * Built around demons, a maxed camp wins the graveyard in this band… (The abyss is hard for any build
  * that skips the commander's own kingdom: over 20 seeds the bot built around horde won 2, dwarf 0,
  * sylvan 7 and demon 2, against 8 for its free picks; so the abyss gets no floor.)
+ * Like the same camps' free picks, the three builds have no ceiling on the first stage: they win nine
+ * to ten in ten there, whatever the build (decision 105).
  */
-const DEMON_WIN_RATE: [number, number] = [0.3, 0.9];
+const DEMON_WIN_RATE: [number, number] = [0.3, 1];
 /** …and on neither stage wins far more often than the bot's free picks (share of the seeds; was 3 of 10). */
 const DEMON_EXTRA_WINS = 0.3;
 /** Built around the lizardfolk, a camp that cleared the swamp wins the graveyard in this band… */
-const LIZARD_WIN_RATE: [number, number] = [0.3, 0.9];
+const LIZARD_WIN_RATE: [number, number] = [0.3, 1];
 /** …and on neither stage wins far more often than the veteran camp's free picks (share of the seeds). */
 const LIZARD_EXTRA_WINS = 0.3;
 /** Built around the heavenly host, a camp that won every stage wins the graveyard in this band… */
-const CELESTIAL_WIN_RATE: [number, number] = [0.3, 0.9];
+const CELESTIAL_WIN_RATE: [number, number] = [0.3, 1];
 /** …and on neither stage wins far more often than the conqueror camp's free picks (share of the seeds). */
 const CELESTIAL_EXTRA_WINS = 0.3;
 /** Ranks are replays for a grown camp: a maxed one still beats the top rank in this band… */

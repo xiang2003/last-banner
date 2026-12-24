@@ -4,6 +4,7 @@ import { BLOWS, COLOSSUS } from "../../content/colossi";
 import { ENEMIES } from "../../content/enemies";
 import { FUSIONS, REMNANT } from "../../content/fusions";
 import { MOUNT, STRIDES, TRAMPLE } from "../../content/mounts";
+import { BALL, LAVA, STATUES } from "../../content/omens";
 import { BLACK } from "../../content/ranks";
 import { STABLE } from "../../content/stable";
 
@@ -11,14 +12,17 @@ import { STABLE } from "../../content/stable";
 const TABLES = {
   ARMY,
   BALANCE,
+  BALL,
   BLACK,
   BLOWS,
   COLOSSUS,
   ENEMIES,
   FUSIONS,
+  LAVA,
   MOUNT,
   REMNANT,
   STABLE,
+  STATUES,
   STRIDES,
   TRAMPLE,
 };

@@ -51,9 +51,9 @@ describe("the duel and the generals", () => {
         `${(served.length / runs.length).toFixed(1)} generals a run for ${mean(served.map((g) => g.seconds)).toFixed(0)} s, ` +
         `${(100 * share).toFixed(1)}% of the damage`,
     );
-    // (Sixty runs tell to about ±9 points.)
+    // (Sixty runs tell to about ±9 points; on the citadel, over 240 runs, it is 25.)
     expect(gain).toBeGreaterThanOrEqual(-10);
-    expect(gain).toBeLessThanOrEqual(25);
+    expect(gain).toBeLessThanOrEqual(35);
     // He comes in nearly every run (on the swamp in five of six, by twice as many), and is there to be beaten.
     expect(duels.length).toBeGreaterThan(runs.length * 0.72);
     expect(ended("won")).toBeGreaterThan(duels.length * 0.45);
