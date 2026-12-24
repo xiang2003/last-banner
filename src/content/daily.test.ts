@@ -6,7 +6,7 @@ import { NO_BOOSTS } from "./armory";
 import { BALANCE } from "./balance";
 import { DAILY_STAGES, dailyBoosts, dailyFor, dayKey } from "./daily";
 import { HERO_IDS } from "./heroes";
-import { MAX_RANK, rankEffects } from "./ranks";
+import { MAX_RANK, PLAIN_RANKS, rankEffects, rankRules } from "./ranks";
 
 function makeSession(seed: number): Session {
   const { swarm, time } = makeSwarm({ capacity: 400 });
@@ -53,6 +53,8 @@ describe("banner ranks", () => {
   it("stack, and never get easier", () => {
     for (let r = 1; r <= MAX_RANK; r++) {
       const [now, below] = [rankEffects(r), rankEffects(r - 1)];
+      // (Those above the fifth add a rule instead: see game/BlackBanner.)
+      expect(rankRules(r).size > rankRules(r - 1).size).toBe(r > PLAIN_RANKS);
       expect(now).not.toEqual(below);
       for (const key of ["hurtMul", "hpMul", "speedMul", "rateMul"] as const)
         expect(now[key]).toBeGreaterThanOrEqual(below[key]);

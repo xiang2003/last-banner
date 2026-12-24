@@ -335,6 +335,10 @@ export type CueName =
   | "soulLantern"
   /** 殘旗遺志: the raising begins (size = the ring to stand in) and each shade rises. */
   | "rivalWakes"
+  /** 黑旗: an elite's guards form up (size: their ring), one falls into a fury, the dead stand up (size: where). */
+  | "escort"
+  | "fury"
+  | "restless"
   | "rivalFell"
   | "legacyWake"
   | "shadeRise"

@@ -2,7 +2,7 @@ import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import { HUD_ICONS, type PixelArt } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { TORN_FLAG } from "../content/legacy";
-import { MENU_ICONS } from "../content/menuIcons";
+import { BLACK_FLAG, GUARD_SHIELD, MENU_ICONS } from "../content/menuIcons";
 import { HORSESHOE } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
 import { RIFT_ICON, RIFT_ICONS } from "../content/riftIcons";
@@ -22,6 +22,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.25.0",
+    date: "2026-12-24",
+    name: "黑旗",
+    news: [
+      { art: BLACK_FLAG, text: "通過五階之後，還有六到十階的黑旗" },
+      { art: GUARD_SHIELD, text: "每一階多一條規則：精英帶著護衛來" },
+      { art: HUD_ICONS.crown, text: "十階：首領到場，精英全部回來" },
+    ],
+  },
   {
     version: "1.24.0",
     date: "2026-12-24",

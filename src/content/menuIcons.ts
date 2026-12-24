@@ -1,4 +1,4 @@
-import type { PixelArt } from "./icons";
+import { HUD_ICONS, type PixelArt } from "./icons";
 
 const OUTLINE = 0x140d08;
 const STONE = { k: OUTLINE, g: 0xa8a4b4, h: 0x767084, y: 0xffd878 };
@@ -303,3 +303,9 @@ export function mainColour({ rows, palette }: PixelArt): number {
   }
   return [...seen].toSorted((a, b) => b[1] - a[1])[0]?.[0] ?? 0x8a8494;
 }
+
+/** The ranks above the fifth (黑旗). */
+export const BLACK_FLAG = recoloured(MENU_ICONS.flag, { r: 0x5a4c70, y: 0xff8a5a });
+
+/** Over an elite's guards (黑旗): theirs, not the hero's, so dark iron with a red device. */
+export const GUARD_SHIELD = recoloured(HUD_ICONS.wall, { b: 0x565c70, y: 0xe06a4a });

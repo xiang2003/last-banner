@@ -40,9 +40,10 @@ import { BLESSINGS, floorHp, TOWER } from "../content/tower";
 import type { OmenId } from "../content/omens";
 import { RIFT, type RiftId } from "../content/rifts";
 import type { Effects } from "../render/Effects";
-import { rankEffects, rankName } from "../content/ranks";
+import { BLACK, rankEffects, rankName } from "../content/ranks";
 import { defaultRng, deriveSeed, seededRng, type Rng } from "../util/rng";
 import type { Army } from "./army/Army";
+import { BlackBanner } from "./BlackBanner";
 import { Banners, type BannerEvent } from "./Banners";
 import { Chests } from "./Chests";
 import { DamageMeter } from "./DamageMeter";
@@ -117,6 +118,8 @@ export interface SessionParts {
 interface Fallen {
   /** Risen from the dead to guard a banner: nothing is won by it. */
   shade: boolean;
+  /** It had fallen before (黑旗), and gives nothing for it now. */
+  empty: boolean;
   /** On its knees rather than dead. */
   kneels: boolean;
   /** It came to a duel. */
@@ -281,6 +284,8 @@ export class Session {
   /** 殘旗遺志: the banner of the army that fell on this field before. */
   readonly legacy: Legacy;
   /** 宿敵: whoever struck an earlier hero down on this field. */
+  /** 黑旗: the rules of the ranks above the fifth. */
+  readonly blackBanner: BlackBanner;
   readonly vendetta: Vendetta;
   /** Bonuses from the camp; a restart applies them. */
   boosts: RunBoosts = NO_BOOSTS;
@@ -503,6 +508,17 @@ export class Session {
       announce: (text) => this.announce(text),
       draft: () => this.drafts.push("inherit"),
     });
+    this.blackBanner = new BlackBanner({
+      swarm: parts.swarm,
+      cues: parts.cues,
+      baseHp: () => enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul,
+      toughest: () => this.director.toughest(this.elapsed),
+      now: () => parts.time.value,
+      enter: (id, hp) => {
+        const { x, z } = parts.hero.position;
+        return this.enter(id, parts.swarm.spawn(x, z, hp, ENEMY_INDEX[id]));
+      },
+    });
     this.vendetta = new Vendetta({
       hero: parts.hero,
       swarm: parts.swarm,
@@ -599,7 +615,8 @@ export class Session {
       const { yaw } = parts.swarm;
       const called = this.challenge.fell(parts.swarm.uid[i]);
       const rival = this.vendetta.fell(parts.swarm.uid[i], x, z);
-      const fallen = shade || rival || kind === this.finalKind ? null : id;
+      const back = this.blackBanner.cameBack(parts.swarm.uid[i]);
+      const fallen = shade || rival || back || kind === this.finalKind ? null : id;
       const kneels =
         fallen !== null && (this.mounts.fell(id, x, z, yaw[i]) || this.generals.fell(id, x, z, yaw[i]));
       if (kneels) {
@@ -607,7 +624,8 @@ export class Session {
         parts.swarm.vanish(i);
         this.hazards.withdraw(parts.swarm.uid[i]);
       }
-      this.onEnemyDeath(x, z, kind, { shade, kneels, called, rival });
+      const empty = this.blackBanner.rose(parts.swarm.uid[i]);
+      this.onEnemyDeath(x, z, kind, { shade, kneels, called, rival, empty });
     };
     parts.swarm.onBigHit = (i, amount) =>
       parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
@@ -651,7 +669,9 @@ export class Session {
     this.stageId = stageId;
     this.endless = endless;
     // First of all: an omen of the last run may still hold.
-    this.omens.reset(deriveSeed(this.runSeed, "omens"), this.stage, endless, mode.calm ?? false);
+    this.blackBanner.reset(mode.rank);
+    const skies = this.blackBanner.has("skies") ? BLACK.skies : undefined;
+    this.omens.reset(deriveSeed(this.runSeed, "omens"), this.stage, endless, mode.calm ?? false, skies);
     this.finalKind = ENEMY_INDEX[this.stage.finalBoss];
     this.eruptions.use(this.stage.eruptions);
     this.pools.use(this.stage.pools);
@@ -888,6 +908,7 @@ export class Session {
       const baseHp = enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
       this.omens.update(dt, now, this.elapsed, baseHp, this.endless ? this.director.nextBossAt : undefined);
       if (this.omens.ruling) this.meter.tick("omen", this.omens.ruling, dt);
+      this.blackBanner.update(now, hx, hz, this.tracked);
       const theirs = dt * this.omens.pace;
       this.challenge.update(dt, now, this.elapsed, baseHp);
       this.ai.update(theirs, now, hx, hz, baseHp, this.challenge.closed);
@@ -1287,13 +1308,15 @@ export class Session {
       const lesser = best && (best.boss !== boss ? best.boss : best.maxHp >= swarm.maxHp[i]);
       if (lesser && !this.tower.inside) continue;
       const brain = this.tower.brainOf(uid) ?? this.bosses.find((b) => b.uid === uid);
+      const guards = this.blackBanner.guardsOf(uid);
+      const mood = brain?.status || (this.blackBanner.paceOf(uid) > 1 ? "狂暴" : "");
       const bar: BossBar = {
         name: this.vendetta.nameOf(uid) ?? def.name,
         hp: swarm.hp[i],
         maxHp: swarm.maxHp[i],
         boss,
-        invulnerable: swarm.invulnerable[i] === 1,
-        status: brain?.status ?? "",
+        invulnerable: swarm.invulnerable[i] === 1 || guards > 0,
+        status: guards > 0 ? `護衛 ×${guards}` : mood,
         x: swarm.x[i],
         z: swarm.z[i],
       };
@@ -1377,8 +1400,13 @@ export class Session {
     this.generals.meets(ev.enemy, ENEMY_INDEX[ev.enemy]);
     this.seen.add(ev.enemy);
     if (ev.enemy === this.stage.finalBoss) hp *= this.rift.weakened;
-    for (let k = 0; k < ev.count; k++)
-      this.enter(ev.enemy, swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[ev.enemy]));
+    const master = ev.enemy === this.stage.finalBoss;
+    for (let k = 0; k < ev.count; k++) {
+      const i = swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[ev.enemy]);
+      const uid = this.enter(ev.enemy, i);
+      if (!master) this.blackBanner.arrived(uid);
+    }
+    if (master) this.blackBanner.court(this.stage);
     if (ev.announce) this.announce(ev.announce);
   }
 
@@ -1575,6 +1603,7 @@ export class Session {
         this.bosses.splice(k, 1);
         continue;
       }
+      c.dt = dt * this.blackBanner.paceOf(swarm.uid[i]);
       c.hazards.mood = BOSS_LOOKS[ENEMY_IDS[swarm.kind[i]]] ?? "plain";
       c.hazards.might = this.challenge.is(swarm.uid[i]) ? DUEL.might : 1;
       c.hazards.actor = swarm.uid[i];
@@ -1597,7 +1626,8 @@ export class Session {
     this.parts.hero.heal(heal);
   }
 
-  private onEnemyDeath(x: number, z: number, kind: number, { shade, kneels, called, rival }: Fallen): void {
+  private onEnemyDeath(x: number, z: number, kind: number, fallen: Fallen): void {
+    const { shade, kneels, called, rival, empty } = fallen;
     this.kills++;
     // In the tower a boss leaves only what clearing the floor wins.
     const inTower = this.tower.inside;
@@ -1628,7 +1658,7 @@ export class Session {
       }
       this.frenzyUntil = now + frenzy.seconds;
     }
-    if (def.xp > 0) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
+    if (def.xp > 0 && !empty) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
     if (elite && !inTower && kind !== this.finalKind) {
       // One on its knees has pushed its chest behind it, out of the way of whoever comes to ride it.
       const { x: hx, z: hz } = this.parts.hero.position;

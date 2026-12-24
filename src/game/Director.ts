@@ -138,6 +138,11 @@ export class Director {
     return enemyHpAt(at) * this.stage.hpMul * this.curse.hpMul * ENEMIES[enemy].hpMul;
   }
 
+  /** The toughest kind of the crowd that comes at `elapsed`. */
+  toughest(elapsed: number): EnemyId {
+    return this.waveAt(elapsed).ids.reduce((a, b) => (ENEMIES[b].hpMul > ENEMIES[a].hpMul ? b : a));
+  }
+
   private waveAt(elapsed: number): WavePick {
     if (this.loop.length > 0 && elapsed >= ENDLESS.crowdFrom) {
       const turn = Math.floor((elapsed - ENDLESS.crowdFrom) / ENDLESS.waveEvery);

@@ -1098,6 +1098,12 @@
   gap: 8px 16px;
 }
 
+.pick-banners {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .pick-ranks {
   display: flex;
   gap: 4px;

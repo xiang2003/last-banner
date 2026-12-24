@@ -23,6 +23,8 @@ export class OmenSchedule {
     /** Endless mode: they go on after the ten minutes. */
     private readonly endless = false,
     private readonly ids: readonly OmenId[] = OMEN_IDS,
+    /** When those of the ten minutes begin. */
+    private readonly times: readonly number[] = OMEN.at,
   ) {
     this.rng = seededRng(seed);
     this.bag = shuffled(ids, this.rng);
@@ -50,8 +52,9 @@ export class OmenSchedule {
   private when(): number {
     const { turn } = this;
     const shift = (most: number) => (this.rng() * 2 - 1) * most;
-    if (turn < OMEN.at.length) return OMEN.at[turn] + shift(OMEN.jitter);
+    const { times } = this;
+    if (turn < times.length) return times[turn] + shift(OMEN.jitter);
     if (!this.endless) return Infinity;
-    return OMEN.at.at(-1)! + (turn - OMEN.at.length + 1) * OMEN.every + shift(OMEN.everyJitter);
+    return times.at(-1)! + (turn - times.length + 1) * OMEN.every + shift(OMEN.everyJitter);
   }
 }

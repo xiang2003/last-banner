@@ -9,6 +9,7 @@ import { FUSION_SPECTACLES } from "./fusionSpectacles";
 import { OMEN_SPECTACLES } from "./omenSpectacles";
 import { RIFT_SPECTACLES } from "./riftSpectacles";
 import { LEGACY_SPECTACLES } from "./legacySpectacles";
+import { BLACK_SPECTACLES } from "./blackSpectacles";
 import { RIVAL_SPECTACLES } from "./rivalSpectacles";
 import { COLOSSUS_SPECTACLES } from "./colossusSpectacles";
 import { GENERAL_SPECTACLES } from "./generalSpectacles";
@@ -729,6 +730,7 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   ...RIFT_SPECTACLES,
   ...LEGACY_SPECTACLES,
   ...RIVAL_SPECTACLES,
+  ...BLACK_SPECTACLES,
   ...COLOSSUS_SPECTACLES,
   ...MOUNT_SPECTACLES,
   ...GENERAL_SPECTACLES,
