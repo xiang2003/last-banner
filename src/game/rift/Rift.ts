@@ -116,6 +116,11 @@ export class Rift {
     return RIFTS[this.id];
   }
 
+  /** Where the picture's middle rests in there (null: it goes along with the hero). */
+  get sight(): Spot | null {
+    return (this.inside && this.world?.eye) || null;
+  }
+
   /** Seconds left in there. */
   get left(): number {
     return Math.max(0, RIFT.seconds - this.clock);

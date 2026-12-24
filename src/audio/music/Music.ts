@@ -201,6 +201,7 @@ export class Music {
   private track: Track = "camp";
   private stage = "";
   private ducked = false;
+  private hushed = false;
   private volume = 0.7;
   /** False while nothing could be heard anyway: no notes are made. */
   private audible = true;
@@ -233,14 +234,17 @@ export class Music {
 
   /**
    * What should be playing now. `fight` (the heat) only matters to a battle; `duck` muffles the music
-   * (pause, drafts).
+   * (pause, drafts), `hush` silences it (a world with a beat of its own).
    */
-  update(track: Track, stage: string, fight: Heat, duck: boolean): void {
+  update(track: Track, stage: string, fight: Heat, duck: boolean, hush = false): void {
     const { kit } = this;
     if (!kit) return;
     const heat = track === "battle" ? fight : 0;
     const now = kit.ctx.currentTime;
-    if (duck !== this.ducked) this.setDuck(duck, now);
+    if (duck !== this.ducked || hush !== this.hushed) {
+      this.hushed = hush;
+      this.setDuck(duck, now);
+    }
     if (this.leaving.length > 0) this.dropSilent(now);
     if (!this.deck || track !== this.track || (stage !== this.stage && track !== "camp")) {
       this.change(kit, track, stage, heat, now);
@@ -301,7 +305,7 @@ export class Music {
   private setDuck(duck: boolean, now: number): void {
     this.ducked = duck;
     this.input!.frequency.setTargetAtTime(duck ? DUCK_HZ : OPEN_HZ, now, 0.12);
-    this.duckGain!.gain.setTargetAtTime(duck ? DUCK_GAIN : 1, now, 0.12);
+    this.duckGain!.gain.setTargetAtTime(this.hushed ? 0 : duck ? DUCK_GAIN : 1, now, 0.12);
   }
 
   private levelGain(): number {

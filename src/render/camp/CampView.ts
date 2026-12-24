@@ -7,6 +7,7 @@ import type { StageId } from "../../content/stages";
 import { FESTIVALS, type FestivalId } from "../../content/festivals";
 import type { CampWalk } from "../../game/camp/CampWalk";
 import type { CampGrowth } from "../../game/camp/growth";
+import { bannerTexture } from "../bannerCloth";
 import { clothTexture } from "../LegacyView";
 import { airsOf, Cheer, type Bits } from "./airs";
 import { COMMON_FIRE, firelight, Flames, flicker, ring, Rising, trodden } from "./fires";
@@ -61,6 +62,11 @@ const KEEPERS: readonly { spot: SpotId; who: Someone; role: Role }[] = [
     who: { kind: "soldier", id: "halberdier" },
     role: { ...MAN, x: -GATE.wide + 0.1, z: GATE.z + 1.1, toward: { x: -1, z: 9 }, act: "Brace" },
   },
+  {
+    spot: "banner",
+    who: { kind: "soldier", id: "druid" },
+    role: { ...MAN, x: SPOTS.banner.x, z: SPOTS.banner.z, toward: CLUTTER.frame, act: "Cast1" },
+  },
 ];
 
 /** Where the tamed giants stand, the one that goes along first. */
@@ -81,6 +87,7 @@ const COLOURS: Readonly<Record<StageId, number>> = {
   citadel: 0x8a92a8,
 };
 const BLACK_CLOTH = 0x2a2036;
+const LINEN = 0xb8a888;
 const POLE = 3.1;
 const flagAt = (k: number, black: boolean) => ({
   x: 3 + k * 1.35,
@@ -158,6 +165,12 @@ export class CampView {
   /** Everybody by who they are; null while their model is on its way. */
   private readonly people = new Map<string, Person | null>();
   private built = "";
+  /** The banner on the banner-maker's frame: plain linen until one is sewn. */
+  private readonly linen = clothTexture(LINEN, false);
+  private readonly sewn = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.2, 1.63).translate(0, -0.815, 0),
+    new THREE.MeshBasicMaterial({ alphaTest: 0.5, side: THREE.DoubleSide }),
+  );
 
   constructor(
     private readonly load: (who: Someone) => Promise<UnitSource>,
@@ -177,6 +190,8 @@ export class CampView {
       ...this.earth,
     );
     this.glow.visible = false;
+    this.sewn.position.set(CLUTTER.frame.x, 2.2, CLUTTER.frame.z + 0.07);
+    this.group.add(this.sewn);
     const lit = (x: number, z: number, reach: number, color: number, strength: number) => {
       const mesh = firelight(x, z, reach, color, strength);
       this.lights.push({ mesh, strength });
@@ -211,6 +226,8 @@ export class CampView {
     }
     if (festival !== this.festival) this.dress(festival);
     this.smoke.mesh.visible = forge >= 2;
+    this.sewn.material.map = bannerTexture(camp.banner) ?? this.linen;
+    this.sewn.material.needsUpdate = true;
     camp.flags.forEach((id, k) => this.raise(id, k, false));
     camp.black.forEach((id, k) => this.raise(id, k, true));
     if (this.staffed) {
@@ -300,6 +317,7 @@ export class CampView {
       cloth.rotation.y = 0.22 * Math.sin(now * 1.9 + wave);
       cloth.rotation.x = 0.07 * Math.sin(now * 2.7 + wave++ * 1.4);
     }
+    this.sewn.rotation.x = 0.05 * Math.sin(now * 2.1);
     this.shadows.length = 0;
     for (const person of this.people.values()) {
       if (!person) continue;

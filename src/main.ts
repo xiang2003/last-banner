@@ -19,6 +19,7 @@ import { BALANCE, enemyHpAt } from "./content/balance";
 import { dailyBoosts, dayKey } from "./content/daily";
 import { CAMP } from "./content/campGround";
 import { ENEMIES, ENEMY_INDEX, type EnemyId } from "./content/enemies";
+import { DYES, readBlazon } from "./content/heraldry";
 import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
 import { secretClearings } from "./content/secrets";
 import { BOSS_SUMMONS, stageEnemies } from "./content/stageEnemies";
@@ -332,7 +333,9 @@ async function main(): Promise<void> {
   const hero = new Hero(heroAsset, BALANCE.hero);
   scene.add(hero.object);
   const gearView = new GearView(hero);
+  scene.add(gearView.trail.mesh);
   inMenus(hero.object);
+  inMenus(gearView.trail.mesh);
 
   const time: THREE.IUniform<number> = { value: 0 };
   const swarm = new EnemySwarm(enemyKinds({}), time, gameSwarmOptions());
@@ -419,12 +422,12 @@ async function main(): Promise<void> {
   scene.add(poolView.group);
   const pillarView = new PillarView(session.pillars);
   scene.add(pillarView.group);
-  const bannerView = new BannerView(session.banners);
+  const bannerView = new BannerView(session.banners, () => progress.bannerOf(session.heroId));
   scene.add(bannerView.group);
   const secretView = new SecretView(session.secrets);
   scene.add(secretView.group);
   const legacyView = new LegacyView(session.legacy);
-  const rivalView = new RivalView(session.vendetta, swarm);
+  const rivalView = new RivalView(session.vendetta, swarm, (id) => progress.bannerOf(id));
   const guardView = new GuardView(session.blackBanner);
   scene.add(guardView.group);
   const relicView = new RelicView(session.relics);
@@ -441,6 +444,7 @@ async function main(): Promise<void> {
   const ployView = new PloyView(session.ploys, swarm);
   scene.add(omenView.group, ployView.group, skyView.group);
   let lutist = false;
+  let drummers = false;
   const colossusView = new ColossusView(session.colossus, hero, (id) => assets.colossus(id));
   scene.add(colossusView.group);
   let nextColossus: FactionId | null = null;
@@ -599,6 +603,7 @@ async function main(): Promise<void> {
 
   /** Wear the hero's model (only when it changes: a swap rebuilds the skinned clone). */
   const wearHero = (id: HeroId) => {
+    gearView.fly(progress.bannerOf(id));
     const asset = assets.hero(id);
     if (asset === heroAsset) return;
     heroAsset = asset;
@@ -689,6 +694,8 @@ async function main(): Promise<void> {
     // A new save's first run has the lessons to teach: no 天降異象 yet.
     const calm = !runMode.daily && progress.data.records.runs === 0;
     const { legacies, rivals } = progress.data;
+    const blazon = readBlazon(progress.bannerOf(id));
+    session.army.colours = blazon && DYES[blazon.field].color;
     session.restart(
       boosts,
       id,
@@ -780,7 +787,8 @@ async function main(): Promise<void> {
     const { heroId, stageId, endless, elapsed, kills, mode: played } = session;
     const ending = chronicle.ending ?? "home";
     const facts = { hero: heroId, stage: stageId, rank: played.rank, endless, ending };
-    const done = { ...facts, seconds: elapsed, kills, date: new Date() };
+    const banner = progress.bannerOf(heroId);
+    const done = { ...facts, seconds: elapsed, kills, date: new Date(), ...(banner && { banner }) };
     const { route, path } = session.march;
     if (!route) return { facts: done, leaves: chronicle.story };
     // A march's begins with the map, and the way they went.
@@ -862,7 +870,10 @@ async function main(): Promise<void> {
         return kept.length > 0;
       },
       gift: () => campground.takeGift(),
-      changed: () => campground.grow(),
+      changed: () => {
+        campground.grow();
+        gearView.fly(progress.bannerOf(progress.data.hero));
+      },
     },
     sfx,
   );
@@ -1125,7 +1136,8 @@ async function main(): Promise<void> {
       foe: session.foe(),
     });
     const duck = mode === "run" && (pause.paused || session.state === "levelup");
-    music.update(trackFor(mode === "run", session.state), session.stageId, heat, duck);
+    const hush = mode === "run" && session.rift.inside && session.rift.def.hush === true;
+    music.update(trackFor(mode === "run", session.state), session.stageId, heat, duck, hush);
   };
 
   const move: MoveVector = { x: 0, z: 0 };
@@ -1215,6 +1227,7 @@ async function main(): Promise<void> {
     }
     // In the menus the hero wears what the camp has on now; a run keeps what it set out with.
     if (mode !== "run" && mode !== "loading") gearView.wear(wornPieces(progress.data.forge));
+    gearView.bow(mode === "heroes" || mode === "stages");
     if (!pause.paused) waves += dt;
     gearView.update(waves, (slot) => mode === "run" && session.gearAtWork(slot));
     riftView.update(time.value);
@@ -1246,7 +1259,7 @@ async function main(): Promise<void> {
     if (frozen) shake.clear();
     else shake.update(dt);
     follow.setShake(shake.x, shake.y);
-    follow.update(hero.position, dt);
+    follow.update(session.rift.sight ?? hero.position, dt);
     riftView.stage(follow.camera.position.x);
     const { x: groundX, z: groundZ } = ground.object.position;
     ground.follow(hero.position.x - groundX, hero.position.z - groundZ);
@@ -1290,6 +1303,10 @@ async function main(): Promise<void> {
       if (rift.phase === "open") {
         worldScenery(rift.id);
         if (riftView.prepare()) void renderer.compileAsync(riftView.group, follow.camera, scene);
+        if (rift.id === "drums" && !drummers) {
+          drummers = true;
+          void assets.unitOf({ kind: "soldier", id: "drummer" }).then((source) => riftView.hire(source));
+        }
       }
       if (tower.phase !== "none") assets.wantEnemies(callers(tower.coming));
       // Whoever will call the hero out is from another battlefield: he does not come before his looks do.

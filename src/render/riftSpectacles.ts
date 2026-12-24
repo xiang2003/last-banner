@@ -1,4 +1,5 @@
 import { RIFT_IDS, type RiftId } from "../content/rifts";
+import { waveTime } from "../game/rift/drumChart";
 import type { RiftCue } from "../game/rift/riftCues";
 import type { Spectacle } from "./spectacles";
 import { MARK } from "./vfx/Marks";
@@ -18,6 +19,7 @@ const RIFT_TONES: Readonly<Record<RiftId, Tone>> = {
   overlord: TONES.arcane,
   gates: TONES.wind,
   puppets: TONES.holy,
+  drums: TONES.fire,
 };
 const toneAt = (index: number) => RIFT_TONES[RIFT_IDS[Math.round(index) % RIFT_IDS.length]];
 
@@ -82,6 +84,16 @@ const PAPERS = sparkLook({
   size: 0.16,
   gravity: 9,
   solid: true,
+});
+/** What springs off a drum's skin, and what little does when it is missed. */
+const SKIN_DUST = sparkLook({ color: 0xfff0cc, endColor: 0xc89a5c, life: 0.42, size: 0.13, gravity: 9 });
+const DULL = sparkLook({
+  shape: SPARK.puff,
+  color: 0x8c88a0,
+  endColor: 0x4a4860,
+  life: 0.4,
+  size: 0.24,
+  endSize: 0.4,
 });
 const EMBER = sparkLook({ color: 0xecc8ff, endColor: 0x6b2cc0, life: 0.6, size: 0.18, endSize: 0.04 });
 
@@ -276,6 +288,73 @@ export const RIFT_SPECTACLES: Record<RiftCue, Spectacle> = {
   riftCheer: {
     play(fx, x, z, y, row) {
       fx.burst(CROWNS, 14 + Math.min(20, row), x, y + 1, z, 5, 5);
+    },
+  },
+  drumBeat: {
+    play(fx, x, z, r, beat) {
+      // Everybody lands at once: a ring runs out under their feet.
+      const alpha = beat === 0 ? 0.4 : 0.22;
+      fx.mark(MARK.shock, x, z, r, 0.42, TONES.earth, { from: 0.42, param: 0.05, alpha });
+    },
+  },
+  drumRim: {
+    play() {},
+  },
+  drumTone: {
+    play(fx, x, z) {
+      fx.rise(SKIN_DUST, 8, x, z, 0.9, 1.9);
+    },
+  },
+  drumHit: {
+    play(fx, x, z, r, row) {
+      const strong = Math.min(4, row);
+      const tone = strong > 3 ? TONES.holy : TONES.fire;
+      fx.mark(MARK.shock, x, z, r, waveTime(r), tone, {
+        from: 0,
+        param: 0.1 + 0.03 * strong,
+        alpha: 0.55 + 0.1 * strong,
+      });
+      fx.burst(DUST, 4 + 3 * strong, x, 0.4, z, 2.6, 2.2);
+      if (strong > 1) fx.mark(MARK.shock, x, z, r * 0.6, 0.4, tone, { from: 0.2, param: 0.08, delay: 0.09 });
+      if (strong > 2) fx.mark(MARK.cracks, x, z, 1.9, 0.6, TONES.earth, { alpha: 0.6 });
+    },
+  },
+  drumCheer: {
+    play(fx, x, z, r, row) {
+      fx.mark(MARK.rays, x, z, Math.min(5, r * 0.7), 0.5, TONES.holy, { alpha: 0.35 });
+      fx.burst(CROWNS, Math.min(20, 6 + row), x, 0.6, z, 4.6, 5);
+    },
+  },
+  drumEnd: {
+    play(fx, x, z, r, row) {
+      for (const k of [0, 1, 2])
+        fx.mark(MARK.shock, x, z, r * (1 - 0.2 * k), 1.1, TONES.holy, {
+          from: 0.05,
+          param: 0.08,
+          alpha: 0.7 - 0.15 * k,
+          delay: 0.14 * k,
+        });
+      fx.burst(CROWNS, 16 + Math.min(20, row), x, 1, z, 7, 7);
+    },
+  },
+  drumMiss: {
+    play(fx, x, z) {
+      fx.burst(DULL, 6, x, 0.35, z, 1.4, 0.9);
+    },
+  },
+  drumHold: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 1.9, 0.4, TONES.frost, { from: 0.4, param: 0.14 });
+    },
+  },
+  drumCall: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 2.3, 0.45, TONES.arcane, { from: 0.35, param: 0.16 });
+    },
+  },
+  drumRoll: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 7, 0.5, TONES.fire, { from: 0.6, param: 0.04, alpha: 0.45 });
     },
   },
   riftBlow: {

@@ -44,6 +44,10 @@ export interface World {
   heading?(i: number, way: Heading): void;
   /** The hero's button (on the field: the formation), where it does something. */
   press?(): void;
+  /** Where the picture's middle rests, if it does not go along with the hero. */
+  readonly eye?: Spot;
+  /** What the HUD says in place of the count, where something else matters more in there. */
+  tally?(): string;
   /** Where a player would run now; null: to where they stand thickest. */
   lure(c: RiftContext): Spot | null;
 }

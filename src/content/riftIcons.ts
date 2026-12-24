@@ -212,6 +212,32 @@ export const RIFT_ICONS: Readonly<Record<RiftId, PixelArt>> = {
     ],
     palette: { k: OUTLINE, r: 0xc8382c, y: 0xffd880, b: 0x7a4a24 },
   },
+  // A big drum with a sun on its skin, and a stick over it.
+  drums: {
+    rows: [
+      "........kbk",
+      ".......kbk.",
+      "..kkkkkbk..",
+      ".kwwwwbwwk.",
+      "kwwwoowwwwk",
+      "kwwooooowwk",
+      "kswwooowwsk",
+      "krsssssssrk",
+      "krygrrrgyrk",
+      ".krrrrrrrk.",
+      "..kkkkkkk..",
+    ],
+    palette: {
+      k: OUTLINE,
+      w: 0xf4e4c0,
+      s: 0xc8a878,
+      o: 0xe8641c,
+      r: 0xb03a24,
+      y: 0xf0c040,
+      g: 0xd89a28,
+      b: 0xa87040,
+    },
+  },
 };
 
 /** The signs over the gates of 八陣圖: a sprout, a skull, and what is on the back of both. */

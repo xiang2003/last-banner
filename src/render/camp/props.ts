@@ -235,6 +235,31 @@ function chest(): Parts {
   ];
 }
 
+/** A pot of dye, and a bolt of cloth. */
+const pot = (x: number, z: number, dye: number): Parts => [
+  painted(new THREE.CylinderGeometry(0.2, 0.15, 0.3, 8).translate(x, 0.15, z), SOOT),
+  painted(new THREE.CylinderGeometry(0.16, 0.16, 0.03, 8).translate(x, 0.3, z), dye),
+];
+const bolt = (x: number, y: number, z: number, cloth: number) =>
+  painted(new THREE.CylinderGeometry(0.12, 0.12, 0.8, 8).rotateZ(Math.PI / 2).translate(x, y, z), cloth);
+
+/** The banner-maker's frame, empty, with her pots and her cloth about it. */
+function loom(): Parts {
+  return [
+    rod(0.07, 2.35, -0.78, 0, 0, DARK_WOOD),
+    rod(0.07, 2.35, 0.78, 0, 0, DARK_WOOD),
+    box(1.86, 0.1, 0.1, 0, 2.25, 0, WOOD),
+    box(1.5, 0.08, 0.08, 0, 0.42, 0, WOOD),
+    ...[-0.93, 0.93].map((x) => painted(new THREE.SphereGeometry(0.09, 6, 4).translate(x, 2.25, 0), BRASS)),
+    ...pot(-0.72, 0.55, 0xb5483f),
+    ...pot(-0.22, 0.72, 0xd9ae48),
+    ...pot(0.3, 0.58, 0x3a5c9c),
+    bolt(1.25, 0.13, 0.35, 0x4a8054),
+    bolt(1.25, 0.13, 0.62, 0xdde6ea),
+    bolt(1.25, 0.34, 0.48, 0x63468c),
+  ];
+}
+
 /** The rails of the pen, open toward the woods. */
 function pen(): Parts {
   const parts: Parts = [];
@@ -354,7 +379,7 @@ export function campGeometry(camp: CampGrowth): {
   glow: THREE.BufferGeometry | null;
 } {
   const { armory, achievements, board: notices } = SPOTS;
-  const { anvil: block, desk: table, chest: savings } = CLUTTER;
+  const { anvil: block, desk: table, chest: savings, frame } = CLUTTER;
   const parts: Parts = [
     ...wall(),
     ...put(gate(), GATE.x, GATE.z),
@@ -367,6 +392,7 @@ export function campGeometry(camp: CampGrowth): {
     ...put(pile(camp.books), table.x - 0.95, table.z + 0.35, 0.3),
     ...(camp.board ? put(board(), notices.x, notices.z, -0.3) : []),
     ...put(chest(), savings.x, savings.z, -0.3),
+    ...put(loom(), frame.x, frame.z),
     ...pen(),
   ];
   const { festival } = camp;

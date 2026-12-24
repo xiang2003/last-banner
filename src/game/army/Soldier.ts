@@ -89,13 +89,16 @@ function makeAllyRing(): THREE.Mesh {
   return ring;
 }
 
-let bannerParts: { pole: THREE.BoxGeometry; cloth: THREE.BoxGeometry; wood: THREE.Material } | undefined;
+let bannerParts:
+  | { pole: THREE.BoxGeometry; cloth: THREE.BoxGeometry; tail: THREE.BoxGeometry; wood: THREE.Material }
+  | undefined;
 
 /** The fallen soldier's banner: a pole and a cloth in its faction's colour. */
 function makeBanner(color: number): THREE.Object3D {
   bannerParts ??= {
     pole: new THREE.BoxGeometry(0.06, 1.5, 0.06).translate(0, 0.75, 0),
     cloth: new THREE.BoxGeometry(0.46, 0.34, 0.03).translate(0.25, 1.28, 0),
+    tail: new THREE.BoxGeometry(0.5, 0.14, 0.035).translate(0.27, 1.18, 0),
     wood: new THREE.MeshBasicMaterial({ color: 0x6b4a2b }),
   };
   const banner = new THREE.Group();
@@ -103,6 +106,13 @@ function makeBanner(color: number): THREE.Object3D {
   banner.add(new THREE.Mesh(bannerParts.cloth, new THREE.MeshBasicMaterial({ color })));
   banner.visible = false;
   return banner;
+}
+
+/** …and in an army with a banner of its own: that one's colour over the faction's, which is left as a hem. */
+function dyeBanner(banner: THREE.Object3D, color: number): void {
+  const cloth = banner.children[1] as THREE.Mesh;
+  banner.add(new THREE.Mesh(bannerParts!.tail, cloth.material));
+  cloth.material = new THREE.MeshBasicMaterial({ color });
 }
 
 /**
@@ -216,6 +226,11 @@ export class Soldier {
 
   get alive(): boolean {
     return !this.fallen;
+  }
+
+  /** Whoever fights under a banner sewn in the camp leaves its colour where they fall. */
+  fightUnder(color: number): void {
+    dyeBanner(this.banner, color);
   }
 
   /** Take `amount` damage (shield first). Returns true if this knocked the soldier down. */

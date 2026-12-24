@@ -192,6 +192,8 @@ export class Army {
   room = 0;
   /** Enemies killed by soldiers this run. */
   kills = 0;
+  /** The colour of the banner they fight under, for whoever joins from now on (null: none was sewn). */
+  colours: number | null = null;
   private soldiers: Soldier[] = [];
   private roster?: Roster;
   private readonly blockerOwner: Soldier[] = [];
@@ -407,6 +409,7 @@ export class Army {
       const existing = byUid.get(e.uid);
       if (existing) return existing;
       const s = new Soldier(e.uid, e.type, e.star, this.kit);
+      if (this.colours !== null) s.fightUnder(this.colours);
       if (Number.isNaN(mergeX)) {
         const a = this.rng() * Math.PI * 2;
         s.position.set(heroX + Math.cos(a) * 1.5, 0, heroZ + Math.sin(a) * 1.5);

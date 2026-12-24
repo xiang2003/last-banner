@@ -1,6 +1,7 @@
 /** The banners fallen armies left, one a battlefield (殘旗遺志): how the save keeps them. */
 import { ARMY, SOLDIERS } from "../content/army";
 import { HERO_IDS } from "../content/heroes";
+import { readBlazon } from "../content/heraldry";
 import { LEGACY, type FallenBanner } from "../content/legacy";
 import { STAGE_IDS, type StageId } from "../content/stages";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
@@ -32,6 +33,7 @@ function readBanner(raw: unknown): FallenBanner | null {
     soldier: star > 0 ? { id: s!.id as keyof typeof SOLDIERS, star } : null,
     passive: grade > 0 ? { id: p!.id as keyof typeof PASSIVES, level: grade } : null,
     generation: whole(b.generation, 999) || 1,
+    ...(readBlazon(b.cloth) ? { cloth: b.cloth as string } : {}),
   };
 }
 

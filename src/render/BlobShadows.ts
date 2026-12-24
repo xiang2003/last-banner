@@ -5,6 +5,9 @@ import { castNow, lyingMaterial } from "./castShadow";
 /** How much of its true length a body's shadow gets: a crowd's would cover the whole field. */
 const STRETCH = 0.75;
 
+/** The shadow of a body in the air is half as large when it is this high (m). */
+const HALVES = 1.1;
+
 /** Dark ellipses under units, pointing away from the light: grounding without a shadow map. One draw call. */
 export class BlobShadows {
   readonly mesh: THREE.InstancedMesh;
@@ -63,8 +66,9 @@ export class BlobShadows {
     for (let k = 0; k < swarm.count; k++) {
       const casts = shadows?.(k) ?? 1;
       if (swarm.hidden(k) || casts === 0) continue;
-      // A corpse takes its shadow along as it sinks into the ground.
-      const whole = Math.min(1, 1 + 2 * swarm.sinkOffset(k, now));
+      // A corpse takes its shadow along as it sinks into the ground; whoever flies or hops leaves it below.
+      const up = swarm.sinkOffset(k, now);
+      const whole = up > 0 ? HALVES / (HALVES + up) : 1 + 2 * up;
       const wide = swarm.kinds[swarm.kind[k]].radius * swarm.girth;
       if (whole <= 0) continue;
       for (let n = 0; n < casts; n++)

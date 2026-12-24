@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Banners } from "../game/Banners";
+import { bannerTexture } from "./bannerCloth";
 
 /** Banners are drawn within this distance of the hero (past the edge of the view). */
 const DRAW_RADIUS = 36;
@@ -52,7 +53,14 @@ export class BannerView {
   private readonly s = new THREE.Vector3(1, 1, 1);
   private readonly c = new THREE.Color();
 
-  constructor(private readonly banners: Banners) {
+  /** The player's own on those that were taken, once one is sewn. */
+  private readonly own: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+
+  constructor(
+    private readonly banners: Banners,
+    /** The banner of whoever fights here (null: the taken ones turn gold). */
+    private readonly sewn: () => string | null = () => null,
+  ) {
     const make = (geometry: THREE.BufferGeometry, material: THREE.Material) => {
       const mesh = new THREE.InstancedMesh(geometry, material, MAX_BANNERS);
       mesh.count = 0;
@@ -65,6 +73,11 @@ export class BannerView {
       new THREE.MeshLambertMaterial({ color: 0x6a4a2c }),
     );
     this.cloths = make(clothGeometry(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const hung = new THREE.PlaneGeometry(1.2, 1.63).translate(0.6, -0.815, 0);
+    this.own = make(
+      hung,
+      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, alphaTest: 0.5 }),
+    ) as typeof this.own;
     this.discs = make(flat(new THREE.CircleGeometry(1, 40)), glow());
     this.rims = make(flat(new THREE.RingGeometry(0.97, 1, 56)), glow());
     this.stands = make(flat(new THREE.RingGeometry(0.93, 1, 40)), glow());
@@ -81,6 +94,12 @@ export class BannerView {
     let n = 0;
     let stands = 0;
     let fills = 0;
+    let taken = 0;
+    const own = bannerTexture(this.sewn());
+    if (own && this.own.material.map !== own) {
+      this.own.material.map = own;
+      this.own.material.needsUpdate = true;
+    }
     this.banners.forEachBanner(hx, hz, DRAW_RADIUS, (x, z, state) => {
       if (n >= MAX_BANNERS) return;
       const gold = state?.gold ?? false;
@@ -88,7 +107,9 @@ export class BannerView {
       const sway = now * 2.4 + x * 1.3 + z;
       this.q.setFromEuler(this.e.set(0, Math.sin(sway) * 0.35, Math.sin(sway * 1.7) * 0.05));
       this.m.compose(this.p.set(x, POLE_HEIGHT - 0.1, z), this.q, this.s);
-      this.cloths.setMatrixAt(n, this.m);
+      if (gold && own) this.own.setMatrixAt(taken++, this.m);
+      // (Its place among the red ones stays empty.)
+      this.cloths.setMatrixAt(n, gold && own ? this.m.makeScale(0, 0, 0) : this.m);
       this.cloths.setColorAt(n, gold ? GOLD : RED);
       const light = gold ? GOLD_LIGHT : RED_LIGHT;
       const pulse = 0.85 + 0.15 * Math.sin(now * 2 + x);
@@ -103,6 +124,8 @@ export class BannerView {
       }
     });
     for (const mesh of [this.poles, this.cloths, this.discs, this.rims]) mesh.count = n;
+    this.own.count = taken;
+    this.own.instanceMatrix.needsUpdate = true;
     this.stands.count = stands;
     this.fills.count = fills;
     for (const mesh of [this.poles, this.cloths, this.discs, this.rims, this.stands, this.fills]) {

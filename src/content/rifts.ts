@@ -8,7 +8,7 @@ import type { StageLook } from "./stages";
  * render/RiftView.
  */
 export type RiftId =
-  "lilliput" | "hunt" | "dream" | "snowball" | "chess" | "maze" | "overlord" | "gates" | "puppets";
+  "lilliput" | "hunt" | "dream" | "snowball" | "chess" | "maze" | "overlord" | "gates" | "puppets" | "drums";
 
 export const RIFT = {
   /** When it tears open (s), give or take `jitter`; in endless mode again after so long. */
@@ -52,6 +52,8 @@ export interface RiftDef {
   master?: true;
   /** Seen from another side than the battlefield is. */
   shot?: Shot;
+  /** It is played to a beat of its own: the battlefield's music falls silent. */
+  hush?: true;
 }
 
 /** How a scene is looked at: from how far up (degrees), so many metres of it from top to bottom and at least
@@ -293,9 +295,81 @@ export const RIFTS: Readonly<Record<RiftId, RiftDef>> = {
     scenery: { kinds: [], grade: { desaturate: 0, tint: [1, 1, 1] }, clearRadius: 0 },
     shot: { pitch: 8, tall: 13.4, across: 10.5, lift: 3.5 },
   },
+  drums: {
+    name: "鼓陣",
+    goal: "光圈收到鼓邊的那一刻，要站在那面鼓上",
+    counts: "合拍度",
+    marks: [45, 65, 85],
+    look: {
+      sky: 0x0a1024,
+      ambient: [0xb4c0ec, 0x3a3450],
+      sun: 0xffd8a0,
+      floor: ["#2a2c44", "#25273d", "#30334d", "#202237", "#373a56"],
+      specks: ["#4a4c70", "#1a1c2e"],
+      // (One would stand at the rim of a drum.)
+      stones: null,
+    },
+    scenery: { kinds: [], grade: { desaturate: 0, tint: [1, 1, 1] }, clearRadius: 4 },
+    hush: true,
+  },
 };
 
 export const RIFT_IDS = Object.keys(RIFTS) as RiftId[];
+
+/** 鼓陣: five drums, one in the middle and one in each direction, and a crowd that hops to their beat. */
+export const DRUMS = {
+  /** How far the outer ones are from the middle, and how wide a drum is (m): an upright phone sees them all. */
+  across: 3.3,
+  along: 3.6,
+  wide: 1.15,
+  /** The picture's middle rests so far north of the camp's (m): the top of it belongs to the HUD. */
+  north: 0.95,
+  /** Beats a minute at first and at last; so many of them, the first at this second, so many to count in, and
+   * so many at the end for the roll. */
+  tempo: [90, 132] as readonly [number, number],
+  beats: 44,
+  first: -0.6,
+  countIn: 4,
+  roll: 12,
+  /** What is played: up to this roll of the dice one stroke, up to the next two, then one that is held, and
+   * above it two close together. */
+  figures: [0.4, 0.6, 0.82] as readonly [number, number, number],
+  /** How often the drums ask for an answer, and the beats between the two. */
+  asks: 0.5,
+  rest: 2,
+  /** A thumb: how long it takes to see (s), how fast it gets on (m/s, below the slowest hero's pace). */
+  blink: 0.18,
+  walks: 3.75,
+  /** A ring closes in for so long (s), from so many times the drum's width; a stroke counts this near to it (s). */
+  closes: 1.7,
+  from: 3.1,
+  early: 0.1,
+  late: 0.14,
+  /** How far a boom carries (m), by how many in a row, and the last one of all; how long it is on its way (s,
+   * and as much more for every metre), and how it throws whom it reaches (m/s). */
+  booms: [3.4, 4.1, 4.8, 7] as readonly number[],
+  finale: 18,
+  runs: [0.16, 0.05] as readonly [number, number],
+  throws: 5,
+  /** The crowd: so many, at first this far from the middle (m), at most so many new ones a beat, out of the
+   * dark this far off and with a longer step (m). */
+  crowd: 130,
+  near: 6.4,
+  far: 11.5,
+  most: 24,
+  dark: 14,
+  comes: 1.7,
+  /** So much room they leave a torch and its drummer (m). */
+  corner: 1.1,
+  /** A step (m), how long it is in the air and how long a bob is (s); this far they keep from the hero (m). */
+  step: 0.62,
+  hop: 0.3,
+  bob: 0.16,
+  room: 0.9,
+  /** The bot: how likely it is awake for a note, and remembers one. */
+  sees: 0.78,
+  recalls: 0.68,
+} as const;
 
 /** 皮影戲: a line of boards before a lit cloth, and processions of puppets along it. */
 export const PUPPETS = {

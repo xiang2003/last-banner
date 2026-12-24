@@ -41,6 +41,7 @@ const NEWS: Partial<Record<SpotId, (progress: Progress) => (string | false | und
     data.records.totalKills >= 1000 &&
       `你打倒過 ${data.records.totalKills.toLocaleString("en-US")} 個敵人，我數的。`,
   ],
+  banner: ({ data }) => [data.heraldry.banner === null && "你的旗上還什麼都沒有。坐，我們縫一面。"],
   gate: ({ data }) => [
     ...STAGE_IDS.map((id) => {
       const rival = data.rivals.on[id];

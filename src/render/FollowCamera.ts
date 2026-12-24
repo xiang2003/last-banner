@@ -85,8 +85,10 @@ export class FollowCamera {
     return 1 / this.unitsPerPixel;
   }
 
-  update(target: THREE.Vector3, dt: number): void {
-    this.focus.lerp(target, 1 - Math.exp(-dt * this.followRate));
+  update(target: Readonly<{ x: number; z: number }>, dt: number): void {
+    const near = 1 - Math.exp(-dt * this.followRate);
+    this.focus.x += (target.x - this.focus.x) * near;
+    this.focus.z += (target.z - this.focus.z) * near;
     this.apply();
   }
 

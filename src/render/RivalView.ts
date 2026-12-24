@@ -5,6 +5,7 @@ import { BANNER_CLOTH } from "../content/legacy";
 import { RIVAL, RIVAL_ICON, type Rival } from "../content/rivals";
 import type { EnemySwarm } from "../game/EnemySwarm";
 import type { Vendetta } from "../game/rival/Vendetta";
+import { bannerTexture } from "./bannerCloth";
 import { clothTexture } from "./LegacyView";
 import { drawPixelArt } from "./markers";
 
@@ -50,6 +51,8 @@ export class RivalView {
   constructor(
     private readonly vendetta: Pick<Vendetta, "rival" | "phase" | "index">,
     private readonly swarm: EnemySwarm,
+    /** What the one he struck down carries, if that was sewn in the camp. */
+    private readonly sewn: (hero: HeroId) => string | null = () => null,
   ) {
     const wood = new THREE.MeshLambertMaterial({ color: 0x5a4028 });
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.5, 5), wood);
@@ -103,6 +106,8 @@ export class RivalView {
   }
 
   private clothOf(hero: HeroId): THREE.Texture {
+    const own = bannerTexture(this.sewn(hero), true);
+    if (own) return own;
     let cloth = this.cloths.get(hero);
     if (!cloth) this.cloths.set(hero, (cloth = clothTexture(BANNER_CLOTH[hero], true)));
     return cloth;

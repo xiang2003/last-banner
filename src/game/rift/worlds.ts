@@ -1,6 +1,7 @@
 import { DREAM, HUNT, LILLIPUT, type RiftId } from "../../content/rifts";
 import { ANIM, type Heading } from "../EnemySwarm";
 import { Chess } from "./Chess";
+import { Drums } from "./Drums";
 import { Gates } from "./Gates";
 import { Maze } from "./Maze";
 import { Overlord } from "./Overlord";
@@ -281,6 +282,7 @@ const WORLDS: Readonly<Record<RiftId, new () => World>> = {
   overlord: Overlord,
   gates: Gates,
   puppets: Puppets,
+  drums: Drums,
 };
 
 export const createWorld = (id: RiftId): World => new WORLDS[id]();

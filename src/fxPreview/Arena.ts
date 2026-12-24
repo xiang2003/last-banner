@@ -351,7 +351,7 @@ export class Arena {
     this.feel.update(dt, x, z);
     this.pool.update(dt);
     effects.update(dt, x, z);
-    this.follow.update(this.sight(), dt);
+    this.follow.update(this.rift?.eye ?? this.sight(), dt);
     rift?.stage(this.camera.position.x);
     this.sky?.on(dt, x, z);
     this.placeShadows();

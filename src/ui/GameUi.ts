@@ -25,6 +25,7 @@ import { CHEST_ICON, drawPixelArt } from "../render/markers";
 import type { PortraitSource } from "../render/Portraits";
 import { RELIC_ART } from "../render/RelicView";
 import { shortNumber } from "../util/format";
+import { newParts } from "./bannerUi";
 import { button, clock, el, keyLabel } from "./dom";
 import { artImage, portrait } from "./art";
 import { draftCard, evolveTitle, turnedCard } from "./draftCard";
@@ -463,6 +464,7 @@ export class GameUi {
       ...(outcome.rankOpened ? [`戰旗${outcome.rankOpened}開啟`] : []),
     ];
     if (notes.length > 0) el(this.meritBox, "div", "ui-merit-notes", notes.join("　"));
+    newParts(this.meritBox, outcome.sewing, outcome.banner);
     rivalNews(this.meritBox, outcome.rival, this.portraits);
     bannerLeft(this.meritBox, outcome.legacy, this.session.stage.name, this.portraits);
   }

@@ -73,7 +73,8 @@ export class RiftHud {
     if (!id) return;
     const { counts, marks } = RIFTS[id];
     const next = marks[rift.stars];
-    const count = next ? `${counts} ${rift.score}/${next}` : `${counts} ${rift.score}`;
+    const said = next ? `${counts} ${rift.score}/${next}` : `${counts} ${rift.score}`;
+    const count = rift.world?.tally?.() ?? said;
     if (this.count.textContent !== count) this.count.textContent = count;
     if (rift.stars !== this.won) {
       this.won = rift.stars;
@@ -89,7 +90,9 @@ export class RiftHud {
     this.icon.src = this.noticeIcon.src = riftIconUrl(id);
     this.name.textContent = `異界　${name}`;
     this.goal.textContent = goal;
-    // On a stage one's feet are at the bottom of the picture: the words sit with the house.
-    this.notice.classList.toggle("low", RIFTS[id].shot !== undefined);
+    // On a stage one's feet are at the bottom of the picture: the words sit with the house. And where the
+    // picture rests there is something to be seen all over it.
+    const low = RIFTS[id].shot !== undefined || this.session.rift.sight !== null;
+    this.notice.classList.toggle("low", low);
   }
 }

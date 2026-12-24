@@ -32,6 +32,8 @@ export interface FxResponse {
 export interface CueResponse {
   fx?: FxResponse;
   sound?: SoundId;
+  /** How many semitones higher it sounds, by the cue's value. */
+  tune?: (value: number) => number;
   /** How hard it throws the picture (0–1): for rare, big moments only, never for a skill or a strike. */
   shake?: number;
   /** World freeze (seconds). */

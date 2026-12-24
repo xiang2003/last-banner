@@ -6,6 +6,7 @@ import type { SoundSink } from "../feel/Feel";
 import type { Progress } from "../meta/Progress";
 import type { PortraitSource } from "../render/Portraits";
 import { artImage } from "./art";
+import { BannerForge } from "./camp/bannerForge";
 import { BOOKS, codexShelves, type BookId } from "./camp/codex";
 import { achievementShelves } from "./camp/feats";
 import { records } from "./camp/records";
@@ -45,6 +46,7 @@ export class CampScreen {
   private readonly showcase: Showcase;
   private readonly saves: SaveBox;
   private readonly shop: Smithy;
+  private readonly banners: BannerForge;
   /** The page that is open (null: the hero walks about). */
   private tab: CampPage | null = null;
   /** Over the place the hero has come up to: what is there, and the button that asks for it. */
@@ -129,6 +131,7 @@ export class CampScreen {
       this.shop.bench = null;
       this.render();
     });
+    this.banners = new BannerForge(progress, portraits, () => this.actions.changed(), sound);
     this.shop = {
       progress,
       portraits,
@@ -180,6 +183,8 @@ export class CampScreen {
         if (e.code === "Escape") this.saves.open(null);
         return;
       }
+      if (this.banners.typing(e.target)) return this.banners.typed(e.code);
+      if (this.tab === "banner") this.banners.press(e.code);
       if (e.code === "Enter") this.start();
       else if (e.code === "Escape") {
         if (this.tab) this.open(null);
@@ -249,6 +254,7 @@ export class CampScreen {
 
   /** The sign over the place the hero is at, and what somebody says to them; call once a frame. */
   mark(sign: (At & { who: SpotId }) | null, words: (At & { text: string }) | null): void {
+    if (this.tab === "banner") this.banners.update(performance.now() / 1000);
     const spot = this.tab ? null : (sign?.who ?? null);
     if (spot !== this.spot) {
       this.spot = spot;
@@ -335,6 +341,9 @@ export class CampScreen {
     if (shelves) {
       this.body.dataset.shelf = this.tab ?? "";
       this.showcase.show(shelves, this.chosen.get(this.shelfKey));
+    } else if (this.tab === "banner") {
+      this.page.replaceChildren(this.banners.root);
+      this.banners.enter();
     } else if (this.tab) this.recordsPage();
   }
 
