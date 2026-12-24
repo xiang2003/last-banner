@@ -2601,6 +2601,40 @@ html {
   image-rendering: pixelated;
 }
 
+/* 宿敵: an arrow in his red, and what became of him, at the end of a run. */
+.ui-chest-pointer.relic.rival .ui-chest-pointer-arrow {
+  background: #ff5a48;
+}
+
+.ui-rival {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  align-self: stretch;
+  margin-top: 4px;
+  padding: 5px 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  background: rgb(216 36 44 / 0.14);
+  border-left: 2px solid #d8242c;
+}
+
+.ui-rival.beaten {
+  background: rgb(232 184 74 / 0.12);
+  border-left-color: var(--ui-gold);
+}
+
+.ui-rival.beaten .rival-name {
+  color: var(--ui-gold);
+}
+
+.ui-rival-text {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
 /* Narrow enough to stay beside the table of damage on a small laptop: the panel grows by this much. */
 .ui-merit.legacy {
   max-width: 340px;

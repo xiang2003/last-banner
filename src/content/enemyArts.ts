@@ -20,6 +20,8 @@ interface ArtBase {
   damage: number;
   /** Only one in so many of its kind knows it (all of them unless said). */
   share?: number;
+  /** The colour of its marks, if not its look's. */
+  color?: number;
 }
 
 export type Art = ArtBase &
@@ -45,6 +47,8 @@ export type Art = ArtBase &
         speed: number;
         /** How far to the side they start out (radians). */
         lean: number;
+        /** So many pairs, each leaning out farther than the last (one unless said). */
+        pairs?: number;
       }
     | {
         /** Rings that run outward along the ground, open on one side. */
@@ -97,6 +101,8 @@ export type Art = ArtBase &
         inner: number;
         radius: number;
         warn: number;
+        /** The safe place in its middle is struck as well, this long after the ring (s). */
+        closes?: number;
       }
   );
 

@@ -105,7 +105,7 @@ export class Lances {
     const width = spec.width * ctx.areaMul;
     swarm.forEachAliveInRadius((heroX + ex) / 2, (heroZ + ez) / 2, length / 2 + width, (i) => {
       if (segmentDistance(swarm.x[i], swarm.z[i], heroX, heroZ, ex, ez) > width) return;
-      const elite = !swarm.kinds[swarm.kind[i]].raisable;
+      const elite = !swarm.common(i);
       swarm.damage(i, spec.damage * (elite ? spec.eliteMul : 1), heroX, heroZ);
       ctx.cues?.emit(elite ? "lancePierce" : "lanceHit", swarm.x[i], swarm.z[i]);
     });

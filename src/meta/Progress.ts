@@ -18,6 +18,7 @@ import { CORRUPTION } from "../content/endless";
 import { ENEMY_IDS, type EnemyId } from "../content/enemies";
 import { EVOLUTIONS, formsOf, type FormId } from "../content/evolutions";
 import type { FallenBanner } from "../content/legacy";
+import { spoilsOf } from "../content/rivals";
 import {
   FORGE,
   gearDef,
@@ -43,6 +44,7 @@ import type { RunReport } from "../game/Session";
 import type { RiftRecord } from "../game/rift/Rift";
 import type { TowerRecord } from "../game/tower/Tower";
 import { bookBanner, readBanners, type FallenBanners } from "./fallenBanners";
+import { bookRival, newRivals, readRivals, type RivalNews, type Rivals } from "./rivals";
 import {
   keepPiece,
   lootOf,
@@ -144,6 +146,8 @@ export interface SaveData {
   tower: { best: Partial<Record<HeroId, number>>; holder: HeroId | null };
   /** 殘旗遺志: the banner left on each battlefield where an army fell. */
   legacies: FallenBanners;
+  /** 宿敵: whoever struck a hero down and waits there, and how many of them have been beaten. */
+  rivals: Rivals;
   /** 營地工匠: his level, the materials, and the equipment. */
   forge: Forge;
   /** 懸賞榜: the posters up there, and how many were fulfilled. */
@@ -198,6 +202,7 @@ export function emptySave(): SaveData {
     daily: { date: "", seconds: 0, kills: 0, won: false, days: 0, wins: 0 },
     tower: { best: {}, holder: null },
     legacies: {},
+    rivals: newRivals(),
     forge: newForge(),
     board: newBoard(),
   };
@@ -302,6 +307,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.rank = Math.min(count(data.rank), MAX_RANK);
   if (typeof data.news === "string") save.news = data.news.slice(0, 16);
   save.legacies = readBanners(data.legacies);
+  save.rivals = readRivals(data.rivals);
   save.forge = readForge(data.forge);
   save.board = readBoard(data.board);
   const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
@@ -391,6 +397,8 @@ export interface RunOutcome {
   rifts: (RiftRecord & { best: number })[];
   /** 殘旗遺志: the banner this run left on its battlefield, if it did. */
   legacy: FallenBanner | null;
+  /** 宿敵: whom it beat, and who has made a name for himself by it. */
+  rival: RivalNews;
   /** What it brought back for the craftsman. */
   loot: Loot;
   /** It is the first 天鐵 ever: the player should hear what it is for. */
@@ -515,7 +523,7 @@ export class Progress {
 
   /** What the camp has opened, as far as 懸賞 may ask for it. */
   private get bountyCamp(): BountyCamp {
-    const { cleared, tower, legacies } = this.data;
+    const { cleared, tower, legacies, rivals } = this.data;
     const joined = openedFactions(cleared);
     return {
       heroes: HERO_IDS.filter((id) => this.heroOpen(id)),
@@ -525,6 +533,7 @@ export class Progress {
       rankOpen: (id) => this.rankOpen(id),
       floor: Math.max(0, ...Object.values(tower.best)),
       banners: STAGE_IDS.filter((id) => legacies[id]),
+      rivals: STAGE_IDS.filter((id) => rivals.on[id]),
     };
   }
 
@@ -796,6 +805,8 @@ export class Progress {
       }
     }
     const legacy = bookBanner(d.legacies, report.stage, report.legacy, report.seconds);
+    const rival = bookRival(d.rivals, report, rng);
+    if (rival.beaten) lines.push({ label: "雪恥", amount: spoilsOf(rival.beaten.level).merit });
     const loot = lootOf(report, rng);
     const { level, iron, made } = d.forge;
     for (const { pay } of [{ pay: loot }, ...bounties]) {
@@ -836,6 +847,7 @@ export class Progress {
       tower,
       rifts,
       legacy,
+      rival,
       loot,
       firstIron,
       bounties,

@@ -24,6 +24,8 @@ import { clock } from "./dom";
 import { isFusion } from "../game/fusion";
 import type { Loot } from "../meta/forge";
 import { gearName } from "./gearUi";
+import { rivalName } from "../content/rivals";
+import type { RivalRecord } from "../game/rival/Vendetta";
 
 /** The name a damage source goes by in the end-of-run table: ✦ an evolved form, ◆ a fused skill, ✧ an awakening. */
 export function sourceName(s: Session, r: MeterRow): string {
@@ -70,6 +72,13 @@ export function riftText({ id, score, stars }: RiftRecord): string {
   return `異界・${name} ${"★".repeat(stars)}${"☆".repeat(3 - stars)}　${counts} ${score}`;
 }
 
+/** 宿敵 on this field, and how it went. */
+function rivalText({ found, beaten, won }: RivalRecord): string[] {
+  if (!found) return [];
+  const how = beaten ? "打倒" : won ? "敗給他" : "未分勝負";
+  return [`宿敵：${rivalName(found)} Lv ${found.level}（${how}）`];
+}
+
 /** What the run brought back for the craftsman, if anything. */
 function lootText({ iron, core, pieces }: Loot): string[] {
   const got = [
@@ -111,6 +120,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   ];
   if (s.tower.record) lines.push(towerText(s.tower.record));
   lines.push(...s.rift.past.map(riftText));
+  lines.push(...rivalText(s.vendetta.record(s.state === "dead" ? [] : null)));
   if (outcome) lines.push(...lootText(outcome.loot), ...metLine(outcome));
   if (s.mode.daily) lines.push(`詛咒：${dailyCurseText(dailyFor(s.mode.daily.date))}`);
   const weapons = [...s.weaponLevels()].map(([id, level]) => {

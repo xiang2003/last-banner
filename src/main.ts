@@ -52,6 +52,7 @@ import { MountView } from "./render/MountView";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
 import { LegacyView } from "./render/LegacyView";
+import { RivalView } from "./render/RivalView";
 import { RelicView } from "./render/RelicView";
 import { RiftView } from "./render/RiftView";
 import { Effects } from "./render/Effects";
@@ -369,6 +370,7 @@ async function main(): Promise<void> {
   const secretView = new SecretView(session.secrets);
   scene.add(secretView.group);
   const legacyView = new LegacyView(session.legacy);
+  const rivalView = new RivalView(session.vendetta, swarm);
   const relicView = new RelicView(session.relics);
   scene.add(relicView.group);
   const towerView = new TowerView(session.tower, swarm);
@@ -405,6 +407,7 @@ async function main(): Promise<void> {
   const landmarks = new THREE.Group();
   landmarks.add(ventView.group, poolView.group, pillarView.group, bannerView.group);
   landmarks.add(secretView.group, legacyView.group);
+  scene.add(rivalView.group);
   outside.add(ground.object, landmarks);
   scene.add(outside, towerView.group);
   session.tower.onMove = () => {
@@ -560,7 +563,16 @@ async function main(): Promise<void> {
     tutorial.reset();
     // A new save's first run has the lessons to teach: no 天降異象 yet.
     const calm = !runMode.daily && progress.data.records.runs === 0;
-    session.restart(boosts, id, stageId, endless, { ...runMode, calm }, progress.data.legacies[stageId]);
+    const { legacies, rivals } = progress.data;
+    session.restart(
+      boosts,
+      id,
+      stageId,
+      endless,
+      { ...runMode, calm },
+      legacies[stageId],
+      rivals.on[stageId],
+    );
     // The day's challenge borrows everything, so it fulfils nobody's 懸賞.
     wanted = runMode.daily ? [] : progress.bounties;
     bountyWatch.begin(wanted);
@@ -947,6 +959,7 @@ async function main(): Promise<void> {
     chestBeacons.update(time.value);
     relicView.update(time.value);
     legacyView.update(hero.position.x, hero.position.z, time.value);
+    rivalView.update(time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
     omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
     riftView.update(time.value);

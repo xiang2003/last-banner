@@ -97,7 +97,7 @@ export class Pillars {
     for (let k = 0; k < lit.length; k += 4) {
       if (now < lit[k + 2]) continue;
       swarm.forEachAliveInRadius(lit[k], lit[k + 1], def.radius, (i) => {
-        if (swarm.kinds[swarm.kind[i]].raisable) swarm.ward(i, swarm.maxHp[i] * def.shield, until);
+        if (swarm.common(i)) swarm.ward(i, swarm.maxHp[i] * def.shield, until);
       });
     }
   }

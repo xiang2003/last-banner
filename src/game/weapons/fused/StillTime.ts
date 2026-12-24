@@ -98,7 +98,7 @@ export class StillTime implements Weapon {
       const i = swarm.indexOf(this.uid[h]);
       if (i < 0 || !swarm.isAlive(i)) continue;
       const lost = Math.max(0, this.hp[h] - swarm.hp[i]);
-      const burst = S.burst * (swarm.kinds[swarm.kind[i]].raisable ? 1 : S.eliteMul);
+      const burst = S.burst * (swarm.common(i) ? 1 : S.eliteMul);
       ctx.cues?.emit("timeBurst", swarm.x[i], swarm.z[i], 1, lost);
       // `lost` is life really taken: the hero's multiplier must not count on it twice.
       swarm.damage(i, burst + (lost * S.echo) / mul, swarm.x[i], swarm.z[i]);

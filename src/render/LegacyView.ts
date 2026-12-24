@@ -53,7 +53,7 @@ const HOLES: readonly [number, number, number][] = [
 ];
 
 /** The hero's cloth, torn or whole (its foot then ends in three points). */
-function clothTexture(color: number, torn: boolean): THREE.DataTexture {
+export function clothTexture(color: number, torn: boolean): THREE.DataTexture {
   const data = new Uint8Array(TEX_W * TEX_H * 4);
   const rgb = [16, 8, 0].map((shift) => (color >> shift) & 255);
   const left = (TEX_W - EMBLEM[0].length) >> 1;

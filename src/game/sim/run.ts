@@ -8,6 +8,7 @@ import { BALANCE } from "../../content/balance";
 import { DEFAULT_HERO, type HeroId } from "../../content/heroes";
 import type { WornGear } from "../../content/gear";
 import type { FallenBanner } from "../../content/legacy";
+import type { Rival } from "../../content/rivals";
 import type { GeneralId } from "../../content/generals";
 import type { DuelEnd } from "../generals/Challenge";
 import type { MountId } from "../../content/mounts";
@@ -124,6 +125,8 @@ export interface RunResult {
   omens: OmenResult[];
   /** 殘旗遺志, for a run on a field with a fallen banner. */
   legacy?: LegacyResult;
+  /** 宿敵, for a run on a field where one waits. */
+  rival?: RivalResult;
   /** 萬軍化身: every one the army was called into (SIM_COLOSSUS=none: a run without). */
   colossi: ColossusResult[];
   /** Their share of all damage dealt. */
@@ -178,6 +181,14 @@ export interface OmenResult {
   died: boolean;
   /** How long it ruled (鏡中之我 is over once the reflection is broken). */
   seconds: number;
+}
+
+/** How a run went about its 宿敵: seconds of its clock, or null if it never came to it. */
+export interface RivalResult {
+  wokeAt: number | null;
+  beatenAt: number | null;
+  /** The hero fell while he was after them. */
+  won: boolean;
 }
 
 /** How a run went about the fallen banner it found: seconds of its clock, or null if it never did. */
@@ -277,6 +288,7 @@ export function play(
   generals = false,
   rifts = false,
   gear: readonly WornGear[] = [],
+  rival: Rival | null = null,
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
@@ -302,7 +314,8 @@ export function play(
   const wanted = process.env.SIM_OMENS;
   const calm = wanted === "none";
   if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => wanted.split(",").includes(id));
-  session.restart({ ...boosts, gear }, heroId, stageId, endless, { rank, daily: null, calm }, banner);
+  const mode = { rank, daily: null, calm };
+  session.restart({ ...boosts, gear }, heroId, stageId, endless, mode, banner, rival);
   const { colossus, mounts } = session;
   colossus.enabled = process.env.SIM_COLOSSUS !== "none";
   mounts.enabled = !onFoot && process.env.SIM_MOUNTS !== "none";
@@ -337,7 +350,9 @@ export function play(
   const fusedAt = new Map<string, number>();
   bot.towerAt = towerAt;
   const floors: FloorResult[] = [];
-  const { tower, legacy } = session;
+  let wokeAt: number | null = null;
+  let beatenAt: number | null = null;
+  const { tower, legacy, vendetta } = session;
   let begunAt: number | null = null;
   let raisedAt: number | null = null;
   /** When the hero last stood at it. */
@@ -432,6 +447,8 @@ export function play(
     if (legacy.woken) begunAt ??= Math.round(session.elapsed);
     if (legacy.raising) lastAt = session.elapsed;
     if (legacy.raised) raisedAt ??= Math.round(session.elapsed);
+    if (vendetta.phase === "fights") wokeAt ??= Math.round(session.elapsed);
+    if (vendetta.phase === "beaten") beatenAt ??= Math.round(session.elapsed);
     if (climbs && tower.phase === "fight") {
       let floor = floors.at(-1);
       if (floor?.n !== tower.floor) {
@@ -502,5 +519,6 @@ export function play(
           fell: session.state === "dead" && raisedAt === null && session.elapsed - lastAt <= 15,
         }
       : undefined,
+    rival: rival ? { wokeAt, beatenAt, won: session.report().rival?.won === true } : undefined,
   };
 }

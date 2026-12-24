@@ -218,6 +218,8 @@ export class EnemySwarm {
   readonly rousedUntil: Float32Array;
   /** 1 for a shade of a fallen army (殘旗遺志): it fights like any other, and looks it. */
   readonly shade: Uint8Array;
+  /** One of the crowd who has made a name for himself (宿敵): every rule takes him for an elite. */
+  readonly named: Uint8Array;
   /** Thrown through the air (by the ogre): until when, for how long in all, and where it lands. */
   readonly tossUntil: Float32Array;
   private readonly tossSeconds: Float32Array;
@@ -352,6 +354,7 @@ export class EnemySwarm {
     this.undying = u8();
     this.rousedUntil = f32();
     this.shade = u8();
+    this.named = u8();
     this.tossUntil = f32();
     this.tossSeconds = f32();
     this.tossX = f32();
@@ -406,6 +409,7 @@ export class EnemySwarm {
       this.undying,
       this.rousedUntil,
       this.shade,
+      this.named,
       this.tossUntil,
       this.tossSeconds,
       this.tossX,
@@ -498,6 +502,7 @@ export class EnemySwarm {
     this.undying[i] = 0;
     this.rousedUntil[i] = 0;
     this.shade[i] = 0;
+    this.named[i] = 0;
     this.tossUntil[i] = 0;
     this.flashUntil[i] = 0;
     this.mark[i] = 0;
@@ -556,7 +561,7 @@ export class EnemySwarm {
     this.flashUntil[i] = now + this.opts.flashTime;
     if (this.invulnerable[i]) return false;
     amount *= this.damageMul;
-    if (this.bigMul !== 1 && !this.kinds[this.kind[i]].raisable) amount *= this.bigMul;
+    if (this.bigMul !== 1 && !this.common(i)) amount *= this.bigMul;
     // Rolled only with a chance to win: a run without 利刃 draws nothing extra from the RNG.
     if (this.critChance > 0 && this.critRng() < this.critChance) {
       amount *= this.critMul;
@@ -584,8 +589,8 @@ export class EnemySwarm {
       this.hp[i] = Math.min(1, this.maxHp[i]);
       return false;
     }
-    // Elites and bosses (not raisable) report their hits, for damage numbers; the crowd does not.
-    if (this.onBigHit && !this.kinds[this.kind[i]].raisable) this.onBigHit(i, amount);
+    // Elites and bosses report their hits, for damage numbers; the crowd does not.
+    if (this.onBigHit && !this.common(i)) this.onBigHit(i, amount);
 
     const kind = this.kinds[this.kind[i]];
     if (kind.staggers && this.extraKnockback > 0) this.staggerUntil[i] = now + STAGGER_TIME;
@@ -623,7 +628,7 @@ export class EnemySwarm {
     const now = this.time.value;
     let n = 0;
     for (let i = 0; i < this.count; i++) {
-      if (this.state[i] !== ALIVE || (!all && !this.kinds[this.kind[i]].raisable)) continue;
+      if (this.state[i] !== ALIVE || (!all && !this.common(i))) continue;
       this.state[i] = DYING;
       // Staggered a little so the field crumbles in a wave rather than in one frame.
       this.corpseUntil[i] = now + this.opts.corpseTime + this.deathRng() * 0.5;
@@ -640,11 +645,11 @@ export class EnemySwarm {
   }
 
   /**
-   * Hold enemy `i` in place until `until`. Only the common crowd: elites and bosses (not raisable)
+   * Hold enemy `i` in place until `until`. Only the common crowd: elites and bosses
    * shrug roots off, so their scripted attacks keep working.
    */
   root(i: number, until: number): void {
-    if (!this.kinds[this.kind[i]].raisable) return;
+    if (!this.common(i)) return;
     if (this.rootUntil[i] < until) this.rootUntil[i] = until;
   }
 
@@ -780,13 +785,19 @@ export class EnemySwarm {
   private stand(i: number): Stand {
     const kind = this.kinds[this.kind[i]];
     if (kind.staggers) return 2;
-    return kind.raisable && this.scale[i] <= kind.scale * GIANT_FROM ? 0 : 1;
+    return this.common(i) && this.scale[i] <= kind.scale * GIANT_FROM ? 0 : 1;
   }
 
   /** How much enemy `i` gives way to a push: one an omen has swollen to a giant hardly does. */
   private give(i: number): number {
     const kind = this.kinds[this.kind[i]];
-    return this.scale[i] > kind.scale * GIANT_FROM ? kind.knockback * GIANT_GIVE : kind.knockback;
+    const giant = this.named[i] || this.scale[i] > kind.scale * GIANT_FROM;
+    return giant ? kind.knockback * GIANT_GIVE : kind.knockback;
+  }
+
+  /** Is `i` one of the common crowd, rather than an elite, a boss or somebody with a name? */
+  common(i: number): boolean {
+    return this.kinds[this.kind[i]].raisable && this.named[i] === 0;
   }
 
   /** True while enemy `i` is slowed. */
@@ -806,7 +817,7 @@ export class EnemySwarm {
     const r2 = r * r;
     let raised = 0;
     for (let i = 0; i < this.count && raised < max; i++) {
-      if (this.state[i] !== DYING || !this.kinds[this.kind[i]].raisable) continue;
+      if (this.state[i] !== DYING || !this.common(i)) continue;
       const dx = this.x[i] - x;
       const dz = this.z[i] - z;
       if (dx * dx + dz * dz > r2) continue;
@@ -1125,7 +1136,7 @@ export class EnemySwarm {
   /** True while enemy `i` is stealthed: alive and farther from the hero than its kind shows. */
   hidden(i: number): boolean {
     const stealth = this.veil || (this.kinds[this.kind[i]].stealth ?? 0);
-    if (stealth <= 0 || !this.isAlive(i)) return false;
+    if (stealth <= 0 || this.named[i] || !this.isAlive(i)) return false;
     return (this.x[i] - this.heroX) ** 2 + (this.z[i] - this.heroZ) ** 2 > stealth * stealth;
   }
 

@@ -846,7 +846,7 @@ export class Army {
     const swarm = this.swarm!;
     if (!swarm.isAlive(i)) return 0;
     const fx = s.fx;
-    if (!swarm.kinds[swarm.kind[i]].raisable) {
+    if (!swarm.common(i)) {
       if (fx.bigDamage) amount *= fx.bigDamage;
       if (this.tier.heaven >= 1 && s.def.faction === "heaven") amount *= SYNERGY.heavenBigDamage;
     }
@@ -1432,8 +1432,7 @@ export class Army {
     let best = Infinity;
     swarm.forEachAliveInRadius(hx, hz, reach, (i) => {
       // Elites and bosses count as nearer, so the light seeks them out.
-      const d =
-        Math.hypot(swarm.x[i] - hx, swarm.z[i] - hz) - (swarm.kinds[swarm.kind[i]].raisable ? 0 : reach);
+      const d = Math.hypot(swarm.x[i] - hx, swarm.z[i] - hz) - (swarm.common(i) ? 0 : reach);
       if (d < best) {
         best = d;
         pick = i;

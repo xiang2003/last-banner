@@ -257,7 +257,7 @@ export class Generals implements Captain {
     if (!swarm.isAlive(i) || !this.id) return;
     if (shove > 0) swarm.shove(i, fromX, fromZ, shove);
     const kind = swarm.kind[i];
-    const big = swarm.kinds[kind].raisable ? 1 : GENERAL.big;
+    const big = swarm.common(i) ? 1 : GENERAL.big;
     const grudge = kind === this.lord ? GENERAL.grudge : 1;
     if (this.id === "featheredChief") swarm.expose(i, this.now + CREEDS.featheredChief.seconds);
     this.strike(i, this.power * share * big * grudge, fromX, fromZ);
@@ -316,7 +316,7 @@ export class Generals implements Captain {
   private aweBy({ x, z }: Offer, dt: number): void {
     const { swarm } = this.host;
     const { radius, drives } = GENERAL.awe;
-    standOff(swarm, x, z, radius, drives * dt, (i) => swarm.kinds[swarm.kind[i]].raisable);
+    standOff(swarm, x, z, radius, drives * dt, (i) => swarm.common(i));
   }
 
   /** He gives his word; his treasure was the price of his life. */
@@ -553,7 +553,7 @@ export class Generals implements Captain {
     const { swarm } = this.host;
     const { radius, shove } = GENERAL.awe;
     swarm.forEachAliveInRadius(x, z, radius, (i) => {
-      if (swarm.kinds[swarm.kind[i]].raisable) swarm.shove(i, x, z, shove);
+      if (swarm.common(i)) swarm.shove(i, x, z, shove);
     });
   }
 

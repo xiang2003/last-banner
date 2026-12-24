@@ -133,6 +133,6 @@ export class PhoenixTrail implements Weapon {
   }
 
   private burn(i: number, damage: number, x: number, z: number, { swarm }: CombatContext): void {
-    swarm.damage(i, damage * (swarm.kinds[swarm.kind[i]].raisable ? 1 : S.eliteMul), x, z);
+    swarm.damage(i, damage * (swarm.common(i) ? 1 : S.eliteMul), x, z);
   }
 }

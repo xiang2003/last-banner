@@ -13,6 +13,7 @@ import { generalName, isGeneral, type GeneralId } from "./generals";
 import { HERO_IDS, heroDef, type HeroId } from "./heroes";
 import { HUD_ICONS, type PixelArt } from "./icons";
 import { TORN_FLAG } from "./legacy";
+import { RIVAL_ICON } from "./rivals";
 import { WEAPON_ICONS } from "./loadoutIcons";
 import { MENU_ICONS } from "./menuIcons";
 import { isMount, mountName, type MountId } from "./mounts";
@@ -86,8 +87,9 @@ export interface BountyCamp {
   rankOpen: (id: StageId) => number;
   /** The highest floor of 通天塔 ever cleared. */
   floor: number;
-  /** Where a banner of the player's lies. */
+  /** Where a banner of the player's lies, and where a 宿敵 waits. */
   banners: readonly StageId[];
+  rivals: readonly StageId[];
 }
 
 interface Kind {
@@ -272,6 +274,17 @@ const KINDS: Readonly<Record<string, Kind>> = {
       count: yes((r) => r.stage === id && r.legacy?.raised),
     }),
   },
+  rival: {
+    tier: 1,
+    subjects: (camp) => camp.rivals,
+    poster: (id) => ({
+      name: "雪恥",
+      text: `打倒在${stageDef(id as StageId).name}等你的宿敵`,
+      art: RIVAL_ICON,
+      goal: 1,
+      count: yes((r) => r.stage === id && r.rival?.beaten),
+    }),
+  },
 
   rank: {
     tier: 2,
@@ -394,4 +407,5 @@ export const FULL_CAMP: BountyCamp = {
   rankOpen: () => RANKS.length,
   floor: 20,
   banners: STAGE_IDS,
+  rivals: STAGE_IDS,
 };

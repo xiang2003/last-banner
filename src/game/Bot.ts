@@ -51,7 +51,7 @@ function callGiant({ colossus }: Session, swarm: EnemySwarm, hero: Hero): void {
   if (!colossus.ready) return;
   let near = 0;
   swarm.forEachAliveInRadius(hero.position.x, hero.position.z, CALL_WITHIN, (i) => {
-    near += swarm.kinds[swarm.kind[i]].raisable ? 1 : CALL_CROWD;
+    near += swarm.common(i) ? 1 : CALL_CROWD;
   });
   if (near >= CALL_CROWD) colossus.call();
 }
@@ -208,6 +208,19 @@ const LEGACY_HP_AT_IT = 0.35;
 /** This near the banner it walks as in any fight (the shades are round it); farther off it runs round crowds. */
 const LEGACY_NEAR = 5;
 
+/** The bot settles its account with 宿敵 from this level on, and above this HP share. */
+const RIVAL_LEVEL = 14;
+const RIVAL_HP = 0.75;
+
+/** Which way 宿敵 waits, for a bot that feels up to him. */
+function towardRival({ vendetta, hero, xp }: Session): [number, number] | null {
+  if (!vendetta.pointed || xp.level < RIVAL_LEVEL || hero.hp < hero.maxHp * RIVAL_HP) return null;
+  const dx = vendetta.x - hero.position.x;
+  const dz = vendetta.z - hero.position.z;
+  const d = Math.hypot(dx, dz) || 1;
+  return [dx / d, dz / d];
+}
+
 /** The way to the fallen banner still to be raised (m), once the player knows of it and is well enough. */
 function towardLegacy({ legacy, hero }: Session): [number, number] | null {
   if (!legacy.known || legacy.raised) return null;
@@ -297,7 +310,7 @@ function runDown({ hero }: Session, swarm: EnemySwarm, gems: Gems, move: MoveVec
         gain += worth * (1 - ahead / RUN_LOOK);
     };
     for (let i = 0; i < swarm.count; i++)
-      if (swarm.isAlive(i)) along(swarm.x[i], swarm.z[i], swarm.kinds[swarm.kind[i]].raisable ? 1 : RUN_BIG);
+      if (swarm.isAlive(i)) along(swarm.x[i], swarm.z[i], swarm.common(i) ? 1 : RUN_BIG);
     for (let g = 0; g < gems.count; g++) along(gems.x[g], gems.z[g], 0.3);
     if (gain > best) {
       best = gain;
@@ -413,6 +426,11 @@ function steer(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector
   const legacyFar = legacy ? Math.hypot(legacy[0], legacy[1]) : 0;
   if (legacy && legacyFar > LEGACY_NEAR) {
     makeFor([legacy[0] / legacyFar, legacy[1] / legacyFar], hero, swarm, move);
+    return;
+  }
+  const grudge = duel || rages ? null : towardRival(session);
+  if (grudge) {
+    makeFor(grudge, hero, swarm, move);
     return;
   }
   let fx = 0;
@@ -650,7 +668,7 @@ function duelTarget(swarm: EnemySwarm, hero: Hero): number {
     const kind = swarm.kinds[swarm.kind[i]];
     if (BOSS_NAMES.has(kind.name)) {
       if (!swarm.invulnerable[i]) boss = i;
-    } else if (!kind.raisable) {
+    } else if (!swarm.common(i)) {
       const d = Math.hypot(swarm.x[i] - hero.position.x, swarm.z[i] - hero.position.z);
       if (d < guardD) {
         guardD = d;

@@ -142,7 +142,7 @@ export class BloodTornado implements Weapon {
     ctx.cues?.emit("tornado", x, z, S.pull * size);
     swarm.forEachAliveInRadius(x, z, S.core * size, (i) => {
       // Hit from where it stands: the pull moves it, not the blow.
-      const share = swarm.kinds[swarm.kind[i]].raisable ? 1 : S.eliteMul;
+      const share = swarm.common(i) ? 1 : S.eliteMul;
       if (swarm.damage(i, damage * share, swarm.x[i], swarm.z[i])) this.kills[k]++;
     });
   }

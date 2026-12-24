@@ -250,6 +250,9 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   ogreThrow: { fx: { id: "dirtExplosion", life: 0.8, priority: 2 }, sound: "axeThrow" },
   blinkOut: { fx: { id: "implosion", palette: VIOLET, priority: 3 }, sound: "soulDrop" },
   blinkIn: { fx: { id: "manaBurst", palette: VIOLET, priority: 3 }, sound: "summon" },
+  // 宿敵
+  rivalWakes: { sound: "rivalWakes" },
+  rivalFell: { sound: "rivalFell", hitStop: 0.08 },
   // 殘旗遺志
   legacyWake: { sound: "summon" },
   legacyRaised: {

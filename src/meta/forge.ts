@@ -11,6 +11,7 @@ import {
   type Quality,
   type WornGear,
 } from "../content/gear";
+import { spoilsOf } from "../content/rivals";
 import type { RunReport } from "../game/Session";
 import type { Rng } from "../util/rng";
 
@@ -97,13 +98,23 @@ export interface Loot {
 
 /** The master of the battlefield yields a little 天鐵; every floor of 通天塔 cleared far more. */
 export function lootOf(report: RunReport, rng: Rng): Loot {
+  const anyPiece = (quality: Quality): WornGear => ({
+    id: GEAR_IDS[Math.floor(rng() * GEAR_IDS.length)],
+    quality,
+  });
   const loot: Loot = { iron: 0, core: 0, pieces: [] };
   if (report.won || report.fieldTaken) loot.iron += MASTER_IRON[report.stage] + report.rank;
   for (let n = 1; n <= (report.tower?.cleared ?? 0); n++) {
     const { iron, core, quality } = floorYield(n);
     loot.iron += iron;
     loot.core += core;
-    if (quality !== null) loot.pieces.push({ id: GEAR_IDS[Math.floor(rng() * GEAR_IDS.length)], quality });
+    if (quality !== null) loot.pieces.push(anyPiece(quality));
+  }
+  const { found, beaten } = report.rival ?? {};
+  if (found && beaten) {
+    const { iron, quality } = spoilsOf(found.level);
+    loot.iron += iron;
+    loot.pieces.push(anyPiece(quality));
   }
   return loot;
 }

@@ -122,7 +122,7 @@ export class Mounts {
     const { swarm } = this.host;
     const { radius, shove } = MOUNT.awe;
     swarm.forEachAliveInRadius(x, z, radius, (i) => {
-      if (swarm.kinds[swarm.kind[i]].raisable) swarm.shove(i, x, z, shove);
+      if (swarm.common(i)) swarm.shove(i, x, z, shove);
     });
     this.host.cues?.emit("mountKneel", x, z, 0, MOUNT_IDS.indexOf(enemy));
     this.host.tell(`${mountName(enemy)}臣服了：走過去騎上牠`);
@@ -161,7 +161,7 @@ export class Mounts {
       const { radius, root, every } = MOUNT.awe;
       this.aweAt = this.now + every;
       swarm.forEachAliveInRadius(beast.x, beast.z, radius, (i) => {
-        if (swarm.kinds[swarm.kind[i]].raisable) swarm.root(i, this.now + root);
+        if (swarm.common(i)) swarm.root(i, this.now + root);
       });
     }
   }
@@ -243,7 +243,7 @@ export class Mounts {
       if ((ex * cos + ez * sin) / (d || 1) < BEHIND && d > MOUNT.radius + body + 0.1) return;
       const uid = swarm.uid[i];
       if ((this.struck.get(uid) ?? 0) > this.now) return;
-      const big = !swarm.kinds[swarm.kind[i]].raisable;
+      const big = !swarm.common(i);
       this.struck.set(uid, this.now + (big ? TRAMPLE.bigEvery : TRAMPLE.every));
       const ax = swarm.x[i];
       const az = swarm.z[i];

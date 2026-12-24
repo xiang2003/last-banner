@@ -145,7 +145,7 @@ export class PilgrimLight implements Weapon {
   private burn(k: number, radius: number, ctx: CombatContext): void {
     const { swarm } = ctx;
     swarm.forEachAliveInRadius(this.x[k], this.z[k], radius, (i) => {
-      const share = swarm.kinds[swarm.kind[i]].raisable ? 1 : S.eliteMul;
+      const share = swarm.common(i) ? 1 : S.eliteMul;
       swarm.damage(i, S.burn * share, swarm.x[i], swarm.z[i]);
     });
     ctx.cues?.emit("pilgrimLight", this.x[k], this.z[k], radius);

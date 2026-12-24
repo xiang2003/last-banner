@@ -36,7 +36,7 @@ export function biggest(swarm: EnemySwarm, x: number, z: number, range: number):
   let best = -1;
   let bestHp = -1;
   for (let i = 0; i < swarm.count; i++) {
-    if (!swarm.isAlive(i) || swarm.invulnerable[i] || swarm.kinds[swarm.kind[i]].raisable) continue;
+    if (!swarm.isAlive(i) || swarm.invulnerable[i] || swarm.common(i)) continue;
     if (Math.hypot(swarm.x[i] - x, swarm.z[i] - z) > range) continue;
     if (swarm.hp[i] > bestHp) {
       bestHp = swarm.hp[i];

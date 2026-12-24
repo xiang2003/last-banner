@@ -568,8 +568,7 @@ export class OmenView {
     if (this.foeKind < 0)
       for (let i = 0; i < swarm.count && this.foeKind < 0; i++)
         // While it is announced: the shapes it will need, so that the first ghost does not stall a frame.
-        if (swarm.kinds[swarm.kind[i]].raisable && ghosts.prepare(swarm.kind[i]))
-          this.foeKind = swarm.kind[i];
+        if (swarm.common(i) && ghosts.prepare(swarm.kind[i])) this.foeKind = swarm.kind[i];
     ghosts.begin();
     if (rule instanceof Ghosts) {
       for (let k = 0; k < rule.count; k++) {

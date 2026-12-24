@@ -78,7 +78,7 @@ export class EnemyAI {
     const s = this.swarm;
     this.count();
     for (let i = 0; i < s.count; i++) {
-      if (!s.isAlive(i)) continue;
+      if (!s.isAlive(i) || s.named[i]) continue;
       // 日蝕: who cannot see the hero acts as if it were nowhere near.
       const hx = watching || s.isBlind(i) ? heroX + NOWHERE : heroX;
       const def = DEFS[s.kind[i]];
@@ -533,7 +533,7 @@ export class EnemyAI {
         const share = def.ward;
         const until = now + BALANCE.ward.seconds;
         s.forEachAliveInRadius(x, z, def.raiseRadius ?? 6, (j) => {
-          if (s.kinds[s.kind[j]].raisable) s.ward(j, s.maxHp[j] * share, until);
+          if (s.common(j)) s.ward(j, s.maxHp[j] * share, until);
         });
         this.effects?.ring(x, z, def.raiseRadius ?? 6, BALANCE.ward.color, 0.5);
         this.hazards.cues?.emit("ward", x, z, def.raiseRadius ?? 6);
