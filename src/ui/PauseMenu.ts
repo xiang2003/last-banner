@@ -14,6 +14,7 @@ export class PauseMenu {
   private readonly panel: HTMLDivElement;
   private readonly volume: HTMLSpanElement;
   private readonly music: HTMLSpanElement;
+  private readonly effects: HTMLSpanElement;
   private readonly mute: HTMLButtonElement;
   private readonly shake: HTMLButtonElement;
   private readonly saver: HTMLButtonElement;
@@ -41,18 +42,11 @@ export class PauseMenu {
     const columns = el(this.panel, "div", "ui-pause-columns");
     const rows = el(columns, "div", "ui-settings");
 
-    const volumeRow = this.row(rows, "音量");
-    this.button(volumeRow, "−", () => this.change({ volume: this.settings.data.volume - 0.1 }, "volume"));
-    this.volume = volumeRow.appendChild(document.createElement("span"));
-    this.volume.className = "ui-settings-value";
-    this.button(volumeRow, "+", () => this.change({ volume: this.settings.data.volume + 0.1 }, "volume"));
-    const musicRow = this.row(rows, "音樂");
-    this.button(musicRow, "−", () => this.change({ music: this.settings.data.music - 0.1 }, "music"));
-    this.music = musicRow.appendChild(document.createElement("span"));
-    this.music.className = "ui-settings-value";
-    this.button(musicRow, "+", () => this.change({ music: this.settings.data.music + 0.1 }, "music"));
+    this.volume = this.slider(rows, "音量", "volume");
+    this.music = this.slider(rows, "音樂", "music");
     // Mutes everything, music included.
     this.mute = this.button(this.row(rows, "聲音", "M"), "", () => this.toggleMute());
+    this.effects = this.slider(rows, "技能特效", "effects");
     this.shake = this.button(this.row(rows, "鏡頭震動"), "", () =>
       this.change({ shake: !this.settings.data.shake }, "shake"),
     );
@@ -124,6 +118,7 @@ export class PauseMenu {
     const d = this.settings.data;
     this.volume.textContent = `${Math.round(d.volume * 100)}%`;
     this.music.textContent = `${Math.round(d.music * 100)}%`;
+    this.effects.textContent = `${Math.round(d.effects * 100)}%`;
     this.mute.textContent = d.muted ? "靜音" : "開";
     this.mute.classList.toggle("off", d.muted);
     this.shake.textContent = d.shake ? "開" : "關";
@@ -133,6 +128,17 @@ export class PauseMenu {
     const teaching = this.hints.active();
     this.tutorial.textContent = teaching ? "開" : "關";
     this.tutorial.classList.toggle("off", !teaching);
+  }
+
+  /** A share to turn down and up by tenths; returns where it is written. */
+  private slider(parent: HTMLElement, label: string, key: "volume" | "music" | "effects"): HTMLSpanElement {
+    const row = this.row(parent, label);
+    const by = (step: number) => () => this.change({ [key]: this.settings.data[key] + step }, key);
+    this.button(row, "−", by(-0.1));
+    const value = row.appendChild(document.createElement("span"));
+    value.className = "ui-settings-value";
+    this.button(row, "+", by(0.1));
+    return value;
   }
 
   private row(parent: HTMLElement, label: string, key?: string): HTMLDivElement {

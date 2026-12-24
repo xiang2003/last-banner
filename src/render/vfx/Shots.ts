@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { VfxUniforms } from "./InstanceRing";
 import { toneOf, type Tone } from "./palette";
 import { Ribbons } from "./Ribbons";
+import { COMMON, ON_SCREEN } from "./shaders";
 import { SPARK, sparkLook, type SparkLook, type Sparks } from "./Sparks";
 
 /** Places a trail remembers. */
@@ -321,6 +322,13 @@ export class Shots {
     this.ribbons = new Ribbons(uniforms, CAPACITY * POINTS, pitchDeg, 5);
     this.group.add(this.ribbons.mesh);
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    // What flies stays solid, but for the dots of it left out in front of the hero.
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", (chunk) => chunk + COMMON + ON_SCREEN)
+        .replace("#include <clipping_planes_fragment>", (chunk) => `thinned(clearing());\n${chunk}`);
+    };
     for (const name of Object.keys(BODY) as Body[]) {
       const mesh = new THREE.InstancedMesh(BODY[name](), material, BODIES);
       mesh.setColorAt(0, this.tint.setHex(0xffffff));

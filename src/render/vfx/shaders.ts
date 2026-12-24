@@ -8,6 +8,8 @@ export const COMMON = /* glsl */ `
 uniform float uTime;
 uniform float uPixel;
 uniform vec2 uHero;
+uniform float uCrowd;
+uniform float uFloor;
 
 /** A colour packed as 0xRRGGBB in one float. */
 vec3 unpackRgb(float c) {
@@ -43,12 +45,42 @@ float bayer(vec2 at) {
   int q = p.x ^ p.y;
   return (float(((q & 1) << 3) | ((p.y & 1) << 2) | (q & 2) | (p.y >> 1)) + 0.5) / 16.0;
 }
-/** The colour of something this hot (0–1): white, bright, its own colour, then dying down. */
+/**
+ * The colour of something this hot (0–1): white, bright, its own colour, then dying down. Where the air is
+ * full of such things, their white hearts would be all one sees: there they burn in their own colours.
+ */
 vec3 ramp(float heat, vec3 bright, vec3 own) {
-  return heat > 0.7 ? vec3(1.0) : heat > 0.46 ? bright : heat > 0.24 ? own : own * 0.5;
+  return heat > 0.7 + 0.35 * uCrowd ? vec3(1.0) : heat > 0.46 ? bright : heat > 0.24 ? own : own * 0.5;
 }
 /** 1 within w of zero. */
 float line(float d, float w) {
   return step(abs(d), w);
 }
+`;
+
+/** What only the fragment shaders have on top: how an effect comes to the screen. */
+export const ON_SCREEN = /* glsl */ `
+uniform vec4 uClear;
+uniform float uStrength;
+
+/**
+ * An effect's light, and how much of what is behind it it hides (0–1), as they go on the screen. Light
+ * hides as much as it shines: piled up it grows stronger in its own colour, where light that is only added
+ * turns everything white.
+ */
+vec4 shown(vec3 light, float cover) {
+  return vec4(light, max(cover, max(light.r, max(light.g, light.b)))) * uStrength;
+}
+/** The share of what is over the field that shows here: little of it right in front of the hero. */
+float clearing() {
+  if (uClear.z <= 0.0) return 1.0;
+  vec2 d = (gl_FragCoord.xy - uClear.xy) / uClear.zw;
+  return mix(0.2, 1.0, bands(smoothstep(0.45, 1.0, dot(d, d)), 4.0));
+}
+/** The same for something bright: the more of it there is, the thinner. */
+float airy() {
+  return clearing() * (1.0 - 0.35 * uCrowd);
+}
+/** Something solid, of which only this share shows: dots of it are left out. */
+#define thinned(share) if ((share) < bayer(gl_FragCoord.xy)) discard
 `;

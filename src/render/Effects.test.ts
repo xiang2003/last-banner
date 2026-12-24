@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type * as THREE from "three";
+import * as THREE from "three";
 import { Effects } from "./Effects";
-import { STRIDE } from "./vfx/InstanceRing";
+import { HOSTILE_ORDER } from "./teamColor";
+import { STRIDE, type VfxUniforms } from "./vfx/InstanceRing";
 import { MARK } from "./vfx/Marks";
 import { TONES } from "./vfx/palette";
 import { SPARK, sparkLook } from "./vfx/Sparks";
@@ -45,6 +46,93 @@ function thrown(density: number): { sparks: number; marks: number } {
   const now = drawn(effects);
   return { sparks: now[SPARKS], marks: now[QUICK] };
 }
+
+/** What every shader of theirs reads. */
+const uniformsOf = (effects: Effects) => (effects as unknown as { uniforms: VfxUniforms }).uniforms;
+const meshes = (effects: Effects) => {
+  const found: THREE.Mesh[] = [];
+  effects.group.traverse((o) => o instanceof THREE.Mesh && found.push(o));
+  return found;
+};
+
+describe("Effects in the way of what matters", () => {
+  it("shows no light that is merely added: piled up, that is white", () => {
+    const shaders = meshes(new Effects()).flatMap(({ material }) =>
+      material instanceof THREE.ShaderMaterial ? [material] : [],
+    );
+    expect(shaders.length).toBeGreaterThan(8);
+    for (const { fragmentShader } of shaders) {
+      const main = fragmentShader.slice(fragmentShader.indexOf("void main()"));
+      // (Something solid may leave out dots of itself instead.)
+      expect(main).toMatch(/gl_FragColor = shown\(|thinned\(/);
+    }
+  });
+
+  it("is drawn under the enemy's warnings, all of it", () => {
+    for (const mesh of meshes(new Effects())) expect(mesh.renderOrder).toBeLessThan(HOSTILE_ORDER);
+  });
+
+  it("thins out while the air is full of it, and only then", () => {
+    const effects = new Effects();
+    const { uCrowd } = uniformsOf(effects);
+    const sweep = () => effects.slash(0, 0, 0, Math.PI, 3, 1.2, TONES.steel, 0.35);
+    // One sweep every half second: nothing out of the ordinary.
+    for (let k = 0; k < 120; k++) {
+      if (k % 30 === 0) sweep();
+      effects.update(1 / 60);
+    }
+    expect(uCrowd.value).toBe(0);
+    for (let k = 0; k < 120; k++) {
+      sweep();
+      effects.update(1 / 60);
+    }
+    expect(uCrowd.value).toBe(1);
+    for (let k = 0; k < 180; k++) effects.update(1 / 60);
+    expect(uCrowd.value).toBe(0);
+  });
+
+  it("lets the ground show where much of it burns, however many fires lie on one place", () => {
+    const effects = new Effects();
+    const { uFloor } = uniformsOf(effects);
+    const wait = (seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 60) effects.update(1 / 60, 40, -20);
+    };
+    for (let k = 0; k < 40; k++) effects.mark(MARK.fire, 40, -20, 2, 9, TONES.fire);
+    wait(2);
+    expect(uFloor.value).toBe(0);
+    for (let k = 0; k < 40; k++)
+      effects.mark(MARK.bog, 31 + (k % 8) * 2.6, -26 + Math.floor(k / 8) * 3, 2.4, 4, TONES.venom);
+    // Not all at once: the gaps open as one looks.
+    wait(0.1);
+    expect(uFloor.value).toBeGreaterThan(0);
+    expect(uFloor.value).toBeLessThan(0.5);
+    wait(2);
+    expect(uFloor.value).toBeGreaterThan(0.95);
+    wait(5);
+    expect(uFloor.value).toBeLessThan(0.05);
+  });
+
+  it("keeps a place clear where the hero stands on the screen", () => {
+    const effects = new Effects();
+    const camera = new THREE.OrthographicCamera(-10, 10, 5, -5, 0.1, 100);
+    camera.position.set(4, 50, 2);
+    camera.lookAt(4, 0, 2);
+    camera.updateMatrixWorld();
+    const { uClear } = uniformsOf(effects);
+    // Two metres right of the middle of the picture, ten pixels a metre.
+    effects.update(1 / 60, 6, 2);
+    effects.keepClear(camera, 200, 100, 10, 1);
+    expect(uClear.value.x).toBeCloseTo(120);
+    expect(uClear.value.y).toBeCloseTo(50, 0);
+    expect(uClear.value.z).toBeGreaterThan(4);
+    const onFoot = uClear.value.w;
+    effects.keepClear(camera, 200, 100, 10, 1.8);
+    expect(uClear.value.w).toBeGreaterThan(onFoot);
+    // Nobody is there: nothing is kept clear.
+    effects.keepClear(camera, 200, 100, 10, 0);
+    expect(uClear.value.z).toBe(0);
+  });
+});
 
 describe("Effects", () => {
   it("draws nothing until asked, and nothing once all has faded", () => {

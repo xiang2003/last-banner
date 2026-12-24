@@ -17,6 +17,11 @@ const TEAM_SATURATION_MIN = 0.45;
  * theirs?" reads at a glance.
  */
 export const HOSTILE_FX = 0xff1f4f;
+/**
+ * When it is drawn, among the see-through things: after all that the hero and the army throw about (Effects,
+ * up to 7). Whatever goes on, the edge of a marked blow and what flies at the hero are there to be seen.
+ */
+export const HOSTILE_ORDER = 8;
 
 export const TEAM_HUES = {
   /** The pack's own colour: the player's side. */

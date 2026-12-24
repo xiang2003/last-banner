@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { InstanceRing, vfxMaterial, type VfxUniforms } from "./InstanceRing";
+import { InstanceRing, STRIDE, vfxMaterial, type VfxUniforms } from "./InstanceRing";
 
 /** What is drawn on the ground (the numbers are the shader's). */
 export const MARK = {
@@ -207,10 +207,11 @@ void main() {
     float ember = step(0.7, noise(vP * 11.0 + seed * 29.0)) * step(0.45, noise(vec2(age * 5.0, floor(vP.x * 9.0) + floor(vP.y * 9.0) * 3.0)));
     light = vBright * ember * burn * bands(1.0 - t, 4.0) * 0.9;
   } else if (shape == 7) {
-    // Tongues licking up-screen, in the ground's own coordinates: patches side by side burn as one.
+    // Tongues licking up-screen, in the ground's own coordinates: patches side by side burn as one, and
+    // where much of it burns the same gaps open in all of them.
     vec2 w = vWorld;
     float n = noise(vec2(w.x * 2.7, w.y * 1.7 + uTime * 3.2)) * 0.6 + noise(vec2(w.x * 6.0 + 9.0, w.y * 3.8 + uTime * 6.0)) * 0.4;
-    float heat = (1.0 - r * r) * 0.8 * stay + n * 1.15 - 0.92;
+    float heat = (1.0 - r * r) * 0.8 * stay + n * 1.15 - 0.92 - 0.4 * uFloor;
     if (heat > 0.0) {
       light = heat > 0.62 ? mix(vBright, vec3(1.0, 0.98, 0.8), 0.8)
         : heat > 0.42 ? vBright
@@ -226,7 +227,7 @@ void main() {
       vec2 w = vWorld + 0.5 * vec2(noise(vWorld * 0.9 + uTime * 0.22), noise(vWorld * 0.9 - uTime * 0.2 + 40.0));
       float n = noise(w * 1.7 + uTime * 0.12) * 0.62 + noise(w * 4.1 - uTime * 0.25) * 0.38;
       paint = vDeep * (n > 0.66 ? 0.95 : n > 0.53 ? 0.62 : n > 0.4 ? 0.42 : 0.28);
-      cover = 0.74 * stay;
+      cover = 0.74 * stay * (n > 0.53 ? 1.0 : 1.0 - 0.7 * uFloor);
       vec2 g = vWorld * 1.9;
       vec2 id = floor(g);
       float beat = fract(uTime * 0.8 + hash2(id + seed));
@@ -275,7 +276,9 @@ void main() {
 
   float alpha = vMore.z;
   if (cover <= 0.0 && max(light.r, max(light.g, light.b)) <= 0.0) discard;
-  gl_FragColor = vec4((light + paint * cover) * alpha, cover * alpha);
+  gl_FragColor = shown(light, cover);
+  gl_FragColor.rgb += paint * cover * uStrength;
+  gl_FragColor *= alpha;
 }
 `;
 
@@ -284,10 +287,36 @@ export function markMaterial(uniforms: VfxUniforms): THREE.ShaderMaterial {
   return vfxMaterial(uniforms, VERTEX, FRAGMENT);
 }
 
+/** Where the ground in sight is looked at (`apart`: m). */
+const POINTS = { columns: 13, rows: 9, apart: 1.5 } as const;
+
 /** Animated marks on the ground: shock fronts, rune circles, ice, cracks, burning and poisoned ground. */
 export class Marks extends InstanceRing {
+  /** Records of what burns now, only used while `smothered` counts. */
+  private readonly live: number[] = [];
+
   constructor(material: THREE.Material, capacity: number, renderOrder: number) {
     super(new THREE.PlaneGeometry(2, 2), material, capacity, renderOrder);
+  }
+
+  /** The share of the ground seen round (x, z) that burns or bubbles at `now`, told by a grid of points. */
+  smothered(now: number, x: number, z: number): number {
+    const d = this.data;
+    const { live } = this;
+    live.length = 0;
+    for (let o = 0; o < this.count * STRIDE; o += STRIDE) {
+      const burns = d[o + 10] === MARK.fire || d[o + 10] === MARK.bog;
+      if (burns && now >= d[o + 2] && now < d[o + 2] + d[o + 3]) live.push(o);
+    }
+    if (live.length === 0) return 0;
+    const { columns, rows, apart } = POINTS;
+    let n = 0;
+    for (let k = 0; k < columns * rows; k++) {
+      const px = x + ((k % columns) - (columns - 1) / 2) * apart;
+      const pz = z + (Math.floor(k / columns) - (rows - 1) / 2) * apart;
+      if (live.some((o) => (d[o] - px) ** 2 + (d[o + 1] - pz) ** 2 < d[o + 4] ** 2)) n++;
+    }
+    return n / (columns * rows);
   }
 
   /** Put `shape` (MARK) at (x, z) for `life` seconds. */

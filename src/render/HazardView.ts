@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Hazard, Hazards } from "../game/Hazards";
 import { EnemyShots } from "./EnemyShots";
-import { HOSTILE_FX } from "./teamColor";
+import { HOSTILE_FX, HOSTILE_ORDER } from "./teamColor";
 
 const GROUND_Y = 0.03;
 /** Width (m) of the hostile edge round every enemy shape… */
@@ -11,8 +11,11 @@ const ULTIMATE_EDGE = 0.5;
 const SAFE_COLOR = 0x6aff9c;
 const SAFE_EDGE = 0xffffff;
 
-/** The four layers shapes are drawn in, back to front (each is one draw for every hazard). */
-const LAYER_ORDERS = [1, 2, 3, 4] as const;
+/**
+ * The four layers shapes are drawn in, back to front (each is one draw for every hazard): the fills lie on
+ * the ground, the hostile edge shows through whatever is going on over it.
+ */
+const LAYER_ORDERS = [1, 2, 3, HOSTILE_ORDER] as const;
 type Layer = 0 | 1 | 2 | 3;
 const FILL_LAYER: Layer = 0;
 const SAFE_FILL_LAYER: Layer = 1;

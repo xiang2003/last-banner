@@ -104,6 +104,8 @@ import { buildScenery, loadSceneryModels, planScenery } from "./world/Scenery";
 import { seededRng } from "./util/rng";
 
 const STILL: MoveVector = { x: 0, z: 0 };
+/** How much more of the picture the hero takes up on a giant's back. */
+const RIDER = 1.8;
 /** Power saver: the most frames drawn a second, and the share of the effects kept. */
 const SAVER_FPS = 60;
 const SAVER_FX = 0.5;
@@ -170,6 +172,10 @@ declare global {
        * display, so it can compare settings on the same frozen scene.
        */
       gpuProbe(n?: number): number;
+      effects: Effects;
+      camera: THREE.Camera;
+      /** Draw the scene as it stands. */
+      draw(): void;
     };
   }
 }
@@ -563,6 +569,7 @@ async function main(): Promise<void> {
     shake.enabled = data.shake;
     fxPool.budget = CONFIG.fxBudget * (data.saver ? SAVER_FX : 1);
     effects.density = data.saver ? SAVER_FX : 1;
+    effects.strength = data.effects;
     pacer.minFrameMs = data.saver ? 1000 / SAVER_FPS : 0;
   };
   applySettings(settings.data);
@@ -1045,6 +1052,9 @@ async function main(): Promise<void> {
     bench,
     scene,
     gpuProbe,
+    effects,
+    draw: () => renderer.render(scene, follow.camera),
+    camera: follow.camera,
   };
 
   follow.snapTo(hero.position);
@@ -1183,6 +1193,8 @@ async function main(): Promise<void> {
       menuCamera.update(hero.position, menuPose(menu, innerWidth, innerHeight), view.width, view.height, dt);
       view.shift(0, 0);
     } else view.shift(follow.subPixel.x, follow.subPixel.y);
+    const size = mode !== "run" ? 0 : mountView.shadow.size > 0 ? RIDER : 1;
+    effects.keepClear(follow.camera, view.width, view.height, follow.pixelsPerMeter, size);
     profile.mark("world");
     renderer.render(scene, menu ? menuCamera.camera : follow.camera);
     profile.mark("render");

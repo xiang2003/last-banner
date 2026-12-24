@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { type EnemyShotLook, type Hazards, SHOT_LOOKS, type Thrown, type Wave } from "../game/Hazards";
-import { HOSTILE_FX } from "./teamColor";
+import { HOSTILE_FX, HOSTILE_ORDER } from "./teamColor";
 
 const SHOT_HEIGHT = 0.9;
 const GROUND_Y = 0.04;
@@ -165,8 +165,13 @@ export class EnemyShots {
   private fly(look: Body, x: number, y: number, z: number, yaw: number, pitch: number, color: number): void {
     this.place(x, y, z, yaw, pitch, 1, 1, 1);
     const make = () => BODIES[look]();
-    this.many(`${look} glow`, () => new Many(make()[1], 5, 0.62, HOSTILE_FX)).add(this.matrix);
-    this.many(look, () => new Many(make()[0], 6, 1)).add(this.matrix, this.color.setHex(color));
+    this.many(`${look} glow`, () => new Many(make()[1], HOSTILE_ORDER + 0.1, 0.62, HOSTILE_FX)).add(
+      this.matrix,
+    );
+    this.many(look, () => new Many(make()[0], HOSTILE_ORDER + 0.2, 1)).add(
+      this.matrix,
+      this.color.setHex(color),
+    );
   }
 
   private throwAt(what: Thrown, h: Hazards["list"][number], now: number): void {
@@ -209,9 +214,14 @@ export class EnemyShots {
     const key = w.half.toFixed(2);
     this.color.setHex(w.color);
     this.place(w.x, GROUND_Y + 0.02, w.z, yaw, 0, w.front, 1, w.front);
-    this.many(`wave ${key}`, () => new Many(band(0.93, w.half), 5, 0.9)).add(this.matrix, this.color);
+    this.many(`wave ${key}`, () => new Many(band(0.93, w.half), HOSTILE_ORDER + 0.1, 0.9)).add(
+      this.matrix,
+      this.color,
+    );
     // Only a red rim behind it: where it has passed is safe again, and must not look like a mark.
-    this.many(`rim ${key}`, () => new Many(band(0.89, w.half), 3, 0.55, HOSTILE_FX)).add(this.matrix);
+    this.many(`rim ${key}`, () => new Many(band(0.89, w.half), HOSTILE_ORDER, 0.55, HOSTILE_FX)).add(
+      this.matrix,
+    );
     this.many(`wall ${key}`, () => {
       const g = new THREE.CylinderGeometry(
         1,
@@ -223,7 +233,7 @@ export class EnemyShots {
         Math.PI / 2 + w.half,
         Math.PI * 2 - w.half * 2,
       );
-      return new Many(g.translate(0, 0.28, 0), 6, 0.45);
+      return new Many(g.translate(0, 0.28, 0), HOSTILE_ORDER + 0.2, 0.45);
     }).add(this.matrix, this.color);
   }
 

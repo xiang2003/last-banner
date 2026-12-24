@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import type { Hazard, Hazards } from "../game/Hazards";
 import { HazardView, build } from "./HazardView";
+import { HOSTILE_ORDER } from "./teamColor";
 
 let nextId = 1;
 function hazard(over: Partial<Hazard>): Hazard {
@@ -65,7 +66,8 @@ describe("HazardView", () => {
     );
     const { view: v, batches } = view(list);
     v.update(1);
-    expect(batches.map((b) => b.renderOrder)).toEqual([1, 2, 3, 4]);
+    // The fills on the ground, the edge over whatever is thrown about.
+    expect(batches.map((b) => b.renderOrder)).toEqual([1, 2, 3, HOSTILE_ORDER]);
     // Every piece's triangles are in its layer's batch.
     const want = [0, 0, 0, 0];
     for (const h of list) for (const p of build(h)) want[p.layer] += p.index.length;

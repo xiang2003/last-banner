@@ -45,10 +45,20 @@ describe("Settings", () => {
     expect(s.data.volume).toBe(0);
   });
 
+  it("never lets the skills' effects fade out altogether", () => {
+    const store = memoryStore();
+    const s = new Settings(store);
+    for (let k = 0; k < 12; k++) s.update({ effects: s.data.effects - 0.1 });
+    expect(s.data.effects).toBe(0.3);
+    expect(new Settings(store).data.effects).toBe(0.3);
+    const odd = memoryStore({ "lastBanner.settings": JSON.stringify({ effects: 0 }) });
+    expect(new Settings(odd).data.effects).toBe(0.3);
+  });
+
   it("keeps settings saved before there was music, and gives them the default music volume", () => {
     const old = { volume: 0.4, muted: true, shake: false, saver: true };
     const store = memoryStore({ "lastBanner.settings": JSON.stringify(old) });
-    expect(new Settings(store).data).toEqual({ ...old, music: DEFAULT_SETTINGS.music });
+    expect(new Settings(store).data).toEqual({ ...DEFAULT_SETTINGS, ...old });
   });
 
   it("saves the music volume apart from the main one, clamped, and ignores a broken one", () => {

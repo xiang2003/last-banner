@@ -231,7 +231,7 @@ void main() {
   }
   if (shape < 11 && t > 0.6) a *= bands((1.0 - t) / 0.4, 4.0);
   if (a <= 0.0) discard;
-  gl_FragColor = vec4(color * a, a * vInfo.w);
+  gl_FragColor = shown(color, vInfo.w) * a * airy();
 }
 `;
 
