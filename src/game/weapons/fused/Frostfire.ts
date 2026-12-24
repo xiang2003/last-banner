@@ -110,7 +110,7 @@ export class Frostfire implements Weapon {
     const z = this.tz[b];
     const radius = S.blast * ctx.areaMul;
     swarm.forEachAliveInRadius(x, z, radius, (i) => {
-      const crowd = swarm.kinds[swarm.kind[i]].raisable;
+      const crowd = swarm.common(i);
       const frozen = crowd ? swarm.isRooted(i) : swarm.isChilled(i);
       swarm.damage(i, S.heat * (frozen && !crowd ? S.shock : 1), x, z);
       if (frozen && crowd) this.shatter(i, 0, now, ctx);
@@ -147,7 +147,7 @@ export class Frostfire implements Weapon {
     const radius = S.shardReach * ctx.areaMul;
     swarm.forEachAliveInRadius(x, z, radius, (i) => {
       swarm.damage(i, S.shard, swarm.x[i], swarm.z[i]);
-      if (!swarm.kinds[swarm.kind[i]].raisable) return;
+      if (!swarm.common(i)) return;
       swarm.root(i, now + S.refreeze);
       swarm.chill(i, now + S.refreeze);
       if (link < S.links) this.shatter(i, link + 1, now, ctx);

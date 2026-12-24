@@ -81,5 +81,5 @@ export function blow(c: OmenContext, id: OmenId, i: number, amount: number, x: n
 
 /** Whether enemy `i` is one of the common crowd: elites and bosses shrug most omens off. */
 export function common(c: OmenHost, i: number): boolean {
-  return c.swarm.kinds[c.swarm.kind[i]].raisable;
+  return c.swarm.common(i);
 }

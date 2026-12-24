@@ -186,7 +186,7 @@ describe("Omens", () => {
         run.session.omens.summon(id);
         for (let t = 0; t < 6; t += DT) {
           // (Not the reflection: once it is broken the omen is over.)
-          if (run.swarm.kinds[run.swarm.kind[0]].raisable) run.swarm.damage(0, 3, 0, 0);
+          if (run.swarm.common(0)) run.swarm.damage(0, 3, 0, 0);
           step(run, t % 2 < 1 ? RIGHT : STILL);
           if (run.session.state === "levelup") run.session.choose(0);
         }

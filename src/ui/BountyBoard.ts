@@ -7,6 +7,12 @@ import { artImage, chip } from "./art";
 import { poster } from "./bountyUi";
 import { button, el } from "./dom";
 
+/** Whether a click on `opener` would reach it: it is on the screen, and nothing lies over it. */
+function onTop(opener: HTMLElement): boolean {
+  const { x, y, width, height } = opener.getBoundingClientRect();
+  return width > 0 && opener.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+}
+
 /**
  * 懸賞榜, over the title and the selection screens: three posters on a board, each with a button to have another
  * put up instead. A button in the corner of those screens opens it (or B), once the first run is over.
@@ -42,7 +48,7 @@ export class BountyBoard {
         if (this.visible) {
           e.stopImmediatePropagation();
           if (e.code === "Enter" || e.code === "Escape" || e.code === "KeyB") this.close();
-        } else if (e.code === "KeyB" && this.openers.some((b) => b.offsetParent !== null)) this.open();
+        } else if (e.code === "KeyB" && this.openers.some(onTop)) this.open();
       },
       true,
     );

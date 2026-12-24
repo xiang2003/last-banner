@@ -1825,7 +1825,7 @@ export class OgreMercenaryBrain implements BossBrain {
     s.act(i, ANIM.cast, OGRE.castTime);
     this.castUntil = now + OGRE.castTime;
     s.forEachAliveInRadius(s.x[i], s.z[i], OGRE.tauntRadius, (j) => {
-      if (!s.kinds[s.kind[j]].raisable || this.roused.has(s.uid[j])) return;
+      if (!s.common(j) || this.roused.has(s.uid[j])) return;
       this.roused.add(s.uid[j]);
       s.hasten(j, OGRE.tauntHaste);
     });
@@ -1874,7 +1874,7 @@ export class OgreMercenaryBrain implements BossBrain {
     // In a duel there are no peasants to be had: one of those who watch will do.
     const alone = s.summonRoom === 0;
     s.forEachAliveInRadius(s.x[i], s.z[i], alone ? OGRE.grab * 2 : OGRE.grab, (j) => {
-      if (alone ? !s.kinds[s.kind[j]].raisable : s.kind[j] !== PEASANT) return;
+      if (alone ? !s.common(j) : s.kind[j] !== PEASANT) return;
       const d = Math.hypot(s.x[j] - s.x[i], s.z[j] - s.z[i]);
       if (d < bestD) {
         bestD = d;

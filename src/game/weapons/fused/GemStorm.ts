@@ -106,7 +106,7 @@ export class GemStorm implements Weapon {
     if (t < 0) return;
     const x = swarm.x[t];
     const z = swarm.z[t];
-    const tough = !swarm.kinds[swarm.kind[t]].raisable;
+    const tough = !swarm.common(t);
     const damage = (S.charge + S.chargePerGem * gems) * (tough ? S.eliteMul : 1);
     swarm.forEachAliveInRadius(x, z, S.splash * ctx.areaMul, (i) =>
       swarm.damage(i, i === t ? damage : damage / 4, x, z),

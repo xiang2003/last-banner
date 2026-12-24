@@ -80,14 +80,15 @@ export class AbyssRift implements Weapon {
       const ez = swarm.z[i];
       const kind = swarm.kinds[swarm.kind[i]];
       if (segmentDistance(ex, ez, x - ox, z - oz, x + ox, z + oz) > width + kind.radius * 0.5) return;
-      if (kind.raisable && swarm.hp[i] < swarm.maxHp[i] * S.swallow) {
+      const crowd = swarm.common(i);
+      if (crowd && swarm.hp[i] < swarm.maxHp[i] * S.swallow) {
         this.swallowed++;
         ctx.cues?.emit("riftSwallow", ex, ez);
         // More than it has left, whatever the hero's own damage is multiplied by.
         swarm.damage(i, swarm.maxHp[i] * 2, ex, ez);
         return;
       }
-      swarm.damage(i, S.burn * (kind.raisable ? 1 : S.eliteMul), ex, ez);
+      swarm.damage(i, S.burn * (crowd ? 1 : S.eliteMul), ex, ez);
       swarm.chill(i, now + S.tick * 2);
     });
   }

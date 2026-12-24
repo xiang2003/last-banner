@@ -29,6 +29,7 @@ const NEW_CAMP: BountyCamp = {
   rankOpen: () => 0,
   floor: 0,
   banners: [],
+  rivals: [],
 };
 
 const NOTHING: RunReport = {
@@ -73,6 +74,10 @@ const DEEDS: Record<string, (subject: string, more: string) => Partial<RunReport
   general: (id) => ({ generals: [id as GeneralId] }),
   stars: () => ({ rifts: stars(3) }),
   banner: (stage) => ({ stage: stage as StageId, legacy: { found: null, raised: true, left: null } }),
+  rival: (stage) => ({
+    stage: stage as StageId,
+    rival: { found: null, beaten: true, won: false, slayer: null },
+  }),
   rank: (stage, rank) => ({ won: true, stage: stage as StageId, rank: Number(rank) }),
   tower: (floors) => ({ tower: { cleared: Number(floors), fell: 0 } }),
   night: () => ({ endless: true, seconds: BOUNTY_GOALS.night * 60 }),
@@ -128,7 +133,7 @@ describe("懸賞", () => {
     // Something to choose from in every tier.
     for (const ids of asked) expect(new Set(ids.map(kindOf)).size).toBeGreaterThan(1);
     const all = asked.flat();
-    for (const kind of ["hero", "banner", "rank", "tower", "night", "slaughter"])
+    for (const kind of ["hero", "banner", "rival", "rank", "tower", "night", "slaughter"])
       expect(all.map(kindOf)).not.toContain(kind);
     expect(all.filter((id) => kindOf(id) === "win")).toEqual(["win:graveyard"]);
     expect(all.filter((id) => kindOf(id) === "beast")).toEqual(["beast:boneGolem"]);

@@ -34,7 +34,8 @@ import { OmenShow } from "./OmenShow";
 import { RiftShow } from "./RiftShow";
 import type { Beat, Show } from "./shows";
 
-/** Game pixels per metre, as in a run. */ import { FoeShow, type FoeLook } from "./FoeShow";
+/** Game pixels per metre, as in a run. */ import { RivalShow } from "./RivalShow";
+import { FoeShow, type FoeLook } from "./FoeShow";
 
 /** What the ground all battlefields of the page share is called in the scene. */
 export const FIELD = "field";
@@ -87,7 +88,7 @@ export class Arena {
   private readonly weapon?: Weapon;
   private readonly omen?: OmenShow;
   private readonly giant?: GiantShow;
-  private readonly foe?: FoeShow;
+  private readonly foe?: FoeShow | RivalShow;
   private readonly rift?: RiftShow;
   private readonly ctx: CombatContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
@@ -177,6 +178,10 @@ export class Arena {
     } else if (show.foe && look) {
       const { hero, swarm, effects, cues } = this;
       this.foe = new FoeShow(show.foe, look, { hero, swarm, effects, cues });
+      this.group.add(this.foe.group);
+    } else if (show.rival) {
+      const { hero, swarm, effects, cues } = this;
+      this.foe = new RivalShow(show.rival, { hero, swarm, effects, cues });
       this.group.add(this.foe.group);
     }
     this.ctx = {

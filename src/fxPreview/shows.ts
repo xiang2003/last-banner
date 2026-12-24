@@ -1,10 +1,11 @@
+import { RIVAL_ICON, STOLEN_ARTS, TITLES, type Rival } from "../content/rivals";
 import { FUSION_ICONS } from "../content/fusionIcons";
 import { FUSION_IDS, fusionDef, type FusionId } from "../content/fusions";
 import { FACTIONS, SOLDIERS, STAR_TRAITS, type FactionId, type SoldierId } from "../content/army";
 import { COLOSSI, COLOSSUS_IDS } from "../content/colossi";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../content/icons";
-import { HEROES } from "../content/heroes";
+import { HERO_IDS, HEROES } from "../content/heroes";
 import { formIcon, PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { ENEMIES, type EnemyId } from "../content/enemies";
 import { ENEMY_ARTS, type Art, type ArtKind } from "../content/enemyArts";
@@ -56,6 +57,8 @@ export interface Show {
   rift?: RiftId;
   /** An enemy that attacks the hero, over and over (or, in a rift, the one who dreams it). */
   foe?: EnemyId;
+  /** 宿敵, who goes for the hero with what he took from them. */
+  rival?: Rival;
   /** The soldiers melt into their faction's giant, over and over. */
   colossus?: FactionId;
   /** Who stands with the hero, each at ★3. */
@@ -257,6 +260,7 @@ const MOMENTS: Section = {
     moment("frenzy", 2.4, FRENZY.name, FRENZY.text),
     moment("eliteDeath", 2.6, "擊倒精英", "精英倒下時的爆散與靈光。", 1.6),
     moment("bossDeath", 3, "擊敗首領", "整局最盛大的一幕。", 1.6),
+    moment("rivalFell", 3, "雪恥", "打倒過你的宿敵，倒在你面前。", 1.6),
     {
       ...moment("legacyRaised", 3.2, "殘旗再起", "升起上一支軍隊的殘旗：敵人被震退，遺志交到手上。", 1.6),
       beats: loop(
@@ -391,6 +395,32 @@ function foeShow([id, art]: [EnemyId, Art]): Show {
   };
 }
 
+/** What was stolen is not always thrown the way the art was made for. */
+const STOLEN_ANSWERS: Partial<Record<WeaponId, string>> = {
+  chain: "三道閃電貼地竄過來：站在兩道之間。",
+  frost: "冰環圍著你落下，中心晚一步也會炸：先別動，再衝出去。",
+};
+
+/** 宿敵 with one stolen weapon after the other; whoever carries it, his own blow comes in between. */
+function rivalShow(id: WeaponId, k: number): Show {
+  const { kind, name } = STOLEN_ARTS[id];
+  return {
+    id: `rival-${id}`,
+    name: `${TITLES[id]}・${name}`,
+    text: STOLEN_ANSWERS[id] ?? ANSWERS[kind],
+    icon: WEAPON_ICONS[id],
+    rival: {
+      enemy: "skeleton",
+      given: k,
+      level: 1,
+      arms: [id],
+      hero: HERO_IDS[k % HERO_IDS.length],
+      felled: 1,
+    },
+    crowd: 0,
+  };
+}
+
 export function sections(): Section[] {
   return [
     ...(Object.keys(WEAPONS) as WeaponId[]).map(weaponSection),
@@ -409,6 +439,12 @@ export function sections(): Section[] {
       name: "敵人的招式",
       icon: HUD_ICONS.skull,
       shows: (Object.entries(ENEMY_ARTS) as [EnemyId, Art][]).map(foeShow),
+    },
+    {
+      id: "rivals",
+      name: "宿敵",
+      icon: RIVAL_ICON,
+      shows: (Object.keys(WEAPONS) as WeaponId[]).map(rivalShow),
     },
     MOMENTS,
   ];

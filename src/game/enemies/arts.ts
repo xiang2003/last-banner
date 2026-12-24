@@ -23,10 +23,12 @@ const ROW_STEP = 1.55;
 /** The golden angle: turns of it never line up. */
 const GOLDEN = 2.399963;
 
+const colorOf = (art: Art): number => art.color ?? LOOK_COLORS[art.look];
+
 /** Announce `art`: its marks go down on the ground at once. */
 export function begin(art: Art, hazards: Hazards, now: number, duel: Duel): void {
   const { x, z, hx, hz, dirX, dirZ } = duel;
-  const color = LOOK_COLORS[art.look];
+  const color = colorOf(art);
   const damage = art.damage * duel.might;
   const mark = { color, look: art.look, burn: art.look === "fire" ? 1 : 0 };
   switch (art.kind) {
@@ -121,6 +123,14 @@ export function begin(art: Art, hazards: Hazards, now: number, duel: Duel): void
         // Closed all round.
         halfAngle: -1e-4,
       });
+      if (art.kind === "prison" && art.closes !== undefined)
+        hazards.strike(now, art.warn + art.closes, damage, {
+          ...mark,
+          shape: "circle",
+          x: hx,
+          z: hz,
+          radius: art.inner,
+        });
       break;
     }
   }
@@ -138,7 +148,7 @@ function spikes(art: ArtOf<"spikes">, hazards: Hazards, now: number, duel: Duel,
         x: duel.x + dx * d,
         z: duel.z + dz * d,
         radius: art.radius,
-        color: LOOK_COLORS[art.look],
+        color: colorOf(art),
         look: art.look,
       });
     }
@@ -148,14 +158,16 @@ function spikes(art: ArtOf<"spikes">, hazards: Hazards, now: number, duel: Duel,
 /** The moment the pose ends: what has to be let go of flies now. */
 export function release(art: Art, hazards: Hazards, now: number, duel: Duel): void {
   const damage = art.damage * duel.might;
-  const color = LOOK_COLORS[art.look];
+  const color = colorOf(art);
   if (art.kind === "cross") {
     const d = Math.min(CROSS_FAR, Math.max(CROSS_NEAR, Math.hypot(duel.hx - duel.x, duel.hz - duel.z)));
-    // Both ways are circles through the thrower and the hero.
-    const bend = d / (2 * Math.sin(art.lean));
-    for (const side of [1, -1]) {
-      const c = Math.cos(art.lean);
-      const s = Math.sin(art.lean) * side;
+    for (let k = 0; k < (art.pairs ?? 1) * 2; k++) {
+      const side = k % 2 === 0 ? 1 : -1;
+      const lean = art.lean * (1 + Math.floor(k / 2));
+      // Every way is a circle through the thrower and the hero.
+      const bend = d / (2 * Math.sin(lean));
+      const c = Math.cos(lean);
+      const s = Math.sin(lean) * side;
       hazards.shoot(
         duel.x,
         duel.z,

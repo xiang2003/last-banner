@@ -1032,6 +1032,50 @@
   image-rendering: pixelated;
 }
 
+/* 宿敵: who waits there for the hero he struck down, and what he took. */
+.stage-rival {
+  gap: 4px 8px;
+  color: #ffd4c8;
+  background: rgb(216 36 44 / 0.14);
+  border-left-color: #d8242c;
+}
+
+.rival-face {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  image-rendering: pixelated;
+}
+
+.rival-name {
+  font-size: 14px;
+  color: #ffb09c;
+}
+
+.rival-level {
+  padding: 0 6px;
+  font-size: 11px;
+  color: #fff;
+  background: #8c1c22;
+  border-radius: 3px;
+}
+
+.rival-arm {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
+
+.pick-rival {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+}
+
 /* The way to the battlefields yet to come. */
 .pick-path .pick-tile + .pick-tile::before {
   content: "";

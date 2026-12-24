@@ -139,7 +139,7 @@ export class Banners {
     this.forEachBanner(hx, hz, ROUSE_REACH, (x, z, state) => {
       if (state?.gold) return;
       swarm.forEachAliveInRadius(x, z, def.aura, (i) => {
-        if (swarm.kinds[swarm.kind[i]].raisable) swarm.rouse(i, now + ROUSE_FOR);
+        if (swarm.common(i)) swarm.rouse(i, now + ROUSE_FOR);
       });
     });
   }

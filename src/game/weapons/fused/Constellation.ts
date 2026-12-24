@@ -122,7 +122,7 @@ export class Constellation implements Weapon {
     ctx.cues?.emit("arcaneHit", this.x[m], this.z[m]);
     // Behind the enemy struck; round an elite or a boss, so that the figure closes about it.
     let side = Math.atan2(this.vz[m], this.vx[m]);
-    if (!swarm.kinds[swarm.kind[t]].raisable) side = this.round += (Math.PI * 2) / S.figure;
+    if (!swarm.common(t)) side = this.round += (Math.PI * 2) / S.figure;
     const lit = this.light(
       swarm.x[t] + Math.cos(side) * S.beyond,
       swarm.z[t] + Math.sin(side) * S.beyond,
@@ -180,7 +180,7 @@ export class Constellation implements Weapon {
     for (let s = 0; s < stars; s++) far = Math.max(far, Math.hypot(sx[s] - x, sz[s] - z));
     swarm.forEachAliveInRadius(x, z, far + MARGIN, (i) => {
       if (!inOutline(sx, sz, 0, stars - 1, swarm.x[i], swarm.z[i], MARGIN)) return;
-      swarm.damage(i, S.judgement * (swarm.kinds[swarm.kind[i]].raisable ? 1 : S.eliteMul), x, z);
+      swarm.damage(i, S.judgement * (swarm.common(i) ? 1 : S.eliteMul), x, z);
     });
     for (let s = 0; s < stars; s++) {
       this.line(s, (s + 1) % stars, ctx);

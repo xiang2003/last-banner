@@ -13,6 +13,8 @@ import { artImage, chip, portrait } from "./art";
 import type { BountyBoard } from "./BountyBoard";
 import { button, el } from "./dom";
 import { bannerWaiting } from "./legacyUi";
+import { rivalWaiting } from "./rivalUi";
+import { RIVAL_ICON } from "../content/rivals";
 
 /**
  * Pick the battlefield, after the hero. Each is the likeness of the boss at its end, a silhouette while it
@@ -143,7 +145,7 @@ export class StageSelect {
     tile.setAttribute("aria-label", name);
     portrait(el(tile, "span", "pick-face"), this.portraits, { kind: "enemy", id: finalBoss });
     el(tile, "span", "pick-key key", String(index + 1));
-    const { cleared, ranks, legacies } = this.progress.data;
+    const { cleared, ranks, legacies, rivals } = this.progress.data;
     if (!this.progress.stageOpen(id)) {
       tile.classList.add("locked");
       tile.append(artImage(MENU_ICONS.lock, "pick-lock", "未開啟"));
@@ -154,6 +156,7 @@ export class StageSelect {
       if (ranks[id]) el(won, "span", "", String(ranks[id]));
     }
     if (legacies[id]) tile.classList.add("banner");
+    if (rivals.on[id]) tile.append(artImage(RIVAL_ICON, "pick-rival", "宿敵"));
     return tile;
   }
 
@@ -186,6 +189,7 @@ export class StageSelect {
     }
 
     const side = el(this.card, "div", "pick-trait");
+    rivalWaiting(side, data.rivals.on[id], this.portraits);
     bannerWaiting(side, data.legacies[id], this.portraits);
     if (!open && def.after) {
       const missing = def.after

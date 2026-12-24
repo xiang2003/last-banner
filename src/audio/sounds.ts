@@ -694,6 +694,27 @@ export const SOUNDS = {
     },
     0,
   ),
+  /** 宿敵 takes up the fight: a growl, and a horn that means him. */
+  rivalWakes: sfx(1.5, 1, 0.5, (v) => {
+    tone(v, { type: "sawtooth", freq: 92, to: 58, attack: 0.04, decay: 0.7, gain: 0.2, lowpass: 420 });
+    noise(v, { filter: "bandpass", freq: 240, q: 2, attack: 0.05, decay: 0.55, gain: 0.3 });
+    for (const [k, freq] of [147, 156, 110].entries())
+      tone(v, {
+        type: "sawtooth",
+        freq,
+        at: 0.45 + k * 0.22,
+        attack: 0.03,
+        decay: 0.4,
+        gain: 0.1,
+        lowpass: 900,
+      });
+  }),
+  /** He falls: a heavy blow, and three notes that settle the matter. */
+  rivalFell: sfx(1.6, 1, 0.5, (v) => {
+    boom(v, 1.1, 0.8);
+    for (const [k, freq] of [392, 523, 784].entries())
+      tone(v, { type: "triangle", freq, at: 0.12 + k * 0.14, attack: 0.01, decay: 0.55, gain: 0.12 });
+  }),
   duelWon: sfx(1.7, 1, 0.5, (v) => {
     for (const [k, f] of [392, 523.3, 659.3, 784].entries()) {
       tone(v, { type: "triangle", freq: f, at: k * 0.09, attack: 0.02, decay: 0.8, gain: 0.09 });

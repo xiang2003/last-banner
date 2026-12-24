@@ -7,6 +7,7 @@ import { GEAR_ICONS, MATERIAL_ICONS } from "./gearIcons";
 import { HERO_IDS } from "./heroes";
 import { FLAME_ICON, HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "./icons";
 import { TORN_FLAG } from "./legacy";
+import { RIVAL, RIVAL_ICON } from "./rivals";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "./loadoutIcons";
 import { MENU_ICONS, recoloured } from "./menuIcons";
 import { OMEN_ICONS } from "./omenIcons";
@@ -318,6 +319,33 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     merit: 120,
     goal: 1,
     count: feat((r) => r.won && r.legacy?.raised === true),
+  },
+  {
+    id: "rival1",
+    name: "雪恥",
+    art: RIVAL_ICON,
+    text: "打倒一名宿敵",
+    merit: 60,
+    goal: 1,
+    count: (s) => s.rivals.beaten,
+  },
+  {
+    id: "rival10",
+    name: "恩怨兩清",
+    art: recoloured(RIVAL_ICON, { b: 0xe8b84a }),
+    text: "打倒 10 名宿敵",
+    merit: 200,
+    goal: 10,
+    count: (s) => s.rivals.beaten,
+  },
+  {
+    id: "rivalTop",
+    name: "養虎為患",
+    art: recoloured(RIVAL_ICON, { b: 0x8c86a8, h: 0xc23a4a }),
+    text: `打倒一名 Lv ${RIVAL.top} 的宿敵`,
+    merit: 200,
+    goal: 1,
+    count: feat((r) => r.rival?.beaten === true && r.rival.found?.level === RIVAL.top),
   },
   {
     id: "tower3",

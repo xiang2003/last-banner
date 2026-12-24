@@ -2,6 +2,7 @@ import { FORMATIONS, STAR_TRAITS, type SoldierId } from "../content/army";
 import { CORRUPTION } from "../content/endless";
 import { FLAME_ICON, type PixelArt } from "../content/icons";
 import { TORN_FLAG } from "../content/legacy";
+import { RIVAL_ICON } from "../content/rivals";
 import { MENU_ICONS } from "../content/menuIcons";
 import { generalName, GENERALS, WHITE_FLAG, type GeneralId } from "../content/generals";
 import { HORSESHOE } from "../content/mounts";
@@ -25,6 +26,7 @@ import { button, clock, el, keyLabel } from "./dom";
 import { artImage, portrait } from "./art";
 import { draftCard, evolveTitle } from "./draftCard";
 import { bannerLeft, legacyTitle } from "./legacyUi";
+import { rivalNews } from "./rivalUi";
 import { LoadoutBar } from "./LoadoutBar";
 import { version } from "../../package.json";
 import { stamped } from "./bountyUi";
@@ -101,7 +103,7 @@ interface DropPointer {
 /** A relic (or, with none, a chest) off screen: `dx`, `dy` CSS px from the screen centre, `d` away. */
 interface OffScreenDrop {
   key: string;
-  relic: RelicId | "gate" | "banner" | "mount" | "general" | "rift" | null;
+  relic: RelicId | "gate" | "banner" | "rival" | "mount" | "general" | "rift" | null;
   dx: number;
   dy: number;
   d: number;
@@ -111,10 +113,11 @@ const dropIcons = new Map<OffScreenDrop["relic"], string>();
 
 /** What else than a relic (or a chest) such an arrow points at: its icon and its name. */
 const SPOTS: Readonly<
-  Record<"gate" | "banner" | "mount" | "general" | "rift", { art: PixelArt; name: string }>
+  Record<"gate" | "banner" | "rival" | "mount" | "general" | "rift", { art: PixelArt; name: string }>
 > = {
   gate: { art: MENU_ICONS.tower, name: "通天塔" },
   banner: { art: TORN_FLAG, name: "殘旗" },
+  rival: { art: RIVAL_ICON, name: "宿敵" },
   mount: { art: HORSESHOE, name: "坐騎" },
   general: { art: WHITE_FLAG, name: "降將" },
   rift: { art: RIFT_ICON, name: "異界裂縫" },
@@ -425,6 +428,7 @@ export class GameUi {
       ...(outcome.rankOpened ? [`戰旗${outcome.rankOpened}開啟`] : []),
     ];
     if (notes.length > 0) el(this.meritBox, "div", "ui-merit-notes", notes.join("　"));
+    rivalNews(this.meritBox, outcome.rival, this.portraits);
     bannerLeft(this.meritBox, outcome.legacy, this.session.stage.name, this.portraits);
   }
 
@@ -620,6 +624,7 @@ export class GameUi {
     const spots =
       Number(s.tower.phase === "gate") +
       Number(s.legacy.pointed) +
+      Number(s.vendetta.pointed) +
       Number(s.mounts.kneeling !== null) +
       Number(s.generals.offer !== null) +
       Number(s.rift.phase === "open");
@@ -682,7 +687,7 @@ export class GameUi {
     halfW: number,
     halfH: number,
   ): void {
-    const { chests, relics, hero, tower, legacy, mounts, generals, rift } = this.session;
+    const { chests, relics, hero, tower, legacy, vendetta, mounts, generals, rift } = this.session;
     const off: OffScreenDrop[] = [];
     /** Note thing `k` of `things` if it is off screen; `relic`: which one it is, if it is one. */
     const note = (
@@ -700,6 +705,8 @@ export class GameUi {
       if (tower.phase === "gate") note({ x: () => tower.x, z: () => tower.z, serial: () => 1 }, 0, "gate");
       if (legacy.pointed && !tower.inside)
         note({ x: () => legacy.x, z: () => legacy.z, serial: () => 1 }, 0, "banner");
+      if (vendetta.pointed && !tower.inside)
+        note({ x: () => vendetta.x, z: () => vendetta.z, serial: () => 1 }, 0, "rival");
       if (rift.phase === "open")
         note({ x: () => rift.x, z: () => rift.z, serial: () => rift.past.length }, 0, "rift");
       const beast = mounts.kneeling;
@@ -730,6 +737,7 @@ export class GameUi {
         p.icon.src = dropIconUrl(relic);
         p.icon.alt = isSpot(relic) ? SPOTS[relic].name : relic ? RELICS[relic].name : "寶箱";
         p.root.classList.toggle("banner", relic === "banner");
+        p.root.classList.toggle("rival", relic === "rival");
         p.root.classList.remove("ping");
         if (!this.dropsPinged.has(key)) {
           this.dropsPinged.add(key);

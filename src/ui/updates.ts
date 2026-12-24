@@ -1,9 +1,10 @@
 import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import { HUD_ICONS, type PixelArt } from "../content/icons";
-import { PASSIVE_ICONS } from "../content/loadoutIcons";
+import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { MENU_ICONS } from "../content/menuIcons";
 import { OMEN_ICONS } from "../content/omenIcons";
 import { RIFT_ICON, RIFT_ICONS } from "../content/riftIcons";
+import { RIVAL_ICON } from "../content/rivals";
 import { CHEST_ICON } from "../render/markers";
 
 /** One released version, as its players are told of it: a line and a picture for each thing worth a look. */
@@ -19,6 +20,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.21.0",
+    date: "2026-12-24",
+    name: "宿敵",
+    news: [
+      { art: RIVAL_ICON, text: "打倒你的敵人會成名，在同一個戰場等你" },
+      { art: WEAPON_ICONS.fireball, text: "他用從你那裡搶走的武器，每贏一次更強" },
+      { art: MATERIAL_ICONS.iron, text: "打倒他：一件裝備、天鐵與戰功" },
+    ],
+  },
   {
     version: "1.20.0",
     date: "2026-12-24",

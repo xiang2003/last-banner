@@ -278,7 +278,7 @@ export class Colossus implements Giant {
       fromZ = near ? z : this.z;
     }
     if (shove > 0) swarm.shove(i, fromX, fromZ, shove);
-    const big = swarm.kinds[swarm.kind[i]].raisable ? 1 : BLOWS.big;
+    const big = swarm.common(i) ? 1 : BLOWS.big;
     swarm.sourceKind = "colossus";
     swarm.source = this.faction;
     swarm.damageType = this.spell ? "magic" : "physical";
