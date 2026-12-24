@@ -8,6 +8,7 @@ import { SPARK, sparkLook, type SparkLook } from "./vfx/Sparks";
 import { DICE_SPECTACLES } from "./diceSpectacles";
 import { FUSION_SPECTACLES } from "./fusionSpectacles";
 import { OMEN_SPECTACLES } from "./omenSpectacles";
+import { PLOY_SPECTACLES } from "./ploySpectacles";
 import { RIFT_SPECTACLES } from "./riftSpectacles";
 import { LEGACY_SPECTACLES } from "./legacySpectacles";
 import { BLACK_SPECTACLES } from "./blackSpectacles";
@@ -731,6 +732,7 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   ...DICE_SPECTACLES,
   ...FUSION_SPECTACLES,
   ...OMEN_SPECTACLES,
+  ...PLOY_SPECTACLES,
   ...RIFT_SPECTACLES,
   ...LEGACY_SPECTACLES,
   ...RIVAL_SPECTACLES,

@@ -19,10 +19,14 @@ import { GENERAL_IDS, GENERALS, generalName, type GeneralId } from "../../conten
 import { MOUNT_IDS, MOUNTS, mountName, type MountId } from "../../content/mounts";
 import { OMEN_ICONS } from "../../content/omenIcons";
 import { OMENS, OMEN_IDS, type OmenId } from "../../content/omens";
+import { inWords } from "../../content/chronicle";
+import { BAG_ICONS, PLOY_ICONS } from "../../content/ployIcons";
+import { BAG_IDS, BAGS, PLOY_IDS, PLOYS, type BagId, type PloyId } from "../../content/ploys";
 import { BOONS, SECRETS, type SecretDef } from "../../content/secrets";
 import { stageEnemies } from "../../content/stageEnemies";
 import { STAGE_IDS, stageDef, type StageId } from "../../content/stages";
 import { WEAPONS, type WeaponId } from "../../content/upgrades";
+import type { PloyTally } from "../../meta/ploys";
 import type { Progress } from "../../meta/Progress";
 import type { PortraitSource } from "../../render/Portraits";
 import { artImage, chip, portrait } from "../art";
@@ -195,6 +199,15 @@ function loreShelves(progress: Progress, portraits: PortraitSource): Shelf[] {
   const omens = OMEN_IDS.map((id) =>
     data.omens.includes(id) ? omenTile(id) : unknown(`omen:${id}`, "出征途中偶爾降臨"),
   );
+  const { played } = data.ploys;
+  const ploys = PLOY_IDS.map((id) =>
+    played[id] ? ployTile(id, played[id]) : unknown(`ploy:${id}`, "敵方的無臉軍師，一局會用兩三條計"),
+  );
+  const bags = BAG_IDS.map((id) =>
+    data.ploys.bags.includes(id)
+      ? bagTile(id)
+      : unknown(`bag:${id}`, "識破計策就得到一只錦囊，需要的時候它會自己打開"),
+  );
   const colossi = COLOSSUS_IDS.map((id) => {
     if (data.colossi.includes(id)) return colossusTile(id, portraits);
     return unknown(`colossus:${id}`, `軍勢集滿時，隊伍以${FACTIONS[id].name}居多就會化身成它`, {
@@ -214,6 +227,8 @@ function loreShelves(progress: Progress, portraits: PortraitSource): Shelf[] {
   const secrets = SECRETS.map((s) => secretTile(s, progress));
   return [
     { title: "天降異象", count: tally(omens), exhibits: omens },
+    { title: "三十六計", count: tally(ploys), exhibits: ploys },
+    { title: "錦囊", count: tally(bags), exhibits: bags },
     { title: "萬軍化身", count: tally(colossi), exhibits: colossi },
     { title: "坐騎", count: tally(mounts), exhibits: mounts },
     { title: "降將", count: tally(generals), exhibits: generals },
@@ -231,6 +246,42 @@ function omenTile(id: OmenId): Exhibit {
     describe: (panel) => {
       heading(panel, name, "天降異象", picture);
       el(panel, "div", "camp-text", text);
+    },
+  };
+}
+
+/** A stratagem that was played: its tell is written here once it has been seen through. */
+function ployTile(id: PloyId, { times, seen }: PloyTally): Exhibit {
+  const { no, name, text, tell } = PLOYS[id];
+  const picture = (face: HTMLElement) => face.append(artImage(PLOY_ICONS[id], "camp-icon"));
+  return {
+    id: `ploy:${id}`,
+    name,
+    picture: (face) => {
+      picture(face);
+      if (seen > 0) face.append(artImage(MENU_ICONS.tick, "camp-corner", "識破過"));
+    },
+    describe: (panel) => {
+      heading(panel, name, `第${inWords(no)}計・識破 ${seen} / ${times}`, picture);
+      el(panel, "div", "camp-text", text);
+      if (seen > 0) el(panel, "div", "camp-text riddle", `「${tell}」`);
+      else need(panel, "識破一次，這裡就會記下它的破綻");
+    },
+  };
+}
+
+function bagTile(id: BagId): Exhibit {
+  const { no, name, when, text } = BAGS[id];
+  const picture = (face: HTMLElement) => face.append(artImage(BAG_ICONS[id], "camp-icon"));
+  return {
+    id: `bag:${id}`,
+    name,
+    picture,
+    describe: (panel) => {
+      heading(panel, name, `第${inWords(no)}計・錦囊`, picture);
+      const words = el(el(panel, "div", "camp-trait"), "div", "");
+      el(words, "b", "", when);
+      el(words, "span", "", text);
     },
   };
 }

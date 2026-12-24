@@ -6,6 +6,7 @@ import { GENERAL_IDS, generalName } from "../content/generals";
 import { HERO_IDS, HEROES } from "../content/heroes";
 import { MOUNT_IDS, mountName } from "../content/mounts";
 import { OMEN_IDS, OMENS } from "../content/omens";
+import { PLOY_IDS, PLOYS } from "../content/ploys";
 import { RIFT_IDS, RIFTS } from "../content/rifts";
 import type { CueName } from "./cues";
 import type { Session } from "./Session";
@@ -57,6 +58,7 @@ const TOLD: Partial<Record<CueName, (value: number, slain: string) => [MomentId,
   colossusRise: (k) => ["colossus", COLOSSI[COLOSSUS_IDS[k]].name],
   riftEnter: (k) => ["rift", RIFTS[RIFT_IDS[k]].name],
   omenBegin: (k) => ["omen", OMENS[OMEN_IDS[k]].name],
+  ploySeen: (k) => ["ploy", PLOYS[PLOY_IDS[k]].name],
   fuse: (k) => ["fusion", fusionDef(FUSION_IDS[k]).name],
   evolve: () => ["evolve", ""],
   rivalWakes: () => ["rival", ""],

@@ -66,6 +66,7 @@ import { GIFT, type FestivalId } from "../content/festivals";
 import { giftWaits, type Feast } from "../game/camp/growth";
 import type { Rng } from "../util/rng";
 import { fillBoard, newBoard, readBoard, type Board } from "./board";
+import { bookPloys, newPloys, readPloys, type PloyBook } from "./ploys";
 import {
   SWAP_MERIT,
   bountyOf,
@@ -163,6 +164,8 @@ export interface SaveData {
   festivals: Festivals;
   /** 懸賞榜: the posters up there, and how many were fulfilled. */
   board: Board;
+  /** 三十六計: how often each was met and seen through, and the bags opened. */
+  ploys: PloyBook;
 }
 
 /** The most stars and the highest count in one of 異界裂縫's worlds. */
@@ -218,6 +221,7 @@ export function emptySave(): SaveData {
     stable: newStable(),
     festivals: newFestivals(),
     board: newBoard(),
+    ploys: newPloys(),
   };
 }
 
@@ -324,6 +328,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.stable = readStable(data.stable);
   save.festivals = readFestivals(data.festivals);
   save.board = readBoard(data.board);
+  save.ploys = readPloys(data.ploys);
   const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
   if (daily) {
     save.daily = {
@@ -853,6 +858,7 @@ export class Progress {
     if (found.length > 0) lines.push({ label: "首次發現秘密", amount: found.length * SECRET_MERIT });
     d.secrets.push(...found);
     d.omens = [...new Set([...d.omens, ...(report.omens ?? [])])];
+    bookPloys(d.ploys, report);
     d.colossi = [...new Set([...d.colossi, ...(report.colossi ?? [])])];
     d.mounts = [...new Set([...d.mounts, ...(report.mounts ?? [])])];
     d.generals = [...new Set([...d.generals, ...(report.generals ?? [])])];

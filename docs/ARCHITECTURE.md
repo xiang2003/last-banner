@@ -282,6 +282,13 @@ renderer.setAnimationLoop
     - 時光殘影：`omens/echo.ts` 記下英雄兩秒內走過的路、打出的傷害（`guard`）和武器發出的提示（`Omen.heard`，由 `Session` 給武器的 `ctx.cues` 轉來），時間到就重播。
     - 兩者都用 `src/render/HeroDouble.ts` 複製英雄的模型，再由 `MirrorView.ts`、`EchoView.ts` 決定顏色與標記。`Omen.over` 讓異象可以提早結束。
     - 眾神的遊戲（木頭人、岩漿地板、蹴鞠）的畫面在 `src/render/GamesView.ts`：地上的眼睛和岩漿各是一個著色器平面，島的位置每幀以 uniform 傳入；`EnemySwarm.meek` 讓天眼底下誰也不咬人。
+  - 三十六計（敵方軍師）：
+    - 規則：`src/content/ploys.ts`（文字、時間、數值）、`src/game/ploys/`：`Ploys` 負責排程、預告、進行與結局，每條計一個檔案（`Ploy` 介面：`start`、`update` 回傳識破／上當／沒理他，可選的 `guard` 決定打在誰身上只剩幾成、`shadows` 影子幾個、`straw` 是不是草人）；`Bags` 是錦囊。排程和天降異象共用 `src/game/Schedule.ts`。
+    - 演戲的人：`PloyContext.troupe` 記著誰在演（`Ploys.acts`），`EnemyAI` 不讓他們出手；`castOf` 從戰場的兵種表挑出步兵、騎兵、重甲與精英，每個戰場用自己的人。`trap()` 是上當時的一擊，扣的比例固定，不受護甲與戰場影響，也殺不死人。
+    - `answerTo(rule, …)`：識破的人此刻該往哪裡走。機器人（`Bot.wits`）和圖鑑的示範都問它，所以「破綻說得通」有測試與模擬把關。
+    - 畫面和聲音：`src/render/PloyView.ts`（旗、鳥、會呼吸的寶箱、城門與彈琴的人、鐵鍊、火）、`ploySpectacles.ts`、`src/feel/ployResponses.ts`、`src/ui/PloyHud.ts`（卷軸、倒數、錦囊）、`src/fxPreview/PloyShow.ts`（圖鑑）。`BlobShadows.crowd` 照 `Ploys.shadows` 畫影子，`EnemyModels.update` 的 `plain` 藏起演戲者的精英標記。
+    - 遇過、識破與開過的錦囊存在 `SaveData.ploys`（`src/meta/ploys.ts`），舊存檔讀成空的。
+    - 模擬：`SIM_PLOYS=none|fool|sage`（不來、完全看不懂、全都看得懂；預設一半一半），`src/game/ploys.sim.test.ts` 比較四種。
   - 亡者大軍（巫妖王的特性）：
     - 規則：`src/content/risen.ts`（數值）、`src/game/Risen.ts`（誰站起來、何時炸開、傷害記成 `risen`）。`src/game/Pack.ts` 是一群「站在英雄這邊、長得像小兵」的人形：追擊、出手、彼此隔開，異象「亡者倒戈」也用它。
     - 掛鉤：`HeroDef.raises` 打開；`Session` 在有人倒下時呼叫 `risen.fell()`；`EnemySwarm.lure` 讓附近的敵人改追亡者（只在場上有亡者時才掛上）。

@@ -23,6 +23,7 @@ export const MOMENTS = {
   colossus: { weight: 92, after: 1.1, there: true, says: (who) => `萬軍化身${who}` },
   rift: { weight: 88, after: 7, says: (who) => `走進${who}` },
   omen: { weight: 60, after: 3.5, says: (who) => `天降${who}` },
+  ploy: { weight: 73, after: 0.25, says: (who) => `識破${who}` },
   fusion: { weight: 72, after: 2.5, says: (who) => `悟得${who}` },
   evolve: { weight: 48, after: 2, says: () => "兵器進化" },
   rival: { weight: 70, after: 1.2, there: true, says: () => "宿敵攔路" },

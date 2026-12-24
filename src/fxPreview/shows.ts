@@ -16,6 +16,8 @@ import { GENERAL_IDS, generalName, GENERALS, WHITE_FLAG, type GeneralId } from "
 import { HORSESHOE, MOUNT_IDS, mountName, MOUNTS, type MountId } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
 import { OMEN_IDS, OMENS, type OmenId } from "../content/omens";
+import { BAG_ICONS, FAN_ICON, PLOY_ICONS } from "../content/ployIcons";
+import { BAG_IDS, BAGS, PLOY_IDS, PLOYS, type BagId, type PloyId } from "../content/ploys";
 import { RIFT_ICON, RIFT_ICONS } from "../content/riftIcons";
 import { RIFT_IDS, RIFTS, type RiftId } from "../content/rifts";
 import { STAGE_IDS, STAGES, type StageId } from "../content/stages";
@@ -24,6 +26,7 @@ import { RELICS } from "../content/relics";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
 import { TURN_IDS, TURNS, type TurnId } from "../content/affixes";
 import { TURN_ICONS } from "../content/affixIcons";
+import { inWords } from "../content/chronicle";
 import type { CueName } from "../game/cues";
 
 /**
@@ -61,6 +64,10 @@ export interface Show {
   sky?: StageId;
   /** An omen that holds here, over and over (it needs soldiers too). */
   omen?: OmenId;
+  /** A stratagem the hero sees through, over and over (it needs soldiers too). */
+  ploy?: PloyId;
+  /** Or one of the bags that are won that way, whose need arises over and over. */
+  bag?: BagId;
   /** A giant that kneels here and is ridden, over and over (it needs soldiers too). */
   mount?: MountId;
   /** It is the hero's own, and comes running for them (馴獸師). */
@@ -82,6 +89,8 @@ export interface Show {
   beats?: { every: number; list: readonly Beat[] };
   /** Enemies kept on the field. */
   crowd: number;
+  /** How much more of the field than usual is in the picture (1: a card's own width). */
+  wide?: number;
   /** How tough they are (1: as seven minutes into a run). */
   tough?: number;
   /** The hero keeps running (what trails behind them needs that). (a number: this many metres wide to either side) */
@@ -380,6 +389,47 @@ function omenShow(id: OmenId): Show {
   };
 }
 
+/** 三十六計: how each is seen through. */
+const SEEN_BY: Record<PloyId, string> = {
+  feint: "鳥從另一側驚起，騎兵就從那裡來：離開他們的來路。",
+  knife: "兩只箱子在呼吸，走向不動的那一只。",
+  cicada: "六個裡只有一個有影子，走過去揪住他。",
+  gate: "旗幟晃動的那一段最亂，從那裡衝出去。",
+  fort: "鳥停在城牆上，城是空的；鳥在天上盤旋，門後就有伏兵。",
+  chain: "先打倒拿火把的那一個，整排會跟著燒起來。",
+};
+
+function ployShow(id: PloyId): Show {
+  const { no, name, text, tell } = PLOYS[id];
+  return {
+    id: `ploy-${id}`,
+    name: `第${inWords(no)}計・${name}`,
+    text: `${text}。「${tell}」：${SEEN_BY[id]}`,
+    icon: PLOY_ICONS[id],
+    ploy: id,
+    // Only these two take a weapon.
+    weapon: id === "gate" || id === "chain" ? { id: "whirl" } : undefined,
+    soldiers: ["footman"],
+    crowd: 0,
+    wide: 1.6,
+  };
+}
+
+function bagShow(id: BagId): Show {
+  const { name, when, text } = BAGS[id];
+  return {
+    id: `bag-${id}`,
+    name: `錦囊・${name}`,
+    text: `${when}時自己打開：${text}。`,
+    icon: BAG_ICONS[id],
+    bag: id,
+    ...(id === "king" ? { foe: "lichKing" } : { weapon: { id: "whirl" } }),
+    soldiers: ["footman", "footman", "archer"],
+    // 釜底抽薪 is for whoever has got into a tight spot.
+    crowd: { flee: 30, king: 0, rise: 16, douse: 44 }[id],
+  };
+}
+
 /** 天色: what each stage's night brings, as the caption tells it. */
 const NIGHTS: Record<StageId, string> = {
   graveyard: "黃昏的長影、夜雨、巫妖王帶來的雪",
@@ -550,6 +600,12 @@ export function sections(): Section[] {
     TURNED_SKILLS,
     { id: "skies", name: "天色", icon: MENU_ICONS.moon, shows: STAGE_IDS.map(skyShow) },
     { id: "omens", name: "天降異象", icon: OMEN_ICONS.eclipse, shows: OMEN_IDS.map(omenShow) },
+    {
+      id: "ploys",
+      name: "三十六計",
+      icon: FAN_ICON,
+      shows: [...PLOY_IDS.map(ployShow), ...BAG_IDS.map(bagShow)],
+    },
     { id: "rifts", name: "異界裂縫", icon: RIFT_ICON, shows: RIFT_IDS.map(riftShow) },
     {
       id: "foes",

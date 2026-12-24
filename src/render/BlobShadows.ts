@@ -55,14 +55,20 @@ export class BlobShadows {
     m[o + 15] = 1;
   }
 
-  /** The shadows of every enemy in sight, from slot `i` on; returns the next free slot. */
-  crowd(i: number, swarm: EnemySwarm, now: number): number {
+  /**
+   * The shadows of every enemy in sight, from slot `i` on; returns the next free slot. `shadows`: how many
+   * one casts (0: it has no body); each one more is wider, and together they are darker.
+   */
+  crowd(i: number, swarm: EnemySwarm, now: number, shadows?: (k: number) => number): number {
     for (let k = 0; k < swarm.count; k++) {
-      if (swarm.hidden(k)) continue;
+      const casts = shadows?.(k) ?? 1;
+      if (swarm.hidden(k) || casts === 0) continue;
       // A corpse takes its shadow along as it sinks into the ground.
       const whole = Math.min(1, 1 + 2 * swarm.sinkOffset(k, now));
       const wide = swarm.kinds[swarm.kind[k]].radius * swarm.girth;
-      if (whole > 0) this.set(i++, swarm.x[k], swarm.z[k], wide * 1.9 * whole);
+      if (whole <= 0) continue;
+      for (let n = 0; n < casts; n++)
+        this.set(i++, swarm.x[k], swarm.z[k], wide * 1.9 * whole * (1 + n * 0.1));
     }
     return i;
   }

@@ -17,6 +17,7 @@ import type { FactionId } from "./army";
 import type { GeneralId } from "./generals";
 import type { HeroId } from "./heroes";
 import type { MountId } from "./mounts";
+import { PLOY_IDS } from "./ploys";
 import { STAGE_IDS, stageDef, type StageId } from "./stages";
 import type { WeaponId } from "./upgrades";
 
@@ -72,6 +73,9 @@ const DEEDS: Record<string, (subject: string, more: string) => Partial<RunReport
   giant: (faction) => ({ colossi: [faction as FactionId] }),
   beast: (id) => ({ mounts: [id as MountId] }),
   general: (id) => ({ generals: [id as GeneralId] }),
+  schemes: () => ({
+    ploys: PLOY_IDS.slice(0, BOUNTY_GOALS.schemes).map((id) => ({ id, outcome: "seen" as const })),
+  }),
   stars: () => ({ rifts: stars(3) }),
   banner: (stage) => ({ stage: stage as StageId, legacy: { found: null, raised: true, left: null } }),
   rival: (stage) => ({

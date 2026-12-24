@@ -206,6 +206,11 @@ export class Vendetta {
     this.settle();
   }
 
+  /** Whether he is after the hero, or will be by the run's second `until`. */
+  due(until: number): boolean {
+    return this.phase === "fights" || (this.phase === "waits" && until >= RIVAL.comesAt);
+  }
+
   /** An arrow points at him from the moment the player knows of him until the fight. */
   get pointed(): boolean {
     return this.known && this.phase === "waits";

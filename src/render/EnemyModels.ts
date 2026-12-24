@@ -30,8 +30,9 @@ interface View {
   /** One action per animation slot (ANIM). */
   actions: THREE.AnimationAction[];
   materials: THREE.MeshToonMaterial[];
-  /** The marker floating overhead (bobs; its sprites always face the camera). */
+  /** The marker floating overhead (bobs; its sprites always face the camera), and the ring underfoot. */
   marker: THREE.Object3D;
+  ring: THREE.Object3D;
   active?: THREE.AnimationAction;
   slot: number;
   t0: number;
@@ -73,8 +74,8 @@ export class EnemyModels {
     this.radius.set(kind, def.radius);
   }
 
-  /** Match the models to the swarm. `dt` 0 freezes their animation (paused game). */
-  update(swarm: EnemySwarm, dt: number, now: number): void {
+  /** Match the models to the swarm. `dt` 0 freezes their animation (paused game); `plain`: who is unmarked. */
+  update(swarm: EnemySwarm, dt: number, now: number, plain?: (i: number) => boolean): void {
     const frame = ++this.frame;
     for (let i = 0; i < swarm.count; i++) {
       const kind = swarm.kind[i];
@@ -109,7 +110,9 @@ export class EnemyModels {
                   : NONE;
       for (const m of view.materials) m.emissive.copy(glow);
       // Dead ones keep no marker; live ones bob (on the shared clock, so pause stills them).
-      view.marker.visible = swarm.isAlive(i);
+      const marked = !plain?.(i);
+      view.ring.visible = marked;
+      view.marker.visible = marked && swarm.isAlive(i);
       // 迷霧: a boss out in the mist shows only by its footsteps.
       view.object.visible = !swarm.hidden(i);
       view.marker.position.y = MARK_Y + Math.sin(now * 3 + uid) * MARK_BOB;
@@ -187,7 +190,7 @@ export class EnemyModels {
     this.group.add(object);
     const mixer = new THREE.AnimationMixer(object);
     const actions = template.clips.map((clip) => mixer.clipAction(clip));
-    return { kind, object, mixer, actions, materials, marker, slot: -1, t0: -1, seen: 0 };
+    return { kind, object, mixer, actions, materials, marker, ring, slot: -1, t0: -1, seen: 0 };
   }
 }
 

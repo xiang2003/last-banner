@@ -16,6 +16,7 @@ import { TORN_FLAG } from "./legacy";
 import { RIVAL_ICON } from "./rivals";
 import { WEAPON_ICONS } from "./loadoutIcons";
 import { MENU_ICONS } from "./menuIcons";
+import { FAN_ICON } from "./ployIcons";
 import { isMount, mountName, type MountId } from "./mounts";
 import { RANKS } from "./ranks";
 import { RIFT_ICON } from "./riftIcons";
@@ -44,6 +45,7 @@ export const BOUNTY_GOALS = {
   level: 25,
   forms: 2,
   recruits: 4,
+  schemes: 2,
   /** The hard ones: more kills than a run of ten minutes has, the boss down so soon (s), and so long in endless mode (min). */
   slaughter: 5000,
   swift: 15,
@@ -252,6 +254,13 @@ const KINDS: Readonly<Record<string, Kind>> = {
       count: yes((r) => r.generals?.includes(id as GeneralId)),
     }),
   },
+  schemes: deed(1, {
+    name: "識計",
+    text: `一局識破 ${G.schemes} 條敵方計策`,
+    art: FAN_ICON,
+    goal: G.schemes,
+    count: (r) => (r.ploys ?? []).filter(({ outcome }) => outcome === "seen").length,
+  }),
   stars: {
     tier: 1,
     subjects: always,

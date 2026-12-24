@@ -2642,8 +2642,9 @@ html {
 
 /* ---------- 天降異象 ---------- */
 
-/* The boss countdown's line while an omen is near: its name and the time left. */
-.ui-countdown.behind {
+/* The boss countdown's line while an omen or a stratagem is near: its name and the time left. */
+.ui-countdown.behind,
+.ui-countdown.schemed {
   display: none;
 }
 
@@ -2716,6 +2717,42 @@ html {
 @keyframes ui-rift-star {
   from {
     transform: scale(2.1);
+  }
+}
+
+/* 三十六計: the scroll is of paper and ink; the bags hang where the countdown is. */
+.ui-ploy .ui-omen-name {
+  color: #f0e6cc;
+}
+
+.ui-ploy .ui-omen-fill {
+  background: #c8b890;
+}
+
+.ui-bags {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  margin: 3px auto 0;
+  pointer-events: none;
+}
+
+.ui-bag {
+  display: none;
+  width: 22px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 0 #000);
+}
+
+.ui-bag.show {
+  display: block;
+  animation: ui-bag-won 0.5s ease-out;
+}
+
+@keyframes ui-bag-won {
+  from {
+    transform: translateY(26px) scale(1.8);
+    opacity: 0;
   }
 }
 
@@ -2843,6 +2880,47 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .ui-omen-notice {
     transition: none;
+  }
+}
+
+/* 三十六計's scroll: ink on paper. */
+.ui-ploy-notice {
+  background: linear-gradient(90deg, rgb(236 222 188 / 0.95), rgb(222 204 164 / 0.92));
+  border-top: 2px solid #6a4a2a;
+  border-bottom: 2px solid #6a4a2a;
+  color: #2a1c10;
+  text-shadow: none;
+}
+
+.ui-ploy-notice .ui-omen-notice-name {
+  color: #7a1c1c;
+}
+
+.ui-ploy-tell {
+  margin-top: 3px;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  color: #3a2a6a;
+}
+
+.ui-ploy-tell:empty {
+  display: none;
+}
+
+.ui-ploy-notice[data-end="seen"] .ui-omen-notice-name {
+  color: #1c6a3a;
+}
+
+/* A phone held sideways: what it is called says how it went, too. */
+@media (max-height: 520px) {
+  .ui-ploy-notice .ui-omen-notice-name {
+    display: block;
+    font-size: 13px;
+  }
+
+  .ui-ploy-tell {
+    margin-top: 1px;
+    font-size: 12px;
   }
 }
 

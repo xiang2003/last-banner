@@ -5,6 +5,22 @@ export const MAX_CHESTS = 8;
 const PICKUP_RADIUS = 1.0;
 const SIZE = 0.55;
 
+/** `n` chests as they stand on the field. */
+export function chestMeshes(n: number): THREE.Mesh[] {
+  const geometry = new THREE.BoxGeometry(SIZE, SIZE * 0.7, SIZE * 0.7);
+  geometry.translate(0, SIZE * 0.35, 0);
+  const material = new THREE.MeshToonMaterial({ color: 0xd8a63a, emissive: 0x4a2a00 });
+  const lid = new THREE.BoxGeometry(SIZE * 1.05, SIZE * 0.18, SIZE * 0.75);
+  lid.translate(0, SIZE * 0.75, 0);
+  const lidMaterial = new THREE.MeshToonMaterial({ color: 0x8a4a20 });
+  return Array.from({ length: n }, () => {
+    const chest = new THREE.Mesh(geometry, material);
+    chest.add(new THREE.Mesh(lid, lidMaterial));
+    chest.visible = false;
+    return chest;
+  });
+}
+
 /**
  * Treasure chests dropped by elites. Walking onto one opens a free upgrade draft. A handful at
  * most, so each is its own mesh; pooled and allocation-free during play.
@@ -13,27 +29,14 @@ export class Chests {
   readonly group = new THREE.Group();
   /** Where drops and openings are reported as moments to feel (set by the session). */
   cues?: Cues;
-  private readonly meshes: THREE.Mesh[] = [];
+  private readonly meshes = chestMeshes(MAX_CHESTS);
   /** A number per slot, new for every drop, so views can tell a fresh chest from one moved by a removal. */
-  private readonly serials: number[] = [];
+  private readonly serials = this.meshes.map(() => 0);
   private drops = 0;
   count = 0;
 
   constructor() {
-    const geometry = new THREE.BoxGeometry(SIZE, SIZE * 0.7, SIZE * 0.7);
-    geometry.translate(0, SIZE * 0.35, 0);
-    const material = new THREE.MeshToonMaterial({ color: 0xd8a63a, emissive: 0x4a2a00 });
-    const lid = new THREE.BoxGeometry(SIZE * 1.05, SIZE * 0.18, SIZE * 0.75);
-    lid.translate(0, SIZE * 0.75, 0);
-    const lidMaterial = new THREE.MeshToonMaterial({ color: 0x8a4a20 });
-    for (let k = 0; k < MAX_CHESTS; k++) {
-      const chest = new THREE.Mesh(geometry, material);
-      chest.add(new THREE.Mesh(lid, lidMaterial));
-      chest.visible = false;
-      this.group.add(chest);
-      this.meshes.push(chest);
-      this.serials.push(0);
-    }
+    this.group.add(...this.meshes);
   }
 
   /** A chest at (x, z). Its serial, or 0 when there is no room for another. */

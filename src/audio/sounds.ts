@@ -102,6 +102,13 @@ function noise(v: Voice, s: NoiseSpec): void {
   src.stop(t + attack + s.decay + 0.05);
 }
 
+/** A plucked string (古琴): the finger, the string, and an octave above it that dies first. */
+function pluck(v: Voice, freq: number, at: number, gain: number): void {
+  tone(v, { type: "triangle", freq, at, decay: 0.9, gain, lowpass: 2600 });
+  tone(v, { type: "sine", freq: freq * 2, at, decay: 0.35, gain: gain * 0.35 });
+  noise(v, { filter: "bandpass", freq: freq * 5, q: 2, at, decay: 0.025, gain: gain * 0.7 });
+}
+
 /** Notes `freqs` one after another, `step` seconds apart. */
 function arpeggio(
   v: Voice,
@@ -517,6 +524,101 @@ export const SOUNDS = {
     },
     0,
   ),
+  // 三十六計: two strokes of the clapper and a low string; seen through, the strings run up; fallen for, a gong.
+  ployComing: sfx(
+    1.8,
+    1,
+    1,
+    (v) => {
+      for (const at of [0, 0.16])
+        noise(v, { filter: "bandpass", freq: 1900, q: 5, at, decay: 0.06, gain: 0.4 });
+      pluck(v, 146.8, 0.36, 0.22);
+      pluck(v, 220, 0.5, 0.14);
+    },
+    0,
+  ),
+  ploySeen: sfx(1.3, 1, 1, (v) => {
+    for (const [k, f] of [392, 440, 523.3, 659.3, 784].entries()) pluck(v, f, k * 0.07, 0.16);
+    tone(v, { type: "sine", freq: 1568, at: 0.36, decay: 0.7, gain: 0.08 });
+  }),
+  ployFell: sfx(1.8, 1, 1, (v) => {
+    for (const [f, g] of [
+      [98, 0.26],
+      [147.6, 0.12],
+      [231, 0.07],
+    ])
+      tone(v, { type: "sine", freq: f, to: f * 0.94, decay: 1.6, gain: g });
+    noise(v, { filter: "lowpass", freq: 1400, to: 300, decay: 0.5, gain: 0.14 });
+  }),
+  ployDrums: sfx(1.8, 1, 1, (v) => {
+    for (const at of [0, 0.38, 0.76, 0.95, 1.14])
+      tone(v, { type: "sine", freq: 105, to: 52, at, decay: 0.26, gain: 0.3 });
+  }),
+  ployBirds: sfx(1.1, 1, 0.5, (v) => {
+    for (let k = 0; k < 7; k++)
+      noise(v, { filter: "bandpass", freq: 1500 - k * 90, q: 1.4, at: k * 0.075, decay: 0.06, gain: 0.2 });
+    for (const at of [0.12, 0.3, 0.52])
+      tone(v, { type: "triangle", freq: 2300, to: 1500, at, decay: 0.1, gain: 0.06 });
+  }),
+  ployRide: sfx(1.2, 2, 0.4, (v) => {
+    for (let k = 0; k < 9; k++) {
+      const at = Math.floor(k / 3) * 0.32 + (k % 3) * 0.085;
+      tone(v, { type: "sine", freq: 130, to: 60, at, decay: 0.09, gain: 0.2 });
+    }
+  }),
+  ployBite: sfx(0.4, 1, 0.2, (v) => {
+    for (const at of [0, 0.11])
+      noise(v, { filter: "bandpass", freq: 900, q: 3, at, decay: 0.07, gain: 0.45 });
+    tone(v, { type: "square", freq: 160, to: 90, at: 0.02, decay: 0.2, gain: 0.08, lowpass: 900 });
+  }),
+  ployShields: sfx(1, 1, 0.5, (v) => {
+    for (let k = 0; k < 4; k++) {
+      noise(v, { filter: "bandpass", freq: 2100, q: 3, at: k * 0.13, decay: 0.12, gain: 0.16 });
+      tone(v, { type: "triangle", freq: 310 - k * 14, at: k * 0.13, decay: 0.2, gain: 0.08 });
+    }
+    boom(v, 0.9, 0.3);
+  }),
+  // The five notes, as an old man would play them who has all the time in the world.
+  ployLute: sfx(
+    3.4,
+    1,
+    2,
+    (v) => {
+      for (const [at, f] of [
+        [0, 196],
+        [0.42, 293.7],
+        [0.84, 329.6],
+        [1.05, 392],
+        [1.5, 329.6],
+        [2.1, 220],
+      ])
+        pluck(v, f, at, 0.2);
+    },
+    0,
+  ),
+  ployChain: sfx(0.9, 1, 0.5, (v) => {
+    for (let k = 0; k < 8; k++)
+      tone(v, {
+        type: "square",
+        freq: 900 + ((k * 370) % 800),
+        at: k * 0.055,
+        decay: 0.07,
+        gain: 0.05,
+        lowpass: 3800,
+      });
+    boom(v, 0.7, 0.25);
+  }),
+  // 錦囊: silk, and a small bell on the string; opened, the bell again and what it says.
+  bagWon: sfx(1, 1, 0.3, (v) => {
+    noise(v, { filter: "highpass", freq: 4200, attack: 0.05, decay: 0.2, gain: 0.08 });
+    for (const [k, f] of [1318.5, 1975.5].entries())
+      tone(v, { type: "sine", freq: f, at: 0.12 + k * 0.1, decay: 0.6, gain: 0.12 });
+  }),
+  bagOpen: sfx(1.5, 1, 0.3, (v) => {
+    noise(v, { filter: "highpass", freq: 3600, attack: 0.03, decay: 0.25, gain: 0.12 });
+    for (const [k, f] of [523.3, 784, 1046.5, 1568].entries()) pluck(v, f, 0.05 + k * 0.06, 0.18);
+    boom(v, 0.9, 0.22);
+  }),
   omenThud: sfx(0.25, 3, 0.1, (v) => boom(v, 0.7, 0.32)),
   // The reflection raises a weapon: a rim of glass, stroked.
   omenGlass: sfx(0.5, 1, 0.2, (v) => {

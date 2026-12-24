@@ -8,6 +8,7 @@ import { ENEMIES } from "./enemies";
 import { GEAR_ICONS, MATERIAL_ICONS, SLOT_ICONS } from "./gearIcons";
 import { SYNERGY_ICONS, type PixelArt } from "./icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "./loadoutIcons";
+import { BAG_ICON, FAN_ICON, PLOY_ICONS } from "./ployIcons";
 import { MENU_ICONS, mainColour, recoloured } from "./menuIcons";
 import { seededRng } from "../util/rng";
 
@@ -37,6 +38,10 @@ describe("icons", () => {
     expect([GEAR_ICONS, SLOT_ICONS, MATERIAL_ICONS].flatMap(flawsOf)).toEqual([]);
     const drawings = Object.values(GEAR_ICONS).map(({ rows }) => rows.join("\n"));
     expect(new Set(drawings).size).toBe(drawings.length);
+  });
+
+  it("every stratagem, the fan and the bag are drawn well", () => {
+    expect([PLOY_ICONS, { FAN_ICON, BAG_ICON }].flatMap(flawsOf)).toEqual([]);
   });
 
   it("every 質變 has a drawing of its own, and every line a picture", () => {

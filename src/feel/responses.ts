@@ -6,6 +6,7 @@ import { COLOSSUS_RESPONSES } from "./colossusResponses";
 import { GENERAL_RESPONSES } from "./generalResponses";
 import { MOUNT_RESPONSES } from "./mountResponses";
 import { OMEN_RESPONSES } from "./omenResponses";
+import { PLOY_RESPONSES } from "./ployResponses";
 import { RIFT_RESPONSES } from "./riftResponses";
 
 /** A pixel effect played for a cue. */
@@ -285,6 +286,7 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   towerClear: { fx: { id: "levelUp", priority: 5, options: { text: "FLOOR CLEAR!" } }, sound: "promote" },
   starFall: { sound: "meteor" },
   ...OMEN_RESPONSES,
+  ...PLOY_RESPONSES,
   ...RIFT_RESPONSES,
   ...COLOSSUS_RESPONSES,
   ...MOUNT_RESPONSES,
