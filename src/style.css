@@ -275,6 +275,16 @@ body {
   transform: translateY(-50%);
 }
 
+/* 馴獸師: down to here, and the hero's own giant comes. */
+.ui-hp-steed {
+  position: absolute;
+  bottom: -9px;
+  width: 13px;
+  height: auto;
+  transform: translateX(-50%);
+  image-rendering: pixelated;
+}
+
 .ui-hp-fill {
   height: 100%;
   border-radius: 3px;
@@ -782,6 +792,11 @@ body {
 
 /* On a phone even the longest fits in a line, clear of the edges and of an omen's notice. */
 @media (max-width: 600px) {
+  /* Below the health bar, not across its lower edge. */
+  .hint {
+    bottom: calc(var(--edge-bottom) - 22px);
+  }
+
   .ui-announce {
     padding: 0 12px;
     font-size: 17px;

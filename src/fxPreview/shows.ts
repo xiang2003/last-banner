@@ -53,6 +53,8 @@ export interface Show {
   omen?: OmenId;
   /** A giant that kneels here and is ridden, over and over (it needs soldiers too). */
   mount?: MountId;
+  /** It is the hero's own, and comes running for them (馴獸師). */
+  own?: boolean;
   /** A beaten mini-boss who kneels here and then fights for the hero, over and over (it needs soldiers too). */
   general?: GeneralId;
   /** A world behind 異界裂縫 that the hero plays, over and over. */
@@ -425,6 +427,15 @@ function rivalShow(id: WeaponId, k: number): Show {
   };
 }
 
+/** 馴獸師's work: the hero's own giant comes for them, right through the crowd. */
+const STEED_SHOW: Show = {
+  ...mountShow("armoredGiant"),
+  id: "mount-own",
+  name: "馴服的坐騎",
+  text: "你快倒下時衝進來，撞開敵人把你載走。",
+  own: true,
+};
+
 /** The hero in one piece a slot, all of one quality; between them the four show every piece there is. */
 function outfitShow(name: string, k: number): Show {
   const gear = GEAR_SLOTS.map((slot) => ({
@@ -452,7 +463,7 @@ export function sections(): Section[] {
     { id: "soldiers", name: "兵種", shows: (Object.keys(SOLDIERS) as SoldierId[]).map(soldierShow) },
     BONDS,
     { id: "colossi", name: "萬軍化身", icon: HUD_ICONS.wall, shows: COLOSSUS_IDS.map(colossusShow) },
-    { id: "mounts", name: "坐騎", icon: HORSESHOE, shows: MOUNT_IDS.map(mountShow) },
+    { id: "mounts", name: "坐騎", icon: HORSESHOE, shows: [...MOUNT_IDS.map(mountShow), STEED_SHOW] },
     { id: "generals", name: "降將", icon: WHITE_FLAG, shows: GENERAL_IDS.map(generalShow) },
     { id: "gear", name: "裝備", icon: GEAR_ICONS.unyielding, shows: QUALITIES.map(outfitShow) },
     { id: "omens", name: "天降異象", icon: OMEN_ICONS.eclipse, shows: OMEN_IDS.map(omenShow) },

@@ -503,7 +503,9 @@ async function main(): Promise<void> {
   /** What a run has to have loaded before it starts. */
   const needsOf = (id: HeroId, stageId: StageId, endless: boolean): RunNeeds => {
     const own = heroDef(id).startSoldier;
-    const enemies = stageEnemies(stageId, endless, progress.boosts().cleared);
+    const { cleared, steed } = progress.boosts();
+    // The hero's own giant may come from another battlefield.
+    const enemies = [...new Set([...stageEnemies(stageId, endless, cleared), ...(steed ? [steed.id] : [])])];
     return { hero: id, enemies, soldiers: own ? [own] : [] };
   };
   /** Every soldier the next run could offer. */

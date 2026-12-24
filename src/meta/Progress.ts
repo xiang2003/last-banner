@@ -35,6 +35,7 @@ import { RIFT_IDS, type RiftId } from "../content/rifts";
 import { COLOSSUS_IDS } from "../content/colossi";
 import { GENERAL_IDS, type GeneralId } from "../content/generals";
 import { MOUNT_IDS, type MountId } from "../content/mounts";
+import { STABLE } from "../content/stable";
 import { OMEN_IDS, type OmenId } from "../content/omens";
 import { SECRETS, SECRET_IDS, SECRET_MERIT, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, LAST_STAGE, STAGE_IDS, stageDef, type StageId } from "../content/stages";
@@ -57,6 +58,7 @@ import {
   type GearPiece,
   type Loot,
 } from "./forge";
+import { newStable, readStable, steedOf, type Stable } from "./stable";
 import type { Rng } from "../util/rng";
 import { fillBoard, newBoard, readBoard, type Board } from "./board";
 import {
@@ -150,6 +152,8 @@ export interface SaveData {
   rivals: Rivals;
   /** 營地工匠: his level, the materials, and the equipment. */
   forge: Forge;
+  /** 馴獸師, the giants he has tamed, and the one that goes along. */
+  stable: Stable;
   /** 懸賞榜: the posters up there, and how many were fulfilled. */
   board: Board;
 }
@@ -204,6 +208,7 @@ export function emptySave(): SaveData {
     legacies: {},
     rivals: newRivals(),
     forge: newForge(),
+    stable: newStable(),
     board: newBoard(),
   };
 }
@@ -309,6 +314,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.legacies = readBanners(data.legacies);
   save.rivals = readRivals(data.rivals);
   save.forge = readForge(data.forge);
+  save.stable = readStable(data.stable);
   save.board = readBoard(data.board);
   const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
   if (daily) {
@@ -613,8 +619,9 @@ export class Progress {
 
   /** The bonuses the next run starts with (factions opened by stages won included). */
   boosts(): RunBoosts {
-    const { armory, cleared, forge } = this.data;
-    return { ...boostsFor(armory, this.unlocked, cleared), gear: wornPieces(forge) };
+    const { armory, cleared, forge, stable } = this.data;
+    const plain = boostsFor(armory, this.unlocked, cleared);
+    return { ...plain, gear: wornPieces(forge), steed: steedOf(stable) };
   }
 
   armoryLevel(id: ArmoryId): number {
@@ -702,6 +709,40 @@ export class Progress {
     const { iron, core } = salvageOf(piece);
     forge.iron += iron;
     forge.core += core;
+    this.save();
+    return true;
+  }
+
+  /** What 馴獸師 asks for his next level; null once he knows all there is. */
+  get stableCost(): Cost | null {
+    return STABLE.levels[this.data.stable.level - 1] ?? null;
+  }
+
+  raiseStable(): boolean {
+    const cost = this.stableCost;
+    if (!cost || !this.affords(cost)) return false;
+    this.pay(cost);
+    this.data.stable.level++;
+    this.save();
+    return true;
+  }
+
+  /** Have a giant tamed that the hero has ridden; the first one goes along at once. */
+  tameMount(id: MountId): boolean {
+    const { stable, mounts } = this.data;
+    if (!mounts.includes(id) || stable.tamed.includes(id) || !this.affords(STABLE.tame)) return false;
+    this.pay(STABLE.tame);
+    stable.tamed = MOUNT_IDS.filter((m) => m === id || stable.tamed.includes(m));
+    stable.steed ??= id;
+    this.save();
+    return true;
+  }
+
+  /** Take a tamed giant along (none: null). */
+  takeSteed(id: MountId | null): boolean {
+    const { stable } = this.data;
+    if (id !== null && !stable.tamed.includes(id)) return false;
+    stable.steed = id;
     this.save();
     return true;
   }

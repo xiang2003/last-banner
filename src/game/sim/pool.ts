@@ -14,10 +14,11 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import type { WornGear } from "../../content/gear";
 import type { Rival } from "../../content/rivals";
+import type { Steed } from "../../content/stable";
 import type { HeroId } from "../../content/heroes";
 import type { FallenBanner } from "../../content/legacy";
 import type { StageId } from "../../content/stages";
-import { play, type Picks, type RunResult } from "./run";
+import { playJob, type Picks, type RunResult } from "./run";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -43,6 +44,8 @@ export interface PlayJob {
   gear?: readonly WornGear[];
   /** 宿敵 who waits on the field. */
   rival?: Rival;
+  /** 馴獸師: the giant that goes along. */
+  steed?: Steed;
 }
 
 interface Pending {
@@ -88,28 +91,13 @@ export class SimPool {
       !!job.rifts,
       job.gear ?? [],
       job.rival ?? null,
+      job.steed ?? null,
     ]);
     let result = this.played.get(key);
     if (!result) {
       result =
         this.size === 0
-          ? Promise.resolve().then(() =>
-              play(
-                job.picks,
-                job.seed,
-                job.hero,
-                job.stage,
-                job.endless,
-                job.rank,
-                job.towerAt,
-                job.banner,
-                job.onFoot,
-                job.generals,
-                job.rifts,
-                job.gear,
-                job.rival,
-              ),
-            )
+          ? Promise.resolve().then(() => playJob(job))
           : new Promise<RunResult>((resolve, reject) => {
               this.queue.push({ id: this.nextId++, job, resolve, reject });
               this.pump();

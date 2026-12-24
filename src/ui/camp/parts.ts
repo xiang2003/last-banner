@@ -1,5 +1,8 @@
 import type { PixelArt } from "../../content/icons";
+import { MATERIAL_ICONS } from "../../content/gearIcons";
+import type { Cost } from "../../content/gear";
 import { MENU_ICONS } from "../../content/menuIcons";
+import type { Progress } from "../../meta/Progress";
 import { artImage } from "../art";
 import { button, el } from "../dom";
 
@@ -47,15 +50,25 @@ export const inMerit = (cost: number, have: number): Due[] => [
   { art: MENU_ICONS.medal, name: "戰功", cost, have },
 ];
 
+/** A price in whatever the camp pays with. */
+export function dues({ merit, iron, core }: Cost, { data }: Progress): Due[] {
+  const all = [
+    { art: MENU_ICONS.medal, name: "戰功", cost: merit, have: data.merit },
+    { art: MATERIAL_ICONS.iron, name: "天鐵", cost: iron, have: data.forge.iron },
+    { art: MATERIAL_ICONS.core, name: "塔心", cost: core, have: data.forge.core },
+  ];
+  return all.filter((due) => due.cost > 0);
+}
+
 /** The button that buys it; while something does not reach, it says how much is missing. */
-export function price(panel: HTMLElement, verb: string, dues: readonly Due[], buy: () => void): void {
+export function price(panel: HTMLElement, verb: string, asked: readonly Due[], buy: () => void): void {
   const b = button(panel, "menu-button primary camp-buy", "", buy);
   el(b, "span", "", verb);
-  for (const { art, name, cost } of dues) {
+  for (const { art, name, cost } of asked) {
     b.append(artImage(art, "chip-icon", name));
     el(b, "span", "", String(cost));
   }
-  const short = dues.filter(({ cost, have }) => cost > have);
+  const short = asked.filter(({ cost, have }) => cost > have);
   b.disabled = short.length > 0;
   if (b.disabled)
     el(panel, "div", "camp-short", `還差 ${short.map((d) => `${d.cost - d.have} ${d.name}`).join("、")}`);
