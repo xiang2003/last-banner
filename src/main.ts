@@ -42,6 +42,8 @@ import { Gems } from "./game/Gems";
 import { Hazards } from "./game/Hazards";
 import { Hero } from "./game/Hero";
 import { Input, type MoveVector } from "./game/Input";
+import { enemiesAt } from "./game/march/March";
+import type { Offer } from "./game/progression";
 import { PLAIN_RUN, Session, type RunMode } from "./game/Session";
 import { Tutorial } from "./game/Tutorial";
 import { wornPieces } from "./meta/forge";
@@ -79,6 +81,7 @@ import { PixelView } from "./render/PixelView";
 import { PillarView } from "./render/PillarView";
 import { PoolView } from "./render/PoolView";
 import { packTale, unpackTale } from "./render/scrollFile";
+import { paintChart } from "./render/mapPaint";
 import { paintScroll, sceneFrame, type Tale } from "./render/scrollPaint";
 import { SecretView } from "./render/SecretView";
 import { Spectacles } from "./render/spectacles";
@@ -559,7 +562,17 @@ async function main(): Promise<void> {
     shake.clear();
     hitStop.clear();
     // Already in for a run started from the menus; a restart from the console may change stage.
-    assets.wantEnemies(needsOf(session.heroId, session.stageId, session.endless).enemies);
+    assets.wantEnemies(needsOf(session.heroId, session.stageId, session.endless, session.march.on).enemies);
+  };
+  // 遠征: on to another battlefield. Whoever can come to the stops after this one is fetched meanwhile.
+  session.onMarch = () => {
+    fxPool.clear();
+    effects.sweep();
+    omenView.reset();
+    ployView.reset();
+    dressStage(session.stageId);
+    follow.snapTo(hero.position);
+    assets.wantEnemies([...new Set(session.march.ahead.flatMap(enemiesAt))]);
   };
   const spawn = (n: number) => {
     const hp = enemyHpAt(session.elapsed);
@@ -596,11 +609,13 @@ async function main(): Promise<void> {
   };
 
   /** What a run has to have loaded before it starts. */
-  const needsOf = (id: HeroId, stageId: StageId, endless: boolean): RunNeeds => {
+  const needsOf = (id: HeroId, stageId: StageId, endless: boolean, march = false): RunNeeds => {
     const own = heroDef(id).startSoldier;
     const { cleared, steed } = progress.boosts();
+    // (A march begins on its map: every stop asks for its own when a road to it is picked.)
+    const there = march ? [] : stageEnemies(stageId, endless, cleared);
     // The hero's own giant may come from another battlefield.
-    const enemies = [...new Set([...stageEnemies(stageId, endless, cleared), ...(steed ? [steed.id] : [])])];
+    const enemies = [...new Set([...there, ...(steed ? [steed.id] : [])])];
     return { hero: id, enemies, soldiers: own ? [own] : [] };
   };
   /** Every soldier the next run could offer, with this hero. */
@@ -649,12 +664,14 @@ async function main(): Promise<void> {
     campground.leave();
     // The daily challenge brings its own camp: full, whatever the player has.
     const boosts = runMode.daily ? dailyBoosts() : progress.boosts();
-    const needs = needsOf(id, stageId, endless);
+    const needs = needsOf(id, stageId, endless, runMode.march !== undefined);
     // (Those the equipment sends along stand there from the first moment.)
     needs.soldiers = [...needs.soldiers, ...bonusOf(boosts.gear).squires.keys()];
     if (!assets.ready(needs)) {
       mode = "loading";
-      loading.show(`前往${STAGES[stageId].name}…`, () => assets.progress(needs));
+      loading.show(runMode.march ? "整裝待發…" : `前往${STAGES[stageId].name}…`, () =>
+        assets.progress(needs),
+      );
       await assets.prepare(needs);
       wearHero(id);
       dressStage(stageId);
@@ -678,9 +695,11 @@ async function main(): Promise<void> {
       stageId,
       endless,
       { ...runMode, calm },
-      legacies[stageId],
-      rivals.on[stageId],
+      // (Where a march will go nobody knows yet.)
+      runMode.march ? null : legacies[stageId],
+      runMode.march ? null : rivals.on[stageId],
     );
+    dressStage(session.stageId);
     chronicle.begin();
     // The day's challenge borrows everything, so it fulfils nobody's 懸賞.
     wanted = runMode.daily ? [] : progress.bounties;
@@ -761,11 +780,18 @@ async function main(): Promise<void> {
     const { heroId, stageId, endless, elapsed, kills, mode: played } = session;
     const ending = chronicle.ending ?? "home";
     const facts = { hero: heroId, stage: stageId, rank: played.rank, endless, ending };
-    return { facts: { ...facts, seconds: elapsed, kills, date: new Date() }, leaves: chronicle.story };
+    const done = { ...facts, seconds: elapsed, kills, date: new Date() };
+    const { route, path } = session.march;
+    if (!route) return { facts: done, leaves: chronicle.story };
+    // A march's begins with the map, and the way they went.
+    const { stops } = session.march.record(ending === "won")!;
+    const chart = { title: "行軍輿圖", at: 0, picture: paintChart(route, path), drawn: true };
+    const goal = route.lands.at(-1)!.stage;
+    return { facts: { ...done, march: { goal, stops } }, leaves: [chart, ...chronicle.story] };
   };
   const unroll = (scroll: Tale<HTMLCanvasElement>) => {
-    const { stage, date } = scroll.facts;
-    const name = `殘旗繪卷-${STAGES[stage].name}-${dayKey(date)}`;
+    const { stage, date, march } = scroll.facts;
+    const name = `殘旗繪卷-${march ? "遠征" : STAGES[stage].name}-${dayKey(date)}`;
     scrollView.open((scale) => paintScroll(scroll, scale), name);
   };
   ui.recruitModels = {
@@ -774,6 +800,10 @@ async function main(): Promise<void> {
   };
   ui.floorModels = ({ bosses }) => {
     const needs = { hero: session.heroId, soldiers: [], enemies: callers(bosses) };
+    return assets.ready(needs) ? null : assets.prepare(needs);
+  };
+  ui.roadModels = (stop) => {
+    const needs = { hero: session.heroId, soldiers: [], enemies: enemiesAt(stop) };
     return assets.ready(needs) ? null : assets.prepare(needs);
   };
   const tutorial = new Tutorial(progress);
@@ -857,6 +887,7 @@ async function main(): Promise<void> {
     portraits,
     {
       start: (id, endless, rank) => void startRun(chosenHero, id, endless, { rank, daily: null }),
+      march: (over) => void startRun(chosenHero, undefined, false, { ...PLAIN_RUN, march: over }),
       back: () => showMenu("heroes"),
     },
     board,
@@ -939,6 +970,10 @@ async function main(): Promise<void> {
   // The balance sim's bot can play in the browser: playtests, and benchmarks that need a real run.
   const bot = new Bot(1);
   let autoplay = CONFIG.bot;
+  /** Whether everybody is in whom one of the cards could call. */
+  const inReach = (offers: readonly Offer[]) =>
+    assets.soldiersReady(recruitsIn(offers)) &&
+    offers.every((o) => o.kind !== "road" || ui.roadModels!(o.stop) === null);
   let god = false;
   const skip = (seconds: number) => {
     if (mode !== "run") return;
@@ -1121,8 +1156,7 @@ async function main(): Promise<void> {
     const frozen = pause.paused || mode !== "run";
     const simDt = frozen ? 0 : hitStop.step(dt);
     if (mode === "run" && autoplay) {
-      if (session.state === "levelup" && assets.soldiersReady(recruitsIn(session.offers)))
-        session.choose(bot.pick(session));
+      if (session.state === "levelup" && inReach(session.offers)) session.choose(bot.pick(session));
       bot.steer(session, swarm, gems, move, simDt || BOT_STEP);
       if (god) hero.hp = hero.maxHp;
       hero.immortal = god;

@@ -73,9 +73,14 @@ export class Ploys {
     this.last = null;
     this.record.length = 0;
     this.bags.reset(deriveSeed(seed, "bags"));
-    this.c.cast = castOf(stage);
+    this.castFrom(stage);
     const none = calm || this.ids.length === 0;
     this.schedule = none ? null : new Schedule(deriveSeed(seed, "schedule"), this.ids, PLOY, endless);
+  }
+
+  /** From here on it is `stage`'s own people who play the parts (遠征 goes from field to field). */
+  castFrom(stage: Stage): void {
+    this.c.cast = castOf(stage);
   }
 
   /** A step of the field, `elapsed` seconds into the run, before the enemies move. */

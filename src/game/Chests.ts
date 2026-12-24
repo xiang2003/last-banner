@@ -95,6 +95,14 @@ export class Chests {
     this.count = 0;
   }
 
+  /** They have come along to another field (遠征): all of them stand round (x, z), `r` away. */
+  gather(x: number, z: number, r: number): void {
+    for (let k = 0; k < this.count; k++) {
+      const a = -Math.PI / 2 + (k * Math.PI * 2) / this.count;
+      this.meshes[k].position.set(x + Math.cos(a) * r, 0, z + Math.sin(a) * r);
+    }
+  }
+
   /** Take every chest off the field; the function returned puts them back (通天塔). */
   putAside(): () => void {
     const kept = Array.from({ length: this.count }, (_, k) => [this.x(k), this.z(k), this.serials[k]]);

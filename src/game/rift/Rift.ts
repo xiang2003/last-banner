@@ -238,6 +238,11 @@ export class Rift {
     host.announce("異界裂縫！那一頭是另一個世界，走進去看看");
   }
 
+  /** Whether it was gone through or not: it closes now. */
+  shut(): void {
+    if (this.phase === "open") this.close();
+  }
+
   private close(): void {
     this.phase = "none";
     this.host.cues?.emit("riftClose", this.x, this.z);

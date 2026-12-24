@@ -23,6 +23,7 @@ import { FUSION_IDS, fusionDef, REMNANT, type FusionId } from "../content/fusion
 import type { FallenBanner } from "../content/legacy";
 import { RIVAL, type Rival } from "../content/rivals";
 import { DUEL, isGeneral, type GeneralId } from "../content/generals";
+import { MARCH, REST, RESTS, type RestId } from "../content/march";
 import { MOUNT, type MountId } from "../content/mounts";
 import { RELICS, STAR_FALL, type RelicId } from "../content/relics";
 import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
@@ -69,6 +70,8 @@ import type { TurnContext } from "./turns";
 import { Colossus } from "./colossus/Colossus";
 import { Challenge } from "./generals/Challenge";
 import { Generals } from "./generals/Generals";
+import { March, type MarchRecord } from "./march/March";
+import type { Stop } from "./march/Route";
 import { Mounts } from "./mounts/Mounts";
 import type { OmenHost } from "./omens/Omen";
 import { Omens } from "./omens/Omens";
@@ -209,6 +212,8 @@ export interface RunReport {
   rival?: RivalRecord;
   /** 詞墜: the share of its merit the equipment adds. */
   spoils?: number;
+  /** 遠征: how far it went, and through what. */
+  march?: MarchRecord;
 }
 
 /** What sets a run apart from a plain one on its stage: a banner rank, or the day's challenge. */
@@ -217,6 +222,8 @@ export interface RunMode {
   daily: { date: string; curse: CurseId; seed: number } | null;
   /** Without 天降異象 and 三十六計, and nobody calls the hero out: a new save's first run, while the lessons show. */
   calm?: boolean;
+  /** 遠征, over these battlefields: the map decides where it is fought, and what comes when. */
+  march?: readonly StageId[];
 }
 
 export const PLAIN_RUN: Readonly<RunMode> = { rank: 0, daily: null };
@@ -298,6 +305,10 @@ export class Session {
   readonly challenge: Challenge;
   /** 異界裂縫: the way into another world, once a run. */
   readonly rift: Rift;
+  /** 遠征: the map, and the stop the run is at (idle in an ordinary run). */
+  readonly march: March;
+  /** Called when the march has moved the run to another battlefield. */
+  onMarch?: () => void;
   /** 殘旗遺志: the banner of the army that fell on this field before. */
   readonly legacy: Legacy;
   /** 宿敵: whoever struck an earlier hero down on this field. */
@@ -439,6 +450,28 @@ export class Session {
 
   constructor(private readonly parts: SessionParts) {
     this.seed = Math.floor((parts.rng ?? defaultRng)() * 4294967296);
+    // (First: which battlefield it is depends on it.)
+    this.march = new March({
+      hero: parts.hero,
+      cues: parts.cues,
+      omen: (id) => this.omens.call(id),
+      ploy: (id) => this.ploys.summon(id),
+      duel: (id) => this.challenge.summon(id),
+      rift: (id) => this.rift.summon(id),
+      busy: () =>
+        this.omens.phase !== "idle" ||
+        this.ploys.phase !== "idle" ||
+        this.challenge.phase !== "none" ||
+        this.rift.phase !== "none" ||
+        this.generals.offer !== null ||
+        this.mounts.kneeling !== null ||
+        this.mounts.coming !== null ||
+        this.colossus.stands,
+      clear: () => this.omens.phase === "idle",
+      chest: () => void this.chests.drop(parts.hero.position.x + 1.6, parts.hero.position.z),
+      strike: () => this.strike(),
+      announce: (text) => this.announce(text),
+    });
     this.hazards = parts.hazards ?? new Hazards();
     this.chests = parts.chests ?? new Chests();
     this.crystals = parts.crystals ?? new SoulCrystals();
@@ -724,21 +757,20 @@ export class Session {
     this.reseed();
     this.boosts = boosts;
     this.heroId = heroId;
+    this.march.reset(deriveSeed(this.runSeed, "march"), mode.march ?? null);
+    const marches = this.march.route?.stops[0].stage;
+    stageId = marches ?? stageId;
     this.stageId = stageId;
     this.endless = endless;
+    /** What comes over a run by itself does not in this one: on a march it waits at a stop. */
+    const calm = marches !== undefined || (mode.calm ?? false);
     // First of all: an omen of the last run may still hold.
     this.blackBanner.reset(mode.rank);
     const skies = this.blackBanner.has("skies") ? BLACK.skies : undefined;
-    this.omens.reset(deriveSeed(this.runSeed, "omens"), this.stage, endless, mode.calm ?? false, skies);
-    this.ploys.reset(deriveSeed(this.runSeed, "ploys"), this.stage, endless, mode.calm ?? false);
-    this.finalKind = ENEMY_INDEX[this.stage.finalBoss];
-    this.eruptions.use(this.stage.eruptions);
-    this.pools.use(this.stage.pools);
-    this.pillars.use(this.stage.pillars);
-    this.banners.use(this.stage.banners);
-    swarm.rouseHaste = this.stage.banners?.haste ?? 1;
-    swarm.rouseDamage = this.stage.banners?.damage ?? 1;
-    this.secrets.use(secretFor(stageId));
+    this.omens.reset(deriveSeed(this.runSeed, "omens"), this.stage, endless, calm, skies);
+    this.ploys.reset(deriveSeed(this.runSeed, "ploys"), STAGES[stageId], endless, calm);
+    this.layField();
+    this.secrets.use(marches ? undefined : secretFor(stageId));
     this.legacy.reset(mode.daily ? null : banner, stageId, deriveSeed(this.runSeed, "legacy"));
     // (After the banner: he keeps away from it.)
     this.vendetta.reset(mode.daily ? null : rival, stageId, deriveSeed(this.runSeed, "rival"));
@@ -747,7 +779,7 @@ export class Session {
     this.generals.reset();
     this.risen.reset(this.heroDef.raises ?? false, heroId);
     const own = this.stage.events.find((ev) => isGeneral(ev.enemy))?.enemy;
-    this.challenge.reset(this.stream("duel"), own, mode.calm);
+    this.challenge.reset(this.stream("duel"), own, calm);
     this.boons.length = 0;
     this.solved.length = 0;
     this.lanternAt = 0;
@@ -780,7 +812,7 @@ export class Session {
     this.remnants.clear();
     effects?.clear();
     this.tower.reset(deriveSeed(this.runSeed, "tower"), endless && stageId === TOWER.stage);
-    this.rift.reset(deriveSeed(this.runSeed, "rifts"), endless, mode.calm ?? false);
+    this.rift.reset(deriveSeed(this.runSeed, "rifts"), endless, calm);
     this.hazards.clear();
     this.chests.clear();
     this.crystals.clear();
@@ -833,11 +865,91 @@ export class Session {
     this.announcement = "";
     this.announceUntil = 0;
     this.onRestart?.();
+    if (marches) this.drafts.push("road");
     // The camp's opening drafts, before the first enemy: soldiers first, so the army's passives can
     // be among the skills.
     for (let k = 0; k < boosts.startSoldierPicks; k++) this.drafts.push("startSoldier");
     for (let k = 0; k < boosts.startSkillPicks; k++) this.drafts.push("startSkill");
     if (this.drafts.length > 0) this.openDraft();
+  }
+
+  /** What the battlefield itself does, and whose fall ends it all. */
+  private layField(): void {
+    const { stage } = this;
+    const { swarm } = this.parts;
+    this.finalKind = ENEMY_INDEX[stage.finalBoss];
+    this.eruptions.use(stage.eruptions);
+    this.pools.use(stage.pools);
+    this.pillars.use(stage.pillars);
+    this.banners.use(stage.banners);
+    swarm.rouseHaste = stage.banners?.haste ?? 1;
+    swarm.rouseDamage = stage.banners?.damage ?? 1;
+    this.ploys.castFrom(STAGES[this.stageId]);
+  }
+
+  /** 遠征: this stop is over. Whoever still stands goes, and everything that lies about comes flying. */
+  private strike(): void {
+    const { hero, swarm } = this.parts;
+    this.omens.stop();
+    this.ploys.stop();
+    this.challenge.stop();
+    this.rift.shut();
+    this.colossus.end();
+    swarm.crumble(true);
+    this.hazards.clear();
+    hero.extinguish();
+    this.magnetAll();
+  }
+
+  /** 遠征: on to `stop`. Everything that is the hero's comes along; the rest stays on the old field. */
+  private setOut(stop: Stop): void {
+    const { hero, army, swarm, effects, time } = this.parts;
+    const { march } = this;
+    march.take(stop, this.elapsed);
+    if (stop.kind === "camp") {
+      // The night goes by, and whoever holds the road ahead uses it as well.
+      this.elapsed += MARCH.seconds;
+      this.drafts.unshift("rest");
+      this.drafts.push("road");
+      this.parts.cues?.emit("marchCamp", hero.position.x, hero.position.z);
+      return;
+    }
+    this.stageId = stop.stage;
+    this.layField();
+    this.director.reset(this.stage);
+    this.stillWeapons();
+    this.hazards.clear();
+    effects?.clear();
+    swarm.clear();
+    this.risen.clear();
+    this.bosses.length = this.tracked.length = 0;
+    const { x, z } = march.spot();
+    hero.position.x = x;
+    hero.position.z = z;
+    army.regroup(x, z, time.value);
+    this.mounts.follow();
+    this.generals.follow();
+    this.chests.gather(x, z, MARCH.beside);
+    this.crystals.gather(x, z);
+    this.relics.gather(x, z);
+    this.onMarch?.();
+    this.parts.cues?.emit("marchArrive", x, z, 0, stop.layer);
+  }
+
+  /** 遠征: what the night in the camp is spent on. */
+  private rest(id: RestId): void {
+    const { hero, army } = this.parts;
+    this.announce(RESTS[id].name);
+    if (id === "fire") {
+      hero.maxHpMul *= 1 + REST.life;
+      this.syncLoadout();
+      hero.heal(hero.maxHp);
+      army.raiseFallen(1);
+    } else if (id === "drill") for (let k = 0; k < REST.drafts; k++) this.drafts.unshift("upgrade");
+    else {
+      for (let k = 0; k < REST.recruits; k++) this.drafts.unshift("recruit");
+      this.drafts.unshift("promote");
+    }
   }
 
   /** The HP of a common enemy of this minute, or of this floor of the tower. */
@@ -970,13 +1082,15 @@ export class Session {
     if (playing && this.tower.inside) this.tower.update(dt, now, hx, hz);
     else if (playing && !away) {
       this.elapsed += dt;
-      this.director.update(
-        dt,
-        this.elapsed,
-        swarm.alive,
-        this.sink,
-        this.mounts.riding ? MOUNT.rush.rate : this.challenge.closed ? DUEL.crowd : 1,
-      );
+      this.march.update(dt, this.elapsed);
+      if (!this.march.closing)
+        this.director.update(
+          dt,
+          this.elapsed,
+          swarm.alive,
+          this.sink,
+          this.mounts.riding ? MOUNT.rush.rate : this.challenge.closed ? DUEL.crowd : 1,
+        );
       const baseHp = enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
       this.omens.update(dt, now, this.elapsed, baseHp, this.endless ? this.director.nextBossAt : undefined);
       if (this.omens.ruling) this.meter.tick("omen", this.omens.ruling, dt);
@@ -1120,7 +1234,9 @@ export class Session {
     if (this.state === "playing" && !away && !this.starFell && this.elapsed >= STAR_FALL.at)
       this.dropStar(hx, hz);
 
-    const gained = gems.update(dt, now, hx, hz, this.pickupRadius);
+    const unrolls = this.state === "playing" && !away && this.march.unrolls();
+    // (Whatever is still on its way when the map opens has arrived.)
+    const gained = gems.update(dt, now, hx, hz, this.pickupRadius) + (unrolls ? gems.collect() : 0);
     const opened = this.chests.update(now, hx, hz);
     const souls = this.crystals.update(dt, now, hx, hz, this.pickupRadius);
     const relics = this.relics.update(dt, hx, hz, this.pickupRadius);
@@ -1146,6 +1262,7 @@ export class Session {
         this.nextCorrupt += CORRUPTION.every;
         if (this.curses.length < CURSE_IDS.length) this.drafts.unshift("corrupt");
       }
+      if (unrolls) this.drafts.push("road");
       if (opened > 0) {
         this.magnetAll();
         hero.heal(hero.maxHp * BALANCE.chest.heal);
@@ -1185,6 +1302,8 @@ export class Session {
       this.announce(`覺醒：${awakened.join("、")}`);
       this.parts.cues?.emit("awaken", x, z);
     }
+    if (offer.kind === "road") this.setOut(offer.stop);
+    if (offer.kind === "rest") this.rest(offer.id);
     if (offer.kind === "tower") this.tower.answer(offer.go);
     if (offer.kind === "blessing") {
       this.announce(`塔之恩賜：${BLESSINGS[offer.id].name}`);
@@ -1233,6 +1352,8 @@ export class Session {
       this.draft !== "blessing" &&
       this.draft !== "fuse" &&
       this.draft !== "inherit" &&
+      this.draft !== "road" &&
+      this.draft !== "rest" &&
       this.rerolls > 0 &&
       this.offers[0]?.kind !== "heal"
     );
@@ -1341,6 +1462,7 @@ export class Session {
       legacy: this.legacy.record(fell ? { hero: this.heroId, seconds: this.elapsed } : null),
       rival: this.vendetta.record(famous ? this.weaponsByDamage() : null),
       spoils: this.mode.daily ? 0 : this.bonus.stats.spoils - 1,
+      march: this.march.record(this.state === "won"),
     };
   }
 
@@ -1348,8 +1470,9 @@ export class Session {
     return HEROES[this.heroId];
   }
 
+  /** The battlefield; on a march, as it is at this stop. */
   get stage(): Stage {
-    return STAGES[this.stageId];
+    return this.march.stage ?? STAGES[this.stageId];
   }
 
   /** Seconds of frenzy left (0 when none). */
@@ -1370,8 +1493,12 @@ export class Session {
     return this.parts.army;
   }
 
-  /** Seconds until the stage's final boss (0 once it is here); in endless mode, then the next boss. */
+  /**
+   * Seconds until the stage's final boss (0 once it is here); in endless mode, then the next boss; on a
+   * march, until this stop is over.
+   */
   get bossIn(): number {
+    if (this.march.on && this.march.at?.kind !== "boss") return this.march.leftAt(this.elapsed);
     const at =
       this.endless && this.elapsed >= this.stage.bossAt ? this.director.nextBossAt : this.stage.bossAt;
     return Math.max(0, at - this.elapsed);
@@ -1379,6 +1506,7 @@ export class Session {
 
   /** What the boss countdown is counting toward. */
   get countdownLabel(): string {
+    if (this.march.on && this.march.at?.kind !== "boss") return "拔營";
     return this.endless && this.elapsed >= this.stage.bossAt ? "下一個首領" : this.stage.countdown;
   }
 
@@ -1877,6 +2005,13 @@ export class Session {
       this.state = "levelup";
       // Nothing of it is of use to this hero: a chest's upgrades.
       if (this.offers.length === 0) this.roll("chest");
+      return;
+    }
+    if (kind === "road" || kind === "rest") {
+      this.evolving = null;
+      this.offers = kind === "road" ? this.march.roads() : this.march.rests();
+      this.draft = kind;
+      this.state = "levelup";
       return;
     }
     if (kind === "rune" || kind === "promote" || kind === "fuse" || kind === "tower" || kind === "blessing") {

@@ -158,6 +158,15 @@ export class Mounts {
     return true;
   }
 
+  /** The hero has gone on to another field (遠征): what carries them comes along, whoever still kneels does not. */
+  follow(): void {
+    const { x, z } = this.host.hero.position;
+    this.lastX = x;
+    this.lastZ = z;
+    this.kneeling = this.coming = null;
+    this.fires.count = 0;
+  }
+
   /** A step of the run, once the hero has moved. */
   update(dt: number, now: number): void {
     this.now = now;

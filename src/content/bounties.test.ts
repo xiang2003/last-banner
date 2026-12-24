@@ -31,6 +31,7 @@ const NEW_CAMP: BountyCamp = {
   floor: 0,
   banners: [],
   rivals: [],
+  march: false,
 };
 
 const NOTHING: RunReport = {
@@ -60,6 +61,8 @@ const stars = (n: number) => [{ id: "snow" as never, score: 1, stars: n }];
 /** A run that does just what a poster asks. */
 const DEEDS: Record<string, (subject: string, more: string) => Partial<RunReport>> = {
   slay: () => ({ kills: BOUNTY_GOALS.kills }),
+  march: () => ({ march: { stops: BOUNTY_GOALS.stops, path: [], master: "ashDuke" as never } }),
+  marchEnd: () => ({ won: true, march: { stops: 9, path: [], master: "ashDuke" as never } }),
   elites: () => ({ elites: BOUNTY_GOALS.elites }),
   level: () => ({ level: BOUNTY_GOALS.level }),
   forms: () => ({ forms: formsOf("whirl").slice(0, BOUNTY_GOALS.forms) }),

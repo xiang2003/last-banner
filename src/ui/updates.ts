@@ -6,6 +6,7 @@ import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import { HUD_ICONS, type PixelArt } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { TORN_FLAG } from "../content/legacy";
+import { MARCH_ICON, SWORDS_ICON } from "../content/marchIcons";
 import { BLACK_FLAG, GUARD_SHIELD, MENU_ICONS, recoloured } from "../content/menuIcons";
 import { HORSESHOE } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
@@ -27,6 +28,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.39.0",
+    date: "2026-12-24",
+    name: "遠征",
+    news: [
+      { art: MARCH_ICON, text: "選戰場多了第六格：攤開輿圖，自己挑路" },
+      { art: SWORDS_ICON, text: "八站一站換一個戰場，等著什麼先看得到" },
+      { art: MENU_ICONS.campfire, text: "半路可以紮營：圍爐、操練或點兵" },
+      { art: MENU_ICONS.painting, text: "繪卷第一幅，就是你走過的輿圖" },
+    ],
+  },
   {
     version: "1.38.0",
     date: "2026-12-24",

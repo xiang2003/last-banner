@@ -8,11 +8,17 @@ import { FUSION_ICONS } from "../content/fusionIcons";
 import { fusionDef } from "../content/fusions";
 import type { PixelArt } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
+import { STOPS } from "../content/march";
+import { REST_ICONS, stopArt } from "../content/marchIcons";
 import { MENU_ICONS, mainColour } from "../content/menuIcons";
+import { STAGES } from "../content/stages";
 import { GAMBLE, PASSIVES, WEAPONS, type WeaponId } from "../content/upgrades";
+import type { Stop } from "../game/march/Route";
+import { wordsFor } from "../game/march/words";
 import { fusionHint, REMNANT_POWER, remnantText, type Remnant } from "../game/fusion";
 import { describeOffer, maxLevel, type Offer } from "../game/progression";
 import type { Session } from "../game/Session";
+import { LAND_TONES } from "../render/mapPaint";
 import type { PortraitSource } from "../render/Portraits";
 import { wearTone } from "./affixUi";
 import { artImage, chip, portrait } from "./art";
@@ -56,6 +62,7 @@ export function draftCard(
   if (news) el(art, "span", "ui-card-ribbon", news);
 
   if (offer.kind === "recruit") recruitWords(card, words, offer, session, d.text);
+  else if (offer.kind === "road") roadWords(card, words, offer.stop);
   else {
     const steps = climb(offer, levels);
     if (steps) {
@@ -133,6 +140,7 @@ function looks(offer: Offer): string {
   const kind = `of-${offer.kind}`;
   if (offer.kind === "passive" && offer.level >= PASSIVES[offer.id].levels.length) return `${kind} awaken`;
   if (offer.kind === "recruit" && offer.star > 1) return `${kind} merge`;
+  if (offer.kind === "road") return `${kind} is-${offer.stop.kind}`;
   return kind;
 }
 
@@ -161,6 +169,8 @@ function ribbon(offer: Offer): string {
       return fusionDef(offer.id).needs.weapons.length > 1 ? "雙技融合" : "";
     case "gamble":
       return "蓋牌";
+    case "road":
+      return STOPS[offer.stop.kind].name;
     default:
       return "";
   }
@@ -174,6 +184,10 @@ function picture(art: HTMLElement, offer: Offer, portraits: PortraitSource): voi
     portrait(art, portraits, { kind: "soldier", ...soldier }, "ui-card-portrait");
     return;
   }
+  if (offer.kind === "road") {
+    roadPicture(art, offer.stop, portraits);
+    return;
+  }
   if (offer.kind === "tower" && offer.go) {
     for (const id of offer.floor.bosses) portrait(art, portraits, { kind: "enemy", id }, "ui-card-portrait");
     return;
@@ -185,6 +199,26 @@ function picture(art: HTMLElement, offer: Offer, portraits: PortraitSource): voi
   const weapon = offer.kind === "evolve" || offer.kind === "weapon" ? offer.id : null;
   if (offer.kind === "fuse" || offer.kind === "curse") return;
   art.style.setProperty("--faction", hex(weapon ? WEAPON_COLORS[weapon] : mainColour(drawing)));
+}
+
+/** A stop of the march: whoever waits there in person, or its mark, before the colour of the land. */
+function roadPicture(art: HTMLElement, stop: Stop, portraits: PortraitSource): void {
+  art.style.setProperty("--faction", `rgb(${LAND_TONES[stop.stage].join(" ")})`);
+  if (stop.duel) portrait(art, portraits, { kind: "general", id: stop.duel }, "ui-card-portrait");
+  else if (stop.kind === "boss")
+    portrait(art, portraits, { kind: "enemy", id: STAGES[stop.stage].finalBoss }, "ui-card-portrait");
+  else art.append(artImage(stopArt(stop), "ui-card-icon"));
+}
+
+/** Where a road leads: what waits there, and what there is to be won. */
+function roadWords(card: HTMLElement, words: HTMLElement, stop: Stop): void {
+  const { who, text, gain } = wordsFor(stop);
+  card.style.setProperty("--land", `rgb(${LAND_TONES[stop.stage].join(" ")})`);
+  el(words, "span", "ui-card-land", STAGES[stop.stage].name);
+  const line = el(words, "span", "ui-card-text");
+  if (who !== STOPS[stop.kind].name) el(line, "b", "", who);
+  line.append(text);
+  el(words, "span", "ui-card-gain", gain);
 }
 
 /** Cards that are nothing the loadout bar shows. */
@@ -202,6 +236,8 @@ function plainArt(offer: Offer): PixelArt {
       return WEAPON_ICONS.dice;
     case "refuse":
       return WEAPON_ICONS.shield;
+    case "rest":
+      return REST_ICONS[offer.id];
     default:
       // Away from the tower.
       return PASSIVE_ICONS.swift;

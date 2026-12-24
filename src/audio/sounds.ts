@@ -524,6 +524,48 @@ export const SOUNDS = {
     },
     0,
   ),
+  // 遠征: a long horn over the field, the drum of the march, and a fire that takes.
+  marchHorn: sfx(
+    2.6,
+    1,
+    1,
+    (v) => {
+      for (const [f, at, gain] of [
+        [174.6, 0, 0.16],
+        [261.6, 0.42, 0.14],
+      ]) {
+        tone(v, {
+          type: "sawtooth",
+          freq: f * 0.96,
+          to: f,
+          at,
+          attack: 0.12,
+          decay: 1.5,
+          gain,
+          lowpass: 900,
+        });
+        tone(v, { type: "triangle", freq: f * 2, at, attack: 0.16, decay: 1.2, gain: gain * 0.35 });
+      }
+    },
+    0,
+  ),
+  marchDrum: sfx(1.5, 1, 1, (v) => {
+    for (const [at, gain] of [
+      [0, 0.34],
+      [0.3, 0.2],
+      [0.45, 0.2],
+      [0.6, 0.34],
+    ]) {
+      tone(v, { type: "sine", freq: 120, to: 58, at, decay: 0.3, gain });
+      noise(v, { filter: "lowpass", freq: 500, at, decay: 0.05, gain: gain * 0.5 });
+    }
+  }),
+  marchCamp: sfx(1.9, 1, 1, (v) => {
+    noise(v, { filter: "bandpass", freq: 700, to: 380, q: 0.8, attack: 0.3, decay: 1.4, gain: 0.12 });
+    for (let k = 0; k < 6; k++)
+      noise(v, { filter: "highpass", freq: 2600, at: 0.2 + k * 0.23, decay: 0.02, gain: 0.16 });
+    tone(v, { type: "triangle", freq: 196, at: 0.3, attack: 0.2, decay: 1.2, gain: 0.07 });
+  }),
   // 三十六計: two strokes of the clapper and a low string; seen through, the strings run up; fallen for, a gong.
   ployComing: sfx(
     1.8,

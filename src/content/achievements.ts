@@ -15,6 +15,7 @@ import { COLOSSUS_IDS } from "./colossi";
 import { GENERAL_IDS, WHITE_FLAG } from "./generals";
 import { HORSESHOE, MOUNT_IDS } from "./mounts";
 import { OMEN_IDS } from "./omens";
+import { HORNS_ICON, MARCH_ICON, REST_ICONS } from "./marchIcons";
 import { FAN_ICON } from "./ployIcons";
 import { PLOY_IDS } from "./ploys";
 import { MAX_RANK, PLAIN_RANKS } from "./ranks";
@@ -126,6 +127,33 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     merit: 120,
     goal: 1,
     count: feat((r) => r.won && (r.ploys ?? []).filter(({ outcome }) => outcome === "seen").length >= 3),
+  },
+  {
+    id: "march",
+    name: "萬里長征",
+    art: MARCH_ICON,
+    text: "走完一次遠征",
+    merit: 100,
+    goal: 1,
+    count: (s) => s.march.wins,
+  },
+  {
+    id: "marchWalk",
+    name: "千里之行",
+    art: HORNS_ICON,
+    text: "遠征累計走過 60 站",
+    merit: 120,
+    goal: 60,
+    count: (s) => s.march.walked,
+  },
+  {
+    id: "marchFast",
+    name: "過營不入",
+    art: recoloured(REST_ICONS.fire, { r: 0x5a5f70, o: 0x7a8092, y: 0xa8b0c0, w: 0xc8d0dc }),
+    text: "一次都不紮營，走完一次遠征",
+    merit: 150,
+    goal: 1,
+    count: feat((r) => r.won && r.march !== undefined && r.march.path.every(({ kind }) => kind !== "camp")),
   },
   {
     id: "colossus",

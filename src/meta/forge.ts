@@ -14,6 +14,7 @@ import {
   type Quality,
   type WornGear,
 } from "../content/gear";
+import { MARCH } from "../content/march";
 import { spoilsOf } from "../content/rivals";
 import type { RunReport } from "../game/Session";
 import type { StageId } from "../content/stages";
@@ -130,6 +131,7 @@ export function lootOf(report: RunReport, rng: Rng, factions?: ReadonlySet<Facti
   });
   const loot: Loot = { iron: 0, core: 0, pieces: [] };
   if (report.won || report.fieldTaken) loot.iron += MASTER_IRON[report.stage] + report.rank;
+  if (report.march) loot.iron += MARCH.iron * report.march.stops;
   for (let n = 1; n <= (report.tower?.cleared ?? 0); n++) {
     const { iron, core, quality } = floorYield(n);
     loot.iron += iron;

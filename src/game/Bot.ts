@@ -2,6 +2,7 @@ import { SOLDIERS } from "../content/army";
 import { ENEMIES, type EnemyDef } from "../content/enemies";
 import { DUEL } from "../content/generals";
 import { LEGACY } from "../content/legacy";
+import type { StopKind } from "../content/march";
 import { PLOYS } from "../content/ploys";
 import { DREAM } from "../content/rifts";
 import type { EnemySwarm } from "./EnemySwarm";
@@ -18,6 +19,7 @@ import { answerTo } from "./ploys/answer";
 import type { Offer } from "./progression";
 import { Dream } from "./rift/worlds";
 import type { Session } from "./Session";
+import { deriveSeed, seededRng } from "../util/rng";
 
 /**
  * A simple player: kites at the edge of the crowd, picks up gems and crystals, dodges telegraphed
@@ -30,6 +32,8 @@ export class Bot {
   towerAt = Infinity;
   /** Whether it sees through 三十六計: every other one, always, or never. */
   wits: "half" | "all" | "none" = "half";
+  /** 遠征: what it goes to wherever a road leads there, best first; otherwise any road is as good. */
+  likes: readonly StopKind[] = [];
 
   constructor(private readonly seed: number) {
     this.wander = seed;
@@ -48,7 +52,20 @@ export class Bot {
   /** Index of the card to take from the current offers. */
   pick(session: Session): number {
     if (session.draft === "tower") return session.elapsed >= this.towerAt ? 0 : 1;
+    if (session.draft === "road" || session.draft === "rest") return this.way(session);
     return pick(session.offers, session, this.seed);
+  }
+
+  /** Which road it takes, and how it spends the night. */
+  private way({ draft, offers, hero, march }: Session): number {
+    // Badly hurt it sits down by the fire; otherwise the seeds try everything.
+    if (draft === "rest" && hero.hp < hero.maxHp * 0.4) return 0;
+    for (const kind of this.likes) {
+      const k = offers.findIndex((o) => o.kind === "road" && o.stop.kind === kind);
+      if (k >= 0) return k;
+    }
+    const rng = seededRng(deriveSeed(this.seed, `way ${march.path.length} ${draft}`));
+    return Math.floor(rng() * offers.length);
   }
 }
 

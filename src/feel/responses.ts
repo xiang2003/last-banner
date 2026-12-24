@@ -4,6 +4,7 @@ import type { CueName } from "../game/cues";
 import type { FxId } from "../render/fxLibrary";
 import { COLOSSUS_RESPONSES } from "./colossusResponses";
 import { GENERAL_RESPONSES } from "./generalResponses";
+import { MARCH_RESPONSES } from "./marchResponses";
 import { MOUNT_RESPONSES } from "./mountResponses";
 import { OMEN_RESPONSES } from "./omenResponses";
 import { PLOY_RESPONSES } from "./ployResponses";
@@ -287,6 +288,7 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   starFall: { sound: "meteor" },
   ...OMEN_RESPONSES,
   ...PLOY_RESPONSES,
+  ...MARCH_RESPONSES,
   ...RIFT_RESPONSES,
   ...COLOSSUS_RESPONSES,
   ...MOUNT_RESPONSES,

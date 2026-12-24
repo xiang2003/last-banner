@@ -76,6 +76,14 @@ export class Gems {
     };
   }
 
+  /** Take up every gem on the field at once. Returns the XP in them all. */
+  collect(): number {
+    let gained = 0;
+    for (let i = 0; i < this.count; i++) gained += this.value[i];
+    this.clear();
+    return gained;
+  }
+
   /** Magnetise every gem on the field (they all fly to the hero). */
   magnetAll(): void {
     this.magnet.fill(1, 0, this.count);
