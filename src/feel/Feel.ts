@@ -70,7 +70,7 @@ export class Feel implements Cues {
     const r = this.responses[name];
     if (!r) return;
     if (r.fx) this.playFx(name, r.fx, x, z, size, value);
-    if (r.sound) this.playSound(name, r.sound, x, z);
+    if (r.sound) this.playSound(name, r.sound, x, z, r.tune?.(value));
     if (r.minValue !== undefined && value < r.minValue) return;
     if (r.shake) this.parts.shake?.add(r.shake);
     if (r.hitStop) this.parts.hitStop?.trigger(r.hitStop);
@@ -118,7 +118,7 @@ export class Feel implements Cues {
     this.parts.fx.spawn(fx.id, x, z, options, fx.priority ?? 0, place);
   }
 
-  private playSound(name: CueName, id: SoundId, x: number, z: number): void {
+  private playSound(name: CueName, id: SoundId, x: number, z: number, semitones?: number): void {
     if (!this.parts.sound) return;
     const dx = x - this.listenerX;
     const d = Math.hypot(dx, z - this.listenerZ);
@@ -126,6 +126,7 @@ export class Feel implements Cues {
       pan: Math.max(-1, Math.min(1, dx / PAN_SPAN)) * 0.7,
       gain: d <= HEAR_NEAR ? 1 : HEAR_NEAR / d,
     };
+    if (semitones !== undefined) opts.semitones = semitones;
     if (name === "gemPickup") {
       this.ladder = this.time - this.lastGem < LADDER_WINDOW ? Math.min(LADDER_TOP, this.ladder + 1) : 0;
       this.lastGem = this.time;

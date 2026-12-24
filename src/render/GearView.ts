@@ -3,6 +3,8 @@ import { GEAR_SLOTS, gearDef, type GearSlot, type WornGear } from "../content/ge
 import { GEAR_ICONS } from "../content/gearIcons";
 import type { Hero } from "../game/Hero";
 import { groundRing } from "./groundLight";
+import { bannerTexture } from "./bannerCloth";
+import { BannerTrail } from "./BannerTrail";
 import { drawPixelArt } from "./markers";
 
 /** The light of each quality, as the camp shows it. */
@@ -11,6 +13,11 @@ const LIGHTS = [0xa59f90, 0x58a6ff, 0xc273ff, 0xffae3c] as const;
 const TOP = 2.5;
 const BEHIND = -0.34;
 const WIDE = 0.86;
+/**
+ * One sewn in the camp is larger and longer than the plain picture, and flies higher: over the head, or
+ * lower where the hero stands under a title (m).
+ */
+const SEWN = { wide: 1.04, long: 1.4, up: 0.55, low: 0.2 } as const;
 /** The charm is this large and goes round the hero this far off and this high (m), so fast (1/s). */
 const CHARM = 0.5;
 const ORBIT = 0.82;
@@ -25,6 +32,7 @@ const LARGER = 0.35;
 const SHINES = 9;
 
 const PLAIN = new THREE.Color(0xffffff);
+const PLAIN_TIP = 0xd8c890;
 
 /** What was worn when, so that it is only put on when it changes. */
 const keyOf = (worn: readonly WornGear[]) => worn.map(({ id, quality }) => `${id}${quality}`).join();
@@ -36,6 +44,8 @@ const keyOf = (worn: readonly WornGear[]) => worn.map(({ id, quality }) => `${id
  */
 export class GearView {
   readonly group = new THREE.Group();
+  /** What comes loose of the sewn banner; it stays where it falls, so the scene has it, not the hero. */
+  readonly trail = new BannerTrail();
   private readonly staff = new THREE.Group();
   private readonly cloth: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly tip: THREE.Mesh<THREE.ConeGeometry, THREE.MeshBasicMaterial>;
@@ -44,6 +54,10 @@ export class GearView {
   private readonly pictures = new Map<string, THREE.Texture>();
   private readonly still: Float32Array;
   private key: string | null = null;
+  /** What is worn in the banner's place, and the banner sewn in the camp (null: none). */
+  private gear: WornGear | undefined;
+  private sewn: string | null = null;
+  private up: number = SEWN.up;
   private armored = false;
   private light = PLAIN;
   /** How brightly each piece shines (0-1), and when that was. */
@@ -81,18 +95,44 @@ export class GearView {
     if (key === this.key) return;
     this.key = key;
     const inSlot = (slot: GearSlot) => worn.find(({ id }) => gearDef(id).slot === slot);
-    const banner = inSlot("banner");
-    this.staff.visible = banner !== undefined;
-    if (banner) {
-      this.show(this.cloth.material, banner);
-      this.tip.material.color.setHex(LIGHTS[banner.quality]);
-    }
+    this.gear = inSlot("banner");
+    this.hoist();
     const charm = inSlot("charm");
     this.charm.visible = charm !== undefined;
     if (charm) this.show(this.charm.material, charm);
     const armor = inSlot("armor");
     this.armored = armor !== undefined;
     if (armor) this.light = new THREE.Color(LIGHTS[armor.quality]);
+  }
+
+  /** From now on the hero carries the banner `code` stands for (null: only what is worn, if anything). */
+  fly(code: string | null): void {
+    if (code === this.sewn) return;
+    this.sewn = code;
+    this.trail.fly(code);
+    this.hoist();
+  }
+
+  /** The banner flies `low`, so that it stays under what is written over the hero. */
+  bow(low: boolean): void {
+    const up = low ? SEWN.low : SEWN.up;
+    if (up === this.up) return;
+    this.up = up;
+    this.hoist();
+  }
+
+  private hoist(): void {
+    const { gear, cloth, tip } = this;
+    const own = bannerTexture(this.sewn);
+    this.staff.visible = own !== null || gear !== undefined;
+    if (gear) tip.material.color.setHex(LIGHTS[gear.quality]);
+    else tip.material.color.setHex(PLAIN_TIP);
+    this.staff.position.y = own ? this.up : 0;
+    cloth.scale.set(own ? SEWN.wide / WIDE : 1, own ? SEWN.long / WIDE : 1, 1);
+    if (own) {
+      cloth.material.map = own;
+      cloth.material.needsUpdate = true;
+    } else if (gear) this.show(cloth.material, gear);
   }
 
   private show(material: THREE.MeshBasicMaterial | THREE.SpriteMaterial, { id }: WornGear): void {
@@ -120,6 +160,7 @@ export class GearView {
     this.ring.scale.setScalar(ABOUT * (1 + (LARGER / 2) * armor * (1 + 0.3 * Math.sin(now * 12))));
     const { seated } = this.hero;
     this.group.position.copy(seated);
+    this.trail.update(now, this.hero.object.position, seated.y);
     // On a mount there is no ground about the hero's feet.
     this.ring.visible = this.armored && seated.y < 0.05;
     if (this.charm.visible) {

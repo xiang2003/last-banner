@@ -33,6 +33,7 @@ import { artImage, chip, portrait } from "../art";
 import { el } from "../dom";
 import { iconImage } from "../LoadoutBar";
 import { heading, need } from "./parts";
+import { riftExhibits } from "./riftShelf";
 import type { Exhibit, Shelf } from "./Showcase";
 
 /** The codex's books. */
@@ -225,6 +226,7 @@ function loreShelves(progress: Progress, portraits: PortraitSource): Shelf[] {
       : unknown(`general:${id}`, "打倒小頭目，趁他跪著時站進光圈，他就會歸順"),
   );
   const secrets = SECRETS.map((s) => secretTile(s, progress));
+  const rifts = riftExhibits(progress, unknown);
   return [
     { title: "天降異象", count: tally(omens), exhibits: omens },
     { title: "三十六計", count: tally(ploys), exhibits: ploys },
@@ -233,6 +235,7 @@ function loreShelves(progress: Progress, portraits: PortraitSource): Shelf[] {
     { title: "坐騎", count: tally(mounts), exhibits: mounts },
     { title: "降將", count: tally(generals), exhibits: generals },
     { title: "戰場秘密", count: tally(secrets), exhibits: secrets },
+    { title: "異界裂縫", count: tally(rifts), exhibits: rifts },
   ];
 }
 

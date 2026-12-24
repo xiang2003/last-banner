@@ -5,6 +5,7 @@ import { heroDef, HERO_IDS, type HeroId } from "../../content/heroes";
 import type { MountId } from "../../content/mounts";
 import { PLAIN_RANKS } from "../../content/ranks";
 import { STAGE_IDS, type StageId } from "../../content/stages";
+import { bannerFor } from "../../meta/heraldry";
 import type { SaveData } from "../../meta/Progress";
 
 /** What a save has made of the camp: each thing bought or won is seen somewhere (render/camp). */
@@ -31,6 +32,8 @@ export interface CampGrowth {
   festival: FestivalId | null;
   /** A festival's gift waits beside the fire. */
   gift: boolean;
+  /** The banner on the banner-maker's frame: the one the hero who walks about carries (null: none sewn). */
+  banner: string | null;
 }
 
 /** The festival that is kept today, and its first day. */
@@ -82,6 +85,7 @@ export function campOf(save: SaveData, feast: Feast | null = null): CampGrowth {
     board: save.records.runs > 0,
     festival: feast?.id ?? save.festivals.dress,
     gift: giftWaits(save, feast),
+    banner: bannerFor(save.heraldry, save.hero),
   };
 }
 

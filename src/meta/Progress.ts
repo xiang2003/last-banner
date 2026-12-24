@@ -1,3 +1,4 @@
+import { earned, PARTS, type Part } from "../content/heraldry";
 import { FACTIONS, FACTION_IDS, SOLDIERS, type FactionId, type SoldierId } from "../content/army";
 import {
   ARMORY_IDS,
@@ -69,6 +70,7 @@ import type { Rng } from "../util/rng";
 import { fillBoard, newBoard, readBoard, type Board } from "./board";
 import { bookMarch, newMarches, readMarches, type MarchBook, type MarchOutcome } from "./march";
 import { bookPloys, newPloys, readPloys, type PloyBook } from "./ploys";
+import { bannerFor, newHeraldry, readHeraldry, type Heraldry } from "./heraldry";
 import {
   SWAP_MERIT,
   bountyOf,
@@ -170,6 +172,8 @@ export interface SaveData {
   ploys: PloyBook;
   /** 遠征: how many set out, and how far they came. */
   march: MarchBook;
+  /** 旗幟工坊: the banners sewn there. */
+  heraldry: Heraldry;
 }
 
 /** The most stars and the highest count in one of 異界裂縫's worlds. */
@@ -227,6 +231,7 @@ export function emptySave(): SaveData {
     board: newBoard(),
     ploys: newPloys(),
     march: newMarches(),
+    heraldry: newHeraldry(),
   };
 }
 
@@ -335,6 +340,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.board = readBoard(data.board);
   save.ploys = readPloys(data.ploys);
   save.march = readMarches(data.march);
+  save.heraldry = readHeraldry(data.heraldry);
   const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
   if (daily) {
     save.daily = {
@@ -451,6 +457,9 @@ export interface RunOutcome {
   rankOpened: string | null;
   /** The last battlefield fell for the first time: show the ending before the results. */
   ending: boolean;
+  /** 旗幟工坊: what it has earned to sew with, and the banner it was fought under (null: none sewn). */
+  sewing?: Part[];
+  banner?: string | null;
 }
 
 /** The part of `localStorage` used here, so tests can pass a plain object. */
@@ -787,6 +796,20 @@ export class Progress {
     return true;
   }
 
+  /** The banner `hero` carries, as a code (null: the plain cloth in the hero's own colour). */
+  bannerOf(hero: HeroId): string | null {
+    return bannerFor(this.data.heraldry, hero);
+  }
+
+  /** Sew a banner for everybody, or for one hero alone (null: take it down). */
+  sewBanner(code: string | null, hero: HeroId | null = null): void {
+    const { heraldry } = this.data;
+    if (hero === null) heraldry.banner = code;
+    else if (code === null) delete heraldry.own[hero];
+    else heraldry.own[hero] = code;
+    this.save();
+  }
+
   /** What 馴獸師 asks for his next level; null once he knows all there is. */
   get stableCost(): Cost | null {
     return STABLE.levels[this.data.stable.level - 1] ?? null;
@@ -876,6 +899,7 @@ export class Progress {
   /** Book a finished run: merit, records, codex and materials (`rng` picks what the tower gives). */
   recordRun(report: RunReport, rng: Rng = Math.random): RunOutcome {
     const d = this.data;
+    const lacked = PARTS.filter((part) => !earned(part, d));
     const r = d.records;
     // A daily run borrows its hero, stage and camp, so it opens nothing and sets no normal record.
     const own = report.daily === null;
@@ -953,6 +977,8 @@ export class Progress {
     const march = bookMarch(d.march, report);
     if (march && march.best > 0 && march.stops > march.best) records.push("遠征走得最遠");
     const legacy = bookBanner(d.legacies, report.stage, report.legacy, report.seconds);
+    const cloth = this.bannerOf(report.hero);
+    if (cloth && report.legacy?.left && legacy === report.legacy.left) legacy.cloth = cloth;
     const rival = bookRival(d.rivals, report, rng);
     if (rival.beaten) lines.push({ label: "雪恥", amount: spoilsOf(rival.beaten.level).merit });
     const loot = lootOf(report, rng, openFactions(d.cleared));
@@ -987,6 +1013,8 @@ export class Progress {
     const achievements = reached.map((a) => a.name);
     const secrets = found.map((id) => SECRETS.find((s) => s.id === id)!.name);
     return {
+      sewing: lacked.filter((part) => earned(part, d)),
+      banner: cloth,
       lines,
       merit,
       records,

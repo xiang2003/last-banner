@@ -1,6 +1,12 @@
 import type { RiftCue } from "../game/rift/riftCues";
 import type { CueResponse } from "./responses";
 
+/** 宮商角徵羽, in semitones; and which of them each drum has: the middle, north, east, south and west. */
+const FIVE_TONES = [0, 2, 4, 7, 9];
+const DRUM_TONES = [0, 4, 2, 3, 1];
+/** The flute climbs from tone to tone as the row grows, and stays up there. */
+const rung = (k: number) => FIVE_TONES[k % 5] + (k < 5 ? 0 : 12);
+
 /** How the moments of 異界裂縫 are felt; spread into RESPONSES. Nothing shakes the picture. */
 export const RIFT_RESPONSES: Partial<Record<RiftCue, CueResponse>> = {
   riftOpen: { sound: "riftTear" },
@@ -34,4 +40,13 @@ export const RIFT_RESPONSES: Partial<Record<RiftCue, CueResponse>> = {
   riftHead: { sound: "puppetKnock" },
   riftLantern: { sound: "riftBlip" },
   riftCheer: { sound: "puppetGong" },
+  drumBeat: { sound: "drumLow", tune: (beat) => [0, 5, 3, 5][beat] },
+  drumRim: { sound: "drumRim" },
+  drumTone: { sound: "drumTone", tune: (drum) => FIVE_TONES[DRUM_TONES[drum]] },
+  drumHit: { sound: "drumBoom" },
+  drumCheer: { sound: "drumFlute", tune: (row) => rung(row - 4) },
+  drumEnd: { sound: "drumGong" },
+  drumMiss: { sound: "drumDull" },
+  drumHold: { sound: "drumHum" },
+  drumRoll: { sound: "drumRumble" },
 };

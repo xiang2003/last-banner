@@ -45,4 +45,19 @@ export type RiftCue =
   | "riftSpring"
   | "riftHead"
   | "riftLantern"
-  | "riftCheer";
+  | "riftCheer"
+  /** 鼓陣: a beat (size = how far the crowd reaches, value = which of the bar), and the rim between two. */
+  | "drumBeat"
+  | "drumRim"
+  /** One of the five sounds (value = which); in time under the hero's feet (size = how far it carries, value =
+   * how many in a row); from the fourth in a row on (the same); the last of all (the same). */
+  | "drumTone"
+  | "drumHit"
+  | "drumCheer"
+  | "drumEnd"
+  /** A note is missed; one to be held begins; the drums play one for the hero to repeat (value = which of the
+   * four); the last roll goes on. */
+  | "drumMiss"
+  | "drumHold"
+  | "drumCall"
+  | "drumRoll";

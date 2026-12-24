@@ -787,6 +787,118 @@ export const SOUNDS = {
     });
   }),
 
+  // 鼓陣: big drums, low and dry. The beat; a stick on the rim between two; a drum's own tone (宮商角徵羽) and
+  // the boom under it; one that falls dead; one that is held; the last roll; a flute over a long row; the gong.
+  drumLow: sfx(
+    0.3,
+    2,
+    0.05,
+    (v) => {
+      tone(v, { type: "sine", freq: 86, to: 56, decay: 0.15, gain: 0.34 });
+      noise(v, { filter: "lowpass", freq: 420, to: 120, decay: 0.045, gain: 0.16 });
+    },
+    0,
+  ),
+  drumRim: sfx(
+    0.12,
+    3,
+    0.04,
+    (v) => {
+      tone(v, { type: "square", freq: 1250, to: 900, decay: 0.022, gain: 0.035 });
+      noise(v, { filter: "bandpass", freq: 3200, q: 4, decay: 0.018, gain: 0.1 });
+    },
+    0,
+  ),
+  drumTone: sfx(
+    0.6,
+    4,
+    0.04,
+    (v) => {
+      tone(v, { type: "sine", freq: 150, to: 130.8, decay: 0.36, gain: 0.42 });
+      tone(v, { type: "triangle", freq: 300, to: 261.6, decay: 0.12, gain: 0.16 });
+      noise(v, { filter: "bandpass", freq: 900, q: 1.2, decay: 0.03, gain: 0.2 });
+    },
+    0,
+  ),
+  drumBoom: sfx(
+    0.7,
+    3,
+    0.05,
+    (v) => {
+      tone(v, { type: "sine", freq: 118, to: 46, decay: 0.4, gain: 0.7 });
+      noise(v, { filter: "lowpass", freq: 1500, to: 150, decay: 0.1, gain: 0.42 });
+    },
+    0,
+  ),
+  drumDull: sfx(0.2, 2, 0.1, (v) => {
+    tone(v, { type: "triangle", freq: 84, to: 60, decay: 0.07, gain: 0.2 });
+    noise(v, { filter: "bandpass", freq: 500, q: 1, decay: 0.05, gain: 0.12 });
+  }),
+  drumHum: sfx(
+    1.2,
+    1,
+    0.4,
+    (v) => {
+      // Two sticks in turn, and louder and louder.
+      for (let k = 0; k < 14; k++) {
+        const at = 0.12 + k * 0.066;
+        tone(v, { type: "sine", freq: k % 2 ? 128 : 120, to: 96, at, decay: 0.07, gain: 0.05 + 0.012 * k });
+        noise(v, { filter: "lowpass", freq: 700, at, decay: 0.03, gain: 0.03 + 0.007 * k });
+      }
+    },
+    0,
+  ),
+  drumRumble: sfx(
+    0.5,
+    2,
+    0.2,
+    (v) => {
+      for (let k = 0; k < 6; k++) {
+        const at = k * 0.075;
+        tone(v, { type: "sine", freq: k % 2 ? 104 : 98, to: 78, at, decay: 0.07, gain: 0.12 });
+        noise(v, { filter: "lowpass", freq: 520, at, decay: 0.03, gain: 0.07 });
+      }
+    },
+    0,
+  ),
+  drumFlute: sfx(
+    0.6,
+    2,
+    0.1,
+    (v) => {
+      tone(v, {
+        type: "triangle",
+        freq: 523.3,
+        at: 0.02,
+        attack: 0.05,
+        decay: 0.38,
+        gain: 0.1,
+        lowpass: 2600,
+      });
+      tone(v, { type: "sine", freq: 1046.5, at: 0.02, attack: 0.07, decay: 0.26, gain: 0.03 });
+      noise(v, { filter: "bandpass", freq: 1900, q: 3, at: 0.01, attack: 0.03, decay: 0.12, gain: 0.04 });
+    },
+    0,
+  ),
+  drumGong: sfx(
+    2,
+    1,
+    1,
+    (v) => {
+      for (const [k, f] of [98, 147.3, 211, 293.7, 392.4].entries())
+        tone(v, {
+          type: "sine",
+          freq: f,
+          to: f * 0.985,
+          attack: 0.01,
+          decay: 1.7 - k * 0.22,
+          gain: 0.22 / (1 + k * 0.6),
+        });
+      noise(v, { filter: "bandpass", freq: 2400, to: 900, q: 0.8, attack: 0.02, decay: 0.8, gain: 0.1 });
+    },
+    0,
+  ),
+
   // 萬軍化身: the army called together, the giant's coming, its blows, and its end.
   colossusCall: sfx(
     0.9,

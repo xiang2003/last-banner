@@ -42,6 +42,22 @@ describe("裝備 on the hero", () => {
     expect(seen()).toEqual([false, true, false]);
   });
 
+  it("flies the banner sewn in the camp, whatever is worn, and lower under a title", () => {
+    const { banner, view } = dressed([]);
+    view.fly("1.1.03.02.05.02");
+    expect(banner.visible).toBe(true);
+    const high = banner.position.y;
+    view.bow(true);
+    expect(banner.position.y).toBeLessThan(high);
+    view.bow(false);
+    expect(banner.position.y).toBe(high);
+    // Taken down, only what is worn is left, where it always was.
+    view.fly(null);
+    expect(banner.visible).toBe(false);
+    view.wear(FULL);
+    expect([banner.visible, banner.position.y]).toEqual([true, 0]);
+  });
+
   it("gets on a mount with the hero, and leaves the light on the ground behind", () => {
     const { hero, view, banner, light } = dressed(FULL);
     hero.seated.set(0, 2.4, 0.3);

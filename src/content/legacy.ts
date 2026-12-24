@@ -19,6 +19,8 @@ export interface FallenBanner {
   passive: { id: PassiveId; level: number } | null;
   /** 薪火: 1 for a first banner; one more each time those who raised it fall here too. */
   generation: number;
+  /** The banner they carried, if it was sewn in the camp (content/heraldry.ts). */
+  cloth?: string;
 }
 
 export const LEGACY = {

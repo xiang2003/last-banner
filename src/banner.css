@@ -1,0 +1,465 @@
+/* 旗幟工坊: the banner on its pole, and the four drawers of what it can be sewn of. */
+
+.sewing {
+  flex: 1;
+  display: flex;
+  gap: 20px;
+  min-height: 0;
+}
+
+/* ---------- The banner ---------- */
+
+.sew-side {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 312px;
+  padding: 12px;
+  background: radial-gradient(circle at 50% 42%, rgb(232 160 80 / 0.2), transparent 62%), rgb(8 6 12 / 0.55);
+  border: 1px solid #5c4a30;
+  border-radius: 10px;
+}
+
+/* (Every canvas of the game lies over the whole picture: these ones do not.) */
+#app .sew-stage {
+  position: static;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.sew-whom {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sew-who {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  background: radial-gradient(
+    circle at 50% 30%,
+    color-mix(in srgb, var(--faction) 50%, #17121d),
+    color-mix(in srgb, var(--faction) 16%, #120e18) 85%
+  );
+  border: 2px solid #5c4a30;
+  border-radius: 50%;
+  opacity: 0.6;
+}
+
+.sew-who:hover {
+  border-color: var(--ui-gold);
+  opacity: 1;
+}
+
+.sew-who.on {
+  border-color: #ffe08a;
+  opacity: 1;
+  box-shadow: 0 0 12px 1px rgb(255 206 110 / 0.4);
+}
+
+.sew-who-icon {
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.sew-who-face {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.sew-tools {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.sew-tool {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 46px;
+  padding: 0;
+}
+
+.sew-tool.on {
+  border-color: #ffe08a;
+  box-shadow: 0 0 12px 1px rgb(255 206 110 / 0.35);
+}
+
+.sew-tool-icon {
+  width: auto;
+  height: 26px;
+  image-rendering: pixelated;
+}
+
+/* ---------- The drawers ---------- */
+
+.sew-work {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sew-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--ui-bronze);
+}
+
+.sew-tabs .sew-tab {
+  flex: 1;
+  padding: 9px 4px;
+}
+
+.sew-tab-icon {
+  width: auto;
+  height: 30px;
+  image-rendering: pixelated;
+  filter: grayscale(0.75) brightness(0.8);
+}
+
+.sew-tab:hover .sew-tab-icon,
+.sew-tab.on .sew-tab-icon {
+  filter: none;
+}
+
+.sew-shelf {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 10px;
+  min-height: 0;
+  padding: 4px;
+  overflow-y: auto;
+  scrollbar-color: var(--ui-bronze) transparent;
+  scrollbar-width: thin;
+}
+
+.sew-tile .camp-face {
+  width: 68px;
+  height: 84px;
+}
+
+#app .sew-sketch {
+  position: static;
+  width: 50px;
+  height: 68px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.5));
+}
+
+[data-drawer="emblem"] .camp-face {
+  width: 68px;
+  height: 68px;
+  background: radial-gradient(
+    circle at 50% 35%,
+    var(--cloth),
+    color-mix(in srgb, var(--cloth) 62%, #120e18) 95%
+  );
+}
+
+#app [data-drawer="emblem"] .sew-sketch {
+  width: 51px;
+  height: 51px;
+  filter: none;
+}
+
+/* Not earned yet: a shape in the dark (of a pattern one has to see more than its outline). */
+.sew-tile.locked .camp-face {
+  background: #17121d;
+}
+
+#app .sew-tile.locked .sew-sketch {
+  filter: brightness(0) drop-shadow(0 0 1px rgb(232 226 207 / 0.55));
+}
+
+#app [data-drawer="pattern"] .sew-tile.locked .sew-sketch {
+  filter: grayscale(1) brightness(0.42);
+}
+
+.sew-tile.asked .camp-face {
+  border-color: #b8b0a0;
+}
+
+.sew-tile .camp-corner {
+  height: 15px;
+}
+
+/* What is dyed, and with what. */
+.sew-vats {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgb(138 109 59 / 0.45);
+}
+
+.sew-vat {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 4px;
+  font: inherit;
+  font-size: 14px;
+  color: #b8b0a0;
+  cursor: pointer;
+  background: rgb(8 6 12 / 0.45);
+  border: 2px solid #5c4a30;
+  border-radius: 9px;
+}
+
+.sew-vat:hover:not(:disabled) {
+  border-color: var(--ui-gold);
+}
+
+.sew-vat.on {
+  color: #ffe08a;
+  border-color: #ffe08a;
+}
+
+.sew-vat:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.sew-dyes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 2px;
+}
+
+/* A fold of cloth in its colour. */
+.sew-dyes .camp-face {
+  width: 48px;
+  height: 48px;
+  background:
+    linear-gradient(
+      100deg,
+      rgb(255 255 255 / 0.12) 8%,
+      transparent 26%,
+      rgb(0 0 0 / 0.2) 44%,
+      rgb(255 255 255 / 0.1) 62%,
+      transparent 78%,
+      rgb(0 0 0 / 0.24)
+    ),
+    var(--cloth);
+}
+
+.sew-dyes .locked .camp-face {
+  background: color-mix(in srgb, var(--cloth) 26%, #17121d);
+}
+
+/* ---------- The part asked about, and the code ---------- */
+
+.sew-about {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 26px;
+  font-size: 14px;
+  color: #ffc0a0;
+}
+
+.sew-name {
+  margin-right: 5px;
+  font-family: var(--ui-title);
+  font-size: 21px;
+  color: #ffe08a;
+}
+
+.sew-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+}
+
+.sew-code[hidden] {
+  display: none;
+}
+
+.sew-code-text {
+  box-sizing: border-box;
+  width: 176px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 15px;
+  color: #f1e7cf;
+  letter-spacing: 0.04em;
+  background: #0b0810;
+  border: 1px solid #5c4a30;
+  border-radius: 7px;
+}
+
+.sew-code-text:focus {
+  border-color: var(--ui-gold);
+  outline: none;
+}
+
+/* ---------- Phones: the banner between its buttons ---------- */
+
+@media (max-width: 600px), (max-height: 520px) {
+  .sewing {
+    gap: 10px;
+  }
+
+  .sew-side {
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .sew-whom {
+    position: static;
+    justify-content: center;
+  }
+
+  .sew-tools {
+    flex-direction: column;
+  }
+
+  .sew-tool,
+  .sew-who {
+    width: 44px;
+    height: 44px;
+  }
+
+  .sew-who-face {
+    width: 44px;
+    height: 44px;
+  }
+
+  .sew-work {
+    gap: 8px;
+  }
+
+  .sew-tabs .sew-tab {
+    padding: 6px 4px;
+  }
+
+  .sew-tab-icon {
+    height: 24px;
+  }
+
+  .sew-shelf {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 600px) {
+  .sewing {
+    flex-direction: column;
+  }
+
+  .sew-side {
+    width: auto;
+    height: 40%;
+  }
+
+  .sew-work {
+    min-height: 0;
+  }
+
+  .sew-shelf {
+    justify-content: center;
+  }
+
+  .sew-vat span {
+    display: none;
+  }
+}
+
+@media (max-height: 520px) {
+  .sew-side {
+    width: 268px;
+  }
+
+  .sew-dyes .camp-face {
+    width: 44px;
+    height: 44px;
+  }
+
+  .sew-vat {
+    padding: 4px;
+  }
+
+  #app .sew-vat .sew-sketch {
+    width: 25px;
+    height: 34px;
+  }
+}
+
+/* ---------- After a run: what it has earned to sew with ---------- */
+
+.sew-new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  font-size: 13px;
+}
+
+.sew-new-title {
+  color: #ffe08a;
+}
+
+.sew-new-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sew-new-face {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 34px;
+}
+
+#app .sew-new-face .sew-sketch {
+  width: 25px;
+  height: 34px;
+  filter: none;
+}
+
+.sew-new-face:not([data-part="cloth"]) {
+  height: 30px;
+  background: var(--cloth);
+  border: 1px solid #5c4a30;
+  border-radius: 5px;
+}
+
+#app .sew-new-face[data-part="emblem"] .sew-sketch {
+  width: 24px;
+  height: 24px;
+}

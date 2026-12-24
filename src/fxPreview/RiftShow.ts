@@ -7,7 +7,7 @@ import type { EnemySwarm } from "../game/EnemySwarm";
 import { Hazards } from "../game/Hazards";
 import type { Hero } from "../game/Hero";
 import type { MoveVector } from "../game/Input";
-import type { RiftContext, World } from "../game/rift/world";
+import type { RiftContext, Spot, World } from "../game/rift/world";
 import { createWorld } from "../game/rift/worlds";
 import { EnemyModels } from "../render/EnemyModels";
 import { HazardView } from "../render/HazardView";
@@ -87,6 +87,11 @@ export class RiftShow {
     return RIFTS[this.id].shot ?? null;
   }
 
+  /** Where the picture's middle rests, if it does not go along with the hero. */
+  get eye(): Spot | undefined {
+    return this.sight.world.eye;
+  }
+
   /** The camera is at `x` now. */
   stage(x: number): void {
     this.view.stage(x);
@@ -100,10 +105,9 @@ export class RiftShow {
     const dx = spot.x - c.hx;
     const dz = spot.z - c.hz;
     const d = Math.hypot(dx, dz);
-    if (d > 0.1) {
-      move.x = dx / d;
-      move.z = dz / d;
-    }
+    // (Where it wants to be it stands.)
+    move.x = d > 0.1 ? dx / d : 0;
+    move.z = d > 0.1 ? dz / d : 0;
     return move;
   }
 

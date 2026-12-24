@@ -1,4 +1,5 @@
 import { TURN_ICONS } from "../content/affixIcons";
+import { BANNER_ICONS } from "../content/bannerIcons";
 import { DIE_FACES } from "../content/cardIcons";
 import { FESTIVAL_ICONS, GIFT_ICON } from "../content/festivalIcons";
 import { FUSION_ICONS } from "../content/fusionIcons";
@@ -28,6 +29,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.40.0",
+    date: "2026-12-25",
+    name: "旗與鼓",
+    news: [
+      { art: BANNER_ICONS.banner, text: "營地來了旗匠：自己縫一面軍旗" },
+      { art: BANNER_ICONS.dye, text: "旗形、繡紋、染料、旗徽，隨你搭配" },
+      { art: TORN_FLAG, text: "旗背在身上，也插在你倒下的地方" },
+      { art: RIFT_ICONS.drums, text: "第十個異界「鼓陣」：踩著拍子打鼓" },
+    ],
+  },
   {
     version: "1.39.0",
     date: "2026-12-24",

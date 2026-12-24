@@ -101,6 +101,7 @@ describe("campOf", () => {
       board: false,
       festival: null,
       gift: false,
+      banner: null,
     });
   });
 

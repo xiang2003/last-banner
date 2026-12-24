@@ -1,3 +1,4 @@
+import { bannerCanvas } from "../render/bannerCloth";
 import { LEGACY, TORN_FLAG, whoFell, type FallenBanner } from "../content/legacy";
 import { bequest, type Bequest } from "../game/inheritance";
 import type { Session } from "../game/Session";
@@ -11,12 +12,13 @@ import { iconImage } from "./LoadoutBar";
 
 let flagUrl = "";
 
-/** The torn flag as a small picture. */
-export function tornFlag(parent: HTMLElement, className: string): void {
+/** The torn flag as a small picture: the one they carried, if it was sewn in the camp. */
+export function tornFlag(parent: HTMLElement, className: string, cloth?: string): void {
   flagUrl ||= drawPixelArt(TORN_FLAG).toDataURL();
   const img = el(parent, "img", className);
-  img.src = flagUrl;
+  img.src = bannerCanvas(cloth, 1, true)?.toDataURL() ?? flagUrl;
   img.alt = "殘旗";
+  if (cloth) img.style.objectFit = "contain";
 }
 
 /** The title over what is inherited, or null over any other draft. */
@@ -50,7 +52,7 @@ export function bannerWaiting(
 ): void {
   if (!banner) return;
   const box = el(card, "div", "stage-legacy");
-  tornFlag(box, "stage-legacy-flag");
+  tornFlag(box, "stage-legacy-flag", banner.cloth);
   box.title = `${whoFell(banner)}的殘旗還插在這裡：找到它、升起它，就能繼承`;
   for (const g of bequest(banner)) gift(box, g, portraits);
 }
@@ -66,7 +68,7 @@ export function bannerLeft(
   if (!banner) return;
   const box = el(parent, "div", "ui-legacy");
   const head = el(box, "div", "ui-legacy-head");
-  tornFlag(head, "ui-legacy-flag");
+  tornFlag(head, "ui-legacy-flag", banner.cloth);
   const line = banner.generation > 1 ? `（薪火第 ${banner.generation} 代）` : "";
   el(head, "span", "", `你的殘旗留在了${stage}……${line}`);
   const picks = banner.generation >= LEGACY.twoFrom ? "兩項" : "一項";

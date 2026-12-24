@@ -7,6 +7,7 @@ import type { Rift } from "../game/rift/Rift";
 import type { Hero } from "../game/Hero";
 import { Dream, Hunt } from "../game/rift/worlds";
 import { ChessView } from "./ChessView";
+import { DrumsView } from "./DrumsView";
 import { GatesView } from "./GatesView";
 import { drawArc, groundRing } from "./groundLight";
 import { markerSprite } from "./markers";
@@ -33,6 +34,7 @@ const RIMS: Readonly<Record<RiftId, number>> = {
   overlord: 0xff5a4a,
   gates: 0x58e0b0,
   puppets: 0xffc860,
+  drums: 0xff9a3c,
 };
 const GOLDEN = 4;
 
@@ -82,6 +84,7 @@ export class RiftView {
   private readonly lord: OverlordView;
   private readonly gates = new GatesView();
   private readonly puppets: PuppetView;
+  private readonly drums: DrumsView;
   private readonly portal = new THREE.Group();
   private readonly veil: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly ring = groundRing(0.9, 0.35);
@@ -104,7 +107,8 @@ export class RiftView {
     this.lord = new OverlordView(hero);
     this.puppets = new PuppetView(swarm, hero);
     this.group.add(this.snow.group, this.chess.group, this.maze.group, this.lord.group, this.gates.group);
-    this.group.add(this.puppets.group);
+    this.drums = new DrumsView(hero);
+    this.group.add(this.puppets.group, this.drums.group);
     this.veil = new THREE.Mesh(
       new THREE.PlaneGeometry(WIDE * 2, HIGH * 2),
       new THREE.ShaderMaterial({
@@ -147,6 +151,11 @@ export class RiftView {
     this.lord.wear(source);
   }
 
+  /** Whoever beats the time in 鼓陣 looks like `source`. */
+  hire(source: UnitSource): void {
+    this.drums.hire(source);
+  }
+
   private hide(): void {
     this.portal.visible = false;
     for (const { sprite, ring } of this.flames) sprite.visible = ring.visible = false;
@@ -171,11 +180,13 @@ export class RiftView {
     this.lord.update(rift.world, now, dt);
     this.gates.update(rift.world, now);
     this.puppets.update(rift.world, now, dt);
+    this.drums.update(rift.world, now);
   }
 
   /** While the rift stands open: make what its world needs. Whether there is something new to compile. */
   prepare(): boolean {
-    return this.rift.id === "puppets" && this.puppets.prepare();
+    const { id } = this.rift;
+    return (id === "puppets" && this.puppets.prepare()) || (id === "drums" && this.drums.prepare());
   }
 
   /** What goes along with the picture: the camera is at `x` now. */

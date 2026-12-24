@@ -1,3 +1,4 @@
+import { BANNER_ICONS } from "./bannerIcons";
 import { GIFT_ICON } from "./festivalIcons";
 import { MATERIAL_ICONS } from "./gearIcons";
 import type { HeroId } from "./heroes";
@@ -16,7 +17,8 @@ import type { StageLook } from "./stages";
  *
  * Places are metres from the fire: x to the right, z toward the viewer.
  */
-export type CampPage = "armory" | "smithy" | "stable" | "unlocks" | "achievements" | "codex" | "records";
+export type CampPage =
+  "armory" | "smithy" | "stable" | "unlocks" | "achievements" | "codex" | "records" | "banner";
 
 /** Somewhere to go up to: a page of the camp, 懸賞榜, a festival's gift, or the way out. */
 export type SpotId = CampPage | "board" | "gift" | "gate";
@@ -42,6 +44,7 @@ export const SPOTS: Readonly<Record<SpotId, Spot>> = {
   board: { name: "懸賞榜", art: MENU_ICONS.wanted, x: 6.3, z: -4.7, body: 0.9, reach: 2 },
   gift: { name: "節禮", art: GIFT_ICON, x: -4, z: -0.8, body: 0.6, reach: 1.75 },
   gate: { name: "出征", art: MENU_ICONS.tower, x: 0, z: -9.9, body: 0, reach: 2 },
+  banner: { name: "旗匠", art: BANNER_ICONS.banner, x: 3.9, z: 7.9, body: 0.45, reach: 2 },
 };
 
 export const SPOT_IDS = Object.keys(SPOTS) as SpotId[];
@@ -55,6 +58,7 @@ export const CAMP_PAGES: readonly CampPage[] = [
   "achievements",
   "codex",
   "records",
+  "banner",
 ];
 
 export const CAMP = {
@@ -79,11 +83,12 @@ export const CAMP = {
   tap: 1.9,
 } as const;
 
-/** What else is in the way: the anvil, the scholar's desk, the chest beside the drummer. */
+/** What else is in the way: the anvil, the scholar's desk, the chest beside the drummer, the banner's frame. */
 export const CLUTTER = {
   anvil: { x: -7.1, z: 1.9, r: 0.4 },
   desk: { x: -5.2, z: 6.1, r: 0.45 },
   chest: { x: 6.35, z: 4.7, r: 0.5 },
+  frame: { x: 5.2, z: 7.1, r: 0.55 },
 } as const;
 
 /** On a festival, small things stand about in these places: beside the fire, by the way in, and at the gate. */
@@ -151,6 +156,11 @@ export const KEEPERS_SAY: Partial<Record<SpotId, readonly string[]>> = {
   codex: ["你遇過的，我都畫下來了。", "每個戰場都藏著一個秘密，先看看腳邊。"],
   records: ["升起來的旗，都是你打下來的戰場。", "通過五階之後，還有五面黑旗。"],
   gate: ["出了這道門，就是戰場。", "路上小心，早點回來烤火。"],
+  banner: [
+    "旗破了可以再縫，先說你要什麼顏色。",
+    "你倒下的地方，插的就是這面旗。",
+    "茜草染紅，藍草染青，你走過的路染其餘的。",
+  ],
 };
 
 /** What the heroes round the fire talk about: how they fight, and what they have seen. */

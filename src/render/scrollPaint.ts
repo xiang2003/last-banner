@@ -8,6 +8,7 @@ import {
 } from "../content/chronicle";
 import { heroDef, type HeroId } from "../content/heroes";
 import { STAGES, type StageId } from "../content/stages";
+import { bannerCanvas, CLOTH } from "./bannerCloth";
 import { clouds, grain, paint } from "./ink";
 
 /** Dots of the field that go into one scene; on an upright phone just as many as it shows beside its words. */
@@ -62,6 +63,8 @@ export interface ScrollFacts {
   date: Date;
   /** A march: whose seat it led to, and the stops left behind. */
   march?: { goal: StageId; stops: number };
+  /** The banner they carried, if it was sewn in the camp (its code). */
+  banner?: string;
 }
 
 /** One of its pictures, and the words beside it. */
@@ -200,6 +203,20 @@ function seal(ctx: Ctx, text: string, x: number, y: number, seed: number): void 
   ctx.restore();
 }
 
+/** The banner of the run on its rod, over the seal: in rags if the army fell. */
+function standard(ctx: Ctx, code: string | undefined, torn: boolean, middle: number, top: number): void {
+  const cloth = bannerCanvas(code, 1, torn);
+  if (!cloth) return;
+  const wide = CLOTH.width * DOT;
+  ctx.save();
+  ctx.globalAlpha = 0.92;
+  ctx.fillStyle = INK;
+  ctx.fillRect(middle - wide / 2 - 5, top - 5, wide + 10, 5);
+  ctx.fillRect(middle - 1, top - 12, 2, 8);
+  ctx.drawImage(cloth, middle - wide / 2, top, wide, CLOTH.height * DOT);
+  ctx.restore();
+}
+
 /** A picture of the field painted over with a brush. */
 function inInk(picture: HTMLCanvasElement, seed: number): HTMLCanvasElement {
   const { width, height } = picture;
@@ -258,6 +275,7 @@ export function paintScroll({ facts, leaves }: Tale<HTMLCanvasElement>, scale = 
   const [first, second = ""] = lines[seed % lines.length].split("，");
   column(ctx, first, right - 122, SILK + 40, 28);
   column(ctx, second, right - 162, SILK + 72, 28);
+  standard(ctx, facts.banner, facts.ending === "lost", right - 209, SILK + 52);
   seal(ctx, carved, right - 240, SILK + PAPER - 118, seed);
   return scroll;
 }

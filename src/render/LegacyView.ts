@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { BANNER_CLOTH, LEGACY } from "../content/legacy";
 import type { HeroId } from "../content/heroes";
 import type { Legacy } from "../game/Legacy";
+import { bannerTexture } from "./bannerCloth";
 import { Beacons } from "./Beacons";
 
 const POLE = 2.8;
@@ -257,8 +258,8 @@ export class LegacyView {
     const up = progress * progress * (3 - 2 * progress);
     const strain = raising ? 0.02 * Math.sin(now * 23) : 0;
     this.staff.rotation.z = -LEAN * (1 - up) + strain;
-    const { torn, whole } = this.clothsOf(banner.hero);
-    this.cloth.material.map = raised ? whole : torn;
+    const plain = this.clothsOf(banner.hero);
+    this.cloth.material.map = bannerTexture(banner.cloth, !raised) ?? (raised ? plain.whole : plain.torn);
     this.wave(now, FURLED + (1 - FURLED) * up);
 
     const ring = raised ? 0 : this.near * (raising ? 0.75 : 0.3 + 0.08 * Math.sin(now * 3));
