@@ -123,7 +123,9 @@ describe("營地工匠", () => {
     const { loot } = p.recordRun({ ...REPORT, tower: { cleared: 6, fell: 7 } }, () => 0);
     let iron = 0;
     for (let n = 1; n <= 6; n++) iron += floorYield(n).iron;
-    expect(loot).toEqual({ iron, core: 1, pieces: [{ id: "unyielding", quality: 1 }] });
+    expect(loot).toMatchObject({ iron, core: 1, pieces: [{ id: "unyielding", quality: 1 }] });
+    // 精良: two lines.
+    expect(loot!.pieces[0].affixes).toHaveLength(2);
     expect(p.data.forge).toMatchObject({ iron, core: 1, pieces: [{ no: 1, id: "unyielding", quality: 1 }] });
     // No room left: it is taken apart at once.
     const full = rich();
@@ -161,7 +163,7 @@ describe("營地工匠", () => {
       level: FORGE_TOP,
       iron: 0,
       core: 0,
-      pieces: [{ no: 3, id: "echo", quality: 3 }],
+      pieces: [{ no: 3, id: "echo", quality: 3, affixes: expect.any(Array) }],
       worn: { charm: 3 },
       made: 3,
     });

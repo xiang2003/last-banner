@@ -365,12 +365,24 @@ export class Army {
     return this.opts.heroEmblem ?? HERO_EMBLEM;
   }
 
+  /** 詞墜: heads the hero's equipment adds to synergies. */
+  bonds: ReadonlyMap<SynergyId, number> = new Map();
+
   /** Soldiers counting toward synergy `id`; the hero's emblem counts as one of its faction. */
   synergyCount(id: SynergyId): number {
-    const roster = this.roster;
-    if (!isFaction(id)) return roster?.classCount(id) ?? 0;
+    const { roster } = this;
+    const lent = this.bonds.get(id) ?? 0;
+    if (!isFaction(id)) return (roster?.classCount(id) ?? 0) + lent;
     const emblem = this.heroEmblem === id ? 1 : 0;
-    return (roster?.factionCount(id) ?? 0) + emblem;
+    return (roster?.factionCount(id) ?? 0) + emblem + lent;
+  }
+
+  /** 軍魂: the strongest soldier on their feet (the giant, while they are one), or null. */
+  get champion(): { readonly x: number; readonly z: number } | null {
+    if (this.within) return this.within;
+    let best: Soldier | null = null;
+    for (const s of this.soldiers) if (s.alive && s.star > (best?.star ?? 0)) best = s;
+    return best && best.position;
   }
 
   /**

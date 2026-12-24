@@ -76,7 +76,12 @@ export class SynergyPanel {
     for (const r of this.root.querySelectorAll(".ui-trait.open")) r.classList.remove("open");
   }
 
-  update(states: readonly SynergyState[], emblem = HERO_EMBLEM): void {
+  /** `lent`: heads the hero's equipment adds. */
+  update(
+    states: readonly SynergyState[],
+    emblem = HERO_EMBLEM,
+    lent: ReadonlyMap<SynergyId, number> = new Map(),
+  ): void {
     const shown = states
       .filter((s) => s.count > 0)
       // Active first (higher tiers first), then the closest to their next tier.
@@ -85,10 +90,10 @@ export class SynergyPanel {
     if (key === this.key) return;
     this.key = key;
     this.root.replaceChildren();
-    for (const s of shown) this.row(s, emblem);
+    for (const s of shown) this.row(s, emblem, lent.get(s.id) ?? 0);
   }
 
-  private row(state: SynergyState, emblem: SynergyId): void {
+  private row(state: SynergyState, emblem: SynergyId, lent: number): void {
     const { id, count, tier } = state;
     const def = synergyDef(id);
     const row = el(this.root, "div", `ui-trait ${tierStyle(id, tier)}`);
@@ -107,6 +112,7 @@ export class SynergyPanel {
     }
     if (next !== undefined) el(tip, "div", "ui-trait-tip-note", `再 ${next - count} 名升到下一級`);
     if (id === emblem) el(tip, "div", "ui-trait-tip-note", "英雄本身算 1 名");
+    if (lent > 0) el(tip, "div", "ui-trait-tip-note", `裝備詞墜算 ${lent} 名`);
     if (isFaction(id)) el(tip, "div", "ui-trait-tip-note", colossusText(id));
   }
 }

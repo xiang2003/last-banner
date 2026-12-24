@@ -1829,6 +1829,16 @@
   height: 66px;
 }
 
+/* A piece of equipment has its lines to show, and its picture leaves them the room. */
+.camp-detail[data-quality] .camp-about .camp-face {
+  width: 66px;
+  height: 66px;
+}
+
+.camp-detail[data-quality] .camp-about .camp-icon {
+  height: 46px;
+}
+
 .camp-about-words {
   display: flex;
   flex-direction: column;
@@ -1944,6 +1954,100 @@
   font-size: 12px;
   color: #b8b0a0;
   border-top: 1px solid rgb(255 236 190 / 0.12);
+}
+
+.gear-wear {
+  flex: none;
+  margin-left: auto;
+  padding: 9px 13px;
+  font-size: 15px;
+}
+
+/* The lines of the piece in hand: a tap lays one on the anvil. */
+.affix-line {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 8px 4px 4px;
+  font-family: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.affix-line:hover:not(:disabled),
+.affix-line.on {
+  background: rgb(255 236 190 / 0.08);
+  border-color: rgb(255 236 190 / 0.3);
+}
+
+.affix-line:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.affix-anvil {
+  height: 14px;
+  image-rendering: pixelated;
+  opacity: 0.4;
+}
+
+.affix-line:hover:not(:disabled) .affix-anvil,
+.affix-line.on .affix-anvil {
+  opacity: 1;
+}
+
+.affix-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px;
+  background: rgb(255 206 110 / 0.07);
+  border: 1px solid var(--ui-gold);
+  border-radius: 9px;
+}
+
+.affix-choice-title {
+  font-size: 12px;
+  text-align: center;
+  color: #ffe08a;
+}
+
+.affix-tag {
+  flex: none;
+  font-size: 11px;
+  color: #b8b0a0;
+}
+
+/* The old piece's lines are there to be compared, no more. */
+.gear-instead .affix {
+  gap: 6px;
+  font-size: 12px;
+}
+
+.gear-instead .affix-face {
+  width: 16px;
+  height: 16px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.gear-instead .affix-icon {
+  height: 14px;
+}
+
+.gear-instead .affix-sign {
+  display: none;
+}
+
+.gear-instead .affix b {
+  display: inline;
+  margin-right: 6px;
+  font-weight: 400;
+  color: inherit;
 }
 
 .gear-salvage {

@@ -1,7 +1,7 @@
 import { WEAPONS } from "../../content/upgrades";
 import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
 
-const MAX_MARKS = 8;
+const MAX_MARKS = 24;
 const RANGE = 10;
 
 /**

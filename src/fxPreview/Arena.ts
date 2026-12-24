@@ -3,6 +3,7 @@ import type { createSoldierKit } from "../assets/soldierKit";
 import type { UnitSource } from "../assets/unitLoader";
 import { CONFIG } from "../config";
 import type { FactionId } from "../content/army";
+import { bonusOf } from "../content/affixes";
 import { BALANCE, enemyHpAt } from "../content/balance";
 import { ENEMIES, type EnemyId } from "../content/enemies";
 import { GEAR_SLOTS } from "../content/gear";
@@ -22,7 +23,9 @@ import { Hero } from "../game/Hero";
 import { Risen } from "../game/Risen";
 import { GearView } from "../render/GearView";
 import type { MoveVector } from "../game/Input";
-import { createWeapon, type CombatContext, type Weapon } from "../game/weapons";
+import { HonedSkill } from "../game/HonedSkill";
+import type { TurnContext } from "../game/turns";
+import { createWeapon, type Weapon } from "../game/weapons";
 import { createEvolved } from "../game/weapons/evolved";
 import { createFused } from "../game/weapons/fused";
 import { BlobShadows } from "../render/BlobShadows";
@@ -95,13 +98,14 @@ export class Arena {
   private readonly shadows: BlobShadows;
   private readonly army?: Army;
   private readonly weapon?: Weapon;
+  private readonly honed?: HonedSkill;
   private readonly omen?: OmenShow;
   private readonly giant?: GiantShow;
   private readonly foe?: FoeShow | RivalShow;
   private readonly rift?: RiftShow;
   private readonly risen?: Risen;
   private readonly dead?: RisenView;
-  private readonly ctx: CombatContext;
+  private readonly ctx: TurnContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
   private gear?: GearView;
   private follow!: FollowCamera;
@@ -223,7 +227,16 @@ export class Arena {
       now: 0,
       areaMul: 1,
       cooldownMul: PASSIVES.haste.levels[4].cooldownMul,
+      commonHp: enemyHpAt(HP_AT),
     };
+    if (show.weapon && show.turn && this.weapon) {
+      const { id } = show.weapon;
+      const { skills } = bonusOf([{ affixes: [{ kind: "turn", id: show.turn, weapon: id }] }]);
+      const { swarm, time, effects, army } = this;
+      const champion = () => army?.champion ?? null;
+      this.honed = new HonedSkill(skills.get(id)!, undefined, { swarm, time, effects, champion });
+      this.honed.match([this.weapon], this.ctx);
+    }
     this.resize(260, 173);
     // A crowd is already closing in.
     const turn = Math.random() * Math.PI * 2;
@@ -290,7 +303,10 @@ export class Arena {
     ctx.heroX = x;
     ctx.heroZ = z;
     ctx.now = now;
-    weapon?.update(dt, ctx);
+    if (weapon) {
+      if (this.honed) this.honed.wield(weapon, dt, ctx);
+      else weapon.update(dt, ctx);
+    }
     giant?.update(dt, now);
     this.foe?.update(dt, now);
     this.risen?.update(dt, false);
@@ -338,6 +354,7 @@ export class Arena {
   /** Free what it holds on the GPU. (Shared models are sent there again if still needed.) */
   dispose(): void {
     this.weapon?.clear(this.ctx);
+    this.honed?.clear(this.ctx);
     this.group.removeFromParent();
     this.group.traverse((o) => {
       const mesh = o as THREE.Mesh;

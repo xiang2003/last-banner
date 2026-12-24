@@ -1,8 +1,10 @@
+import { affixText } from "../content/affixes";
 import { SOLDIERS, type FactionId, type SoldierId } from "../content/army";
 import { COLOSSI } from "../content/colossi";
 import { fusionDef } from "../content/fusions";
 import { formInfo, type FormId } from "../content/evolutions";
 import { dailyCurseText, dailyFor } from "../content/daily";
+import type { WornGear } from "../content/gear";
 import { HEROES, type HeroId } from "../content/heroes";
 import { generalName, type GeneralId } from "../content/generals";
 import { mountName, type MountId } from "../content/mounts";
@@ -90,6 +92,12 @@ function lootText({ iron, core, pieces }: Loot): string[] {
   return got.length > 0 ? [`帶回：${got.join("、")}`] : [];
 }
 
+/** A piece worn, with its lines. */
+function gearWords(piece: WornGear): string {
+  const lines = (piece.affixes ?? []).map(affixText);
+  return lines.length > 0 ? `${gearName(piece)}（${lines.join("；")}）` : gearName(piece);
+}
+
 /** 懸賞 the run fulfilled. */
 function metLine({ bounties }: RunOutcome): string[] {
   return bounties.length > 0 ? [`懸賞：${bounties.map((b) => b.name).join("、")}`] : [];
@@ -142,7 +150,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   if (army.length > 0) lines.push(`軍隊：${army.join("、")}`);
   if (s.loadout.blessings.length > 0)
     lines.push(`塔之恩賜：${s.loadout.blessings.map((b) => BLESSINGS[b].name).join("、")}`);
-  if (s.boosts.gear.length > 0) lines.push(`裝備：${s.boosts.gear.map(gearName).join("、")}`);
+  if (s.boosts.gear.length > 0) lines.push(`裝備：${s.boosts.gear.map(gearWords).join("、")}`);
   if (s.boons.length > 0) lines.push(`秘能：${s.boons.map((b) => BOONS[b].name).join("、")}`);
 
   const total = s.meter.total;

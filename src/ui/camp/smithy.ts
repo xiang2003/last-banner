@@ -12,9 +12,12 @@ import {
   type GearId,
   type GearSlot,
 } from "../../content/gear";
+import { TURNS, type Affix } from "../../content/affixes";
+import { TURN_ICONS } from "../../content/affixIcons";
 import { GEAR_ICONS, MATERIAL_ICONS, SLOT_ICONS } from "../../content/gearIcons";
 import { MENU_ICONS } from "../../content/menuIcons";
 import { pieceOf, storedPieces, type GearPiece } from "../../meta/forge";
+import { affixList, fillAffix } from "../affixUi";
 import { artImage, pips, portrait } from "../art";
 import { button, el } from "../dom";
 import { gearName } from "../gearUi";
@@ -22,12 +25,26 @@ import { dues, finished, heading, need, price } from "./parts";
 import type { Shop } from "./shop";
 import type { Exhibit, Shelf } from "./Showcase";
 
+/** 重鑄: the line of a piece that lies on the anvil, and once he is paid the others he offers for it. */
+export interface Bench {
+  no: number;
+  line: number;
+  others: readonly Affix[] | null;
+}
+
 /** What the craftsman's shelves need on top of the shop's. */
 export interface Smithy extends Shop {
   /** Has a piece made, and shows it. */
   make: (id: GearId) => void;
   /** The number of the piece that has just been made. */
   fresh: number;
+  bench: Bench | null;
+  /** Put a line on the anvil (null: take it off). */
+  lay: (bench: Bench | null) => void;
+  /** Pay for other lines in place of the one on the anvil. */
+  reforge: () => void;
+  /** That is the one to keep. */
+  settle: (affix: Affix) => void;
 }
 
 const order = (p: GearPiece) => GEAR_IDS.indexOf(p.id);
@@ -88,30 +105,63 @@ function pieceExhibit(smithy: Smithy, piece: GearPiece, beside = ""): Exhibit {
   const { slot } = gearDef(id);
   const picture = (face: HTMLElement) => face.append(artImage(GEAR_ICONS[id], "camp-icon"));
   const worn = pieceOf(forge, forge.worn[slot]);
+  const turn = piece.affixes.find((a) => a.kind === "turn");
   return {
     id: pieceTile(no),
     name: gearName(piece),
     look: no === smithy.fresh ? "fresh" : "",
     quality,
-    picture,
+    picture: (face) => {
+      picture(face);
+      if (turn) face.append(artImage(TURN_ICONS[turn.id], "camp-corner", TURNS[turn.id].name));
+    },
     describe: (panel) => {
-      heading(panel, gearDef(id).name, `${QUALITIES[quality]}・${SLOT_NAMES[slot]}`, picture);
+      const words = heading(panel, gearDef(id).name, `${QUALITIES[quality]}・${SLOT_NAMES[slot]}`, picture);
+      // Beside the name: below the lines nobody would see it on a small screen.
+      const wear = (look: string, text: string, done: () => void) =>
+        button(words.parentElement!, `menu-button gear-wear${look}`, text, done);
+      if (worn === piece) wear("", "卸下", () => buy(() => progress.takeOffGear(slot), pieceTile(no)));
+      else wear(" primary", "穿上", () => buy(() => progress.wearGear(no), slot));
       el(panel, "div", "camp-text", gearText(piece));
-      if (worn === piece) {
-        button(panel, "menu-button camp-buy", "卸下", () =>
-          buy(() => progress.takeOffGear(slot), pieceTile(no)),
-        );
-        return;
-      }
+      pieceLines(panel, smithy, piece);
+      if (worn === piece) return;
       if (worn) {
         const old = el(panel, "div", "gear-instead");
         el(old, "span", "gear-name", `換下 ${gearName(worn)}`).dataset.quality = String(worn.quality);
         el(old, "span", "", gearText(worn));
+        affixList(old, worn.affixes);
       }
-      button(panel, "menu-button primary camp-buy", "穿上", () => buy(() => progress.wearGear(no), slot));
       salvageButton(panel, smithy, piece, beside);
     },
   };
+}
+
+/** The lines of a piece. A tap lays one on the anvil; paid for, it can be changed for one of two others. */
+function pieceLines(panel: HTMLElement, smithy: Smithy, { no, quality, affixes }: GearPiece): void {
+  const { bench, lay, reforge, settle, progress } = smithy;
+  const list = el(panel, "div", "affixes");
+  const choosing = bench?.no === no && bench.others !== null;
+  for (const [line, affix] of affixes.entries()) {
+    const laid = bench?.no === no && bench.line === line;
+    if (laid && bench.others) {
+      const choice = el(list, "div", "affix-choice");
+      el(choice, "div", "affix-choice-title", "留下哪一條？");
+      for (const [k, option] of [affix, ...bench.others].entries()) {
+        const b = button(choice, "affix-line", "", () => settle(option));
+        fillAffix(b, option);
+        if (k === 0) el(b, "span", "affix-tag", "原本");
+      }
+      continue;
+    }
+    const b = button(list, laid ? "affix-line on" : "affix-line", "", () =>
+      lay(laid ? null : { no, line, others: null }),
+    );
+    fillAffix(b, affix);
+    b.append(artImage(MENU_ICONS.anvil, "affix-anvil", "重鑄"));
+    b.title = "重鑄這一條";
+    b.disabled = choosing;
+    if (laid) price(list, "重鑄", dues(FORGE.reforge[quality], progress), reforge);
+  }
 }
 
 /** Takes a piece apart. A good one only when asked twice. */
@@ -156,6 +206,7 @@ function craftsman({ progress, portraits, buy }: Smithy): Exhibit {
       panel.dataset.faction = "dwarf";
       pips(heading(panel, "工匠", `Lv ${level} / ${FORGE_TOP}`, picture), level, FORGE_TOP);
       el(panel, "div", "camp-text", "用天鐵打造裝備。天鐵與塔心來自通天塔和懸賞，戰場的首領也有一點天鐵。");
+      el(panel, "div", "camp-text", "品質越高，隨機詞墜越多。點一條詞墜，就能請他重鑄。");
       odds(panel, "現在", level);
       if (!cost) return finished(panel, "已滿級");
       odds(panel, "下一級", level + 1);

@@ -232,6 +232,11 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
     hitStop: 0.1,
   },
   soulLantern: { sound: "frostNova" },
+  // 質變: only what comes now and then is heard.
+  turnFrost: { sound: "frostNova" },
+  turnBolt: { sound: "chainHit" },
+  turnBurst: { sound: "fireballBlast" },
+  turnGold: { sound: "soulPickup" },
   heroWings: {
     fx: { id: "smite", palette: GOLD, priority: 5 },
     sound: "lastStand",

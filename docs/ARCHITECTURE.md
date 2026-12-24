@@ -29,6 +29,8 @@ src/
     army.ts            兵種、星級、陣形、陣營羈絆的數值
     armory.ts          局外成長：戰功計算的數值、軍備（永久加成）、解鎖、RunBoosts
     heroes.ts          英雄：模型、陣營標記、起手武器、生命與速度、被動特性
+    affixes.ts         裝備詞墜：每一種的數值與文字、抽取、讀回存檔、整套加總（bonusOf）；
+                       affixIcons.ts 是它們的圖示
     stageEnemies.ts    一局會遇到哪些敵人（波次、事件、召喚），決定要載入哪些模型
     tutorial.ts        新手教學每一步的文字與時間
   assets/              模型載入（GameAssets：何時載入什麼；LoadQueue：優先序佇列）、替代單位、
@@ -54,6 +56,8 @@ src/
                        ui/padNav 在選單裡找那個方向最近的按鈕）
     Bot.ts             簡單的玩家：平衡模擬、瀏覽器的自動遊玩（?bot=1）與效能測試共用
     weapons/           每把武器一個檔案，實作 Weapon 介面；evolved/ 是 39 種進化型態（每把武器一個檔案）
+    HonedSkill.ts      帶著裝備詞墜的一招：包在武器外面，改它的數值、染色、施放節奏與分身；
+                       turns.ts 是十種質變各自做的事
     SoulCrystals.ts    魂晶：綁定一把滿級武器的掉落物，撿到開啟進化抽卡
     Relics.ts          稀有掉落物（將星）：掉落、吸取、撿到什麼；openSpot 找敵人最少的方向
     army/              軍隊：Roster（誰在隊上，純邏輯）、Army（陣形、戰鬥、殘旗、羈絆）、
@@ -62,6 +66,7 @@ src/
                        精英與 Boss 的骨骼模型（EnemyModels）、危險區域外觀（HazardView）、
                        熔岩裂口（VentView）、毒池（PoolView）、光柱（PillarView）、
                        場上特效（spectacles 是 cue → 畫面的對照表，Effects 是積木，vfx/ 是 GPU 實例池）、
+                       質變的顏色（turnTones：把一招的特效整組換色）、
                        像素特效（fxLibrary 清單、FxPool 預算、PixelFxLayer 疊加層）、
                        單位肖像（Portraits）與選單的鏡頭（MenuCamera）
   feel/                手感：Feel 把 cue 轉成特效、音效、震動、停頓；responses.ts 是對照表；
@@ -71,7 +76,8 @@ src/
   meta/                局外成長：Progress（存檔的讀寫、版本遷移、戰功、軍備與解鎖的購買、
                        紀錄與圖鑑、匯出／匯入），純邏輯，Node 可測
   ui/                  DOM 介面：血條、經驗條、升級卡片（含重抽／放逐）、結算畫面（含戰功）、
-                       暫停選單、設定（localStorage）、標題畫面（TitleScreen）、營地（CampScreen 與 camp/）、
+                       暫停選單（PauseMenu；右邊的懸賞、裝備、配方是 pauseLeaves 的一頁頁）、
+                       設定（localStorage）、標題畫面（TitleScreen）、營地（CampScreen 與 camp/）、
                        英雄選擇（HeroSelect）、戰場選擇（StageSelect）；dom.ts 的 watchTouch 在觸控時
                        給 <html> 加 `touch`，按鍵提示（`key` 類別）隱藏、觸控提示（`touch-only`）顯示
   world/               場景：Ground（依戰場換色的地面與石頭）、Scenery（自然裝飾的擺放、調色，合成一個 BatchedMesh）
@@ -421,12 +427,14 @@ Music.ts           把音符變成節點：每首一個 Deck（聲道、回音�
 用機器人整局玩完（最多 15 分鐘），回報存活時間、死因、接觸／危險區域傷害、最後的裝備與兵種。機器人：
 
 - **走位**：在敵群邊緣遊走、去撿寶石；看到 2.5 秒內會落下的攻擊或瞄準線，就在 64 個候選點中找安全的位置閃避；Boss 在場時靠近 Boss（巫妖王無敵時改找最近的死靈法師）。
-- **選卡**：合成 > 招募 > 受傷時選防禦 > 升級已有武器 > 武器少於 4 把時拿新武器 > 防禦 > 其他武器 > 被動。
+- **選卡**：合成 > 招募 > 受傷時選防禦 > 裝備有詞墜的武器 > 升級已有武器 > 武器少於 4 把時拿新武器 > 防禦 > 其他武器 > 被動。
 - **兩種軍隊**：保留招募的兵種（army）、招募後立刻解散（solo，其餘升級相同）。
 
 `npm run sim` 執行，不在 `npm test` 裡。一局的程式在 `game/sim/run.ts`；`game/sim/pool.ts` 開一組 worker thread，每個用 Vite 的 `runnerImport` 載入 `run.ts`（遊戲是 TypeScript，又要 Vite 的模組解析），測試把所有局一起丟進去，完全相同的局只跑一次。每局由種子決定，換哪個執行緒跑結果都一樣。完整執行時會檢查：army 勝率在 30%～90%、存活中位數 ≥ 480 秒、比 solo 長、兵種擊殺至少 12%。
 
-`mixed.sim.test.ts` 不看勝負，只看會不會壞：戰旗的階級、英雄、裝備、坐騎、宿敵、降將、異界、無盡與通天塔隨機混搭，每秒由 `game/sim/sound.ts` 檢查一次（數值是不是數字、活著的有沒有生命、時鐘有沒有卡住）。任何一組模擬設 `SIM_STRICT=1` 也會這樣檢查。
+`affixes.sim.test.ts` 量詞墜的價值：最強的營地加三件傳說裝備，分別沒有詞墜、隨機詞墜、全部重鑄成同一把武器，在兩個戰場、五階與十階戰旗下比勝率。
+
+`mixed.sim.test.ts` 不看勝負，只看會不會壞：戰旗的階級、英雄、裝備（含隨機詞墜）、坐騎、宿敵、降將、異界、無盡與通天塔隨機混搭，每秒由 `game/sim/sound.ts` 檢查一次（數值是不是數字、活著的有沒有生命、時鐘有沒有卡住）。任何一組模擬設 `SIM_STRICT=1` 也會這樣檢查。
 
 M4 調整後的結果（10 個種子）：army 勝 6／10、中位數約 660 秒、兵種擊殺約 30%；solo 中位數約 205 秒、0 勝。改 `content/` 的數值後請重跑。
 

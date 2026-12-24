@@ -80,6 +80,17 @@ export type CueName =
   /** 衝鋒號 sounds: the soldiers attack faster for a while. */
   | "warhorn"
   // The second batch of evolved forms' own looks (decision 58).
+  // What a 質變 makes of a skill (content/affixes.ts); size = how far it reaches.
+  /** 霜噬 freezes those round a blow, 引雷 strikes one of them, 燎原 sets the ground on fire (value = seconds). */
+  | "turnFrost"
+  | "turnBolt"
+  | "turnBlaze"
+  /** 爆裂: one it felled bursts. 漩渦 drags them together (value = seconds). */
+  | "turnBurst"
+  | "turnVortex"
+  /** 汲血 brings life to the hero (value = HP). 點金: a rich gem falls. */
+  | "turnLeech"
+  | "turnGold"
   /** 裂地斬 throws a sword wave; size = the whirl's radius, value = the wave's heading. */
   | "rendingWave"
   /** 血之迴旋 swings; size = its radius. */

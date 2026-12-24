@@ -9,7 +9,8 @@ import { el } from "./dom";
 
 /** 懸賞, wherever its posters are shown: on the board, in the pause menu and at the end of a run. */
 
-function likeness(face: HTMLElement, art: BountyArt, portraits: PortraitSource): void {
+/** Whom or what a bounty is about. */
+export function likeness(face: HTMLElement, art: BountyArt, portraits: PortraitSource): void {
   if ("kind" in art) portrait(face, portraits, art);
   else face.append(artImage(art, "bounty-art"));
 }
@@ -46,37 +47,6 @@ export function stamped(parent: HTMLElement, bounties: readonly Bounty[], portra
     el(words, "div", "bounty-name", name);
     payChips(el(words, "div", "bounty-pay"), { ...pay, merit: 0 });
     el(paper, "span", "bounty-stamp", "達成");
-  }
-}
-
-/** The pause menu's list: what the board asks, and how far along this run is with it. */
-export class BountyList {
-  private readonly root: HTMLDivElement;
-
-  constructor(
-    parent: HTMLElement,
-    private readonly session: Session,
-    private readonly portraits: PortraitSource,
-    /** Those this run can fulfil. */
-    private readonly wanted: () => readonly Bounty[],
-  ) {
-    this.root = el(parent, "div", "ui-recipes ui-wanted");
-  }
-
-  render(): void {
-    const wanted = this.wanted();
-    const run = this.session.report();
-    this.root.replaceChildren();
-    this.root.style.display = wanted.length > 0 ? "" : "none";
-    el(this.root, "div", "ui-recipes-title", "懸賞");
-    for (const bounty of wanted) {
-      const done = isMet(bounty, run);
-      const row = el(this.root, "div", done ? "ui-wanted-row done" : "ui-wanted-row");
-      likeness(el(row, "span", "ui-wanted-face"), bounty.art, this.portraits);
-      el(row, "span", "ui-wanted-text", bounty.text);
-      if (done) row.append(artImage(MENU_ICONS.tick, "chip-icon", "已達成"));
-      else if (bounty.goal > 1) el(row, "span", "ui-wanted-count", `${bounty.count(run)} / ${bounty.goal}`);
-    }
   }
 }
 

@@ -1,3 +1,5 @@
+import { affixText, type Affix, type TurnId } from "../content/affixes";
+import { TURN_ICONS } from "../content/affixIcons";
 import { CURSES, type CurseId } from "../content/endless";
 import { BOONS, type BoonId } from "../content/secrets";
 import { formInfo, type FormId } from "../content/evolutions";
@@ -21,7 +23,7 @@ export type SlotState = "normal" | "max" | "evolved" | "awakened" | "fused";
 
 /** One tile of the bar. */
 export interface Slot {
-  /** Which icon: "w:<weapon>", "f:<weapon>:<form>", "x:<fusion>" or "p:<passive>". */
+  /** Which icon: "w:<weapon>", "f:<weapon>:<form>", "x:<fusion>", "p:<passive>" or "t:<質變>". */
   icon: string;
   /** Corner badge: the level, MAX, ✦ (evolved), ✧ (awakened) or ◆ (fused). */
   badge: string;
@@ -30,6 +32,8 @@ export interface Slot {
   title: string;
   /** 殘響: icons of the evolved forms that go on beside a fused skill. */
   remnants?: string[];
+  /** 質變: what the equipment has made of it. */
+  turns?: string[];
 }
 
 /** What the bar shows: the hero's weapons, its passives, and endless mode's extras as text. */
@@ -49,6 +53,8 @@ export interface LoadoutInput {
   fused?: (id: WeaponId) => FusionId | undefined;
   /** The evolved forms that go on beside it. */
   remnants?: (id: WeaponId) => readonly Remnant[];
+  /** 詞墜: the equipment's lines about these skills. */
+  lines?: (ids: readonly WeaponId[]) => readonly Affix[];
   awakened: (id: PassiveId) => boolean;
   boosts: number;
   curses: readonly CurseId[];
@@ -60,47 +66,59 @@ export interface LoadoutInput {
   carried?: "key" | "banner";
 }
 
+/** What a weapon has become, or how far it is. */
+function weaponSlot(input: LoadoutInput, id: WeaponId, level: number): Slot {
+  const def = WEAPONS[id];
+  const fusion = input.fused?.(id);
+  if (fusion) {
+    const { name, text } = fusionDef(fusion);
+    const kept = input.remnants?.(id) ?? [];
+    return {
+      icon: `x:${fusion}`,
+      badge: "◆",
+      state: "fused",
+      title: `${name}（融合技）\n${text}\n${remnantText(kept)}`,
+      remnants: kept.map((r) => `f:${r.weapon}:${r.form}`),
+    };
+  }
+  const form = input.evolved(id);
+  if (form) {
+    const info = formInfo(id, form);
+    return {
+      icon: `f:${id}:${form}`,
+      badge: "✦",
+      state: "evolved",
+      title: `${info.name}（${def.name}進化）\n${info.blurb}`,
+    };
+  }
+  const max = def.levels.length;
+  return level >= max
+    ? {
+        icon: `w:${id}`,
+        badge: "MAX",
+        state: "max",
+        title: `${def.name} 等級 ${level}（滿級：撿到魂晶即可進化）`,
+      }
+    : {
+        icon: `w:${id}`,
+        badge: String(level),
+        state: "normal",
+        title: `${def.name} 等級 ${level} / ${max}`,
+      };
+}
+
+/** The same with what the equipment has to say about it. */
+function withLines(slot: Slot, { lines, fused }: LoadoutInput, id: WeaponId): Slot {
+  const fusion = fused?.(id);
+  const said = lines?.(fusion ? fusionDef(fusion).needs.weapons : [id]) ?? [];
+  if (said.length === 0) return slot;
+  const turns = said.flatMap((a) => (a.kind === "turn" ? [`t:${a.id}`] : []));
+  return { ...slot, title: [slot.title, ...said.map((a) => `裝備・${affixText(a)}`)].join("\n"), turns };
+}
+
 /** The bar's contents for a loadout (no DOM: the rules are tested apart from the drawing). */
 export function loadoutView(input: LoadoutInput): LoadoutView {
-  const weapons = [...input.weapons].map(([id, level]): Slot => {
-    const def = WEAPONS[id];
-    const fusion = input.fused?.(id);
-    if (fusion) {
-      const { name, text } = fusionDef(fusion);
-      const kept = input.remnants?.(id) ?? [];
-      return {
-        icon: `x:${fusion}`,
-        badge: "◆",
-        state: "fused",
-        title: `${name}（融合技）\n${text}\n${remnantText(kept)}`,
-        remnants: kept.map((r) => `f:${r.weapon}:${r.form}`),
-      };
-    }
-    const form = input.evolved(id);
-    if (form) {
-      const info = formInfo(id, form);
-      return {
-        icon: `f:${id}:${form}`,
-        badge: "✦",
-        state: "evolved",
-        title: `${info.name}（${def.name}進化）\n${info.blurb}`,
-      };
-    }
-    const max = def.levels.length;
-    return level >= max
-      ? {
-          icon: `w:${id}`,
-          badge: "MAX",
-          state: "max",
-          title: `${def.name} 等級 ${level}（滿級：撿到魂晶即可進化）`,
-        }
-      : {
-          icon: `w:${id}`,
-          badge: String(level),
-          state: "normal",
-          title: `${def.name} 等級 ${level} / ${max}`,
-        };
-  });
+  const weapons = [...input.weapons].map(([id, level]) => withLines(weaponSlot(input, id, level), input, id));
   const passives = [...input.passives].map(([id, level]): Slot => {
     const def = PASSIVES[id];
     if (input.awakened(id)) {
@@ -168,6 +186,7 @@ export function artOf(icon: string): PixelArt {
   if (kind === "w") return WEAPON_ICONS[id as WeaponId];
   if (kind === "p") return PASSIVE_ICONS[id as PassiveId];
   if (kind === "x") return FUSION_ICONS[id as FusionId];
+  if (kind === "t") return TURN_ICONS[id as TurnId];
   return formIcon(id as WeaponId, form as FormId);
 }
 
@@ -223,6 +242,10 @@ export class LoadoutBar {
         const kept = el(tile, "span", "ui-slot-remnants");
         for (const icon of slot.remnants) kept.append(iconImage(icon, "ui-slot-remnant", ""));
       } else el(tile, "span", "ui-slot-badge", slot.badge);
+      if (slot.turns?.length) {
+        const turns = el(tile, "span", "ui-slot-turns");
+        for (const icon of new Set(slot.turns)) turns.append(iconImage(icon, "ui-slot-turn", ""));
+      }
     }
     return row;
   }

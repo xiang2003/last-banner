@@ -4,6 +4,7 @@
  * is that nothing breaks (sim/sound.ts looks once a second). Part of `npm run sim`.
  */
 import { afterAll, expect, it } from "vitest";
+import { rollAffixes } from "../content/affixes";
 import { GEAR_IDS, type Quality } from "../content/gear";
 import { HERO_IDS } from "../content/heroes";
 import { MOUNT_IDS } from "../content/mounts";
@@ -41,7 +42,10 @@ function mix(seed: number): PlayJob {
     towerAt: climbs ? 200 + rng() * 300 : undefined,
     generals: true,
     rifts: true,
-    gear: [0, 1, 2].map(() => ({ id: one(GEAR_IDS), quality: Math.floor(rng() * 4) as Quality })),
+    gear: [0, 1, 2].map(() => {
+      const quality = Math.floor(rng() * 4) as Quality;
+      return { id: one(GEAR_IDS), quality, affixes: rollAffixes(quality, rng) };
+    }),
     rival: rng() < 0.6 ? rival : undefined,
     steed: rng() < 0.7 ? { id: one(MOUNT_IDS), level: 1 + Math.floor(rng() * 5) } : undefined,
   };

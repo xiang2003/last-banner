@@ -1,3 +1,4 @@
+import { linesAbout } from "../content/affixes";
 import { FORMATIONS, STAR_TRAITS, type SoldierId } from "../content/army";
 import { CORRUPTION } from "../content/endless";
 import { FLAME_ICON, type PixelArt } from "../content/icons";
@@ -472,6 +473,7 @@ export class GameUi {
       evolved: (id) => s.evolvedForm(id),
       fused: (id) => s.fusedSkill(id),
       remnants: (id) => s.remnantsOf(id),
+      lines: (ids) => linesAbout(s.boosts.gear, ids),
       awakened: (id) => s.loadout.isAwakened(id),
       boosts: s.loadout.boostCount,
       curses: s.curses,
@@ -839,7 +841,7 @@ export class GameUi {
       if (row.status.textContent !== status) row.status.textContent = status;
     }
 
-    this.synergies.update(army.synergies(), army.heroEmblem);
+    this.synergies.update(army.synergies(), army.heroEmblem, army.bonds);
     // 衝鋒旗: the ring around the dial fills until the next change of formation sounds the charge.
     const charge = this.session.chargeShare;
     this.formation.style.setProperty("--fill", charge === null ? "" : `${Math.round(charge * 100)}%`);

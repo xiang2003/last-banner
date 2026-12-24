@@ -368,6 +368,36 @@
   image-rendering: pixelated;
 }
 
+/* What the equipment worn makes of the card's skill. */
+.ui-card-gear {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px 10px;
+  font-size: 12px;
+  color: #ffe08a;
+}
+
+.ui-card-gear > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ui-card-gear .chip-icon {
+  height: 16px;
+}
+
+.ui-card-gear > .ui-card-turn {
+  font-weight: 600;
+  color: color-mix(in srgb, var(--tone) 62%, #fff);
+}
+
+.ui-card-turn .chip-icon {
+  height: 20px;
+}
+
 /* The fused skill it leads to: what else that takes, as pictures. */
 .ui-card-fusion {
   display: flex;

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACHIEVEMENTS } from "./achievements";
+import { LINES, rollAffixes } from "./affixes";
+import { affixArt, TURN_ICONS } from "./affixIcons";
 import { SYNERGY_IDS } from "./army";
 import { BLESSING_ICONS, BOOST_ICONS, CURSE_ICONS } from "./cardIcons";
 import { ENEMIES } from "./enemies";
@@ -7,6 +9,7 @@ import { GEAR_ICONS, MATERIAL_ICONS, SLOT_ICONS } from "./gearIcons";
 import { SYNERGY_ICONS, type PixelArt } from "./icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "./loadoutIcons";
 import { MENU_ICONS, mainColour, recoloured } from "./menuIcons";
+import { seededRng } from "../util/rng";
 
 /** What is wrong with a drawing: rows of another width than the first, cells without a colour. */
 function flaws(name: string, { rows, palette }: PixelArt): string[] {
@@ -34,6 +37,18 @@ describe("icons", () => {
     expect([GEAR_ICONS, SLOT_ICONS, MATERIAL_ICONS].flatMap(flawsOf)).toEqual([]);
     const drawings = Object.values(GEAR_ICONS).map(({ rows }) => rows.join("\n"));
     expect(new Set(drawings).size).toBe(drawings.length);
+  });
+
+  it("every 質變 has a drawing of its own, and every line a picture", () => {
+    expect(flawsOf(TURN_ICONS)).toEqual([]);
+    const drawings = Object.values(TURN_ICONS).map(({ rows }) => rows.join("\n"));
+    expect(new Set(drawings).size).toBe(drawings.length);
+    const pieces = Array.from({ length: 300 }, (_, k) => rollAffixes(3, seededRng(k)));
+    const pictures = pieces.flat().map(affixArt);
+    expect(pictures).toHaveLength(300 * LINES.length);
+    expect(pictures.flatMap(({ art, sign }) => [art, sign ?? art]).flatMap((a) => flaws("line", a))).toEqual(
+      [],
+    );
   });
 
   it("every achievement has a picture: a drawing, or an enemy there is", () => {

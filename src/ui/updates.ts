@@ -1,3 +1,4 @@
+import { TURN_ICONS } from "../content/affixIcons";
 import { FESTIVAL_ICONS, GIFT_ICON } from "../content/festivalIcons";
 import { FUSION_ICONS } from "../content/fusionIcons";
 import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
@@ -24,6 +25,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.34.0",
+    date: "2026-12-24",
+    name: "裝備詞墜",
+    news: [
+      { art: GEAR_ICONS.unyielding, text: "裝備有了隨機詞墜，品質越高越多條" },
+      { art: TURN_ICONS.frost, text: "傳說裝備會讓一個技能質變、換色" },
+      { art: MENU_ICONS.anvil, text: "點一條詞墜，工匠就能重鑄成別的" },
+      { art: MENU_ICONS.tick, text: "以前打造的裝備也自動補上詞墜" },
+    ],
+  },
   {
     version: "1.33.0",
     date: "2026-12-24",

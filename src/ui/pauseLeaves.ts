@@ -1,0 +1,110 @@
+import { isMet, type Bounty } from "../content/bounties";
+import { fusionDef } from "../content/fusions";
+import { gearDef, gearText } from "../content/gear";
+import { GEAR_ICONS } from "../content/gearIcons";
+import { FUSION_ICONS } from "../content/fusionIcons";
+import { MENU_ICONS } from "../content/menuIcons";
+import { recipesInReach, remnantText } from "../game/fusion";
+import type { Session } from "../game/Session";
+import type { PortraitSource } from "../render/Portraits";
+import { affixList } from "./affixUi";
+import { artImage } from "./art";
+import { likeness } from "./bountyUi";
+import { button, el } from "./dom";
+import { gearName, gearTile } from "./gearUi";
+import { iconImage } from "./LoadoutBar";
+import type { Leaf } from "./PausePages";
+
+/** 懸賞: what the board asks, and how far along this run is with it (`wanted`: those it can fulfil). */
+export function wantedLeaf(
+  session: Session,
+  portraits: PortraitSource,
+  wanted: () => readonly Bounty[],
+): Leaf {
+  return {
+    name: "懸賞",
+    art: MENU_ICONS.wanted,
+    write: (page) => {
+      const run = session.report();
+      const all = wanted();
+      for (const bounty of all) {
+        const done = isMet(bounty, run);
+        const row = el(page, "div", done ? "ui-wanted-row done" : "ui-wanted-row");
+        likeness(el(row, "span", "ui-wanted-face"), bounty.art, portraits);
+        el(row, "span", "ui-wanted-text", bounty.text);
+        if (done) row.append(artImage(MENU_ICONS.tick, "chip-icon", "已達成"));
+        else if (bounty.goal > 1) el(row, "span", "ui-wanted-count", `${bounty.count(run)} / ${bounty.goal}`);
+      }
+      return all.length > 0;
+    },
+  };
+}
+
+/** 裝備: the pieces the hero wears; the one tapped tells what it does. */
+export function gearLeaf(session: Session): Leaf {
+  let at = 0;
+  const write = (page: HTMLElement): boolean => {
+    const { gear } = session.boosts;
+    if (gear.length === 0) return false;
+    at = Math.min(at, gear.length - 1);
+    const row = el(page, "div", "ui-gear-row");
+    for (const [k, piece] of gear.entries()) {
+      const b = button(row, k === at ? "ui-gear-piece on" : "ui-gear-piece", "", () => {
+        at = k;
+        page.replaceChildren();
+        write(page);
+      });
+      b.title = gearName(piece);
+      gearTile(b, piece);
+      el(b, "span", "gear-name", gearDef(piece.id).name).dataset.quality = String(piece.quality);
+    }
+    el(page, "div", "ui-gear-text", gearText(gear[at]));
+    affixList(page, gear[at].affixes);
+    return true;
+  };
+  return { name: "裝備", art: GEAR_ICONS.bulwark, write };
+}
+
+/**
+ * 融合配方: the fused skills the hero already has, then every recipe that involves something the hero owns,
+ * how far each part is and what the fused skill would do.
+ */
+export function recipeLeaf({ loadout }: Session): Leaf {
+  return {
+    name: "融合配方",
+    art: FUSION_ICONS.constellation,
+    write: (page) => {
+      const reach = recipesInReach(loadout);
+      el(page, "div", "ui-recipes-hint", "需要的項目全部滿級後，擊倒精英可得融合之核");
+      for (const [slot, id] of loadout.fused) {
+        const { name, text } = fusionDef(id);
+        const row = el(page, "div", "ui-recipe done");
+        const head = el(row, "div", "ui-recipe-head");
+        head.append(iconImage(`x:${id}`, "ui-recipe-icon", name));
+        el(head, "span", "ui-recipe-name", `◆${name}（已融合）`);
+        el(row, "div", "ui-recipe-text", text);
+        const kept = loadout.remnants.get(slot) ?? [];
+        const line = el(row, "div", "ui-recipe-text ui-recipe-remnant");
+        for (const { weapon, form } of kept)
+          line.append(iconImage(`f:${weapon}:${form}`, "ui-recipe-icon", ""));
+        el(line, "span", "", remnantText(kept));
+      }
+      for (const { id, parts } of reach) {
+        const { name, text } = fusionDef(id);
+        const ready = parts.every((p) => p.level >= p.max);
+        const row = el(page, "div", ready ? "ui-recipe ready" : "ui-recipe");
+        const head = el(row, "div", "ui-recipe-head");
+        for (const p of parts) {
+          const full = p.level >= p.max;
+          const part = el(head, "span", full ? "ui-recipe-part full" : "ui-recipe-part");
+          part.append(iconImage(`${p.kind === "weapon" ? "w" : "p"}:${p.id}`, "ui-recipe-icon", p.name));
+          el(part, "span", "", `${p.name} ${full ? "滿級" : `${p.level}/${p.max}`}`);
+        }
+        const made = el(head, "span", "ui-recipe-name", "→");
+        made.append(iconImage(`x:${id}`, "ui-recipe-icon", name), ready ? `${name}（等融合之核）` : name);
+        el(row, "div", "ui-recipe-text", text);
+      }
+      return reach.length + loadout.fused.size > 0;
+    },
+  };
+}

@@ -3,7 +3,7 @@ import { nextCooldown, shots, type CombatContext, type Weapon } from "../Weapon"
 import { toughest } from "./targeting";
 
 const RANGE = 10;
-const MAX_MARKS = 8;
+const MAX_MARKS = 24;
 const RETRY = 0.3;
 
 /**

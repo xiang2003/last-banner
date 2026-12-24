@@ -17,6 +17,7 @@ import { DAILY_MERIT } from "../content/daily";
 import { CORRUPTION } from "../content/endless";
 import { ENEMY_IDS, type EnemyId } from "../content/enemies";
 import { EVOLUTIONS, formsOf, type FormId } from "../content/evolutions";
+import { otherAffixes, rollAffixes, type Affix } from "../content/affixes";
 import type { FallenBanner } from "../content/legacy";
 import { spoilsOf } from "../content/rivals";
 import {
@@ -50,6 +51,7 @@ import {
   keepPiece,
   lootOf,
   newForge,
+  openFactions,
   pieceOf,
   readForge,
   storedPieces,
@@ -319,7 +321,6 @@ export function readSave(raw: unknown): SaveData | null {
   if (typeof data.news === "string") save.news = data.news.slice(0, 16);
   save.legacies = readBanners(data.legacies);
   save.rivals = readRivals(data.rivals);
-  save.forge = readForge(data.forge);
   save.stable = readStable(data.stable);
   save.festivals = readFestivals(data.festivals);
   save.board = readBoard(data.board);
@@ -339,6 +340,8 @@ export function readSave(raw: unknown): SaveData | null {
     "cleared" in data ? known(data.cleared, STAGE_IDS) : save.records.wins > 0 ? ["graveyard"] : [];
   if (!stageOpenIn(save, save.stage)) save.stage = DEFAULT_STAGE;
   save.endless = data.endless === true && save.cleared.includes(save.stage);
+  // (Only now is it known whose soldiers a line can be about.)
+  save.forge = readForge(data.forge, save.cleared);
   return save;
 }
 
@@ -383,6 +386,10 @@ export function meritFor(report: RunReport, firstWin: boolean): MeritLine[] {
   if (mul !== 1) {
     const sum = lines.reduce((total, l) => total + l.amount, 0);
     lines.push({ label: "戰場加成", amount: Math.floor(sum * (mul - 1)) });
+  }
+  if (report.spoils) {
+    const sum = lines.reduce((total, l) => total + l.amount, 0);
+    lines.push({ label: "裝備詞墜", amount: Math.floor(sum * report.spoils) });
   }
   return lines.filter((l) => l.amount > 0);
 }
@@ -684,9 +691,35 @@ export class Progress {
     const full = storedPieces(forge).length >= FORGE.room;
     if (gearDef(id).level > forge.level || full || !this.affords(cost)) return null;
     this.pay(cost);
-    const piece = keepPiece(forge, { id, quality: rollQuality(forge.level, rng) });
+    const quality = rollQuality(forge.level, rng);
+    const affixes = rollAffixes(quality, rng, openFactions(this.data.cleared));
+    const piece = keepPiece(forge, { id, quality, affixes });
     this.save();
     return piece;
+  }
+
+  /**
+   * 重鑄: pay for a few other lines to choose from in place of line `line` of piece `no`; null if there is
+   * no such line, or not enough to pay. Whoever takes none of them (`setAffix`) keeps what was there.
+   */
+  reforgeGear(no: number, line: number, rng: Rng = Math.random): Affix[] | null {
+    const { forge, cleared } = this.data;
+    const piece = pieceOf(forge, no);
+    if (!piece?.affixes[line]) return null;
+    const cost = FORGE.reforge[piece.quality];
+    if (!this.affords(cost)) return null;
+    this.pay(cost);
+    this.save();
+    return otherAffixes(piece.affixes, line, piece.quality, FORGE.others, rng, openFactions(cleared));
+  }
+
+  /** Line `line` of piece `no` says `affix` from now on. */
+  setAffix(no: number, line: number, affix: Affix): boolean {
+    const piece = pieceOf(this.data.forge, no);
+    if (!piece?.affixes[line]) return false;
+    piece.affixes = piece.affixes.with(line, affix);
+    this.save();
+    return true;
   }
 
   /** Wear piece `no` in its slot, in place of the one there. */
@@ -883,7 +916,7 @@ export class Progress {
     const legacy = bookBanner(d.legacies, report.stage, report.legacy, report.seconds);
     const rival = bookRival(d.rivals, report, rng);
     if (rival.beaten) lines.push({ label: "雪恥", amount: spoilsOf(rival.beaten.level).merit });
-    const loot = lootOf(report, rng);
+    const loot = lootOf(report, rng, openFactions(d.cleared));
     const { level, iron, made } = d.forge;
     for (const { pay } of [{ pay: loot }, ...bounties]) {
       d.forge.iron += pay.iron;
