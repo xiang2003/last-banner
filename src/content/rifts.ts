@@ -7,7 +7,7 @@ import type { StageLook } from "./stages";
  * battlefield stands still meanwhile. What goes on there is in game/rift, how it looks in
  * render/RiftView.
  */
-export type RiftId = "lilliput" | "hunt" | "dream" | "snowball" | "chess" | "maze";
+export type RiftId = "lilliput" | "hunt" | "dream" | "snowball" | "chess" | "maze" | "overlord";
 
 export const RIFT = {
   /** When it tears open (s), give or take `jitter`; in endless mode again after so long. */
@@ -216,9 +216,73 @@ export const RIFTS: Readonly<Record<RiftId, RiftDef>> = {
     },
     scenery: { kinds: [], grade: { desaturate: 0, tint: [1, 1, 1] }, clearRadius: 4 },
   },
+  overlord: {
+    name: "換你當王",
+    goal: "這次你是魔王！把來討伐你的每一個你打飛",
+    counts: "打飛",
+    master: true,
+    marks: [7, 13, 18],
+    look: {
+      sky: 0x2a0c16,
+      ambient: [0xffc0a8, 0x5a2a3a],
+      sun: 0xffd0a0,
+      floor: ["#4a2a34", "#43252e", "#54303b", "#3b2029", "#5f3843"],
+      specks: ["#a04a46", "#2c161e"],
+      stones: { color: 0x5a3a44, shape: "shard" },
+    },
+    scenery: {
+      kinds: [
+        {
+          models: [...range("DeadTree", 10), ...range("Willow_Dead", 5)],
+          density: 5,
+          height: [3, 5.4],
+          spacing: 5,
+        },
+        { models: range("Rock", 7), density: 12, height: [0.5, 1.6], spacing: 1.6, tilt: 0.6 },
+      ],
+      grade: { desaturate: 0.85, tint: [1.25, 0.66, 0.72] },
+      clearRadius: 5,
+    },
+  },
 };
 
 export const RIFT_IDS = Object.keys(RIFTS) as RiftId[];
+
+/** 換你當王: the hero is the battlefield's master, and those who come for him are the hero, many times over. */
+export const OVERLORD = {
+  /** So many of them at a time, from so far off (m). */
+  foes: 7,
+  from: 11,
+  /** They keep this far from him (m), run so fast, and faster from a blow (m/s); so much room each needs (m). */
+  keeps: 4.4,
+  pace: 3.7,
+  flees: 4.4,
+  room: 1.3,
+  /**
+   * Seconds until one sees where a blow will land; seconds until one dares to come close, though not before
+   * his face (the cosine they are shy of); how close (m).
+   */
+  slow: [0.18, 0.42] as [number, number],
+  dares: [2.6, 5.6] as [number, number],
+  shy: 0.3,
+  stings: 1.7,
+  /** He strikes every so often (s), and later by so much whenever one of them strikes him. */
+  every: 1.05,
+  shaken: 0.2,
+  /** Ahead of him, so far and so wide (m), foretold so long (s); every so many times all round him. */
+  fist: { ahead: 2.2, wide: 2.7, warn: 0.6 },
+  sweep: { every: 3, wide: 3.7, warn: 0.75 },
+  /** He has grown, and walks as fast as the hero: his steps are quicker by this much. */
+  grown: 1.4,
+  strides: 1.6,
+  /** Whoever is hit flies so long (s), so high and so far (m); the next one comes after so long (s). */
+  flies: 0.75,
+  high: 3.2,
+  far: 5.5,
+  again: 1.1,
+  /** So many of the banners they leave stay. */
+  flags: 18,
+} as const;
 
 /** 鬼影迷宮: the maze, its lights and its four ghosts. */
 export const MAZE = {

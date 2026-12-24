@@ -421,6 +421,7 @@ async function main(): Promise<void> {
   // 異界裂縫: another floor, light and scenery, far off from the battlefield.
   const riftView = new RiftView(session.rift, swarm, hero);
   scene.add(riftView.group);
+  riftView.wear(heroAsset);
   const worlds = new Map<RiftId, THREE.Object3D>();
   /** What stands in world `id`; built while the rift to it is open. */
   const worldScenery = (id: RiftId): THREE.Object3D | undefined => {
@@ -492,6 +493,7 @@ async function main(): Promise<void> {
     heroAsset = asset;
     hero.setModel(heroAsset);
     omenView.wear(heroAsset);
+    riftView.wear(heroAsset);
     inMenus(hero.object);
   };
 

@@ -161,4 +161,21 @@ export const RIFT_ICONS: Readonly<Record<RiftId, PixelArt>> = {
     ],
     palette: { k: OUTLINE, c: 0x7ae0ff, s: 0x3a9cdc, w: 0xffffff, b: 0x1c2a7a },
   },
+  // A crown on a head with red eyes.
+  overlord: {
+    rows: [
+      "k....k....k",
+      "yk..kyk..ky",
+      "kyk.kyk.kyk",
+      "kyykyyykyyk",
+      "kyyyyryyyyk",
+      ".kkkkkkkkk.",
+      ".kvddvddvk.",
+      ".kvdrdrdvk.",
+      ".kvdddddvk.",
+      "..kvdddvk..",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, y: 0xf0c040, r: 0xff4a3a, v: 0x8a5ad8, d: 0x3a2660 },
+  },
 };

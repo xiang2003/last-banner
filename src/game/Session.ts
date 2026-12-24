@@ -38,7 +38,7 @@ import {
 } from "../content/upgrades";
 import { BLESSINGS, floorHp, TOWER } from "../content/tower";
 import type { OmenId } from "../content/omens";
-import { RIFT } from "../content/rifts";
+import { RIFT, type RiftId } from "../content/rifts";
 import type { Effects } from "../render/Effects";
 import { rankEffects, rankName } from "../content/ranks";
 import { defaultRng, deriveSeed, seededRng, type Rng } from "../util/rng";
@@ -209,6 +209,9 @@ const STILL: MoveVector = { x: 0, z: 0 };
 const percent = (value = 0) => value / 100;
 const DEFS: readonly EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id]);
 const ANNOUNCE_TIME = 3.5;
+
+/** The worlds with the battlefield's own master in them, and nobody else who matters. */
+const KINGS: ReadonlySet<RiftId> = new Set<RiftId>(["dream", "overlord"]);
 
 /**
  * One run, from spawn to death or victory. Owns the rules and the order things happen in each
@@ -1291,8 +1294,8 @@ export class Session {
   /** The worst thing on the field: the stage's final boss, any other elite or boss, or neither. */
   foe(): "none" | "elite" | "final" {
     if (this.tower.phase === "fight") return "final";
-    // He walks in his own dream.
-    if (this.rift.inside) return this.rift.id === "dream" ? "final" : "none";
+    // He walks in his own dream; and his music is for whoever has his place.
+    if (this.rift.inside) return KINGS.has(this.rift.id) ? "final" : "none";
     const swarm = this.parts.swarm;
     let foe: "none" | "elite" = "none";
     for (const uid of this.tracked) {
