@@ -6,6 +6,7 @@ import { MENU_ICONS } from "../content/menuIcons";
 import { stageDef } from "../content/stages";
 import type { SoundSink } from "../feel/Feel";
 import type { Progress } from "../meta/Progress";
+import { onInstallable } from "../offline";
 import type { PortraitSource } from "../render/Portraits";
 import { artImage, chip, portrait } from "./art";
 import { button, clock, el } from "./dom";
@@ -21,6 +22,7 @@ export class TitleScreen {
   private readonly merit: HTMLDivElement;
   private readonly dailyButton: HTMLButtonElement;
   private readonly updates: UpdateLog;
+  private installer?: HTMLButtonElement;
 
   constructor(
     parent: HTMLElement,
@@ -48,6 +50,19 @@ export class TitleScreen {
     });
     log.prepend(artImage(MENU_ICONS.scroll, "chip-icon"));
     board.opener(corner);
+    // 安裝: only while the browser would do it.
+    onInstallable((install) => {
+      this.installer?.remove();
+      this.installer = undefined;
+      if (!install) return;
+      const b = button(corner, "menu-button small", "安裝", () => {
+        const how = install();
+        if (how) b.lastChild!.textContent = how;
+      });
+      this.installer = b;
+      this.installer.title = "加到主畫面：全螢幕，沒有網路也能玩";
+      this.installer.prepend(artImage(MENU_ICONS.install, "chip-icon"));
+    });
 
     window.addEventListener("keydown", (e) => {
       if (!this.visible) return;

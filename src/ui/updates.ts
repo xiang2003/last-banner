@@ -25,6 +25,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "1.32.0",
+    date: "2026-12-24",
+    name: "隨身帶著走",
+    news: [
+      { art: MENU_ICONS.pad, text: "插上手把就能玩：搖桿走動，A 選取" },
+      { art: MENU_ICONS.install, text: "按「安裝」放到主畫面，全螢幕開" },
+      { art: MENU_ICONS.tent, text: "沒有網路也能玩：裝好後全部存著" },
+    ],
+  },
+  {
     version: "1.31.0",
     date: "2026-12-24",
     name: "皮影戲",

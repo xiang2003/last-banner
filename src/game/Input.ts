@@ -24,6 +24,8 @@ export class Input {
   private readonly stick = { id: -1, ox: 0, oy: 0, x: 0, y: 0 };
   private readonly base: HTMLDivElement;
   private readonly knob: HTMLDivElement;
+  /** A gamepad's stick, if there is one. */
+  pad: Readonly<MoveVector> = { x: 0, z: 0 };
   /** A short touch or click on the picture that did not pull at the stick (window coordinates). */
   onTap: ((x: number, y: number) => void) | null = null;
 
@@ -91,8 +93,8 @@ export class Input {
   }
 
   read(out: MoveVector): MoveVector {
-    let x = this.axis(RIGHT) - this.axis(LEFT);
-    let z = this.axis(DOWN) - this.axis(UP);
+    let x = this.axis(RIGHT) - this.axis(LEFT) + this.pad.x;
+    let z = this.axis(DOWN) - this.axis(UP) + this.pad.z;
     if (this.stick.id !== -1) {
       x += this.stick.x;
       z += this.stick.y;

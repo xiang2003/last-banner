@@ -10,6 +10,8 @@ export interface Lesson {
   keys: string;
   /** The same on a touch screen. */
   touch: string;
+  /** The same with a gamepad, where that is not what it is with keys. */
+  pad?: string;
   /** Shown on the open draft's screen, above its cards, instead of over the battlefield. */
   draft?: boolean;
   /** Stays at least this long (seconds), so a hint done at once does not just flicker. */
@@ -23,6 +25,7 @@ export const LESSONS: Readonly<Record<LessonId, Lesson>> = {
     title: "移動",
     keys: "按 WASD 或方向鍵走動。攻擊會自動發動，你只要閃開敵人",
     touch: "按住畫面任何地方拖曳走動。攻擊會自動發動，你只要閃開敵人",
+    pad: "推左搖桿走動。攻擊會自動發動，你只要閃開敵人",
     min: 1.5,
     max: 30,
   },
@@ -37,6 +40,7 @@ export const LESSONS: Readonly<Record<LessonId, Lesson>> = {
     title: "選一張強化",
     keys: "時間已暫停，慢慢看。點一張卡，或按卡片右上角的數字",
     touch: "時間已暫停，慢慢看。點一張卡就會拿到",
+    pad: "時間已暫停，慢慢看。推左搖桿選一張，按 A 拿下",
     draft: true,
     min: 0,
     max: Infinity,
@@ -53,6 +57,7 @@ export const LESSONS: Readonly<Record<LessonId, Lesson>> = {
     title: "切換陣形",
     keys: "按空白鍵：盾牆貼身保護你，散開則打得更遠、更快",
     touch: "點右下角的陣形按鈕：盾牆貼身保護你，散開則打得更遠、更快",
+    pad: "按 A：盾牆貼身保護你，散開則打得更遠、更快",
     min: 1.5,
     max: 20,
   },

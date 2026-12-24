@@ -284,6 +284,44 @@ export const MENU_ICONS = {
     palette: { f: OUTLINE },
   },
   /** An entry of the codex not met yet. */
+  pad: {
+    rows: [
+      "..kkkkkkkk..",
+      ".kggggggggk.",
+      "kggwggggrggk",
+      "kgwwwggbgygk",
+      "kggwggggcggk",
+      "kggggggggggk",
+      "kggkkkkkkggk",
+      "kgk......kgk",
+      ".k........k.",
+    ],
+    palette: {
+      k: OUTLINE,
+      g: 0x8a86a0,
+      w: 0xf0ead8,
+      r: 0xffc048,
+      b: 0x62a8f0,
+      y: 0xf07a50,
+      c: 0x7ad86a,
+    },
+  },
+  // An arrow into a tray: keep it here.
+  install: {
+    rows: [
+      "...kkkk...",
+      "...kwwk...",
+      "...kwwk...",
+      ".kkkwwkkk.",
+      ".kwwwwwwk.",
+      "..kwwwwk..",
+      "kkkkwwkkkk",
+      "ktkkkkkktk",
+      "kttttttttk",
+      "kkkkkkkkkk",
+    ],
+    palette: { k: OUTLINE, w: 0x9fe07a, t: 0xc8a060 },
+  },
   unknown: {
     rows: [
       "..kkkkk..",
