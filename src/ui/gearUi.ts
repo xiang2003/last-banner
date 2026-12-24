@@ -1,6 +1,7 @@
 import { QUALITIES, gearDef, type WornGear } from "../content/gear";
 import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import type { Loot } from "../meta/forge";
+import { affixFaces } from "./affixUi";
 import { artImage, chip } from "./art";
 import { el } from "./dom";
 
@@ -34,5 +35,6 @@ export function lootLine(parent: HTMLElement, { iron, core, pieces }: Loot): voi
     gearTile(got, piece);
     const name = el(got, "span", "gear-name", gearName(piece));
     name.dataset.quality = String(piece.quality);
+    affixFaces(got, piece.affixes);
   }
 }

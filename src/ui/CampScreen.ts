@@ -124,7 +124,11 @@ export class CampScreen {
       this.chosen.set(this.shelfKey, id);
     });
     this.page = el(panel, "div", "camp-page");
-    this.saves = new SaveBox(progress, () => this.render());
+    this.saves = new SaveBox(progress, () => {
+      // (Another save has other pieces.)
+      this.shop.bench = null;
+      this.render();
+    });
     this.shop = {
       progress,
       portraits,
@@ -144,6 +148,28 @@ export class CampScreen {
         this.render();
         this.showcase.reveal();
         this.shop.fresh = 0;
+      },
+      bench: null,
+      lay: (bench) => {
+        this.shop.bench = bench;
+        this.sound?.play("uiMove");
+        this.render();
+      },
+      reforge: () => {
+        const { bench } = this.shop;
+        const others = bench && progress.reforgeGear(bench.no, bench.line);
+        if (!others) return;
+        this.sound?.play("forge");
+        this.shop.bench = { ...bench, others };
+        this.render();
+      },
+      settle: (affix) => {
+        const { bench } = this.shop;
+        if (!bench) return;
+        progress.setAffix(bench.no, bench.line, affix);
+        this.sound?.play("uiPick");
+        this.shop.bench = null;
+        this.render();
       },
     };
 

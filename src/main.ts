@@ -13,6 +13,7 @@ import {
   type SoldierDef,
   type SoldierId,
 } from "./content/army";
+import { bonusOf } from "./content/affixes";
 import type { RunBoosts } from "./content/armory";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { dailyBoosts, dayKey } from "./content/daily";
@@ -629,7 +630,11 @@ async function main(): Promise<void> {
     heroes.hide();
     stages.hide();
     campground.leave();
+    // The daily challenge brings its own camp: full, whatever the player has.
+    const boosts = runMode.daily ? dailyBoosts() : progress.boosts();
     const needs = needsOf(id, stageId, endless);
+    // (Those the equipment sends along stand there from the first moment.)
+    needs.soldiers = [...needs.soldiers, ...bonusOf(boosts.gear).squires.keys()];
     if (!assets.ready(needs)) {
       mode = "loading";
       loading.show(`前往${STAGES[stageId].name}…`, () => assets.progress(needs));
@@ -644,8 +649,6 @@ async function main(): Promise<void> {
     mode = "run";
     wearHero(id);
     dressStage(stageId);
-    // The daily challenge brings its own camp: full, whatever the player has.
-    const boosts = runMode.daily ? dailyBoosts() : progress.boosts();
     gearView.wear(boosts.gear);
     assets.wantSoldiers(recruitable(id, boosts));
     tutorial.reset();

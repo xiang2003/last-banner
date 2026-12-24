@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { bonusOf, fusedBonus, type GearBonus } from "../content/affixes";
 import { GEAR_RULES, gearValues, type GearSlot, type GearValues, type WornGear } from "../content/gear";
 import { ARMY, BASE_FACTIONS, type FactionId, type SoldierId } from "../content/army";
 import { NO_BOOSTS, type RunBoosts } from "../content/armory";
@@ -62,6 +63,8 @@ import type { MoveVector } from "./Input";
 import { wading } from "./squeeze";
 import { Secrets, type SecretEvent } from "./Secrets";
 import { FusionWatch, type Remnant } from "./fusion";
+import { HonedSkill } from "./HonedSkill";
+import type { TurnContext } from "./turns";
 import { Colossus } from "./colossus/Colossus";
 import { Challenge } from "./generals/Challenge";
 import { Generals } from "./generals/Generals";
@@ -86,9 +89,9 @@ import {
   type Offer,
 } from "./progression";
 import { Tower, type TowerRecord } from "./tower/Tower";
-import { createWeapon, type CombatContext, type Weapon } from "./weapons";
+import type { Weapon } from "./weapons";
 import { createEvolved } from "./weapons/evolved";
-import { createFused } from "./weapons/fused";
+import { formed } from "./weapons/formed";
 
 /** The kinds of randomness a run keeps apart (see Session.seed). */
 const RUN_STREAMS = ["spawn", "hazard", "combat", "loot", "curse", "fusion", "duel"] as const;
@@ -197,6 +200,8 @@ export interface RunReport {
   legacy?: LegacyRecord;
   /** 宿敵: how the run went about the one who waited here, and who may be the next. */
   rival?: RivalRecord;
+  /** 詞墜: the share of its merit the equipment adds. */
+  spoils?: number;
 }
 
 /** What sets a run apart from a plain one on its stage: a banner rank, or the day's challenge. */
@@ -319,6 +324,11 @@ export class Session {
   private readonly remnants = new Map<string, { slot: WeaponId; weapon: Weapon }>();
   /** What a weapon's healing is worth now (a 殘響 heals less). */
   private healShare = 1;
+  /** 詞墜: what the lines of the equipment worn come to, and the skills they have changed (by slot). */
+  bonus: GearBonus = bonusOf([]);
+  private readonly honed = new Map<WeaponId, HonedSkill>();
+  /** 奇效: when all the experience next comes flying. */
+  private lodestoneAt = 0;
   /** The hero's weapon damage multiplier (endless mode's might). */
   private weaponDamageMul = 1;
   /** Damage, and time in play, per weapon, awakening and soldier type this run. */
@@ -379,7 +389,7 @@ export class Session {
   private rolled: DraftKind = "upgrade";
   /** Called after every restart (the feel layer drops what was playing). */
   onRestart?: () => void;
-  private readonly ctx: CombatContext;
+  private readonly ctx: TurnContext;
   private readonly bossCtx: BossContext;
   /**
    * The session's seed: every run draws from streams derived from it (and the run's number), one per
@@ -441,7 +451,7 @@ export class Session {
           this.omens.heard(...moment);
         },
       },
-      heal: (amount) => parts.hero.heal(amount * this.healShare),
+      heal: (amount) => parts.hero.heal(amount * this.healShare * (this.ctx.power ?? 1)),
       gems: parts.gems,
       hazards: this.hazards,
       heroX: 0,
@@ -450,6 +460,8 @@ export class Session {
       areaMul: 1,
       cooldownMul: 1,
       rng: this.stream("combat"),
+      commonHp: 1,
+      gem: (x, z, worth) => parts.gems.drop(x, z, worth * BALANCE.xp.gemValue),
     };
     this.bossCtx = {
       swarm: parts.swarm,
@@ -713,11 +725,11 @@ export class Session {
       invulnerableFor: BALANCE.hero.invulnerableFor,
       regen: BALANCE.hero.regen,
     });
-    hero.maxHpMul = boosts.heroHpMul;
     army.setHeroEmblem(def.emblem);
     army.heroGuard = def.guard ?? null;
     army.heroBanner = def.banner ?? null;
     this.dress(boosts.gear);
+    hero.maxHpMul = boosts.heroHpMul * this.bonus.stats.life;
     this.mounts.bring(boosts.steed);
     this.frenzyUntil = 0;
     this.frenzyKills = 0;
@@ -727,8 +739,8 @@ export class Session {
     // (The hero's own people always come.)
     this.loadout.factions = new Set([...BASE_FACTIONS, ...boosts.factions, def.emblem]);
     this.loadout.soldiers = new Set(boosts.soldiers);
-    this.rerolls = boosts.rerolls;
-    this.banishes = boosts.banishes;
+    this.rerolls = boosts.rerolls + this.bonus.rerolls;
+    this.banishes = boosts.banishes + this.bonus.banishes;
     this.stillWeapons();
     this.weapons.clear();
     this.remnants.clear();
@@ -760,6 +772,8 @@ export class Session {
     this.xp.reset();
     this.loadout.reset(def.weapon);
     if (def.startSoldier) this.loadout.roster.recruit(def.startSoldier);
+    for (const [id, levels] of this.bonus.taught) this.loadout.teach(id, levels);
+    for (const [id, n] of this.bonus.squires) for (let k = 0; k < n; k++) this.loadout.roster.recruit(id);
     this.loadout.endless = endless;
     this.syncLoadout();
     this.state = "playing";
@@ -827,6 +841,12 @@ export class Session {
   private dress(worn: readonly WornGear[]): void {
     const { hero, army, swarm } = this.parts;
     const { fortune, hunter, martyr, phoenix, recoil } = (this.gear = gearValues(worn));
+    const { bonds, skills, lodestone } = (this.bonus = bonusOf(worn));
+    for (const honed of this.honed.values()) honed.clear(this.ctx);
+    this.honed.clear();
+    army.bonds = bonds;
+    this.loadout.favoured = new Set(skills.keys());
+    this.lodestoneAt = this.parts.time.value + lodestone;
     this.chargeAt = this.recoilAt = 0;
     this.ctx.echoedAt = undefined;
     this.loadout.chestLuck = percent(fortune);
@@ -899,6 +919,7 @@ export class Session {
         ? this.tower.hurt
         : this.stage.hurtMul * (this.endless ? endlessHurtMul(this.elapsed) : 1)) *
       this.rankHurt *
+      this.bonus.stats.guard *
       (this.stands ? 1 - percent(this.gear.bulwark) : 1);
     this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
     const elsewhere = this.tower.inside || this.rift.inside;
@@ -1000,6 +1021,7 @@ export class Session {
         this.ctx.heroX = hx;
         this.ctx.heroZ = hz;
         this.ctx.now = now;
+        this.ctx.commonHp = this.commonHp;
         // 餘波: the hero's weapons knock enemies back harder (soldiers' blows are not touched).
         swarm.extraKnockback = this.loadout.isAwakened("area") ? AWAKEN.area.knockback : 0;
         swarm.sourceKind = "weapon";
@@ -1040,6 +1062,11 @@ export class Session {
           this.parts.cues?.emit("gravity", hx, hz);
           this.gravityAt = now + AWAKEN.magnet.every;
         }
+        if (this.bonus.lodestone > 0 && now >= this.lodestoneAt) {
+          this.magnetAll();
+          this.parts.cues?.emit("gravity", hx, hz);
+          this.lodestoneAt = now + this.bonus.lodestone;
+        }
       }
     }
     if (this.state === "playing" && !away) {
@@ -1064,6 +1091,7 @@ export class Session {
       const levels = gained > 0 ? this.xp.add(gained * this.xpMul) : 0;
       if (gained > 0) this.parts.cues?.emit("gemPickup", hx, hz, 0, gained);
       if (levels > 0) this.parts.cues?.emit("levelUp", hx, hz, 0, this.xp.level);
+      if (levels > 0 && this.bonus.renew > 0) hero.heal(hero.maxHp * this.bonus.renew * levels);
       for (let l = this.xp.level - levels + 1; l <= this.xp.level; l++)
         this.drafts.push(draftKindAt(l, this.heroDef.recruitEvery));
       for (let k = 0; k < opened; k++) this.drafts.push("chest");
@@ -1084,6 +1112,7 @@ export class Session {
       if (opened > 0) {
         this.magnetAll();
         hero.heal(hero.maxHp * BALANCE.chest.heal);
+        if (this.bonus.trumpet) army.raiseFallen(ARMY.reviveHp);
       }
       if (this.won) {
         this.state = "won";
@@ -1266,6 +1295,7 @@ export class Session {
       rifts: [...this.rift.past],
       legacy: this.legacy.record(fell ? { hero: this.heroId, seconds: this.elapsed } : null),
       rival: this.vendetta.record(famous ? this.weaponsByDamage() : null),
+      spoils: this.mode.daily ? 0 : this.bonus.stats.spoils - 1,
     };
   }
 
@@ -1870,11 +1900,13 @@ export class Session {
     if (slot === this.tower.stolen || this.omens.silent) return;
     const { swarm } = this.parts;
     const multi = MULTI_SHOT_WEAPONS.has(w.id);
-    this.ctx.extraShots = multi ? this.extraShots : 0;
+    const honed = this.honed.get(slot);
+    this.ctx.extraShots = multi ? this.extraShots + (honed?.cast.shots ?? 0) : 0;
     swarm.damageMul = this.weaponDamageMul * mul * (multi ? this.shotDamageMul : 1);
     swarm.source = source;
     swarm.damageType = MAGIC_WEAPONS.has(w.id) ? "magic" : "physical";
-    w.update(own, this.ctx);
+    if (honed) honed.wield(w, own, this.ctx);
+    else w.update(own, this.ctx);
     this.meter.tick("weapon", source, dt);
   }
 
@@ -1882,6 +1914,32 @@ export class Session {
   private stillWeapons(only?: WeaponId | null): void {
     for (const [slot, w] of this.weapons) if (!only || slot === only) w.clear(this.ctx);
     for (const { slot, weapon } of this.remnants.values()) if (!only || slot === only) weapon.clear(this.ctx);
+    for (const [slot, honed] of this.honed) if (!only || slot === only) honed.clear(this.ctx);
+  }
+
+  /** 詞墜: what the lines worn make of each skill the hero has just now. */
+  private syncHoned(): void {
+    const { skills } = this.bonus;
+    if (skills.size === 0) return;
+    for (const [slot, honed] of this.honed) {
+      if (this.weapons.get(slot) && this.weapons.get(slot)!.fusion === honed.fusion) continue;
+      honed.clear(this.ctx);
+      this.honed.delete(slot);
+    }
+    const { swarm, time, effects, army } = this.parts;
+    for (const [slot, w] of this.weapons) {
+      let honed = this.honed.get(slot);
+      if (!honed) {
+        // A skill made of two carries the lines of both.
+        const made = w.fusion ? fusionDef(w.fusion).needs.weapons : [slot];
+        const bonus = fusedBonus(made.map((id) => skills.get(id)));
+        if (!bonus) continue;
+        honed = new HonedSkill(bonus, w.fusion, { swarm, time, effects, champion: () => army.champion });
+        this.honed.set(slot, honed);
+      }
+      const others = [...this.remnants.values()].flatMap((r) => (r.slot === slot ? [r.weapon] : []));
+      honed.match([w, ...others], this.ctx);
+    }
   }
 
   /** Make the 殘響 match the loadout. */
@@ -1916,19 +1974,24 @@ export class Session {
         weapon = undefined;
       }
       if (!weapon) {
-        weapon = fusion ? createFused(fusion) : form ? createEvolved(form) : createWeapon(id);
+        weapon = formed({ id, form, fusion });
         this.weapons.set(id, weapon);
       }
       weapon.level = level;
     }
     this.syncRemnants();
+    this.syncHoned();
+    const lines = this.bonus.stats;
     const stats = this.loadout.passiveStats();
     const { hero, army } = this.parts;
     army.sync(this.loadout.roster, hero.position.x, hero.position.z, how);
     army.setUpgrades({
-      hpMul: stats.soldierHpMul * this.boosts.soldierHpMul,
+      hpMul: stats.soldierHpMul * this.boosts.soldierHpMul * lines.stout,
       damageMul:
-        stats.soldierDamageMul * this.boosts.soldierDamageMul * (this.heroDef.banner?.soldierDamageMul ?? 1),
+        stats.soldierDamageMul *
+        this.boosts.soldierDamageMul *
+        (this.heroDef.banner?.soldierDamageMul ?? 1) *
+        lines.troops,
       respawnMul: stats.respawnMul * this.boosts.respawnMul * (1 - percent(this.gear.unyielding)),
       brace: this.loadout.isAwakened("armory"),
       drill: this.loadout.isAwakened("drill"),
@@ -1936,8 +1999,7 @@ export class Session {
       attackSpeedMul: stats.soldierAttackSpeedMul,
       horn: this.loadout.isAwakened("warhorn"),
     });
-    this.baseSpeedMul = stats.moveSpeedMul;
-    hero.speedMul = stats.moveSpeedMul;
+    this.baseSpeedMul = hero.speedMul = stats.moveSpeedMul * lines.pace;
     hero.setMaxHpBonus(stats.maxHpBonus);
     hero.armor = stats.armor + (this.heroDef.steadfast?.armor ?? 0);
     hero.regen = BALANCE.hero.regen + stats.regen;
@@ -1948,16 +2010,17 @@ export class Session {
     hero.overflowShield = awake("regen") ? AWAKEN.regen.maxShield : 0;
     this.ctx.echoChance = (awake("haste") ? AWAKEN.haste.chance : 0) + percent(this.gear.echo);
     this.lifesteal = stats.lifesteal;
-    this.critChance = stats.critChance;
+    this.critChance = stats.critChance + lines.keen;
     this.critMul = awake("keen") ? AWAKEN.keen.critMul : CRIT.mul;
     this.extraShots = stats.extraShots + (awake("multicast") ? AWAKEN.multicast.extraShots : 0);
     this.shotDamageMul = stats.shotDamageMul;
     this.xpMul = stats.xpMul * (1 + percent(this.gear.wisdom));
-    this.ctx.areaMul = stats.areaMul;
+    this.ctx.areaMul = stats.areaMul * lines.reach;
     const def = this.heroDef;
-    this.weaponDamageMul = stats.damageMul * (def.banner?.weaponDamageMul ?? def.weaponDamageMul ?? 1);
-    this.baseCooldownMul = stats.cooldownMul;
-    this.ctx.cooldownMul = stats.cooldownMul;
-    this.pickupRadius = BALANCE.hero.pickupRadius * stats.pickupRadiusMul * this.boosts.pickupMul;
+    this.weaponDamageMul =
+      stats.damageMul * (def.banner?.weaponDamageMul ?? def.weaponDamageMul ?? 1) * lines.power;
+    this.baseCooldownMul = this.ctx.cooldownMul = stats.cooldownMul * lines.haste;
+    this.pickupRadius =
+      BALANCE.hero.pickupRadius * stats.pickupRadiusMul * this.boosts.pickupMul * lines.grasp;
   }
 }

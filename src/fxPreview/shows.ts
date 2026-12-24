@@ -20,6 +20,8 @@ import { RIFT_ICON, RIFT_ICONS } from "../content/riftIcons";
 import { RIFT_IDS, RIFTS, type RiftId } from "../content/rifts";
 import { RELICS } from "../content/relics";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
+import { TURN_IDS, TURNS, type TurnId } from "../content/affixes";
+import { TURN_ICONS } from "../content/affixIcons";
 import type { CueName } from "../game/cues";
 
 /**
@@ -51,6 +53,8 @@ export interface Show {
   weapon?: { id: WeaponId; form?: FormId };
   /** Or a fused skill of theirs. */
   fusion?: FusionId;
+  /** 質變: what a line of the equipment has made of the weapon. */
+  turn?: TurnId;
   /** An omen that holds here, over and over (it needs soldiers too). */
   omen?: OmenId;
   /** A giant that kneels here and is ridden, over and over (it needs soldiers too). */
@@ -125,6 +129,36 @@ function soldierShow(id: SoldierId): Show {
     crowd: 18,
   };
 }
+
+/** 質變: each on a skill that shows it well. */
+const TURNED: Readonly<Record<TurnId, WeaponId>> = {
+  frost: "whirl",
+  storm: "axe",
+  blaze: "lance",
+  burst: "arcane",
+  vortex: "holy",
+  leech: "shield",
+  legion: "whirl",
+  giant: "fireball",
+  volley: "frost",
+  gold: "chain",
+};
+
+const TURNED_SKILLS: Section = {
+  id: "turns",
+  name: "詞墜質變",
+  icon: TURN_ICONS.vortex,
+  shows: TURN_IDS.map((turn) => ({
+    id: `turn-${turn}`,
+    name: `${TURNS[turn].name}・${WEAPONS[TURNED[turn]].name}`,
+    text: `${TURNS[turn].text}。`,
+    icon: TURN_ICONS[turn],
+    weapon: { id: TURNED[turn] },
+    turn,
+    ...(turn === "legion" && { soldiers: ["footman"] }),
+    crowd: CROWD,
+  })),
+};
 
 /** The same moment over and over. */
 const loop = (every: number, ...list: Beat[]) => ({ every, list });
@@ -489,6 +523,7 @@ export function sections(): Section[] {
     { id: "mounts", name: "坐騎", icon: HORSESHOE, shows: [...MOUNT_IDS.map(mountShow), STEED_SHOW] },
     { id: "generals", name: "降將", icon: WHITE_FLAG, shows: GENERAL_IDS.map(generalShow) },
     { id: "gear", name: "裝備", icon: GEAR_ICONS.unyielding, shows: QUALITIES.map(outfitShow) },
+    TURNED_SKILLS,
     { id: "omens", name: "天降異象", icon: OMEN_ICONS.eclipse, shows: OMEN_IDS.map(omenShow) },
     { id: "rifts", name: "異界裂縫", icon: RIFT_ICON, shows: RIFT_IDS.map(riftShow) },
     {

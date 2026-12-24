@@ -4,7 +4,7 @@ import type { CueName } from "../cues";
 import { densest } from "./evolved/targeting";
 import { nextCooldown, shots, type CombatContext, type Weapon } from "./Weapon";
 
-const MAX_AXES = 16;
+const MAX_AXES = 32;
 /** Enemies one axe remembers having cut on its current leg (it pierces, but cuts each once a leg). */
 const AXE_HITS = 48;
 const HEIGHT = 0.8;

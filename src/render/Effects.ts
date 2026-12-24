@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { CONFIG } from "../config";
+import type { TurnId } from "../content/affixes";
 import type { Hazard } from "../game/Hazards";
+import { dyedLook, dyedTone, TURN_TONES } from "./turnTones";
 import { land } from "./vfx/landings";
 import { vfxUniforms } from "./vfx/InstanceRing";
 import { MARK, Marks, markMaterial, type MarkOptions } from "./vfx/Marks";
@@ -25,6 +27,8 @@ const ECHOES = [
   [0.45, 1, 0.95, 0.65],
   [0.95, 0.8, 0.85, 0.35],
 ] as const;
+/** The hero's own place, seen from the hero. */
+const HERE = [0, 0] as const;
 /** Seconds a held aura takes to come and go. */
 const AURA_FADE = 0.35;
 
@@ -59,6 +63,11 @@ export class Effects {
   readonly group = new THREE.Group();
   /** Share of the particles really thrown (the power saver asks for fewer). */
   density = 1;
+
+  /** 質變: the turn whose colour all that is drawn just now takes on (null: its own). */
+  dye: TurnId | null = null;
+  /** 軍魂: who casts what is drawn just now, if not the hero. */
+  caster: { readonly x: number; readonly z: number } | null = null;
 
   private readonly uniforms = vfxUniforms();
   private readonly lasting: Marks;
@@ -218,6 +227,7 @@ export class Effects {
     options?: MarkOptions,
   ): void {
     const pool = life + (options?.delay ?? 0) > LASTING ? this.lasting : this.quick;
+    tone = dyedTone(tone, this.dye);
     if (options?.follow) {
       x -= this.heroX;
       z -= this.heroZ;
@@ -230,6 +240,7 @@ export class Effects {
    * softly. `id` tells one from another.
    */
   aura(id: string, shape: number, radius: number, tone: Tone, options: MarkOptions = {}): void {
+    if (this.caster) return;
     let aura = this.auras.get(id);
     if (!aura) {
       const seeded = { ...options, follow: true, seed: Math.random() };
@@ -239,6 +250,7 @@ export class Effects {
     }
     aura.held = true;
     aura.radius = radius;
+    aura.tone = dyedTone(tone, this.dye);
   }
 
   /** An enemy's blow lands: what it looks like is by whose hand it is (vfx/landings.ts). */
@@ -276,6 +288,7 @@ export class Effects {
     delay = 0,
   ): void {
     const n = this.many(count);
+    look = dyedLook(look, this.dye);
     for (let k = 0; k < n; k++) {
       const a = heading + (((k + Math.random()) / n) * 2 - 1) * half;
       const v = speed * (0.4 + Math.random() * 0.6);
@@ -297,6 +310,7 @@ export class Effects {
     delay = 0,
   ): void {
     const n = this.many(count);
+    look = dyedLook(look, this.dye);
     for (let k = 0; k < n; k++) {
       const a = ((k + Math.random()) / n) * TAU;
       const c = Math.cos(a);
@@ -329,6 +343,7 @@ export class Effects {
     follow = false,
   ): void {
     const n = this.many(count);
+    look = dyedLook(look, this.dye);
     if (follow) {
       x -= this.heroX;
       z -= this.heroZ;
@@ -360,6 +375,7 @@ export class Effects {
     follow = false,
   ): void {
     const n = this.many(count);
+    look = dyedLook(look, this.dye);
     if (follow) {
       x -= this.heroX;
       z -= this.heroZ;
@@ -383,7 +399,7 @@ export class Effects {
     vz: number,
     delay = 0,
   ): void {
-    this.sparks.fly(look, this.time + delay, x, y, z, vx, vy, vz);
+    this.sparks.fly(dyedLook(look, this.dye), this.time + delay, x, y, z, vx, vy, vz);
   }
 
   // Lines of light.
@@ -400,7 +416,8 @@ export class Effects {
     width = 0.1,
     life = 0.25,
   ): void {
-    this.streaks.bolt(this.time, x1, y1, z1, x2, y2, z2, width, tone.bright, tone.base, life);
+    const { bright, base } = dyedTone(tone, this.dye);
+    this.streaks.bolt(this.time, x1, y1, z1, x2, y2, z2, width, bright, base, life);
   }
 
   /**
@@ -422,6 +439,7 @@ export class Effects {
       x -= this.heroX;
       z -= this.heroZ;
     }
+    const { bright, base } = dyedTone(tone, this.dye);
     this.streaks.arc(
       this.time + (options.delay ?? 0),
       x,
@@ -431,8 +449,8 @@ export class Effects {
       half,
       radius,
       width,
-      tone.bright,
-      tone.base,
+      bright,
+      base,
       life,
       0,
       options.follow,
@@ -459,7 +477,7 @@ export class Effects {
     const life = range / speed;
     const ox = x - Math.cos(heading) * r * 0.6;
     const oz = z - Math.sin(heading) * r * 0.6;
-    const { bright, base } = tone;
+    const { bright, base } = dyedTone(tone, this.dye);
     this.streaks.arc(this.time, ox, 0.6, oz, heading, 1.2, r, r * 0.75, bright, base, life, speed);
     // Two fainter ones on its heels.
     for (const [back, half, size, alpha] of ECHOES) {
@@ -487,24 +505,36 @@ export class Effects {
 
   /** A spear of light shot from one point to another. */
   thrust(x1: number, z1: number, x2: number, z2: number, tone: Tone, width = 0.22, life = 0.24): void {
-    this.streaks.thrust(this.time, x1, CHEST * 0.8, z1, x2, z2, width, tone.bright, tone.base, life);
+    const { bright, base } = dyedTone(tone, this.dye);
+    this.streaks.thrust(this.time, x1, CHEST * 0.8, z1, x2, z2, width, bright, base, life);
   }
 
   /** A steady beam from the hero to a point `dx`, `dz` away from them. */
   beam(dx: number, dz: number, tone: Tone, width: number, life: number): void {
     const y = CHEST * 0.8;
-    this.streaks.beam(this.time, 0, y, 0, dx, y, dz, width, tone.bright, tone.base, life, true);
+    const { bright, base } = dyedTone(tone, this.dye);
+    const [x, z] = this.hand;
+    this.streaks.beam(this.time, x, y, z, x + dx, y, z + dz, width, bright, base, life, true);
   }
 
   /** A jet of fire from the hero to a point `dx`, `dz` away from them, `width` to each side there. */
   jet(dx: number, dz: number, tone: Tone, width: number, life: number): void {
     const y = CHEST * 0.8;
-    this.streaks.jet(this.time, 0, y, 0, dx, y * 0.5, dz, width, tone.bright, tone.base, life, true);
+    const { bright, base } = dyedTone(tone, this.dye);
+    const [x, z] = this.hand;
+    this.streaks.jet(this.time, x, y, z, x + dx, y * 0.5, z + dz, width, bright, base, life, true);
+  }
+
+  /** Where whoever casts stands, from the hero. */
+  private get hand(): readonly [number, number] {
+    const { caster } = this;
+    return caster ? [caster.x - this.heroX, caster.z - this.heroZ] : HERE;
   }
 
   /** The ground torn open from one point to another. */
   rift(x1: number, z1: number, x2: number, z2: number, tone: Tone, width: number, life: number): void {
-    this.cracks.rift(this.time, x1, z1, x2, z2, width, tone.bright, tone.base, life);
+    const { bright, base } = dyedTone(tone, this.dye);
+    this.cracks.rift(this.time, x1, z1, x2, z2, width, bright, base, life);
   }
 
   /** A shaft of light from the sky, `width` half its thickness. */
@@ -522,18 +552,8 @@ export class Effects {
       x -= this.heroX;
       z -= this.heroZ;
     }
-    this.streaks.shaft(
-      born,
-      x,
-      z,
-      height,
-      width,
-      tone.bright,
-      tone.base,
-      life,
-      options.follow,
-      options.alpha,
-    );
+    const { bright, base } = dyedTone(tone, this.dye);
+    this.streaks.shaft(born, x, z, height, width, bright, base, life, options.follow, options.alpha);
   }
 
   // Things that stand, and things that fly.
@@ -550,6 +570,7 @@ export class Effects {
     delay = 0,
     lean = 0.35,
   ): void {
+    tone = dyedTone(tone, this.dye);
     this.shards.add(
       this.time,
       x,
@@ -568,12 +589,13 @@ export class Effects {
 
   /** A sword of light out of the sky, that stands in the ground at (x, z) for a moment. */
   sword(x: number, z: number, length: number, tone: Tone, life = 0.7): void {
-    this.blades.add(this.time, x, z, length, length * 0.075, tone.base, tone.bright, life);
+    const { bright, base } = dyedTone(tone, this.dye);
+    this.blades.add(this.time, x, z, length, length * 0.075, base, bright, life);
   }
 
   /** Take a thing that flies; null if too many are in the air. Its taker moves it (`position`…). */
   acquireShot(look: ShotLook, color: number): Shot | null {
-    return this.shots.acquire(look, color);
+    return this.shots.acquire(look, this.dye ? (TURN_TONES[this.dye]?.base ?? color) : color);
   }
 
   /** Give a shot back. Giving back one that is already free does nothing. */

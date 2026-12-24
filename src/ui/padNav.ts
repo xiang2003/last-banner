@@ -79,6 +79,8 @@ function shows(e: HTMLElement): boolean {
 export class PadNav {
   private at: HTMLElement | null = null;
   private last: Box | null = null;
+  /** What it lies in, from the inside out. */
+  private around: HTMLElement[] = [];
 
   constructor(private readonly root: HTMLElement) {}
 
@@ -100,15 +102,11 @@ export class PadNav {
   keep(): void {
     if (this.at?.isConnected && shows(this.at)) return;
     const here = this.reach();
-    const { last } = this;
-    const same =
-      last &&
-      here.find((e) => {
-        const { left, top } = e.getBoundingClientRect();
-        return Math.abs(left - last.left) + Math.abs(top - last.top) < SAME;
-      });
+    const [near] = this.nearest(here);
+    const same = near && this.far(near) < SAME ? near : null;
     this.mark(
       same ??
+        this.nearest(this.rest(here))[0] ??
         here.find((e) => e.matches(".ui-card, .camp-tab.on")) ??
         here.find((e) => e.matches(".primary")) ??
         here[0] ??
@@ -139,21 +137,41 @@ export class PadNav {
     (scrollerOf(this.at) ?? scrollerOf(middle))?.scrollBy(0, by);
     if (!this.at || !this.last || shows(this.at)) return;
     // It has gone out of sight: on to the one that is nearest to where it was.
-    const { last } = this;
-    const far = (e: HTMLElement) => {
-      const { left, top } = e.getBoundingClientRect();
-      return Math.abs(left - last.left) + Math.abs(top - last.top);
-    };
-    const [next] = this.reach()
-      .filter(shows)
-      .toSorted((a, b) => far(a) - far(b));
+    const [next] = this.nearest(this.reach().filter(shows));
     if (next) this.mark(next);
+  }
+
+  /** How far `e` is from where the marked one was. */
+  private far(e: HTMLElement): number {
+    if (!this.last) return Infinity;
+    const { left, top } = e.getBoundingClientRect();
+    return Math.abs(left - this.last.left) + Math.abs(top - this.last.top);
+  }
+
+  /** `these`, the nearest to where the marked one was first. */
+  private nearest(these: readonly HTMLElement[]): HTMLElement[] {
+    return this.last ? these.toSorted((a, b) => this.far(a) - this.far(b)) : [];
+  }
+
+  /**
+   * What is in reach in the smallest part of the page that is still there around the marked one, now that
+   * it is gone: something was paid for, and the words about it were written anew.
+   */
+  private rest(here: readonly HTMLElement[]): HTMLElement[] {
+    // (It is there, but something lies over it: that is what one means now.)
+    if (this.at?.isConnected) return [];
+    for (const part of this.around) {
+      const inside = part.isConnected ? here.filter((e) => part.contains(e)) : [];
+      if (inside.length > 0) return inside;
+    }
+    return [];
   }
 
   /** Nothing is marked: the pad was put down, or the screen is another one. */
   clear(): void {
     this.mark(null);
     this.last = null;
+    this.around = [];
   }
 
   private mark(e: HTMLElement | null): void {
@@ -164,5 +182,7 @@ export class PadNav {
     e.scrollIntoView({ block: "nearest", inline: "nearest" });
     const { left, top, right, bottom } = e.getBoundingClientRect();
     this.last = { left, top, right, bottom };
+    this.around = [];
+    for (let p = e.parentElement; p && p !== this.root; p = p.parentElement) this.around.push(p);
   }
 }

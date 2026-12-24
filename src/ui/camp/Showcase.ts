@@ -38,6 +38,8 @@ export class Showcase {
   private readonly pictures = new Map<Element, () => void>();
   private readonly watcher: IntersectionObserver;
   private readonly tiles = new Map<string, HTMLButtonElement>();
+  /** Who is described. */
+  private described = "";
 
   constructor(
     parent: HTMLElement,
@@ -108,13 +110,16 @@ export class Showcase {
   }
 
   private choose(exhibit: Exhibit | undefined): void {
+    // Something was done to it: its description stays where it was read.
+    const at = exhibit?.id === this.described ? this.panel.scrollTop : 0;
+    this.described = exhibit?.id ?? "";
     this.panel.replaceChildren();
     delete this.panel.dataset.faction;
     delete this.panel.dataset.quality;
     if (!exhibit) return;
     if (exhibit.quality !== undefined) this.panel.dataset.quality = String(exhibit.quality);
     for (const [id, tile] of this.tiles) tile.classList.toggle("on", id === exhibit.id);
-    this.panel.scrollTop = 0;
     exhibit.describe(this.panel);
+    this.panel.scrollTop = at;
   }
 }

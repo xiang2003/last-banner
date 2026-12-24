@@ -1,4 +1,6 @@
 import { ARMY, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
+import { affixBrief, affixText, linesAbout } from "../content/affixes";
+import { affixArt } from "../content/affixIcons";
 import { BLESSING_ICONS, BOOST_ICONS, CURSE_ICONS } from "../content/cardIcons";
 import { CORRUPTION } from "../content/endless";
 import { WEAPON_COLORS } from "../content/evolutions";
@@ -12,6 +14,7 @@ import { fusionHint, REMNANT_POWER, remnantText, type Remnant } from "../game/fu
 import { describeOffer, type Offer } from "../game/progression";
 import type { Session } from "../game/Session";
 import type { PortraitSource } from "../render/Portraits";
+import { wearTone } from "./affixUi";
 import { artImage, chip, portrait } from "./art";
 import { el } from "./dom";
 import { legacyFoot } from "./legacyUi";
@@ -73,8 +76,30 @@ export function draftCard(
       synergies(words, offer.id, 1, session);
     if (offer.kind === "inherit") legacyFoot(words, d.note);
   }
+  gearRow(words, offer, session);
   if (offer.kind === "weapon" || offer.kind === "passive") fusionRow(words, offer, session);
   return card;
+}
+
+/** The skills a card is about. */
+function skillsOn(offer: Offer): readonly WeaponId[] {
+  if (offer.kind === "weapon" || offer.kind === "evolve") return [offer.id];
+  if (offer.kind === "inherit" && offer.what === "weapon") return [offer.id];
+  return offer.kind === "fuse" ? fusionDef(offer.id).needs.weapons : [];
+}
+
+/** 詞墜: what the equipment worn makes of the card's skill. */
+function gearRow(words: HTMLElement, offer: Offer, { boosts }: Session): void {
+  const lines = linesAbout(boosts.gear, skillsOn(offer));
+  if (lines.length === 0) return;
+  const row = el(words, "span", "ui-card-gear");
+  row.title = `裝備詞墜\n${lines.map(affixText).join("\n")}`;
+  for (const a of lines) {
+    const line = el(row, "span", a.kind === "turn" ? "ui-card-turn" : "");
+    wearTone(line, a);
+    line.append(artImage(affixArt(a).art, "chip-icon"));
+    el(line, "span", "", affixBrief(a));
+  }
 }
 
 /** The classes that colour a card. */

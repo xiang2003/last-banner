@@ -35,6 +35,17 @@ export interface CombatContext {
   gems?: Pick<Gems, "x" | "z" | "count">;
   /** Enemy shots in the air, which some fused skills stop; optional for the same reason. */
   hazards?: Pick<Hazards, "takeShots">;
+  /** 連珠: the weapon now firing goes off several times each time. */
+  cadence?: Cadence;
+  /** 軍魂: how strong whoever casts now is, next to the hero (what heals the hero counts so much). */
+  power?: number;
+}
+
+/** Where a weapon is in a burst of casts: `left` of `casts` to go, `gap` seconds apart. */
+export interface Cadence {
+  readonly casts: number;
+  readonly gap: number;
+  left: number;
 }
 
 /** How many shots a weapon with `count` in its stats fires now (多重施放 adds to it). */
@@ -50,13 +61,23 @@ const ECHO_DELAY = 0.1;
  * so the weapon goes off again at once.
  */
 export function nextCooldown(ctx: CombatContext, base: number): number {
+  const { cadence } = ctx;
+  let spent = 0;
+  if (cadence) {
+    // (A weapon that is quick anyway hurries through its burst.)
+    const gap = Math.min(cadence.gap, base * 0.1);
+    if (--cadence.left > 0) return gap;
+    cadence.left = cadence.casts;
+    // The wait counts from the first of the burst: that takes none of its time.
+    spent = gap * (cadence.casts - 1);
+  }
   const chance = ctx.echoChance ?? 0;
   if (chance > 0 && (ctx.rng ?? Math.random)() < chance) {
     ctx.cues?.emit("echo", ctx.heroX, ctx.heroZ);
     ctx.echoedAt = ctx.now;
     return ECHO_DELAY;
   }
-  return base * ctx.cooldownMul;
+  return Math.max(base * ctx.cooldownMul - spent, spent / 2);
 }
 
 export interface Weapon {

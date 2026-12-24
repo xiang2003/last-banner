@@ -1,9 +1,9 @@
 import type { Session } from "../game/Session";
-import { keyLabel } from "./dom";
+import { button, el, keyLabel } from "./dom";
 import type { Bounty } from "../content/bounties";
 import type { PortraitSource } from "../render/Portraits";
-import { BountyList } from "./bountyUi";
-import { RecipeList } from "./RecipeList";
+import { gearLeaf, recipeLeaf, wantedLeaf } from "./pauseLeaves";
+import { PausePages } from "./PausePages";
 import type { Settings, SettingsData } from "./Settings";
 
 /**
@@ -18,8 +18,7 @@ export class PauseMenu {
   private readonly shake: HTMLButtonElement;
   private readonly saver: HTMLButtonElement;
   private readonly tutorial: HTMLButtonElement;
-  private readonly recipes: RecipeList;
-  private readonly wanted: BountyList;
+  private readonly pages: PausePages;
   private open = false;
   /** Only a run can be paused (not the title or the camp). */
   enabled = false;
@@ -37,13 +36,10 @@ export class PauseMenu {
     /** 懸賞 that this run can fulfil. */
     wanted: () => readonly Bounty[],
   ) {
-    this.panel = parent.appendChild(document.createElement("div"));
-    this.panel.className = "ui-modal ui-pause";
-    const title = this.panel.appendChild(document.createElement("div"));
-    title.className = "ui-modal-title";
-    title.textContent = "暫停";
-    const rows = this.panel.appendChild(document.createElement("div"));
-    rows.className = "ui-settings";
+    this.panel = el(parent, "div", "ui-modal ui-pause");
+    el(this.panel, "div", "ui-modal-title", "暫停");
+    const columns = el(this.panel, "div", "ui-pause-columns");
+    const rows = el(columns, "div", "ui-settings");
 
     const volumeRow = this.row(rows, "音量");
     this.button(volumeRow, "−", () => this.change({ volume: this.settings.data.volume - 0.1 }, "volume"));
@@ -68,29 +64,19 @@ export class PauseMenu {
       this.render();
     });
 
-    this.wanted = new BountyList(this.panel, session, portraits, wanted);
-    this.recipes = new RecipeList(this.panel, session);
+    this.pages = new PausePages(columns, [
+      wantedLeaf(session, portraits, wanted),
+      gearLeaf(session),
+      recipeLeaf(session),
+    ]);
 
-    const resume = this.panel.appendChild(document.createElement("button"));
-    resume.className = "menu-button primary";
-    resume.textContent = "繼續";
-    resume.tabIndex = -1;
-    resume.addEventListener("mousedown", (e) => e.preventDefault());
-    resume.addEventListener("click", () => this.close());
-
-    const retreat = this.panel.appendChild(document.createElement("button"));
-    retreat.className = "menu-button danger";
-    retreat.textContent = "撤退回營地（結算本局）";
-    retreat.tabIndex = -1;
-    retreat.addEventListener("mousedown", (e) => e.preventDefault());
-    retreat.addEventListener("click", () => {
+    const ways = el(this.panel, "div", "ui-pause-ways");
+    button(ways, "menu-button primary", "繼續", () => this.close());
+    button(ways, "menu-button danger", "撤退回營地（結算本局）", () => {
       this.close();
       this.onRetreat?.();
     });
-
-    const hint = this.panel.appendChild(document.createElement("div"));
-    hint.className = "ui-modal-hint key";
-    hint.textContent = "Esc 也可以繼續";
+    el(this.panel, "div", "ui-modal-hint key", "Esc 也可以繼續");
 
     window.addEventListener("keydown", (e) => {
       if (e.code === "Escape") this.toggle();
@@ -134,10 +120,7 @@ export class PauseMenu {
   }
 
   private render(): void {
-    if (this.open) {
-      this.wanted.render();
-      this.recipes.render();
-    }
+    if (this.open) this.pages.render();
     const d = this.settings.data;
     this.volume.textContent = `${Math.round(d.volume * 100)}%`;
     this.music.textContent = `${Math.round(d.music * 100)}%`;

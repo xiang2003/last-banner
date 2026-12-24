@@ -14,7 +14,7 @@ import { ReturningAxe } from "./ReturningAxe";
 import type { Weapon } from "./Weapon";
 import { WhirlSlash } from "./WhirlSlash";
 
-export type { CombatContext, Weapon } from "./Weapon";
+export type { Cadence, CombatContext, Weapon } from "./Weapon";
 
 /** Create the behaviour for a weapon id. Adding a weapon = data in content/upgrades.ts + a case here. */
 export function createWeapon(id: WeaponId): Weapon {

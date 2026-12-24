@@ -1,4 +1,5 @@
 import type { Rng } from "../util/rng";
+import type { Affix } from "./affixes";
 import type { StageId } from "./stages";
 
 /**
@@ -132,6 +133,8 @@ export const gearDef = (id: GearId): GearDef => GEAR[id];
 export interface WornGear {
   id: GearId;
   quality: Quality;
+  /** 詞墜: what it brings besides its own number (content/affixes.ts). */
+  affixes?: readonly Affix[];
 }
 
 /** What the pieces worn do: each one's number (a piece that is not worn has none). */
@@ -173,6 +176,14 @@ export const FORGE = {
     [15, 45, 35, 5],
     [0, 35, 45, 20],
   ] as readonly (readonly [number, number, number, number])[],
+  /** 重鑄: what changing one line of a piece costs, by its quality, and how many others he offers for it. */
+  reforge: [
+    { merit: 30, iron: 5, core: 0 },
+    { merit: 50, iron: 8, core: 0 },
+    { merit: 90, iron: 14, core: 0 },
+    { merit: 150, iron: 22, core: 0 },
+  ] as readonly Cost[],
+  others: 2,
   /** The share of its 天鐵 a piece gives back when it is taken apart, by quality. */
   salvage: [0.5, 0.6, 0.75, 1],
   /** Pieces the camp has room for. */

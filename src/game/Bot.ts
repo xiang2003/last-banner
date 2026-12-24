@@ -682,11 +682,14 @@ function pick(offers: Offer[], session: Session, seed: number): number {
   const find = (test: (o: Offer) => boolean) => offers.findIndex(test);
   const hurt = session.hero.hp < session.hero.maxHp * 0.6;
   const owned = session.loadout.weapons;
+  // 詞墜: what its equipment makes more of.
+  const { favoured } = session.loadout;
   const order = [
     find((o) => o.kind === "recruit" && o.star > 1),
     bestRecruit(offers, session),
     hurt ? find((o) => o.kind === "passive" && DEFENSIVE.has(o.id)) : -1,
     towardFusion(offers, session),
+    find((o) => o.kind === "weapon" && favoured.has(o.id) && (owned.has(o.id) || owned.size < 4)),
     find((o) => o.kind === "weapon" && owned.has(o.id)),
     owned.size < 4 ? find((o) => o.kind === "weapon") : -1,
     find((o) => o.kind === "passive" && DEFENSIVE.has(o.id)),

@@ -5,8 +5,9 @@ import type { UnitSource } from "./unitLoader";
 /**
  * Procedural stand-ins for RTS Units models, used until the pack is downloaded. They follow the
  * pack's conventions (1 unit = 1 m, +Y up, facing −Z, pivot on the ground, one skinned mesh,
- * clips named Idle1 / Run / Walk / Death1) and are tessellated to about the pack's median triangle count,
- * so the same loading, baking and performance numbers apply to both.
+ * clips named Idle1 / Walk / Run / Death1, all of them on everybody: a giant is ridden, a soldier may be
+ * the army's avatar) and are tessellated to about the pack's median triangle count, so the same loading,
+ * baking and performance numbers apply to both.
  */
 
 type BoneName = "root" | "hips" | "spine" | "head" | "armL" | "armR" | "legL" | "legR";
@@ -164,6 +165,9 @@ function idleClip(): THREE.AnimationClip {
   ]);
 }
 
+const walkClip = () => swingClip("Walk", 1.0, 0.5, 0.35, -0.06, 0.03);
+const runClip = () => swingClip("Run", 0.6, 0.75, 0.6, -0.16, 0.05);
+
 function skeletonWalkClip(): THREE.AnimationClip {
   const clip = swingClip("Walk", 1.0, 0.5, 0.35, -0.12, 0.03);
   // A lolling skull sells "undead" from far away.
@@ -201,17 +205,14 @@ function assemble(name: string, parts: Part[], clips: THREE.AnimationClip[]): Un
 }
 
 export function placeholderHero(): UnitSource {
-  return assemble("lord-commander", HERO_PARTS, [
-    idleClip(),
-    swingClip("Run", 0.6, 0.75, 0.6, -0.16, 0.05),
-    deathClip(),
-  ]);
+  return assemble("lord-commander", HERO_PARTS, [idleClip(), walkClip(), runClip(), deathClip()]);
 }
 
 export function placeholderSkeletonWarrior(): UnitSource {
   return assemble("skeleton-warrior", SKELETON_PARTS, [
     idleClip(),
     skeletonWalkClip(),
+    runClip(),
     attackClip(),
     deathClip(),
   ]);
@@ -237,7 +238,7 @@ export interface PlaceholderEnemyLook {
 
 /**
  * A generic undead in the skeleton's proportions, recoloured per type (size comes from the enemy's
- * `scale`), with every clip an enemy may use (Walk, Attack1, Cast1, Death1).
+ * `scale`), with every clip an enemy may use (Attack1 and Cast1 too).
  */
 export function placeholderEnemy(name: string, look: PlaceholderEnemyLook): UnitSource {
   const parts = SKELETON_PARTS.map((p): Part => {
@@ -246,7 +247,14 @@ export function placeholderEnemy(name: string, look: PlaceholderEnemyLook): Unit
     if (p.color === 0x5b4636 || p.color === 0x8a6a48) return p;
     return { ...p, color: look.body };
   });
-  return assemble(name, parts, [idleClip(), skeletonWalkClip(), attackClip(), castClip(), deathClip()]);
+  return assemble(name, parts, [
+    idleClip(),
+    skeletonWalkClip(),
+    runClip(),
+    attackClip(),
+    castClip(),
+    deathClip(),
+  ]);
 }
 
 /** Overhead swing: wind up, strike down, recover. */
@@ -281,10 +289,5 @@ export function placeholderSoldier(name: string, look: PlaceholderSoldierLook): 
   } else {
     parts.push({ bone: "armL", size: [0.05, 0.9, 0.05], center: [-0.37, 1.0, -0.2], color: 0x8a6a48 });
   }
-  return assemble(name, parts, [
-    idleClip(),
-    swingClip("Run", 0.6, 0.75, 0.6, -0.16, 0.05),
-    attackClip(),
-    deathClip(),
-  ]);
+  return assemble(name, parts, [idleClip(), walkClip(), runClip(), attackClip(), deathClip()]);
 }

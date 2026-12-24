@@ -52,6 +52,8 @@ export const OWNED_OFFER_WEIGHT = 1.25;
  * half-levelled things (docs/DECISIONS.md, 46).
  */
 export const OWNED_UPGRADE_WEIGHT = 1.7;
+/** And of a weapon the hero's equipment has lines about (on top of the others): a piece should not lie idle. */
+export const FAVOURED_WEIGHT = 1.5;
 
 /**
  * A level-up offers either weapons and passives, or (every few levels) soldiers to recruit. An
@@ -191,6 +193,8 @@ export class Loadout {
   recruitDraftSize: number = ARMY.recruitDraftSize;
   /** 尋寶符: the chance that a chest raises one more. */
   chestLuck = 0;
+  /** 詞墜: the weapons the equipment worn has lines about; their cards come up more often. */
+  favoured: ReadonlySet<WeaponId> = new Set();
   /** Cards on an opening draft (the camp's barracks and arsenal). */
   startSoldierDraftSize = 0;
   startSkillDraftSize = 0;
@@ -221,6 +225,12 @@ export class Loadout {
     this.towerFloors = 0;
     this.roster.reset();
     this.weapons.set(startingWeapon, 1);
+  }
+
+  /** 奇效: weapon `id` from the start, or so many levels more of the one the hero has. */
+  teach(id: WeaponId, levels: number): void {
+    const level = (this.weapons.get(id) ?? 0) + levels;
+    this.weapons.set(id, Math.min(level, WEAPONS[id].levels.length));
   }
 
   /** Every weapon and passive card that could be offered right now. */
@@ -372,8 +382,11 @@ export class Loadout {
   offerWeight(offer: Offer): number {
     switch (offer.kind) {
       case "weapon":
-      case "passive":
-        return this.leaning.get(`${offer.kind}:${offer.id}`) ?? (offer.level > 1 ? OWNED_UPGRADE_WEIGHT : 1);
+      case "passive": {
+        const favour = offer.kind === "weapon" && this.favoured.has(offer.id) ? FAVOURED_WEIGHT : 1;
+        const leaning = this.leaning.get(`${offer.kind}:${offer.id}`);
+        return favour * (leaning ?? (offer.level > 1 ? OWNED_UPGRADE_WEIGHT : 1));
+      }
       case "recruit":
         return this.roster.list().some((e) => e.type === offer.id) ? OWNED_OFFER_WEIGHT : 1;
       default:

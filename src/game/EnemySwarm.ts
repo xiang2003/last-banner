@@ -292,6 +292,11 @@ export class EnemySwarm {
   sourceKind: MeterKind = "weapon";
   /** Called with the HP a tracked hit took off (overkill not counted). */
   onDamage?: (kind: MeterKind, id: string, amount: number) => void;
+  /**
+   * Told of every blow while the skill that asked for it is being wielded (質變): the enemy, what was
+   * taken from it, and whether it fell. It must not strike anyone itself: a search may be under way.
+   */
+  onBlow?: (i: number, dealt: number, died: boolean) => void;
   /** What share of a blow on enemy `i` gets through while others stand in for it (黑旗's guards). */
   cover?: (i: number) => number;
   /** Says how much of a blow on enemy `i` gets through (通天塔's laws). */
@@ -589,8 +594,8 @@ export class EnemySwarm {
       amount -= held;
       if (amount <= 0) return false;
     }
-    if (this.source && this.onDamage)
-      this.onDamage(this.sourceKind, this.source, Math.min(amount, this.hp[i]));
+    const dealt = Math.min(amount, this.hp[i]);
+    if (this.source && this.onDamage) this.onDamage(this.sourceKind, this.source, dealt);
     this.hp[i] -= amount;
     if (this.hp[i] <= 0 && this.undying[i]) {
       this.hp[i] = Math.min(1, this.maxHp[i]);
@@ -602,7 +607,10 @@ export class EnemySwarm {
     const kind = this.kinds[this.kind[i]];
     if (kind.staggers && this.extraKnockback > 0) this.staggerUntil[i] = now + STAGGER_TIME;
     this.push(i, fromX, fromZ, this.opts.knockback + this.extraKnockback);
-    if (this.hp[i] > 0) return false;
+    if (this.hp[i] > 0) {
+      this.onBlow?.(i, dealt, false);
+      return false;
+    }
     this.state[i] = DYING;
     this.corpseUntil[i] = now + this.opts.corpseTime;
     this.alive--;
@@ -610,6 +618,7 @@ export class EnemySwarm {
     this.onDeath?.(this.x[i], this.z[i], this.kind[i], i);
     if (this.venomUntil[i] > now)
       this.onVenomDeath?.(this.x[i], this.z[i], this.venomDps[i], this.venomBy[i]);
+    this.onBlow?.(i, dealt, true);
     return true;
   }
 
