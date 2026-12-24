@@ -9,13 +9,13 @@ import { FLAME_ICON, HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "./icons";
 import { TORN_FLAG } from "./legacy";
 import { RIVAL, RIVAL_ICON } from "./rivals";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "./loadoutIcons";
-import { MENU_ICONS, recoloured } from "./menuIcons";
+import { BLACK_FLAG, MENU_ICONS, recoloured } from "./menuIcons";
 import { OMEN_ICONS } from "./omenIcons";
 import { COLOSSUS_IDS } from "./colossi";
 import { GENERAL_IDS, WHITE_FLAG } from "./generals";
 import { HORSESHOE, MOUNT_IDS } from "./mounts";
 import { OMEN_IDS } from "./omens";
-import { MAX_RANK } from "./ranks";
+import { MAX_RANK, PLAIN_RANKS } from "./ranks";
 import { RIFT_ICON } from "./riftIcons";
 import { RIFT_IDS } from "./rifts";
 import { SECRET_IDS } from "./secrets";
@@ -299,6 +299,15 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     art: recoloured(MENU_ICONS.flag, { r: 0xe8b84a, y: 0xfff6d8 }),
     text: "在任一戰場通過五階",
     merit: 250,
+    goal: PLAIN_RANKS,
+    count: highestRank,
+  },
+  {
+    id: "rank10",
+    name: "黑旗之主",
+    art: BLACK_FLAG,
+    text: "在任一戰場通過十階",
+    merit: 600,
     goal: MAX_RANK,
     count: highestRank,
   },

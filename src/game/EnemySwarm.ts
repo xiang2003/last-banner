@@ -290,6 +290,8 @@ export class EnemySwarm {
   sourceKind: MeterKind = "weapon";
   /** Called with the HP a tracked hit took off (overkill not counted). */
   onDamage?: (kind: MeterKind, id: string, amount: number) => void;
+  /** What share of a blow on enemy `i` gets through while others stand in for it (黑旗's guards). */
+  cover?: (i: number) => number;
   /** Says how much of a blow on enemy `i` gets through (通天塔's laws). */
   guard?: (i: number, amount: number) => number;
   /** Nothing farther than this from the hero is seen (通天塔's 迷霧; 0: no fog). */
@@ -571,6 +573,7 @@ export class EnemySwarm {
     if (this.exposeUntil[i] > now) amount *= EXPOSE_MUL;
     if (this.resistUntil[i] > now && this.resistType[i] === RESIST_CODE[this.damageType])
       amount *= RESIST_MUL;
+    if (this.cover) amount *= this.cover(i);
     if (this.guard) {
       amount = this.guard(i, amount);
       if (amount <= 0) return false;
@@ -811,16 +814,17 @@ export class EnemySwarm {
   }
 
   /**
-   * Raise up to `max` raisable corpses within `r` of (x, z) with `hp`. Returns how many rose.
+   * Raise up to `max` raisable corpses within `r` of (x, z) with `hp`; only those `who` agrees to.
+   * Returns how many rose.
    */
-  raise(x: number, z: number, r: number, max: number, hp: number): number {
+  raise(x: number, z: number, r: number, max: number, hp: number, who?: (i: number) => boolean): number {
     const r2 = r * r;
     let raised = 0;
     for (let i = 0; i < this.count && raised < max; i++) {
       if (this.state[i] !== DYING || !this.common(i)) continue;
       const dx = this.x[i] - x;
       const dz = this.z[i] - z;
-      if (dx * dx + dz * dz > r2) continue;
+      if (dx * dx + dz * dz > r2 || (who && !who(i))) continue;
       this.state[i] = ALIVE;
       this.tossUntil[i] = 0;
       this.hp[i] = hp;

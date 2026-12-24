@@ -2,8 +2,8 @@ import { ENEMIES } from "../content/enemies";
 import { HEROES } from "../content/heroes";
 import { HUD_ICONS } from "../content/icons";
 import { PASSIVE_ICONS } from "../content/loadoutIcons";
-import { MENU_ICONS } from "../content/menuIcons";
-import { MAX_RANK, RANKS, RANK_MERIT } from "../content/ranks";
+import { BLACK_FLAG, MENU_ICONS } from "../content/menuIcons";
+import { blackShare, MAX_RANK, PLAIN_RANKS, RANKS, RANK_MERIT } from "../content/ranks";
 import { STAGE_IDS, stageDef, type StageId } from "../content/stages";
 import { TOWER } from "../content/tower";
 import type { SoundSink } from "../feel/Feel";
@@ -211,11 +211,14 @@ export class StageSelect {
     }
     const { mode } = this;
     const row = el(side, "div", "pick-modes");
-    const flags = el(row, "div", "pick-ranks");
-    for (let k = 1; k <= MAX_RANK; k++) {
+    const banners = el(row, "div", "pick-banners");
+    let flags = el(banners, "div", "pick-ranks");
+    // 黑旗 come into sight with the fifth rank passed.
+    for (let k = 1; k <= (ranks > PLAIN_RANKS ? MAX_RANK : PLAIN_RANKS); k++) {
+      if (k === PLAIN_RANKS + 1) flags = el(banners, "div", "pick-ranks");
       // Pressing the rank it already has lowers the flag again.
       const flag = button(flags, "pick-rank", "", () => this.setRank(k === mode.rank ? 0 : k));
-      flag.append(artImage(MENU_ICONS.flag, "pick-flag"));
+      flag.append(artImage(k > PLAIN_RANKS ? BLACK_FLAG : MENU_ICONS.flag, "pick-flag"));
       flag.classList.toggle("on", k <= mode.rank);
       flag.disabled = k > ranks;
       flag.title = `戰旗${RANKS[k - 1].name}：${RANKS[k - 1].text}`;
@@ -233,8 +236,15 @@ export class StageSelect {
 export function modeText({ endless, rank }: StageMode): string[] {
   const lines: string[] = [];
   if (rank > 0) {
-    const effects = RANKS.slice(0, rank).map((r) => r.text);
-    lines.push(`${effects.join("；")}。戰功 +${Math.round(RANK_MERIT * rank * 100)}%`);
+    const { name, text } = RANKS[rank - 1];
+    // The numbers all together; of the black ones only what this one adds.
+    const what =
+      rank > PLAIN_RANKS
+        ? `${name}：${text}；敵人再強 ${Math.round((blackShare(rank) - 1) * 100)}%（含前${RANKS[rank - 2].name}）`
+        : RANKS.slice(0, rank)
+            .map((r) => r.text)
+            .join("；");
+    lines.push(`${what}。戰功 +${Math.round(RANK_MERIT * rank * 100)}%`);
   }
   if (endless && rank > 0) lines.push("首領倒下就算通過這一階，之後敵潮繼續，活越久戰功越多。");
   else if (endless) lines.push("沒有終點：首領倒下後敵潮繼續，每 5 分鐘一個首領，活越久戰功越多。");

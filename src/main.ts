@@ -54,6 +54,7 @@ import { MountView } from "./render/MountView";
 import { BlobShadows } from "./render/BlobShadows";
 import { ChestBeacons } from "./render/ChestBeacons";
 import { LegacyView } from "./render/LegacyView";
+import { GuardView } from "./render/GuardView";
 import { RivalView } from "./render/RivalView";
 import { RelicView } from "./render/RelicView";
 import { RiftView } from "./render/RiftView";
@@ -374,6 +375,8 @@ async function main(): Promise<void> {
   scene.add(secretView.group);
   const legacyView = new LegacyView(session.legacy);
   const rivalView = new RivalView(session.vendetta, swarm);
+  const guardView = new GuardView(session.blackBanner);
+  scene.add(guardView.group);
   const relicView = new RelicView(session.relics);
   scene.add(relicView.group);
   const towerView = new TowerView(session.tower, swarm);
@@ -970,6 +973,7 @@ async function main(): Promise<void> {
     relicView.update(time.value);
     legacyView.update(hero.position.x, hero.position.z, time.value);
     rivalView.update(time.value);
+    guardView.update(time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
     omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
     // In the menus the hero wears what the camp has on now; a run keeps what it set out with.

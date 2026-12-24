@@ -67,13 +67,13 @@ export class Omens {
   }
 
   /** A new run: nothing left of the last one, and other omens to come. */
-  reset(seed: number, stage: Stage, endless: boolean, calm: boolean): void {
+  reset(seed: number, stage: Stage, endless: boolean, calm: boolean, times?: readonly number[]): void {
     this.stop();
     this.seed = seed;
     this.calm = calm;
     this.away = false;
     this.seen.length = 0;
-    this.schedule = new OmenSchedule(deriveSeed(seed, "schedule"), endless, this.ids);
+    this.schedule = new OmenSchedule(deriveSeed(seed, "schedule"), endless, this.ids, times);
     this.bosses = stage.events.filter((e) => "boss" in ENEMIES[e.enemy]).map((e) => e.at);
     this.nextBoss = Infinity;
     this.lastBoss = -Infinity;

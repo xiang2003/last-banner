@@ -21,7 +21,7 @@
  */
 import { afterAll, it, type ExpectStatic } from "vitest";
 import { DEFAULT_HERO, HERO_IDS, HEROES, type HeroId } from "../content/heroes";
-import { MAX_RANK } from "../content/ranks";
+import { PLAIN_RANKS } from "../content/ranks";
 import type { StageId } from "../content/stages";
 import { LAWS, LAW_IDS } from "../content/tower";
 import { SimPool, type PlayJob } from "./sim/pool";
@@ -470,7 +470,7 @@ it.concurrent(
     if (only && only !== "ranks") return;
     const seeds = seedsOr(RANK_SEEDS);
     const stage = process.env.SIM_STAGE as StageId | undefined;
-    const ranks = Array.from({ length: MAX_RANK + 1 }, (_, k) => k);
+    const ranks = Array.from({ length: PLAIN_RANKS + 1 }, (_, k) => k);
     const all = await Promise.all(
       ranks.map((rank) =>
         pool.playAll(seeds.map((seed) => ({ picks: "maxed" as const, seed, rank, stage }))),
@@ -485,8 +485,8 @@ it.concurrent(
       const below = rates.slice(0, rank).reduce((a, b) => a + b, 0) / rank;
       expect(rates[rank]).toBeLessThanOrEqual(below + RANK_SLACK);
     }
-    expect(rates[MAX_RANK]).toBeGreaterThanOrEqual(TOP_RANK_WIN_RATE[0]);
-    expect(rates[MAX_RANK]).toBeLessThanOrEqual(TOP_RANK_WIN_RATE[1]);
+    expect(rates[PLAIN_RANKS]).toBeGreaterThanOrEqual(TOP_RANK_WIN_RATE[0]);
+    expect(rates[PLAIN_RANKS]).toBeLessThanOrEqual(TOP_RANK_WIN_RATE[1]);
   },
 );
 
