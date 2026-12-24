@@ -495,6 +495,31 @@ export const SOUNDS = {
     noise(v, { filter: "bandpass", freq: 500, to: 1500, q: 1.6, attack: 0.24, decay: 0.06, gain: 0.07 });
   }),
 
+  // 木頭人: a beat of the count, wood on wood; and the eye opening, a great bowl struck.
+  omenCount: sfx(0.3, 2, 0.1, (v) => {
+    noise(v, { filter: "bandpass", freq: 1100, to: 800, q: 5, decay: 0.05, gain: 0.3 });
+    tone(v, { type: "triangle", freq: 392, to: 370, decay: 0.16, gain: 0.2 });
+  }),
+  omenLook: sfx(1.5, 1, 0.5, (v) => {
+    boom(v, 1.1, 0.35);
+    for (const [k, f] of [196, 293.7, 554.4, 831.6].entries())
+      tone(v, { type: "sine", freq: f, attack: 0.01, decay: 1.3 - k * 0.22, gain: 0.13 - k * 0.024 });
+  }),
+  // 岩漿地板: an island goes under.
+  omenSink: sfx(0.5, 2, 0.15, (v) => {
+    noise(v, { filter: "lowpass", freq: 900, to: 120, attack: 0.04, decay: 0.4, gain: 0.16 });
+    tone(v, { type: "sine", freq: 150, to: 60, decay: 0.35, gain: 0.12 });
+  }),
+  // 蹴鞠: a boot on tight leather, and the ball against whatever is in its way.
+  omenKick: sfx(0.35, 2, 0.08, (v) => {
+    tone(v, { type: "sine", freq: 210, to: 70, decay: 0.2, gain: 0.34 });
+    noise(v, { filter: "bandpass", freq: 1800, to: 600, q: 1.4, decay: 0.05, gain: 0.22 });
+  }),
+  omenBounce: sfx(0.16, 3, 0.05, (v) => {
+    tone(v, { type: "sine", freq: 260, to: 120, decay: 0.1, gain: 0.2 });
+    noise(v, { filter: "bandpass", freq: 1200, q: 1.6, decay: 0.03, gain: 0.1 });
+  }),
+
   // 異界裂縫: the air is torn like cloth; and what one hears on the way through.
   riftTear: sfx(1.6, 1, 1, (v) => {
     noise(v, { filter: "bandpass", freq: 700, to: 3200, q: 2.2, attack: 0.3, decay: 0.45, gain: 0.16 });

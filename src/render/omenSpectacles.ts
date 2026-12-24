@@ -23,6 +23,9 @@ const OMEN_TONES: Readonly<Record<OmenId, Tone>> = {
   meteors: TONES.fire,
   mirror: TONES.steel,
   echo: TONES.wind,
+  statues: TONES.holy,
+  lava: TONES.fire,
+  ball: TONES.earth,
 };
 
 /** The light of the omen at `index` in OMEN_IDS. */
@@ -111,6 +114,43 @@ const GUST = sparkLook({
   size: 0.13,
   endSize: 0.04,
 });
+
+const EMBER = sparkLook({
+  color: 0xffd070,
+  endColor: 0xd87a28,
+  life: 0.6,
+  size: 0.17,
+  endSize: 0.05,
+  gravity: -3,
+});
+const CINDER = sparkLook({
+  color: 0xffb040,
+  endColor: 0x6a4a34,
+  life: 0.6,
+  size: 0.16,
+  gravity: 11,
+  solid: true,
+});
+const STARS = sparkLook({
+  shape: SPARK.star,
+  color: 0xffffff,
+  endColor: 0xffc85a,
+  life: 0.35,
+  size: 0.5,
+  endSize: 0.15,
+  drag: 3,
+});
+
+/** The heavens' golden lightning, straight down on whoever moved. */
+function verdict(fx: Parameters<Spectacle["play"]>[0], x: number, z: number, r: number): void {
+  const lean = (random() - 0.5) * 1.6;
+  fx.bolt(x + lean, 12, z - 1, x, 0.1, z, TONES.holy, 0.2, 0.24);
+  fx.bolt(x + lean, 12, z - 1, x, 0.1, z, TONES.holy, 0.07, 0.36);
+  fx.mark(MARK.glow, x, z, r * 1.8, 0.28, TONES.holy);
+  fx.mark(MARK.shock, x, z, r * 1.2, 0.3, TONES.holy, { from: 0.25, param: 0.2 });
+  fx.mark(MARK.scorch, x, z, r * 0.7, 1.2, TONES.holy);
+  fx.burst(STARS, 4, x, 0.4, z, 5, 4);
+}
 
 export const OMEN_SPECTACLES: Record<OmenCue, Spectacle> = {
   omenComing: {
@@ -238,6 +278,90 @@ export const OMEN_SPECTACLES: Record<OmenCue, Spectacle> = {
     most: 8,
     play(fx, x, z) {
       fx.rise(SOUL, 4, x, z, 0.4, 1.8, 0.12);
+    },
+  },
+  omenCount: {
+    play(fx, x, z, _size, n) {
+      const options = { from: 0.55, param: 0.07, alpha: 0.45 + 0.2 * n, follow: true };
+      fx.mark(MARK.shock, x, z, 2.2 + n * 0.8, 0.36, TONES.holy, options);
+    },
+  },
+  omenLook: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 10, 0.55, TONES.holy, { from: 0.05, param: 0.04 });
+      fx.mark(MARK.glow, x, z, 7, 0.45, TONES.holy, { alpha: 0.5 });
+      fx.rim(GLITTER, 18, x, z, 2.4, 6, 2);
+    },
+  },
+  omenJudged: { most: 10, play: (fx, x, z, r) => verdict(fx, x, z, r) },
+  omenCaught: {
+    play(fx, x, z, r) {
+      verdict(fx, x, z, r);
+      fx.mark(MARK.web, x, z, 2, 0.5, TONES.holy);
+      fx.burst(STARS, 10, x, 1, z, 6, 4);
+    },
+  },
+  omenIsle: {
+    play(fx, x, z, r) {
+      fx.mark(MARK.shock, x, z, r * 1.25, 0.45, TONES.earth, { from: 0.4, param: 0.12 });
+      fx.rim(CINDER, 9, x, z, r * 0.8, r * 1.3, 5);
+      fx.rim(DUST, 7, x, z, r * 0.6, r * 1.1, 0.8);
+    },
+  },
+  omenSink: {
+    play(fx, x, z, r) {
+      fx.mark(MARK.shock, x, z, r, 0.4, TONES.fire, { from: 0.9, param: 0.1, alpha: 0.7 });
+      fx.rim(EMBER, 10, x, z, r * 0.4, r, 2.4);
+    },
+  },
+  omenSear: {
+    most: 8,
+    play(fx, x, z, hero) {
+      fx.rise(EMBER, hero > 0 ? 8 : 3, x, z, 0.35, 2.4, 0.12);
+    },
+  },
+  omenBall: {
+    play(fx, x, z, r) {
+      fx.mark(MARK.cracks, x, z, r * 1.1, 1.1, TONES.earth);
+      fx.mark(MARK.shock, x, z, r * 1.4, 0.4, TONES.earth, { from: 0.15, param: 0.16 });
+      fx.rim(DUST, 12, x, z, r * 0.6, r * 1.5, 0.9);
+      fx.rim(RUBBLE, 12, x, z, r * 0.5, r * 1.3, 6);
+    },
+  },
+  omenKick: {
+    play(fx, x, z, foe, heading) {
+      const tone = foe > 0 ? TONES.steel : TONES.holy;
+      fx.mark(MARK.shock, x, z, 1.7, 0.26, tone, { from: 0.3, param: 0.2 });
+      fx.burst(STARS, 7, x, 0.6, z, 5, 3);
+      // Dust flies back from where the boot dug in.
+      for (let k = 0; k < 6; k++) {
+        const a = heading + Math.PI + (random() - 0.5) * 1.3;
+        const v = 2.5 + random() * 3;
+        fx.spark(DUST, x, 0.2, z, Math.sin(a) * v, 0.8, Math.cos(a) * v);
+      }
+    },
+  },
+  omenBounce: {
+    most: 3,
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 1.3, 0.25, TONES.holy, { from: 0.35, param: 0.18, alpha: 0.8 });
+      fx.burst(STARS, 4, x, 0.6, z, 4, 2);
+    },
+  },
+  omenRoll: {
+    play(fx, x, z, force, heading) {
+      fx.mark(MARK.glow, x, z, 0.5 + 0.6 * force, 0.26, TONES.holy, { alpha: 0.35 + 0.35 * force });
+      const side = (random() - 0.5) * 0.7;
+      const v = -2.5 * force;
+      const [s, c] = [Math.sin(heading), Math.cos(heading)];
+      fx.spark(GUST, x + c * side, 0.3 + random() * 0.6, z - s * side, s * v, 0.3, c * v);
+    },
+  },
+  omenBowl: {
+    most: 6,
+    play(fx, x, z, force) {
+      fx.mark(MARK.shock, x, z, 0.6 + 0.5 * force, 0.2, TONES.holy, { from: 0.3, param: 0.2 });
+      fx.burst(STARS, 2 + 3 * force, x, 0.8, z, 4, 3);
     },
   },
   omenRam: {

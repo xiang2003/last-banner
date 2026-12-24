@@ -28,4 +28,20 @@ export type OmenCue =
   | "omenGlass"
   | "omenShatter"
   /** 時光殘影: one who fell stands up again. */
-  | "omenRise";
+  | "omenRise"
+  /** 木頭人: a beat of the count (value = 0, 1, 2); the eye opens; it strikes one who moved; it strikes the hero. */
+  | "omenCount"
+  | "omenLook"
+  | "omenJudged"
+  | "omenCaught"
+  /** 岩漿地板: an island rises, and goes under (size = its radius); somebody burns. */
+  | "omenIsle"
+  | "omenSink"
+  | "omenSear"
+  /** 蹴鞠: the ball comes down (size = how far it crashes), is kicked (value = heading; size 1: by an enemy),
+   *  comes back from the edge, rolls on fast (value = heading), and bowls somebody over. */
+  | "omenBall"
+  | "omenKick"
+  | "omenBounce"
+  | "omenRoll"
+  | "omenBowl";

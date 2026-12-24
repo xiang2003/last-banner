@@ -23,6 +23,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "1.27.0",
+    date: "2026-12-24",
+    name: "眾神的遊戲",
+    news: [
+      { art: OMEN_ICONS.statues, text: "木頭人：天眼數到三，誰動就劈誰" },
+      { art: OMEN_ICONS.lava, text: "岩漿地板：只有浮島能站，沉了就跳" },
+      { art: OMEN_ICONS.ball, text: "蹴鞠：把大鞠球踢進敵群，像打彈珠" },
+    ],
+  },
+  {
     version: "1.26.0",
     date: "2026-12-24",
     name: "八陣圖",

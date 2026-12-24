@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import { ECLIPSE, GHOSTS, GOLD, MOUNTAIN, SILENCE, TWINS, type OmenId } from "../content/omens";
+import { BALL, ECLIPSE, GHOSTS, GOLD, MOUNTAIN, SILENCE, TWINS, type OmenId } from "../content/omens";
 import { BALANCE } from "../content/balance";
 import type { EnemySwarm } from "../game/EnemySwarm";
 import type { Omens } from "../game/omens/Omens";
 import type { UnitSource } from "../assets/unitLoader";
+import { Ball } from "../game/omens/ball";
 import { Echo } from "../game/omens/echo";
 import { Eclipse } from "../game/omens/eclipse";
 import { Ghosts } from "../game/omens/ghosts";
@@ -13,6 +14,7 @@ import { Mountain } from "../game/omens/mountain";
 import { Silence } from "../game/omens/silence";
 import { Twins } from "../game/omens/twins";
 import { EchoView } from "./EchoView";
+import { GamesView } from "./GamesView";
 import { GhostCrowd } from "./GhostCrowd";
 import { MirrorView } from "./MirrorView";
 import { HOSTILE_FX } from "./teamColor";
@@ -180,6 +182,39 @@ const LOOKS: Readonly<Record<OmenId, Look>> = {
     far: 0.34,
     motes: { color: 0x9ff0d8, size: 2, share: 0.8, rise: -0.8, drift: 0.05 },
   },
+  statues: {
+    sky: 0x2a2346,
+    above: 0xffeccc,
+    below: 0x5a4c6a,
+    sun: 0xffe0a0,
+    bright: 0.98,
+    film: 0x1a1234,
+    near: 0.03,
+    far: 0.34,
+    motes: { color: 0xffe9a8, size: 2, share: 0.35, rise: 0.25, drift: 0.1 },
+  },
+  lava: {
+    sky: 0x3a120c,
+    above: 0xffd8bc,
+    below: 0x8a3c20,
+    sun: 0xffbc8c,
+    bright: 0.98,
+    film: 0x5a1008,
+    near: 0,
+    far: 0.24,
+    motes: { color: 0xffa850, size: 2, share: 0.9, rise: 1.9, drift: 0.3 },
+  },
+  ball: {
+    sky: 0x4a6a58,
+    above: 0xfff2d4,
+    below: 0x6a7a54,
+    sun: 0xfff0c0,
+    bright: 1.04,
+    film: 0xe8c878,
+    near: 0.02,
+    far: 0.14,
+    motes: { color: 0xfff0b0, size: 2, share: 0.3, rise: -0.5, drift: 0.8 },
+  },
 };
 
 /** Seconds the world takes to change, and to change back; and how far it goes while one is announced. */
@@ -264,6 +299,7 @@ export class OmenView {
   private readonly ghosts: GhostCrowd;
   private readonly mirror: MirrorView;
   private readonly echo = new EchoView();
+  private readonly games = new GamesView();
   /** The kind the ghosts of fallen soldiers are drawn as. */
   private foeKind = -1;
 
@@ -368,7 +404,7 @@ export class OmenView {
 
     this.ghosts = new GhostCrowd(swarm, GHOSTS.most + 16);
     this.mirror = new MirrorView(swarm);
-    this.group.add(this.ghosts.group, this.mirror.group, this.echo.group);
+    this.group.add(this.ghosts.group, this.mirror.group, this.echo.group, this.games.group);
   }
 
   /** Whose reflection and echo there would be: the hero's model. */
@@ -412,6 +448,7 @@ export class OmenView {
     const { rule } = omens;
     this.mirror.update(rule instanceof Mirror ? rule : null, now, hx, hz);
     this.echo.update(rule instanceof Echo ? rule : null, now, hx, hz);
+    this.games.update(rule, this.k, dt, now, hx, hz);
   }
 
   /** Turn the light `k` of the way from the battlefield's own to the omen's. */
@@ -430,7 +467,8 @@ export class OmenView {
     const u = this.film.uniforms;
     onScreen(look.film, u.uColor.value as THREE.Vector3);
     u.uNear.value = look.near * k;
-    u.uFar.value = look.far * k;
+    // 木頭人: under the open eye all but the hero's surroundings goes dark.
+    u.uFar.value = look.far * k + 0.3 * this.games.stare;
     u.uHole.value = this.id === "eclipse" ? ECLIPSE.light : 0;
   }
 
@@ -480,6 +518,12 @@ export class OmenView {
       u.uGauge.value = -1;
       u.uAlpha.value = 0.8 * this.k;
       onScreen(0xe8f4ff, u.uColor.value as THREE.Vector3);
+    } else if (rule instanceof Ball) {
+      // The edge of the pitch.
+      ring.scale.setScalar(BALL.pitch + BALL.radius);
+      u.uGauge.value = -1;
+      u.uAlpha.value = 0.55 * this.k;
+      onScreen(0xffe8a8, u.uColor.value as THREE.Vector3);
     } else ring.visible = false;
   }
 

@@ -196,4 +196,107 @@ export const OMEN_ICONS: Readonly<Record<OmenId, PixelArt>> = {
     ],
     palette: { k: OUTLINE, g: 0xd0a850, w: 0xd8f4f0, s: 0x4fc8b4 },
   },
+  // An eye wide open.
+  statues: {
+    rows: [
+      "..g..g..g..",
+      "...g.g.g...",
+      "...kkkkk...",
+      ".kkwwwwwkk.",
+      "kwwooooowwk",
+      "kwwookoowwk",
+      "kwwooooowwk",
+      ".kkwwwwwkk.",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, g: 0xffc84a, w: 0xfff8e8, o: 0xf0a020 },
+  },
+  // An island, the lava up to its shores.
+  lava: {
+    rows: [
+      ".....k.....",
+      "...kkgkk...",
+      "..kgggggk..",
+      ".kggggdddk.",
+      ".ksssssssk.",
+      "rksssssddkr",
+      "orkkdddkkro",
+      "yoorkkkrooy",
+      "royyoooyyor",
+      "rrooyyyoorr",
+      ".rrroooorr.",
+    ],
+    palette: { k: OUTLINE, g: 0xb8c070, d: 0x6e5a48, s: 0xa08a70, r: 0x9a2410, o: 0xf06a18, y: 0xffd040 },
+  },
+  // A leather ball with its seams.
+  ball: {
+    rows: [
+      "...kkkkk...",
+      "..klhrlhk..",
+      ".klhlrlllk.",
+      "klhllrllldk",
+      "klllrrrlldk",
+      "krrrryrrrrk",
+      "klllrrrlldk",
+      "kllllrlllek",
+      ".klllrlldk.",
+      "..kldrddk..",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, l: 0xd08a48, h: 0xf0b878, d: 0xa8662e, e: 0xa8662e, r: 0x8c2c22, y: 0xffd36a },
+  },
 };
+
+const STROKES = { k: OUTLINE, g: 0xffd860, d: 0xd88a20 };
+
+/** 木頭人's count over the hero: one, two, three strokes. */
+export const COUNT_SIGNS: readonly PixelArt[] = [
+  {
+    rows: [
+      ".............",
+      ".............",
+      ".............",
+      ".............",
+      ".kkkkkkkkkkk.",
+      "kgggggggggggk",
+      "kdddddddddddk",
+      ".kkkkkkkkkkk.",
+      ".............",
+      ".............",
+      ".............",
+    ],
+    palette: STROKES,
+  },
+  {
+    rows: [
+      ".............",
+      "...kkkkkkk...",
+      "..kgggggggk..",
+      "..kdddddddk..",
+      "...kkkkkkk...",
+      ".............",
+      ".kkkkkkkkkkk.",
+      "kgggggggggggk",
+      "kdddddddddddk",
+      ".kkkkkkkkkkk.",
+      ".............",
+    ],
+    palette: STROKES,
+  },
+  {
+    rows: [
+      "..kkkkkkkkk..",
+      ".kgggggggggk.",
+      "..kkkkkkkkk..",
+      ".............",
+      "...kkkkkkk...",
+      "..kgggggggk..",
+      "...kkkkkkk...",
+      ".............",
+      ".kkkkkkkkkkk.",
+      "kgggggggggggk",
+      ".kkkkkkkkkkk.",
+    ],
+    palette: STROKES,
+  },
+];

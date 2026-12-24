@@ -154,6 +154,8 @@ export class EnemySwarm {
   /** The crowd's meshes, one per VAT-drawn kind. */
   readonly group = new THREE.Group();
   readonly kinds: readonly EnemyKind[];
+  /** Nobody harms anybody by touch for now (木頭人). */
+  meek = false;
   /** The most burn stacks of any enemy touching the hero in the last update (0 = none). */
   contactBurn = 0;
   /** A poisoned enemy fell at (x, z): its dose per second and who applied it (the plague spreads it). */
@@ -1001,7 +1003,7 @@ export class EnemySwarm {
       dz /= dist;
 
       const roused = this.rousedUntil[i] > now;
-      const contactDamage = roused ? k.contactDamage * this.rouseDamage : k.contactDamage;
+      const contactDamage = this.meek ? 0 : roused ? k.contactDamage * this.rouseDamage : k.contactDamage;
       const slow =
         (this.rootUntil[i] > now
           ? 0
@@ -1093,7 +1095,7 @@ export class EnemySwarm {
       const touch = keepOut + contactReach;
       if (hd2 <= touch * touch) {
         if (contactDamage > touchDamage) touchDamage = contactDamage;
-        if ((k.contactBurn ?? 0) > touchBurn) touchBurn = k.contactBurn!;
+        if (!this.meek && (k.contactBurn ?? 0) > touchBurn) touchBurn = k.contactBurn!;
       }
       if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach, contactDamage, dt);
 

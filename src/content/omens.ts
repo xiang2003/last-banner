@@ -33,7 +33,10 @@ export type OmenId =
   | "silence"
   | "meteors"
   | "mirror"
-  | "echo";
+  | "echo"
+  | "statues"
+  | "lava"
+  | "ball";
 
 export interface OmenDef {
   name: string;
@@ -98,6 +101,22 @@ export const OMENS: Readonly<Record<OmenId, OmenDef>> = {
     name: "時光殘影",
     text: "兩秒前的你仍在戰鬥，敵人分不清真假；兩秒前倒下的敵人也會再站起來",
     advice: "別走回頭路，讓殘影替你引開敵人",
+  },
+  // 眾神的遊戲: the heavens are bored, and the battlefield is their playground.
+  statues: {
+    name: "木頭人",
+    text: "天眼數到三就張開：誰還在動，雷就劈誰，敵人也不例外",
+    advice: "數到三就停下腳步；站著不動，誰也傷不了你",
+  },
+  lava: {
+    name: "岩漿地板",
+    text: "大地化成岩漿，只有浮島能站；敵人踩進來一樣會燒",
+    advice: "島緣開始閃就要沉了，趕快跳到下一座",
+  },
+  ball: {
+    name: "蹴鞠",
+    text: "天上掉下一顆大鞠球：撞上去，就把它踢進敵群",
+    advice: "別讓球停下來，敵人會踢回來；看到紅線就閃開",
   },
 };
 
@@ -483,4 +502,83 @@ export const ECHO = {
   warn: 1,
   /** Enemies this near to the echo (m), and nearer than to the hero, take it for the hero. */
   sight: 7,
+} as const;
+
+/** 木頭人. */
+export const STATUES = {
+  /** It counts to three: seconds from one beat to the next, the quickest and the slowest. */
+  beat: [0.42, 0.95],
+  /** Then the eye is open for so long, and shut for so long before it counts again. */
+  open: 1.5,
+  shut: 0.45,
+  /** How fast time runs for the enemies while it counts, and under its eye. */
+  rush: 1.3,
+  still: 0.02,
+  /** Seconds the hero has to come to a stop; a step after that costs so much HP, once a look. */
+  grace: 0.3,
+  hurt: 10,
+  /** One of the crowd cannot hold still, this often (s): out of the so many nearest, this near (m). */
+  every: 0.09,
+  among: 28,
+  sight: 8.5,
+  damage: 3,
+  /** Experience each of them leaves: at the start of a run, and more per minute. */
+  worth: 1.2,
+  worthPerMinute: 0.2,
+} as const;
+
+/** 岩漿地板. */
+export const LAVA = {
+  /** At most so many islands, so wide (m, the smallest and the widest). */
+  most: 6,
+  radius: [1.8, 2.5],
+  /** One stands so long (s), takes so long to rise, and shows so long ahead that it goes down. */
+  stands: [5, 8],
+  rises: 0.5,
+  sinks: 1.4,
+  /** The next one rises this often (s), so far (m) from the one nearest to the hero, with a gap between. */
+  every: 1,
+  step: [3.8, 5.4],
+  gap: 0.45,
+  /** Further from the hero than this (m) one is no use any more. */
+  far: 13,
+  /** The hero burns after so long in the lava (s), this often, for so much (HP). */
+  grace: 0.35,
+  tick: 0.5,
+  hurt: 3,
+  /** Whoever comes after the hero wades through it, this fast next to walking. */
+  wade: 0.5,
+  /** Everybody else in it loses so much a second, a part of it this often (s). */
+  burn: 0.3,
+  part: 0.5,
+} as const;
+
+/** 蹴鞠. */
+export const BALL = {
+  radius: 0.62,
+  /** It comes down so far from the hero (m), in so many seconds, on whoever stands there. */
+  ahead: 2.6,
+  fall: 0.9,
+  crash: 1.7,
+  /** The hero's kick (m/s); how much of its speed it keeps after a second, and after a body it bowls over. */
+  kick: 13,
+  keeps: 0.66,
+  spent: 0.965,
+  /** The pitch goes with the hero: at its edge (m) the ball comes back, with so much of its speed. */
+  pitch: 4.5,
+  bounce: 0.92,
+  /** Faster than this (m/s) it bowls over whoever it meets: at a full kick so hard, pushed so fast. */
+  fast: 3,
+  damage: 1.7,
+  shove: 9,
+  /** The big ones are bumpers: so much harder, and it comes off them like off the edge. */
+  bumper: 2.5,
+  /** Seconds until it can hit the same one again, and be kicked again. */
+  again: 0.35,
+  rekick: 0.25,
+  /** Slower than that, an enemy who gets to it kicks it at the hero: shown so long (s), this wide (m). */
+  aim: 0.65,
+  width: 1.1,
+  theirs: 17,
+  hurt: 13,
 } as const;

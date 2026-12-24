@@ -7,7 +7,9 @@ import { Gems } from "../game/Gems";
 import { Hazards } from "../game/Hazards";
 import type { MoveVector } from "../game/Input";
 import type { OmenHost } from "../game/omens/Omen";
+import { Lava } from "../game/omens/lava";
 import { Omens } from "../game/omens/Omens";
+import { Statues } from "../game/omens/statues";
 import { HazardView } from "../render/HazardView";
 import { OmenView } from "../render/OmenView";
 
@@ -64,7 +66,12 @@ export class OmenShow {
 
   /** What becomes of the hero's `move`. */
   steer(move: MoveVector, dt: number, now: number): MoveVector {
+    const { rule } = this.omens;
     if (this.id === "mountain" && now % (STAND + STEPS) < STAND) move.x = move.z = 0;
+    if (rule instanceof Statues && rule.looks) move.x = move.z = 0;
+    // From island to island.
+    const { x, z } = this.parts.hero.position;
+    if (rule instanceof Lava && !rule.refuge(x, z, move)) move.x = move.z = 0;
     return this.omens.steer(move, dt, false);
   }
 
