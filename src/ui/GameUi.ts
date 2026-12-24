@@ -26,7 +26,7 @@ import { RELIC_ART } from "../render/RelicView";
 import { shortNumber } from "../util/format";
 import { button, clock, el, keyLabel } from "./dom";
 import { artImage, portrait } from "./art";
-import { draftCard, evolveTitle } from "./draftCard";
+import { draftCard, evolveTitle, turnedCard } from "./draftCard";
 import { bannerLeft, legacyTitle } from "./legacyUi";
 import { rivalNews } from "./rivalUi";
 import { LoadoutBar } from "./LoadoutBar";
@@ -55,6 +55,8 @@ const COPY_LABEL = "複製本局紀錄";
 const CARD_STAGGER = 0.06;
 /** A chest's upgrades come out one by one. */
 const GIFT_STAGGER = 0.2;
+/** 蓋牌: milliseconds until the card has turned its back away, and that one has to read it. */
+const TURN = { edge: 170, read: 1100 };
 /** Card taps this soon (ms) after a draft opens are ignored. */
 const TAP_GUARD_MS = 350;
 /** A boss pointer shows only when the enemy is further out than this share of the half-screen. */
@@ -234,6 +236,8 @@ export class GameUi {
   private readonly banishButton: HTMLButtonElement;
   /** The next card picked is banished instead of taken. */
   private banishing = false;
+  /** 蓋牌: the card being turned over, and whether it lies open. */
+  private turning: { index: number; open: boolean } | null = null;
   /** When the current draft's cards appeared (taps right after are ignored). */
   private draftShownAt = 0;
   private readonly gameOver: HTMLDivElement;
@@ -916,6 +920,7 @@ export class GameUi {
     this.levelUp.classList.toggle("fuse", s.draft === "fuse");
     this.levelUp.classList.toggle("inherit", s.draft === "inherit");
     this.draftShownAt = performance.now();
+    this.turning = null;
     this.renderTools();
     this.cards.replaceChildren();
     s.offers.forEach((offer, i) => {
@@ -938,9 +943,40 @@ export class GameUi {
       this.sound?.play("uiPause");
       return;
     }
-    if (this.awaitModel(index)) return;
+    if (this.awaitModel(index) || this.turnOver(index)) return;
     this.sound?.play("uiPick");
     this.session.choose(index);
+  }
+
+  /**
+   * 蓋牌: the card is turned over and lies open for a moment before it is taken; pressing it again takes it
+   * at once. While it turns nothing else can be picked. Returns whether that is what is going on.
+   */
+  private turnOver(index: number): boolean {
+    const { offers } = this.session;
+    const offer = offers[index];
+    if (this.turning) return !(this.turning.open && this.turning.index === index);
+    if (offer.kind !== "gamble") return false;
+    const turning = { index, open: false };
+    this.turning = turning;
+    this.sound?.play("uiMove");
+    const card = this.cards.children[index];
+    for (const c of this.cards.children) c.classList.toggle("passed", c !== card);
+    card.classList.add("turning");
+    setTimeout(() => {
+      if (this.turning !== turning) return;
+      const focused = document.activeElement === card;
+      const open = turnedCard(this.cards, offer, index, this.session, this.portraits);
+      open.addEventListener("click", () => this.pick(index));
+      card.replaceWith(open);
+      if (focused) open.focus();
+      turning.open = true;
+      this.sound?.play(offer.prize ? "diceSix" : "diceLand");
+    }, TURN.edge);
+    setTimeout(() => {
+      if (this.turning === turning && this.session.offers === offers) this.pick(index);
+    }, TURN.edge + TURN.read);
+    return true;
   }
 
   /**
@@ -975,14 +1011,14 @@ export class GameUi {
   }
 
   private reroll(): void {
-    if (!this.session.reroll()) return;
+    if (this.turning || !this.session.reroll()) return;
     this.banishing = false;
     this.sound?.play("uiMove");
   }
 
   private toggleBanish(): void {
     const s = this.session;
-    if (!this.banishing && !s.offers.some((_, i) => s.canBanish(i))) return;
+    if (this.turning || (!this.banishing && !s.offers.some((_, i) => s.canBanish(i)))) return;
     this.banishing = !this.banishing;
     this.sound?.play("uiMove");
     this.renderTools();

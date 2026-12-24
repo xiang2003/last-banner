@@ -51,9 +51,10 @@ public/units/              ← `npm run sync-units` 產生，只含遊戲用到�
    - 敵人：在 `src/content/enemies.ts` 的 `ENEMIES` 加一筆（加在最後，陣列順序就是敵群的 kind 編號），在 `src/assets/enemyKit.ts` 給它替代外觀，再寫進 `src/content/stages.ts` 的波次或事件。雜兵（`render: "vat"`）會烘焙成 VAT；精英與 Boss（`"skinned"`）用骨骼模型。需要 `Walk`、`Death1`；雜兵的射手與衝鋒另需 `Attack1`、召喚者需 `Cast1`。骨骼模型的 `Attack1`、`Cast1` 可省略（改用 `Walk`／`Attack1` 代替）。
 4. `npm run sync-units`，確認輸出 `N units ready`。
 
-目前使用 71 隻，清單在 `src/content/units.json`：
+目前使用 72 隻，清單在 `src/content/units.json`：
 
-- 英雄（5）：領主指揮官、聖騎士、獸人劍聖、雷霆領主、掌旗官。第六位英雄巫妖王和墓園的首領是同一個模型，算在下面。
+- 英雄（6）：領主指揮官、聖騎士、獸人劍聖、雷霆領主、掌旗官、命運賭徒（地精挑夫）。巫妖王和墓園的首領是同一個模型，算在下面。
+  `units.json` 裡的 `scale` 是整個模型放大幾倍：地精挑夫原本只到人的腰，放大 1.4 倍才當得了英雄。
 - 敵人與首領（47）：五個戰場用到的不死、惡魔、蜥蜴、天界與人類。可招募的惡魔、蜥蜴、天界、弩手等兵種和敵人共用模型，不重複計算。
 - 只給軍隊用（19）：王國、獸人、矮人、精靈的兵種，低語魔女，以及獸人督軍、蒸汽巨人（只當化身）。
 

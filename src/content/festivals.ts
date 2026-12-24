@@ -60,6 +60,7 @@ export const FESTIVALS: Readonly<Record<FestivalId, FestivalDef>> = {
     text: "營門貼上春聯，牆邊掛滿紅燈籠，夜空裡放著煙火。",
     says: {
       commander: "新年第一件事：把旗洗乾淨，把隊伍帶整齊。",
+      gambler: "一年就這幾天，沒人敢說我賭。",
       unlocks: "今晚不敲戰鼓，敲慶鼓！",
       gate: "恭喜發財！出征之前，先去火邊領個紅包。",
     },
@@ -174,6 +175,7 @@ export const FESTIVALS: Readonly<Record<FestivalId, FestivalDef>> = {
     text: "月光亮得像白天，桂花落在肩上，火邊有月餅和柚子。",
     says: {
       commander: "月圓的時候，一個都不能少。",
+      gambler: "來博餅！六顆骰子下碗，狀元拿最大的餅。",
       smithy: "爐子今天借他們烤肉，別說出去。",
       lich: "這麼多年，月亮倒是沒變過。",
     },
@@ -197,6 +199,7 @@ export const FESTIVALS: Readonly<Record<FestivalId, FestivalDef>> = {
       lich: "我不用扮。",
       unlocks: "不給糖？那就出征！",
       thane: "我的南瓜最大。用雷錘挖的。",
+      gambler: "搗蛋還是給糖？擲一把，單數給糖。",
     },
     gift: "糖果",
     dress: {

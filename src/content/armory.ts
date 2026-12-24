@@ -226,6 +226,13 @@ export const UNLOCKS = {
     condition: { text: "需要：獲勝 5 次", met: (f: ProgressFacts) => f.wins >= 5 },
     apply: noBoost,
   },
+  gambler: {
+    name: "英雄：命運賭徒",
+    text: "起手命運骰子；每次升級多一張蓋著的牌，翻開才知道是什麼",
+    cost: 300,
+    condition: { text: "需要：獲勝 3 次", met: (f: ProgressFacts) => f.wins >= 3 },
+    apply: noBoost,
+  },
   reroll: {
     name: "重抽令",
     text: "每局可重抽 2 次升級或招募卡",

@@ -10,6 +10,7 @@ import { BloodTornado } from "./BloodTornado";
 import { PilgrimLight } from "./PilgrimLight";
 import { StillTime } from "./StillTime";
 import { ThousandBlades } from "./ThousandBlades";
+import { Windfall } from "./Windfall";
 
 /** The behaviour of a fused skill (its numbers are in content/fusions.ts). */
 export function createFused(id: FusionId): Weapon {
@@ -20,6 +21,8 @@ export function createFused(id: FusionId): Weapon {
       return new AbyssRift();
     case "thousandBlades":
       return new ThousandBlades();
+    case "windfall":
+      return new Windfall();
     case "pilgrimLight":
       return new PilgrimLight();
     case "stillTime":

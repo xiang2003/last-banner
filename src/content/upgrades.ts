@@ -44,7 +44,16 @@ export interface ArcaneStats {
   speed: number;
 }
 
-export interface GaleStats {
+export interface DiceStats {
+  /** At 3½ pips, a die's average. */
+  damage: number;
+  count: number;
+  radius: number;
+  cooldown: number;
+  /** How often a die that shows 6 goes on to somebody else. */
+  rerolls: number;
+}
+interface GaleStats {
   damage: number;
   /** Length of each slash's cone (m). */
   reach: number;
@@ -365,6 +374,25 @@ export const WEAPONS = {
       { damage: 22, reach: 3.3, cooldown: 0.4, slashes: 3 },
     ],
   },
+  dice: {
+    name: "命運骰子",
+    exclusive: true,
+    describe: (l: number) =>
+      l === 1
+        ? "擲出大骰子：點數越大，威力與範圍越大；擲出 6 就再擲一次，擲出 1 下一顆至少 4 點"
+        : l % 2 === 1
+          ? "骰子數 +1"
+          : l === 4
+            ? "傷害與範圍提升，6 點最多連擲 2 次"
+            : "傷害與範圍提升、更快",
+    levels: [
+      { damage: 17, count: 1, radius: 1.7, cooldown: 1.3, rerolls: 1 },
+      { damage: 23, count: 1, radius: 1.8, cooldown: 1.2, rerolls: 1 },
+      { damage: 20, count: 2, radius: 1.9, cooldown: 1.2, rerolls: 1 },
+      { damage: 26, count: 2, radius: 2, cooldown: 1.1, rerolls: 2 },
+      { damage: 27, count: 3, radius: 2.1, cooldown: 1.1, rerolls: 2 },
+    ],
+  },
   quake: {
     name: "雷錘震地",
     exclusive: true,
@@ -381,6 +409,7 @@ export const WEAPONS = {
 } as const satisfies Record<
   string,
   | UpgradeBase<GaleStats>
+  | UpgradeBase<DiceStats>
   | UpgradeBase<QuakeStats>
   | UpgradeBase<WhirlStats>
   | UpgradeBase<FireballStats>
@@ -484,8 +513,8 @@ export const PASSIVES = {
     awakening: { name: "齊射", text: "多發武器再多 1 發" },
     describe: (l: number) =>
       l === 3
-        ? "多發武器（火球、飛彈、聖光、毒瓶、飛斧、長槍）多 1 發，傷害 +5%"
-        : "多發武器（火球、飛彈、聖光、毒瓶、飛斧、長槍）傷害 +5%",
+        ? "多發武器（火球、飛彈、聖光、毒瓶、飛斧、長槍、骰子）多 1 發，傷害 +5%"
+        : "多發武器（火球、飛彈、聖光、毒瓶、飛斧、長槍、骰子）傷害 +5%",
     levels: LEVELS_5.map((l) => ({ shotDamageMul: 1 + 0.05 * l, extraShots: l >= 3 ? 1 : 0 })),
   },
   warhorn: {
@@ -538,6 +567,9 @@ export const MAGIC_WEAPONS: ReadonlySet<WeaponId> = new Set<WeaponId>([
 ]);
 export type PassiveId = keyof typeof PASSIVES;
 
+/** 蓋牌: the levels a die gives at 1, 2, … 6 pips; and after an empty card, the least the next one shows. */
+export const GAMBLE = { levels: [0, 1, 1, 2, 2, 3], consolation: 4 } as const;
+
 /**
  * Weapons that fire several shots at once (a count in their stats): 多重施放 adds to the count and
  * to their damage. An evolved weapon keeps its base weapon's place; a form without a count only
@@ -550,6 +582,7 @@ export const MULTI_SHOT_WEAPONS: ReadonlySet<WeaponId> = new Set<WeaponId>([
   "poison",
   "axe",
   "lance",
+  "dice",
 ]);
 
 export const STARTING_WEAPON: WeaponId = "whirl";

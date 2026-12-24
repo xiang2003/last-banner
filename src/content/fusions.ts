@@ -94,6 +94,31 @@ export const FUSIONS = {
       homeWidth: 1.6,
     },
   },
+  windfall: {
+    name: "天降橫財",
+    needs: { weapons: ["dice"], passive: "multicast" },
+    text: "骰子像雨一樣從天上落下，點數全部存進彩池；滿 100 點就開獎：震翻全場、撒出經驗寶石，巨大的金骰子砸向最硬的敵人",
+    color: 0xffcf4a,
+    stats: {
+      /** Of a die that shows 3½, and how wide it blasts. */
+      damage: 32,
+      radius: 2.2,
+      count: 5,
+      cooldown: 1.15,
+      range: 9,
+      /** From how high they fall (m). */
+      from: 9,
+      /** The pips that make it pay, what that does to everyone this near, and the gems it throws out. */
+      pot: 100,
+      prize: 300,
+      wave: 10,
+      gems: 10,
+      gemWorth: 2,
+      /** And one golden die as tall as a man, on the biggest enemy near (or the thick of the crowd). */
+      crown: 560,
+      crownRadius: 2.6,
+    },
+  },
   pilgrimLight: {
     name: "巡行聖光",
     needs: { weapons: ["holy"], passive: "regen" },

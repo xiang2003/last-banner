@@ -129,6 +129,20 @@ export type CueName =
   | "sanctuary"
   /** 真空刃 throws a wind blade; at the hero, size = the slash's reach, value = its heading. */
   | "vacuumBlade"
+  /** A 命運骰子 comes to rest; size = its blast's radius, value = the pips it shows. */
+  | "diceLand"
+  /** It shows a 6, and is thrown on from there. */
+  | "diceSix"
+  /** 豹子: three of a kind; size = how far it reaches, value = the pips. */
+  | "diceTriple"
+  /** 巨骰 turns over on its way; size = half its width, value = its heading. */
+  | "diceRoll"
+  /** It comes to rest (just before its diceLand); size = its blast's radius. */
+  | "colossalDie"
+  /** 蓋牌: the card is turned over; at the hero, value = the pips under it. */
+  | "gamble"
+  /** 天降橫財 pays out; at the hero, size = how far it reaches. */
+  | "windfall"
   /** A 地裂 fissure opens; at its middle, size = its half-length, value = its heading. */
   | "fissure"
   /** 雷神之錘 and 山崩 slam the ground (instead of quake); size = radius. */

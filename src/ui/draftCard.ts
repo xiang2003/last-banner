@@ -1,7 +1,7 @@
 import { ARMY, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
 import { affixBrief, affixText, linesAbout } from "../content/affixes";
 import { affixArt } from "../content/affixIcons";
-import { BLESSING_ICONS, BOOST_ICONS, CURSE_ICONS } from "../content/cardIcons";
+import { BLESSING_ICONS, BOOST_ICONS, CURSE_ICONS, DIE_FACES } from "../content/cardIcons";
 import { CORRUPTION } from "../content/endless";
 import { WEAPON_COLORS } from "../content/evolutions";
 import { FUSION_ICONS } from "../content/fusionIcons";
@@ -9,9 +9,9 @@ import { fusionDef } from "../content/fusions";
 import type { PixelArt } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { MENU_ICONS, mainColour } from "../content/menuIcons";
-import { PASSIVES, WEAPONS, type WeaponId } from "../content/upgrades";
+import { GAMBLE, PASSIVES, WEAPONS, type WeaponId } from "../content/upgrades";
 import { fusionHint, REMNANT_POWER, remnantText, type Remnant } from "../game/fusion";
-import { describeOffer, type Offer } from "../game/progression";
+import { describeOffer, maxLevel, type Offer } from "../game/progression";
 import type { Session } from "../game/Session";
 import type { PortraitSource } from "../render/Portraits";
 import { wearTone } from "./affixUi";
@@ -36,6 +36,8 @@ export function draftCard(
   index: number,
   session: Session,
   portraits: PortraitSource,
+  /** Levels it gives (a skill's card: one). */
+  levels = 1,
 ): HTMLButtonElement {
   const d = describeOffer(offer);
   const card = el(parent, "button", `ui-card ${looks(offer)}`);
@@ -55,7 +57,7 @@ export function draftCard(
 
   if (offer.kind === "recruit") recruitWords(card, words, offer, session, d.text);
   else {
-    const steps = climb(offer);
+    const steps = climb(offer, levels);
     if (steps) {
       const { from, to, max } = steps;
       marks(words, from, to, max, "ui-card-levels").title = `等級 ${to} / ${max}`;
@@ -78,6 +80,30 @@ export function draftCard(
   }
   gearRow(words, offer, session);
   if (offer.kind === "weapon" || offer.kind === "passive") fusionRow(words, offer, session);
+  return card;
+}
+
+/** 蓋牌, turned over: what was under it, and the die that said how much of it. */
+export function turnedCard(
+  parent: HTMLElement,
+  { pips, prize }: Gamble,
+  index: number,
+  session: Session,
+  portraits: PortraitSource,
+): HTMLButtonElement {
+  let card: HTMLButtonElement;
+  if (prize) card = draftCard(parent, prize, index, session, portraits, GAMBLE.levels[pips - 1]);
+  else {
+    card = el(parent, "button", "ui-card of-gamble");
+    el(card, "span", "ui-card-art");
+    const words = el(card, "span", "ui-card-words");
+    el(words, "span", "ui-card-title", "落空");
+    el(words, "span", "ui-card-text", `下一張蓋著的牌至少升 ${GAMBLE.levels[GAMBLE.consolation - 1]} 級`);
+  }
+  card.classList.add("turned", ...(pips === 6 ? ["best"] : []));
+  card
+    .querySelector(".ui-card-art")!
+    .append(artImage(DIE_FACES[pips - 1], prize ? "ui-card-die" : "ui-card-icon"));
   return card;
 }
 
@@ -133,6 +159,8 @@ function ribbon(offer: Offer): string {
       return `×${offer.stacks}`;
     case "fuse":
       return fusionDef(offer.id).needs.weapons.length > 1 ? "雙技融合" : "";
+    case "gamble":
+      return "蓋牌";
     default:
       return "";
   }
@@ -170,6 +198,8 @@ function plainArt(offer: Offer): PixelArt {
       return BLESSING_ICONS[offer.id];
     case "heal":
       return PASSIVE_ICONS.medic;
+    case "gamble":
+      return WEAPON_ICONS.dice;
     case "refuse":
       return WEAPON_ICONS.shield;
     default:
@@ -179,11 +209,9 @@ function plainArt(offer: Offer): PixelArt {
 }
 
 /** The level a weapon or a passive goes from and to, and the last there is. */
-function climb(offer: Offer): { from: number; to: number; max: number } | null {
-  if (offer.kind === "weapon" || offer.kind === "passive") {
-    const { levels } = offer.kind === "weapon" ? WEAPONS[offer.id] : PASSIVES[offer.id];
-    return { from: offer.level - 1, to: offer.level, max: levels.length };
-  }
+function climb(offer: Offer, by = 1): { from: number; to: number; max: number } | null {
+  if (offer.kind === "weapon" || offer.kind === "passive")
+    return { from: Math.max(0, offer.level - by), to: offer.level, max: maxLevel(offer) };
   if (offer.kind !== "inherit" || offer.what === "soldier") return null;
   const { levels } = offer.what === "weapon" ? WEAPONS[offer.id] : PASSIVES[offer.id];
   return { from: offer.before, to: offer.after, max: levels.length };
@@ -200,6 +228,7 @@ function marks(parent: HTMLElement, from: number, to: number, of: number, classN
 }
 
 type Recruit = Extract<Offer, { kind: "recruit" }>;
+type Gamble = Extract<Offer, { kind: "gamble" }>;
 
 /** A recruit: how near it brings the next star, what it does for the two synergies, and a merge's trait. */
 function recruitWords(

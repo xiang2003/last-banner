@@ -130,6 +130,23 @@ export const WEAPON_ICONS: Record<WeaponId, PixelArt> = {
     ],
     palette: { k: OUTLINE, g: 0x7ce0b4, w: 0xffffff },
   },
+  // A die, seen from a corner.
+  dice: {
+    rows: [
+      ".....k.....",
+      "...kkwkk...",
+      ".kkwwpwwkk.",
+      "kwwwwwwwwwk",
+      "kskkwwwkkdk",
+      "kssskkkdddk",
+      "kspsskdddpk",
+      "ksssskddpdk",
+      "kssspkdpddk",
+      ".kksskddkk.",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, w: 0xfff6dc, s: 0xd8c8a0, d: 0xa89878, p: 0x0f6a48 },
+  },
   // A war hammer over cracking, sparking ground.
   quake: {
     rows: [
@@ -265,6 +282,9 @@ export const FORM_PALETTES: Record<FormId, Readonly<Record<string, number>>> = {
   afterimage: { g: 0xa0a0ff, w: 0xe0e0ff },
   vacuumBlade: { g: 0x5af0ff, w: 0xffffff },
   frenzyEdge: { g: 0xff5a5a, w: 0xffd0d0 },
+  jackpot: { w: 0xffe88a, s: 0xf5b62c, d: 0xb87a18, p: 0x5a2a08 },
+  loaded: { w: 0xc0d0ec, s: 0x8094b8, d: 0x566684, p: 0x141c30 },
+  colossal: { w: 0xa8ffd8, s: 0x46c890, d: 0x2a8a64, p: 0x08301f },
   fissure: { y: 0xff6a1a, m: 0x6a5048 },
   thunderGod: { y: 0x7af0ff, m: 0x5a7aff, h: 0xc8d8ff },
   avalanche: { y: 0xe8f4ff, m: 0xb0c8e0, h: 0xffffff },

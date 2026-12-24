@@ -31,8 +31,11 @@ export interface CombatContext {
   rng?: () => number;
   /** 多重施放: shots added to the weapon now firing (only MULTI_SHOT_WEAPONS get any). */
   extraShots?: number;
-  /** The experience gems on the field (晶石雷網's conductors); optional so weapons can be tested alone. */
-  gems?: Pick<Gems, "x" | "z" | "count">;
+  /**
+   * The experience gems on the field (晶石雷網's conductors, what 天降橫財 pays out); optional so weapons can
+   * be tested alone.
+   */
+  gems?: Pick<Gems, "x" | "z" | "count"> & Partial<Pick<Gems, "drop">>;
   /** Enemy shots in the air, which some fused skills stop; optional for the same reason. */
   hazards?: Pick<Hazards, "takeShots">;
   /** 連珠: the weapon now firing goes off several times each time. */

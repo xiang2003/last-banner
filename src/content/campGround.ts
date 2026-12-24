@@ -97,7 +97,7 @@ export const NOOKS: readonly { x: number; z: number; r: number }[] = [
 ];
 
 /** Seats round the fire, as angles (0: to the right, a quarter turn on: toward the viewer); the front stays open. */
-export const SEATS: readonly number[] = [2.8, 0.34, 3.88, 5.54, 4.71];
+export const SEATS: readonly number[] = [2.8, 0.46, 3.79, 5.9, 4.49, 5.2];
 
 /** A warm night: moonlight from above, and the ground trodden bare round the fire. */
 export const CAMP_LOOK: StageLook = {
@@ -184,6 +184,11 @@ export const HEROES_SAY: Readonly<Record<HeroId, readonly string[]>> = {
     "倒在我身邊的，都會再站起來。",
     "墓園王座上那個？那是以前的我。",
     "塔裡沒有活人，不過塔底多的是骨頭。",
+  ],
+  gambler: [
+    "背簍裡全是骰子。石頭？那是還沒刻點的骰子。",
+    "擲出一點別急著哭，下一顆欠你的。",
+    "蓋著的牌最貴，因為你永遠不知道它便宜在哪。",
   ],
 };
 

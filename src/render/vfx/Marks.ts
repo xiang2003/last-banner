@@ -33,6 +33,8 @@ export const MARK = {
   web: 13,
   /** Rings within rings, moving outward. `param`: how many. */
   ripple: 14,
+  /** The face of a die, in light. `param`: its number. */
+  pips: 15,
 } as const;
 
 /** Everything about a mark that has a usual value. */
@@ -269,6 +271,23 @@ void main() {
     float n2 = noise(vP * 7.0 - beat * 5.1 + seed * 5.0);
     float a = max(line(n - 0.5, 0.035), line(n2 - 0.5, 0.03) * 0.6);
     light = mix(vBright, vec3(1.0), step(abs(n - 0.5), 0.016)) * bands(a * (1.0 - r) * 1.6 * (1.0 - t), 4.0);
+  } else if (shape == 15) {
+    vec2 q = vP * 1.42;
+    vec2 a = abs(q);
+    int n = int(param + 0.5);
+    float d = 9.0;
+    if (n % 2 == 1) d = length(q);
+    if (n == 2 || n == 3) d = min(d, min(length(q - vec2(0.52, -0.52)), length(q + vec2(0.52, -0.52))));
+    if (n > 3) d = min(d, length(a - 0.52));
+    if (n == 6) d = min(d, length(vec2(a.x - 0.52, q.y)));
+    // It springs up a little too large, and fades.
+    float size = (n == 1 ? 0.34 : 0.21) * (1.0 + 0.5 * max(0.0, 1.0 - age / 0.12));
+    float edge = max(a.x, a.y);
+    float pip = step(d, size);
+    float frame = line(edge - 0.93, max(0.045, px * 1.42));
+    float left = bands(min(1.0, (1.0 - t) * 1.6), 5.0);
+    light = mix(vBright, vec3(1.0), 0.6 * step(d, size * 0.55)) * pip * left * 0.85 + vBright * frame * left * 0.8;
+    light += vDeep * step(edge, 0.93) * left * 0.22;
   } else {
     float q = fract(r * param - age * 2.2);
     light = mix(vDeep, vBright, step(0.9, q)) * step(0.78, q) * bands((1.0 - r) * 1.3 * stay, 4.0);
