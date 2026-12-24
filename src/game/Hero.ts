@@ -20,6 +20,8 @@ const NO_GLOW = new THREE.Color(0, 0, 0);
 const BURN_GLOW = new THREE.Color(0.55, 0.18, 0.02);
 const POISON_GLOW = new THREE.Color(0.12, 0.45, 0.05);
 const glow = new THREE.Color();
+/** By the camp's fire. */
+const FIRELIGHT = new THREE.Color(0.2, 0.082, 0.02);
 
 export interface HeroStats {
   maxHp: number;
@@ -404,7 +406,7 @@ export class Hero {
     } else if (now < this.poisonedUntil) {
       glow.copy(POISON_GLOW).multiplyScalar(0.6 + 0.4 * Math.sin(now * 6));
     } else glow.copy(NO_GLOW);
-    for (const m of this.materials) m.emissive.copy(glow);
+    this.shine(glow);
     this.mixer.update(dt);
   }
 
@@ -427,7 +429,34 @@ export class Hero {
   pose(dt: number): void {
     this.face(MENU_YAW);
     this.play(this.idle);
+    this.shine(NO_GLOW);
     this.mixer.update(dt);
+  }
+
+  /**
+   * About in the camp, where somebody else says how one gets on: at (x, z), walking `way`, or standing and
+   * looking toward `at`. `warm` is how much of the fire's light falls on them, `pace` how fast the legs go.
+   */
+  stroll(
+    dt: number,
+    { x, z }: { x: number; z: number },
+    way: MoveVector,
+    at: { x: number; z: number } | null,
+    warm: number,
+    pace: number,
+  ): void {
+    this.position.set(x, 0, z);
+    const moving = way.x !== 0 || way.z !== 0;
+    const to = moving ? way : at && { x: at.x - x, z: at.z - z };
+    if (to) this.face(turnToward(this.yaw, yawToward(to.x, to.z), 1 - Math.exp(-dt * TURN_RATE)));
+    this.run.timeScale = Math.max(0.5, Math.hypot(way.x, way.z)) * pace;
+    this.play(moving ? this.run : this.idle);
+    this.shine(glow.copy(FIRELIGHT).multiplyScalar(warm));
+    this.mixer.update(dt);
+  }
+
+  private shine(light: THREE.Color): void {
+    for (const m of this.materials) m.emissive.copy(light);
   }
 
   private face(yaw: number): void {

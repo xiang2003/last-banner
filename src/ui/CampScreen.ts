@@ -1,8 +1,6 @@
-import { MATERIAL_ICONS } from "../content/gearIcons";
+import { CAMP_PAGES, SPOTS, type CampPage, type SpotId } from "../content/campGround";
 import type { PixelArt } from "../content/icons";
-import { PASSIVE_ICONS } from "../content/loadoutIcons";
 import { MENU_ICONS } from "../content/menuIcons";
-import { HORSESHOE } from "../content/mounts";
 import type { SoundSink } from "../feel/Feel";
 import type { Progress } from "../meta/Progress";
 import type { PortraitSource } from "../render/Portraits";
@@ -18,27 +16,24 @@ import { stableShelves } from "./camp/stable";
 import { button, el } from "./dom";
 import { materials } from "./gearUi";
 
-type Tab = "armory" | "smithy" | "stable" | "unlocks" | "achievements" | "codex" | "records";
-const TABS: readonly { id: Tab; name: string; art: PixelArt }[] = [
-  { id: "armory", name: "軍備", art: MENU_ICONS.anvil },
-  { id: "smithy", name: "工匠", art: MATERIAL_ICONS.hammer },
-  { id: "stable", name: "獸欄", art: HORSESHOE },
-  { id: "unlocks", name: "解鎖", art: MENU_ICONS.key },
-  { id: "achievements", name: "成就", art: MENU_ICONS.trophy },
-  { id: "codex", name: "圖鑑", art: PASSIVE_ICONS.learning },
-  { id: "records", name: "戰績", art: MENU_ICONS.flag },
-];
+/** Somewhere in the picture, in shares of it from its top left corner. */
+interface At {
+  x: number;
+  y: number;
+}
 
 /**
- * The camp between runs: spend war merit on armory levels and unlocks, have the craftsman make equipment and
- * the tamer train a giant, look through achievements, codex and records, and carry the save to another browser. Everything is a picture on a tile; the one chosen is
- * described beside them. Enter sets out on a run, Esc goes back.
+ * The camp between runs. The hero walks about in it (render/camp); going up to somebody and asking (E, or a
+ * tap) opens their page, and so does its picture in the row at the top: spend war merit on armory levels and
+ * unlocks, have the craftsman make equipment and the tamer train a giant, look through achievements, codex and
+ * records, and carry the save to another browser. Everything is a picture on a tile; the one chosen is
+ * described beside them. Enter sets out on a run, Esc closes the page, or leaves the camp.
  */
 export class CampScreen {
   private readonly root: HTMLDivElement;
   private readonly merit: HTMLSpanElement;
   private readonly notice: HTMLDivElement;
-  private readonly tabs = new Map<Tab, HTMLButtonElement>();
+  private readonly tabs = new Map<CampPage, HTMLButtonElement>();
   private readonly books = new Map<BookId, HTMLButtonElement>();
   private readonly bookRow: HTMLDivElement;
   /** The craftsman's materials. */
@@ -48,7 +43,14 @@ export class CampScreen {
   private readonly showcase: Showcase;
   private readonly saves: SaveBox;
   private readonly shop: Smithy;
-  private tab: Tab = "armory";
+  /** The page that is open (null: the hero walks about). */
+  private tab: CampPage | null = null;
+  /** Over the place the hero has come up to: what is there, and the button that asks for it. */
+  private readonly sign: HTMLButtonElement;
+  private readonly bubble: HTMLDivElement;
+  /** How one gets about; gone once the hero has been up to somebody. */
+  private readonly hint: HTMLDivElement;
+  private spot: SpotId | null = null;
   private book: BookId = "enemies";
   /** The tile chosen last on each set of shelves (at first whoever works there: he says what he is for). */
   private readonly chosen = new Map([
@@ -60,14 +62,27 @@ export class CampScreen {
     parent: HTMLElement,
     private readonly progress: Progress,
     private readonly portraits: PortraitSource,
-    private readonly actions: { start: () => void; back: () => void; ending: () => void },
+    private readonly actions: {
+      start: () => void;
+      back: () => void;
+      ending: () => void;
+      /** 懸賞榜. */
+      board: () => void;
+      /** Something was bought, made or brought from elsewhere. */
+      changed: () => void;
+    },
     private readonly sound?: SoundSink,
   ) {
     this.root = el(parent, "div", "menu menu-camp");
+    this.bubble = el(this.root, "div", "camp-words");
+    this.sign = button(this.root, "camp-sign", "", () => this.use(this.spot));
+    this.hint = el(this.root, "div", "camp-hint");
+    el(this.hint, "span", "key", "WASD 或點地面走動，走到人物身邊按 E");
+    el(this.hint, "span", "touch-only", "拖曳或點地面走動，走近人物就能交談");
     const panel = el(this.root, "div", "camp-panel");
 
     const head = el(panel, "div", "camp-head");
-    button(head, "menu-button", "返回", () => this.back(), "Esc");
+    button(head, "menu-button", "返回", () => (this.tab ? this.open(null) : this.back()), "Esc");
     const title = el(head, "div", "camp-title");
     title.append(artImage(MENU_ICONS.tent, "camp-title-icon"));
     el(title, "span", "menu-title-text", "營地");
@@ -80,11 +95,13 @@ export class CampScreen {
     this.notice = el(panel, "div", "camp-notice");
 
     const tabs = el(panel, "div", "camp-tabs");
-    for (const { id, name, art } of TABS)
-      this.tabs.set(
-        id,
-        this.switch(tabs, name, art, () => (this.tab = id)),
-      );
+    for (const id of CAMP_PAGES) {
+      const { name, art } = SPOTS[id];
+      // Its own picture closes a page again.
+      const tab = this.switch(tabs, name, art, () => (this.tab = this.tab === id ? null : id));
+      tab.title = name;
+      this.tabs.set(id, tab);
+    }
     this.bookRow = el(panel, "div", "camp-books");
     for (const { id, name, art } of BOOKS)
       this.books.set(
@@ -131,7 +148,10 @@ export class CampScreen {
         return;
       }
       if (e.code === "Enter") this.start();
-      else if (e.code === "Escape") this.back();
+      else if (e.code === "Escape") {
+        if (this.tab) this.open(null);
+        else this.back();
+      } else if (!this.tab && !e.repeat && (e.code === "KeyE" || e.code === "Space")) this.use(this.spot);
     });
     this.hide();
   }
@@ -140,13 +160,61 @@ export class CampScreen {
     return this.root.style.display !== "none";
   }
 
-  /** Open the camp; `notice` is a line on top (the last run's merit). */
+  /** Whether a page is open (nobody walks about then). */
+  get reading(): boolean {
+    return this.tab !== null;
+  }
+
+  /** Come into the camp; `notice` is a line on top (the last run's merit). */
   show(notice = ""): void {
     this.notice.textContent = notice;
     this.notice.style.display = notice ? "block" : "none";
     this.root.style.display = "flex";
     this.saves.open(null);
+    this.tab = null;
     this.render();
+  }
+
+  /** Turn to a page (null: close it and walk on). */
+  open(page: CampPage | null): void {
+    this.tab = page;
+    this.sound?.play("uiMove");
+    this.showcase.rewind();
+    this.render();
+  }
+
+  /** What the hero does at a place: ask whoever keeps it, read the board, go out. */
+  use(spot: SpotId | null): void {
+    if (!spot) return;
+    if (spot === "gate") this.start();
+    else if (spot === "board") this.actions.board();
+    else this.open(spot);
+  }
+
+  /** The sign over the place the hero is at, and what somebody says to them; call once a frame. */
+  mark(sign: (At & { who: SpotId }) | null, words: (At & { text: string }) | null): void {
+    const spot = this.tab ? null : (sign?.who ?? null);
+    if (spot !== this.spot) {
+      this.spot = spot;
+      this.sign.replaceChildren();
+      if (spot) {
+        const { name, art } = SPOTS[spot];
+        this.sign.append(artImage(art, "camp-sign-icon"));
+        el(this.sign, "span", "", name);
+        el(this.sign, "span", "key", "E");
+      }
+      this.sign.classList.toggle("on", spot !== null);
+      if (spot) this.hint.classList.add("told");
+    }
+    if (spot && sign) place(this.sign, sign);
+    const text = this.tab ? "" : (words?.text ?? "");
+    if (text !== this.bubble.textContent) {
+      this.bubble.textContent = text;
+      this.bubble.classList.toggle("on", text !== "");
+    }
+    if (text && words) place(this.bubble, words);
+    // The words stand over the sign when somebody keeps the place.
+    this.bubble.classList.toggle("over", text !== "" && spot !== null);
   }
 
   hide(): void {
@@ -178,7 +246,7 @@ export class CampScreen {
 
   /** Which shelves are out. */
   private get shelfKey(): string {
-    return this.tab === "codex" ? `codex:${this.book}` : this.tab;
+    return this.tab === "codex" ? `codex:${this.book}` : (this.tab ?? "");
   }
 
   private shelves(): Shelf[] | null {
@@ -193,6 +261,8 @@ export class CampScreen {
 
   private render(): void {
     this.merit.textContent = this.progress.data.merit.toLocaleString("en-US");
+    this.actions.changed();
+    this.root.classList.toggle("walking", this.tab === null);
     for (const [id, b] of this.tabs) b.classList.toggle("on", id === this.tab);
     for (const [id, b] of this.books) b.classList.toggle("on", id === this.book);
     this.bookRow.style.display = this.tab === "codex" ? "flex" : "none";
@@ -204,9 +274,9 @@ export class CampScreen {
     this.body.style.display = shelves ? "flex" : "none";
     this.page.style.display = shelves ? "none" : "flex";
     if (shelves) {
-      this.body.dataset.shelf = this.tab;
+      this.body.dataset.shelf = this.tab ?? "";
       this.showcase.show(shelves, this.chosen.get(this.shelfKey));
-    } else this.recordsPage();
+    } else if (this.tab) this.recordsPage();
   }
 
   /** The records, and what is done with the save itself. */
@@ -221,4 +291,12 @@ export class CampScreen {
     }
     this.page.append(this.saves.root);
   }
+}
+
+/** Over a point of the picture, but never past the window's edges. */
+function place(tag: HTMLElement, { x, y }: At): void {
+  const half = tag.offsetWidth / 2 + 6;
+  const left = Math.min(innerWidth - half, Math.max(half, x * innerWidth));
+  tag.style.left = `${Math.round(left)}px`;
+  tag.style.top = `${Math.round(y * innerHeight)}px`;
 }

@@ -91,7 +91,7 @@ docs/                  文件
 
 - `game` 不知道存檔存在：`Session.restart(boosts, heroId)` 接收營地給的 `RunBoosts` 與選的英雄，一局結束時呼叫 `onEnd(RunReport)`。`main` 把報告交給 `meta/Progress` 記帳，再把結果（戰功明細、新紀錄）交給結算畫面。
 - 英雄由 `HEROES` 表決定：`restart` 依英雄設定生命、速度、起手武器、陣營標記（`Army.setHeroEmblem`）與特性；聖騎士的光環是 `Army.heroGuard`，狂暴與山岳之軀在 `Session.update` 套到移速、冷卻與減速上。`Hero.setModel` 換模型（模型何時載入見「載入」）。
-- 畫面模式在 `main`：`title`／`camp`／`heroes`／`stages`／`loading` 時世界凍結（`simDt = 0`、不讀輸入、不能暫停），`run` 時才正常推進。
+- 畫面模式在 `main`：`title`／`camp`／`heroes`／`stages`／`loading` 時世界凍結（`simDt = 0`、不能暫停），`run` 時才正常推進。輸入只有 `run` 與 `camp`（在營地裡走動）會讀。離開一局時 `Session.disband()` 收掉坐騎與降將，選單後面的英雄才會站在地上。
 
 - `game` 不知道 `feel` 與 `render/spectacles` 存在：它只對 `Cues` 介面（`game/cues.ts`）呼叫 `emit(名稱, x, z, 大小, 數值)`，由 `main` 把 `Feel` 與 `Spectacles` 都接上。測試可以接 `CueLog` 記錄發出了哪些 cue，或什麼都不接。
 
@@ -224,7 +224,12 @@ renderer.setAnimationLoop
   - 魂晶（`SoulCrystals`）記得綁定的武器；撿到時排入 `evolve` 抽卡，卡片是該武器的 3 種型態（`Offer` 的 `evolve` 種類）。
   - 選單與卡片：
     - `src/render/Portraits.ts`：頭像。介面只認得 `PortraitSource.paint(img, 誰)`，模型載入後才畫，一幀最多一張。模型由 `GameAssets.unitOf` 取得，`LoadQueue.arrival` 等它載入。
-    - `src/render/MenuCamera.ts`：選單後面的鏡頭。`menuPose` 決定英雄在每個畫面站哪裡；要出現在選單背景的物件得打開 `MENU_LAYER`（`main.ts` 的 `inMenus`）。
+    - `src/render/MenuCamera.ts`：選單後面的鏡頭。`menuPose` 決定英雄在每個畫面站哪裡，`strollPose` 是在營地走動時的取景；要出現在選單背景的物件得打開 `MENU_LAYER`（`main.ts` 的 `inMenus`）。
+    - 營地（標題畫面也在這裡）：
+      - `src/content/campGround.ts`：每個地方的位置、說的話、布景。營地在世界的另一頭（z = 6000），看不到任何戰場。
+      - `src/game/camp/`：純邏輯，Node 可測。`growth.ts` 從存檔算出營地長到哪裡；`CampWalk.ts` 走動、碰撞、走近誰、點擊後自己走過去；`talk.ts` 誰說哪一句。
+      - `src/render/camp/`：`Campground` 把走動、說話、鏡頭與畫面接起來，`main` 只跟它說話；`CampView` 決定擺什麼、誰在場；`props.ts` 把帳篷、工坊、木牆合成一個網格；`fires.ts` 火、火星、煙與地上的光；`Person.ts` 住在營地的人。
+      - `src/ui/CampScreen.ts` 有兩種樣子：走動時只有上方的列、牌子與對話；打開分頁時才是整片面板。
     - `src/ui/art.ts`：圖示、頭像、小格、標籤四個積木。`src/ui/draftCard.ts`：一張抽卡。`src/ui/camp/`：`Showcase`（圖示格加說明欄）與五個分頁的內容。
     - `src/content/menuIcons.ts`、`cardIcons.ts`：選單與卡片的圖示；`mainColour` 取一張圖的主色當底色。
     - 樣式分三個檔：`src/style.css`（戰鬥畫面與共用外框）、`src/menus.css`（選單）、`src/cards.css`（抽卡）。每個檔案最後依序是窄螢幕（寬 600 以下）與矮螢幕（高 520 以下）的排法。
