@@ -1,3 +1,5 @@
+import { FOREST_SKY } from "../content/lands/forest/land";
+import { FROST_SKY } from "../content/lands/frost/land";
 import type { StageId } from "../content/stages";
 import type { Motes } from "./motes";
 
@@ -352,6 +354,8 @@ export const SKIES: Record<StageId, StageSky> = {
       { from: 0.76, to: 1.3, motes: RAIN, wet: true },
     ],
   },
+  forest: FOREST_SKY,
+  frost: FROST_SKY,
 };
 
 /** Endless runs go round: the morning after the first master, and evening again at `DAY`. */

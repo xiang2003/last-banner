@@ -231,6 +231,15 @@ export class EnemySwarm {
   private readonly animLoop: Uint8Array;
   /** A free note of the omen at work (0: none); see game/omens. */
   readonly mark: Float32Array;
+  /**
+   * How far to the side of the hero a chasing enemy heads in the next step (radians; 0: straight at it).
+   * Behaviour code says so again before every step.
+   */
+  readonly veer: Float32Array;
+  /** 1 while it is hard to make out: drawn half transparent (千年古森's scouts). */
+  readonly faint: Uint8Array;
+  /** Leaves that circle round it: each takes one whole blow (葉語者). */
+  readonly leaves: Uint8Array;
   private readonly grid: SpatialHash;
   /** Per kind: VAT clip per animation slot (null for kinds not drawn here). */
   private readonly clips: (VatClip[] | null)[];
@@ -373,6 +382,9 @@ export class EnemySwarm {
     this.animSpeed = f32();
     this.animLoop = u8();
     this.mark = f32();
+    this.veer = f32();
+    this.faint = u8();
+    this.leaves = u8();
     this.hits = new Int32Array(cap);
     this.stamp = new Uint32Array(cap);
     // Cells as large as the widest pair of bodies, so separation only needs the 3×3 neighbourhood.
@@ -428,6 +440,9 @@ export class EnemySwarm {
       this.animSpeed,
       this.animLoop,
       this.mark,
+      this.veer,
+      this.faint,
+      this.leaves,
     ];
 
     this.clips = kinds.map((k) => (k.vat ? this.clipTable(k.name, k.vat) : null));
@@ -517,6 +532,9 @@ export class EnemySwarm {
     this.tossUntil[i] = 0;
     this.flashUntil[i] = 0;
     this.mark[i] = 0;
+    this.veer[i] = 0;
+    this.faint[i] = 0;
+    this.leaves[i] = 0;
     // Start the walk cycle at a random point so the crowd does not march in lockstep.
     this.walk(i, this.rng());
     this.alive++;
@@ -586,6 +604,11 @@ export class EnemySwarm {
     if (this.guard) {
       amount = this.guard(i, amount);
       if (amount <= 0) return false;
+    }
+    if (this.leaves[i] > 0) {
+      // A leaf takes all of it, and is gone.
+      this.leaves[i]--;
+      return false;
     }
     if (this.wardUntil[i] > now && this.wardHp[i] > 0) {
       // The ward takes the blow first.
@@ -1041,6 +1064,16 @@ export class EnemySwarm {
           dx = faceX = way.x;
           dz = faceZ = way.z;
         }
+        const veer = this.veer[i];
+        if (veer !== 0) {
+          const c = Math.cos(veer);
+          const sn = Math.sin(veer);
+          faceX = dx * c - dz * sn;
+          faceZ = dx * sn + dz * c;
+          dx = faceX;
+          dz = faceZ;
+          this.veer[i] = 0;
+        }
         wantX = dx * speed[i] * slow;
         wantZ = dz * speed[i] * slow;
       } else if (m === MODE.dash) {
@@ -1304,7 +1337,8 @@ export class EnemySwarm {
       a[slot * 4 + 2] = this.animT0[i];
       a[slot * 4 + 3] = this.animSpeed[i];
       const f = mesh.geometry.attributes[VAT_FX_ATTRIBUTE].array as Float32Array;
-      // Loop flag plus a tint: 2 = warded (gold), 4 = poisoned (green), 6 = roused (red), 8 = a shade.
+      // Loop flag plus a tint: 2 = warded (gold), 4 = poisoned (green), 6 = roused (red), 8 = a shade,
+      // 10 = hard to make out.
       const tint =
         this.wardUntil[i] > now && this.wardHp[i] > 0
           ? 2
@@ -1312,7 +1346,9 @@ export class EnemySwarm {
             ? 4
             : this.rousedUntil[i] > now
               ? 6
-              : this.shade[i] * 8;
+              : this.shade[i] === 1
+                ? 8
+                : this.faint[i] * 10;
       f[slot * 2] = this.animLoop[i] + tint;
       f[slot * 2 + 1] = this.flashUntil[i];
     }

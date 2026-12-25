@@ -217,7 +217,7 @@ describe("Progress", () => {
     expect(p.recordRun(report({ stage: "citadel", won: false })).ending).toBe(false);
     const citadel = p.recordRun(report({ stage: "citadel", won: true, seconds: 600 }));
     expect(citadel.ending).toBe(true);
-    expect(citadel.opened).toEqual([]);
+    expect(citadel.opened).toEqual([STAGES.forest.name]);
     expect(citadel.joined).toEqual([SOLDIERS.halberdier.name, SOLDIERS.crossbowman.name]);
     expect(p.boosts().soldiers).toEqual(["halberdier", "crossbowman"]);
     expect(p.endingSeen).toBe(true);
@@ -259,6 +259,23 @@ describe("Progress", () => {
     p.recordRun(report({ won: true }));
     expect(p.buyUnlock("banish")).toBe(true);
     expect(p.boosts()).toMatchObject({ rerolls: 2, banishes: 2 });
+  });
+
+  it("the heroes of the later lands ask for a win there, 風琴師 for three marches", () => {
+    const p = new Progress(memoryStore());
+    p.data.merit = 5000;
+    const open = () => (["dancer", "sapper", "harpist"] as const).filter((id) => p.unlockOpen(id));
+    expect(open()).toEqual([]);
+    p.data.cleared = ["graveyard", "forest"];
+    expect(open()).toEqual(["dancer"]);
+    p.data.cleared = ["graveyard", "forest", "frost"];
+    p.data.march.wins = 2;
+    expect(open()).toEqual(["dancer", "sapper"]);
+    p.data.march.wins = 3;
+    expect(open()).toEqual(["dancer", "sapper", "harpist"]);
+    expect(p.heroOpen("dancer")).toBe(false);
+    expect(p.buyUnlock("dancer")).toBe(true);
+    expect(p.heroOpen("dancer")).toBe(true);
   });
 
   it("export and import carry the whole save; bad codes change nothing", () => {

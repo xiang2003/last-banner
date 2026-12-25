@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ENEMIES, ENEMY_INDEX, type EnemyId } from "../../content/enemies";
-import { DUEL, GENERAL, GENERAL_IDS, isGeneral } from "../../content/generals";
-import { STAGE_IDS, STAGES } from "../../content/stages";
+import { DUEL, GENERAL, GENERAL_IDS, isGeneral, STORY_GENERALS } from "../../content/generals";
+import { STAGE_IDS, STAGES, STORY_STAGES, type StageId } from "../../content/stages";
 import { place } from "../../test-support/fixtures";
 import { DT, makeRun, step, STILL, wait, type Run } from "../../test-support/towerRun";
 import { Bot } from "../Bot";
@@ -47,6 +47,10 @@ const off = ({ session: { challenge }, swarm }: Run, uid: number) => {
   return Math.hypot(swarm.x[i] - challenge.x, swarm.z[i] - challenge.z);
 };
 
+/** Who calls the hero out on a battlefield, over sixty runs. */
+const callersOn = (stage: StageId) =>
+  new Set(Array.from({ length: 60 }, (_, seed) => makeRun(stage, false, seed).session.challenge.id));
+
 describe("叫陣", () => {
   it("one of another battlefield comes, the same in the same run", () => {
     for (const stage of STAGE_IDS) {
@@ -56,6 +60,14 @@ describe("叫陣", () => {
       expect(new Set(came).size).toBeGreaterThan(1);
       expect(makeRun(stage, false, 5).session.challenge.id).toBe(came[5]);
     }
+  });
+
+  it("on the story's battlefields only their own call the hero out, on the later ones everybody", () => {
+    for (const stage of STORY_STAGES)
+      expect(STORY_GENERALS).toEqual(expect.arrayContaining([...callersOn(stage)]));
+    // (Somebody of a later battlefield than the one stood on: the forest's own calls nobody out there.)
+    const late = GENERAL_IDS.filter((id) => !STORY_GENERALS.includes(id) && id !== "bladeDancer");
+    expect(late.length === 0 || late.some((id) => callersOn("forest").has(id))).toBe(true);
   });
 
   it("is heard ahead; then he steps into the ring, and the crowd out of it", () => {

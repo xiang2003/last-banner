@@ -37,7 +37,7 @@ describe("the camp's festival dress", () => {
     const { gift, ...others } = SPOTS;
     const stands = [{ x: gift.x, z: gift.z, r: gift.body }, ...NOOKS];
     const people = [
-      ...SEATS.map((a) => ({ x: Math.cos(a) * CAMP.circle, z: Math.sin(a) * CAMP.circle, r: CAMP.hero })),
+      ...SEATS.map((seat) => ({ ...seat, r: CAMP.hero })),
       ...Object.values(others).map(({ x, z, body }) => ({ x, z, r: body })),
       { ...CAMP.start, r: 1 },
       { ...CAMP.back, r: 1 },

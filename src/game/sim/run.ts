@@ -145,6 +145,9 @@ export interface RunResult {
   generalShare: number;
   /** 亡者大軍: the share of all damage the risen dealt (the lich king's runs). */
   risenShare: number;
+  /** 步步生花: the share of all damage her figures dealt, and how many there were (the dancer's runs). */
+  traitShare: number;
+  figures: number;
   /** 異界裂縫 it went through (SIM_RIFTS=all). */
   rifts: RiftRecord[];
   /** 叫陣: who called the hero out, and how it went (null: the hero fell in it, or nobody came). */
@@ -544,6 +547,10 @@ export function play(
     risenShare:
       session.meter.list("risen").reduce((sum, row) => sum + row.damage, 0) /
       Math.max(1, session.meter.total),
+    traitShare:
+      session.meter.list("trait").reduce((sum, row) => sum + row.damage, 0) /
+      Math.max(1, session.meter.total),
+    figures: session.dance.figures,
     legacy: banner
       ? {
           begunAt,

@@ -330,6 +330,36 @@ body {
   image-rendering: pixelated;
 }
 
+/* 劍舞者: her flowers beside the bar, one for every figure in the beat. */
+.ui-beat {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+  gap: 2px;
+}
+
+.ui-hp.dances .ui-beat {
+  display: flex;
+}
+
+.ui-hp.dances .ui-burn {
+  left: calc(100% + 52px);
+}
+
+.ui-beat-petal {
+  width: 13px;
+  height: auto;
+  image-rendering: pixelated;
+  opacity: 0.25;
+}
+
+.ui-beat-petal.on {
+  opacity: 1;
+  filter: drop-shadow(0 0 3px #7ce8c0);
+}
+
 .ui-hp-text {
   position: absolute;
   inset: 0;

@@ -550,6 +550,12 @@ function steer(
       roam = 0.1;
     }
   }
+  // 千年古森: with nothing better to do it walks once round a great old tree close by, as a player would.
+  const round = target < 0 && !banner && !legacy ? aroundTree(session) : null;
+  if (round) {
+    [gx, gz] = round;
+    roam = 0.1;
+  }
   if (legacy) {
     const there = legacyFar < LEGACY.radius * 0.6;
     [gx, gz] = there ? [0, 0] : legacy;
@@ -571,6 +577,24 @@ function steer(
   const len = Math.hypot(mx, mz) || 1;
   move.x = mx / len;
   move.z = mz / len;
+}
+
+/** A great old tree this near (m) is worth waking while the bot has more than this share of its HP. */
+const TREE_SEEK = 8;
+const TREE_HP = 0.6;
+/** It walks this far (m) from the trunk's middle, and looks so far ahead round it (radians). */
+const TREE_ROUND = 2.8;
+const TREE_AHEAD = 0.8;
+
+/** The way to and round the nearest great old tree that sleeps, or null. */
+function aroundTree({ hero, eldertrees }: Session): [number, number] | null {
+  if (!eldertrees.def || hero.hp < hero.maxHp * TREE_HP) return null;
+  const { x, z } = hero.position;
+  const tree = eldertrees.nearestAsleep(x, z, TREE_SEEK);
+  if (!tree) return null;
+  // On in the direction it has begun: turning back empties the ring.
+  const at = Math.atan2(z - tree.z, x - tree.x) + (tree.turn < 0 ? -TREE_AHEAD : TREE_AHEAD);
+  return [tree.x + Math.cos(at) * TREE_ROUND - x, tree.z + Math.sin(at) * TREE_ROUND - z];
 }
 
 /** 叫陣: the bot keeps so far from his edge and from the ring's (m); with less than this share of its HP it leaves. */

@@ -1,5 +1,7 @@
 import { endlessPlan } from "./endless";
 import { ENEMIES, type EnemyDef, type EnemyId } from "./enemies";
+import { FOREST_SUMMONS } from "./lands/forest/bosses";
+import { FROST_SUMMONS } from "./lands/frost/bosses";
 import { STAGES, type StageId } from "./stages";
 
 /** Enemies moved by a boss controller. (The hero's reflection has none: an omen moves it.) */
@@ -26,6 +28,8 @@ export const BOSS_SUMMONS: Readonly<Record<ScriptedId, readonly EnemyId[]>> = {
   archangel: ["pegasusKnight", "angelApprentice"],
   ogreMercenary: ["halberdier", "peasant"],
   archmage: ["royalKnight", "halberdier"],
+  ...FOREST_SUMMONS,
+  ...FROST_SUMMONS,
 };
 
 /** Who `id` can bring onto the field besides itself. */
@@ -33,7 +37,7 @@ function calledBy(id: EnemyId): readonly EnemyId[] {
   const def: EnemyDef = ENEMIES[id];
   if (def.behavior === "scripted") return BOSS_SUMMONS[id as ScriptedId];
   // Summoners raise skeletons unless they say otherwise (game/enemies/EnemyAI.ts).
-  if (def.behavior === "summoner") return [(def.summons ?? "skeleton") as EnemyId];
+  if (def.behavior === "summoner" || def.summons) return [(def.summons ?? "skeleton") as EnemyId];
   return [];
 }
 

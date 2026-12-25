@@ -119,6 +119,8 @@ export interface SaveData {
   stage: StageId;
   /** Whether endless mode was picked last time (only kept for a stage that is won). */
   endless: boolean;
+  /** The way to play picked last beside the battlefields and 遠征 ("": none of them; see ui/modes.ts). */
+  mode: string;
   /** Stages won at least once (winning one opens the next). */
   cleared: StageId[];
   armory: Partial<Record<ArmoryId, number>>;
@@ -203,6 +205,7 @@ export function emptySave(): SaveData {
     hero: DEFAULT_HERO,
     stage: DEFAULT_STAGE,
     endless: false,
+    mode: "",
     cleared: [],
     armory: {},
     unlocked: [],
@@ -341,6 +344,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.ploys = readPloys(data.ploys);
   save.march = readMarches(data.march);
   save.heraldry = readHeraldry(data.heraldry);
+  if (typeof data.mode === "string") save.mode = data.mode;
   const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
   if (daily) {
     save.daily = {
@@ -523,9 +527,10 @@ export class Progress {
   /** Remember the stage picked for the next visit. */
   pickStage(id: StageId): void {
     const { data } = this;
-    if (!this.stageOpen(id) || (data.stage === id && !data.march.picked)) return;
+    if (!this.stageOpen(id) || (data.stage === id && this.modePicked === null)) return;
     data.stage = id;
     data.march.picked = false;
+    data.mode = "";
     this.save();
   }
 
@@ -539,10 +544,18 @@ export class Progress {
     return STAGE_IDS.filter((id) => this.stageOpen(id));
   }
 
-  /** Remember that it was a march that was picked last. */
-  pickMarch(): void {
-    if (!this.marchOpen || this.data.march.picked) return;
-    this.data.march.picked = true;
+  /** The way to play that was picked last (see ui/modes.ts), or null if it was a battlefield. */
+  get modePicked(): string | null {
+    const { march, mode } = this.data;
+    return march.picked ? "march" : mode || null;
+  }
+
+  /** Remember that it was this way to play that was picked last. */
+  pickMode(id: string): void {
+    const { data } = this;
+    if (this.modePicked === id) return;
+    data.march.picked = id === "march";
+    data.mode = data.march.picked ? "" : id;
     this.save();
   }
 
@@ -883,6 +896,8 @@ export class Progress {
         bestSeconds: r.bestSeconds,
         bestKills: r.bestKills,
         unlocked: this.unlocked,
+        cleared: this.data.cleared,
+        marches: this.data.march.wins,
       })
     );
   }

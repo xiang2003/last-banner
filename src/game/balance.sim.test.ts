@@ -22,7 +22,7 @@
 import { afterAll, it, type ExpectStatic } from "vitest";
 import { DEFAULT_HERO, HERO_IDS, HEROES, type HeroId } from "../content/heroes";
 import { PLAIN_RANKS } from "../content/ranks";
-import type { StageId } from "../content/stages";
+import { LAST_STAGE, STAGE_IDS, type StageId } from "../content/stages";
 import { LAWS, LAW_IDS } from "../content/tower";
 import { SimPool, type PlayJob } from "./sim/pool";
 import { BUILT_TYPES, type Picks, type RunResult } from "./sim/run";
@@ -32,7 +32,8 @@ import { BUILT_TYPES, type Picks, type RunResult } from "./sim/run";
 process.env.SIM_MOUNTS ??= "none";
 
 // Tuning switches from the environment (SIM_ONLY=army, SIM_ONLY=heroes, SIM_ONLY=abyss, SIM_ONLY=demon,
-// SIM_ONLY=lizard, SIM_ONLY=celestial, SIM_ONLY=citadel, SIM_ONLY=ranks, SIM_ONLY=endless or SIM_ONLY=tower,
+// SIM_ONLY=lizard, SIM_ONLY=celestial, SIM_ONLY=citadel, SIM_ONLY=beyond (forest and frost), SIM_ONLY=ranks,
+// SIM_ONLY=endless or SIM_ONLY=tower,
 // SIM_HERO=paladin, SIM_ENTRY=720 (tower: the run's time at which it goes in),
 // SIM_STAGE=abyss (ranks), SIM_RANK=3 (endless), SIM_SEEDS=1,2,3,
 // SIM_WORKERS=n; and sim/run.ts's SIM_FACTION, SIM_TRACE); the sim runs under Node.
@@ -95,6 +96,11 @@ const HEAVEN_WIN_RATE: [number, number] = [0.25, 0.9];
  * stage gets no slack.
  */
 const CITADEL_WIN_RATE: [number, number] = [0.2, 0.9];
+/**
+ * In the two lands beyond the capital the same camp ("royal", and without the gear and the steed that people
+ * have by then) wins in this band; neither is clearly easier than the one before it (ORDER_SLACK).
+ */
+const BEYOND_WIN_RATE: [number, number] = [0.15, 0.9];
 /**
  * Built around demons, a maxed camp wins the graveyard in this band… (The abyss is hard for any build
  * that skips the commander's own kingdom: over 20 seeds the bot built around horde won 2, dwarf 0,
@@ -360,6 +366,34 @@ it.concurrent(
     expect(wins(citadel) / n).toBeGreaterThanOrEqual(CITADEL_WIN_RATE[0]);
     expect(wins(citadel) / n).toBeLessThanOrEqual(CITADEL_WIN_RATE[1]);
     expect(wins(citadel)).toBeLessThanOrEqual(wins(heaven));
+  },
+);
+
+it.concurrent(
+  "beyond the capital: the same camp can win each land, none clearly easier than the one before",
+  { timeout: 3_600_000 },
+  async ({ expect }) => {
+    const only = process.env.SIM_ONLY;
+    if (only !== undefined && only !== "beyond") return;
+    const seeds = seedsOr(SWAMP_SEEDS);
+    const n = seeds.length;
+    // (SIM_LAND=frost: only that one, also while it is still to come.)
+    const land = process.env.SIM_LAND as StageId | undefined;
+    const lands = land ? [land] : STAGE_IDS.slice(STAGE_IDS.indexOf(LAST_STAGE));
+    const all = await Promise.all(lands.map((stage) => pool.playAll(grid(["royal"], seeds, stage))));
+    console.info(
+      [
+        "",
+        ...lands.flatMap((stage, k) => all[k].map((r, i) => row(`${stage} royal`, seeds[i], r))),
+        ...lands.map((stage, k) => `${stage} median ${median(times(all[k]))}s; wins ${wins(all[k])}/${n}`),
+      ].join("\n"),
+    );
+    if (land || process.env.SIM_SEEDS) return;
+    for (let k = 1; k < lands.length; k++) {
+      expect(wins(all[k]) / n).toBeGreaterThanOrEqual(BEYOND_WIN_RATE[0]);
+      expect(wins(all[k]) / n).toBeLessThanOrEqual(BEYOND_WIN_RATE[1]);
+      expect(wins(all[k])).toBeLessThanOrEqual(wins(all[k - 1]) + Math.round(ORDER_SLACK * n));
+    }
   },
 );
 

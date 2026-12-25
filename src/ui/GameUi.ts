@@ -1,3 +1,4 @@
+import { DANCE, BLOOM } from "../content/dancer";
 import { linesAbout } from "../content/affixes";
 import { FORMATIONS, STAR_TRAITS, type SoldierId } from "../content/army";
 import { CORRUPTION } from "../content/endless";
@@ -208,6 +209,9 @@ export class GameUi {
   private readonly steed: HTMLImageElement;
   private readonly hpText: HTMLSpanElement;
   /** The burning status beside the HP bar: a flame and the stack count. */
+  /** 劍舞者: a flower for every figure in the beat. */
+  private readonly beat: HTMLDivElement;
+  private readonly petals: HTMLImageElement[] = [];
   private readonly burn: HTMLDivElement;
   private readonly burnCount: HTMLSpanElement;
   private readonly loadout: LoadoutBar;
@@ -340,6 +344,13 @@ export class GameUi {
     this.steed.src = drawPixelArt(HORSESHOE).toDataURL();
     this.hpText = el(hp, "span", "ui-hp-text");
     hp.append(hudIcon("heart", "ui-hp-icon", "生命"));
+    this.beat = el(hp, "div", "ui-beat");
+    for (let k = 0; k < DANCE.beats; k++) {
+      const petal = el(this.beat, "img", "ui-beat-petal");
+      petal.src = drawPixelArt(BLOOM).toDataURL();
+      petal.alt = "合拍";
+      this.petals.push(petal);
+    }
     this.burn = el(hp, "div", "ui-burn");
     const flame = el(this.burn, "img", "ui-burn-icon");
     flame.src = drawPixelArt(FLAME_ICON).toDataURL();
@@ -490,6 +501,8 @@ export class GameUi {
     const more =
       frenzy > 0 ? `　狂暴 ${Math.ceil(frenzy)}` : s.risen.raises ? `　亡者 ${s.risen.pack.count}` : "";
     this.set(this.hpText, "hp", hpLine + more);
+    this.hpBar.classList.toggle("dances", s.dance.active);
+    for (let k = 0; k < this.petals.length; k++) this.petals[k].classList.toggle("on", s.dance.beat > k);
     const stacks = hero.burnStacks;
     this.burn.style.display = stacks > 0 ? "flex" : "none";
     this.hpFill.classList.toggle("burning", stacks > 0);
@@ -594,7 +607,7 @@ export class GameUi {
         el(row, "td", "", dpsText(dps(r)));
       }
     };
-    const heroRows = (["weapon", "awaken", "secret", "risen", "mount"] as const)
+    const heroRows = (["weapon", "awaken", "secret", "risen", "trait", "mount"] as const)
       .flatMap((kind) => meter.list(kind))
       .toSorted((a, b) => b.damage - a.damage);
     section("英雄", heroRows);

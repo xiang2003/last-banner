@@ -1,6 +1,8 @@
 import type { Stop } from "../game/march/Route";
 import { GENERAL_ICONS } from "./generalIcons";
 import type { PixelArt } from "./icons";
+import { FOREST_GLYPHS } from "./lands/forest/land";
+import { FROST_GLYPHS } from "./lands/frost/land";
 import type { RestId, StopKind } from "./march";
 import { MENU_ICONS } from "./menuIcons";
 import { OMEN_ICONS } from "./omenIcons";
@@ -254,6 +256,8 @@ export const LAND_GLYPHS: Readonly<Record<StageId, readonly PixelArt[]>> = {
     g(["k.k.k.k.k.k", "kkkkkkkkkkk", "kpppppppssk", "kpppkppsssk", "kkkkkkkkkkk"], 0xb89ab0),
     ...mountains(0xb09ab0),
   ],
+  forest: FOREST_GLYPHS,
+  frost: FROST_GLYPHS,
 };
 
 /** North, on the corner of the map. */

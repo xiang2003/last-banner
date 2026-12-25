@@ -1,5 +1,7 @@
 import type { Rng } from "../util/rng";
 import type { Affix } from "./affixes";
+import { FOREST_IRON } from "./lands/forest/land";
+import { FROST_IRON } from "./lands/frost/land";
 import type { StageId } from "./stages";
 
 /**
@@ -218,6 +220,8 @@ export const MASTER_IRON: Readonly<Record<StageId, number>> = {
   swamp: 4,
   heaven: 5,
   citadel: 6,
+  forest: FOREST_IRON,
+  frost: FROST_IRON,
 };
 
 /** What clearing floor `n` of 通天塔 yields: every fifth also a 塔心 or more, and a finished piece. */

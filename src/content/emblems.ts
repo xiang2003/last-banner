@@ -18,6 +18,8 @@ export type EmblemId =
   | "axe"
   | "lotus"
   | "crane"
+  | "stag"
+  | "snow"
   | "hammer"
   | "horseshoe"
   | "wolf"
@@ -29,6 +31,8 @@ export type EmblemId =
   | "tower"
   | "eye"
   | "rift"
+  | "harp"
+  | "bomb"
   | "key";
 
 const blank = Array.from({ length: 15 }, () => ".".repeat(15));
@@ -273,6 +277,40 @@ export const EMBLEM_ROWS: Readonly<Record<EmblemId, readonly string[]>> = {
     "mm.............",
     "...............",
   ],
+  stag: [
+    "m.m.m.....m.m.m",
+    "m.m.m.....m.m.m",
+    "mmm.mm...mm.mmm",
+    ".mm..m...m..mm.",
+    "..mmmm...mmmm..",
+    "....mm...mm....",
+    "mm...mmmmm...mm",
+    ".mmmmmlmmmmmmd.",
+    "..mmmmlmmmmmd..",
+    "....m.lmm.d....",
+    "....mmlmmmd....",
+    ".....mlmmd.....",
+    ".....mlmmd.....",
+    ".....m...d.....",
+    "......mmd......",
+  ],
+  snow: [
+    ".......m.......",
+    ".....m.m.m.....",
+    ".mm...mmm...mm.",
+    ".mmm...m...mmm.",
+    "..mmm..m..mmm..",
+    ".m.mmm.m.mmm.m.",
+    "..m..mmmmm..m..",
+    "mmmmmmmlmmmmmmm",
+    "..m..mmmmm..m..",
+    ".m.mmm.m.mmm.m.",
+    "..mmm..m..mmm..",
+    ".mmm...m...mmm.",
+    ".mm...mmm...mm.",
+    ".....m.m.m.....",
+    ".......m.......",
+  ],
   hammer: [
     "...............",
     "..mmmmmmmmmm...",
@@ -459,6 +497,40 @@ export const EMBLEM_ROWS: Readonly<Record<EmblemId, readonly string[]>> = {
     "..dmmmm......m.",
     "...dmmmmmmmmm..",
     "......dddd.....",
+  ],
+  harp: [
+    "...mm..........",
+    "..mlmmm........",
+    "..ml.mmmmmmm...",
+    "..ml.l.mmlmmmm.",
+    "..ml.l.l.l.mmm.",
+    "..ml.l.l.l.l.m.",
+    "..ml.l.l.l.l.m.",
+    "..ml.l.l.l.lmm.",
+    "..ml.l.l.l.mm..",
+    "..ml.l.l.lmm...",
+    "..ml.l.lmm.....",
+    "..ml.lmmm......",
+    "..mlmmm........",
+    "..mmmm.........",
+    "..mmm..........",
+  ],
+  bomb: [
+    ".........mm.m..",
+    "........m..m.m.",
+    ".......m....m..",
+    "......mmm..m.m.",
+    ".....mmmmm.....",
+    "...mmmmmmmmm...",
+    "..mmllmmmmmmm..",
+    ".mmllmmmmmmmdm.",
+    ".mllmmmmmmmmdm.",
+    ".mlmmmmmmmmmdm.",
+    ".mmmmmmmmmmmdm.",
+    ".mmmmmmmmmmddm.",
+    "..mmmmmmmmddm..",
+    "...mmmmmddmm...",
+    ".....ddddd.....",
   ],
   key: [
     "....mmmmm......",

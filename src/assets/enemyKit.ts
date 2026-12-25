@@ -1,5 +1,9 @@
 import * as THREE from "three";
 import { ENEMIES, ENEMY_CLIPS, type EnemyDef, type EnemyId } from "../content/enemies";
+import { FOREST_BOSS_STAND_INS } from "../content/lands/forest/bosses";
+import { FOREST_STAND_INS } from "../content/lands/forest/crowd";
+import { FROST_BOSS_STAND_INS } from "../content/lands/frost/bosses";
+import { FROST_STAND_INS } from "../content/lands/frost/crowd";
 import { bakeVat, type VatData } from "../render/vat";
 import { placeholderEnemy, placeholderSkeletonWarrior, type PlaceholderEnemyLook } from "./placeholderUnit";
 import { requireClip, type UnitSource } from "./unitLoader";
@@ -52,6 +56,10 @@ const LOOKS: Record<Exclude<EnemyId, "skeleton">, PlaceholderEnemyLook> = {
   ogreMercenary: { body: 0x8a9a5a, cloth: 0x6a4a2a, eyes: 0xffc040 },
   archmage: { body: 0xd8c8b8, cloth: 0x5a2a8a, eyes: 0xd08aff },
   reflection: { body: 0xb8c8e0, cloth: 0x2a3a5a, eyes: 0xffffff },
+  ...FOREST_STAND_INS,
+  ...FOREST_BOSS_STAND_INS,
+  ...FROST_STAND_INS,
+  ...FROST_BOSS_STAND_INS,
 };
 
 /** The stand-in for an enemy the pack does not provide. */
@@ -83,7 +91,7 @@ const ALL = { attack: true, cast: true };
 export function bakeEnemyVat(id: EnemyId, source: UnitSource, fps: number): VatData {
   const def: EnemyDef = ENEMIES[id];
   const needs = {
-    attack: def.behavior === "shooter" || def.behavior === "charger",
+    attack: def.behavior === "shooter" || def.behavior === "charger" || def.strikes === true,
     cast: def.behavior === "summoner",
   };
   return bakeVat(source.scene, enemyClips(source, needs), fps);

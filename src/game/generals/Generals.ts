@@ -18,6 +18,8 @@ import type { EnemySwarm } from "../EnemySwarm";
 import type { Hero } from "../Hero";
 import type { Tower } from "../tower/Tower";
 import { biggest, densest } from "../weapons/evolved/targeting";
+import type { Hazards } from "../Hazards";
+import { pirouette } from "./bladeDancer";
 import { GENERAL_MOVES, type Captain } from "./generalMoves";
 import { standOff } from "./standOff";
 
@@ -27,6 +29,8 @@ export interface GeneralsHost {
   army: Army;
   swarm: EnemySwarm;
   cues?: Cues;
+  /** What the enemies shoot. */
+  hazards: Pick<Hazards, "takeShots" | "shotCount">;
   meter: DamageMeter;
   chests: Pick<Chests, "has" | "take">;
   /** Its walls, while the army is inside. */
@@ -114,6 +118,8 @@ export class Generals implements Captain {
   private landed = false;
   private power = 0;
   private lookAt = 0;
+  /** 引信未熄: when the last of the fallen goes off. */
+  private fuseAt = 0;
   private creedAt = 0;
   private shownAt = 0;
   private heroHp = 0;
@@ -173,7 +179,7 @@ export class Generals implements Captain {
     this.lord = -1;
     this.inTower = false;
     this.after.clock = 0;
-    this.lookAt = this.creedAt = this.shownAt = 0;
+    this.lookAt = this.fuseAt = this.creedAt = this.shownAt = 0;
     this.host.army.recall = 1;
     this.drop();
   }
@@ -270,6 +276,7 @@ export class Generals implements Captain {
     this.strike(i, this.power * share * big * grudge, fromX, fromZ);
     if (this.id === "ogreMercenary" && !swarm.isAlive(i))
       host.loot(swarm.x[i], swarm.z[i], kind, CREEDS.ogreMercenary.loot);
+    if (this.id === "demolitionMaster" && !swarm.isAlive(i)) this.light(swarm.x[i], swarm.z[i]);
   }
 
   faces(i: number, half: number): boolean {
@@ -405,6 +412,10 @@ export class Generals implements Captain {
         this.cues?.emit("generalExecute", swarm.x[i], swarm.z[i]);
       });
     }
+    if (this.id === "bladeDancer" && now >= this.creedAt) {
+      this.muster();
+      if (pirouette(this, this.host.hazards)) this.creedAt = now + CREEDS.bladeDancer.every;
+    }
     if (this.id !== "avenger" || !hurt || now < this.creedAt) return;
     const { every, radius, damage, shove } = CREEDS.avenger;
     const { x, z } = this.hero.position;
@@ -521,6 +532,22 @@ export class Generals implements Captain {
     });
     const way = Math.atan2(Math.sin(this.aim), Math.cos(this.aim));
     this.cues?.emit("generalSweep", x, z, reach, way + (this.swing < 0 ? Math.PI * 2 : 0));
+  }
+
+  /** 引信未熄: one he has felled goes off, one after another; whom that fells, nothing follows. */
+  private light(x: number, z: number): void {
+    const { fuse, apart, most, radius, damage, shove } = CREEDS.demolitionMaster;
+    const { swarm, after } = this;
+    const at = Math.max(after.clock + fuse, this.fuseAt + apart);
+    if (at > after.clock + most) return;
+    this.fuseAt = at;
+    this.later(at - after.clock, () => {
+      this.cues?.emit("generalStamp", x, z, radius);
+      swarm.forEachAliveInRadius(x, z, radius, (i) => {
+        swarm.shove(i, x, z, shove);
+        this.strike(i, this.power * damage, x, z);
+      });
+    });
   }
 
   private strike(i: number, amount: number, fromX: number, fromZ: number): void {

@@ -1,4 +1,6 @@
 import { GENERAL, MOVES, type GeneralId } from "../content/generals";
+import { BLADE_DANCER_LOOK } from "../content/lands/forest/bosses";
+import { DEMOLITION_MASTER_LOOK } from "../content/lands/frost/bosses";
 import { shareAt, swing, type Swing } from "./swings";
 
 export interface GeneralLook {
@@ -47,6 +49,8 @@ export const GENERAL_LOOKS: Readonly<Record<GeneralId, GeneralLook>> = {
     sweeps: [swing("Attack1", 0.2, 0.42, 0.9), swing("Attack3", 0.2, 0.45, 0.92)],
     great: swing("Attack2", 0.2, 0.42, 0.85),
   },
+  bladeDancer: BLADE_DANCER_LOOK,
+  demolitionMaster: DEMOLITION_MASTER_LOOK,
 };
 
 /** How far back the club goes between two of the three stamps, and how high he hops (m). */

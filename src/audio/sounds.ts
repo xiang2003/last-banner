@@ -147,6 +147,13 @@ const G5 = 783.99;
 const C6 = 1046.5;
 const E6 = 1318.5;
 
+/** 風琴師's strings (a pentatonic scale), and which of them comes next. */
+const HARP = [587.3, 659.3, 784, 880, 1174.7];
+let harpNote = 0;
+/** Five plucked notes, `step` seconds apart: the song of a season. */
+const phrase = (notes: readonly number[], step: number): SoundDef =>
+  sfx(notes.length * step + 1, 1, 0.5, (v) => notes.forEach((f, k) => pluck(v, f, k * step, 0.13)), 0);
+
 export const SOUNDS = {
   // Hero weapons.
   whirl: sfx(0.22, 2, 0.08, (v) => {
@@ -1157,6 +1164,116 @@ export const SOUNDS = {
     tone(v, { type: "sine", freq: 170, to: 330, attack: 0.02, decay: 0.12, gain: 0.2 });
   }),
 
+  // 千年古森's crowd: wood that gives, a tree that stands up, thorns that close.
+  woodCreak: sfx(1.2, 2, 0.4, (v) => {
+    for (const [at, freq] of [
+      [0, 96],
+      [0.22, 128],
+      [0.5, 88],
+      [0.78, 150],
+    ])
+      tone(v, {
+        type: "sawtooth",
+        freq,
+        to: freq * 1.35,
+        at,
+        attack: 0.05,
+        decay: 0.16,
+        gain: 0.1,
+        lowpass: 620,
+      });
+    noise(v, { filter: "lowpass", freq: 420, to: 160, attack: 0.3, decay: 0.7, gain: 0.12 });
+  }),
+  treeStands: sfx(1, 2, 0.3, (v) => {
+    noise(v, { filter: "bandpass", freq: 1500, to: 380, q: 1.2, decay: 0.12, gain: 0.26 });
+    tone(v, { type: "sine", freq: 104, to: 46, at: 0.05, decay: 0.32, gain: 0.34 });
+    noise(v, { filter: "highpass", freq: 3200, at: 0.1, attack: 0.12, decay: 0.6, gain: 0.07 });
+  }),
+  thornRustle: sfx(0.35, 2, 0.2, (v) => {
+    noise(v, { filter: "bandpass", freq: 2600, to: 1500, q: 2, attack: 0.03, decay: 0.12, gain: 0.08 });
+    noise(v, {
+      filter: "bandpass",
+      freq: 3400,
+      to: 1900,
+      q: 2,
+      at: 0.12,
+      attack: 0.02,
+      decay: 0.12,
+      gain: 0.06,
+    });
+  }),
+  /** A breath of wind through leaves, and the faint tone they keep. */
+  leafWhisper: sfx(0.8, 2, 0.4, (v) => {
+    noise(v, { filter: "highpass", freq: 2600, to: 4200, attack: 0.18, decay: 0.45, gain: 0.07 });
+    tone(v, { type: "sine", freq: 784, to: 988, at: 0.12, attack: 0.1, decay: 0.4, gain: 0.05 });
+  }),
+  leafSnap: sfx(0.16, 3, 0.08, (v) => {
+    noise(v, { filter: "bandpass", freq: 4200, to: 2400, q: 2.4, decay: 0.06, gain: 0.12 });
+    tone(v, { type: "triangle", freq: 1175, to: 880, decay: 0.09, gain: 0.05 });
+  }),
+  /** Hooves that push off, and the rush of three bodies overhead. */
+  stagLeap: sfx(0.7, 2, 0.3, (v) => {
+    for (const at of [0, 0.06, 0.11])
+      tone(v, { type: "sine", freq: 120, to: 60, at, decay: 0.08, gain: 0.22 });
+    noise(v, {
+      filter: "bandpass",
+      freq: 500,
+      to: 1300,
+      q: 1,
+      at: 0.1,
+      attack: 0.18,
+      decay: 0.3,
+      gain: 0.14,
+    });
+  }),
+
+  // 步步生花: a step is a soft pluck (its note goes up with the chain), the figure a blade being drawn.
+  danceStep: sfx(
+    0.35,
+    3,
+    0.05,
+    (v) => {
+      tone(v, { type: "triangle", freq: 392, decay: 0.2, gain: 0.05, lowpass: 2400 });
+      tone(v, { type: "sine", freq: 784, decay: 0.1, gain: 0.02 });
+    },
+    0,
+  ),
+  danceLost: sfx(0.4, 1, 0.3, (v) => {
+    arpeggio(v, "triangle", [587.3, 493.9, 392], 0.05, 0.14, 0.05);
+  }),
+  danceClosed: sfx(
+    0.7,
+    1,
+    0.3,
+    (v) => {
+      tone(v, { type: "sine", freq: 1174.7, decay: 0.3, gain: 0.05 });
+      tone(v, { type: "sine", freq: 1760, at: 0.06, decay: 0.45, gain: 0.05 });
+    },
+    0,
+  ),
+  danceBlade: sfx(0.5, 2, 0.1, (v) => {
+    noise(v, { filter: "bandpass", freq: 1500, to: 7200, q: 1.6, attack: 0.05, decay: 0.2, gain: 0.2 });
+    tone(v, { type: "triangle", freq: 1568, to: 2093, attack: 0.03, decay: 0.3, gain: 0.05 });
+    noise(v, { filter: "highpass", freq: 5200, at: 0.2, decay: 0.12, gain: 0.07 });
+  }),
+  danceBeat: sfx(
+    0.4,
+    1,
+    0.3,
+    (v) => tone(v, { type: "sine", freq: 1174.7, at: 0.12, decay: 0.28, gain: 0.05 }),
+    0,
+  ),
+  danceRound: sfx(
+    1.6,
+    1,
+    0.2,
+    (v) => {
+      for (const [k, freq] of [392, 493.9, 587.3, 784].entries()) pluck(v, freq, k * 0.018, 0.085);
+      noise(v, { filter: "bandpass", freq: 6000, to: 2400, q: 1.2, decay: 0.28, gain: 0.1 });
+    },
+    0,
+  ),
+
   // Interface.
   uiMove: {
     ...sfx(0.05, 2, 0.03, (v) => tone(v, { type: "sine", freq: 1200, decay: 0.03, gain: 0.05 }), 0),
@@ -1206,10 +1323,100 @@ export const SOUNDS = {
     ),
     bus: "ui",
   },
+  // 千年古森's bosses: a harp whose strings climb one after the other, and a phrase for each season.
+  harpBegins: sfx(0.9, 2, 0.4, (v) => {
+    for (const [k, f] of [587.3, 880].entries()) pluck(v, f, k * 0.09, 0.09);
+  }),
+  harpString: sfx(1, 5, 0.03, (v) => pluck(v, HARP[harpNote++ % HARP.length], 0, 0.16), 0),
+  harpSnaps: sfx(0.7, 1, 0.3, (v) => {
+    tone(v, { type: "sawtooth", freq: 1400, to: 180, decay: 0.3, gain: 0.09, lowpass: 3000 });
+    noise(v, { filter: "highpass", freq: 3000, decay: 0.12, gain: 0.14 });
+  }),
+  seasonSpring: phrase([392, 493.9, 587.3, 784, 987.8], 0.13),
+  seasonSummer: phrase([587.3, 784, 987.8, 1174.7, 1174.7], 0.1),
+  seasonAutumn: phrase([784, 659.3, 587.3, 493.9, 440], 0.17),
+  seasonWinter: phrase([440, 523.3, 440, 329.6, 293.7], 0.24),
+  groveNoon: sfx(2, 1, 0.5, (v) => {
+    for (const f of [293.7, 440, 587.3])
+      tone(v, { type: "sine", freq: f, attack: 1.2, decay: 0.7, gain: 0.05 });
+  }),
+  groveGust: sfx(1.4, 2, 0.3, (v) => {
+    noise(v, { filter: "bandpass", freq: 380, to: 1900, q: 0.7, attack: 0.5, decay: 0.8, gain: 0.2 });
+  }),
+  groveRoot: sfx(0.7, 2, 0.2, (v) => {
+    noise(v, { filter: "lowpass", freq: 220, to: 700, attack: 0.3, decay: 0.35, gain: 0.26 });
+    tone(v, { type: "triangle", freq: 1568, to: 1244, at: 0.1, decay: 0.3, gain: 0.03 });
+  }),
+  saplingTrodden: sfx(0.3, 3, 0.05, (v) => {
+    noise(v, { filter: "bandpass", freq: 1900, to: 700, q: 1.2, decay: 0.12, gain: 0.2 });
+    tone(v, { type: "triangle", freq: 330, to: 170, decay: 0.12, gain: 0.08 });
+  }),
   uiPause: {
     ...sfx(0.2, 1, 0.1, (v) => tone(v, { type: "sine", freq: 660, to: 440, decay: 0.15, gain: 0.08 }), 0),
     bus: "ui",
   },
+  // 千年古森: a trunk that creaks and stretches; roots through the earth; twigs; hooves; and five voices.
+  treeWake: sfx(2.2, 1, 0.5, (v) => {
+    tone(v, { type: "sawtooth", freq: 58, to: 92, attack: 0.3, decay: 1.1, gain: 0.16, lowpass: 420 });
+    for (const [k, freq] of [196, 293.7, 392, 587.3].entries())
+      tone(v, { type: "triangle", freq, at: 0.25 + k * 0.12, attack: 0.05, decay: 1, gain: 0.08 });
+    noise(v, {
+      filter: "bandpass",
+      freq: 2600,
+      to: 4200,
+      q: 0.6,
+      at: 0.2,
+      attack: 0.4,
+      decay: 1,
+      gain: 0.07,
+    });
+  }),
+  treeRoots: sfx(0.5, 2, 0.3, (v) => {
+    noise(v, { filter: "lowpass", freq: 520, to: 160, decay: 0.3, gain: 0.22 });
+    tone(v, { type: "sine", freq: 92, to: 54, decay: 0.24, gain: 0.16 });
+    noise(v, { filter: "bandpass", freq: 1500, q: 3, at: 0.03, decay: 0.05, gain: 0.08 });
+  }),
+  brambleCut: sfx(0.3, 2, 0.16, (v) => {
+    for (const at of [0, 0.05, 0.11])
+      noise(v, { filter: "highpass", freq: 2400, at, decay: 0.04, gain: 0.1 });
+  }),
+  stagRun: sfx(1.7, 1, 1, (v) => {
+    for (let k = 0; k < 8; k++)
+      tone(v, { type: "sine", freq: 150, to: 70, at: k * 0.17 + (k % 2) * 0.05, decay: 0.09, gain: 0.2 });
+    tone(v, { type: "triangle", freq: 587.3, to: 784, attack: 0.08, decay: 0.7, gain: 0.08 });
+  }),
+  cryOwl: sfx(1, 1, 0.3, (v) => {
+    for (const [at, decay] of [
+      [0, 0.16],
+      [0.3, 0.42],
+    ])
+      tone(v, { type: "sine", freq: 392, to: 349, at, attack: 0.04, decay, gain: 0.2 });
+  }),
+  cryDeer: sfx(1, 1, 0.3, (v) => {
+    tone(v, {
+      type: "sawtooth",
+      freq: 220,
+      to: 330,
+      attack: 0.1,
+      decay: 0.7,
+      gain: 0.13,
+      lowpass: 1100,
+    });
+  }),
+  cryWolf: sfx(1.3, 1, 0.3, (v) => {
+    tone(v, { type: "triangle", freq: 294, to: 587, attack: 0.16, decay: 0.3, gain: 0.13 });
+    tone(v, { type: "triangle", freq: 587, to: 466, at: 0.42, attack: 0.04, decay: 0.7, gain: 0.14 });
+  }),
+  cryFrog: sfx(0.7, 1, 0.3, (v) => {
+    for (const at of [0, 0.13, 0.26])
+      tone(v, { type: "square", freq: 130, to: 175, at, decay: 0.08, gain: 0.13, lowpass: 900 });
+  }),
+  cryCrow: sfx(0.9, 1, 0.3, (v) => {
+    for (const at of [0, 0.27]) {
+      tone(v, { type: "sawtooth", freq: 620, to: 480, at, decay: 0.17, gain: 0.08, lowpass: 2400 });
+      noise(v, { filter: "bandpass", freq: 1500, q: 2, at, decay: 0.16, gain: 0.16 });
+    }
+  }),
 } as const satisfies Record<string, SoundDef>;
 
 export type SoundId = keyof typeof SOUNDS;

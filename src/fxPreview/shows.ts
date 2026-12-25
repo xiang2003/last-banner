@@ -11,6 +11,7 @@ import { ENEMIES, type EnemyId } from "../content/enemies";
 import { GEAR_IDS, GEAR_SLOTS, gearDef, QUALITIES, type Quality, type WornGear } from "../content/gear";
 import { GEAR_ICONS } from "../content/gearIcons";
 import { ENEMY_ARTS, type Art, type ArtKind } from "../content/enemyArts";
+import { FOREST_CROWD_SHOWS } from "./forestShows";
 import { GENERAL_ICONS } from "../content/generalIcons";
 import { GENERAL_IDS, generalName, GENERALS, WHITE_FLAG, type GeneralId } from "../content/generals";
 import { HORSESHOE, MOUNT_IDS, mountName, MOUNTS, type MountId } from "../content/mounts";
@@ -20,7 +21,10 @@ import { BAG_ICONS, FAN_ICON, PLOY_ICONS } from "../content/ployIcons";
 import { BAG_IDS, BAGS, PLOY_IDS, PLOYS, type BagId, type PloyId } from "../content/ploys";
 import { RIFT_ICON, RIFT_ICONS } from "../content/riftIcons";
 import { RIFT_IDS, RIFTS, type RiftId } from "../content/rifts";
+import { stageEnemies } from "../content/stageEnemies";
 import { STAGE_IDS, STAGES, type StageId } from "../content/stages";
+import { FOREST_NIGHT } from "../content/lands/forest/land";
+import { FROST_NIGHT } from "../content/lands/frost/land";
 import { MENU_ICONS } from "../content/menuIcons";
 import { RELICS } from "../content/relics";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
@@ -357,7 +361,7 @@ function fusionShow(id: FusionId): Show {
 
 /** A hero with the weapon they start with. */
 function heroShow(id: HeroId): Show {
-  const { name, trait, weapon, raises } = heroDef(id);
+  const { name, trait, weapon, raises, dances } = heroDef(id);
   return {
     id: `hero-${id}`,
     name: `${name}・${trait.name}`,
@@ -369,7 +373,8 @@ function heroShow(id: HeroId): Show {
     // Many have to fall, and near him, before anyone gets up again.
     crowd: raises ? 38 : CROWD,
     tough: raises ? 0.12 : 1,
-    runs: !raises,
+    // One round is what her chain closes in.
+    runs: dances ? 1.55 : !raises,
   };
 }
 
@@ -437,6 +442,8 @@ const NIGHTS: Record<StageId, string> = {
   swamp: "一場大雨過後，螢火蟲在月光裡亮起來",
   heaven: "雲影掠過地面，晚霞之後是滿天星光",
   citadel: "殘陽下火星橫飛，決戰的那一夜下起雨",
+  forest: FOREST_NIGHT,
+  frost: FROST_NIGHT,
 };
 
 function skyShow(id: StageId): Show {
@@ -519,7 +526,16 @@ const ANSWERS: Record<ArtKind, string> = {
   spikes: "三排尖刺從牠腳下一路竄過來：站在兩排之間。",
   whirl: "掃過整圈，只有貼著牠身邊打不到：靠進去，或跑遠。",
   prison: "骨牢圍著你落下：站著別動就沒事。",
+  crescent: "箭雨落在你背後，截斷退路：別往後跑，迎上去或站定。",
+  leap: "從人群上方躍來，落在圈裡：離開那幾個圈，趁牠轉身時反擊。",
+  roots: "樹根沿著地面蜿蜒竄來：看它彎向哪邊，往另一邊讓。",
 };
+
+/** The attacks of everybody who is met on some battlefield. */
+function foeArts(): [EnemyId, Art][] {
+  const met = new Set(STAGE_IDS.flatMap((id) => [...stageEnemies(id)]));
+  return (Object.entries(ENEMY_ARTS) as [EnemyId, Art][]).filter(([id]) => met.has(id));
+}
 
 function foeShow([id, art]: [EnemyId, Art]): Show {
   return {
@@ -611,7 +627,7 @@ export function sections(): Section[] {
       id: "foes",
       name: "敵人的招式",
       icon: HUD_ICONS.skull,
-      shows: (Object.entries(ENEMY_ARTS) as [EnemyId, Art][]).map(foeShow),
+      shows: [...foeArts().map(foeShow), ...FOREST_CROWD_SHOWS],
     },
     {
       id: "rivals",

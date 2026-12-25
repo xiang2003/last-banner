@@ -441,7 +441,7 @@
 }
 
 /* The way on the stage select: a map in place of a face. */
-.stage-march .pick-face {
+.pick-way .pick-face {
   display: grid;
   place-items: center;
   background: radial-gradient(circle at 50% 40%, #a07a4c, #3a2618);
@@ -450,6 +450,21 @@
 .pick-map {
   width: 78px;
   image-rendering: pixelated;
+}
+
+/* The other ways to play stand apart from the way through the battlefields. */
+.pick-path .pick-tile + .pick-way::before {
+  content: none;
+}
+
+.pick-path .pick-tile:not(.pick-way) + .pick-way {
+  margin-left: 14px;
+}
+
+@media (max-width: 560px) {
+  .pick-path .pick-tile:not(.pick-way) + .pick-way {
+    margin-left: 0;
+  }
 }
 
 /* Under the map there is nothing to be seen of the field. */

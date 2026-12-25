@@ -1,10 +1,13 @@
 import { TURN_ICONS } from "../content/affixIcons";
 import { BANNER_ICONS } from "../content/bannerIcons";
 import { DIE_FACES } from "../content/cardIcons";
+import { BLOOM } from "../content/dancer";
 import { FESTIVAL_ICONS, GIFT_ICON } from "../content/festivalIcons";
 import { FUSION_ICONS } from "../content/fusionIcons";
 import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
-import { HUD_ICONS, type PixelArt } from "../content/icons";
+import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../content/icons";
+import { BEAST_ART } from "../content/lands/forest/beasts";
+import { SEASON_TREE } from "../content/lands/forest/icon";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { TORN_FLAG } from "../content/legacy";
 import { MARCH_ICON, SWORDS_ICON } from "../content/marchIcons";
@@ -29,6 +32,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.41.0",
+    date: "2026-12-25",
+    name: "千年古森",
+    news: [
+      { art: SEASON_TREE, text: "收復王城後，第六戰場「千年古森」開啟" },
+      { art: SYNERGY_ICONS.sylvan, text: "繞著古樹走一圈，樹根就替你掃敵人" },
+      { art: BLOOM, text: "新英雄劍舞者：走過的路就是她的劍" },
+      { art: BEAST_ART.owl, text: "林中的石環會學鳥獸叫，先後有玄機" },
+    ],
+  },
   {
     version: "1.40.0",
     date: "2026-12-25",

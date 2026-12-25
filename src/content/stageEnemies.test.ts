@@ -17,7 +17,8 @@ function calledIn(boss: ScriptedId, seconds: number): Set<EnemyId> {
   const hazards = new Hazards();
   const hero = makeHero();
   hero.immortal = true;
-  const stage = STAGES[STAGE_IDS.find((id) => STAGES[id].events.some((e) => e.enemy === boss))!];
+  // (Also of a battlefield that is still to come.)
+  const stage = Object.values(STAGES).find((s) => s.events.some((e) => e.enemy === boss))!;
   const eruptions = new Eruptions();
   eruptions.use(stage.eruptions);
   const pools = new Pools();

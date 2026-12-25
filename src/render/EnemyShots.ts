@@ -51,6 +51,14 @@ const BODIES: Record<Body, () => [body: THREE.BufferGeometry, glow: THREE.Buffer
     new THREE.TorusGeometry(0.27, 0.05, 4, 14).rotateX(Math.PI / 2),
     new THREE.TorusGeometry(0.27, 0.13, 4, 14).rotateX(Math.PI / 2),
   ],
+  // A leaf as long as a hand, folded along its rib.
+  leaf: () => [
+    join(
+      new THREE.CircleGeometry(0.3, 6).scale(1.25, 0.5, 1).rotateX(-1.25),
+      new THREE.CircleGeometry(0.3, 6).scale(1.25, 0.5, 1).rotateX(-1.9),
+    ),
+    new THREE.CircleGeometry(0.42, 7).scale(1.25, 0.75, 1).rotateX(-Math.PI / 2),
+  ],
   flask: () => [
     join(new THREE.SphereGeometry(0.2, 7, 5), rod(0.24, 0.12).translate(0.22, 0, 0)),
     new THREE.SphereGeometry(0.34, 7, 5),
@@ -132,11 +140,11 @@ export class EnemyShots {
     for (let s = 0; s < hazards.shotCount; s++) {
       const look = SHOT_LOOKS[hazards.shotLook[s]];
       const heading = Math.atan2(hazards.shotDz[s], hazards.shotDx[s]);
-      const yaw = look === "dart" ? now * SPIN + s : -heading;
+      const yaw = look === "dart" || look === "leaf" ? now * SPIN + s : -heading;
       this.fly(look, hazards.shotX[s], SHOT_HEIGHT, hazards.shotZ[s], yaw, 0, hazards.shotColor[s]);
     }
     for (const h of hazards.list) {
-      if (h.role !== "strike") continue;
+      if (h.role !== "strike" || h.unseen) continue;
       const span = h.at - h.born;
       const t = Math.min(1, (now - h.born) / Math.max(0.01, span));
       if (h.thrown) this.throwAt(h.thrown, h, now);

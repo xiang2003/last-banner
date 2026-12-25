@@ -1,10 +1,7 @@
 import { ENEMIES } from "../content/enemies";
 import { HEROES } from "../content/heroes";
 import { HUD_ICONS } from "../content/icons";
-import { MATERIAL_ICONS } from "../content/gearIcons";
 import { PASSIVE_ICONS } from "../content/loadoutIcons";
-import { MARCH } from "../content/march";
-import { MARCH_ICON } from "../content/marchIcons";
 import { BLACK_FLAG, MENU_ICONS } from "../content/menuIcons";
 import { blackShare, MAX_RANK, PLAIN_RANKS, RANKS, RANK_MERIT } from "../content/ranks";
 import { STAGE_IDS, stageDef, type StageId } from "../content/stages";
@@ -16,21 +13,22 @@ import { artImage, chip, portrait } from "./art";
 import type { BountyBoard } from "./BountyBoard";
 import { button, el } from "./dom";
 import { bannerWaiting } from "./legacyUi";
+import { needed, type Mode } from "./modes";
 import { rivalWaiting } from "./rivalUi";
 import { RIVAL_ICON } from "../content/rivals";
 
-/** What can be picked: a battlefield, or 遠征 over all that are open. */
-type Field = StageId | "march";
-const FIELDS: readonly Field[] = [...STAGE_IDS, "march"];
+/** What can be picked: a battlefield, or another way to play. */
+type Field = StageId | Mode;
 
 /**
  * Pick the battlefield, after the hero. Each is the likeness of the boss at its end, a silhouette while it
- * is locked; only the chosen one is described, and lies behind the menu. ←/→ (or A/D, or 1–9) move the
+ * is locked; only the chosen one is described, and lies behind the menu. ←/→ (or A/D, or 1–9, 0) move the
  * choice, E toggles endless mode and R steps through the banner ranks (on a stage already won; the two go
  * together), Enter sets out, Esc goes back to the heroes. The picks are remembered.
  */
 export class StageSelect {
   private readonly root: HTMLDivElement;
+  private readonly fields: readonly Field[];
   private readonly tiles = new Map<Field, HTMLButtonElement>();
   private readonly row: HTMLDivElement;
   private readonly card: HTMLDivElement;
@@ -38,8 +36,8 @@ export class StageSelect {
   private choice: Field;
   /** When the screen opened: the Enter that opened it must not also set out. */
   private openedAt = 0;
-  /** Called whenever the highlighted stage or mode changes (main dresses it and loads its enemies). A march
-   * looks like the battlefield picked before it. */
+  /** Called whenever the highlighted stage or mode changes (main dresses it and loads its enemies). Another way
+   * to play looks like the battlefield picked before it. */
   onChoice?: (id: StageId, endless: boolean) => void;
 
   constructor(
@@ -48,13 +46,14 @@ export class StageSelect {
     private readonly portraits: PortraitSource,
     private readonly actions: {
       start: (id: StageId, endless: boolean, rank: number) => void;
-      /** 遠征, over these battlefields. */
-      march: (over: readonly StageId[]) => void;
       back: () => void;
     },
+    /** The other ways to play, each a tile behind the battlefields. */
+    private readonly ways: readonly Mode[],
     private readonly board: BountyBoard,
     private readonly sound?: SoundSink,
   ) {
+    this.fields = [...STAGE_IDS, ...ways];
     this.choice = progress.data.stage;
     this.root = el(parent, "div", "menu menu-pick menu-stages");
     const head = el(this.root, "div", "pick-head");
@@ -75,9 +74,10 @@ export class StageSelect {
       else if (e.code === "KeyR") this.stepRank();
       else if (e.code === "ArrowLeft" || e.code === "KeyA") this.step(-1);
       else if (e.code === "ArrowRight" || e.code === "KeyD") this.step(1);
-      else if (/^Digit[1-9]$/.test(e.code)) {
-        const id = FIELDS[Number(e.code.slice(5)) - 1];
-        if (id) this.pick(id);
+      else if (/^Digit\d$/.test(e.code)) {
+        // (The tenth is 0.)
+        const field = this.fields[(Number(e.code.slice(5)) + 9) % 10];
+        if (field) this.pick(field);
       }
     });
     this.hide();
@@ -88,14 +88,16 @@ export class StageSelect {
   }
 
   show(): void {
-    const { stage: last, march } = this.progress.data;
-    this.choice = march.picked ? "march" : this.progress.stageOpen(last) ? last : STAGE_IDS[0];
+    const { stage: last } = this.progress.data;
+    const way = this.ways.find(({ id }) => id === this.progress.modePicked);
+    this.choice = way?.open() ? way : this.progress.stageOpen(last) ? last : STAGE_IDS[0];
     this.board.refresh();
     this.root.style.display = "flex";
     this.openedAt = performance.now();
     this.row.replaceChildren();
-    STAGE_IDS.forEach((id, k) => this.tiles.set(id, this.tile(id, k)));
-    this.tiles.set("march", this.marchTile());
+    this.fields.forEach((field, k) => {
+      this.tiles.set(field, typeof field === "string" ? this.tile(field, k) : this.wayTile(field, k));
+    });
     this.render();
   }
 
@@ -104,40 +106,43 @@ export class StageSelect {
   }
 
   private step(delta: number): void {
-    const n = FIELDS.length;
-    this.pick(FIELDS[(FIELDS.indexOf(this.choice) + delta + n) % n]);
+    const n = this.fields.length;
+    this.pick(this.fields[(this.fields.indexOf(this.choice) + delta + n) % n]);
   }
 
-  private pick(id: Field): void {
-    if (id === this.choice) return;
-    this.choice = id;
+  private pick(field: Field): void {
+    if (field === this.choice) return;
+    this.choice = field;
     this.sound?.play("uiMove");
-    if (id === "march") this.progress.pickMarch();
-    else this.progress.pickStage(id);
+    if (typeof field === "string") this.progress.pickStage(field);
+    else if (field.open()) this.progress.pickMode(field.id);
     this.render();
   }
 
-  /** How the chosen stage would be fought (a march has neither flags nor an endless mode). */
+  /** How the chosen stage would be fought (another way to play has neither flags nor an endless mode). */
   private get mode(): StageMode {
-    return this.choice === "march" ? { endless: false, rank: 0 } : this.progress.picked(this.choice);
+    const { choice } = this;
+    return typeof choice === "string" ? this.progress.picked(choice) : { endless: false, rank: 0 };
   }
 
   private stepRank(): void {
-    if (this.choice !== "march")
-      this.setRank((this.mode.rank + 1) % (this.progress.rankOpen(this.choice) + 1));
+    const { choice } = this;
+    if (typeof choice === "string") this.setRank((this.mode.rank + 1) % (this.progress.rankOpen(choice) + 1));
   }
 
   /** Fight at `rank` (0: none). */
   private setRank(rank: number): void {
-    if (this.choice === "march" || rank === this.mode.rank || rank > this.progress.rankOpen(this.choice))
-      return;
+    const { choice } = this;
+    if (typeof choice !== "string") return;
+    if (rank === this.mode.rank || rank > this.progress.rankOpen(choice)) return;
     this.sound?.play("uiMove");
     this.progress.pickRank(rank);
     this.render();
   }
 
   private toggleEndless(): void {
-    if (this.choice === "march" || !this.progress.endlessOpen(this.choice)) return;
+    const { choice } = this;
+    if (typeof choice !== "string" || !this.progress.endlessOpen(choice)) return;
     this.sound?.play("uiMove");
     this.progress.pickEndless(!this.mode.endless);
     this.render();
@@ -145,13 +150,12 @@ export class StageSelect {
 
   private start(): void {
     if (!this.open) return;
+    const { choice } = this;
     this.sound?.play("uiPick");
-    if (this.choice === "march") {
-      this.actions.march(this.progress.marchLands);
-      return;
-    }
-    const { endless, rank } = this.mode;
-    this.actions.start(this.choice, endless, rank);
+    if (typeof choice === "string") {
+      const { endless, rank } = this.mode;
+      this.actions.start(choice, endless, rank);
+    } else choice.start();
   }
 
   private back(): void {
@@ -165,7 +169,7 @@ export class StageSelect {
     tile.title = name;
     tile.setAttribute("aria-label", name);
     portrait(el(tile, "span", "pick-face"), this.portraits, { kind: "enemy", id: finalBoss });
-    el(tile, "span", "pick-key key", String(index + 1));
+    el(tile, "span", "pick-key key", String((index + 1) % 10));
     const { cleared, ranks, legacies, rivals } = this.progress.data;
     if (!this.progress.stageOpen(id)) {
       tile.classList.add("locked");
@@ -181,64 +185,43 @@ export class StageSelect {
     return tile;
   }
 
-  /** 遠征's tile: a map instead of a face. */
-  private marchTile(): HTMLButtonElement {
-    const tile = button(this.row, "pick-tile stage-march", "", () => this.pick("march"));
-    tile.title = "遠征";
-    tile.setAttribute("aria-label", "遠征");
-    el(tile, "span", "pick-face").append(artImage(MARCH_ICON, "pick-map"));
-    el(tile, "span", "pick-key key", String(FIELDS.length));
-    if (!this.progress.marchOpen) {
+  /** The tile of another way to play: a picture instead of a face. */
+  private wayTile(way: Mode, index: number): HTMLButtonElement {
+    const tile = button(this.row, `pick-tile pick-way stage-${way.id}`, "", () => this.pick(way));
+    tile.title = way.name;
+    tile.setAttribute("aria-label", way.name);
+    el(tile, "span", "pick-face").append(artImage(way.icon, "pick-map"));
+    el(tile, "span", "pick-key key", String((index + 1) % 10));
+    const wins = way.wins();
+    if (!way.open()) {
       tile.classList.add("locked");
       tile.append(artImage(MENU_ICONS.lock, "pick-lock", "未開啟"));
-    } else if (this.progress.data.march.wins > 0) {
+    } else if (wins > 0) {
       const won = el(tile, "span", "pick-won");
       won.append(artImage(MENU_ICONS.flag, "chip-icon", "已完成"));
-      el(won, "span", "", String(this.progress.data.march.wins));
+      el(won, "span", "", String(wins));
     }
     return tile;
   }
 
   /** Whether what is picked can be set out for. */
   private get open(): boolean {
-    return this.choice === "march" ? this.progress.marchOpen : this.progress.stageOpen(this.choice);
+    const { choice } = this;
+    return typeof choice === "string" ? this.progress.stageOpen(choice) : choice.open();
   }
 
   private render(): void {
-    for (const [id, tile] of this.tiles) tile.classList.toggle("on", id === this.choice);
+    const { choice } = this;
+    for (const [field, tile] of this.tiles) tile.classList.toggle("on", field === choice);
     this.startButton.disabled = !this.open;
-    if (this.choice === "march") this.describeMarch();
-    else this.describe(this.choice);
-    this.onChoice?.(this.choice === "march" ? this.progress.data.stage : this.choice, this.mode.endless);
-  }
-
-  /** 遠征 in words. */
-  private describeMarch(): void {
-    const { marchOpen, marchLands, data } = this.progress;
-    this.card.replaceChildren();
-    const who = el(this.card, "div", "pick-who");
-    el(who, "div", "pick-name", "遠征");
-    el(who, "div", "pick-line", "攤開輿圖，自己挑路，一站換一個戰場");
-    const chips = el(who, "div", "pick-chips");
-    chip(chips, MENU_ICONS.flag, `${MARCH.stops} 站`, "一站七十秒，每站一種考驗");
-    chip(chips, HUD_ICONS.crown, "決戰", "路的盡頭是其中一位首領");
-    chip(chips, MENU_ICONS.medal, `×${MARCH.merit}`, "戰功");
-    chip(chips, MATERIAL_ICONS.iron, `每站 ${MARCH.iron}`, "天鐵");
-    const side = el(this.card, "div", "pick-trait");
-    if (!marchOpen) {
-      const need = el(side, "div", "pick-need");
-      need.append(artImage(MENU_ICONS.lock, "chip-icon", "未開啟"));
-      el(need, "span", "", `攻下 ${MARCH.opensAfter} 個戰場（現在 ${data.cleared.length} 個）`);
-      return;
+    if (typeof choice === "string") this.describe(choice);
+    else {
+      this.card.replaceChildren();
+      const who = el(this.card, "div", "pick-who");
+      el(who, "div", "pick-name", choice.name);
+      choice.describe(who, el(this.card, "div", "pick-trait"));
     }
-    const { runs, wins, best } = data.march;
-    if (runs > 0) {
-      const text = wins > 0 ? `完成 ${wins} 次，出征 ${runs} 次` : `最遠走過 ${best} 站，出征 ${runs} 次`;
-      el(side, "div", "pick-text", text);
-    }
-    const names = marchLands.map((id) => stageDef(id).name).join("、");
-    el(side, "div", "pick-text", `路上會經過${names}。每一站等著你的是什麼，地圖上先看得到。`);
-    el(side, "div", "pick-text", "越往前敵人越強，和在哪個戰場無關。沒有戰旗，也沒有無盡。");
+    this.onChoice?.(typeof choice === "string" ? choice : this.progress.data.stage, this.mode.endless);
   }
 
   /** The chosen battlefield in words. */
@@ -269,9 +252,7 @@ export class StageSelect {
       const missing = def.after
         .filter((before) => !data.cleared.includes(before))
         .map((before) => `在${stageDef(before).name}擊敗${ENEMIES[stageDef(before).finalBoss].name}`);
-      const need = el(side, "div", "pick-need");
-      need.append(artImage(MENU_ICONS.lock, "chip-icon", "未開啟"));
-      el(need, "span", "", missing.join("、"));
+      needed(side, missing.join("、"));
     } else this.modes(side, id);
   }
 

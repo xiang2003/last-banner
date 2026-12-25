@@ -1,5 +1,7 @@
 import type { GeneralId } from "./generals";
 import type { PixelArt } from "./icons";
+import { BLADE_DANCER_ICON } from "./lands/forest/bosses";
+import { DEMOLITION_MASTER_ICON } from "./lands/frost/bosses";
 
 /** What each of 降將 brings, as a picture: the raised dead, the axe, the plume, the sword, the spoils. */
 export const GENERAL_ICONS: Readonly<Record<GeneralId, PixelArt>> = {
@@ -92,4 +94,6 @@ export const GENERAL_ICONS: Readonly<Record<GeneralId, PixelArt>> = {
     ],
     palette: { k: 0x20120a, b: 0xb0703e, d: 0x7a4824, r: 0xe0b050, y: 0xffd84a, o: 0xb87818 },
   },
+  bladeDancer: BLADE_DANCER_ICON,
+  demolitionMaster: DEMOLITION_MASTER_ICON,
 };

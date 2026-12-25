@@ -698,16 +698,20 @@
   width: min(860px, 100%);
 }
 
+/* Wider than the card below it, while the window has room for that; then the tiles get narrower. */
 .pick-row {
   display: flex;
   justify-content: center;
   gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 40px);
 }
 
 .pick-tile {
   position: relative;
   box-sizing: border-box;
   width: 104px;
+  min-width: 0;
   height: 104px;
   padding: 0;
   font: inherit;
@@ -1183,6 +1187,14 @@
 
 .stage-citadel {
   --faction: #c84a5a;
+}
+
+.stage-forest {
+  --faction: #3f9a62;
+}
+
+.stage-frost {
+  --faction: #8fc4e8;
 }
 
 /* How well a piece of equipment is made: grey, blue, purple, gold. */
@@ -2320,15 +2332,21 @@
   }
 
   .pick-row {
+    flex-wrap: wrap;
     align-self: stretch;
     gap: 7px;
+    width: auto;
+    max-width: none;
   }
 
-  /* Close to the face: a tile this small has no room for the shoulders. */
+  /* Five to a row. Close to the face: a tile this small has no room for the shoulders. */
   .pick-tile {
-    flex: 1;
-    min-width: 0;
+    flex: 0 0 calc((100% - 28px) / 5);
     height: 68px;
+  }
+
+  .pick-path .pick-tile:nth-child(5n + 1)::before {
+    content: none;
   }
 
   .pick-tile .portrait {
@@ -2571,7 +2589,8 @@
   }
 
   .pick-row {
-    gap: 9px;
+    gap: 7px;
+    max-width: 100%;
   }
 
   .pick-tile {

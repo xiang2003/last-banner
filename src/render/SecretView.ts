@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { SecretDef, Spot } from "../content/secrets";
 import { secretSites } from "../content/secrets";
 import type { Secrets } from "../game/Secrets";
+import { cryingStone, type CryingStone } from "./forest/cryingStones";
 
 const FIREFLIES = 8;
 const GLINTS = 4;
@@ -59,6 +60,8 @@ interface Site {
   lit: THREE.Object3D;
   /** Hidden once lit (the reliquary's chains). */
   sealed?: THREE.Object3D;
+  /** A stone that cries. */
+  stone?: CryingStone;
 }
 
 /**
@@ -120,6 +123,7 @@ export class SecretView {
       const on = s.lit[k] ?? s.solved;
       site.lit.visible = on || s.solved;
       if (site.sealed) site.sealed.visible = !s.solved;
+      site.stone?.show(s.crying === k ? s.cryAge : null, on, now);
       site.ember.visible = !site.lit.visible;
       (site.ember.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.55 * flicker(k);
       if (site.lit.visible) site.lit.scale.y = 0.9 + 0.15 * flicker(k + 3);
@@ -269,6 +273,14 @@ export class SecretView {
         lit.add(flame, ring);
         root.add(stand, bowl, ember, lit);
         return { x, z, ember, lit };
+      }
+      case "cries": {
+        const stone = cryingStone(k, def.color);
+        const ember = new THREE.Mesh(flat(new THREE.RingGeometry(0.95, 1.05, 24)), glow(def.color, 0.3));
+        ember.position.y = 0.03;
+        const lit = new THREE.Group();
+        root.add(stone.root, ember, lit);
+        return { x, z, ember, lit, stone };
       }
       case "channel": {
         const r = def.puzzle.radius;

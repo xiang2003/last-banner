@@ -1,3 +1,5 @@
+import { ELDER_TREANT_LIGHT } from "../content/lands/forest/bosses";
+import { MOUNTAIN_BRUTE_LIGHT } from "../content/lands/frost/bosses";
 import { MOUNT_IDS, type MountId } from "../content/mounts";
 import type { MountCue } from "../game/mounts/mountCues";
 import type { Spectacle } from "./spectacles";
@@ -18,6 +20,8 @@ const TONE: Readonly<Record<MountId, Tone>> = {
   swampBulwark: TONES.wind,
   marbleColossus: TONES.holy,
   armoredGiant: TONES.earth,
+  elderTreant: toneOf(ELDER_TREANT_LIGHT),
+  mountainBrute: toneOf(MOUNTAIN_BRUTE_LIGHT),
 };
 const toneFor = (k: number): Tone => TONE[MOUNT_IDS[k] ?? "boneGolem"];
 

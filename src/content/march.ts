@@ -1,3 +1,5 @@
+import { FOREST_PLACES } from "./lands/forest/land";
+import { FROST_PLACES } from "./lands/frost/land";
 import type { StageId } from "./stages";
 
 /**
@@ -179,4 +181,6 @@ export const PLACES: Readonly<Record<StageId, readonly string[]>> = {
     "斷頭台",
     "糧倉口",
   ],
+  forest: FOREST_PLACES,
+  frost: FROST_PLACES,
 };

@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { MARCH, PLACES, STOP_KINDS, STOPS } from "../../content/march";
-import { STAGE_IDS, STAGES, type StageId } from "../../content/stages";
+import { STORY_GENERALS } from "../../content/generals";
+import { STAGE_IDS, STAGES, STORY_STAGES, type StageId } from "../../content/stages";
 import { drawRoute, landAt, reachable, type Route, type Stop } from "./Route";
 
 const SEEDS = Array.from({ length: 300 }, (_, k) => k + 1);
 const EARLY: StageId[] = ["graveyard", "abyss", "swamp"];
 const layerOf = (route: Route, layer: number) => route.stops.filter((s) => s.layer === layer);
 const parentsOf = (route: Route, stop: Stop) => route.stops.filter((s) => s.next.includes(stop.id));
+
+/** The generals who wait on the marches over these lands. */
+const duelsOver = (open: readonly StageId[]) =>
+  new Set(SEEDS.flatMap((seed) => drawRoute(seed, open).stops.flatMap(({ duel }) => duel ?? [])));
 
 describe("the map of a march", () => {
   const routes = SEEDS.map((seed) => drawRoute(seed, STAGE_IDS));
@@ -37,6 +42,13 @@ describe("the map of a march", () => {
       expect(stops.every((stop) => stop.kind === "boss" || stop.next.length > 0)).toBe(true);
       for (const stop of stops) for (const id of stop.next) expect(stops[id].layer).toBe(stop.layer + 1);
     }
+  });
+
+  it("meets a later land's general only once that land is open", () => {
+    const story = duelsOver(STORY_STAGES);
+    expect(STORY_GENERALS).toEqual(expect.arrayContaining([...story]));
+    expect(story.size).toBe(STORY_GENERALS.length);
+    expect(duelsOver(STAGE_IDS).size).toBeGreaterThan(story.size);
   });
 
   it("has no two roads that cross", () => {

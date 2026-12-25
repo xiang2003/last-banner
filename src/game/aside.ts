@@ -3,6 +3,8 @@ import type { Banners } from "./Banners";
 import type { Chests } from "./Chests";
 import type { BossBrain } from "./enemies/bosses";
 import type { EnemySwarm } from "./EnemySwarm";
+import type { Brambles } from "./forest/Brambles";
+import type { Eldertrees } from "./forest/Eldertrees";
 import type { Gems } from "./Gems";
 import type { Relics } from "./Relics";
 import type { SoulCrystals } from "./SoulCrystals";
@@ -15,6 +17,8 @@ export interface Field {
   crystals: SoulCrystals;
   relics: Relics;
   banners: Banners;
+  eldertrees: Eldertrees;
+  brambles: Brambles;
   /** The brains of the bosses on it. */
   readonly bosses: readonly BossBrain[];
 }
@@ -32,8 +36,8 @@ function delay(brain: BossBrain, seconds: number): void {
  * meanwhile. The function returned lays everything out again as it was, `seconds` later.
  */
 export function putFieldAside(field: Field, rng: Rng): (seconds: number) => void {
-  const { swarm, gems, chests, crystals, relics, banners } = field;
-  const things = [gems, chests, crystals, relics, banners].map((t) => t.putAside());
+  const { swarm, gems, chests, crystals, relics, banners, eldertrees, brambles } = field;
+  const things = [gems, chests, crystals, relics, banners, eldertrees, brambles].map((t) => t.putAside());
   const crowd = swarm.putAside();
   const { summonCap } = swarm;
   const outside = swarm.useRng(rng);

@@ -558,6 +558,129 @@ const CITADEL: Song = {
   ],
 };
 
+/**
+ * 千年古森 (after the war for the throne): three beats and two, like somebody walking round an old tree.
+ * A harp that never stops, a flute in the crowns; drums from the roots once the crowd is there.
+ */
+const FOREST: Song = {
+  root: 57, // A, with the seventh of the old modes
+  mode: "mixolydian",
+  bpm: 126,
+  beats: 5,
+  div: 2,
+  trim: 0,
+  phrases: ["1 7 4 1", "6 4 7 1", "1 5 4 7", "2 4 6 7"],
+  form: [0, 1, 0, 2, 3, 1],
+  final: { bpm: 148, phrases: ["6 4 1 7", "6 2 4 5", "2 4 7 1"], form: [0, 1, 0, 2] },
+  parts: [
+    {
+      kind: "chord",
+      voice: "strings",
+      heat: [0, 5],
+      low: 52,
+      level: -20,
+      echo: 0.25,
+      bars: [["x---------"]],
+    },
+    {
+      kind: "bass",
+      voice: "bass",
+      heat: [0, 1],
+      low: 38,
+      level: -12,
+      bars: [["0-----2---"], ["0-----0-2-"]],
+    },
+    { kind: "bass", voice: "bass", heat: [2, 3], low: 38, level: -10, bars: [["0-.0..2-0."]] },
+    {
+      kind: "bass",
+      voice: "bass",
+      heat: [4, 5],
+      low: 38,
+      level: -10,
+      bars: [["0-00.02-20"], ["0-00.02-32"]],
+    },
+    {
+      kind: "notes",
+      voice: "harp",
+      heat: [0, 5],
+      low: 57,
+      level: -13,
+      pan: -0.3,
+      echo: 0.3,
+      bars: [["0.1.2.3.2."], ["0.2.1.3.1."], ["0.1.3.2.1."], ["0.12..3.21"]],
+    },
+    {
+      kind: "notes",
+      voice: "glass",
+      heat: [1, 4],
+      low: 69,
+      level: -21,
+      pan: 0.35,
+      echo: 0.45,
+      play: [1, 0, 1],
+      bars: [["...2...3.."], [".1...2...."], ["....3..2.."]],
+    },
+    {
+      kind: "notes",
+      voice: "flute",
+      heat: [0, 4],
+      low: 69,
+      level: -15,
+      pan: 0.15,
+      echo: 0.45,
+      play: [0, 1, 1, 0, 1, 1, 0],
+      bars: [
+        ["2-----3-4-", "3-------2-", "2---b-1-2-", "1---------"],
+        ["4---3-2---", "3-----2-1-", "2---1-2-3-", "2---------"],
+        ["......1-2-", "3-----2-1-", "2---c-3---", "4---------"],
+      ],
+    },
+    {
+      kind: "notes",
+      voice: "choir",
+      heat: [3, 5],
+      low: 60,
+      level: -19,
+      echo: 0.3,
+      play: [1, 1, 0],
+      bars: [["1---------", "2---------", "2---------", "1-----2---"]],
+    },
+    {
+      kind: "notes",
+      voice: "strings",
+      heat: [4, 5],
+      low: 60,
+      level: -19,
+      pan: -0.35,
+      bars: [["0.012.1221"], ["2.210.0112"]],
+    },
+    {
+      kind: "notes",
+      voice: "reed",
+      heat: [5, 5],
+      low: 64,
+      level: -15,
+      echo: 0.25,
+      play: [0, 1, 1],
+      bars: [
+        ["2-----3---", "2---1-----", "3-----4-3-", "2---------"],
+        ["4---3-2-3-", "2---------", "1-----2-3-", "2---------"],
+      ],
+    },
+    {
+      kind: "drum",
+      voice: "wood",
+      heat: [1, 5],
+      level: -22,
+      pan: 0.3,
+      bars: [["x..o..x.o."], ["x.o...x..o"]],
+    },
+    { kind: "drum", voice: "tom", heat: [2, 3], level: -13, bars: [["x.....x..."], ["x..o..x.o."]] },
+    { kind: "drum", voice: "taiko", heat: [4, 5], level: -11, bars: [["X..x..X.x."], ["X.xx..X.xx"]] },
+    { kind: "drum", voice: "shaker", heat: [2, 5], level: -24, pan: -0.4, bars: [["x.o.x.x.o."]] },
+  ],
+};
+
 const CAMP: Song = {
   root: 67, // G
   mode: "mixolydian",
@@ -612,6 +735,9 @@ export const SONGS: Readonly<Record<StageId | "citadel" | "camp", Song>> = {
   swamp: SWAMP,
   heaven: HEAVEN,
   citadel: CITADEL,
+  forest: FOREST,
+  // Borrowed until it has its own.
+  frost: CITADEL,
   camp: CAMP,
 };
 

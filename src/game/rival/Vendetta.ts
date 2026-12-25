@@ -6,6 +6,8 @@ import { STAGES, type StageId } from "../../content/stages";
 import type { WeaponId } from "../../content/upgrades";
 import { seededRng, type Rng } from "../../util/rng";
 import type { Banners } from "../Banners";
+import type { Brambles } from "../forest/Brambles";
+import type { Eldertrees } from "../forest/Eldertrees";
 import type { Cues } from "../cues";
 import { begin, release, type Duel } from "../enemies/arts";
 import type { BossBrain, BossContext } from "../enemies/bosses";
@@ -26,6 +28,8 @@ export interface VendettaHost {
   readonly pools: Pools;
   readonly pillars: Pillars;
   readonly banners: Banners;
+  readonly eldertrees?: Eldertrees;
+  readonly brambles?: Brambles;
   readonly legacy: Legacy;
   /** Something else has the field: he does not come of himself until it is over. */
   busy(): boolean;
@@ -102,6 +106,7 @@ export class RivalBrain implements BossBrain {
     if (this.art) {
       if (this.timer > 0) return;
       release(this.art, hazards, now, this.duel(s, i));
+      if (this.art.kind === "leap") s.toss(i, this.hx, this.hz, this.art.air, 0);
       this.art = null;
       this.turn++;
       const rest = (RIVAL.every - RIVAL.everyPer * (level - 1)) * (raging ? RIVAL.rageMul : 1);

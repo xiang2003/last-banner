@@ -453,6 +453,17 @@ Music.ts           把音符變成節點：每首一個 Deck（聲道、回音�
 - **匯流排**：music（−13 dB × 音樂音量）→ 與音效共用的 master → 壓縮器。
 - **試聽與量測**：開發伺服器的 `/music-preview.html` 可以逐一試聽每首、每個戰況；該頁主控台的 `musicLab.render([{ at: 0, stage: "swamp", heat: 5 }], 30)` 用同一個引擎離線渲染，回傳峰值、RMS、靜音長度、最大取樣跳動、頻譜與節點數。這頁不進正式建置。
 
+## 新的土地（`content/lands/`、`content/coming.ts`）
+
+王城之後的戰場各自一個資料夾，例如 `content/lands/forest/`：
+
+- `land.ts` 是戰場本身（倍率、地形、天色、地面、輿圖與繪卷的樣子），`crowd.ts` 是五種敵人與巨獸，`bosses.ts` 是三位首領，`ways.ts`、`dance.ts`、`seasons.ts` 是牠們各自的數值。
+- 每張表都展開（spread）進共用的表：`ENEMIES`、`ENEMY_ARTS`、`STAGES`、`SECRETS`…。所以這些檔案只能從共用的表匯入**型別**，否則會循環匯入。
+- 規則在 `game/forest/`（`Eldertrees` 古樹、`Brambles` 荊棘、`ForestFriend` 白鹿）、`game/enemies/forest/`（`ForestCrowd` 由 `EnemyAI` 呼叫，每種敵人一個檔案）與 `game/enemies/bosses/`（`grove`、`dancer`、`harpist`；`figures` 是舞步的幾何）。
+- 畫面在 `render/forest/`。地面由 `world/groundPaint.ts` 畫成一張 512 px 的磚（苔、土、落葉床），`render/seeThrough.ts` 讓擋住英雄的樹冠與枝幹露出後面的打鬥：用網點，不用半透明，所以不必排序。
+
+**還沒開放的內容**放在 `content/coming.ts` 的 `COMING`：戰場、英雄、降將、坐騎、旗徽、成就各一個集合。`STAGE_IDS`、`HERO_IDS` 等清單都由 `readyIds()` 產生，會自動略過它們；選單、營地、圖鑑、骰子、機器人與特效圖鑑都走這些清單，所以同一份程式可以先帶著做到一半的東西發佈。要開放時把名字從集合拿掉即可。模擬可以用 `SIM_LAND=frost` 單獨量還沒開放的戰場。
+
 ## 平衡模擬（`game/balance.sim.test.ts`）
 
 用機器人整局玩完（最多 15 分鐘），回報存活時間、死因、接觸／危險區域傷害、最後的裝備與兵種。機器人：

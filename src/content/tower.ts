@@ -2,7 +2,7 @@ import { deriveSeed, seededRng, shuffled, type Rng } from "../util/rng";
 import { ENEMIES } from "./enemies";
 import { yieldText } from "./gear";
 import type { ScriptedId } from "./stageEnemies";
-import { STAGES, type StageId } from "./stages";
+import { STAGES, STORY_STAGES, type StageId } from "./stages";
 import type { PassiveStats } from "./upgrades";
 
 /**
@@ -60,14 +60,15 @@ export const TOWER = {
   gatherFor: 3,
 } as const;
 
-/** Those who hold a floor: every battlefield's mini-boss and master. */
+/** Those who may hold a floor (TOWER_BOSSES says who does). */
 export type TowerBossId = ScriptedId;
 
 const isBoss = (id: string): id is TowerBossId => "boss" in ENEMIES[id as TowerBossId];
 
+/** The mini-bosses and masters of the story's battlefields: the tower stands in its last one. */
 export const TOWER_BOSSES: readonly TowerBossId[] = [
   ...new Set(
-    Object.values(STAGES).flatMap((s) => s.events.flatMap((e) => (isBoss(e.enemy) ? [e.enemy] : []))),
+    STORY_STAGES.flatMap((id) => STAGES[id].events.flatMap((e) => (isBoss(e.enemy) ? [e.enemy] : []))),
   ),
 ];
 

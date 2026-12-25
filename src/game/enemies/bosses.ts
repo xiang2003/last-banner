@@ -3,11 +3,14 @@ import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyId } from "../../content/ene
 import type { Effects } from "../../render/Effects";
 import type { Rng } from "../../util/rng";
 import { ANIM, MODE, type EnemySwarm } from "../EnemySwarm";
+import type { Eldertrees } from "../forest/Eldertrees";
 import type { Banners } from "../Banners";
 import type { Eruptions } from "../Eruptions";
 import type { Pillars } from "../Pillars";
 import type { Pools } from "../Pools";
 import type { HazardSpec, Hazards } from "../Hazards";
+import { createForestBrain } from "./bosses/forest";
+import { createFrostBrain } from "./bosses/frost";
 import { RITUAL } from "./EnemyAI";
 
 /** What a boss controller may read and act on each frame. */
@@ -30,8 +33,12 @@ export interface BossContext {
   pillars?: Pillars;
   /** The stage's war banners (the usurper takes them back, and they shelter from his ultimate). */
   banners?: Banners;
+  /** The great old trees of 千年古森 (its master wakes them against the hero: `rouse`). */
+  eldertrees?: Eldertrees;
   /** Show a line across the middle of the screen (a boss names its ultimate). */
   announce?: (text: string) => void;
+  /** A duel is on (叫陣) and this one has no part in it: it lifts no hand. */
+  watching?: boolean;
 }
 
 /**
@@ -49,7 +56,7 @@ export const ULTIMATE = {
 } as const;
 
 /** Announce `name` and lay down an ultimate of shape `spec` (it lands after ULTIMATE.warn). */
-function ultimate(ctx: BossContext, i: number, name: string, spec: HazardSpec): void {
+export function ultimate(ctx: BossContext, i: number, name: string, spec: HazardSpec): void {
   const { swarm: s, hazards, now } = ctx;
   ctx.announce?.(`${name}！`);
   hazards.cues?.emit("ultimate", s.x[i], s.z[i]);
@@ -68,6 +75,8 @@ export interface BossBrain {
   /** Short status for the health bar ("" when nothing special). */
   readonly status: string;
   update(ctx: BossContext, i: number): void;
+  /** It has fallen, or is gone: what it holds up on the field goes with it. */
+  fell?(ctx: BossContext): void;
 }
 
 export const DEATH_KNIGHT = {
@@ -711,7 +720,7 @@ export class LichKingBrain implements BossBrain {
 }
 
 /** Call `count` enemies of `kind` in a circle around boss `i`. */
-function summonRing(ctx: BossContext, i: number, kind: number, count: number, color: number): void {
+export function summonRing(ctx: BossContext, i: number, kind: number, count: number, color: number): void {
   const { swarm: s, hx, hz } = ctx;
   const hp = ctx.baseHp * ENEMIES[ENEMY_IDS[kind]].hpMul;
   const room = Math.min(count, s.summonRoom);
@@ -2095,5 +2104,5 @@ export function createBossBrain(enemy: EnemyId, uid: number): BossBrain | undefi
   if (enemy === "archangel") return new ArchangelBrain(uid);
   if (enemy === "ogreMercenary") return new OgreMercenaryBrain(uid);
   if (enemy === "archmage") return new ArchmageBrain(uid);
-  return undefined;
+  return createForestBrain(enemy, uid) ?? createFrostBrain(enemy, uid);
 }

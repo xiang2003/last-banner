@@ -40,7 +40,7 @@ export function sourceName(s: Session, r: MeterRow): string {
   if (r.kind === "colossus") return `化身・${COLOSSI[r.id as FactionId].name}`;
   if (r.kind === "mount") return `坐騎・${mountName(r.id as MountId)}`;
   if (r.kind === "general") return `降將・${generalName(r.id as GeneralId)}`;
-  if (r.kind === "risen") return HEROES[r.id as HeroId].trait.name;
+  if (r.kind === "risen" || r.kind === "trait") return HEROES[r.id as HeroId].trait.name;
   if (r.kind === "awaken") return `✧${PASSIVES[r.id as keyof typeof PASSIVES].awakening.name}`;
   if (r.id === STAR_SOURCE) return "墜星";
   if (r.kind === "secret") return `秘・${BOONS[r.id as BoonId].name}`;
@@ -175,6 +175,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
         "awaken",
         "secret",
         "risen",
+        "trait",
         "mount",
         "soldier",
         "general",

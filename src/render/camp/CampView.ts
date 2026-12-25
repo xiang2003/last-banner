@@ -3,6 +3,8 @@ import type { Someone } from "../../assets/GameAssets";
 import type { UnitSource } from "../../assets/unitLoader";
 import { CAMP, CLUTTER, SPOTS, type SpotId } from "../../content/campGround";
 import type { HeroId } from "../../content/heroes";
+import { FOREST_CAMP_COLOR } from "../../content/lands/forest/land";
+import { FROST_CAMP_COLOR } from "../../content/lands/frost/land";
 import type { StageId } from "../../content/stages";
 import { FESTIVALS, type FestivalId } from "../../content/festivals";
 import type { CampWalk } from "../../game/camp/CampWalk";
@@ -76,6 +78,8 @@ const PEN: readonly { x: number; z: number }[] = [
   { x: 11, z: 3.1 },
   { x: 12.7, z: -0.9 },
   { x: 13, z: 1.9 },
+  { x: 13.2, z: -3.6 },
+  { x: 13.4, z: 4.6 },
 ];
 
 /** The flags along the wall beside the gate: the battlefields' own colours. */
@@ -85,6 +89,8 @@ const COLOURS: Readonly<Record<StageId, number>> = {
   swamp: 0x55923c,
   heaven: 0xe0b848,
   citadel: 0x8a92a8,
+  forest: FOREST_CAMP_COLOR,
+  frost: FROST_CAMP_COLOR,
 };
 const BLACK_CLOTH = 0x2a2036;
 const LINEN = 0xb8a888;

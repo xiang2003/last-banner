@@ -7,11 +7,14 @@ import {
   type EnemyId,
 } from "../../content/enemies";
 import { type Art, ARTS_AT_ONCE, ENEMY_ARTS } from "../../content/enemyArts";
+import { FOREST_SHOTS } from "../../content/lands/forest/crowd";
+import { FROST_SHOTS } from "../../content/lands/frost/crowd";
 import type { Effects } from "../../render/Effects";
 import { BALANCE } from "../../content/balance";
 import { ANIM, MODE, type EnemySwarm } from "../EnemySwarm";
 import type { EnemyShotLook, Hazards } from "../Hazards";
 import { begin, type Duel, release } from "./arts";
+import { ForestCrowd } from "./forest/ForestCrowd";
 
 /** Necromancers keep this far from the hero. */
 const SUMMONER_DISTANCE = 6.5;
@@ -49,6 +52,8 @@ const SHOTS: Partial<Record<EnemyId, EnemyShotLook>> = {
   boneArcher: "arrow",
   spineHurler: "spine",
   horseArcher: "arrow",
+  ...FOREST_SHOTS,
+  ...FROST_SHOTS,
 };
 /** Per kind: what a summoner of that kind calls from bare ground (skeletons unless it says). */
 const SUMMONS: readonly number[] = DEFS.map((def) => ENEMY_INDEX[(def.summons ?? "skeleton") as EnemyId]);
@@ -63,12 +68,16 @@ export class EnemyAI {
   private readonly busy = new Uint16Array(ENEMY_IDS.length);
   /** How many are thrusting now, of all kinds. */
   private thrusting = 0;
+  /** 千年古森's crowd has ways of its own. */
+  private readonly forest: ForestCrowd;
 
   constructor(
     private readonly swarm: EnemySwarm,
     private readonly hazards: Hazards,
     private readonly effects?: Effects,
-  ) {}
+  ) {
+    this.forest = new ForestCrowd(swarm, hazards);
+  }
 
   /**
    * `baseHp` is the stage's current HP for a 1× enemy (raised dead use it). While they are `watching`
@@ -85,10 +94,14 @@ export class EnemyAI {
   ): void {
     const s = this.swarm;
     this.count();
+    this.forest.prepare(dt, now, baseHp);
     for (let i = 0; i < s.count; i++) {
       if (!s.isAlive(i) || s.named[i] || acts?.(i)) continue;
       // 日蝕: who cannot see the hero acts as if it were nowhere near.
       const hx = watching || s.isBlind(i) ? heroX + NOWHERE : heroX;
+      if (this.forest.moves(i, hx, hz)) continue;
+      // (What the forest's giant has announced is taken back when it falls.)
+      this.hazards.actor = this.forest.owner(i);
       const def = DEFS[s.kind[i]];
       const art = ARTS[s.kind[i]];
       if (art && s.phase[i] === ART) {
@@ -119,6 +132,12 @@ export class EnemyAI {
           break;
       }
     }
+    this.hazards.actor = 0;
+  }
+
+  /** Enemy `i` has just come onto the field with the crowd: who rides in company brings the others along. */
+  arrived(i: number, hx: number, hz: number): void {
+    if (i >= 0) this.forest.arrived(i, hx, hz);
   }
 
   /** Who is in the middle of an attack that only so many may make at the same time? */

@@ -15,10 +15,14 @@ import { LEGACY_SPECTACLES } from "./legacySpectacles";
 import { BLACK_SPECTACLES } from "./blackSpectacles";
 import { RIVAL_SPECTACLES } from "./rivalSpectacles";
 import { COLOSSUS_SPECTACLES } from "./colossusSpectacles";
+import { FOREST_SPECTACLES } from "./forest/forestSpectacles";
 import { GENERAL_SPECTACLES } from "./generalSpectacles";
+import { FOREST_BOSS_SPECTACLES } from "./forestBossSpectacles";
 import { RISEN_SPECTACLES } from "./risenSpectacles";
+import { DANCER_SPECTACLES } from "./dancerSpectacles";
 import { TURN_SPECTACLES } from "./turnSpectacles";
 import { MOUNT_SPECTACLES } from "./mountSpectacles";
+import { FOREST_CROWD_SPECTACLES } from "./forestCrowdSpectacles";
 
 /**
  * What the skills look like on the field: for every cue, a small composition of marks, sparks,
@@ -742,8 +746,12 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   ...COLOSSUS_SPECTACLES,
   ...MOUNT_SPECTACLES,
   ...GENERAL_SPECTACLES,
+  ...FOREST_SPECTACLES,
   ...RISEN_SPECTACLES,
   ...TURN_SPECTACLES,
+  ...FOREST_CROWD_SPECTACLES,
+  ...FOREST_BOSS_SPECTACLES,
+  ...DANCER_SPECTACLES,
 
   // 旋風劍斬
   whirl: {

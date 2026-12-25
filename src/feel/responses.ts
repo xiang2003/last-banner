@@ -3,7 +3,11 @@ import type { SoundId } from "../audio/sounds";
 import type { CueName } from "../game/cues";
 import type { FxId } from "../render/fxLibrary";
 import { COLOSSUS_RESPONSES } from "./colossusResponses";
+import { FOREST_RESPONSES } from "./forestResponses";
+import { FOREST_CROWD_RESPONSES } from "./forestCrowdResponses";
 import { GENERAL_RESPONSES } from "./generalResponses";
+import { FOREST_BOSS_RESPONSES } from "./forestBossResponses";
+import { DANCER_RESPONSES } from "./dancerResponses";
 import { MARCH_RESPONSES } from "./marchResponses";
 import { MOUNT_RESPONSES } from "./mountResponses";
 import { OMEN_RESPONSES } from "./omenResponses";
@@ -295,6 +299,10 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   ...COLOSSUS_RESPONSES,
   ...MOUNT_RESPONSES,
   ...GENERAL_RESPONSES,
+  ...FOREST_RESPONSES,
+  ...FOREST_CROWD_RESPONSES,
+  ...FOREST_BOSS_RESPONSES,
+  ...DANCER_RESPONSES,
   lawSplit: { fx: { id: "implosion", palette: RUNE, priority: 4 }, sound: "bossPhase" },
   lawRise: { fx: { id: "manaBurst", palette: VIOLET, priority: 4 }, sound: "bossArrive" },
   shieldBreak: { fx: { id: "hitSpark", palette: GOLD, priority: 4 }, sound: "shatter", hitStop: 0.06 },

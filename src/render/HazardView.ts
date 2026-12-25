@@ -159,6 +159,7 @@ export class HazardView {
     const frame = ++this.frame;
     let changed = false;
     for (const h of this.hazards.list) {
+      if (h.unseen) continue;
       let shape = this.shapes.get(h.id);
       if (!shape) {
         shape = { parts: build(h), seen: 0 };
