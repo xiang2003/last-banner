@@ -367,6 +367,47 @@ describe("what he brings", () => {
     expect(drops).toHaveLength(2);
     expect(Math.min(...drops) / Math.max(...drops)).toBeCloseTo(CREEDS.ogreMercenary.loot, 5);
   });
+
+  it("五芒星舞: the star goes through the thickest crowd, line by line, and leaves who stands apart", () => {
+    const run = serving("bladeDancer");
+    const crowd = [0, 1, 2, 3, 4, 5].map((k) => enemy(run, 4 + Math.cos(k) * 0.8, Math.sin(k) * 0.8));
+    const apart = enemy(run, -4.5, 0);
+    great(run);
+    wait(run, 1.6);
+    // The way to its first corner, then the five lines.
+    expect(run.cues.count("starStep")).toBe(6);
+    for (const i of crowd) expect(lost(run, i)).toBeGreaterThan(0);
+    expect(lost(run, apart)).toBe(0);
+  });
+
+  it("旋身撥箭: shots close to the hero fly back at whoever is nearest, once in a while", () => {
+    const run = serving("bladeDancer");
+    const { session, hero, cues } = run;
+    session.generals["nextIn"] = 99;
+    const archer = enemy(run, 7, 0);
+    step(run);
+    const { x, z } = hero.position;
+    const { radius, every } = CREEDS.bladeDancer;
+    const volley = () => {
+      for (const [dx, dz] of [
+        [radius - 0.4, 0],
+        [radius - 0.4, 0.6],
+        [radius + 3, 0],
+      ])
+        // prettier-ignore
+        session.hazards.shoot(x + dx, z + dz, -1, 0, 0.1, 10, 20);
+      step(run);
+    };
+    volley();
+    expect([cues.count("pirouette"), cues.count("shotBack")]).toEqual([1, 2]);
+    // (The one that is still far off flies on.)
+    expect(session.hazards.shotCount).toBe(1);
+    expect(lost(run, archer)).toBeGreaterThan(0);
+    volley();
+    expect([cues.count("pirouette"), session.hazards.shotCount]).toEqual([1, 4]);
+    wait(run, every);
+    expect([cues.count("pirouette"), cues.count("shotBack")]).toEqual([2, 4]);
+  });
 });
 
 describe("the bot", () => {

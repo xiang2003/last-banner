@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { StageLook } from "../content/stages";
 import { castMaterial } from "../render/castShadow";
+import { paintGround } from "./groundPaint";
 
 const SIZE = 400;
 /** Half the side of the square that scenery and gravestones are scattered over. */
@@ -8,8 +9,9 @@ export const SCATTER_EXTENT = SIZE * 0.45;
 /** Metres covered by one repeat of the ground texture (64 px → ~16 px per metre, close to 1:1 on screen). */
 const TILE_METERS = 4;
 
-/** Round to a whole texture tile, so a moved floor shows the same pattern. */
-const snap = (v: number) => Math.round(v / TILE_METERS) * TILE_METERS;
+/** The floor's dots per metre. */
+const DOTS = 16;
+const tileOf = (look: StageLook) => look.ground?.meters ?? TILE_METERS;
 
 /** Tiny deterministic PRNG so the arena looks the same every run. */
 function mulberry32(seed: number): () => number {
@@ -23,20 +25,22 @@ function mulberry32(seed: number): () => number {
 }
 
 function floorTexture(look: StageLook, rand: () => number): THREE.CanvasTexture {
-  const px = 64;
+  const tile = tileOf(look);
+  const px = tile * DOTS;
   const canvas = document.createElement("canvas");
   canvas.width = px;
   canvas.height = px;
   const ctx = canvas.getContext("2d")!;
   const palette = look.floor;
-  for (let y = 0; y < px; y++) {
+  if (look.ground) ctx.putImageData(new ImageData(paintGround(palette, look.ground, px, rand), px, px), 0, 0);
+  for (let y = 0; y < px && !look.ground; y++) {
     for (let x = 0; x < px; x++) {
       ctx.fillStyle = palette[Math.floor(rand() * rand() * palette.length)];
       ctx.fillRect(x, y, 1, 1);
     }
   }
   // Sparse specks: dead-grass tufts and pebbles, or embers and ash.
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 26 && !look.ground; i++) {
     const x = Math.floor(rand() * px);
     const y = Math.floor(rand() * px);
     ctx.fillStyle = rand() < 0.6 ? look.specks[0] : look.specks[1];
@@ -47,7 +51,7 @@ function floorTexture(look: StageLook, rand: () => number): THREE.CanvasTexture 
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(SIZE / TILE_METERS, SIZE / TILE_METERS);
+  tex.repeat.set(SIZE / tile, SIZE / tile);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
@@ -136,7 +140,11 @@ export function createGround(look: StageLook): Ground {
     return mesh;
   };
 
+  let tile = TILE_METERS;
+  /** To a whole texture tile, so a moved floor shows the same pattern. */
+  const snap = (v: number) => Math.round(v / tile) * tile;
   const use = (next: StageLook) => {
+    tile = tileOf(next);
     material.map?.dispose();
     material.map = floorTexture(next, mulberry32(1337));
     material.needsUpdate = true;

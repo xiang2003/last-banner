@@ -1,3 +1,4 @@
+import { DANCE } from "../../content/dancer";
 import { ARMY } from "../../content/army";
 import { BALANCE } from "../../content/balance";
 import { BLOWS, COLOSSUS } from "../../content/colossi";
@@ -18,6 +19,7 @@ const TABLES = {
   BLACK,
   BLOWS,
   COLOSSUS,
+  DANCE,
   ENEMIES,
   FUSIONS,
   HEROES,

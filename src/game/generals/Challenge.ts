@@ -1,5 +1,5 @@
 import { ENEMIES, type EnemyId } from "../../content/enemies";
-import { DUEL, GENERAL_IDS, generalName, type GeneralId } from "../../content/generals";
+import { DUEL, GENERAL_IDS, generalName, STORY_GENERALS, type GeneralId } from "../../content/generals";
 import type { Rng } from "../../util/rng";
 import type { Cues } from "../cues";
 import { ANIM, type EnemySwarm } from "../EnemySwarm";
@@ -89,7 +89,9 @@ export class Challenge {
     this.over = calm;
     this.ready = true;
     this.end = null;
-    const others = GENERAL_IDS.filter((id) => id !== own);
+    // (On the story's battlefields only their own: the same run brings whom it always has.)
+    const story = own === undefined || STORY_GENERALS.some((id) => id === own);
+    const others = (story ? STORY_GENERALS : GENERAL_IDS).filter((id) => id !== own);
     this.id = others[Math.floor(rng() * others.length)];
   }
 

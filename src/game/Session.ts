@@ -47,6 +47,11 @@ import { BLACK, rankEffects, rankName } from "../content/ranks";
 import { defaultRng, deriveSeed, seededRng, type Rng } from "../util/rng";
 import type { Army } from "./army/Army";
 import { BlackBanner } from "./BlackBanner";
+import { Brambles } from "./forest/Brambles";
+import { Eldertrees } from "./forest/Eldertrees";
+import { ForestFriend } from "./forest/ForestFriend";
+import { BEASTS } from "../content/lands/forest/beasts";
+import type { ForestCue } from "./forest/forestCues";
 import { Banners, type BannerEvent } from "./Banners";
 import { Chests } from "./Chests";
 import { DamageMeter } from "./DamageMeter";
@@ -77,6 +82,8 @@ import type { OmenHost } from "./omens/Omen";
 import { Omens } from "./omens/Omens";
 import { Ploys } from "./ploys/Ploys";
 import { Risen } from "./Risen";
+import { Dance } from "./heroes/dancer";
+import { Mirror } from "./omens/mirror";
 import { Rift, type RiftRecord } from "./rift/Rift";
 import type { InheritOffer } from "./inheritance";
 import { Legacy, type LegacyRecord } from "./Legacy";
@@ -238,6 +245,9 @@ const ANNOUNCE_TIME = 3.5;
 /** The worlds with the battlefield's own master in them, and nobody else who matters. */
 const KINGS: ReadonlySet<RiftId> = new Set<RiftId>(["dream", "overlord"]);
 
+/** The cue of each crying stone of 千年古森, in the order of its sites. */
+const CRIES = BEASTS.map((b) => `cry${b[0].toUpperCase()}${b.slice(1)}` as ForestCue);
+
 /**
  * One run, from spawn to death or victory. Owns the rules and the order things happen in each
  * frame; the parts it drives (hero, army, swarm, gems, hazards, effects) know nothing about each
@@ -273,6 +283,10 @@ export class Session {
   readonly pillars = new Pillars();
   /** The stage's war banners (none on a stage without them). */
   readonly banners = new Banners();
+  readonly eldertrees = new Eldertrees();
+  readonly brambles = new Brambles(this.eldertrees);
+  /** 森林之友, once its secret is solved. */
+  readonly friend = new ForestFriend();
   /** The stage's hidden puzzle (none on a stage without one). */
   readonly secrets = new Secrets();
   /** Boons from secrets solved this run, in order. */
@@ -301,6 +315,7 @@ export class Session {
   readonly generals: Generals;
   /** 亡者大軍: those who get up again for the lich king. */
   readonly risen: Risen;
+  readonly dance: Dance;
   /** 叫陣: the duel a mini-boss of another battlefield asks for. */
   readonly challenge: Challenge;
   /** 異界裂縫: the way into another world, once a run. */
@@ -368,7 +383,8 @@ export class Session {
   /** The kind whose death wins the run. */
   private finalKind = 0;
   private readonly ai: EnemyAI;
-  private readonly bosses: BossBrain[] = [];
+  /** The brains of the scripted ones on the field (the views read what they hold up). */
+  readonly bosses: BossBrain[] = [];
   /** Uids of elites and bosses, for the health bar. */
   private readonly tracked: number[] = [];
   private won = false;
@@ -443,7 +459,8 @@ export class Session {
       const { mounts } = this;
       this.seen.add(enemy);
       const half = mounts.moving ? MOUNT.rush.half : undefined;
-      swarm.spawn(hero.position.x, hero.position.z, hp, ENEMY_INDEX[enemy], mounts.heading, half);
+      const { x, z } = hero.position;
+      this.ai.arrived(swarm.spawn(x, z, hp, ENEMY_INDEX[enemy], mounts.heading, half), x, z);
     },
     event: (ev, hp) => this.arrive(ev, hp),
   };
@@ -480,6 +497,7 @@ export class Session {
     this.hazards.cues = parts.cues;
     this.hazards.pools = this.pools;
     this.chests.cues = parts.cues;
+    this.brambles.cues = parts.cues;
     this.crystals.cues = parts.cues;
     this.relics.cues = parts.cues;
     parts.hero.cues = parts.cues;
@@ -487,9 +505,12 @@ export class Session {
     this.ctx = {
       swarm: parts.swarm,
       effects: parts.effects,
-      cues: parts.cues && {
+      // (There without anybody to see them too: the brambles hear the blows.)
+      cues: {
         emit: (...moment) => {
-          parts.cues!.emit(...moment);
+          this.brambles.heard(...moment);
+          if (!parts.cues) return;
+          parts.cues.emit(...moment);
           this.omens.heard(...moment);
         },
       },
@@ -519,6 +540,7 @@ export class Session {
       pillars: this.pillars,
       pools: this.pools,
       banners: this.banners,
+      eldertrees: this.eldertrees,
       announce: (text) => this.announce(text),
     };
     this.tower = new Tower({
@@ -528,6 +550,8 @@ export class Session {
       crystals: this.crystals,
       relics: this.relics,
       banners: this.banners,
+      eldertrees: this.eldertrees,
+      brambles: this.brambles,
       loadout: this.loadout,
       bosses: this.bosses,
       met: (enemy, uid) => {
@@ -577,6 +601,8 @@ export class Session {
       pools: this.pools,
       pillars: this.pillars,
       banners: this.banners,
+      eldertrees: this.eldertrees,
+      brambles: this.brambles,
       met: (enemy, uid) => {
         this.seen.add(enemy);
         this.tracked.push(uid);
@@ -603,6 +629,8 @@ export class Session {
       pools: this.pools,
       pillars: this.pillars,
       banners: this.banners,
+      eldertrees: this.eldertrees,
+      brambles: this.brambles,
       legacy: this.legacy,
       busy: () =>
         this.omens.phase !== "idle" ||
@@ -636,6 +664,7 @@ export class Session {
     this.mounts = new Mounts(giants);
     this.generals = new Generals({
       ...giants,
+      hazards: this.hazards,
       chests: this.chests,
       loot: (x, z, kind, share) => parts.gems.drop(x, z, DEFS[kind].xp * BALANCE.xp.gemValue * share),
     });
@@ -647,6 +676,20 @@ export class Session {
       level: () => this.xp.level,
       open: () => this.challenge.phase !== "fight",
       meter: this.meter,
+    });
+    this.dance = new Dance({
+      hero: parts.hero,
+      swarm: parts.swarm,
+      cues: parts.cues,
+      meter: this.meter,
+      baseHp: () => this.commonHp,
+      level: () => this.xp.level,
+      arms: () => this.armsLevel(),
+      mirror: () => {
+        const { rule, ruling } = this.omens;
+        return ruling && rule instanceof Mirror && rule.brokenAt === 0 ? rule : null;
+      },
+      announce: (text) => this.announce(text),
     });
     this.hazards.guest = parts.army.comrade = this.generals;
     this.challenge = new Challenge({
@@ -678,8 +721,13 @@ export class Session {
       crystals: this.crystals,
       relics: this.relics,
       banners: this.banners,
+      eldertrees: this.eldertrees,
+      brambles: this.brambles,
       bosses: this.bosses,
-      stillWeapons: () => this.stillWeapons(),
+      stillWeapons: () => {
+        this.stillWeapons();
+        this.dance.clear();
+      },
       announce: (text) => this.announce(text),
       onFoot,
       quiet: () =>
@@ -732,6 +780,12 @@ export class Session {
     parts.hero.onWings = () => this.wingsBlast();
     parts.army.warBanners = this.banners;
     this.banners.onEvent = (event, x, z) => this.onBanner(event, x, z);
+    this.eldertrees.onMeet = () => this.announce("繞古樹走一圈，它就會醒來");
+    this.eldertrees.onWake = (x, z, golden) => {
+      if (golden) this.chests.drop(x, z + 2.2);
+      if (golden) this.announce("黃金古木醒了，樹洞裡藏著寶箱");
+      else if (this.eldertrees.woken === 1) this.announce("古樹醒了，樹根為你掃開四周");
+    };
     this.secrets.onEvent = (event, x, z, value) => this.onSecret(event, x, z, value);
     this.restart();
   }
@@ -770,7 +824,8 @@ export class Session {
     this.omens.reset(deriveSeed(this.runSeed, "omens"), this.stage, endless, calm, skies);
     this.ploys.reset(deriveSeed(this.runSeed, "ploys"), STAGES[stageId], endless, calm);
     this.layField();
-    this.secrets.use(marches ? undefined : secretFor(stageId));
+    this.secrets.use(marches ? undefined : secretFor(stageId), deriveSeed(this.runSeed, "cries"));
+    this.friend.use(null);
     this.legacy.reset(mode.daily ? null : banner, stageId, deriveSeed(this.runSeed, "legacy"));
     // (After the banner: he keeps away from it.)
     this.vendetta.reset(mode.daily ? null : rival, stageId, deriveSeed(this.runSeed, "rival"));
@@ -778,6 +833,7 @@ export class Session {
     this.mounts.reset();
     this.generals.reset();
     this.risen.reset(this.heroDef.raises ?? false, heroId);
+    this.dance.reset(this.heroDef.dances ?? false, heroId);
     const own = this.stage.events.find((ev) => isGeneral(ev.enemy))?.enemy;
     this.challenge.reset(this.stream("duel"), own, calm);
     this.boons.length = 0;
@@ -882,6 +938,8 @@ export class Session {
     this.pools.use(stage.pools);
     this.pillars.use(stage.pillars);
     this.banners.use(stage.banners);
+    this.eldertrees.use(stage.eldertrees, deriveSeed(this.runSeed, "golden"));
+    this.brambles.use(stage.brambles);
     swarm.rouseHaste = stage.banners?.haste ?? 1;
     swarm.rouseDamage = stage.banners?.damage ?? 1;
     this.ploys.castFrom(STAGES[this.stageId]);
@@ -922,6 +980,7 @@ export class Session {
     effects?.clear();
     swarm.clear();
     this.risen.clear();
+    this.dance.clear();
     this.bosses.length = this.tracked.length = 0;
     const { x, z } = march.spot();
     hero.position.x = x;
@@ -999,7 +1058,14 @@ export class Session {
     swarm.bigMul = 1 + percent(hunter);
     army.martyr = martyr ? { damage: 0, fury: 1 + percent(martyr) } : null;
     hero.phoenix = phoenix ? { hpShare: percent(phoenix), ...GEAR_RULES.phoenix } : null;
-    hero.onHurt = recoil ? (now) => this.recoil(now, recoil) : null;
+    const { dance } = this;
+    hero.onHurt =
+      recoil || dance.active
+        ? (now) => {
+            dance.hurt();
+            if (recoil) this.recoil(now, recoil);
+          }
+        : null;
   }
 
   /** 回擊甲: whoever is near a hero who is hurt is thrown back. */
@@ -1044,7 +1110,8 @@ export class Session {
     const playing = this.state === "playing";
 
     const steadfast = this.heroDef.steadfast;
-    const slow = 1 - this.hazards.heroSlow;
+    const { x: atX, z: atZ } = hero.position;
+    const slow = 1 - Math.min(this.hazards.heroSlow, this.brambles.slowAt(atX, atZ));
     // A giant wades through whatever slows a man: mud, frost, or the crowd he squeezes through.
     hero.slowMul =
       this.mounts.riding || this.rift.inside
@@ -1071,6 +1138,7 @@ export class Session {
     const elsewhere = this.tower.inside || this.rift.inside;
     hero.update(own, playing ? this.omens.steer(move, own, elsewhere) : STILL, now);
     this.tower.holdHero();
+    if (!elsewhere) this.eldertrees.keepOut(hero.position, BALANCE.hero.radius);
     // Into another world or back: from here on the hero is wherever that is.
     if (playing && !this.tower.inside) this.rift.step(dt, now, this.elapsed);
     const { inside: away } = this.rift;
@@ -1120,6 +1188,9 @@ export class Session {
         this.hazards.cues,
       );
       this.banners.update(dt, now, hx, hz, swarm, this.hazards.cues);
+      this.eldertrees.update(dt, now, hx, hz, this.commonHp, swarm, this.hazards, this.hazards.cues);
+      this.eldertrees.mend(dt, this.army.list);
+      this.brambles.update(dt, now, hx, hz, swarm);
       this.secrets.update(dt, hx, hz);
       this.legacy.update(dt, now, this.elapsed, hx, hz, baseHp);
       this.vendetta.update(this.elapsed, baseHp);
@@ -1207,6 +1278,14 @@ export class Session {
             this.soulLantern(hx, hz);
           }
         }
+        if (this.friend.def) {
+          this.meter.tick("secret", "forestFriend", dt);
+          swarm.sourceKind = "secret";
+          swarm.source = "forestFriend";
+          this.friend.update(dt, hx, hz, this.commonHp, swarm, this.parts.cues);
+          swarm.sourceKind = "weapon";
+          swarm.source = "";
+        }
         // 引力場: every gem on the field comes in, at once on awakening and then on a timer.
         if (this.loadout.isAwakened("magnet") && now >= this.gravityAt) {
           this.magnetAll();
@@ -1225,6 +1304,7 @@ export class Session {
       this.mounts.update(dt, now);
       this.generals.update(dt, now);
       this.risen.update(dt, this.tower.inside);
+      this.dance.update(dt, move);
     }
     army.room = this.mounts.riding ? MOUNT.room : 0;
     army.update(dt, now, swarm, hero, this.state === "playing");
@@ -1416,6 +1496,7 @@ export class Session {
   disband(): void {
     this.mounts.reset();
     this.generals.reset();
+    this.dance.clear();
   }
 
   /** What the hero fights with, most damage first. */
@@ -1604,6 +1685,13 @@ export class Session {
     return this.loadout.weapons;
   }
 
+  /** The levels of all the hero's weapons together. */
+  private armsLevel(): number {
+    let sum = 0;
+    for (const level of this.loadout.weapons.values()) sum += level;
+    return sum;
+  }
+
   /** The form a weapon has evolved into, if it has. */
   evolvedForm(id: WeaponId): FormId | undefined {
     return this.loadout.evolved.get(id);
@@ -1635,7 +1723,7 @@ export class Session {
     if (master) this.blackBanner.court(this.stage);
     // The lich king at the end of the graveyard, before the one who has his face.
     const double = ENEMIES[ev.enemy].unit === this.heroDef.unit;
-    if (double) this.announce("另一個你從王座上站了起來");
+    if (double) this.announce(this.heroDef.double ?? "另一個你從王座上站了起來");
     else if (ev.announce) this.announce(ev.announce);
   }
 
@@ -1726,10 +1814,16 @@ export class Session {
         if (p.kind === "altars") this.announce(`祭壇點亮 ${value}/${p.sites.length}`);
         else if (p.kind === "sequence") this.announce(`火盆點燃 ${value}/${p.sites.length}`);
         else if (p.kind === "channel") this.announce("符文甦醒了……站穩");
+        else if (p.kind === "cries") this.announce(`石頭應聲 ${value}/${p.sites.length}`);
+        break;
+      case "cry":
+        cues?.emit(CRIES[value], x, z);
+        if (this.secrets.cries === 1) this.announce("石頭在學鳥獸叫……記住先後");
         break;
       case "fail":
         cues?.emit("secretFail", x, z);
-        this.announce(value > 0 ? "火盆熄滅了……順序不對" : "火盆沒有反應");
+        if (p.kind === "cries") this.announce(value > 0 ? "石頭靜了下來……順序不對" : "還沒輪到這一塊");
+        else this.announce(value > 0 ? "火盆熄滅了……順序不對" : "火盆沒有反應");
         break;
       case "keyDrop":
         cues?.emit("secretStep", x, z);
@@ -1770,6 +1864,9 @@ export class Session {
         break;
       case "bannerHome":
         this.banners.captureMul = BOON.bannerHome.captureMul;
+        break;
+      case "forestFriend":
+        this.friend.use(BOON.forestFriend);
         break;
     }
   }
@@ -1829,6 +1926,7 @@ export class Session {
     for (let k = this.bosses.length - 1; k >= 0; k--) {
       const i = swarm.indexOf(this.bosses[k].uid);
       if (i < 0 || !swarm.isAlive(i)) {
+        this.bosses[k].fell?.(c);
         this.bosses.splice(k, 1);
         continue;
       }
@@ -1836,6 +1934,7 @@ export class Session {
       c.hazards.mood = BOSS_LOOKS[ENEMY_IDS[swarm.kind[i]]] ?? "plain";
       c.hazards.might = this.challenge.is(swarm.uid[i]) ? DUEL.might : 1;
       c.hazards.actor = swarm.uid[i];
+      c.watching = this.challenge.closed && !this.challenge.is(swarm.uid[i]);
       this.bosses[k].update(c, i);
     }
     c.hazards.mood = "plain";

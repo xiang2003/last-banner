@@ -1,5 +1,10 @@
 import type { EnemyId } from "../content/enemies";
 import { secretSites, type SecretDef } from "../content/secrets";
+import { seededRng } from "../util/rng";
+
+/** After a step the stones listen this long (s) before they cry again; after a wrong one, so long. */
+const LISTEN = 7;
+const HUSHED = 1.6;
 
 /**
  * What happened to the stage's secret this frame, for the session to announce:
@@ -7,9 +12,10 @@ import { secretSites, type SecretDef } from "../content/secrets";
  * - fail: a sequence was lit out of order (value 1: lit sites went out; 0: nothing was lit);
  * - keyDrop / key: the key fell where its keeper died / the hero picked it (or the thing to carry) up;
  * - sealed: the hero stands on a key site (or an empty home) without what it wants;
+ * - cry: a stone cries like its animal (value = which site);
  * - solved: done (the session grants the boon).
  */
-export type SecretEvent = "step" | "fail" | "keyDrop" | "key" | "sealed" | "solved";
+export type SecretEvent = "step" | "fail" | "keyDrop" | "key" | "sealed" | "cry" | "solved";
 
 /**
  * The stage's secret puzzle (content/secrets.ts) during a run: which sites are lit, how far the
@@ -36,11 +42,19 @@ export class Secrets {
   keyZ = 0;
   hasKey = false;
   solved = false;
+  /** Cries: the order they go in (sites), the one crying now (−1: none) and since when (s). */
+  readonly order: number[] = [];
+  crying = -1;
+  cryAge = 0;
+  /** How many cries there have been in this run. */
+  cries = 0;
+  private nextCry = 0;
+  private hush = 0;
   /** Told of every step; set by the session. */
   onEvent?: (event: SecretEvent, x: number, z: number, value: number) => void;
 
-  /** Switch to a stage's secret (none: this stage has none) and start it over. */
-  use(def: SecretDef | undefined): void {
+  /** Switch to a stage's secret (none: this stage has none) and start it over; `seed` orders the cries. */
+  use(def: SecretDef | undefined, seed = 0): void {
     this.def = def ?? null;
     const sites = def ? secretSites(def).length : 0;
     this.lit.length = sites;
@@ -53,6 +67,12 @@ export class Secrets {
     this.keyOnGround = false;
     this.hasKey = false;
     this.solved = false;
+    this.crying = -1;
+    this.cries = 0;
+    this.nextCry = 0;
+    this.hush = 0;
+    this.order.length = 0;
+    if (def?.puzzle.kind === "cries") this.shuffle(sites, seed);
     if (def?.puzzle.kind === "carry") {
       this.keyDropped = true;
       this.keyOnGround = true;
@@ -114,6 +134,28 @@ export class Secrets {
         }
         break;
       }
+      case "cries": {
+        this.cry(p, dt, hx, hz);
+        const k = p.sites.findIndex((site) => on(site, p.radius));
+        const entered = k >= 0 && k !== this.inside;
+        this.inside = k;
+        if (!entered || this.lit[k]) break;
+        const [x, z] = p.sites[k];
+        const right = k === this.order[this.litCount];
+        this.crying = -1;
+        this.nextCry = 0;
+        this.hush = right ? LISTEN : HUSHED;
+        if (right) {
+          this.lit[k] = true;
+          this.emit("step", x, z, this.litCount);
+          if (this.litCount === p.sites.length) this.solve(hx, hz);
+        } else {
+          const any = this.litCount > 0;
+          this.lit.fill(false);
+          this.emit("fail", x, z, any ? 1 : 0);
+        }
+        break;
+      }
       case "channel": {
         const step = dt / p.seconds;
         if (on(p.site, p.radius)) {
@@ -141,6 +183,38 @@ export class Secrets {
         else if (entered) this.emit("sealed", goal[0], goal[1], 0);
         break;
       }
+    }
+  }
+
+  /** The stones cry one after the other, as long as somebody is there to hear them. */
+  private cry(p: Extract<SecretDef["puzzle"], { kind: "cries" }>, dt: number, hx: number, hz: number): void {
+    const n = p.sites.length;
+    const mx = p.sites.reduce((sum, [x]) => sum + x, 0) / n;
+    const mz = p.sites.reduce((sum, [, z]) => sum + z, 0) / n;
+    this.cryAge += dt;
+    if (this.cryAge >= p.gap) this.crying = -1;
+    if ((mx - hx) ** 2 + (mz - hz) ** 2 > p.hear * p.hear) {
+      this.nextCry = 0;
+      this.hush = Math.max(this.hush, 0.4);
+      return;
+    }
+    this.hush -= dt;
+    if (this.hush > 0) return;
+    const k = this.order[this.nextCry];
+    this.crying = k;
+    this.cryAge = 0;
+    this.nextCry = (this.nextCry + 1) % n;
+    this.hush = this.nextCry === 0 ? p.gap + p.pause : p.gap;
+    this.cries++;
+    this.emit("cry", p.sites[k][0], p.sites[k][1], k);
+  }
+
+  private shuffle(n: number, seed: number): void {
+    const rng = seededRng(seed);
+    for (let k = 0; k < n; k++) {
+      const at = Math.floor(rng() * (k + 1));
+      this.order[k] = this.order[at];
+      this.order[at] = k;
     }
   }
 

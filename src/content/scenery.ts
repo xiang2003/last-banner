@@ -38,6 +38,8 @@ export interface ScenerySet {
   grade: SceneryGrade;
   /** Radius around the hero's start kept empty, in metres. */
   clearRadius: number;
+  /** Crowns in leaf let through what is behind them near the hero (render/seeThrough). */
+  seeThrough?: true;
 }
 
 const range = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}_${i + 1}`);

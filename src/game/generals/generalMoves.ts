@@ -2,6 +2,8 @@ import { MOVES, type GeneralId } from "../../content/generals";
 import type { Giant } from "../colossus/greatMoves";
 import type { EnemySwarm } from "../EnemySwarm";
 import { biggest, densest, segmentDistance } from "../weapons/evolved/targeting";
+import { starDance } from "./bladeDancer";
+import { charges } from "./demolitionMaster";
 
 /** A general as his great moves see him. */
 export interface Captain extends Omit<Giant, "leap"> {
@@ -116,4 +118,6 @@ export const GENERAL_MOVES: Readonly<Record<GeneralId, (g: Captain) => void>> = 
   featheredChief: feathers,
   avenger: swords,
   ogreMercenary: stamps,
+  bladeDancer: starDance,
+  demolitionMaster: charges,
 };

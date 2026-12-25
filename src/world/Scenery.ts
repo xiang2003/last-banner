@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { SceneryGrade, SceneryKind, ScenerySet } from "../content/scenery";
 import { castMaterial, LONGEST } from "../render/castShadow";
+import { seeThrough } from "../render/seeThrough";
 
 type Rgb = readonly [number, number, number];
 import type { Rng } from "../util/rng";
@@ -27,13 +28,14 @@ const key = (cx: number, cz: number) => `${cx},${cz}`;
  * Scatter a battlefield's scenery over the square ±`extent` metres around the origin. Kinds are
  * placed in order, so list the large ones first: later pieces keep their distance from them.
  * The same `rng` seed gives the same battlefield. Nothing grows within a `clearings` circle (a
- * secret's sites, which must stay in sight).
+ * secret's sites, which must stay in sight), nor where `taken` says so (`spacing`: that kind's).
  */
 export function planScenery(
   set: ScenerySet,
   rng: Rng,
   extent: number,
   clearings: readonly { x: number; z: number; r: number }[] = [],
+  taken?: (x: number, z: number, spacing: number) => boolean,
 ): Placement[] {
   const area = (2 * extent) ** 2;
   const cell = Math.max(1, ...set.kinds.map((k) => k.spacing));
@@ -42,6 +44,7 @@ export function planScenery(
   const isClear = (x: number, z: number, spacing: number) => {
     if (x * x + z * z < set.clearRadius * set.clearRadius) return false;
     for (const c of clearings) if ((c.x - x) ** 2 + (c.z - z) ** 2 < c.r * c.r) return false;
+    if (taken?.(x, z, spacing)) return false;
     if (spacing === 0) return true;
     const cx = Math.floor(x / cell);
     const cz = Math.floor(z / cell);
@@ -275,6 +278,7 @@ export function buildScenery(
     placed.length,
     new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
   );
+  if (set.seeThrough) seeThrough(batch.material as THREE.Material);
   batch.name = "scenery";
   const casts = (p: Placement) => p.height >= CASTS && !p.model.startsWith("Grass");
   const outlines = new Map<string, THREE.BufferGeometry>();

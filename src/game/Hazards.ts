@@ -88,6 +88,8 @@ export interface Hazard {
   thrown: Thrown | null;
   fromX: number;
   fromZ: number;
+  /** A view of its own draws it (it moves about): HazardView leaves it out. */
+  unseen: boolean;
 }
 
 /** A ring running outward from (x, z), open within `half` radians of (dirX, dirZ). */
@@ -123,7 +125,7 @@ export interface Guest {
 }
 
 /** How a shot looks. */
-export const SHOT_LOOKS = ["orb", "arrow", "spine", "dart", "ring"] as const;
+export const SHOT_LOOKS = ["orb", "arrow", "spine", "dart", "ring", "leaf"] as const;
 export type EnemyShotLook = (typeof SHOT_LOOKS)[number];
 
 export type HazardSpec = Partial<Omit<Hazard, "id" | "born" | "at" | "safe">> & {
@@ -629,6 +631,7 @@ export class Hazards {
     h.thrown = spec.thrown ?? null;
     h.fromX = spec.fromX ?? h.x;
     h.fromZ = spec.fromZ ?? h.z;
+    h.unseen = spec.unseen ?? false;
     this.list.push(h);
     return h;
   }
@@ -693,5 +696,6 @@ function blank(): Hazard {
     thrown: null,
     fromX: 0,
     fromZ: 0,
+    unseen: false,
   };
 }

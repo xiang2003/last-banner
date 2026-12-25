@@ -18,6 +18,8 @@ import { WEAPONS, type WeaponId } from "../../content/upgrades";
 import { defaultRng, deriveSeed, seededRng, shuffled, type Rng } from "../../util/rng";
 import { putFieldAside } from "../aside";
 import type { Banners } from "../Banners";
+import type { Brambles } from "../forest/Brambles";
+import type { Eldertrees } from "../forest/Eldertrees";
 import type { Chests } from "../Chests";
 import { createBossBrain, type BossBrain } from "../enemies/bosses";
 import { EnemyAI } from "../enemies/EnemyAI";
@@ -37,6 +39,8 @@ export interface TowerHost extends Omit<SessionParts, "hazards" | "chests" | "cr
   crystals: SoulCrystals;
   relics: Relics;
   banners: Banners;
+  eldertrees: Eldertrees;
+  brambles: Brambles;
   loadout: Loadout;
   /** The brains of the bosses outside: they wait as well. */
   bosses: BossBrain[];

@@ -1,4 +1,9 @@
+import type { EnemyShotLook } from "../game/Hazards";
 import type { EnemyId } from "./enemies";
+import { FOREST_BOSS_ARTS, FOREST_BOSS_LOOKS } from "./lands/forest/bosses";
+import { FOREST_ARTS } from "./lands/forest/crowd";
+import { FROST_BOSS_ARTS, FROST_BOSS_LOOKS } from "./lands/frost/bosses";
+import { FROST_ARTS } from "./lands/frost/crowd";
 
 /**
  * The attacks enemies have besides touching the hero, shooting straight and charging. Each is announced
@@ -49,6 +54,8 @@ export type Art = ArtBase &
         lean: number;
         /** So many pairs, each leaning out farther than the last (one unless said). */
         pairs?: number;
+        /** What flies there (blades unless said). */
+        shot?: EnemyShotLook;
       }
     | {
         /** Rings that run outward along the ground, open on one side. */
@@ -104,6 +111,34 @@ export type Art = ArtBase &
         /** The safe place in its middle is struck as well, this long after the ring (s). */
         closes?: number;
       }
+    | {
+        /** Arrows that come down in a crescent behind the hero: standing still is safe, running away is not. */
+        kind: "crescent";
+        count: number;
+        /** How far behind the hero (m), and how far round to either side (radians). */
+        back: number;
+        half: number;
+        radius: number;
+        warn: number;
+        gap: number;
+      }
+    | {
+        /** It leaps onto the place where the hero stood, `air` seconds in the air. */
+        kind: "leap";
+        radius: number;
+        air: number;
+      }
+    | {
+        /** One winding line of roots that breaks out of the ground bit by bit, on its way to the hero. */
+        kind: "roots";
+        length: number;
+        radius: number;
+        warn: number;
+        speed: number;
+        /** How far to the side it winds (m), and how often (radians a metre). */
+        sway: number;
+        bends: number;
+      }
   );
 
 export type ArtKind = Art["kind"];
@@ -122,6 +157,9 @@ export const ARTS_AT_ONCE: Record<ArtKind, number> = {
   spikes: 2,
   whirl: 2,
   prison: 1,
+  crescent: 3,
+  leap: 6,
+  roots: 2,
 };
 export type ArtOf<K extends ArtKind> = Extract<Art, { kind: K }>;
 
@@ -325,6 +363,12 @@ export const ENEMY_ARTS: Partial<Record<EnemyId, Art>> = {
     inner: 1.55,
     radius: 4.5,
   },
+  // 千年古森
+  ...FOREST_ARTS,
+  ...FOREST_BOSS_ARTS,
+  // 霜嶺雪原
+  ...FROST_ARTS,
+  ...FROST_BOSS_ARTS,
 };
 
 /** How the blows of a boss land. Its ultimates keep the spectacle they have. */
@@ -339,4 +383,6 @@ export const BOSS_LOOKS: Partial<Record<EnemyId, HazardLook>> = {
   archangel: "holy",
   ogreMercenary: "steel",
   archmage: "shadow",
+  ...FOREST_BOSS_LOOKS,
+  ...FROST_BOSS_LOOKS,
 };

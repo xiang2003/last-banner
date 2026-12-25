@@ -1,10 +1,11 @@
 import type { RunReport } from "../game/Session";
 import type { SaveData } from "../meta/Progress";
+import { COMING } from "./coming";
 import type { EnemyId } from "./enemies";
 import { FUSION_ICONS } from "./fusionIcons";
 import { FORGE_TOP, GEAR_SLOTS } from "./gear";
 import { GEAR_ICONS, MATERIAL_ICONS } from "./gearIcons";
-import { HERO_IDS } from "./heroes";
+import { GUEST_HEROES, STORY_HEROES } from "./heroes";
 import { FLAME_ICON, HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "./icons";
 import { TORN_FLAG } from "./legacy";
 import { RIVAL, RIVAL_ICON } from "./rivals";
@@ -12,8 +13,8 @@ import { PASSIVE_ICONS, WEAPON_ICONS } from "./loadoutIcons";
 import { BLACK_FLAG, MENU_ICONS, recoloured } from "./menuIcons";
 import { OMEN_ICONS } from "./omenIcons";
 import { COLOSSUS_IDS } from "./colossi";
-import { GENERAL_IDS, WHITE_FLAG } from "./generals";
-import { HORSESHOE, MOUNT_IDS } from "./mounts";
+import { STORY_GENERALS, WHITE_FLAG } from "./generals";
+import { HORSESHOE, STORY_MOUNTS } from "./mounts";
 import { OMEN_IDS } from "./omens";
 import { HORNS_ICON, MARCH_ICON, REST_ICONS } from "./marchIcons";
 import { FAN_ICON } from "./ployIcons";
@@ -21,7 +22,7 @@ import { PLOY_IDS } from "./ploys";
 import { MAX_RANK, PLAIN_RANKS } from "./ranks";
 import { RIFT_ICON } from "./riftIcons";
 import { RIFT_IDS } from "./rifts";
-import { SECRET_IDS } from "./secrets";
+import { STORY_SECRETS } from "./secrets";
 import { STAGE_IDS, stageDef } from "./stages";
 
 /** What stands on an achievement's tile: a drawing, or the likeness of the enemy it was won over. */
@@ -50,12 +51,19 @@ const feat =
 /** How many of the kinds of stratagem have been seen through. */
 const schemes = (save: SaveData) => Object.values(save.ploys.played).filter(({ seen }) => seen > 0).length;
 
+/**
+ * How many of `these` are among those the save knows. What asks for every giant, general or secret means
+ * those of the story's battlefields: it was reached when there were no others, and must stay true.
+ */
+const among = <T>(these: readonly T[], known: readonly T[]) =>
+  these.filter((id) => known.includes(id)).length;
+
 const highestRank = (save: SaveData) => Math.max(0, ...Object.values(save.ranks));
 
 const highestFloor = (save: SaveData) => Math.max(0, ...Object.values(save.tower.best));
 
 /** Goals across runs. Reaching one pays merit once, booked with the run that did it. */
-export const ACHIEVEMENTS: readonly Achievement[] = [
+const ALL: readonly Achievement[] = [
   {
     id: "firstRun",
     name: "扛起殘旗",
@@ -78,19 +86,28 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     id: "allHeroes",
     name: "五旗同心",
     art: HUD_ICONS.crown,
-    text: "用每一位英雄各獲勝一次",
+    text: "用起初的七位英雄各獲勝一次",
     merit: 200,
-    goal: HERO_IDS.length,
-    count: (s) => s.heroWins.length,
+    goal: STORY_HEROES.length,
+    count: (s) => among(STORY_HEROES, s.heroWins),
+  },
+  {
+    id: "guestHeroes",
+    name: "化敵為友",
+    art: recoloured(HUD_ICONS.crown, { y: 0x9fe0ff, o: 0x3f7ac0 }),
+    text: "用劍舞者、爆破師與風琴師各獲勝一次",
+    merit: 200,
+    goal: GUEST_HEROES.length,
+    count: (s) => among(GUEST_HEROES, s.heroWins),
   },
   {
     id: "allSecrets",
     name: "尋秘者",
     art: MENU_ICONS.key,
-    text: "發現每一個戰場秘密",
+    text: "發現從墓園到王城的每一個戰場秘密",
     merit: 150,
-    goal: SECRET_IDS.length,
-    count: (s) => s.secrets.length,
+    goal: STORY_SECRETS.length,
+    count: (s) => among(STORY_SECRETS, s.secrets),
   },
   {
     id: "allOmens",
@@ -186,10 +203,10 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     id: "allMounts",
     name: "五獸歸心",
     art: recoloured(HORSESHOE, { g: 0x6ab0ff, w: 0xe0f2ff, d: 0x2c5cb8, k: 0x08102c }),
-    text: "騎過每一種巨獸",
+    text: "騎過從墓園到王城的每一種巨獸",
     merit: 150,
-    goal: MOUNT_IDS.length,
-    count: (s) => s.mounts.length,
+    goal: STORY_MOUNTS.length,
+    count: (s) => among(STORY_MOUNTS, s.mounts),
   },
   {
     id: "rescued",
@@ -204,10 +221,10 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     id: "allTamed",
     name: "獸王",
     art: recoloured(HORSESHOE, { g: 0x7fd18a, w: 0xe0ffe4, d: 0x2c7a3c, k: 0x08200c }),
-    text: "馴服每一種巨獸",
+    text: "馴服從墓園到王城的每一種巨獸",
     merit: 200,
-    goal: MOUNT_IDS.length,
-    count: (s) => s.stable.tamed.length,
+    goal: STORY_MOUNTS.length,
+    count: (s) => among(STORY_MOUNTS, s.stable.tamed),
   },
   {
     id: "general",
@@ -222,10 +239,10 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     id: "allGenerals",
     name: "五虎上將",
     art: recoloured(WHITE_FLAG, { k: 0x2a1600, b: 0x8a4a1c, w: 0xffc84a, s: 0xc8820e }),
-    text: "每一名小頭目都曾為你效力",
+    text: "從墓園到王城，每一名小頭目都曾為你效力",
     merit: 150,
-    goal: GENERAL_IDS.length,
-    count: (s) => s.generals.length,
+    goal: STORY_GENERALS.length,
+    count: (s) => among(STORY_GENERALS, s.generals),
   },
   {
     id: "rift",
@@ -489,5 +506,6 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     count: (save) => save.forge.level,
   },
 ];
+export const ACHIEVEMENTS = ALL.filter((a) => !COMING.achievements.has(a.id));
 
 export const ACHIEVEMENT_IDS = ACHIEVEMENTS.map((a) => a.id);

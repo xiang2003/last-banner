@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { CLIPS, requireClip, type UnitSource } from "../assets/unitLoader";
 import type { EnemyId } from "../content/enemies";
+import { ELDER_TREANT_SEAT } from "../content/lands/forest/bosses";
+import { MOUNTAIN_BRUTE_SEAT } from "../content/lands/frost/bosses";
 import { isMount, MOUNT, type MountId } from "../content/mounts";
 import { STABLE } from "../content/stable";
 import type { Hero } from "../game/Hero";
@@ -20,6 +22,8 @@ const LOOKS: Readonly<Record<MountId, { knees: number; up: number; back: number 
   swampBulwark: { knees: 0.2, up: 0.1, back: 0.3 },
   marbleColossus: { knees: 0.2, up: 0.15, back: 0.25 },
   armoredGiant: { knees: 0.3, up: 0.1, back: 0.25 },
+  elderTreant: ELDER_TREANT_SEAT,
+  mountainBrute: MOUNTAIN_BRUTE_SEAT,
 };
 /** Its size with the hero on it (1 as it was). */
 const SIZE = 1.5;

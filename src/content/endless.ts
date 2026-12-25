@@ -1,5 +1,5 @@
 import { ENEMIES, type EnemyId } from "./enemies";
-import { STAGES, type Stage, type StageId, type Wave } from "./stages";
+import { STAGE_IDS, STAGES, type Stage, type StageId, type Wave } from "./stages";
 import type { PassiveStats } from "./upgrades";
 
 /**
@@ -63,9 +63,7 @@ export function endlessPlan(id: StageId, cleared: readonly StageId[]): EndlessPl
   const waves = stage.waves.filter((w) => w.from >= lo && w.from <= hi && w.rateMul >= 1);
   const elites = eventEnemies(stage).filter((e) => !isBoss(e));
   const won = new Set<StageId>([id, ...cleared]);
-  const bosses = (Object.keys(STAGES) as StageId[])
-    .filter((s) => won.has(s))
-    .flatMap((s) => eventEnemies(STAGES[s]).filter(isBoss));
+  const bosses = STAGE_IDS.filter((s) => won.has(s)).flatMap((s) => eventEnemies(STAGES[s]).filter(isBoss));
   return { waves, elites, bosses };
 }
 

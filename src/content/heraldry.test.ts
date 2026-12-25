@@ -124,6 +124,7 @@ describe("the parts that are earned", () => {
       [DYES.teal.name, (s) => (s.records.totalKills = 10_000)],
       [DYES.apricot.name, (s) => (s.endlessBest["thane/abyss"] = { seconds: 1200, kills: 5 })],
       [EMBLEMS.crown.name, (s) => s.cleared.push("citadel")],
+      [EMBLEMS.stag.name, (s) => s.cleared.push("forest")],
       [EMBLEMS.hammer.name, (s) => (s.forge.level = 3)],
       [EMBLEMS.dice.name, (s) => s.heroWins.push("gambler")],
       [EMBLEMS.horseshoe.name, (s) => s.mounts.push("magmaColossus")],

@@ -6,6 +6,7 @@
  */
 
 import { FACTIONS, SOLDIERS, type FactionId, type SoldierDef, type SoldierId } from "./army";
+import { readyIds } from "./coming";
 import type { WornGear } from "./gear";
 import type { Steed } from "./stable";
 import type { StageId } from "./stages";
@@ -82,6 +83,9 @@ export interface ProgressFacts {
   bestSeconds: number;
   bestKills: number;
   unlocked: ReadonlySet<UnlockId>;
+  /** The battlefields won, and how many marches. */
+  cleared: readonly StageId[];
+  marches: number;
 }
 
 interface ArmoryDef {
@@ -174,7 +178,8 @@ export const ARMORY = {
 } as const satisfies Record<string, ArmoryDef>;
 
 export type ArmoryId = keyof typeof ARMORY;
-export const ARMORY_IDS = Object.keys(ARMORY) as ArmoryId[];
+/** (A hero who is still to come is not for sale.) */
+export const ARMORY_IDS: readonly ArmoryId[] = readyIds("heroes", ARMORY);
 
 interface UnlockDef {
   name: string;
@@ -231,6 +236,27 @@ export const UNLOCKS = {
     text: "起手命運骰子；每次升級多一張蓋著的牌，翻開才知道是什麼",
     cost: 300,
     condition: { text: "需要：獲勝 3 次", met: (f: ProgressFacts) => f.wins >= 3 },
+    apply: noBoost,
+  },
+  dancer: {
+    name: "英雄：劍舞者",
+    text: "起手疾風連斬；腳步最快，走過的路就是她的劍",
+    cost: 350,
+    condition: { text: "需要：在千年古森獲勝", met: (f: ProgressFacts) => f.cleared.includes("forest") },
+    apply: noBoost,
+  },
+  sapper: {
+    name: "英雄：爆破師",
+    text: "起手火球；走到哪裡炸到哪裡",
+    cost: 350,
+    condition: { text: "需要：在霜嶺雪原獲勝", met: (f: ProgressFacts) => f.cleared.includes("frost") },
+    apply: noBoost,
+  },
+  harpist: {
+    name: "英雄：風琴師",
+    text: "起手連鎖閃電；以琴聲引動風雷",
+    cost: 350,
+    condition: { text: "需要：走完 3 次遠征", met: (f: ProgressFacts) => f.marches >= 3 },
     apply: noBoost,
   },
   reroll: {

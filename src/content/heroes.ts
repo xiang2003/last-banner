@@ -1,5 +1,6 @@
 import type { FactionId, SoldierId } from "./army";
 import type { UnlockId } from "./armory";
+import { readyIds } from "./coming";
 import type { UnitId } from "./units";
 import type { WeaponId } from "./upgrades";
 
@@ -45,6 +46,10 @@ export interface HeroDef {
   gambles?: true;
   /** What the hero's own weapons deal (default 1). */
   weaponDamageMul?: number;
+  /** 步步生花: the steps leave footprints, and a blade runs along them (see `DANCE`). */
+  dances?: true;
+  /** What is announced when an enemy with the hero's own face arrives (default: the one from the throne). */
+  double?: string;
 }
 
 export const HEROES = {
@@ -152,10 +157,67 @@ export const HEROES = {
     unlock: "gambler",
     gambles: true,
   },
+  dancer: {
+    name: "劍舞者",
+    style: "劍舞",
+    role: "腳步最快，走過的路就是她的劍",
+    unit: "blade-dancer",
+    emblem: "sylvan",
+    weapon: "gale",
+    maxHp: 120,
+    speed: 5.5,
+    trait: {
+      name: "步步生花",
+      text: "走過的路留下花印；停步或急轉時，劍光沿花印斬過，繞成一圈就連圈內一起斬",
+    },
+    unlock: "dancer",
+    dances: true,
+    double: "林中走出另一位劍舞者，步伐與你一模一樣",
+  },
+  // 2.0: their traits are still to come.
+  sapper: {
+    name: "爆破師",
+    style: "爆破",
+    role: "走到哪裡炸到哪裡，火力驚人",
+    unit: "demolition-master",
+    emblem: "dwarf",
+    weapon: "fireball",
+    maxHp: 140,
+    speed: 4.8,
+    trait: { name: "爆破", text: "（製作中）" },
+    unlock: "sapper",
+  },
+  harpist: {
+    name: "風琴師",
+    style: "琴音",
+    role: "以琴聲引動風雷，邊走邊彈",
+    unit: "wind-harpist",
+    emblem: "sylvan",
+    weapon: "chain",
+    maxHp: 125,
+    speed: 5,
+    trait: { name: "琴音", text: "（製作中）" },
+    unlock: "harpist",
+  },
 } as const satisfies Record<string, HeroDef>;
 
 export type HeroId = keyof typeof HEROES;
-export const HERO_IDS = Object.keys(HEROES) as HeroId[];
+export const HERO_IDS: readonly HeroId[] = readyIds("heroes", HEROES);
+/**
+ * The seven who set out from the camp, and those who were enemies in the lands beyond the capital. What asks for
+ * every hero means the seven (it was reached when there were no others, and must stay true), and the daily
+ * challenge draws from them.
+ */
+export const STORY_HEROES: readonly HeroId[] = [
+  "commander",
+  "paladin",
+  "blademaster",
+  "thane",
+  "banner",
+  "lich",
+  "gambler",
+];
+export const GUEST_HEROES: readonly HeroId[] = HERO_IDS.filter((id) => !STORY_HEROES.includes(id));
 export const DEFAULT_HERO: HeroId = "commander";
 
 export function heroDef(id: HeroId): HeroDef {

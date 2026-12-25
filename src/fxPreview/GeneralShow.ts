@@ -3,6 +3,7 @@ import type { UnitSource } from "../assets/unitLoader";
 import { GENERAL, type GeneralId } from "../content/generals";
 import { DamageMeter } from "../game/DamageMeter";
 import { Generals } from "../game/generals/Generals";
+import { Hazards } from "../game/Hazards";
 import type { MoveVector } from "../game/Input";
 import type { BlobShadows } from "../render/BlobShadows";
 import { GeneralView } from "../render/GeneralView";
@@ -30,6 +31,7 @@ export class GeneralShow implements GiantShow {
   ) {
     this.generals = new Generals({
       ...parts,
+      hazards: new Hazards(),
       meter: new DamageMeter(),
       chests: { has: () => true, take: () => undefined },
       tower: { inside: false, x: 0, z: 0, radius: 0 },

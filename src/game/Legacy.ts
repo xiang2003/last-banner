@@ -5,6 +5,8 @@ import { secretFor, secretSites } from "../content/secrets";
 import { STAGES, type Stage, type StageId } from "../content/stages";
 import { seededRng, type Rng } from "../util/rng";
 import type { Banners } from "./Banners";
+import type { Brambles } from "./forest/Brambles";
+import type { Eldertrees } from "./forest/Eldertrees";
 import type { Cues } from "./cues";
 import type { EnemySwarm } from "./EnemySwarm";
 import type { Eruptions } from "./Eruptions";
@@ -25,6 +27,8 @@ export interface LegacyField {
   readonly pools: Pools;
   readonly pillars: Pillars;
   readonly banners: Banners;
+  readonly eldertrees?: Eldertrees;
+  readonly brambles?: Brambles;
   /** An elite has come (it gets a health bar and a pointer). */
   met(enemy: EnemyId, uid: number): void;
   announce(text: string): void;
@@ -46,7 +50,7 @@ const isElite = (def: EnemyDef): boolean => def.elite === true && !def.boss;
 
 /** How far (x, z) is from the edge of the nearest fixed thing on `stageId`'s field (m), up to `far`. */
 export function clearanceAt(
-  field: Pick<LegacyField, "eruptions" | "pools" | "pillars" | "banners">,
+  field: Pick<LegacyField, "eruptions" | "pools" | "pillars" | "banners" | "eldertrees" | "brambles">,
   stageId: StageId,
   x: number,
   z: number,
@@ -63,6 +67,8 @@ export function clearanceAt(
   field.pools.forEachPool(x, z, reach, near);
   field.pillars.forEachPillar(x, z, reach, (px, pz) => near(px, pz));
   field.banners.forEachBanner(x, z, reach, (bx, bz) => near(bx, bz));
+  field.eldertrees?.forEachTree(x, z, reach, (tx, tz) => near(tx, tz, 1));
+  field.brambles?.forEachBush(x, z, reach, (bx, bz) => near(bx, bz, 0.5));
   return clear;
 }
 

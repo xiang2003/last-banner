@@ -214,9 +214,10 @@ varying float vVatTint;`,
       .replace(
         "#include <emissivemap_fragment>",
         /* glsl */ `#include <emissivemap_fragment>
-if (vVatTint > 3.5) diffuseColor.rgb = vec3(0.3, 0.48, 0.72) * (0.08 + dot(diffuseColor.rgb, vec3(0.6)));
+if (vVatTint > 4.5 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard;
+if (vVatTint > 3.5 && vVatTint < 4.5) diffuseColor.rgb = vec3(0.3, 0.48, 0.72) * (0.08 + dot(diffuseColor.rgb, vec3(0.6)));
 totalEmissiveRadiance += vec3(0.85) * vVatFlash;
-totalEmissiveRadiance += vVatTint > 3.5 ? vec3(0.03, 0.11, 0.22) : vVatTint > 2.5 ? vec3(0.38, 0.04, 0.03) : vVatTint > 1.5 ? vec3(0.08, 0.35, 0.04) : vVatTint > 0.5 ? vec3(0.45, 0.34, 0.08) : vec3(0.0);`,
+totalEmissiveRadiance += vVatTint > 4.5 ? vec3(0.0) : vVatTint > 3.5 ? vec3(0.03, 0.11, 0.22) : vVatTint > 2.5 ? vec3(0.38, 0.04, 0.03) : vVatTint > 1.5 ? vec3(0.08, 0.35, 0.04) : vVatTint > 0.5 ? vec3(0.45, 0.34, 0.08) : vec3(0.0);`,
       );
   };
   material.customProgramCacheKey = () => "vat-toon-fx";

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MARCH } from "../content/march";
 import { emptySave, meritFor, Progress, readSave, type SaveData } from "./Progress";
 import { lootOf } from "./forge";
-import { STAGES } from "../content/stages";
+import { STAGES, type StageId } from "../content/stages";
 import type { RunReport } from "../game/Session";
 
 const reportOf = (over: Partial<RunReport>): RunReport => ({
@@ -52,6 +52,10 @@ const feats = (camps: number) =>
   campWith({ cleared: ["graveyard", "abyss"] }).recordRun(reportOf({ won: true, march: march(9, camps) }))
     .achievements;
 
+/** Whether a save with these battlefields won remembers that a march was picked. */
+const saved = (cleared: readonly StageId[]) =>
+  readSave({ ...emptySave(), cleared, march: { ...emptySave().march, picked: true } })!.march.picked;
+
 describe("a march in the save", () => {
   it("opens after two battlefields are won", () => {
     expect(campWith({ cleared: ["graveyard"] }).marchOpen).toBe(false);
@@ -64,17 +68,25 @@ describe("a march in the save", () => {
 
   it("remembers that a march was picked, until a battlefield is", () => {
     const progress = campWith({ cleared: ["graveyard", "abyss"] });
-    progress.pickMarch();
-    expect(progress.data.march.picked).toBe(true);
+    progress.pickMode("march");
+    expect(progress.modePicked).toBe("march");
     // (Even the one that was picked before it.)
     progress.pickStage(progress.data.stage);
-    expect(progress.data.march.picked).toBe(false);
+    expect(progress.modePicked).toBeNull();
   });
 
-  it("cannot be picked while it is locked", () => {
-    const progress = campWith({ cleared: ["graveyard"] });
-    progress.pickMarch();
-    expect(progress.data.march.picked).toBe(false);
+  it("gives way to another way to play, and that to a battlefield", () => {
+    const progress = campWith({ cleared: ["graveyard", "abyss"] });
+    progress.pickMode("march");
+    progress.pickMode("arena");
+    expect(progress.modePicked).toBe("arena");
+    progress.pickStage(progress.data.stage);
+    expect(progress.modePicked).toBeNull();
+  });
+
+  it("is not what is picked in a save in which it is locked", () => {
+    expect(saved(["graveyard"])).toBe(false);
+    expect(saved(["graveyard", "abyss"])).toBe(true);
   });
 
   it("counts how many set out, how many came to the end and the farthest", () => {

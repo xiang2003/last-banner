@@ -118,7 +118,7 @@ describe("Sequencer", () => {
     expect(seq.heat).toBe(0);
   });
 
-  it.each(["graveyard", "abyss", "swamp", "heaven", "citadel"] as const)(
+  it.each(["graveyard", "abyss", "swamp", "heaven", "citadel", "forest"] as const)(
     "%s goes a long time without repeating the same four bars of everything",
     (id) => {
       const compiled = compileSong(SONGS[id]);

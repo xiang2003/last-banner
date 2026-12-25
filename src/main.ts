@@ -51,6 +51,12 @@ import { wornPieces } from "./meta/forge";
 import { Progress } from "./meta/Progress";
 import { ScrollShelf } from "./meta/ScrollShelf";
 import { BannerView } from "./render/BannerView";
+import { BrambleView } from "./render/forest/BrambleView";
+import { BirdsView } from "./render/forest/BirdsView";
+import { EldertreeView } from "./render/forest/EldertreeView";
+import { StagView } from "./render/forest/StagView";
+import { keepInSight } from "./render/seeThrough";
+import { groundTaken } from "./game/forest/taken";
 import { TowerView, VOID } from "./render/TowerView";
 import { OmenView } from "./render/OmenView";
 import { ColossusView } from "./render/ColossusView";
@@ -60,12 +66,14 @@ import { GearView } from "./render/GearView";
 import { GeneralView } from "./render/GeneralView";
 import { MountView } from "./render/MountView";
 import { RisenView } from "./render/RisenView";
+import { DancerView } from "./render/DancerView";
 import { BlobShadows } from "./render/BlobShadows";
 import { SkyView } from "./render/SkyView";
 import { ChestBeacons } from "./render/ChestBeacons";
 import { LegacyView } from "./render/LegacyView";
 import { GuardView } from "./render/GuardView";
 import { RivalView } from "./render/RivalView";
+import { LeafView } from "./render/LeafView";
 import { RelicView } from "./render/RelicView";
 import { RiftView } from "./render/RiftView";
 import { Effects } from "./render/Effects";
@@ -80,6 +88,7 @@ import { PloyView } from "./render/PloyView";
 import { PixelFxLayer } from "./render/PixelFxLayer";
 import { PixelView } from "./render/PixelView";
 import { PillarView } from "./render/PillarView";
+import { ForestBossView } from "./render/ForestBossView";
 import { PoolView } from "./render/PoolView";
 import { packTale, unpackTale } from "./render/scrollFile";
 import { paintChart } from "./render/mapPaint";
@@ -100,6 +109,7 @@ import { keepOffline } from "./offline";
 import { PauseMenu } from "./ui/PauseMenu";
 import { Settings, type SettingsData } from "./ui/Settings";
 import { StageSelect } from "./ui/StageSelect";
+import { marchMode } from "./ui/marchMode";
 import { TitleScreen } from "./ui/TitleScreen";
 import { BountyBoard } from "./ui/BountyBoard";
 import { BountyWatch } from "./ui/bountyUi";
@@ -268,15 +278,25 @@ async function main(): Promise<void> {
     ground.use(look);
   };
   /** Light, floor and scenery for a stage. */
+  const birdsView = new BirdsView();
+  scene.add(birdsView.group);
   const dressStage = (id: StageId) => {
     if (id === dressed) return;
     dressed = id;
     const stage = STAGES[id];
     dress(stage.look);
     for (const object of sceneries.values()) object.visible = false;
+    const taken = groundTaken(stage);
+    birdsView.use(taken);
     let scenery = sceneries.get(id);
     if (!scenery && sceneryModels) {
-      const placements = planScenery(stage.scenery, seededRng(2024), SCATTER_EXTENT, secretClearings(id));
+      const placements = planScenery(
+        stage.scenery,
+        seededRng(2024),
+        SCATTER_EXTENT,
+        secretClearings(id),
+        taken,
+      );
       scenery = buildScenery(sceneryModels, placements, stage.scenery);
       sceneries.set(id, scenery);
       scenery.traverse((o) => o.layers.enable(MENU_LAYER));
@@ -424,6 +444,11 @@ async function main(): Promise<void> {
   scene.add(pillarView.group);
   const bannerView = new BannerView(session.banners, () => progress.bannerOf(session.heroId));
   scene.add(bannerView.group);
+  const eldertreeView = new EldertreeView(session.eldertrees, sceneryModels);
+  scene.add(eldertreeView.group);
+  const brambleView = new BrambleView(session.brambles);
+  const stagView = new StagView(session.friend);
+  scene.add(brambleView.group, stagView.group);
   const secretView = new SecretView(session.secrets);
   scene.add(secretView.group);
   const legacyView = new LegacyView(session.legacy);
@@ -462,16 +487,32 @@ async function main(): Promise<void> {
   scene.add(mountView.group);
   const generalView = new GeneralView(session.generals);
   const risenView = new RisenView(session.risen, swarm);
-  scene.add(risenView.group);
+  const dancerView = new DancerView(session.dance);
+  scene.add(risenView.group, dancerView.group);
   const challengeView = new ChallengeView(session.challenge, session.generals);
   scene.add(generalView.group, challengeView.group);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
   const outside = new THREE.Group();
   /** What is the battlefield's own, and not to be met behind a rift. */
   const landmarks = new THREE.Group();
-  landmarks.add(ventView.group, poolView.group, pillarView.group, bannerView.group);
+  landmarks.add(
+    ventView.group,
+    poolView.group,
+    pillarView.group,
+    bannerView.group,
+    eldertreeView.group,
+    brambleView.group,
+  );
   landmarks.add(secretView.group, legacyView.group);
+  const forestBossView = new ForestBossView(session, swarm, models, {
+    trees: sceneryModels,
+    effects,
+    prepare: (object) => void renderer.compileAsync(object, follow.camera, scene),
+  });
+  landmarks.add(forestBossView.group);
   scene.add(rivalView.group);
+  const leafView = new LeafView(swarm);
+  scene.add(leafView.mesh);
   outside.add(ground.object, landmarks);
   scene.add(outside, towerView.group);
   session.tower.onMove = () => {
@@ -558,6 +599,7 @@ async function main(): Promise<void> {
     },
   });
   session.onRestart = () => {
+    forestBossView.reset();
     mood.reset();
     omenView.reset();
     ployView.reset();
@@ -570,6 +612,7 @@ async function main(): Promise<void> {
   };
   // 遠征: on to another battlefield. Whoever can come to the stops after this one is fetched meanwhile.
   session.onMarch = () => {
+    forestBossView.reset();
     fxPool.clear();
     effects.sweep();
     omenView.reset();
@@ -898,9 +941,9 @@ async function main(): Promise<void> {
     portraits,
     {
       start: (id, endless, rank) => void startRun(chosenHero, id, endless, { rank, daily: null }),
-      march: (over) => void startRun(chosenHero, undefined, false, { ...PLAIN_RUN, march: over }),
       back: () => showMenu("heroes"),
     },
+    [marchMode(progress, (over) => startRun(chosenHero, undefined, false, { ...PLAIN_RUN, march: over }))],
     board,
     sfx,
   );
@@ -1197,12 +1240,26 @@ async function main(): Promise<void> {
     ventView.update(hero.position.x, hero.position.z, time.value);
     poolView.update(hero.position.x, hero.position.z, time.value);
     pillarView.update(hero.position.x, hero.position.z, time.value);
+    const still = session.state === "levelup";
+    forestBossView.update(
+      still ? 0 : simDt,
+      time.value,
+      hero.position.x,
+      hero.position.z,
+      follow.camera.right,
+    );
     bannerView.update(hero.position.x, hero.position.z, time.value);
+    eldertreeView.update(hero.position.x, hero.position.z, time.value);
+    brambleView.update(hero.position.x, hero.position.z);
+    stagView.update();
+    birdsView.update(hero.position.x, hero.position.z, time.value, session.eldertrees.def !== null);
+    keepInSight(hero.position.x, hero.position.z);
     secretView.update(hero.position.x, hero.position.z, time.value, session.boons.includes("soulLantern"));
     chestBeacons.update(time.value);
     relicView.update(time.value);
     legacyView.update(hero.position.x, hero.position.z, time.value);
     rivalView.update(time.value);
+    leafView.update(time.value);
     guardView.update(time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
     if (mode === "run" && !session.tower.inside && !session.rift.inside)
@@ -1236,13 +1293,14 @@ async function main(): Promise<void> {
     mountView.update(time.value);
     generalView.update(time.value);
     risenView.update(time.value, session.rift.inside);
+    dancerView.update(time.value, session.rift.inside);
     // (So that the first to rise does not stall a frame.)
     if (risenView.prepare(time.value)) void renderer.compileAsync(risenView.group, follow.camera, scene);
     challengeView.update(time.value);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
-    for (const cast of [mountView.shadow, riftView.shadow, ...generalView.shadows])
+    for (const cast of [mountView.shadow, riftView.shadow, stagView.shadow, ...generalView.shadows])
       if (cast.size > 0) shadows.set(shadow++, cast.x, cast.z, cast.size);
     const menu = mode === "run" || mode === "loading" ? null : mode;
     const giant = session.colossus;

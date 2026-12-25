@@ -1,10 +1,14 @@
 import type { ColossusCue } from "./colossus/colossusCues";
+import type { ForestCrowdCue } from "./enemies/forest/forestCues";
 import type { GeneralCue } from "./generals/generalCues";
+import type { DancerCue } from "./heroes/dancerCues";
 import type { MountCue } from "./mounts/mountCues";
 import type { OmenCue } from "./omens/omenCues";
 import type { MarchCue } from "./march/marchCues";
+import type { ForestCue } from "./forest/forestCues";
 import type { PloyCue } from "./ploys/ployCues";
 import type { RiftCue } from "./rift/riftCues";
+import type { ForestBossCue } from "./forestBossCues";
 
 /**
  * Moments the player should feel: the game logic announces them, and the feel layer (src/feel)
@@ -402,6 +406,10 @@ export type CueName =
   | ColossusCue
   | MountCue
   | GeneralCue
+  | ForestCue
+  | ForestCrowdCue
+  | ForestBossCue
+  | DancerCue
   | "victory";
 
 export interface Cues {

@@ -70,5 +70,19 @@
   "armored-giant": { "file": "rts-units-armored-giant.glb", "role": "enemy" },
   "plague-doctor": { "file": "rts-units-plague-doctor.glb", "role": "enemy" },
   "ogre-mercenary": { "file": "rts-units-ogre-mercenary.glb", "role": "enemy" },
-  "archmage": { "file": "rts-units-archmage.glb", "role": "enemy" }
+  "archmage": { "file": "rts-units-archmage.glb", "role": "enemy" },
+  "elf-forester": { "file": "rts-units-elf-forester.glb", "role": "enemy" },
+  "antler-archer": { "file": "rts-units-antler-archer.glb", "role": "ally" },
+  "leaf-seer": { "file": "rts-units-leaf-seer.glb", "role": "ally" },
+  "stag-rider": { "file": "rts-units-stag-rider.glb", "role": "ally" },
+  "wind-harpist": { "file": "rts-units-wind-harpist.glb", "role": "hero" },
+  "blade-dancer": { "file": "rts-units-blade-dancer.glb", "role": "hero" },
+  "grove-lord": { "file": "rts-units-grove-lord.glb", "role": "enemy" },
+  "dwarf-miner": { "file": "rts-units-dwarf-miner.glb", "role": "ally" },
+  "boar-rider": { "file": "rts-units-boar-rider.glb", "role": "ally" },
+  "ram-rider": { "file": "rts-units-ram-rider.glb", "role": "ally" },
+  "orc-brute": { "file": "rts-units-orc-brute.glb", "role": "ally" },
+  "orc-seer": { "file": "rts-units-orc-seer.glb", "role": "enemy" },
+  "demolition-master": { "file": "rts-units-demolition-master.glb", "role": "hero" },
+  "thunder-warden": { "file": "rts-units-thunder-warden.glb", "role": "enemy" }
 }

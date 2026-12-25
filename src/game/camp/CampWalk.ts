@@ -94,11 +94,7 @@ export class CampWalk {
 
   /** What stands in the camp by now. */
   furnish({ heroes, board, festival, gift }: CampGrowth): void {
-    this.seats = heroes.slice(0, SEATS.length).map((hero, k) => ({
-      hero,
-      x: Math.cos(SEATS[k]) * CAMP.circle,
-      z: Math.sin(SEATS[k]) * CAMP.circle,
-    }));
+    this.seats = heroes.slice(0, SEATS.length).map((hero, k) => ({ hero, ...SEATS[k] }));
     this.spots = SPOT_IDS.filter((id) => (id !== "board" || board) && (id !== "gift" || gift));
     // (What was put up for the festival stays in its place when the gift is gone.)
     const { gift: stand } = SPOTS;

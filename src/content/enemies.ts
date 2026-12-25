@@ -1,3 +1,7 @@
+import { FOREST_BOSSES } from "./lands/forest/bosses";
+import { FOREST_CROWD } from "./lands/forest/crowd";
+import { FROST_BOSSES } from "./lands/frost/bosses";
+import { FROST_CROWD } from "./lands/frost/crowd";
 import type { UnitId } from "./units";
 
 /**
@@ -96,6 +100,8 @@ export interface EnemyDef {
 
   /** Leaves a slowing fog where it dies. */
   deathFog?: { radius: number; seconds: number; slow: number; color: number };
+  /** Drawn with the crowd it can strike as well as walk, though its behaviour does not say so. */
+  strikes?: boolean;
   /** Leaves burning ground where it dies. */
   deathFire?: GroundFire;
   /** Burn stacks it adds to the hero when its body hits (contact damage that lands). */
@@ -1039,6 +1045,11 @@ export const ENEMIES = {
     xp: 20,
     clipSpeed: 1,
   },
+  // 千年古森 and 霜嶺雪原: their own files.
+  ...FOREST_CROWD,
+  ...FOREST_BOSSES,
+  ...FROST_CROWD,
+  ...FROST_BOSSES,
 } as const satisfies Record<string, EnemyDef>;
 
 export type EnemyId = keyof typeof ENEMIES;

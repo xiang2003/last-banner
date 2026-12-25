@@ -58,7 +58,8 @@ describe("the songs", () => {
   });
 
   it("the battlefields differ in key, scale and tempo", () => {
-    const battles = Object.entries(SONGS).flatMap(([id, song]) => (id === "camp" ? [] : [song]));
+    // (A land without a song of its own borrows one.)
+    const battles = [...new Set(Object.values(SONGS))].filter((song) => song !== SONGS.camp);
     for (const key of ["root", "mode", "bpm"] as const) {
       const allowed = key === "mode" ? battles.length - 1 : battles.length;
       expect(new Set(battles.map((s) => s[key])).size).toBeGreaterThanOrEqual(allowed);

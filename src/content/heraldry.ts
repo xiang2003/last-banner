@@ -1,4 +1,5 @@
 import type { SaveData } from "../meta/Progress";
+import { readyIds } from "./coming";
 import { EMBLEM_ROWS, type EmblemId } from "./emblems";
 import { HEROES, type HeroId } from "./heroes";
 import { STAGES, type StageId } from "./stages";
@@ -174,6 +175,8 @@ export const EMBLEMS: Readonly<Record<EmblemId, Part>> = {
   axe: { no: 13, name: "雙刃斧", deed: won("abyss") },
   lotus: { no: 14, name: "蓮", deed: won("swamp") },
   crane: { no: 15, name: "鶴", deed: won("heaven") },
+  stag: { no: 16, name: "鹿", deed: won("forest") },
+  snow: { no: 17, name: "雪花", deed: won("frost") },
   hammer: { no: 18, name: "鍛鎚", deed: deed("營地工匠升到 3 級", (s) => s.forge.level >= 3) },
   horseshoe: { no: 19, name: "蹄鐵", deed: deed("騎過一隻巨獸", (s) => s.mounts.length > 0) },
   wolf: { no: 20, name: "狼", deed: deed("打倒 3 名宿敵", (s) => s.rivals.beaten >= 3) },
@@ -185,13 +188,15 @@ export const EMBLEMS: Readonly<Record<EmblemId, Part>> = {
   tower: { no: 26, name: "塔", deed: climbed(8) },
   eye: { no: 27, name: "天眼", deed: deed("發現 3 個戰場秘密", (s) => s.secrets.length >= 3) },
   rift: { no: 28, name: "裂縫", deed: deed("在一個異界拿到 3 顆星", (s) => stars(s) >= 3) },
+  harp: { no: 29, name: "豎琴", deed: victor("harpist") },
+  bomb: { no: 30, name: "火雷", deed: victor("sapper") },
   key: { no: 31, name: "鑰匙", deed: deed("在營地解鎖 6 樣", (s) => s.unlocked.length >= 6) },
 };
 
 export const SHAPE_IDS = Object.keys(SHAPES) as ShapeId[];
 export const PATTERN_IDS = Object.keys(PATTERNS) as PatternId[];
 export const DYE_IDS = Object.keys(DYES) as DyeId[];
-export const EMBLEM_IDS = Object.keys(EMBLEM_ROWS) as EmblemId[];
+export const EMBLEM_IDS: readonly EmblemId[] = readyIds("emblems", EMBLEM_ROWS);
 
 export interface Blazon {
   shape: ShapeId;

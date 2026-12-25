@@ -1,5 +1,6 @@
 import { type Art, type ArtOf, LOOK_COLORS } from "../../content/enemyArts";
 import type { Hazards } from "../Hazards";
+import { crescent, leap, roots } from "./forest/forestArts";
 
 /** Who performs an art, at whom, and which way that is (a unit vector). */
 export interface Duel {
@@ -108,6 +109,15 @@ export function begin(art: Art, hazards: Hazards, now: number, duel: Duel): void
     case "spikes":
       spikes(art, hazards, now, duel, damage);
       break;
+    case "crescent":
+      crescent(art, hazards, now, duel, damage, mark);
+      break;
+    case "leap":
+      leap(art, hazards, now, duel, damage, mark);
+      break;
+    case "roots":
+      roots(art, hazards, now, duel, damage, mark);
+      break;
     case "whirl":
     case "prison": {
       const round = art.kind === "whirl";
@@ -179,7 +189,7 @@ export function release(art: Art, hazards: Hazards, now: number, duel: Duel): vo
         color,
         0,
         undefined,
-        { turn: (-side * art.speed) / bend, look: "dart" },
+        { turn: (-side * art.speed) / bend, look: art.shot ?? "dart" },
       );
     }
   } else if (art.kind === "wave") {

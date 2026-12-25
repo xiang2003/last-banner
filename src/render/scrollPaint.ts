@@ -7,6 +7,8 @@ import {
   type Ending,
 } from "../content/chronicle";
 import { heroDef, type HeroId } from "../content/heroes";
+import { FOREST_HILLS, FOREST_SILK } from "../content/lands/forest/land";
+import { FROST_HILLS, FROST_SILK } from "../content/lands/frost/land";
 import { STAGES, type StageId } from "../content/stages";
 import { bannerCanvas, CLOTH } from "./bannerCloth";
 import { clouds, grain, paint } from "./ink";
@@ -40,6 +42,8 @@ const HILLS: Readonly<Record<StageId, string>> = {
   swamp: "66, 96, 74",
   heaven: "168, 128, 62",
   citadel: "110, 70, 66",
+  forest: FOREST_HILLS,
+  frost: FROST_HILLS,
 };
 
 /** The silk above and below, and what is woven into it: every battlefield has its own. */
@@ -49,6 +53,8 @@ export const SILKS: Readonly<Record<StageId, readonly [string, string]>> = {
   swamp: ["#25432f", "#3b6146"],
   heaven: ["#7a5a20", "#9c7a38"],
   citadel: ["#442338", "#623a52"],
+  forest: FOREST_SILK,
+  frost: FROST_SILK,
 };
 
 /** What is written on it besides the scenes. */

@@ -37,6 +37,7 @@ function hazard(over: Partial<Hazard>): Hazard {
     thrown: null,
     fromX: 0,
     fromZ: 0,
+    unseen: false,
     ...over,
   };
 }

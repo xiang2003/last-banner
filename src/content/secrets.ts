@@ -1,5 +1,8 @@
+import { COMING } from "./coming";
 import type { EnemyId } from "./enemies";
-import type { StageId } from "./stages";
+import { FOREST_SECRET } from "./lands/forest/land";
+import { FROST_SECRET } from "./lands/frost/land";
+import { STORY_STAGES, type StageId } from "./stages";
 
 /**
  * Battlefield secrets: one hidden puzzle per stage, the same spots every run, with a clue near the
@@ -27,7 +30,12 @@ export type Puzzle =
    */
   | { kind: "key"; dropFrom: EnemyId; site: Spot; radius: number; pickup: number }
   /** Something lies at `from` from the start; carry it to the site `home` (near the start). */
-  | { kind: "carry"; from: Spot; home: Spot; radius: number; pickup: number };
+  | { kind: "carry"; from: Spot; home: Spot; radius: number; pickup: number }
+  /**
+   * Stones that cry like animals one after the other while the hero is within `hear` of them, `gap` seconds
+   * apart, over again after `pause`: they want to be walked in that order, which is another in every run.
+   */
+  | { kind: "cries"; sites: readonly Spot[]; radius: number; hear: number; gap: number; pause: number };
 
 /**
  * What hints at a secret from the start:
@@ -40,7 +48,8 @@ export type Puzzle =
  */
 export type Clue = "compass" | "trail" | "fireflies" | "glow";
 
-export type BoonId = "soulLantern" | "magmaHeart" | "runeResonance" | "angelWings" | "bannerHome";
+export type BoonId =
+  "soulLantern" | "magmaHeart" | "runeResonance" | "angelWings" | "bannerHome" | "forestFriend";
 
 export interface BoonDef {
   name: string;
@@ -60,6 +69,8 @@ export const BOON = {
   angelWings: { hpShare: 0.5, invulnerable: 3, radius: 5, damage: 60, knockback: 8 },
   /** 殘旗歸位: war banners fall `captureMul` × as fast, and near a gold one weapons hit harder. */
   bannerHome: { captureMul: 2, weaponDamage: 0.2 },
+  /** 森林之友: a white stag runs through the crowd (game/forest/ForestFriend). */
+  forestFriend: { every: 20, speed: 15, length: 24, width: 1.5, strike: 3, toss: 2.6, air: 0.45, daze: 0.8 },
 } as const satisfies Record<BoonId, object>;
 
 const L = BOON.soulLantern;
@@ -88,12 +99,23 @@ export const BOONS: Readonly<Record<BoonId, BoonDef>> = {
     name: "殘旗歸位",
     text: `奪旗快一倍；站在金旗旁時，武器傷害 +${Math.round(B.weaponDamage * 100)}%`,
   },
+  forestFriend: {
+    name: "森林之友",
+    text: `每 ${BOON.forestFriend.every} 秒，一頭白鹿從最密的敵群中奔過，把擋路的敵人頂飛`,
+  },
 };
 
 /** War merit for finding a secret the first time. */
 export const SECRET_MERIT = 50;
 
-export type SecretId = "graveAltars" | "abyssBraziers" | "swampRune" | "heavenReliquary" | "citadelStandard";
+export type SecretId =
+  | "graveAltars"
+  | "abyssBraziers"
+  | "swampRune"
+  | "heavenReliquary"
+  | "citadelStandard"
+  | "forestAltars"
+  | "frostAltars";
 
 export interface SecretDef {
   id: SecretId;
@@ -110,7 +132,7 @@ export interface SecretDef {
   how: string;
 }
 
-export const SECRETS: readonly SecretDef[] = [
+const ALL: readonly SecretDef[] = [
   {
     id: "graveAltars",
     stage: "graveyard",
@@ -186,9 +208,16 @@ export const SECRETS: readonly SecretDef[] = [
     riddle: "旗子記得它出發的地方。",
     how: "撿起西北方的舊旗，插回起點旁的空旗座",
   },
+  FOREST_SECRET,
+  FROST_SECRET,
 ];
+export const SECRETS = ALL.filter((s) => !COMING.stages.has(s.stage));
 
 export const SECRET_IDS: readonly SecretId[] = SECRETS.map((s) => s.id);
+/** Those of the story's battlefields. */
+export const STORY_SECRETS: readonly SecretId[] = SECRETS.filter((s) => STORY_STAGES.includes(s.stage)).map(
+  (s) => s.id,
+);
 
 /** The secret hidden on stage `id`, if it has one. */
 export function secretFor(id: StageId): SecretDef | undefined {
@@ -207,6 +236,6 @@ export function secretClearings(id: StageId): { x: number; z: number; r: number 
  */
 export function secretSites(def: SecretDef): readonly Spot[] {
   const p = def.puzzle;
-  if (p.kind === "altars" || p.kind === "sequence") return p.sites;
+  if (p.kind === "altars" || p.kind === "sequence" || p.kind === "cries") return p.sites;
   return p.kind === "carry" ? [p.home, p.from] : [p.site];
 }

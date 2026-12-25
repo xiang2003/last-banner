@@ -4,7 +4,17 @@
  * hero rode (坐騎), or a beaten mini-boss in their service (降將).
  */
 export type MeterKind =
-  "weapon" | "awaken" | "secret" | "risen" | "soldier" | "omen" | "ploy" | "colossus" | "mount" | "general";
+  | "weapon"
+  | "awaken"
+  | "secret"
+  | "risen"
+  | "soldier"
+  | "omen"
+  | "ploy"
+  | "colossus"
+  | "mount"
+  | "general"
+  | "trait";
 
 /** One damage source over a run. */
 export interface MeterRow {

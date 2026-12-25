@@ -34,6 +34,8 @@ import { FollowCamera } from "../render/FollowCamera";
 import { FxPool } from "../render/FxPool";
 import { PixelFxLayer } from "../render/PixelFxLayer";
 import { RisenView } from "../render/RisenView";
+import { Dance } from "../game/heroes/dancer";
+import { DancerView } from "../render/DancerView";
 import { Spectacles } from "../render/spectacles";
 import type { VatData } from "../render/vat";
 import { viewHeightFor } from "../render/viewFit";
@@ -117,6 +119,8 @@ export class Arena {
   private readonly sky?: SkyShow;
   private readonly risen?: Risen;
   private readonly dead?: RisenView;
+  private readonly dance?: Dance;
+  private readonly petals?: DancerView;
   private readonly ctx: TurnContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
   private gear?: GearView;
@@ -239,6 +243,14 @@ export class Arena {
       this.dead = new RisenView(this.risen, swarm);
       this.group.add(this.dead.group);
     }
+    if (show.hero && heroDef(show.hero).dances) {
+      const { hero, swarm, cues } = this;
+      const host = { hero, swarm, cues, meter: new DamageMeter(), level: () => 1, arms: () => 5 };
+      this.dance = new Dance({ ...host, baseHp: () => enemyHpAt(HP_AT) });
+      this.dance.reset(true, show.hero);
+      this.petals = new DancerView(this.dance);
+      this.group.add(this.petals.group);
+    }
     this.ctx = {
       swarm: this.swarm,
       effects: this.effects,
@@ -312,7 +324,9 @@ export class Arena {
       this.move.x = Math.cos(a);
       this.move.z = Math.sin(a);
     }
-    const { move } = this;
+    const { move, dance } = this;
+    // Once round, and she stands still for her figure.
+    if (dance && dance.loops.count > 0 && dance.phase !== "breath") move.x = move.z = 0;
     const way = omen?.steer(move, dt, now) ?? ploy?.steer(move) ?? giant?.steer(move) ?? rift?.steer(move);
     hero.update(dt, way ?? move, now);
     ploy?.update(dt, now, enemyHpAt(HP_AT));
@@ -340,6 +354,8 @@ export class Arena {
     this.risen?.update(dt, false);
     this.dead?.prepare(now);
     this.dead?.update(now, false);
+    dance?.update(dt, move);
+    this.petals?.update(now, false);
     // One piece after the other shines, as it does when it is at work.
     this.gear?.update(
       now,

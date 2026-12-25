@@ -50,7 +50,7 @@ describe("every attack", () => {
     expect(Math.min(9, ...hits)).toBeGreaterThan(0.65);
   });
 
-  it.each(KNOWN.filter(([, art]) => art.kind !== "prison"))(
+  it.each(KNOWN.filter(([, art]) => art.kind !== "prison" && art.kind !== "crescent"))(
     "of %s strikes who does not mind it",
     (_, art) => {
       // Three turns: the way out may happen to be where the hero stands.

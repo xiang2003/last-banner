@@ -2,7 +2,7 @@ import { GENERAL_IDS, type GeneralId } from "../../content/generals";
 import { MARCH, PLACES, STOP_KINDS, STOPS, type StopKind } from "../../content/march";
 import { OMEN_IDS, type OmenId } from "../../content/omens";
 import { RIFT_IDS, type RiftId } from "../../content/rifts";
-import { STAGES, type StageId } from "../../content/stages";
+import { STAGES, STORY_ARRIVALS, type StageId } from "../../content/stages";
 import { deriveSeed, seededRng, shuffled, weightedOrder, type Rng } from "../../util/rng";
 
 /** A place on the map. */
@@ -168,7 +168,9 @@ export function drawRoute(seed: number, open: readonly StageId[]): Route {
   };
   const omens = bagOf(OMEN_IDS);
   const rifts = bagOf(RIFT_IDS);
-  const duels = bagOf(GENERAL_IDS);
+  // (Those of a later land only once it is open: until then a seed draws what it always has.)
+  const met = new Set([...STORY_ARRIVALS, ...open.flatMap((id) => STAGES[id].events.map((ev) => ev.enemy))]);
+  const duels = bagOf(GENERAL_IDS.filter((id) => met.has(id)));
 
   const first = widths.map((_, layer) => widths.slice(0, layer).reduce((sum, n) => sum + n, 0));
   const step = alongOf(1) - alongOf(0);

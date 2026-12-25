@@ -134,6 +134,33 @@ export class EnemyModels {
     this.views.clear();
   }
 
+  /**
+   * A see-through double of `id`'s model in the glow of `light`, with its casting clip, for a view that moves
+   * it by itself; null until the model is in.
+   */
+  double(
+    id: EnemyId,
+    light: number,
+  ): { object: THREE.Object3D; mixer: THREE.AnimationMixer; action: THREE.AnimationAction } | null {
+    const template = this.templates.get(ENEMY_INDEX[id]);
+    if (!template) return null;
+    const object = cloneSkinned(template.scene);
+    object.scale.setScalar(ENEMIES[id].scale);
+    object.visible = false;
+    object.traverse((o) => {
+      o.frustumCulled = false;
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const material = (mesh.material as THREE.MeshToonMaterial).clone();
+      material.transparent = true;
+      material.opacity = 0.45;
+      material.emissive.setHex(light).multiplyScalar(0.6);
+      mesh.material = material;
+    });
+    const mixer = new THREE.AnimationMixer(object);
+    return { object, mixer, action: mixer.clipAction(template.clips[ANIM.cast]) };
+  }
+
   private play(view: View, slot: number, speed: number): void {
     const next = view.actions[slot];
     const once = slot !== ANIM.walk;

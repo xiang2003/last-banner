@@ -61,8 +61,8 @@ export class HeroSelect {
       else if (e.code === "Escape") this.back();
       else if (e.code === "ArrowLeft" || e.code === "KeyA") this.step(-1);
       else if (e.code === "ArrowRight" || e.code === "KeyD") this.step(1);
-      else if (/^Digit[1-9]$/.test(e.code)) {
-        const id = HERO_IDS[Number(e.code.slice(5)) - 1];
+      else if (/^Digit\d$/.test(e.code)) {
+        const id = HERO_IDS[(Number(e.code.slice(5)) + 9) % 10];
         if (id) this.pick(id);
       }
     });
@@ -121,7 +121,8 @@ export class HeroSelect {
     tile.title = name;
     tile.setAttribute("aria-label", name);
     portrait(el(tile, "span", "pick-face"), this.portraits, { kind: "hero", id });
-    el(tile, "span", "pick-key key", String(index + 1));
+    // (The tenth is 0.)
+    el(tile, "span", "pick-key key", String((index + 1) % 10));
     if (!this.progress.heroOpen(id)) {
       tile.classList.add("locked");
       tile.append(artImage(MENU_ICONS.lock, "pick-lock", "未解鎖"));

@@ -3,6 +3,8 @@ import { GIFT_ICON } from "./festivalIcons";
 import { MATERIAL_ICONS } from "./gearIcons";
 import type { HeroId } from "./heroes";
 import type { PixelArt } from "./icons";
+import { FOREST_RUMOUR } from "./lands/forest/land";
+import { FROST_RUMOUR } from "./lands/frost/land";
 import { PASSIVE_ICONS } from "./loadoutIcons";
 import { MENU_ICONS } from "./menuIcons";
 import { HORSESHOE } from "./mounts";
@@ -101,8 +103,19 @@ export const NOOKS: readonly { x: number; z: number; r: number }[] = [
   { x: -7.6, z: 4.6, r: 0.35 },
 ];
 
-/** Seats round the fire, as angles (0: to the right, a quarter turn on: toward the viewer); the front stays open. */
-export const SEATS: readonly number[] = [2.8, 0.46, 3.79, 5.9, 4.49, 5.2];
+/**
+ * Seats round the fire (as angles: 0 to the right, a quarter turn on toward the viewer), and a second row
+ * behind it for those who came last. The front stays open.
+ */
+export const SEATS: readonly { x: number; z: number }[] = [
+  ...[2.8, 0.46, 3.79, 5.9, 4.49, 5.2].map((a) => ({
+    x: Math.cos(a) * CAMP.circle,
+    z: Math.sin(a) * CAMP.circle,
+  })),
+  { x: 0.9, z: -5.1 },
+  { x: -1.3, z: -5.1 },
+  { x: 3.1, z: -4.1 },
+];
 
 /** A warm night: moonlight from above, and the ground trodden bare round the fire. */
 export const CAMP_LOOK: StageLook = {
@@ -200,6 +213,13 @@ export const HEROES_SAY: Readonly<Record<HeroId, readonly string[]>> = {
     "擲出一點別急著哭，下一顆欠你的。",
     "蓋著的牌最貴，因為你永遠不知道它便宜在哪。",
   ],
+  dancer: [
+    "風停的時候，劍還在走。",
+    "古森的鹿比騎兵難追。等牠衝過來就好。",
+    "繞著他們跑一圈再停下，花就開了。",
+  ],
+  sapper: ["引信留長一點，命也長一點。", "雪地裡的坑？不是我挖的。", "先數到三。數到二就跑。"],
+  harpist: ["路走得夠遠，曲子才寫得完。", "風往哪裡吹，雷就往哪裡走。", "遠征的路我走過三回，每回都不同。"],
 };
 
 /**
@@ -212,4 +232,6 @@ export const RUMOURS: Readonly<Record<SecretId, { hero: HeroId; text: string }>>
   swampRune: { hero: "blademaster", text: "毒沼西南有塊符文石，站上去等它醒。" },
   heavenReliquary: { hero: "banner", text: "第一尊大理石巨像身上，帶著一把鑰匙。" },
   citadelStandard: { hero: "commander", text: "王城起點有個空旗座，舊旗掉在西北邊。" },
+  forestAltars: { hero: "commander", text: FOREST_RUMOUR },
+  frostAltars: { hero: "commander", text: FROST_RUMOUR },
 };

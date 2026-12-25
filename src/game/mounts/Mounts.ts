@@ -328,9 +328,10 @@ export class Mounts {
   private trample(id: MountId, x: number, z: number): void {
     const { swarm, cues } = this.host;
     const wide = id === "swampBulwark";
+    const strong = id === "mountainBrute" ? STRIDES.mountainBrute : null;
     const reach = wide ? STRIDES.swampBulwark.reach : TRAMPLE.reach;
-    const shove = wide ? STRIDES.swampBulwark.shove : TRAMPLE.shove;
-    const force = TRAMPLE.damage * (1 + this.charge * STRIDES.armoredGiant.damage);
+    const shove = wide ? STRIDES.swampBulwark.shove : (strong?.shove ?? TRAMPLE.shove);
+    const force = TRAMPLE.damage * (strong?.damage ?? 1) * (1 + this.charge * STRIDES.armoredGiant.damage);
     const cos = Math.cos(this.heading);
     const sin = Math.sin(this.heading);
     if (this.struck.size > REMEMBER) this.struck.clear();
@@ -383,6 +384,7 @@ export class Mounts {
       this.fires.add(x, z, radius, this.now + seconds);
       cues?.emit("colossusEmber", x, z, radius, seconds);
     }
+    if (id === "elderTreant" && this.now >= this.stampAt) this.takeRoot(x, z);
     if (id !== "marbleColossus" || this.now < this.stampAt) return;
     const { every, radius, damage, root, shove } = STRIDES.marbleColossus;
     this.stampAt = this.now + every;
@@ -390,6 +392,15 @@ export class Mounts {
     swarm.forEachAliveInRadius(x, z, radius, (i) => {
       if (!this.hit(i, damage, shove, x, z)) swarm.root(i, this.now + root);
     });
+  }
+
+  /** 纏根: roots come up where it has trodden, and hold the crowd round it. */
+  private takeRoot(x: number, z: number): void {
+    const { every, radius, root } = STRIDES.elderTreant;
+    const { cues, swarm } = this.host;
+    this.stampAt = this.now + every;
+    cues?.emit("colossusRoots", x, z, radius, root);
+    swarm.forEachAliveInRadius(x, z, radius, (i) => swarm.root(i, this.now + root));
   }
 
   /** The ground it has set on fire burns on, also once it is gone. */

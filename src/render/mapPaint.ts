@@ -1,4 +1,6 @@
 import type { PixelArt } from "../content/icons";
+import { FOREST_TONES } from "../content/lands/forest/land";
+import { FROST_TONES } from "../content/lands/frost/land";
 import { COMPASS, LAND_GLYPHS, stopArt } from "../content/marchIcons";
 import { STAGES, type StageId } from "../content/stages";
 import { landAt, MAP_SHAPE, reachable, type Land, type Route, type Stop } from "../game/march/Route";
@@ -52,6 +54,8 @@ export const LAND_TONES: Readonly<Record<StageId, readonly [number, number, numb
   swamp: [98, 138, 78],
   heaven: [226, 176, 78],
   citadel: [140, 88, 130],
+  forest: FOREST_TONES,
+  frost: FROST_TONES,
 };
 const INK = "77, 58, 44";
 const RED = "176, 50, 34";

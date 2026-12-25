@@ -1,12 +1,27 @@
+import { readyIds } from "./coming";
 import { ENEMIES, type EnemyId } from "./enemies";
 import type { PixelArt } from "./icons";
+import { BLADE_DANCER_CREED, BLADE_DANCER_GENERAL, BLADE_DANCER_MOVE } from "./lands/forest/bosses";
+import {
+  DEMOLITION_MASTER_CREED,
+  DEMOLITION_MASTER_GENERAL,
+  DEMOLITION_MASTER_MOVE,
+} from "./lands/frost/bosses";
+import { STORY_ARRIVALS } from "./stages";
 
 /**
  * 降將: a stage's beaten mini-boss goes down on one knee and offers a choice: his treasure, or
  * himself. Whoever takes him into service has him at their side for the last battle, against the lord he
  * served until then. What he does is in game/generals, how it looks in render/GeneralView.
  */
-export type GeneralId = "deathKnight" | "abyssExecutioner" | "featheredChief" | "avenger" | "ogreMercenary";
+export type GeneralId =
+  | "deathKnight"
+  | "abyssExecutioner"
+  | "featheredChief"
+  | "avenger"
+  | "ogreMercenary"
+  | "bladeDancer"
+  | "demolitionMaster";
 
 export const GENERAL = {
   /** Seconds he takes to go down on his knee, and then waits for an answer. */
@@ -113,6 +128,10 @@ export const MOVES = {
     roots: [0.4, 0.5, 0.9],
     shove: 5,
   },
+  /** 五芒星舞: a star danced through the thick of them, line by line. */
+  bladeDancer: BLADE_DANCER_MOVE,
+  /** 連環炸藥: so many charges, one this often (s), into the thick of them. */
+  demolitionMaster: DEMOLITION_MASTER_MOVE,
 } as const;
 
 /** What each of them brings besides his arm. */
@@ -127,6 +146,10 @@ export const CREEDS = {
   avenger: { every: 2.5, radius: 3.6, damage: 1.2, shove: 8 },
   /** 戰利品: so much more experience from whoever he beats. */
   ogreMercenary: { loot: 0.6 },
+  /** 不停的舞: her blows follow each other in this share of the time. */
+  bladeDancer: BLADE_DANCER_CREED,
+  /** 引信未熄: whoever he fells goes off a moment later. */
+  demolitionMaster: DEMOLITION_MASTER_CREED,
 } as const;
 
 export interface GeneralDef {
@@ -182,9 +205,13 @@ export const GENERALS: Readonly<Record<GeneralId, GeneralDef>> = {
     lord: "archmage",
     line: "他們付得比你多。",
   },
+  bladeDancer: BLADE_DANCER_GENERAL,
+  demolitionMaster: DEMOLITION_MASTER_GENERAL,
 };
 
-export const GENERAL_IDS = Object.keys(GENERALS) as GeneralId[];
+export const GENERAL_IDS: readonly GeneralId[] = readyIds("generals", GENERALS);
+/** Those of the story's battlefields: on these, only they call the hero out. */
+export const STORY_GENERALS: readonly GeneralId[] = GENERAL_IDS.filter((id) => STORY_ARRIVALS.has(id));
 
 export const isGeneral = (id: EnemyId): id is GeneralId => id in GENERALS;
 

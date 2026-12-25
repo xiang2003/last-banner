@@ -25,6 +25,8 @@ const CAMP: Record<StageId, Picks> = {
   swamp: "veteran",
   heaven: "conqueror",
   citadel: "royal",
+  forest: "royal",
+  frost: "royal",
 };
 
 const pool = new SimPool();

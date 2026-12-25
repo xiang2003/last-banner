@@ -1,4 +1,10 @@
+import { readyIds } from "./coming";
 import type { EnemyId } from "./enemies";
+import type { GroundPaint } from "../world/groundPaint";
+import type { BrambleDef } from "../game/forest/Brambles";
+import type { EldertreeDef } from "../game/forest/Eldertrees";
+import { FOREST } from "./lands/forest/land";
+import { FROST } from "./lands/frost/land";
 import {
   ABYSS_SCENERY,
   CITADEL_SCENERY,
@@ -43,6 +49,8 @@ export interface StageLook {
   specks: readonly [string, string];
   /** null: none lie about. */
   stones: { color: number; shape: "slab" | "shard" } | null;
+  /** What lies over the floor in broad patches (moss, leaves): it is then painted in one large tile. */
+  ground?: GroundPaint;
 }
 
 /**
@@ -153,6 +161,9 @@ export interface Stage {
   pools?: PoolDef;
   pillars?: PillarDef;
   banners?: BannerDef;
+  /** 千年古森: the great old trees, and the brambles between them. */
+  eldertrees?: EldertreeDef;
+  brambles?: BrambleDef;
 }
 
 const GRAVEYARD: Stage = {
@@ -527,7 +538,7 @@ const CITADEL: Stage = {
   },
 };
 
-export type StageId = "graveyard" | "abyss" | "swamp" | "heaven" | "citadel";
+export type StageId = "graveyard" | "abyss" | "swamp" | "heaven" | "citadel" | "forest" | "frost";
 /** In stage select order. */
 export const STAGES: Readonly<Record<StageId, Stage>> = {
   graveyard: GRAVEYARD,
@@ -535,11 +546,22 @@ export const STAGES: Readonly<Record<StageId, Stage>> = {
   swamp: SWAMP,
   heaven: HEAVEN,
   citadel: CITADEL,
+  forest: FOREST,
+  frost: FROST,
 };
-export const STAGE_IDS = Object.keys(STAGES) as StageId[];
+export const STAGE_IDS: readonly StageId[] = readyIds("stages", STAGES);
 export const DEFAULT_STAGE: StageId = "graveyard";
 /** Winning it for the first time ends the story. */
 export const LAST_STAGE: StageId = "citadel";
+/**
+ * The story's own battlefields, up to the last. What was promised or drawn when there were only these
+ * (今日軍令, 通天塔, achievements) goes by them, so that later lands change nothing about it.
+ */
+export const STORY_STAGES: readonly StageId[] = STAGE_IDS.slice(0, STAGE_IDS.indexOf(LAST_STAGE) + 1);
+/** Whoever arrives on them at a time of their own: their giants, aides, mini-bosses and masters. */
+export const STORY_ARRIVALS: ReadonlySet<EnemyId> = new Set(
+  STORY_STAGES.flatMap((id) => STAGES[id].events.map((ev) => ev.enemy)),
+);
 
 export function stageDef(id: StageId): Stage {
   return STAGES[id];

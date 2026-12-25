@@ -114,7 +114,8 @@ function enemyTile(id: EnemyId, stage: StageId, portraits: PortraitSource): Exhi
     picture,
     describe: (panel) => {
       const rank = def.boss ? "首領" : def.elite ? "菁英" : "";
-      const way = WAYS[def.behavior];
+      // An aide with a brain of its own is no master.
+      const way = def.behavior === "scripted" && !def.boss ? "施術" : WAYS[def.behavior];
       const sub = [stageDef(stage).name, rank, way].filter((w, k, all) => w && all.indexOf(w) === k);
       heading(panel, def.name, sub.join("・"), picture);
       const chips = el(panel, "div", "camp-chips");
