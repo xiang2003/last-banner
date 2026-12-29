@@ -33,6 +33,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "1.41.1",
+    date: "2026-12-30",
+    name: "倍速",
+    news: [
+      { art: MENU_ICONS.hurry, text: "營地解鎖頁可以買 1.5 倍速" },
+      { art: MENU_ICONS.gallop, text: "還有 2 倍速：戰場右上角或按 X" },
+      { art: MENU_ICONS.key, text: "修好解鎖頁缺圖，誤買的英雄退還戰功" },
+    ],
+  },
+  {
     version: "1.41.0",
     date: "2026-12-25",
     name: "千年古森",

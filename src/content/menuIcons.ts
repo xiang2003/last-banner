@@ -153,6 +153,40 @@ export const MENU_ICONS = {
     ],
     palette: { k: OUTLINE, b: 0xd8c8a4, r: 0xd83a3a },
   },
+  /** 1.5 倍速… */
+  hurry: {
+    rows: [
+      ".kkk.kkk.....",
+      "kgggkkggk....",
+      ".kgggkkggk...",
+      "..kgggkkggk..",
+      "...kgggkkggk.",
+      "....kgggkkggk",
+      "...khhhkkhhk.",
+      "..khhhkkhhk..",
+      ".khhhkkhhk...",
+      "khhhkkhhk....",
+      ".kkk.kkk.....",
+    ],
+    palette: { k: OUTLINE, g: 0xffd878, h: 0xd89a3a },
+  },
+  /** …and 2 倍速. */
+  gallop: {
+    rows: [
+      ".kkk.kkk.kkk.....",
+      "kgggkkggkkggk....",
+      ".kgggkkggkkggk...",
+      "..kgggkkggkkggk..",
+      "...kgggkkggkkggk.",
+      "....kgggkkggkkggk",
+      "...khhhkkhhkkhhk.",
+      "..khhhkkhhkkhhk..",
+      ".khhhkkhhkkhhk...",
+      "khhhkkhhkkhhk....",
+      ".kkk.kkk.kkk.....",
+    ],
+    palette: { k: OUTLINE, g: 0xffd878, h: 0xd89a3a },
+  },
   tent: {
     rows: [
       ".....k.....",

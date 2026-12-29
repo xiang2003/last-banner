@@ -193,8 +193,8 @@ interface UnlockDef {
 const noBoost = () => {};
 
 /**
- * One-time purchases: the draft tools and the heroes. New stages and modes join this list as they
- * arrive.
+ * One-time purchases: the draft tools, the heroes, and how fast a battle may go (see speeds.ts). New
+ * stages and modes join this list as they arrive.
  */
 export const UNLOCKS = {
   paladin: {
@@ -272,10 +272,23 @@ export const UNLOCKS = {
     condition: { text: "需要：擊敗巫妖王一次", met: (f: ProgressFacts) => f.wins > 0 },
     apply: (b: RunBoosts) => (b.banishes += 2),
   },
+  hurry: {
+    name: "1.5 倍速",
+    text: "戰場上多一顆速度鈕，在暫停鈕旁邊（或按 X）：1 倍與 1.5 倍隨時切換",
+    cost: 100,
+    apply: noBoost,
+  },
+  gallop: {
+    name: "2 倍速",
+    text: "速度鈕多一檔 2 倍速（或按 X 切換）。敵人也一樣快，獎勵不變",
+    cost: 200,
+    apply: noBoost,
+  },
 } as const satisfies Record<string, UnlockDef>;
 
 export type UnlockId = keyof typeof UNLOCKS;
-export const UNLOCK_IDS = Object.keys(UNLOCKS) as UnlockId[];
+/** (A hero who is still to come is not for sale.) */
+export const UNLOCK_IDS: readonly UnlockId[] = readyIds("heroes", UNLOCKS);
 
 export function armoryDef(id: ArmoryId): ArmoryDef {
   return ARMORY[id];

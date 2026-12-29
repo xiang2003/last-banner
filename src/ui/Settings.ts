@@ -11,6 +11,8 @@ export interface SettingsData {
   effects: number;
   /** Power saver: at most 60 frames a second and half the pixel-effect budget (phones). */
   saver: boolean;
+  /** 倍速: how fast battles go, among the speeds bought in the camp (see Pace). */
+  speed: number;
 }
 
 export const DEFAULT_SETTINGS: SettingsData = {
@@ -20,6 +22,7 @@ export const DEFAULT_SETTINGS: SettingsData = {
   shake: true,
   effects: 1,
   saver: false,
+  speed: 1,
 };
 
 /** Fainter than this, one would no longer see what one's skills do. */
@@ -65,6 +68,7 @@ export class Settings {
       if (typeof saved.muted === "boolean") this.data.muted = saved.muted;
       if (typeof saved.shake === "boolean") this.data.shake = saved.shake;
       if (typeof saved.saver === "boolean") this.data.saver = saved.saver;
+      if (typeof saved.speed === "number" && Number.isFinite(saved.speed)) this.data.speed = saved.speed;
     } catch {
       // Unreadable storage (private mode, bad JSON): keep the defaults.
     }

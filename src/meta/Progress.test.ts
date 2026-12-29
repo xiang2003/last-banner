@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { ARMORY, ARMORY_IDS, MERIT, NO_BOOSTS, UNLOCKS, boostsFor, openingDraft } from "../content/armory";
+import {
+  ARMORY,
+  ARMORY_IDS,
+  MERIT,
+  NO_BOOSTS,
+  UNLOCKS,
+  UNLOCK_IDS,
+  boostsFor,
+  openingDraft,
+  type UnlockId,
+} from "../content/armory";
 import { FACTIONS, SOLDIERS } from "../content/army";
 import { COLOSSUS_IDS } from "../content/colossi";
 import { GENERAL_IDS } from "../content/generals";
@@ -327,6 +337,14 @@ describe("Progress", () => {
 });
 
 describe("readSave", () => {
+  it("gives the merit back for a hero who was sold before he was there", () => {
+    const early = (Object.keys(UNLOCKS) as UnlockId[]).filter((id) => !UNLOCK_IDS.includes(id));
+    const paid = early.reduce((sum, id) => sum + UNLOCKS[id].cost, 0);
+    const save = readSave({ ...emptySave(), merit: 10, unlocked: ["paladin", ...early] })!;
+    expect(save.merit).toBe(10 + paid);
+    expect(save.unlocked).toEqual(["paladin"]);
+  });
+
   it("reads a save from before the opening drafts: neither line bought, the rest kept", () => {
     const store = memoryStore({
       "lastBanner.save": JSON.stringify({ version: 1, merit: 500, armory: { vigor: 2, herald: 1 } }),
