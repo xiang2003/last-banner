@@ -3,6 +3,7 @@ import { FACTIONS, FACTION_IDS, SOLDIERS, type FactionId, type SoldierId } from 
 import {
   ARMORY_IDS,
   MERIT,
+  UNLOCKS,
   UNLOCK_IDS,
   armoryDef,
   boostsFor,
@@ -275,6 +276,9 @@ export function readSave(raw: unknown): SaveData | null {
     }
   }
   save.unlocked = known(data.unlocked, UNLOCK_IDS);
+  // (1.41.0 sold a hero who was not there yet: the merit comes back.)
+  for (const id of known(data.unlocked, Object.keys(UNLOCKS) as UnlockId[]))
+    if (!UNLOCK_IDS.includes(id)) save.merit += unlockDef(id).cost;
   if (STAGE_IDS.includes(data.stage as StageId)) save.stage = data.stage as StageId;
   const records = (typeof data.records === "object" && data.records) as Record<string, unknown> | false;
   if (records)

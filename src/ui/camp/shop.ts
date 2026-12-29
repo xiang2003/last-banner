@@ -72,9 +72,16 @@ function armoryTile({ progress, buy }: Shop, id: ArmoryId): Exhibit {
   };
 }
 
-const TOOL_ART: Partial<Record<UnlockId, PixelArt>> = { reroll: MENU_ICONS.dice, banish: MENU_ICONS.banish };
+/** What is sold there besides heroes. */
+export const TOOL_ART: Partial<Record<UnlockId, PixelArt>> = {
+  reroll: MENU_ICONS.dice,
+  banish: MENU_ICONS.banish,
+  hurry: MENU_ICONS.hurry,
+  gallop: MENU_ICONS.gallop,
+};
+const FASTER: ReadonlySet<UnlockId> = new Set<UnlockId>(["hurry", "gallop"]);
 
-/** 解鎖: heroes and draft tools, bought once. */
+/** 解鎖: heroes, draft tools and faster battles, bought once. */
 export function unlockShelves(shop: Shop): Shelf[] {
   return [{ exhibits: UNLOCK_IDS.map((id) => unlockTile(shop, id)) }];
 }
@@ -104,7 +111,7 @@ function unlockTile({ progress, portraits, buy }: Shop, id: UnlockId): Exhibit {
     },
     describe: (panel) => {
       if (hero) panel.dataset.faction = heroDef(hero).emblem;
-      heading(panel, name, hero ? "英雄" : "每局可用", picture);
+      heading(panel, name, hero ? "英雄" : FASTER.has(id) ? "隨時切換" : "每局可用", picture);
       el(panel, "div", "camp-text", def.text);
       if (have) return finished(panel, "已解鎖");
       if (!open) return need(panel, def.condition!.text);

@@ -103,6 +103,7 @@ import { EndingScreen } from "./ui/EndingScreen";
 import { GAME_OVER_DELAY, GameUi, recruitsIn } from "./ui/GameUi";
 import { HeroSelect } from "./ui/HeroSelect";
 import { LoadingScreen } from "./ui/LoadingScreen";
+import { Pace } from "./ui/Pace";
 import { padInHand, PadControl, rumble } from "./ui/PadControl";
 import { ScrollView } from "./ui/ScrollView";
 import { keepOffline } from "./offline";
@@ -117,6 +118,7 @@ import type { Bounty } from "./content/bounties";
 import { TutorialView } from "./ui/TutorialView";
 import { createGround, SCATTER_EXTENT } from "./world/Ground";
 import { buildScenery, loadSceneryModels, planScenery } from "./world/Scenery";
+import { inSteps } from "./util/inSteps";
 import { seededRng } from "./util/rng";
 
 const STILL: MoveVector = { x: 0, z: 0 };
@@ -885,6 +887,14 @@ async function main(): Promise<void> {
   );
   pause.onRetreat = () => session.retreat();
   ui.onPause = () => pause.toggle();
+  const pace = new Pace(settings, (id) => progress.data.unlocked.includes(id));
+  // (Another world goes at its own pace: one has to keep time with its drums.)
+  ui.speed = () => (pace.open && !session.rift.inside ? pace.rate : null);
+  ui.onSpeed = () => {
+    if (mode !== "run" || pause.paused || session.state !== "playing" || ui.speed?.() === null) return;
+    pace.next();
+    sfx.play("uiMove");
+  };
   const board = new BountyBoard(app, progress, portraits, sfx);
   const title = new TitleScreen(
     app,
@@ -1008,6 +1018,7 @@ async function main(): Promise<void> {
   input.onPress("KeyT", () => {
     if (mode === "run" && session.state === "playing") session.tower.ask();
   });
+  input.onPress("KeyX", () => ui.onSpeed?.());
   input.onPress("KeyF", () => {
     if (mode === "run" && !pause.paused) session.colossus.call();
   });
@@ -1209,7 +1220,10 @@ async function main(): Promise<void> {
 
     // A hit-stop freezes the world (and its effects); shake and the camera keep real time.
     const frozen = pause.paused || mode !== "run";
-    const simDt = frozen ? 0 : hitStop.step(dt);
+    const realStep = frozen ? 0 : hitStop.step(dt);
+    // 倍速: the battle and what is seen of it go faster; menus, sounds and the hit-stop keep real time.
+    const speed = mode === "run" ? (ui.speed?.() ?? 1) : 1;
+    const simDt = realStep * speed;
     if (mode === "run" && autoplay) {
       if (session.state === "levelup" && inReach(session.offers)) session.choose(bot.pick(session));
       bot.steer(session, swarm, gems, move, simDt || BOT_STEP);
@@ -1221,13 +1235,15 @@ async function main(): Promise<void> {
     felt = hero.hp;
     profile.begin();
     // (In the camp the hero goes by the camp's own rules.)
-    if (!campground.inside)
-      session.update(simDt, mode !== "run" ? STILL : autoplay ? move : input.read(move));
+    if (!campground.inside) {
+      const goes = mode !== "run" ? STILL : autoplay ? move : input.read(move);
+      inSteps(simDt, (step) => session.update(step, goes));
+    }
     profile.mark("sim");
     // The keys are told while a run begins; after that the line is only in the way.
     hint.classList.toggle("told", mode === "run" && session.elapsed > HINT_SECONDS);
-    feel.update(session.state === "levelup" ? 0 : simDt, hero.position.x, hero.position.z);
-    fxPool.update(hitStop.frozen || frozen ? 0 : dt);
+    feel.update(session.state === "levelup" ? 0 : realStep, hero.position.x, hero.position.z);
+    fxPool.update(hitStop.frozen || frozen ? 0 : dt * speed);
     profile.mark("feel");
     const { ploys } = session;
     models.update(
@@ -1275,7 +1291,7 @@ async function main(): Promise<void> {
         hero.position.z,
       );
     if (mode === "run") {
-      omenView.update(pause.paused ? 0 : dt, time.value, hero.position.x, hero.position.z);
+      omenView.update(pause.paused ? 0 : dt * speed, time.value, hero.position.x, hero.position.z);
       ployView.update(time.value, hero.position.x, hero.position.z);
       if (session.ploys.id === "fort" && !lutist) {
         lutist = true;
@@ -1317,7 +1333,7 @@ async function main(): Promise<void> {
     if (frozen) shake.clear();
     else shake.update(dt);
     follow.setShake(shake.x, shake.y);
-    follow.update(session.rift.sight ?? hero.position, dt);
+    follow.update(session.rift.sight ?? hero.position, dt * speed);
     riftView.stage(follow.camera.position.x);
     const { x: groundX, z: groundZ } = ground.object.position;
     ground.follow(hero.position.x - groundX, hero.position.z - groundZ);

@@ -236,6 +236,21 @@ body {
   border-color: var(--ui-gold);
 }
 
+/* 倍速, once it was bought: lit up while the battle goes faster than it would. */
+.ui-speed-button {
+  width: 46px;
+  margin-right: 6px;
+  color: #e8e2cf;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ui-speed-button.on {
+  border-color: var(--ui-gold);
+  color: var(--ui-gold);
+}
+
 .ui-timer {
   text-align: center;
   font-size: 24px;

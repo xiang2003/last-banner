@@ -186,6 +186,12 @@ export class GameUi {
   private readonly pauseButton: HTMLButtonElement;
   /** The pause button was pressed (main opens the pause menu). */
   onPause?: () => void;
+  private readonly speedButton: HTMLButtonElement;
+  private readonly speedText: HTMLSpanElement;
+  /** The speed button was pressed (main goes on to the next speed). */
+  onSpeed?: () => void;
+  /** 倍速: the speed now, or null while there is none to pick. */
+  speed?: () => number | null;
   private readonly bossBar: HTMLDivElement;
   private readonly bossName: HTMLSpanElement;
   private readonly bossFill: HTMLDivElement;
@@ -304,6 +310,9 @@ export class GameUi {
     this.timer = el(row, "span", "ui-timer");
     // Touch screens have no Esc: the pause menu (and the retreat in it) needs a button.
     const right = el(row, "span", "ui-row-right");
+    this.speedButton = button(right, "ui-pause-button ui-speed-button", "", () => this.onSpeed?.());
+    this.speedText = el(this.speedButton, "span", "");
+    this.speedButton.title = "速度（X）";
     this.pauseButton = button(right, "ui-pause-button", "", () => this.onPause?.());
     // Two bars drawn in CSS, so the icon does not depend on a font having the glyph.
     el(this.pauseButton, "span", "ui-pause-bar");
@@ -524,6 +533,12 @@ export class GameUi {
 
     this.updateArmy();
     this.pauseButton.style.visibility = s.state === "playing" ? "visible" : "hidden";
+    const speed = s.state === "playing" ? (this.speed?.() ?? null) : null;
+    this.speedButton.style.display = speed === null ? "none" : "";
+    if (speed !== null) {
+      this.set(this.speedText, "speed", `${speed}×`);
+      this.speedButton.classList.toggle("on", speed > 1);
+    }
 
     this.levelUp.style.display = s.state === "levelup" ? "flex" : "none";
     if (s.state === "levelup" && this.shownOffers !== s.offers) this.renderCards();

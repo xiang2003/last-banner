@@ -6,7 +6,7 @@ export type PadScene = "field" | "walk" | "draft" | "pause" | "menu";
 
 /** The key each button stands for, where it is not for the menus' marked button. */
 const KEYS: Readonly<Record<PadScene, Partial<Record<PadButton, string>>>> = {
-  field: { a: "Space", x: "KeyF", y: "KeyT", start: "Escape" },
+  field: { a: "Space", b: "KeyX", x: "KeyF", y: "KeyT", start: "Escape" },
   walk: { a: "KeyE", b: "Escape", start: "Enter" },
   draft: { x: "KeyR", y: "KeyB", start: "Enter" },
   pause: { b: "Escape", start: "Escape" },
