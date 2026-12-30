@@ -57,6 +57,10 @@ export const SILKS: Readonly<Record<StageId, readonly [string, string]>> = {
   frost: FROST_SILK,
 };
 
+/** 鏡中擂台 lies in no land: the silk is of the mirror's own bronze, and the hills are hardly there. */
+export const RING_SILK = ["#1d3f4a", "#7a5a2c"] as const;
+const RING_HILLS = "70, 104, 112";
+
 /** What is written on it besides the scenes. */
 export interface ScrollFacts {
   hero: HeroId;
@@ -69,6 +73,8 @@ export interface ScrollFacts {
   date: Date;
   /** A march: whose seat it led to, and the stops left behind. */
   march?: { goal: StageId; stops: number };
+  /** 鏡中擂台: so many rounds won. */
+  arena?: { rounds: number };
   /** The banner they carried, if it was sewn in the camp (its code). */
   banner?: string;
 }
@@ -248,16 +254,15 @@ export function paintScroll({ facts, leaves }: Tale<HTMLCanvasElement>, scale = 
   ctx.imageSmoothingEnabled = false;
   ctx.scale(scale, scale);
   const seed = Math.floor(facts.seconds * 7 + facts.kills);
-  ground(ctx, long, SILKS[facts.stage], seed);
-  hills(ctx, long, HILLS[facts.stage], seed);
+  const { march, arena } = facts;
+  ground(ctx, long, arena ? RING_SILK : SILKS[facts.stage], seed);
+  hills(ctx, long, arena ? RING_HILLS : HILLS[facts.stage], seed);
 
   let right = long - END;
-  const { march } = facts;
   const title = march ? `遠征${STAGES[march.goal].name}` : scrollTitle(STAGES[facts.stage].name);
-  column(ctx, title, right - 58, SILK + 26, 46);
-  const how = march
-    ? `走過${inWords(march.stops)}站`
-    : `${facts.rank > 0 ? `${inWords(facts.rank)}階戰旗` : ""}${facts.endless ? "無盡" : ""}`;
+  column(ctx, arena ? "鏡中擂台" : title, right - 58, SILK + 26, 46);
+  const flags = `${facts.rank > 0 ? `${inWords(facts.rank)}階戰旗` : ""}${facts.endless ? "無盡" : ""}`;
+  const how = march ? `走過${inWords(march.stops)}站` : arena ? `贏得${inWords(arena.rounds)}回合` : flags;
   const { name } = heroDef(facts.hero);
   column(ctx, name, right - 118, SILK + 44, 24);
   if (how) column(ctx, how, right - 118, SILK + 64 + name.length * 26, 18, RED);

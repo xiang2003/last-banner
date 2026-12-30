@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ACHIEVEMENTS } from "./achievements";
 import { LINES, rollAffixes } from "./affixes";
 import { affixArt, TURN_ICONS } from "./affixIcons";
+import * as arenaIcons from "./arenaIcons";
 import { SYNERGY_IDS } from "./army";
 import { BLESSING_ICONS, BOOST_ICONS, CURSE_ICONS } from "./cardIcons";
 import { ENEMIES } from "./enemies";
@@ -50,6 +51,13 @@ describe("icons", () => {
 
   it("every stratagem, the fan and the bag are drawn well", () => {
     expect([PLOY_ICONS, { FAN_ICON, BAG_ICON }].flatMap(flawsOf)).toEqual([]);
+  });
+
+  it("the ring's drawings are well-formed", () => {
+    const { VOW_ICONS, PRIZE_ICONS, GIFT_ICONS, TIER_ICONS } = arenaIcons;
+    const { ARENA_ICON, LAUREL_ICON, CROWN_OF_LAUREL, CROWD_ICON } = arenaIcons;
+    expect(flawsOf({ ARENA_ICON, LAUREL_ICON, CROWN_OF_LAUREL, CROWD_ICON })).toEqual([]);
+    expect([VOW_ICONS, PRIZE_ICONS, GIFT_ICONS, TIER_ICONS].flatMap(flawsOf)).toEqual([]);
   });
 
   it("every 質變 has a drawing of its own, and every line a picture", () => {

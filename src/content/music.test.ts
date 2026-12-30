@@ -23,6 +23,10 @@ const ALL: (readonly [string, CompiledSong])[] = [
   ...ENDINGS,
 ];
 
+/** What is struck at each step of a bar, and how hard. */
+const struck = (bar: readonly ({ tone: number; accent: number } | null)[]): string[] =>
+  bar.map((s) => (s ? `${s.tone}:${s.accent}` : ""));
+
 describe("score notation", () => {
   it("reads chords by scale degree, with a raised third and a suspended fourth", () => {
     // D minor: Dm, A minor, A major, A sus4.
@@ -51,7 +55,7 @@ describe("score notation", () => {
 
 describe("the songs", () => {
   it("every battlefield has one of its own, and an unknown one still gets music", () => {
-    for (const id of STAGE_IDS) expect(Object.hasOwn(SONGS, id)).toBe(true);
+    for (const id of [...STAGE_IDS, "arena"]) expect(Object.hasOwn(SONGS, id)).toBe(true);
     expect(songFor("citadel")).toBe(SONGS.citadel);
     expect(songFor("nowhere")).toBe(SONGS.graveyard);
     expect(songFor("toString")).toBe(SONGS.graveyard);
@@ -60,9 +64,37 @@ describe("the songs", () => {
   it("the battlefields differ in key, scale and tempo", () => {
     // (A land without a song of its own borrows one.)
     const battles = [...new Set(Object.values(SONGS))].filter((song) => song !== SONGS.camp);
-    for (const key of ["root", "mode", "bpm"] as const) {
-      const allowed = key === "mode" ? battles.length - 1 : battles.length;
-      expect(new Set(battles.map((s) => s[key])).size).toBeGreaterThanOrEqual(allowed);
+    // There are only six scales.
+    const scales = Object.keys(SCALES).length;
+    for (const [key, least] of [
+      ["root", battles.length],
+      ["mode", Math.min(scales, battles.length)],
+      ["bpm", battles.length],
+    ] as const) {
+      expect(new Set(battles.map((s) => s[key])).size).toBeGreaterThanOrEqual(least);
+    }
+  });
+
+  it("the ring's is its own reflection: every bar of its drums, and its tunes over two phrases", () => {
+    const { main, final, parts } = compileSong(SONGS.arena);
+    for (const { part, bars } of parts) {
+      if (part.kind !== "drum" && part.kind !== "bass") continue;
+      // The first beat is the axis: what comes one step after it comes one step before the next.
+      for (const bar of bars.flat().map(struck)) expect([bar[0], ...bar.slice(1).toReversed()]).toEqual(bar);
+    }
+    const tunes = parts.filter(({ part }) => part.kind === "notes" && part.bars[0].length === 4);
+    expect(tunes.length).toBeGreaterThan(1);
+    for (const harmony of [main, final!]) {
+      for (const tune of tunes) {
+        const heard = (phrase: number): string[] =>
+          harmony.phrases[harmony.form[phrase]].flatMap((chord, bar) =>
+            tune.bars[phrase][bar].flatMap((s) =>
+              s ? [`${pitchOf(tune, chord, s.tone, s.passing)}:${s.length}`] : [],
+            ),
+          );
+        expect(heard(1)).toEqual(heard(0).toReversed());
+        expect(heard(3)).toEqual(heard(2).toReversed());
+      }
     }
   });
 

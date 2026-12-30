@@ -564,6 +564,11 @@ body {
   font-family: var(--ui-title);
 }
 
+/* The clock and the bosses' bars would show through behind the title. */
+.ended .ui-top {
+  visibility: hidden;
+}
+
 .ui-gameover .ui-modal-title {
   color: #ff6a5a;
 }

@@ -298,6 +298,13 @@ renderer.setAnimationLoop
     - 畫面與聲音：`src/ui/MarchHud.ts`（倒數旁的圖示與九個小點）、`src/ui/marchTrail.ts`（結算的一排站）、`src/render/marchSpectacles.ts`、`src/feel/marchResponses.ts`，樣式在 `src/march.css`。
     - 存檔：`SaveData.march`（`src/meta/march.ts`）記出征、完成、最遠與累計站數，以及上次是不是選遠征。
     - 模擬：`PlayJob.march`（走哪些戰場、偏好哪種站），`src/game/march.sim.test.ts`。
+  - 鏡中擂台：
+    - 規則：`src/content/arena.ts`（回合、彩頭、自縛、喝采、禮物、擂主的文字與數值，以及由種子排出對手的 `Lineup`）、`src/game/arena/`：`Arena` 是一局的流程（休息、關口、對戰、結束），`Crowd` 是觀眾，`ChampionBrain` 是最後的倒影（用 `STOLEN_ARTS` 出招，和宿敵同一套）。通天塔與擂台共用 `src/game/BossRing.ts`：誰站在台上、誰算首領、血條、英雄不能走出去。
+    - `Session` 只問 `ring`（通天塔或擂台，誰在進行就是誰），所以首領的行為、預警、血條不分場合。`RunMode.arena` 帶著自縛與擂主進來，`RunReport.arena` 帶著結果出去。
+    - 自動玩的走法在 `arenaBot.ts`；模擬是 `src/game/arena.sim.test.ts`。
+    - 畫面：`src/render/ArenaView.ts` 與 `src/render/arena/`（鏡面、看台、關口、禮物、倒影）。`mirrorPass.ts` 把攝影機翻到鏡面底下再畫一次，只畫角色與站在台上的東西（`signLayer.ts` 的招牌不進倒影）；台上只有幾個人，所以省電模式也照畫，只是看台少畫後排的影子。擂台有自己的鏡頭（`RING_SHOT`），`FollowCamera.sight` 讓首領指標照實際的鏡頭算。
+    - 特效與聲音：`arenaSpectacles.ts`、`arenaResponses.ts`；介面：`src/ui/arenaMode.ts`（選單卡片）、`ArenaHud.ts`（喝采、回合、關口）、`arenaUi.ts`（結算與營地），樣式在 `src/arena.css`。
+    - 存檔：`SaveData.arena`（`src/meta/arena.ts`）記場數、勝場、每位英雄的最佳、上次立下的與守過的自縛，以及擂主。
   - 亡者大軍（巫妖王的特性）：
     - 規則：`src/content/risen.ts`（數值）、`src/game/Risen.ts`（誰站起來、何時炸開、傷害記成 `risen`）。`src/game/Pack.ts` 是一群「站在英雄這邊、長得像小兵」的人形：追擊、出手、彼此隔開，異象「亡者倒戈」也用它。
     - 掛鉤：`HeroDef.raises` 打開；`Session` 在有人倒下時呼叫 `risen.fell()`；`EnemySwarm.lure` 讓附近的敵人改追亡者（只在場上有亡者時才掛上）。
@@ -442,7 +449,7 @@ pixelfx 是側面視角、畫在所有東西上面，所以只留給稀有時刻
 ### 配樂（`audio/music/`、`content/music.ts`）
 
 ```
-content/music.ts   樂譜（資料）：每個戰場一首 Song，加上營地與勝利、戰敗
+content/music.ts   樂譜（資料）：每個戰場一首 Song，加上擂台、營地與勝利、戰敗
 compile.ts         把文字記譜轉成查表（和弦、音高、每一步的起音）；格式錯誤會丟例外，測試抓得到
 mood.ts            Mood：經過時間、敵人數、精英／首領 → 戰況 0–5（有遲滯）；trackFor：畫面與狀態 → 哪一首
 Sequencer.ts       在音訊時鐘上一步一步走；升溫在下一小節、降溫在樂句結尾。純邏輯，不碰 Web Audio

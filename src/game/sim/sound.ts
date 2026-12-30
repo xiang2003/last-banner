@@ -26,7 +26,7 @@ export function flaws(session: Session): string[] {
   if (alive !== swarm.alive) found.push(`${alive} enemies live, ${swarm.alive} are counted`);
   for (const s of session.army.list)
     numbers(`${s.type} ${s.uid}`, { x: s.position.x, z: s.position.z, hp: s.hp });
-  if (!session.tower.inside && session.time - session.elapsed > STILL)
+  if (!session.ring.inside && session.time - session.elapsed > STILL)
     found.push(`the clock stands at ${session.elapsed.toFixed(0)}s, after ${session.time.toFixed(0)}s`);
   return found;
 }

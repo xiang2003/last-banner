@@ -5,6 +5,7 @@ import { LEGACY } from "../content/legacy";
 import type { StopKind } from "../content/march";
 import { PLOYS } from "../content/ploys";
 import { DREAM } from "../content/rifts";
+import { towardRing } from "./arena/arenaBot";
 import type { EnemySwarm } from "./EnemySwarm";
 import type { Gems } from "./Gems";
 import { recipesInReach } from "./fusion";
@@ -434,6 +435,14 @@ function steer(
     if (scheme.off < THERE) move.x = move.z = 0;
     else if (scheme.off < MOUNT_NEAR) [move.x, move.z] = scheme.way;
     else makeFor(scheme.way, hero, swarm, move, PLOY_WILL);
+    return;
+  }
+  // 鏡中擂台: up to whoever it will fight next, or to what has been thrown in.
+  const ring = towardRing(session, swarm);
+  if (ring) {
+    const d = Math.hypot(ring[0], ring[1]);
+    if (d < THERE) move.x = move.z = 0;
+    else makeFor([ring[0] / d, ring[1] / d], hero, swarm, move);
     return;
   }
   if (gathers(session, swarm)) {

@@ -10,6 +10,7 @@ import type { WayCue } from "./army/ways/wayCues";
 import type { InkCue } from "./weapons/inkCues";
 import type { SkyCue } from "./weapons/skyCues";
 import type { OmenCue } from "./omens/omenCues";
+import type { ArenaCue } from "./arena/arenaCues";
 import type { MarchCue } from "./march/marchCues";
 import type { ForestCue } from "./forest/forestCues";
 import type { PloyCue } from "./ploys/ployCues";
@@ -410,6 +411,7 @@ export type CueName =
   | OmenCue
   | PloyCue
   | MarchCue
+  | ArenaCue
   | RiftCue
   | ColossusCue
   | MountCue

@@ -33,14 +33,20 @@ export class RisenView {
     if (!this.risen.raises || Math.abs(now - this.looked) < 0.5) return false;
     this.looked = now;
     const { swarm, ready } = this;
-    let more = false;
+    const { last } = this.risen;
+    let more = last >= 0 && this.shape(last);
     for (let i = 0; i < swarm.count; i++) {
       const kind = swarm.kind[i];
-      if (ready.has(kind) || !swarm.common(i) || !this.crowd.prepare(kind)) continue;
-      ready.add(kind);
-      more = true;
+      if (!ready.has(kind) && swarm.common(i) && this.shape(kind)) more = true;
     }
     return more;
+  }
+
+  /** Have the shape of `kind` ready; true when it is a new one. */
+  private shape(kind: number): boolean {
+    if (this.ready.has(kind) || !this.crowd.prepare(kind)) return false;
+    this.ready.add(kind);
+    return true;
   }
 
   update(now: number, hidden: boolean): void {

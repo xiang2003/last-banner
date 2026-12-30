@@ -1,6 +1,7 @@
 import { KEG, KEG_HINT, KEG_NEWS, kegDamage, kegEvery, linkMul, linkReach } from "../../content/sapper";
 import { deriveSeed, seededRng, type Rng } from "../../util/rng";
 import type { Soldier } from "../army/Soldier";
+import type { Floor } from "../BossRing";
 import type { CueName, Cues } from "../cues";
 import type { DamageMeter } from "../DamageMeter";
 import type { EnemySwarm } from "../EnemySwarm";
@@ -13,8 +14,8 @@ export interface KegHost {
   army?: { readonly list: readonly Soldier[] };
   cues?: Cues;
   meter: DamageMeter;
-  /** 通天塔: where its floor lies, while the hero stands on it. */
-  tower?: { readonly inside: boolean; readonly x: number; readonly z: number; readonly radius: number };
+  /** 通天塔, 鏡中擂台: where the floor lies, while the hero stands on one. */
+  floor?: Floor;
   /** HP of a common (1×) enemy now. */
   baseHp(): number;
   level(): number;
@@ -122,7 +123,7 @@ export class Kegs {
   private due = 0;
   private source = "";
   private rng: Rng = seededRng(1);
-  private inTower = false;
+  private indoors = false;
   private towerIn = 0;
   private helpIn = 0;
   /** The quarters of its life every boss has left, by uid. */
@@ -156,7 +157,7 @@ export class Kegs {
     this.source = source;
     this.rng = seededRng(deriveSeed(seed, "kegs"));
     this.t = this.due = this.bursts = this.longest = 0;
-    this.inTower = this.hinted = false;
+    this.indoors = this.hinted = false;
     this.news = 0;
     this.quarters.clear();
     this.clear();
@@ -231,7 +232,7 @@ export class Kegs {
     this.large[k] = large ? 1 : 0;
     this.since[k] = this.t;
     this.at[k] = Infinity;
-    if (this.host.tower?.inside) this.fence(k);
+    if (this.host.floor?.inside) this.fence(k);
     this.host.cues?.emit("kegDrop", this.x[k], this.z[k], this.wide(k));
     return true;
   }
@@ -265,12 +266,12 @@ export class Kegs {
 
   /** What only goes on while the hero does. */
   private live(dt: number): void {
-    const { meter, tower } = this.host;
+    const { meter, floor } = this.host;
     meter.tick("trait", this.source, dt);
-    const inTower = tower?.inside ?? false;
-    if (inTower !== this.inTower) this.clear();
-    this.inTower = inTower;
-    if (inTower) this.supply(dt);
+    const indoors = floor?.inside ?? false;
+    if (indoors !== this.indoors) this.clear();
+    this.indoors = indoors;
+    if (indoors) this.supply(dt);
     this.help(dt);
     this.kick(dt);
     this.inform();
@@ -346,7 +347,7 @@ export class Kegs {
   }
 
   private roll(k: number, dt: number): void {
-    const { swarm, tower } = this.host;
+    const { swarm, floor } = this.host;
     const { drag, stops } = KEG.kick;
     const v = Math.hypot(this.vx[k], this.vz[k]);
     const slower = Math.max(0, v - drag * dt);
@@ -359,7 +360,7 @@ export class Kegs {
     this.hitZ = this.z[k];
     this.struckBig = false;
     swarm.forEachAliveInRadius(this.hitX, this.hitZ, this.wide(k), this.bump);
-    const wall = tower?.inside === true && this.fence(k);
+    const wall = floor?.inside === true && this.fence(k);
     if (slower <= stops || this.struckBig || wall) this.at[k] = this.t;
   }
 
@@ -392,15 +393,15 @@ export class Kegs {
 
   /** Hold keg `k` inside the tower's floor. True when it has come to its edge. */
   private fence(k: number): boolean {
-    const { tower } = this.host;
-    if (!tower) return false;
-    const dx = this.x[k] - tower.x;
-    const dz = this.z[k] - tower.z;
+    const { floor } = this.host;
+    if (!floor) return false;
+    const dx = this.x[k] - floor.x;
+    const dz = this.z[k] - floor.z;
     const d = Math.hypot(dx, dz);
-    const most = tower.radius - this.wide(k);
+    const most = floor.radius - this.wide(k);
     if (d <= most) return false;
-    this.x[k] = tower.x + (dx / d) * most;
-    this.z[k] = tower.z + (dz / d) * most;
+    this.x[k] = floor.x + (dx / d) * most;
+    this.z[k] = floor.z + (dz / d) * most;
     return true;
   }
 

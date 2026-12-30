@@ -15,6 +15,7 @@ import {
   type SoldierId,
 } from "./content/army";
 import { bonusOf } from "./content/affixes";
+import { ARENA } from "./content/arena";
 import type { RunBoosts } from "./content/armory";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { dailyBoosts, dayKey } from "./content/daily";
@@ -23,7 +24,7 @@ import { ENEMIES, ENEMY_INDEX, type EnemyId } from "./content/enemies";
 import { DYES, readBlazon } from "./content/heraldry";
 import { HERO_IDS, heroDef, type HeroId } from "./content/heroes";
 import { secretClearings } from "./content/secrets";
-import { BOSS_SUMMONS, stageEnemies } from "./content/stageEnemies";
+import { BOSS_SUMMONS, stageEnemies, withCalled } from "./content/stageEnemies";
 import type { TowerBossId } from "./content/tower";
 import { RIFT, RIFTS, type RiftId } from "./content/rifts";
 import { DEFAULT_STAGE, STAGES, type StageId, type StageLook } from "./content/stages";
@@ -61,6 +62,8 @@ import { groundTaken } from "./game/forest/taken";
 import { frostTaken } from "./game/frost/taken";
 import { FrostView } from "./render/frost/FrostView";
 import { TowerView, VOID } from "./render/TowerView";
+import { ARENA_LIGHT, ArenaView, NIGHT, RING_GATES, RING_LEAN, RING_SHOT } from "./render/ArenaView";
+import { drawMirrored } from "./render/arena/mirrorPass";
 import { OmenView } from "./render/OmenView";
 import { ColossusView } from "./render/ColossusView";
 import { Campground } from "./render/camp/Campground";
@@ -117,6 +120,7 @@ import { keepOffline } from "./offline";
 import { PauseMenu } from "./ui/PauseMenu";
 import { Settings, type SettingsData } from "./ui/Settings";
 import { StageSelect } from "./ui/StageSelect";
+import { arenaMode, ringCard } from "./ui/arenaMode";
 import { marchMode } from "./ui/marchMode";
 import { TitleScreen } from "./ui/TitleScreen";
 import { BountyBoard } from "./ui/BountyBoard";
@@ -188,6 +192,8 @@ declare global {
         hero?: HeroId;
         stage?: StageId;
         endless?: boolean;
+        /** `{ arena: { vows: [], champion: null } }` for the ring, and so on. */
+        run?: Partial<RunMode>;
         keep?: boolean;
       }): Promise<BenchResult>;
       scene: THREE.Scene;
@@ -278,13 +284,16 @@ async function main(): Promise<void> {
   /** Each stage's scenery, built the first time it is fought on. */
   const sceneries = new Map<StageId, THREE.Object3D>();
   let dressed: StageId | null = null;
-  /** Sky, light and floor. */
-  const dress = (look: StageLook) => {
+  const light = (look: Pick<StageLook, "sky" | "ambient" | "sun">) => {
     skyView.rest();
     sky.setHex(look.sky);
     ambient.color.setHex(look.ambient[0]);
     ambient.groundColor.setHex(look.ambient[1]);
     sun.color.setHex(look.sun);
+  };
+  /** Sky, light and floor. */
+  const dress = (look: StageLook) => {
+    light(look);
     ground.use(look);
   };
   /** Light, floor and scenery for a stage. */
@@ -546,6 +555,61 @@ async function main(): Promise<void> {
     if (inside) dress(session.stage.look);
     follow.snapTo(hero.position);
   };
+  // 鏡中擂台: the whole run is fought there, and nothing of any battlefield is to be seen.
+  const arenaView = new ArenaView(session.arena, swarm, models);
+  scene.add(arenaView.group, arenaView.reflected);
+  session.arena.ready = (ids) => withCalled(ids).every((id) => assets.hasEnemy(id));
+  /** Whoever may be needed in the ring next. */
+  const ringNeeds = () =>
+    withCalled([...session.arena.coming, ...(session.risen.raises ? [ARENA.bones] : [])]);
+  /** Who is seen in its floor. */
+  const mirrored = new Set<THREE.Object3D>([
+    arenaView.reflected,
+    hero.object,
+    swarm.group,
+    models.group,
+    army.group,
+    risenView.group,
+    kegView.group,
+    dancerView.group,
+    colossusView.group,
+  ]);
+  const eye = { x: 0, z: 0 };
+  /** Where the camera looks: at the hero, in the ring a little toward its middle. */
+  const lookAt = () => {
+    const { x, z } = hero.position;
+    if (!session.arena.inside) return session.rift.sight ?? hero.position;
+    const there = session.arena.phase === "gates" ? RING_GATES : 0;
+    [eye.x, eye.z] = [x * RING_LEAN, z * RING_LEAN + there];
+    return eye;
+  };
+  /** The fight as it is now. */
+  const draw = () => {
+    const { arena } = session;
+    if (!arena.inside) return renderer.render(scene, follow.camera);
+    // (In the last round the hero's own reflection has stepped out of the floor.)
+    if (arena.last) mirrored.delete(hero.object);
+    else mirrored.add(hero.object);
+    drawMirrored(renderer, scene, follow.camera, mirrored, arenaView.turned);
+  };
+  const stepIntoRing = () => {
+    const { arena } = session;
+    if (!arena.inside) return;
+    outside.visible = false;
+    const scenery = sceneries.get(dressed!);
+    if (scenery) scenery.visible = false;
+    light(ARENA_LIGHT);
+    scene.background = NIGHT;
+    follow.frame(RING_SHOT);
+    follow.snapTo(hero.position);
+    // Whoever holds the ring; as long as nobody does, the hero as they are.
+    const { hero: holder } = arena.holder;
+    arenaView.wear(heroAsset);
+    if (holder)
+      void assets.loadHero(holder).then(() => {
+        if (arena.holder.hero === holder) arenaView.wear(assets.hero(holder));
+      });
+  };
   // 異界裂縫: another floor, light and scenery, far off from the battlefield.
   const riftView = new RiftView(session.rift, swarm, hero);
   scene.add(riftView.group);
@@ -596,6 +660,7 @@ async function main(): Promise<void> {
     const scenery = sceneries.get(dressed!);
     if (scenery) scenery.visible = true;
     ground.object.position.set(0, 0, 0);
+    follow.frame(null);
     dress(STAGES[dressed!].look);
   };
   const campground = new Campground({
@@ -632,7 +697,10 @@ async function main(): Promise<void> {
     shake.clear();
     hitStop.clear();
     // Already in for a run started from the menus; a restart from the console may change stage.
-    assets.wantEnemies(needsOf(session.heroId, session.stageId, session.endless, session.march.on).enemies);
+    const away = session.march.on || session.arena.inside;
+    assets.wantEnemies(needsOf(session.heroId, session.stageId, session.endless, away).enemies);
+    if (session.arena.inside) assets.wantEnemies(ringNeeds());
+    stepIntoRing();
   };
   // 遠征: on to another battlefield. Whoever can come to the stops after this one is fetched meanwhile.
   session.onMarch = () => {
@@ -682,12 +750,13 @@ async function main(): Promise<void> {
     inMenus(hero.object);
   };
 
-  /** What a run has to have loaded before it starts. */
-  const needsOf = (id: HeroId, stageId: StageId, endless: boolean, march = false): RunNeeds => {
+  /** What a run has to have loaded before it starts. `away`: it does not begin on a battlefield. */
+  const needsOf = (id: HeroId, stageId: StageId, endless: boolean, away = false): RunNeeds => {
     const own = heroDef(id).startSoldier;
     const { cleared, steed } = progress.boosts();
-    // (A march begins on its map: every stop asks for its own when a road to it is picked.)
-    const there = march ? [] : stageEnemies(stageId, endless, cleared);
+    // (A march begins on its map: every stop asks for its own when a road to it is picked. The ring asks for
+    // whoever comes next while the hero is still choosing.)
+    const there = away ? [] : stageEnemies(stageId, endless, cleared);
     // The hero's own giant may come from another battlefield.
     const enemies = [...new Set([...there, ...(steed ? [steed.id] : [])])];
     return { hero: id, enemies, soldiers: own ? [own] : [] };
@@ -738,17 +807,18 @@ async function main(): Promise<void> {
     campground.leave();
     // The daily challenge brings its own camp: full, whatever the player has.
     const boosts = runMode.daily ? dailyBoosts() : progress.boosts();
-    const needs = needsOf(id, stageId, endless, runMode.march !== undefined);
+    const { march, arena } = runMode;
+    const needs = needsOf(id, stageId, endless, march !== undefined || arena !== undefined);
     // (Those the equipment sends along stand there from the first moment.)
     needs.soldiers = [...needs.soldiers, ...bonusOf(boosts.gear).squires.keys()];
     if (!assets.ready(needs)) {
       mode = "loading";
-      loading.show(runMode.march ? "整裝待發…" : `前往${STAGES[stageId].name}…`, () =>
-        assets.progress(needs),
-      );
+      const goes = march ? "整裝待發…" : arena ? "走進擂台…" : `前往${STAGES[stageId].name}…`;
+      loading.show(goes, () => assets.progress(needs));
       await assets.prepare(needs);
       wearHero(id);
       dressStage(stageId);
+      if (arena) arenaView.build();
       // Compile and upload what just arrived behind the loading screen, not in the first fight.
       await renderer.compileAsync(scene, follow.camera);
       renderer.render(scene, follow.camera);
@@ -771,9 +841,9 @@ async function main(): Promise<void> {
       stageId,
       endless,
       { ...runMode, calm },
-      // (Where a march will go nobody knows yet.)
-      runMode.march ? null : legacies[stageId],
-      runMode.march ? null : rivals.on[stageId],
+      // (Where a march will go nobody knows yet; and the ring is no battlefield.)
+      march || arena ? null : legacies[stageId],
+      march || arena ? null : rivals.on[stageId],
     );
     dressStage(session.stageId);
     chronicle.begin();
@@ -844,7 +914,12 @@ async function main(): Promise<void> {
     session,
     portraits,
     {
-      again: () => void startRun(session.heroId, session.stageId, session.endless, session.mode),
+      // (In the ring somebody else may be waiting in the last round by now.)
+      again: () => {
+        const { heroId, stageId, endless, mode: last } = session;
+        const next = last.arena ? { ...last, arena: ringCard(progress) } : last;
+        void startRun(heroId, stageId, endless, next);
+      },
       camp: () => showMenu("camp"),
       scroll: () => unroll(tale()),
     },
@@ -853,9 +928,10 @@ async function main(): Promise<void> {
   const scrollView = new ScrollView(app, sfx);
   /** The scroll of the run that is over. */
   const tale = (): Tale<HTMLCanvasElement> => {
-    const { heroId, stageId, endless, elapsed, kills, mode: played } = session;
+    const { heroId, stageId, endless, elapsed, kills, mode: played, arena } = session;
     const ending = chronicle.ending ?? "home";
-    const facts = { hero: heroId, stage: stageId, rank: played.rank, endless, ending };
+    const ring = arena.inside && { arena: { rounds: arena.won } };
+    const facts = { hero: heroId, stage: stageId, rank: played.rank, endless, ending, ...ring };
     const banner = progress.bannerOf(heroId);
     const done = { ...facts, seconds: elapsed, kills, date: new Date(), ...(banner && { banner }) };
     const { route, path } = session.march;
@@ -867,10 +943,12 @@ async function main(): Promise<void> {
     return { facts: { ...done, march: { goal, stops } }, leaves: [chart, ...chronicle.story] };
   };
   const unroll = (scroll: Tale<HTMLCanvasElement>) => {
-    const { stage, date, march } = scroll.facts;
-    const name = `殘旗繪卷-${march ? "遠征" : STAGES[stage].name}-${dayKey(date)}`;
+    const { stage, date, march, arena } = scroll.facts;
+    const field = march ? "遠征" : arena ? "鏡中擂台" : STAGES[stage].name;
+    const name = `殘旗繪卷-${field}-${dayKey(date)}`;
     scrollView.open((scale) => paintScroll(scroll, scale), name);
   };
+  ui.sight = () => follow.sight;
   ui.recruitModels = {
     ready: (ids) => assets.soldiersReady(ids),
     load: (ids) => assets.loadSoldiers(ids),
@@ -977,7 +1055,15 @@ async function main(): Promise<void> {
       start: (id, endless, rank) => void startRun(chosenHero, id, endless, { rank, daily: null }),
       back: () => showMenu("heroes"),
     },
-    [marchMode(progress, (over) => startRun(chosenHero, undefined, false, { ...PLAIN_RUN, march: over }))],
+    [
+      marchMode(progress, (over) => startRun(chosenHero, undefined, false, { ...PLAIN_RUN, march: over })),
+      arenaMode(
+        progress,
+        portraits,
+        (arena) => startRun(chosenHero, DEFAULT_STAGE, false, { ...PLAIN_RUN, arena }),
+        sfx,
+      ),
+    ],
     board,
     sfx,
   );
@@ -1118,6 +1204,7 @@ async function main(): Promise<void> {
     hero: heroId,
     stage: stageId,
     endless,
+    run,
     keep = false,
   }: {
     at?: number;
@@ -1125,6 +1212,7 @@ async function main(): Promise<void> {
     hero?: HeroId;
     stage?: StageId;
     endless?: boolean;
+    run?: Partial<RunMode>;
     keep?: boolean;
   } = {}) => {
     // `keep`: measure the run as it is now (to compare settings on the same scene).
@@ -1132,7 +1220,10 @@ async function main(): Promise<void> {
     god = true;
     if (!keep || mode !== "run") {
       await assets.loadSoldiers(recruitable(heroId ?? session.heroId));
-      await startRun(heroId ?? session.heroId, stageId ?? session.stageId, endless ?? session.endless);
+      await startRun(heroId ?? session.heroId, stageId ?? session.stageId, endless ?? session.endless, {
+        ...PLAIN_RUN,
+        ...run,
+      });
       skip(at);
     }
     benching = true;
@@ -1188,7 +1279,7 @@ async function main(): Promise<void> {
     scene,
     gpuProbe,
     effects,
-    draw: () => renderer.render(scene, follow.camera),
+    draw,
     camera: follow.camera,
   };
 
@@ -1215,8 +1306,9 @@ async function main(): Promise<void> {
     });
     const duck = mode === "run" && (pause.paused || session.state === "levelup");
     const hush = mode === "run" && session.rift.inside && session.rift.def.hush === true;
-    music.update(trackFor(mode === "run", session.state), session.stageId, heat, duck, hush);
-    tuneHarp(session.stageId);
+    const song = session.arena.inside ? "arena" : session.stageId;
+    music.update(trackFor(mode === "run", session.state), song, heat, duck, hush);
+    tuneHarp(song);
   };
 
   const move: MoveVector = { x: 0, z: 0 };
@@ -1307,7 +1399,8 @@ async function main(): Promise<void> {
     frostCrowdView.update(time.value);
     guardView.update(time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
-    if (mode === "run" && !session.tower.inside && !session.rift.inside)
+    arenaView.update(time.value, hero.position.x, hero.position.z, settings.data.saver);
+    if (mode === "run" && !session.ring.inside && !session.rift.inside)
       skyView.update(
         pause.paused ? 0 : dt,
         {
@@ -1370,7 +1463,7 @@ async function main(): Promise<void> {
     if (frozen) shake.clear();
     else shake.update(dt);
     follow.setShake(shake.x, shake.y);
-    follow.update(session.rift.sight ?? hero.position, dt * speed);
+    follow.update(lookAt(), dt * speed);
     riftView.stage(follow.camera.position.x);
     const { x: groundX, z: groundZ } = ground.object.position;
     ground.follow(hero.position.x - groundX, hero.position.z - groundZ);
@@ -1390,7 +1483,8 @@ async function main(): Promise<void> {
     const size = mode !== "run" ? 0 : mountView.shadow.size > 0 ? RIDER : 1;
     effects.keepClear(follow.camera, view.width, view.height, follow.pixelsPerMeter, size);
     profile.mark("world");
-    renderer.render(scene, menu ? menuCamera.camera : follow.camera);
+    if (menu) renderer.render(scene, menuCamera.camera);
+    else draw();
     profile.mark("render");
     fxLayer.render();
     if (mode === "run") chronicle.update();
@@ -1419,7 +1513,8 @@ async function main(): Promise<void> {
           void assets.unitOf({ kind: "soldier", id: "drummer" }).then((source) => riftView.hire(source));
         }
       }
-      if (tower.phase !== "none") assets.wantEnemies(callers(tower.coming));
+      if (session.arena.inside) assets.wantEnemies(ringNeeds());
+      else if (tower.phase !== "none") assets.wantEnemies(callers(tower.coming));
       // Whoever will call the hero out is from another battlefield: he does not come before his looks do.
       else if (mode === "run" && elapsed > CHALLENGER_FROM) assets.wantEnemies([challenge.id]);
       assets.bakeAhead();

@@ -2,9 +2,10 @@ import { expect, it } from "vitest";
 import { NO_BOOSTS } from "../content/armory";
 import { Session } from "../game/Session";
 import { Progress, type RunOutcome } from "../meta/Progress";
+import { enter, inRing, toRound, win } from "../test-support/arenaRun";
 import { makeArmy, makeGems, makeHero, makeSwarm } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
-import { modeName, riftText, runRecord } from "./runRecord";
+import { endTitle, modeName, riftText, runRecord, summaryLine } from "./runRecord";
 
 const DEVICE = { version: "0.16.0", width: 375, height: 812, touch: true };
 
@@ -76,4 +77,34 @@ it("names the 懸賞 that the run fulfilled", () => {
   expect(runRecord(session, plain, DEVICE)).not.toContain("懸賞");
   const outcome = progress.recordRun({ ...session.report(), mounts: ["boneGolem"] });
   expect(runRecord(session, outcome, DEVICE).split("\n")).toContain("懸賞：馴獸");
+});
+
+it("tells of the ring by its rounds: who came, whom the hero fell to, and what they had vowed", () => {
+  const run = inRing({ vows: ["dry", "dark"] });
+  const { session, hero, time } = run;
+  enter(run);
+  win(run);
+  enter(run);
+  hero.takeDamage(1e6, time.value + 10);
+  session.update(1 / 60, { x: 0, z: 0 });
+  expect(session.state).toBe("dead");
+  expect(endTitle(session)).toBe("敗下陣來");
+  expect(modeName(session)).toBe("鏡中擂台");
+  expect(summaryLine(session)).toMatch(/^鏡中擂台　贏得 1 回合　用時 \d\d:\d\d　等級 \d+$/);
+  const lines = runRecord(session, null, DEVICE).split("\n");
+  // (There is no battlefield to name.)
+  expect(lines[1]).toBe("領主指揮官・鏡中擂台");
+  expect(lines).toContainEqual(expect.stringMatching(/^贏得 1 回合　喝采 \d+ 次　自縛：斷藥、熄燈$/));
+  expect(lines).toContainEqual(expect.stringMatching(/^對手：[^→（]+→[^→（]+（落敗）$/));
+});
+
+it("hails whoever won all ten rounds, the last of them against themselves", () => {
+  const run = inRing();
+  const { session } = run;
+  toRound(run, 10);
+  enter(run);
+  win(run);
+  expect(session.state).toBe("won");
+  expect(endTitle(session)).toBe("擂台稱王！");
+  expect(runRecord(session, null, DEVICE)).toMatch(/對手：([^→]+→){9}鏡中之我\n/);
 });

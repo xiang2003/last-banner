@@ -2,9 +2,11 @@
  * One balance-sim game: a headless run with the bot, from a camp (`Picks`) on a stage. Shared by
  * the sim tests and the worker threads that play games for them in parallel (./pool.ts).
  */
+import type { PrizeId } from "../../content/arena";
 import { SOLDIERS, type SoldierDef } from "../../content/army";
 import { ARMORY, ARMORY_IDS, UNLOCK_IDS, boostsFor, NO_BOOSTS, type RunBoosts } from "../../content/armory";
 import { BALANCE } from "../../content/balance";
+import { ENEMY_IDS, type EnemyId } from "../../content/enemies";
 import { DEFAULT_HERO, type HeroId } from "../../content/heroes";
 import type { WornGear } from "../../content/gear";
 import type { FallenBanner } from "../../content/legacy";
@@ -18,6 +20,7 @@ import { OMEN, OMEN_IDS, type OmenId } from "../../content/omens";
 import type { LawId } from "../../content/tower";
 import { makeArmy, makeGameSwarm, makeGems, makeHero } from "../../test-support/fixtures";
 import { seededRng } from "../../util/rng";
+import type { ArenaCard } from "../arena/Arena";
 import type { EnemySwarm } from "../EnemySwarm";
 import type { Hero } from "../Hero";
 import type { MoveVector } from "../Input";
@@ -191,6 +194,21 @@ export interface RunResult {
   rifts: RiftRecord[];
   /** 叫陣: who called the hero out, and how it went (null: the hero fell in it, or nobody came). */
   duel: { id: GeneralId; end: DuelEnd | null; seconds: number; lost: number } | null;
+  /** 鏡中擂台: every round it fought, the last one being where it fell (if it did). */
+  rounds: RoundResult[];
+}
+
+export interface RoundResult {
+  foes: readonly EnemyId[];
+  prize: PrizeId | null;
+  seconds: number;
+  /** Of the hero's max HP. */
+  lost: number;
+  level: number;
+  /** How often the shades cheered, and booed. */
+  cheers: number;
+  boos: number;
+  won: boolean;
 }
 
 export interface GeneralResult {
@@ -342,6 +360,7 @@ export function play(
   steed?: Steed,
   ploys = process.env.SIM_PLOYS as PlayJob["ploys"],
   march?: PlayJob["march"],
+  arena?: ArenaCard,
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
@@ -371,7 +390,7 @@ export function play(
   if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => wanted.split(",").includes(id));
   if (ploys === "none") session.ploys.ids = [];
   if (ploys === "none") session.march.ploys = [];
-  const mode = { rank, daily: null, calm, march: march?.over };
+  const mode = { rank, daily: null, calm, march: march?.over, arena };
   session.restart({ ...boosts, gear, steed }, heroId, stageId, endless, mode, banner, rival);
   const { colossus, mounts } = session;
   colossus.enabled = process.env.SIM_COLOSSUS !== "none";
@@ -413,6 +432,14 @@ export function play(
   const fusedAt = new Map<string, number>();
   bot.towerAt = towerAt;
   const floors: FloorResult[] = [];
+  const rounds: RoundResult[] = [];
+  const { crowd } = session.arena;
+  const { onBoo } = crowd;
+  crowd.onBoo = () => {
+    onBoo?.();
+    rounds.at(-1)!.boos++;
+  };
+  let cheersBefore = 0;
   let wokeAt: number | null = null;
   let beatenAt: number | null = null;
   const { tower, legacy, vendetta } = session;
@@ -530,6 +557,20 @@ export function play(
       floor.seconds += STEP;
       floor.lost = (lostSoFar() - lostBefore) / hero.maxHp;
     } else if (tower.phase === "rest" && floors.length > 0) floors.at(-1)!.cleared = true;
+    if (session.arena.fighting) {
+      if (rounds.length < session.arena.round) {
+        const foes = session.arena.bosses.map((uid) => ENEMY_IDS[swarm.kind[swarm.indexOf(uid)]]);
+        const { prize } = session.arena;
+        const { level } = session.xp;
+        rounds.push({ foes, prize, seconds: 0, lost: 0, level, cheers: 0, boos: 0, won: false });
+        lostBefore = lostSoFar();
+        cheersBefore = crowd.cheers;
+      }
+      const round = rounds.at(-1)!;
+      round.seconds += STEP;
+      round.lost = (lostSoFar() - lostBefore) / hero.maxHp;
+      round.cheers = crowd.cheers - cheersBefore;
+    } else if (rounds.length > 0) rounds.at(-1)!.won = true;
     const ruling = calm ? (calmSpell() ? "none" : null) : session.omens.ruling;
     if (!ruling) omen = null;
     else if (!omen) {
@@ -580,6 +621,7 @@ export function play(
     generals: knelt,
     rifts: [...session.rift.past],
     duel: duel && { ...duel, end: session.challenge.end },
+    rounds,
     generalShare:
       session.meter.list("general").reduce((sum, row) => sum + row.damage, 0) /
       Math.max(1, session.meter.total),
@@ -625,5 +667,6 @@ export function playJob(job: PlayJob): RunResult {
     job.steed,
     job.ploys,
     job.march,
+    job.arena,
   );
 }

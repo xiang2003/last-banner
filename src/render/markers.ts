@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { PixelArt } from "../content/icons";
+import { asSign } from "./signLayer";
 import { HOSTILE_FX } from "./teamColor";
 
 export type { PixelArt } from "../content/icons";
@@ -201,7 +202,7 @@ export function markerSprite(art: PixelArt, parentScale: number): THREE.Sprite {
     material = new THREE.SpriteMaterial({ map: toTexture(art), depthTest: false, transparent: true });
     materials.set(art, material);
   }
-  const sprite = new THREE.Sprite(material);
+  const sprite = asSign(new THREE.Sprite(material));
   const { width, height } = artSize(art);
   sprite.scale.set(width / parentScale, height / parentScale, 1);
   sprite.renderOrder = 30;

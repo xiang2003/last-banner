@@ -821,6 +821,127 @@ const FROST: Song = {
   ],
 };
 
+/** A phrase from its last note to its first: every note as long as it was, and on the bar it was on. */
+const backwards = (phrase: readonly string[]): string[] =>
+  phrase.toReversed().map((bar) =>
+    bar
+      .match(/[^-]-*/g)!
+      .toReversed()
+      .join(""),
+  );
+
+const HERE = ["2---3-2---1---", "1---2-3-----2-", "3---2-1---2---", "1-----2-1-----"];
+const THERE = ["3-2-3---4---3-", "2---3-4---3---", "3-2-1---2---3-", "2-----3-2-----"];
+
+/**
+ * 鏡中擂台 (the ring): a piece that is its own reflection. Seven beats, two and three and two, so that every
+ * bar reads the same from either end; each phrase is followed by itself backwards, chords and all, and what
+ * the harp climbs the glass comes down. In the last bout the tune and its reflection play at once.
+ */
+const ARENA: Song = {
+  root: 60, // C
+  mode: "dorian",
+  bpm: 146,
+  beats: 7,
+  div: 2,
+  trim: 1.2,
+  phrases: ["1 7 4 5", "5 4 7 1", "1 3 7 4", "4 7 3 1"],
+  form: [0, 1, 2, 3],
+  final: { bpm: 170, phrases: ["1 3 4 5M", "5M 4 3 1", "1 7 3 5M", "5M 3 7 1"], form: [0, 1, 2, 3] },
+  parts: [
+    {
+      kind: "chord",
+      voice: "strings",
+      heat: [0, 5],
+      low: 53,
+      level: -20,
+      echo: 0.3,
+      bars: [["x-------------"]],
+    },
+    { kind: "bass", voice: "bass", heat: [0, 1], low: 36, level: -11, bars: [["0---2-----2---"]] },
+    { kind: "bass", voice: "bass", heat: [2, 3], low: 36, level: -10, bars: [["0-0-2-0-0-2-0-"]] },
+    {
+      kind: "bass",
+      voice: "bass",
+      heat: [4, 5],
+      low: 36,
+      level: -9,
+      bars: [["00..2.0.0.2..0"], ["0.0.2.000.2.0."]],
+    },
+    {
+      kind: "notes",
+      voice: "harp",
+      heat: [0, 3],
+      low: 55,
+      level: -20,
+      pan: -0.4,
+      echo: 0.3,
+      bars: [["0.1.2.3.3.2.1."]],
+    },
+    {
+      kind: "notes",
+      voice: "glass",
+      heat: [0, 5],
+      low: 67,
+      level: -24,
+      pan: 0.4,
+      echo: 0.5,
+      bars: [["3.2.1.0.0.1.2."]],
+    },
+    {
+      kind: "notes",
+      voice: "flute",
+      heat: [0, 3],
+      low: 67,
+      level: -22,
+      echo: 0.4,
+      bars: [HERE, backwards(HERE), THERE, backwards(THERE)],
+    },
+    {
+      kind: "notes",
+      voice: "strings",
+      heat: [4, 5],
+      low: 60,
+      level: -14,
+      pan: -0.35,
+      bars: [["0.121.232.121."], ["3.212.101.212."]],
+    },
+    {
+      kind: "notes",
+      voice: "brass",
+      heat: [4, 5],
+      low: 58,
+      level: -10,
+      pan: -0.1,
+      echo: 0.25,
+      bars: [HERE, backwards(HERE), THERE, backwards(THERE)],
+    },
+    {
+      kind: "notes",
+      voice: "bell",
+      heat: [5, 5],
+      low: 70,
+      level: -17,
+      pan: 0.25,
+      echo: 0.5,
+      bars: [backwards(HERE), HERE, backwards(THERE), THERE],
+    },
+    { kind: "drum", voice: "taiko", heat: [0, 1], level: -15, bars: [["x...o.....o..."]] },
+    { kind: "drum", voice: "tom", heat: [2, 3], level: -13, bars: [["x...x.o.o.x..."]] },
+    {
+      kind: "drum",
+      voice: "taiko",
+      heat: [4, 5],
+      level: -10,
+      bars: [["Xx..X.x.x.X..x"], ["X.xxX.....Xxx."]],
+    },
+    { kind: "drum", voice: "wood", heat: [1, 5], level: -22, pan: 0.3, bars: [["..x...x.x...x."]] },
+    { kind: "drum", voice: "hat", heat: [4, 5], level: -26, pan: 0.4, bars: [["x.o.x.o.o.x.o."]] },
+    // The onlookers beat time.
+    { kind: "drum", voice: "snare", heat: [4, 5], level: -22, pan: -0.2, bars: [["....x.....x..."]] },
+  ],
+};
+
 const CAMP: Song = {
   root: 67, // G
   mode: "mixolydian",
@@ -868,8 +989,8 @@ const CAMP: Song = {
   ],
 };
 
-/** Songs by stage id, and the camp's. `citadel` is written ahead of its stage. */
-export const SONGS: Readonly<Record<StageId | "citadel" | "camp", Song>> = {
+/** Songs by stage id, the ring's and the camp's. */
+export const SONGS: Readonly<Record<StageId | "arena" | "camp", Song>> = {
   graveyard: GRAVEYARD,
   abyss: ABYSS,
   swamp: SWAMP,
@@ -877,6 +998,7 @@ export const SONGS: Readonly<Record<StageId | "citadel" | "camp", Song>> = {
   citadel: CITADEL,
   forest: FOREST,
   frost: FROST,
+  arena: ARENA,
   camp: CAMP,
 };
 

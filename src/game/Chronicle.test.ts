@@ -161,6 +161,26 @@ describe("a chronicle", () => {
     expect(done()).toBe(2);
   });
 
+  it("tells in the ring of a full house, and of who steps out of the mirror in the last round", () => {
+    const { chronicle, pass } = run();
+    chronicle.begin();
+    pass(12);
+    chronicle.hear("arenaCall", 0, 0, 9);
+    pass(12);
+    chronicle.hear("arenaCheer");
+    pass(12);
+    chronicle.hear("arenaCall", 0, 0, 10);
+    pass(12);
+    chronicle.hear("victory");
+    pass(5);
+    expect(chronicle.story.map(({ title }) => title)).toEqual([
+      "聖騎士出陣",
+      "滿堂喝采",
+      "鏡中之我走出鏡面",
+      "大敗鏡中之我",
+    ]);
+  });
+
   it("does not mistake another world for the field", () => {
     const { chronicle, pass, session } = run();
     chronicle.begin();

@@ -23,9 +23,8 @@ export const TOWER = {
 
   /** The arena (m). */
   radius: 13,
-  /** A floor's bosses appear this far from the hero, never closer than this to the edge. */
+  /** A floor's bosses appear this far from the hero. */
   bossDistance: 8,
-  bossEdge: 2.5,
   /** Seconds the bosses stand still when a floor begins, and before its laws set in. */
   overture: 1.4,
   /** Living enemies up to which a floor's bosses may call others. */

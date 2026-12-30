@@ -92,7 +92,10 @@ export const HEROES = {
     weapon: "gale",
     maxHp: 120,
     speed: 5.4,
-    trait: { name: "劍舞狂熱", text: "每擊殺 100 名敵人狂暴 5 秒：武器冷卻 −40%、移動速度 +20%" },
+    trait: {
+      name: "劍舞狂熱",
+      text: "每擊殺 100 名敵人狂暴 5 秒：武器冷卻 −40%、移動速度 +20%。擂台上每次喝采也會狂暴",
+    },
     unlock: "blademaster",
     frenzy: { every: 100, seconds: 5, cooldownMul: 0.6, speedMul: 1.2 },
   },

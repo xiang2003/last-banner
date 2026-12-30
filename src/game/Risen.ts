@@ -46,7 +46,7 @@ export class Risen {
   private due = 0;
   private inTower = false;
   /** What the last one was who rose (the swarm's kind; −1: nobody yet), and the wait for the tower's next. */
-  private last = -1;
+  last = -1;
   private bones = 0;
   /** How many enemies have each of them by the throat, this step. */
   private readonly held = new Uint8Array(RISEN.room);
@@ -54,14 +54,17 @@ export class Risen {
 
   constructor(private readonly host: RisenHost) {}
 
-  /** A new run, with a hero who raises the fallen or not. */
-  reset(raises: boolean, source: string): void {
+  /**
+   * A new run, with a hero who raises the fallen or not. `bones`: whose bones lie under the floor (where
+   * nobody has fallen yet; the swarm's kind).
+   */
+  reset(raises: boolean, source: string, bones = -1): void {
     this.raises = raises;
     this.source = source;
     this.t = 0;
     this.due = 0;
     this.inTower = false;
-    this.last = -1;
+    this.last = bones;
     this.bones = 0;
     this.clear();
   }
@@ -92,7 +95,7 @@ export class Risen {
     cues?.emit("risen", x, z);
   }
 
-  /** The tower is built on bones: one more like the last climbs out of its floor beside him. */
+  /** The tower (and the ring) is built on bones: one more like the last climbs out of its floor beside him. */
   private climbOut(dt: number): void {
     const { hero, swarm, cues } = this.host;
     if (this.last < 0 || swarm.alive === 0 || this.pack.count >= this.most) return;

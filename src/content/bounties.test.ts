@@ -32,6 +32,7 @@ const NEW_CAMP: BountyCamp = {
   banners: [],
   rivals: [],
   march: false,
+  arena: false,
 };
 
 const NOTHING: RunReport = {
@@ -56,6 +57,15 @@ const NOTHING: RunReport = {
 
 const kindOf = (id: string) => id.split(":")[0];
 const formsOf = (weapon: WeaponId) => Object.keys(EVOLUTIONS[weapon]) as FormId[];
+const ringOf = (rounds: number) => ({
+  rounds,
+  seconds: 300,
+  vows: [],
+  cheers: 0,
+  fell: null,
+  challenged: rounds > 8,
+  arms: [],
+});
 const stars = (n: number) => [{ id: "snow" as never, score: 1, stars: n }];
 
 /** A run that does just what a poster asks. */
@@ -63,6 +73,8 @@ const DEEDS: Record<string, (subject: string, more: string) => Partial<RunReport
   slay: () => ({ kills: BOUNTY_GOALS.kills }),
   march: () => ({ march: { stops: BOUNTY_GOALS.stops, path: [], master: "ashDuke" as never } }),
   marchEnd: () => ({ won: true, march: { stops: 9, path: [], master: "ashDuke" as never } }),
+  ring: () => ({ arena: ringOf(BOUNTY_GOALS.rounds) }),
+  ringEnd: () => ({ won: true, arena: ringOf(10) }),
   elites: () => ({ elites: BOUNTY_GOALS.elites }),
   level: () => ({ level: BOUNTY_GOALS.level }),
   forms: () => ({ forms: formsOf("whirl").slice(0, BOUNTY_GOALS.forms) }),

@@ -1,4 +1,5 @@
 import { TURN_ICONS } from "../content/affixIcons";
+import { ARENA_ICON, CROWD_ICON, CROWN_OF_LAUREL } from "../content/arenaIcons";
 import { BANNER_ICONS } from "../content/bannerIcons";
 import { DIE_FACES } from "../content/cardIcons";
 import { BLOOM } from "../content/dancer";
@@ -35,6 +36,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.46.0",
+    date: "2026-12-30",
+    name: "鏡中擂台",
+    news: [
+      { art: ARENA_ICON, text: "新模式「鏡中擂台」：十個回合，一次一位對手" },
+      { art: CROWD_ICON, text: "打得漂亮，觀眾丟禮物；躲太久，他們放猛獸" },
+      { art: CROWN_OF_LAUREL, text: "最後走出鏡子的是上次獲勝的你" },
+    ],
+  },
   {
     version: "1.45.0",
     date: "2026-12-30",

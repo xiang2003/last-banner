@@ -10,13 +10,14 @@ import { endlessKey, type Progress } from "../../meta/Progress";
 import type { PortraitSource } from "../../render/Portraits";
 import { shortNumber } from "../../util/format";
 import { artImage, chip, portrait } from "../art";
+import { ringBests } from "../arenaUi";
 import { clock, el } from "../dom";
 
 const RED_SKULL = recoloured(HUD_ICONS.skull, { w: 0xf0685a });
 
 /**
  * 戰績: the whole save in numbers, the last runs' scrolls (`scrolls` puts them in their row, if there are any),
- * then the best of endless mode and of 通天塔.
+ * then the best of 鏡中擂台, of 通天塔 and of endless mode.
  */
 export function records(
   body: HTMLElement,
@@ -58,6 +59,8 @@ export function records(
       if (best) box.title = `${RIFTS[id].counts} ${best.score}`;
     }
   }
+
+  if (data.arena.runs > 0) ringBests(section(body, "鏡中擂台"), data.arena, portraits);
 
   const floors = HERO_IDS.flatMap((hero) => {
     const best = tower.best[hero];

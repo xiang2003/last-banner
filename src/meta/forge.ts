@@ -14,6 +14,7 @@ import {
   type Quality,
   type WornGear,
 } from "../content/gear";
+import { ARENA } from "../content/arena";
 import { MARCH } from "../content/march";
 import { spoilsOf } from "../content/rivals";
 import type { RunReport } from "../game/Session";
@@ -122,7 +123,7 @@ export interface Loot {
   pieces: WornGear[];
 }
 
-/** The master of the battlefield yields a little 天鐵; every floor of 通天塔 cleared far more. */
+/** The master of the battlefield yields a little 天鐵, and so does every round in the ring; a floor of 通天塔 far more. */
 export function lootOf(report: RunReport, rng: Rng, factions?: ReadonlySet<FactionId>): Loot {
   const anyPiece = (quality: Quality): WornGear => ({
     id: GEAR_IDS[Math.floor(rng() * GEAR_IDS.length)],
@@ -130,7 +131,9 @@ export function lootOf(report: RunReport, rng: Rng, factions?: ReadonlySet<Facti
     affixes: rollAffixes(quality, rng, factions),
   });
   const loot: Loot = { iron: 0, core: 0, pieces: [] };
-  if (report.won || report.fieldTaken) loot.iron += MASTER_IRON[report.stage] + report.rank;
+  const { arena } = report;
+  if (arena) loot.iron += ARENA.iron * arena.rounds + (report.won ? ARENA.leafIron * arena.vows.length : 0);
+  else if (report.won || report.fieldTaken) loot.iron += MASTER_IRON[report.stage] + report.rank;
   if (report.march) loot.iron += MARCH.iron * report.march.stops;
   for (let n = 1; n <= (report.tower?.cleared ?? 0); n++) {
     const { iron, core, quality } = floorYield(n);

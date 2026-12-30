@@ -3,6 +3,7 @@ import type { FxOptions } from "pixelfx";
 import type { SoundId } from "../audio/sounds";
 import type { CueName } from "../game/cues";
 import type { FxId } from "../render/fxLibrary";
+import { ARENA_RESPONSES } from "./arenaResponses";
 import { COLOSSUS_RESPONSES } from "./colossusResponses";
 import { FOREST_RESPONSES } from "./forestResponses";
 import { FOREST_CROWD_RESPONSES } from "./forestCrowdResponses";
@@ -303,6 +304,7 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   ...OMEN_RESPONSES,
   ...PLOY_RESPONSES,
   ...MARCH_RESPONSES,
+  ...ARENA_RESPONSES,
   ...RIFT_RESPONSES,
   ...COLOSSUS_RESPONSES,
   ...MOUNT_RESPONSES,
