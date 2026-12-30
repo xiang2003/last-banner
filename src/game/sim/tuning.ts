@@ -1,5 +1,5 @@
 import { DANCE } from "../../content/dancer";
-import { ARMY } from "../../content/army";
+import { ARMY, SOLDIERS } from "../../content/army";
 import { BALANCE } from "../../content/balance";
 import { BLOWS, COLOSSUS } from "../../content/colossi";
 import { ENEMIES } from "../../content/enemies";
@@ -11,10 +11,12 @@ import { BALL, LAVA, STATUES } from "../../content/omens";
 import { BLACK } from "../../content/ranks";
 import { RISEN } from "../../content/risen";
 import { KEG } from "../../content/sapper";
+import { ANTLER, FURY, HORNS, LEAVES, MELODY, SHAFT, STAG, TUSKS } from "../../content/soldierWays";
 import { STABLE } from "../../content/stable";
 
 /** What may be tried out without editing content/ (the names are those of the constants there). */
 const TABLES = {
+  ANTLER,
   ARMY,
   BALANCE,
   BALL,
@@ -23,18 +25,26 @@ const TABLES = {
   COLOSSUS,
   DANCE,
   ENEMIES,
+  FURY,
   FUSIONS,
   HARP,
   HEROES,
+  HORNS,
   KEG,
   LAVA,
+  LEAVES,
+  MELODY,
   MOUNT,
   REMNANT,
   RISEN,
+  SHAFT,
+  SOLDIERS,
   STABLE,
+  STAG,
   STATUES,
   STRIDES,
   TRAMPLE,
+  TUSKS,
 };
 
 type Numbers = Record<string, unknown>;

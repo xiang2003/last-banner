@@ -102,6 +102,8 @@ export interface Show {
   colossus?: FactionId;
   /** Who stands with the hero, each at ★3. */
   soldiers?: readonly SoldierId[];
+  /** …who take a blow every now and then: what they do is about that. */
+  bruised?: true;
   beats?: { every: number; list: readonly Beat[] };
   /** Enemies kept on the field. */
   crowd: number;
@@ -155,6 +157,7 @@ function soldierShow(id: SoldierId): Show {
     text: `${two.name}：${two.text}。${three.name}：${three.text}。`,
     // Someone for a healer or a drummer to help.
     soldiers: role === "support" ? [id, "footman", "footman"] : [id],
+    ...((id === "orcBrute" || id === "leafSeer") && { bruised: true }),
     crowd: 18,
   };
 }

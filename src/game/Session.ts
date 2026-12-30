@@ -27,6 +27,7 @@ import { MARCH, REST, RESTS, type RestId } from "../content/march";
 import { MOUNT, type MountId } from "../content/mounts";
 import { RELICS, STAR_FALL, type RelicId } from "../content/relics";
 import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
+import { SHAFT } from "../content/soldierWays";
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
 import {
   AWAKEN,
@@ -827,6 +828,13 @@ export class Session {
     parts.hero.onWings = () => this.wingsBlast();
     parts.army.warBanners = this.banners;
     parts.army.warmth = this.frost;
+    parts.army.ground = {
+      hazards: this.hazards,
+      treasure: (x, z) => {
+        const worth = SHAFT.worth + (SHAFT.worthPerMinute * this.elapsed) / 60;
+        parts.gems.drop(x, z, worth * BALANCE.xp.gemValue);
+      },
+    };
     this.banners.onEvent = (event, x, z) => this.onBanner(event, x, z);
     this.eldertrees.onMeet = () => this.announce("繞古樹走一圈，它就會醒來");
     this.eldertrees.onWake = (x, z, golden) => {

@@ -102,6 +102,8 @@ export const SHOTS = {
   },
   /** A soldier's arrow, axe or bullet. */
   arrow: { body: "arrow", halo: 0, trail: 0.07, span: 0.12 },
+  /** 鹿角弓手's, heavy enough to go through a whole line and take somebody along. */
+  heavyArrow: { body: "arrow", halo: 0.8, trail: 0.15, span: 0.26 },
 } as const satisfies Record<string, ShotStyle>;
 
 export type ShotLook = keyof typeof SHOTS;

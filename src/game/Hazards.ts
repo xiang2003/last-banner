@@ -530,7 +530,7 @@ export class Hazards {
         hit = true;
       } else if (army) {
         for (const soldier of army.list) {
-          if (!soldier.alive) continue;
+          if (!soldier.alive || soldier.aloof || soldier.under) continue;
           if ((x - soldier.position.x) ** 2 + (z - soldier.position.z) ** 2 <= soldierReach) {
             if (harmful) army.hurt(soldier, this.shotDamage[s], now);
             hit = true;

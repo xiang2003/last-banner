@@ -2,7 +2,7 @@
  * One balance-sim game: a headless run with the bot, from a camp (`Picks`) on a stage. Shared by
  * the sim tests and the worker threads that play games for them in parallel (./pool.ts).
  */
-import { SOLDIERS } from "../../content/army";
+import { SOLDIERS, type SoldierDef } from "../../content/army";
 import { ARMORY, ARMORY_IDS, UNLOCK_IDS, boostsFor, NO_BOOSTS, type RunBoosts } from "../../content/armory";
 import { BALANCE } from "../../content/balance";
 import { DEFAULT_HERO, type HeroId } from "../../content/heroes";
@@ -13,7 +13,7 @@ import type { Steed } from "../../content/stable";
 import type { GeneralId } from "../../content/generals";
 import type { DuelEnd } from "../generals/Challenge";
 import type { MountId } from "../../content/mounts";
-import type { StageId } from "../../content/stages";
+import { STAGE_IDS, type StageId } from "../../content/stages";
 import { OMEN, OMEN_IDS, type OmenId } from "../../content/omens";
 import type { LawId } from "../../content/tower";
 import { makeArmy, makeGameSwarm, makeGems, makeHero } from "../../test-support/fixtures";
@@ -42,10 +42,21 @@ tryOut(process.env.SIM_TRY);
  * Keep recruited soldiers (army), disband them as soon as they join (solo), army with a maxed camp,
  * a maxed camp that has cleared the abyss and builds around the demons it can now recruit (demon),
  * or a maxed camp that has won both earlier stages and picks freely (veteran: the swamp's camp).
- * "royal" is the citadel's camp: maxed, the first four stages won, free picks.
+ * "royal" is the citadel's camp: maxed, the first four stages won, free picks. "seasoned" has won every
+ * land there is, and "wild" builds around the soldiers that the forest and the frost sent it.
  */
 export type Picks =
-  "solo" | "army" | "maxed" | "demon" | "veteran" | "lizard" | "conqueror" | "celestial" | "royal";
+  | "solo"
+  | "army"
+  | "maxed"
+  | "demon"
+  | "veteran"
+  | "lizard"
+  | "conqueror"
+  | "celestial"
+  | "royal"
+  | "seasoned"
+  | "wild";
 
 const MAXED_BOOSTS: RunBoosts = boostsFor(
   Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
@@ -78,6 +89,13 @@ const HEAVEN_CLEARED_BOOSTS: RunBoosts = boostsFor(
   ["graveyard", "abyss", "swamp", "heaven"],
 );
 
+/** A camp that has won them all: every soldier there is can join it. */
+const ALL_CLEARED_BOOSTS: RunBoosts = boostsFor(
+  Object.fromEntries(ARMORY_IDS.map((id) => [id, ARMORY[id].costs.length])),
+  new Set(UNLOCK_IDS),
+  STAGE_IDS,
+);
+
 /** Soldier types of a faction. */
 function typesOf(faction: string): Set<string> {
   return new Set(
@@ -85,15 +103,30 @@ function typesOf(faction: string): Set<string> {
   );
 }
 
+/** The soldiers that come with `stages` rather than with a faction. */
+function sentBy(...stages: StageId[]): Set<string> {
+  return new Set(
+    Object.entries(SOLDIERS as Record<string, SoldierDef>)
+      .filter(([, def]) => def.opensAfter && stages.includes(def.opensAfter))
+      .map(([id]) => id),
+  );
+}
+
 /**
- * The faction a "demon", "lizard" or "celestial" run builds around: its own, or SIM_FACTION=horde etc. to
- * compare another one.
+ * Whom a "demon", "lizard", "celestial" or "wild" run builds around: its own, or SIM_FACTION=horde etc. to
+ * compare another faction. (SIM_WILD=stagRider,boarRider: around those alone.)
  */
 export const BUILT_TYPES = {
   demon: typesOf(process.env.SIM_FACTION ?? "demon"),
   lizard: typesOf(process.env.SIM_FACTION ?? "lizard"),
   celestial: typesOf(process.env.SIM_FACTION ?? "heaven"),
+  wild: process.env.SIM_WILD ? new Set(process.env.SIM_WILD.split(",")) : sentBy("forest", "frost"),
 };
+
+/** The runs that build around somebody. */
+function builtAround(picks: Picks): Set<string> | null {
+  return picks in BUILT_TYPES ? BUILT_TYPES[picks as keyof typeof BUILT_TYPES] : null;
+}
 
 const STEP = BOT_STEP;
 const GIVE_UP_AT = 900;
@@ -330,7 +363,9 @@ export function play(
               ? SWAMP_CLEARED_BOOSTS
               : picks === "celestial" || picks === "royal"
                 ? HEAVEN_CLEARED_BOOSTS
-                : NO_BOOSTS;
+                : picks === "seasoned" || picks === "wild"
+                  ? ALL_CLEARED_BOOSTS
+                  : NO_BOOSTS;
   const wanted = process.env.SIM_OMENS;
   const calm = wanted === "none";
   if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => wanted.split(",").includes(id));
@@ -399,11 +434,9 @@ export function play(
     session.time < giveUpAt + 3600
   ) {
     if (session.state === "levelup") {
-      // A demon (lizard, celestial) run builds around that faction: it takes one whenever one is offered.
-      const built =
-        picks === "demon" || picks === "lizard" || picks === "celestial"
-          ? session.offers.findIndex((o) => o.kind === "recruit" && BUILT_TYPES[picks].has(o.id))
-          : -1;
+      // A demon (lizard, celestial, wild) run takes one of its own whenever one is offered.
+      const around = builtAround(picks);
+      const built = around ? session.offers.findIndex((o) => o.kind === "recruit" && around.has(o.id)) : -1;
       session.choose(built >= 0 ? built : bot.pick(session));
       for (const id of session.loadout.fused.keys())
         if (!fusedAt.has(id)) fusedAt.set(id, Math.round(session.elapsed));

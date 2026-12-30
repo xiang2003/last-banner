@@ -36,6 +36,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "1.44.0",
+    date: "2026-12-30",
+    name: "山林來客",
+    news: [
+      { art: BEAST_ART.deer, text: "古森獲勝後，精靈多四種兵；牡鹿騎兵會躍進敵群" },
+      { art: SYNERGY_ICONS.horde, text: "霜嶺獲勝後，獸人多了蠻兵與野豬騎兵" },
+      { art: SYNERGY_ICONS.dwarf, text: "矮人多了山羊騎兵，和從地底破土而出的礦工" },
+    ],
+  },
+  {
     version: "1.43.0",
     date: "2026-12-30",
     name: "五音",

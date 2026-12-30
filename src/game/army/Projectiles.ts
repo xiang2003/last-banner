@@ -17,14 +17,33 @@ export interface ShotTraits {
   big: boolean;
   /** An enemy it must not hit first (the one a bouncing axe just left), or −1. */
   skip: number;
+  /** It has split off another: it does its damage, and nothing else. */
+  small?: boolean;
+}
+
+/** A shot as it strikes or comes down (the same object every time). */
+export interface ShotState {
+  big: boolean;
+  small: boolean;
+  /** How many it has struck before this one. */
+  nth: number;
+  /** The way it flies (radians). */
+  way: number;
 }
 
 /** How the army hears about shots: it owns the damage (credit, statuses) and what a landing leaves. */
 export interface ShotHooks {
   /** Shot from `owner` hits enemy `i` for `damage`, from (fromX, fromZ). */
-  hit(owner: Soldier, i: number, damage: number, fromX: number, fromZ: number, big: boolean): void;
+  hit(
+    owner: Soldier,
+    i: number,
+    damage: number,
+    fromX: number,
+    fromZ: number,
+    shot: Readonly<ShotState>,
+  ): void;
   /** The shot is done at (x, z); `last` is the enemy it hit last (−1 if none). */
-  landed(owner: Soldier, x: number, z: number, last: number, bounce: number, big: boolean): void;
+  landed(owner: Soldier, x: number, z: number, last: number, bounce: number, shot: Readonly<ShotState>): void;
 }
 
 const PLAIN: ShotTraits = { pierce: 0, bounce: 0, big: false, skip: -1 };
@@ -48,6 +67,10 @@ export class Projectiles {
   private readonly pierce = new Uint8Array(MAX_SHOTS);
   private readonly bounce = new Uint8Array(MAX_SHOTS);
   private readonly big = new Uint8Array(MAX_SHOTS);
+  private readonly small = new Uint8Array(MAX_SHOTS);
+  /** How many each has struck. */
+  private readonly struck = new Uint8Array(MAX_SHOTS);
+  private readonly shot: ShotState = { big: false, small: false, nth: 0, way: 0 };
   private readonly last = new Int32Array(MAX_SHOTS);
   private readonly owner: (Soldier | null)[] = Array.from({ length: MAX_SHOTS }, () => null);
   private readonly mesh: (Shot | null)[] = Array.from({ length: MAX_SHOTS }, () => null);
@@ -59,7 +82,7 @@ export class Projectiles {
   private hooks?: ShotHooks;
   private readonly hitOne = (i: number): void => {
     const b = this.hitB;
-    this.hooks!.hit(this.owner[b]!, i, this.damage[b], this.hitX, this.hitZ, this.big[b] === 1);
+    this.hooks!.hit(this.owner[b]!, i, this.damage[b], this.hitX, this.hitZ, this.stateOf(b));
     this.last[b] = i;
   };
 
@@ -98,10 +121,16 @@ export class Projectiles {
     this.pierce[b] = traits.pierce;
     this.bounce[b] = traits.bounce;
     this.big[b] = traits.big ? 1 : 0;
+    this.small[b] = traits.small ? 1 : 0;
+    this.struck[b] = 0;
     this.last[b] = traits.skip;
     this.owner[b] = owner;
-    const mesh = this.effects?.acquireShot("arrow", color) ?? null;
-    if (mesh) mesh.rotation.set(0, Math.atan2(-ax, -az), 0);
+    const heavy = traits.small ? 1 : (owner.def.heavy ?? 1);
+    const mesh = this.effects?.acquireShot(heavy > 1 ? "heavyArrow" : "arrow", color) ?? null;
+    if (mesh) {
+      mesh.rotation.set(0, Math.atan2(-ax, -az), 0);
+      mesh.scale.setScalar(heavy);
+    }
     this.mesh[b] = mesh;
   }
 
@@ -126,14 +155,15 @@ export class Projectiles {
         this.last[b] = fresh;
         const fromX = this.x[b] - this.dx[b];
         const fromZ = this.z[b] - this.dz[b];
-        hooks.hit(owner, fresh, this.damage[b], fromX, fromZ, this.big[b] === 1);
+        hooks.hit(owner, fresh, this.damage[b], fromX, fromZ, this.stateOf(b));
+        if (this.struck[b] < 255) this.struck[b]++;
         // A piercing shot flies on through.
         if (this.pierce[b] > 0 && this.left[b] > 0) {
           this.pierce[b]--;
           continue;
         }
       }
-      hooks.landed(owner, this.x[b], this.z[b], this.last[b], this.bounce[b], this.big[b] === 1);
+      hooks.landed(owner, this.x[b], this.z[b], this.last[b], this.bounce[b], this.stateOf(b));
       this.remove(b);
     }
   }
@@ -141,6 +171,15 @@ export class Projectiles {
   clear(): void {
     for (let b = 0; b < this.count; b++) this.release(b);
     this.count = 0;
+  }
+
+  private stateOf(b: number): Readonly<ShotState> {
+    const { shot } = this;
+    shot.big = this.big[b] === 1;
+    shot.small = this.small[b] === 1;
+    shot.nth = this.struck[b];
+    shot.way = Math.atan2(this.dz[b], this.dx[b]);
+    return shot;
   }
 
   /** The nearest enemy touching shot `b` that it has not just hit, or −1 (run only on contact). */
@@ -175,6 +214,8 @@ export class Projectiles {
     this.pierce[b] = this.pierce[last];
     this.bounce[b] = this.bounce[last];
     this.big[b] = this.big[last];
+    this.small[b] = this.small[last];
+    this.struck[b] = this.struck[last];
     this.last[b] = this.last[last];
     this.owner[b] = this.owner[last];
     this.mesh[b] = this.mesh[last];

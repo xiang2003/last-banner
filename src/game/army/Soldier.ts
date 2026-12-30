@@ -9,12 +9,16 @@ import {
   type TraitFx,
 } from "../../content/army";
 import { turnToward, yawToward } from "../angles";
+import { wayOf } from "./ways";
+import type { Way } from "./ways/Way";
 
 export interface SoldierClips {
   idle: THREE.AnimationClip;
   run: THREE.AnimationClip;
   attack: THREE.AnimationClip;
   death: THREE.AnimationClip;
+  /** What its own way of fighting looks like, if it has one. */
+  art?: THREE.AnimationClip;
 }
 
 /** Where soldiers' looks come from; main.ts supplies real models, tests supply placeholders. */
@@ -66,7 +70,7 @@ function makeHealthBar(): { bar: THREE.Group; fill: THREE.Sprite } {
 /**
  * Factions that march in the enemy's own models (the demon legion wears the abyss demons' bodies,
  * the lizardfolk the swamp's, the heavenly host the gate's, and most of them carry almost no team trim to recolour). A ring on the ground in the player's
- * colour marks them as ours.
+ * colour marks them as ours, as it does the single soldiers who are `ringed`.
  */
 const RINGED = new Set<FactionId>(["demon", "lizard", "heaven"]);
 const RING_COLOR = 0x3f6cff;
@@ -161,6 +165,24 @@ export class Soldier {
   slot = 0;
   /** On its way to its slot or its foe (set by the army each frame). */
   walking = false;
+  /** How it fights, if not like everybody else. */
+  readonly way: Way | null;
+  /** In the air, over everybody's heads: nothing on the field reaches it. */
+  aloof = false;
+  /** It rides through the crowd: nobody holds it up, and nobody gets hold of it. */
+  rushes = false;
+  /** How it glows with what is in it (0–1: 獸人蠻兵's rage). */
+  glow = 0;
+  /** 風琴師's melody: until when it attacks `tune` times as fast. */
+  tuneUntil = -Infinity;
+  tune = 1;
+  /** 葉語者's leaves round it, what the next of them still takes, when they wither, and who hung them there. */
+  leaves = 0;
+  leafLeft = 0;
+  leafUntil = 0;
+  leafBy: Soldier | null = null;
+  /** 新芽 has hurried it back already since it fell. */
+  sprouted = false;
   private readonly body: THREE.Object3D;
   private readonly banner: THREE.Object3D;
   /** The ally ring under a soldier in an enemy's model (see RINGED), if it has one. */
@@ -172,11 +194,13 @@ export class Soldier {
   private readonly run: THREE.AnimationAction;
   private readonly attack: THREE.AnimationAction;
   private readonly death: THREE.AnimationAction;
+  private readonly art: THREE.AnimationAction;
   private readonly materials: THREE.Material[] = [];
   private active?: THREE.AnimationAction;
   private attackUntil = 0;
   private hurtUntil = 0;
   private yaw = 0;
+  private sunk = false;
 
   constructor(
     readonly uid: number,
@@ -185,6 +209,7 @@ export class Soldier {
     kit: SoldierKit,
   ) {
     this.def = SOLDIERS[type];
+    this.way = wayOf(type);
     this.baseFx = traitsAt(type, star);
     this.fx = this.baseFx;
     const mul = ARMY.starMul[star - 1];
@@ -205,7 +230,7 @@ export class Soldier {
     ({ bar: this.bar, fill: this.barFill } = makeHealthBar());
     this.bar.position.y = BAR_Y * (1 + STAR_SCALE * (star - 1));
     this.object.add(this.body, this.banner, this.bar);
-    if (RINGED.has(this.def.faction)) {
+    if (this.def.ringed || RINGED.has(this.def.faction)) {
       this.ring = makeAllyRing();
       this.ring.scale.setScalar(1 + STAR_SCALE * (star - 1));
       this.object.add(this.ring);
@@ -218,6 +243,8 @@ export class Soldier {
     this.run = this.mixer.clipAction(clips.run);
     this.attack = this.mixer.clipAction(clips.attack);
     this.attack.setLoop(THREE.LoopOnce, 1);
+    this.art = clips.art ? this.mixer.clipAction(clips.art) : this.attack;
+    this.art.setLoop(THREE.LoopOnce, 1);
     this.death = this.mixer.clipAction(clips.death);
     this.death.setLoop(THREE.LoopOnce, 1);
     this.death.clampWhenFinished = true;
@@ -226,6 +253,29 @@ export class Soldier {
 
   get alive(): boolean {
     return !this.fallen;
+  }
+
+  /** Under the ground: out of sight, and out of everybody's reach. */
+  get under(): boolean {
+    return this.sunk;
+  }
+
+  set under(on: boolean) {
+    this.sunk = on;
+    this.object.visible = !on;
+  }
+
+  /** Not in the crowd just now: nobody bumps into it, and it holds nobody up. */
+  get apart(): boolean {
+    return this.aloof || this.rushes || this.sunk;
+  }
+
+  /** Whatever it was about is over: it stands on the ground again, as it does with the others. */
+  settle(): void {
+    this.way?.forget?.(this);
+    this.aloof = this.rushes = false;
+    if (this.sunk) this.under = false;
+    this.position.y = 0;
   }
 
   /** Whoever fights under a banner sewn in the camp leaves its colour where they fall. */
@@ -249,6 +299,7 @@ export class Soldier {
     this.fallenAt = now;
     this.falls++;
     this.shield = 0;
+    this.leaves = 0;
     this.berserkUntil = 0;
     this.banner.visible = true;
     if (this.ring) this.ring.visible = false;
@@ -269,7 +320,7 @@ export class Soldier {
 
   /** Back on its feet (its banner was picked up, or its respawn came up). */
   revive(hpShare: number): void {
-    this.fallen = false;
+    this.fallen = this.sprouted = false;
     this.hp = this.maxHp * hpShare;
     this.banner.visible = false;
     if (this.ring) this.ring.visible = true;
@@ -281,14 +332,15 @@ export class Soldier {
     if (!this.fallen) this.shield = Math.max(this.shield, amount);
   }
 
-  /** Start the attack animation, sped up to fit in `seconds`. */
-  swing(now: number, seconds: number): void {
-    const clip = this.attack.getClip().duration;
+  /** Start the attack animation (or, for its own `art`, that one), sped up to fit in `seconds`. */
+  swing(now: number, seconds: number, art = false): void {
+    const action = art ? this.art : this.attack;
+    const clip = action.getClip().duration;
     const fit = Math.min(clip, seconds * 0.9);
-    this.attack.timeScale = clip / fit;
+    action.timeScale = clip / fit;
     this.attackUntil = now + fit;
-    this.attack.reset();
-    this.play(this.attack, 0.06, true);
+    action.reset();
+    this.play(action, 0.06, true);
   }
 
   face(dx: number, dz: number, dt: number): void {
@@ -302,9 +354,11 @@ export class Soldier {
     this.updateBar();
     if (!this.fallen && now >= this.attackUntil) this.play(moving ? this.run : this.idle);
     const hurt = now < this.hurtUntil;
+    // (It throbs, and never drowns the look of him.)
+    const heat = this.glow * (0.13 + 0.05 * Math.sin(now * 9));
     for (const m of this.materials) {
       const emissive = (m as THREE.MeshToonMaterial).emissive;
-      if (emissive) emissive.setRGB(hurt ? 0.8 : 0, hurt ? 0.1 : 0, hurt ? 0.05 : 0);
+      if (emissive) emissive.setRGB(hurt ? 0.8 : heat, hurt ? 0.1 : heat * 0.24, hurt ? 0.05 : 0);
     }
     this.mixer.update(dt);
   }

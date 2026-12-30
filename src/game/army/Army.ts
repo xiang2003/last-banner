@@ -14,6 +14,7 @@ import {
   type FactionId,
   type FormationId,
   type GroundKind,
+  type GroundZone,
   type SoldierDef,
   type SoldierId,
   type SynergyId,
@@ -23,15 +24,18 @@ import type { Banners } from "../Banners";
 import type { Effects } from "../../render/Effects";
 import type { CueName, Cues } from "../cues";
 import { GEAR_RULES } from "../../content/gear";
+import { LEAVES, STAG } from "../../content/soldierWays";
 import { AWAKEN } from "../../content/upgrades";
 import { defaultRng, type Rng } from "../../util/rng";
 import type { Blockers, EnemySwarm } from "../EnemySwarm";
+import type { Hazards } from "../Hazards";
 import type { Hero } from "../Hero";
 import { carryTo, newBody } from "../squeeze";
 import { BannerAura } from "./BannerAura";
 import { Projectiles, type ShotHooks } from "./Projectiles";
 import type { Roster } from "./Roster";
 import { Soldier, type SoldierKit } from "./Soldier";
+import type { Field } from "./ways/Way";
 
 export interface ArmyOptions {
   /** Enemy body radius, for melee reach. */
@@ -150,6 +154,16 @@ export function formationSlots(n: number, formation: FormationId, out: Float32Ar
   }
 }
 
+/** What there is on the field besides enemies, for those soldiers who know what to do with it. */
+export interface Ground {
+  hazards?: Pick<Hazards, "takeShots">;
+  /** A gem comes out of the ground at (x, z). */
+  treasure?: (x: number, z: number) => void;
+}
+
+/** What the army lends the ways of single soldiers; it keeps it up to date. */
+type Lent = { -readonly [K in keyof Field]: Field[K] };
+
 /** The giant the whole army is in for a while (萬軍化身): where it is, how wide, how high in the air. */
 export interface GiantBody {
   readonly x: number;
@@ -227,6 +241,8 @@ export class Army {
   martyr: { damage: number; fury: number } | null = null;
   /** 靜默: every soldier's attack speed is multiplied by this while the omen holds. */
   fury = 1;
+  /** Set by the session. */
+  ground: Ground = {};
   /** 萬軍化身: the giant the soldiers are in now. They are nowhere on the field, and nothing hurts them. */
   private within: GiantBody | null = null;
   /** The banner aura, drawn (the ring around the hero and the marks under soldiers it reaches). */
@@ -317,14 +333,22 @@ export class Army {
     if (killed) this.credit(owner, swarm.x[i], swarm.z[i]);
   };
   private readonly shotHooks: ShotHooks = {
-    hit: (owner, i, damage, fromX, fromZ, big) => {
-      const root = big ? (owner.fx.every?.root ?? 0) : 0;
+    hit: (owner, i, damage, fromX, fromZ, shot) => {
+      const root = shot.big ? (owner.fx.every?.root ?? 0) : 0;
       const swarm = this.swarm;
       if (swarm) this.opts.cues?.emit("shotHit", swarm.x[i], swarm.z[i]);
       this.lifesteal(owner, this.hitEnemy(owner, i, damage, fromX, fromZ, root, 0));
+      if (!shot.small) owner.way?.pierces?.(owner, i, shot.nth, shot.way, this.field!);
     },
-    landed: (owner, x, z, last, bounce) => this.landed(owner, x, z, last, bounce),
+    landed: (owner, x, z, last, bounce, shot) => {
+      if (shot.small) return;
+      this.landed(owner, x, z, last, bounce);
+      owner.way?.spent?.(owner, x, z, shot.way, this.field!);
+    },
   };
+  /** What those who fight in a way of their own get to see and do (from the first update on). */
+  private field?: Lent;
+  private readonly leafAt = new Int32Array(LEAVES.count);
 
   constructor(
     private readonly kit: SoldierKit,
@@ -439,7 +463,10 @@ export class Army {
    */
   gather(giant: GiantBody, raise = true): void {
     this.within = giant;
-    for (const s of this.soldiers) if (raise && s.fallen) s.revive(ARMY.reviveHp);
+    for (const s of this.soldiers) {
+      s.settle();
+      if (raise && s.fallen) s.revive(ARMY.reviveHp);
+    }
     this.stow(giant);
     this.writeBlockers();
   }
@@ -562,6 +589,7 @@ export class Army {
     this.venomLive = Math.max(this.venomLive, now + SYNERGY.lizardVenomSeconds);
     this.layoutSlots();
     for (const s of this.soldiers) {
+      s.settle();
       if (s.fallen) s.position.set(x + Math.cos(s.uid * 2.4) * 4.5, 0, z + Math.sin(s.uid * 2.4) * 4.5);
       else s.position.set(x + this.slots[s.slot * 2], 0, z + this.slots[s.slot * 2 + 1]);
     }
@@ -634,18 +662,59 @@ export class Army {
 
   /** Damage that got past formation and armour, through the awakenings (戰地急救, 鋼鐵方陣). */
   private wound(s: Soldier, amount: number, now: number): void {
-    if (this.within || now < s.guardUntil) return;
+    if (this.within || now < s.guardUntil || s.aloof || s.under) return;
     const brace = AWAKEN.armory;
     if (now < s.braceUntil) amount *= brace.damageMul;
+    if (s.leaves > 0) amount = this.leafTakes(s, amount);
+    const { hp } = s;
     if (s.takeDamage(amount, now)) {
       this.fell(s, now);
       return;
     }
+    if (s.hp < hp) s.way?.suffers?.(s, hp - s.hp);
     if (this.upgrades.brace && s.hp < s.maxHp * brace.below && now >= s.braceReadyAt) {
       s.braceUntil = now + brace.seconds;
       s.braceReadyAt = now + brace.every;
       this.opts.cues?.emit("brace", s.position.x, s.position.z);
     }
+  }
+
+  /** 葉語者's leaves take what would get past its shield; whichever has had its fill is off at an enemy. */
+  private leafTakes(s: Soldier, amount: number): number {
+    while (s.leaves > 0 && amount > s.shield) {
+      const took = Math.min(amount - s.shield, s.leafLeft);
+      amount -= took;
+      s.leafLeft -= took;
+      if (s.leafLeft > 1e-6) break;
+      s.leaves--;
+      s.leafLeft = s.maxHp * LEAVES.each;
+      this.leafDarts(s);
+    }
+    return amount;
+  }
+
+  /** Time is up: what is left of its leaves goes too, one after the other. */
+  private leafParts(s: Soldier, now: number): void {
+    const { every, share } = LEAVES.late;
+    s.leaves--;
+    s.leafUntil = now + every;
+    this.leafDarts(s, share);
+  }
+
+  /** A leaf of soldier `s` is off at an enemy near by, each at another one if there are enough of them. */
+  private leafDarts(s: Soldier, share = 1): void {
+    const { swarm, leafAt } = this;
+    const by = s.leafBy;
+    const { x, z } = s.position;
+    if (!swarm || !by) return;
+    const found = swarm.nearestAlive(x, z, LEAVES.count, LEAVES.reach, leafAt);
+    if (found === 0) return;
+    const i = leafAt[s.leaves % found];
+    const [dx, dz] = [swarm.x[i] - x, swarm.z[i] - z];
+    this.opts.cues?.emit("leafDarts", x, z, Math.hypot(dx, dz), Math.atan2(dz, dx));
+    const sting = LEAVES.sting * (by.fx.way ? LEAVES.sharper : 1) * ARMY.starMul[by.star - 1];
+    const damage = share * sting * this.upgrades.damageMul * this.factionDamage();
+    this.lifesteal(by, this.hitEnemy(by, i, damage, x, z, 0, 0));
   }
 
   /** Where the army reports moments to feel (set by the session). */
@@ -654,6 +723,7 @@ export class Army {
   }
 
   private fell(s: Soldier, now: number): void {
+    s.settle();
     s.respawnAt = now + this.respawnTime(s.falls);
     if (this.tier.heaven >= 3 && now >= this.rebirthReadyAt) {
       // Rebirth: rises again by the hero on the next frame.
@@ -671,6 +741,10 @@ export class Army {
       this.chargeMul = this.martyr.fury;
       this.chargeUntil = now + seconds;
     }
+    const { field } = this;
+    if (!field) return;
+    field.now = now;
+    for (const o of this.soldiers) if (o.alive) o.way?.mourns?.(o, s, field);
   }
 
   /** 戰地急救: when a soldier falls, those standing near it are patched up. */
@@ -764,10 +838,12 @@ export class Army {
       const speed = hero.speed * hero.speedMul * ARMY.speedOverHero;
       const grove = this.tier.sylvan >= 3;
       this.pact = this.tier.demon >= 3 && hero.alive && hero.hp < hero.maxHp * SYNERGY.demonPactBelow;
+      this.lend(now, swarm, hero, speed);
       swarm.onVenomDeath = this.tier.lizard >= 3 ? this.plagueHook : undefined;
       if (grove && hero.alive) hero.heal(SYNERGY.sylvanHeroRegen * dt);
       for (const s of this.soldiers) {
         if (!s.alive) continue;
+        if (s.leaves > 0 && now >= s.leafUntil) this.leafParts(s, now);
         // Out of combat soldiers patch themselves up (in the giant they fight); the grove heals them
         // even while fighting.
         let regen = !this.within && now - s.hurtAt >= ARMY.regenDelay ? ARMY.regenPerSecond : 0;
@@ -819,9 +895,16 @@ export class Army {
     const reach = melee ? ARMY.radius + this.opts.enemyRadius + def.range : def.range * rangeMul;
 
     // Left far behind (stuck behind a wall of enemies): rejoin at the slot.
-    if (Math.hypot(s.position.x - sx, s.position.z - sz) > ARMY.leash) s.position.set(sx, 0, sz);
+    if (!s.apart && Math.hypot(s.position.x - sx, s.position.z - sz) > ARMY.leash) {
+      s.settle();
+      s.position.set(sx, 0, sz);
+    }
     if (def.role === "support") {
       this.updateSupport(s, dt, now, hero, speed, sx, sz);
+      return;
+    }
+    if (s.way?.step?.(s, dt, this.field!)) {
+      s.animate(dt, now, s.walking);
       return;
     }
 
@@ -830,7 +913,8 @@ export class Army {
     const found = melee
       ? swarm.nearestAlive(sx, sz, 1, f.engage + reach, this.target)
       : swarm.nearestAlive(s.position.x, s.position.z, 1, reach, this.target);
-    const t = found > 0 ? this.target[0] : -1;
+    let t = found > 0 ? this.target[0] : -1;
+    if (t >= 0 && s.cooldown <= 0 && s.way?.aims) t = s.way.aims(s, t, reach, this.field!);
 
     let goalX = sx;
     let goalZ = sz;
@@ -863,16 +947,79 @@ export class Army {
     if (t >= 0 && inReach && s.cooldown <= 0) {
       s.cooldown = def.cooldown;
       s.swing(now, def.cooldown / attackSpeed);
-      s.attacks++;
-      const caster = s.def.class === "caster" && this.classAt(s, 1) ? SYNERGY.casterDamage : 1;
-      const drill = this.upgrades.drill && s.attacks % AWAKEN.drill.every === 0 ? AWAKEN.drill.damageMul : 1;
-      const damage = s.damage * this.auraBonus(s, "damage") * caster * this.factionDamage() * drill;
-      if (drill > 1) this.opts.cues?.emit("drillStrike", swarm.x[t], swarm.z[t]);
-      if (melee) this.strike(s, t, damage, swarm);
+      const damage = this.blow(s, tx, tz);
+      if (s.way?.strikes) s.way.strikes(s, t, damage, this.field!);
+      else if (melee) this.strike(s, t, damage, swarm);
       else if (def.chainJumps) this.chain(s, t, def.chainJumps, damage, swarm);
       else this.volley(s, t, damage, reach, swarm);
     }
     s.animate(dt, now, s.walking);
+  }
+
+  /** What a hit of soldier `s` is worth just now, with all that spurs it on. */
+  private worth(s: Soldier): number {
+    const caster = s.def.class === "caster" && this.classAt(s, 1) ? SYNERGY.casterDamage : 1;
+    const own = s.way?.power?.(s) ?? 1;
+    return s.damage * this.auraBonus(s, "damage") * caster * this.factionDamage() * own;
+  }
+
+  /** …and what its next blow is, which lands at (x, z): every few of them count double (協同打擊). */
+  private blow(s: Soldier, x: number, z: number): number {
+    s.attacks++;
+    const damage = this.worth(s);
+    if (!this.upgrades.drill || s.attacks % AWAKEN.drill.every !== 0) return damage;
+    this.opts.cues?.emit("drillStrike", x, z);
+    return damage * AWAKEN.drill.damageMul;
+  }
+
+  /** What the ways of single soldiers have to go by in this step. */
+  private lend(now: number, swarm: EnemySwarm, hero: Hero, speed: number): void {
+    const field = (this.field ??= this.makeField(swarm, hero));
+    field.swarm = swarm;
+    field.hero = hero;
+    field.now = now;
+    field.speed = speed;
+    field.ring = Math.max(FORMATIONS[this.formation].ringRadius, this.room);
+    field.cues = this.opts.cues;
+    field.hazards = this.ground.hazards;
+    field.army = this.soldiers;
+  }
+
+  private makeField(swarm: EnemySwarm, hero: Hero): Lent {
+    return {
+      swarm,
+      hero,
+      now: 0,
+      speed: 0,
+      ring: 0,
+      army: this.soldiers,
+      blow: (s) => this.blow(s, s.position.x, s.position.z),
+      worth: (s) => this.worth(s),
+      haste: (s) => this.attackSpeed(s, this.now),
+      hit: (s, i, damage, x, z, shove = 0, root = 0) =>
+        this.lifesteal(s, this.hitEnemy(s, i, damage, x, z, root, shove)),
+      splash: (s, x, z, radius, damage, shove = 0, root = 0) =>
+        this.lifesteal(s, this.splashAt(s, x, z, radius, damage, root, shove)),
+      ground: (s, x, z, zone) => this.layZone(s, x, z, zone),
+      shoot: (s, x, z, toX, toZ, damage) =>
+        this.projectiles.fire(
+          s,
+          x,
+          z,
+          toX,
+          toZ,
+          s.def.projectileSpeed ?? 15,
+          damage,
+          0,
+          SHOT_COLORS[s.def.faction],
+          { pierce: 1, bounce: 0, big: false, skip: -1, small: true },
+        ),
+      walk: (s, x, z, speed, dt) => {
+        this.walk(s, x, z, speed * dt, false, dt);
+        this.keepClear(s, this.field!.hero);
+      },
+      treasure: (x, z) => this.ground.treasure?.(x, z),
+    };
   }
 
   /**
@@ -1016,6 +1163,7 @@ export class Army {
     const def = s.def;
     const fx = s.fx;
     const every = fx.every;
+    const pierce = Math.max(def.pierce ?? 0, fx.pierce ?? 0);
     this.projectiles.fire(
       s,
       s.position.x,
@@ -1026,9 +1174,9 @@ export class Army {
       big ? damage * (every?.damageMul ?? 1) : damage,
       big ? (every?.radius ?? def.splash) : def.splash,
       big ? EMPOWER_COLOR : SHOT_COLORS[def.faction],
-      { pierce: fx.pierce ?? 0, bounce: fx.bounce ?? 0, big, skip: -1 },
+      { pierce, bounce: fx.bounce ?? 0, big, skip: -1 },
       // A piercing shot flies its full reach instead of stopping at the target.
-      fx.pierce ? reach + 1 : 0,
+      pierce ? reach + 1 : 0,
     );
   }
 
@@ -1120,6 +1268,10 @@ export class Army {
     const zone = s.fx.zone!;
     if (this.now < s.zoneReadyAt) return;
     s.zoneReadyAt = this.now + (zone.every ?? 0);
+    this.layZone(s, x, z, zone);
+  }
+
+  private layZone(s: Soldier, x: number, z: number, zone: GroundZone): void {
     this.opts.cues?.emit(GROUND_CUES[zone.kind], x, z, zone.radius, zone.seconds);
     let b = this.zones;
     if (b >= MAX_ZONES) {
@@ -1265,7 +1417,7 @@ export class Army {
       } else if (def.aura) {
         s.swing(now, 0.6);
         this.pulse(s, now);
-      }
+      } else if (s.way?.tends?.(s, this.field!)) s.swing(now, 0.6);
     }
     s.animate(dt, now, s.walking);
   }
@@ -1512,6 +1664,8 @@ export class Army {
     if (now < this.hornUntil) mul *= AWAKEN.warhorn.attackSpeedMul;
     if (now < this.chargeUntil) mul *= this.chargeMul;
     if (now < this.songUntil) mul *= this.songMul;
+    if (now < s.tuneUntil) mul *= s.tune;
+    if (s.way?.haste) mul *= s.way.haste(s);
     mul *= this.fury;
     return mul * this.auraBonus(s, "attackSpeed");
   }
@@ -1574,12 +1728,22 @@ export class Army {
     }
   }
 
-  /** Melee soldiers take the inner slots, ranged ones the outer. */
+  /** Melee soldiers take the inner slots, ranged ones the outer. Those who roam wait outside the ranks. */
   private layoutSlots(): void {
+    const { slots } = this;
     let n = 0;
-    for (const s of this.soldiers) if (s.alive && s.def.role === "melee") s.slot = n++;
+    for (const s of this.soldiers) if (s.alive && s.def.role === "melee" && !s.def.roams) s.slot = n++;
     for (const s of this.soldiers) if (s.alive && s.def.role !== "melee") s.slot = n++;
-    formationSlots(n, this.formation, this.slots, this.room);
+    formationSlots(n, this.formation, slots, this.room);
+    const f = FORMATIONS[this.formation];
+    const edge = Math.max(f.ringRadius, this.room) + (n > RING_SLOTS ? f.ringStep : 0) + STAG.apart * 2;
+    for (const s of this.soldiers) {
+      if (!s.alive || !s.def.roams) continue;
+      const a = s.uid * 2.4;
+      slots[n * 2] = Math.cos(a) * edge;
+      slots[n * 2 + 1] = Math.sin(a) * edge;
+      s.slot = n++;
+    }
   }
 
   private writeBlockers(): void {
@@ -1588,6 +1752,10 @@ export class Army {
     let k = 0;
     for (const s of this.soldiers) {
       if (!s.alive) continue;
+      if (s.apart) {
+        s.stood.copy(s.position);
+        continue;
+      }
       const body = b.bodies[k];
       carryTo(body, s.position.x, s.position.z, s.stood.x, s.stood.z);
       body.radius = giant?.radius ?? ARMY.radius;
