@@ -67,12 +67,12 @@ export function gearLeaf(session: Session): Leaf {
 }
 
 /** 和弦: the harpist's strings and what each brings, and what a chord of enough of them does. */
-export function harpLeaf({ harp, loadout }: Session): Leaf {
+export function harpLeaf({ harp, loadout, throne }: Session): Leaf {
   return {
     name: "和弦",
     art: HARP_ICON,
     write: (page) => {
-      if (!harp.active) return false;
+      if (!harp.active || throne.on) return false;
       const { strings } = harp;
       const row = el(page, "div", "ui-harp");
       for (const { slot } of strings) {
@@ -98,11 +98,13 @@ export function harpLeaf({ harp, loadout }: Session): Leaf {
  * 融合配方: the fused skills the hero already has, then every recipe that involves something the hero owns,
  * how far each part is and what the fused skill would do.
  */
-export function recipeLeaf({ loadout }: Session): Leaf {
+export function recipeLeaf({ loadout, throne }: Session): Leaf {
   return {
     name: "融合配方",
     art: FUSION_ICONS.constellation,
     write: (page) => {
+      // (On the throne the hero is somebody else.)
+      if (throne.on) return false;
       const reach = recipesInReach(loadout);
       el(page, "div", "ui-recipes-hint", "需要的項目全部滿級後，擊倒精英可得融合之核");
       for (const [slot, id] of loadout.fused) {

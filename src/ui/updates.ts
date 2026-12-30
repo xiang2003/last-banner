@@ -21,6 +21,7 @@ import { BAG_ICON, FAN_ICON, PLOY_ICONS } from "../content/ployIcons";
 import { LIFE_SIGN, RIFT_ICON, RIFT_ICONS, TURNED_SIGN } from "../content/riftIcons";
 import { RIVAL_ICON } from "../content/rivals";
 import { KEG_ICON } from "../content/sapper";
+import { CARD_ICONS, SUN_ICON, THRONE_ICON } from "../content/throneIcons";
 import { CHEST_ICON } from "../render/markers";
 
 /** One released version, as its players are told of it: a line and a picture for each thing worth a look. */
@@ -36,6 +37,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.0.0",
+    date: "2026-12-31",
+    name: "換你當魔王",
+    news: [
+      { art: THRONE_ICON, text: "新模式「換你當魔王」：電腦當英雄，你坐寶座" },
+      { art: CARD_ICONS.mimic, text: "花魔氣出牌：派部隊、挖陷坑、放假寶箱" },
+      { art: SUN_ICON, text: "天亮以前打倒他；四更起可以親自上場" },
+    ],
+  },
   {
     version: "1.46.0",
     date: "2026-12-30",

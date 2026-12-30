@@ -96,7 +96,9 @@ npm run dev
 
 音效可用 `OfflineAudioContext` 離線渲染，檢查沒有錯誤、峰值不破音、長度不超過宣告的時間。配樂用 `/music-preview.html` 試聽與量測（見 ARCHITECTURE.md 的「配樂」）。
 
-**平衡模擬**（`*.sim.test.ts`）不在 `npm test` 裡，用 `npm run sim` 執行。約 1200 局（指揮官的軍隊組 80 個種子、其他墓園組 20、熔岩深淵 60、毒沼與天穹之門 120），分給每個 CPU 核心各一個執行緒同時跑（`src/game/sim/pool.ts`），16 核心的電腦約 4 分鐘。斷言保留兵種的機器人勝率在 30%～90%、存活中位數 ≥ 8 分鐘、比解散的長、兵種擊殺佔 12% 以上；每位英雄的勝率也在帶內；熔岩深淵在軍備全滿時勝率在帶內、沒有軍備時比墓園低；專挑惡魔軍團的打法在墓園勝率在帶內、兩個戰場都不比自由選兵多贏 3 局以上。數值改壞會失敗。
+**平衡模擬**（`*.sim.test.ts`，一共 16 個檔案，每個模式或系統一個）不在 `npm test` 裡，用 `npm run sim` 執行，每一局分給幾個執行緒同時玩（`src/game/sim/pool.ts`）。全部跑一次，4 個執行緒大約一個半小時，所以平常只跑改到的那一個，例如 `npm run sim -- src/game/throne.sim.test.ts --silent=false`；想把電腦留給別的事，就用 `SIM_WORKERS` 少開幾個。
+
+主要的一個是 `balance.sim.test.ts`：約 1200 局（指揮官的軍隊組 80 個種子、其他墓園組 20、熔岩深淵 60、毒沼與天穹之門 120）。斷言保留兵種的機器人勝率在 30%～90%、存活中位數 ≥ 8 分鐘、比解散的長、兵種擊殺佔 12% 以上；每位英雄的勝率也在帶內；熔岩深淵在軍備全滿時勝率在帶內、沒有軍備時比墓園低；專挑惡魔軍團的打法在墓園勝率在帶內、兩個戰場都不比自由選兵多贏 3 局以上。數值改壞會失敗。
 
 調數值時可用環境變數只跑一部分（只回報、不斷言）：
 
@@ -111,6 +113,7 @@ $env:SIM_ONLY = "army"; $env:SIM_SEEDS = "1,2,3"; $env:SIM_TRACE = "1"; npm run 
 - `SIM_WORKERS=n`：用幾個執行緒（預設核心數 − 1）；`0` 表示全部在測試自己的執行緒裡跑。
 - `SIM_OMENS=none`（或 `SIM_OMENS=twins,gold`：只來這幾種）、`SIM_COLOSSUS=none`、`SIM_MOUNTS=none`：關掉異象、化身或坐騎，看它們各自值多少。
 - `SIM_GENERALS=all`、`SIM_RIFTS=all`：打開叫陣與降將、異界裂縫（模擬裡預設沒有）。
+- `SIM_CARD=mob`：換你當魔王整夜只發同一張牌，用來量每張牌值多少（`GRADE`、`PLAYER`、`LAND`、`HERO`、`N` 挑要玩哪些）。
 - `SIM_TRY='{"ARMY":{"respawnStep":6}}'`：不改檔案就試別的數值。可以改的表列在 `src/game/sim/tuning.ts`，名稱和 `src/content` 裡的常數相同；寫錯名稱會直接報錯。
 
 ## Git 慣例

@@ -201,7 +201,7 @@ export const TURN_ICONS: Readonly<Record<TurnId, PixelArt>> = {
   },
 };
 
-const STAT_ICONS: Readonly<Record<StatId, PixelArt>> = {
+export const STAT_ICONS: Readonly<Record<StatId, PixelArt>> = {
   power: MIGHT,
   haste: PASSIVE_ICONS.haste,
   reach: PASSIVE_ICONS.area,

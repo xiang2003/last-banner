@@ -13,6 +13,8 @@ import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import type { ArenaCard } from "../arena/Arena";
+import type { ThroneCard } from "../throne/Throne";
+import type { Cunning } from "../throne/throneBot";
 import type { WornGear } from "../../content/gear";
 import type { Rival } from "../../content/rivals";
 import type { Steed } from "../../content/stable";
@@ -54,6 +56,8 @@ export interface PlayJob {
   march?: { over: readonly StageId[]; likes?: readonly StopKind[] };
   /** 鏡中擂台, with these vows and against whoever holds the ring. */
   arena?: ArenaCard;
+  /** 換你當魔王: the hero against somebody like this on the throne. */
+  throne?: ThroneCard & { player: Cunning };
 }
 
 interface Pending {
@@ -103,6 +107,7 @@ export class SimPool {
       job.ploys ?? null,
       job.march ?? null,
       job.arena ?? null,
+      job.throne ?? null,
     ]);
     let result = this.played.get(key);
     if (!result) {

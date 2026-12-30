@@ -34,6 +34,9 @@ export class Chests {
   private readonly serials = this.meshes.map(() => 0);
   private drops = 0;
   count = 0;
+  /** The serials of those that bite: nothing is in them (換你當魔王's 假寶箱). */
+  readonly baits = new Set<number>();
+  onBite?: (x: number, z: number, serial: number) => void;
 
   constructor() {
     this.group.add(...this.meshes);
@@ -69,9 +72,15 @@ export class Chests {
       chest.rotation.y = now * 1.5;
       chest.position.y = 0.1 + Math.abs(Math.sin(now * 3)) * 0.15;
       if (Math.hypot(chest.position.x - hx, chest.position.z - hz) > PICKUP_RADIUS) continue;
-      opened++;
-      this.cues?.emit("chestOpen", chest.position.x, chest.position.z);
+      const { x, z } = chest.position;
+      const serial = this.serials[k];
       this.remove(k);
+      if (this.baits.delete(serial)) {
+        this.onBite?.(x, z, serial);
+        continue;
+      }
+      opened++;
+      this.cues?.emit("chestOpen", x, z);
     }
     return opened;
   }
@@ -93,6 +102,7 @@ export class Chests {
   clear(): void {
     for (const chest of this.meshes) chest.visible = false;
     this.count = 0;
+    this.baits.clear();
   }
 
   /** They have come along to another field (遠征): all of them stand round (x, z), `r` away. */

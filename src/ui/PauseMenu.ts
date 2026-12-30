@@ -4,6 +4,7 @@ import type { Bounty } from "../content/bounties";
 import type { PortraitSource } from "../render/Portraits";
 import { gearLeaf, harpLeaf, recipeLeaf, wantedLeaf } from "./pauseLeaves";
 import { PausePages } from "./PausePages";
+import { deckLeaf, edictLeaf } from "./throne/nightLeaves";
 import type { Settings, SettingsData } from "./Settings";
 
 /**
@@ -20,6 +21,7 @@ export class PauseMenu {
   private readonly saver: HTMLButtonElement;
   private readonly tutorial: HTMLButtonElement;
   private readonly pages: PausePages;
+  private readonly leave: HTMLButtonElement;
   private open = false;
   /** Only a run can be paused (not the title or the camp). */
   enabled = false;
@@ -59,6 +61,8 @@ export class PauseMenu {
     });
 
     this.pages = new PausePages(columns, [
+      deckLeaf(session, portraits),
+      edictLeaf(session),
       harpLeaf(session),
       wantedLeaf(session, portraits, wanted),
       gearLeaf(session),
@@ -67,7 +71,7 @@ export class PauseMenu {
 
     const ways = el(this.panel, "div", "ui-pause-ways");
     button(ways, "menu-button primary", "繼續", () => this.close());
-    button(ways, "menu-button danger", "撤退回營地（結算本局）", () => {
+    this.leave = button(ways, "menu-button danger", "", () => {
       this.close();
       this.onRetreat?.();
     });
@@ -116,6 +120,7 @@ export class PauseMenu {
 
   private render(): void {
     if (this.open) this.pages.render();
+    this.leave.textContent = this.session.throne.on ? "離座回營地（結算這一夜）" : "撤退回營地（結算本局）";
     const d = this.settings.data;
     this.volume.textContent = `${Math.round(d.volume * 100)}%`;
     this.music.textContent = `${Math.round(d.music * 100)}%`;

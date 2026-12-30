@@ -26,6 +26,8 @@ export class Input {
   private readonly knob: HTMLDivElement;
   /** A gamepad's stick, if there is one. */
   pad: Readonly<MoveVector> = { x: 0, z: 0 };
+  /** Whether a press on the picture is somebody else's just now: then it starts no stick. */
+  claimed: (() => boolean) | null = null;
   /** A short touch or click on the picture that did not pull at the stick (window coordinates). */
   onTap: ((x: number, y: number) => void) | null = null;
 
@@ -47,7 +49,7 @@ export class Input {
     });
 
     surface.addEventListener("pointerdown", (e) => {
-      if (this.stick.id !== -1) return;
+      if (this.stick.id !== -1 || this.claimed?.()) return;
       if (e.pointerType === "mouse" && e.clientX > window.innerWidth * 0.6) return;
       // Capture keeps the drag when the finger slides off the canvas; without it the stick still works.
       try {

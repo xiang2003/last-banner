@@ -14,7 +14,7 @@ const LEAF = new THREE.Color(0x68782f);
 const BERRY = new THREE.Color(0x9a4a86);
 
 /** A low tangle: arching thorny stems over a heap of leaves, half a metre high. */
-function tangle(): THREE.BufferGeometry {
+export function tangle(): THREE.BufferGeometry {
   const at: number[] = [];
   const rgb: number[] = [];
   const tri = (p: readonly number[], color: THREE.Color) => {

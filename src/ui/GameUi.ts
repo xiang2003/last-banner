@@ -11,6 +11,7 @@ import { HORSESHOE } from "../content/mounts";
 import { RELICS, type RelicId } from "../content/relics";
 import { RIFT_ICON } from "../content/riftIcons";
 import { STABLE } from "../content/stable";
+import { WATCH_NAMES } from "../content/throne";
 import type { Floor } from "../content/tower";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Army } from "../game/army/Army";
@@ -49,12 +50,14 @@ import {
   towerText,
 } from "./runRecord";
 import { ringNews, ringTrail } from "./arenaUi";
+import { harmTable, nightNews } from "./throneUi";
 import { GeneralCard } from "./GeneralCard";
 import { edgePoint, type PointerBox } from "./edgePointer";
 import { hudIcon } from "./hudIcon";
 import { SynergyPanel } from "./SynergyPanel";
 import { TowerHud, towerTitle } from "./TowerHud";
 import { ArenaHud } from "./ArenaHud";
+import { ThroneHud } from "./throne/ThroneHud";
 import { ColossusButton } from "./ColossusButton";
 import { OmenHud } from "./OmenHud";
 import { FrostHud } from "./FrostHud";
@@ -248,6 +251,8 @@ export class GameUi {
   private readonly formation: HTMLButtonElement;
   private readonly tower: TowerHud;
   private readonly ring: ArenaHud;
+  /** 換你當魔王: all that is on the screen of a night. */
+  readonly night: ThroneHud;
   private readonly omen: OmenHud;
   private readonly ploy: PloyHud;
   private readonly riftHud: RiftHud;
@@ -412,6 +417,7 @@ export class GameUi {
     this.riftHud = new RiftHud(this.root, this.countdown, this.session);
     this.frostHud = new FrostHud(xp, this.session);
     this.offerCard = new GeneralCard(this.root, this.portraits);
+    this.night = new ThroneHud(this.root, this.session, this.portraits, this.sound);
     this.colossus = new ColossusButton(this.root, this.session);
 
     this.levelUp = el(this.root, "div", "ui-modal ui-levelup");
@@ -496,6 +502,7 @@ export class GameUi {
       el(this.meritBox, "div", "ui-merit-endless", `${towerText(outcome.tower)}${best}`);
     }
     if (outcome.arena) ringNews(this.meritBox, outcome.arena);
+    if (outcome.throne) nightNews(this.meritBox, outcome.throne);
     lootLine(this.meritBox, outcome.loot);
     stamped(this.meritBox, outcome.bounties, this.portraits);
     for (const visit of outcome.rifts) {
@@ -519,8 +526,10 @@ export class GameUi {
     bannerLeft(this.meritBox, outcome.legacy, this.session.stage.name, this.portraits);
   }
 
-  update(): void {
+  /** `dt`: seconds of the display since the last time. */
+  update(dt = 0): void {
     const s = this.session;
+    this.night.update(dt);
     this.xpFill.style.width = `${Math.min(1, s.xp.progress) * 100}%`;
     this.set(this.level, "level", `Lv ${s.xp.level}`);
     this.set(this.timer, "timer", clock(s.elapsed));
@@ -624,6 +633,12 @@ export class GameUi {
   /** The end-of-run damage table: every weapon, awakening and soldier type, with time in play and DPS. */
   private renderStats(): void {
     const s = this.session;
+    const night = s.throne.record(s.xp.level);
+    // (On the throne it is the other side's damage that counts.)
+    if (night) {
+      harmTable(this.statsBox, night, this.portraits);
+      return;
+    }
     const meter = s.meter;
     const total = meter.total;
     this.statsBox.replaceChildren();
@@ -676,6 +691,7 @@ export class GameUi {
     // The army waits outside: there is nothing for its buttons to do.
     this.root.classList.toggle("armyless", s.rift.inside || s.arena.alone);
     this.root.classList.toggle("ringside", s.arena.inside);
+    this.root.classList.toggle("throneside", s.throne.on);
     this.countdown.style.display = bossIn > 0 ? "" : "none";
     // Who comes is worth words only once it is near.
     const time = clock(Math.ceil(bossIn));
@@ -710,7 +726,9 @@ export class GameUi {
     const text = showing ? s.announcement : "";
     if (text !== "" && this.shown.get("announce") !== text) replay(this.announce, "slam");
     this.set(this.announce, "announce", text);
-    this.announce.style.opacity = showing ? String(Math.min(1, (s.announceUntil - s.time) / 0.6)) : "0";
+    // (While one chooses, time stands still: it would shine through behind the title, and comes back after.)
+    const clear = showing && s.state !== "levelup";
+    this.announce.style.opacity = clear ? String(Math.min(1, (s.announceUntil - s.time) / 0.6)) : "0";
   }
 
   /**
@@ -976,25 +994,28 @@ export class GameUi {
     const evolve = s.draft === "evolve" && s.evolving !== null;
     const corrupt = s.draft === "corrupt";
     const promote = s.draft === "promote";
-    const title = promote
-      ? "將星！選一名兵種，直接升一星"
-      : s.draft === "fuse"
-        ? "融合之核！把滿級的技能融合成一個"
-        : s.draft === "rune"
-          ? "符文共鳴！選一個被動，直接升到滿級並覺醒"
-          : corrupt
-            ? `腐化！每接受一項詛咒，本局功勳 +${Math.round(CORRUPTION.merit * 100)}%`
-            : s.draft === "startSoldier"
-              ? "起手兵種！額外多送，選擇一名"
-              : s.draft === "startSkill"
-                ? "起手技能！額外多送，選擇一項"
-                : recruit
-                  ? "招募！選擇一名兵種"
-                  : chest
-                    ? `寶箱！${s.offers.length > 1 ? `${s.offers.length} 項技能一起升級` : "一項技能升級"}`
-                    : evolve
-                      ? evolveTitle(s, s.evolving!)
-                      : "升級！選擇一項";
+    const night = s.draft === "edict";
+    const title = night
+      ? `${WATCH_NAMES[s.throne.watch]}！選一道魔令`
+      : promote
+        ? "將星！選一名兵種，直接升一星"
+        : s.draft === "fuse"
+          ? "融合之核！把滿級的技能融合成一個"
+          : s.draft === "rune"
+            ? "符文共鳴！選一個被動，直接升到滿級並覺醒"
+            : corrupt
+              ? `腐化！每接受一項詛咒，本局功勳 +${Math.round(CORRUPTION.merit * 100)}%`
+              : s.draft === "startSoldier"
+                ? "起手兵種！額外多送，選擇一名"
+                : s.draft === "startSkill"
+                  ? "起手技能！額外多送，選擇一項"
+                  : recruit
+                    ? "招募！選擇一名兵種"
+                    : chest
+                      ? `寶箱！${s.offers.length > 1 ? `${s.offers.length} 項技能一起升級` : "一項技能升級"}`
+                      : evolve
+                        ? evolveTitle(s, s.evolving!)
+                        : "升級！選擇一項";
     // A word in large, and what to do in small.
     const [word, line = ""] = (towerTitle(s) ?? legacyTitle(s) ?? marchTitle(s) ?? title).split("！");
     this.levelUpTitle.textContent = word;
@@ -1011,6 +1032,7 @@ export class GameUi {
     this.levelUp.classList.toggle("inherit", s.draft === "inherit");
     this.levelUp.classList.toggle("road", s.draft === "road");
     this.levelUp.classList.toggle("rest", s.draft === "rest");
+    this.levelUp.classList.toggle("edict", night);
     // The map covers the field up to the clock.
     this.root.classList.toggle("mapping", s.draft === "road");
     this.draftShownAt = performance.now();
@@ -1145,8 +1167,8 @@ export class GameUi {
     const s = this.session;
     const { rerolls, banishes } = s.boosts;
     const gift = s.draft === "chest";
-    // (Neither a road nor a night in the camp comes out of a bag.)
-    const drawn = s.draft !== "road" && s.draft !== "rest";
+    // (Neither a road nor a night in the camp comes out of a bag, nor does what a master decrees.)
+    const drawn = s.draft !== "road" && s.draft !== "rest" && s.draft !== "edict";
     this.tools.style.display = gift || (drawn && (rerolls > 0 || banishes > 0)) ? "flex" : "none";
     this.takeButton.style.display = gift ? "" : "none";
     this.rerollButton.style.display = rerolls > 0 && !gift ? "" : "none";

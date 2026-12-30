@@ -1,0 +1,1197 @@
+/* 換你當魔王: its card on the stage select (ui/throneMode.ts), and all that is on the screen of a night
+   (ui/throne/): the prey on top, the hand at the bottom, and what he says in between. */
+
+/* ---------- On the stage select ---------- */
+
+.stage-throne {
+  --faction: #8a4fc8;
+}
+
+.stage-throne .pick-face {
+  background: radial-gradient(circle at 50% 42%, #5d3a86, #1a1026);
+}
+
+.throne-versus {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 8px 10px 7px;
+  background: linear-gradient(90deg, rgb(94 40 150 / 0.5), rgb(20 14 26 / 0.3) 50%, rgb(150 108 36 / 0.4));
+  border-radius: 8px;
+}
+
+.throne-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.throne-side .portrait {
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
+  object-position: bottom;
+}
+
+.throne-side.yours {
+  color: #dcb4ff;
+}
+
+.throne-side.theirs {
+  color: #ffe08a;
+}
+
+.throne-between {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.throne-between-icon {
+  height: 34px;
+  image-rendering: pixelated;
+}
+
+.throne-between-art {
+  height: 22px;
+  image-rendering: pixelated;
+  opacity: 0.85;
+}
+
+.throne-grades .pick-rank {
+  display: flex;
+  gap: 2px;
+  padding: 6px 8px 5px;
+}
+
+.throne-grades .pick-flag {
+  height: 17px;
+}
+
+.throne-lands {
+  flex-wrap: wrap;
+}
+
+.throne-lands .pick-rank {
+  padding: 1px 2px 0;
+}
+
+.throne-lands .portrait {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  object-position: bottom;
+  filter: brightness(0.6) saturate(0.5);
+}
+
+.throne-lands .pick-rank.on .portrait {
+  filter: none;
+}
+
+/* ---------- The field ---------- */
+
+/* What belongs to the hero's own player has nothing to say here. */
+.throneside > :not(.throne, .ui-top, .ui-safe, .ui-announce, .ui-modal),
+.throneside > .ui-top > :not(.ui-row) {
+  display: none !important;
+}
+
+.throneside .ui-row > :not(.ui-row-right) {
+  visibility: hidden;
+}
+
+.throneside .ui-announce {
+  top: 25%;
+  color: #e2bcff;
+}
+
+.throne {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.throne.over > :is(.throne-court, .throne-coach, .throne-bubble, .throne-learnt) {
+  visibility: hidden;
+}
+
+:is(.ended, .paused) .throne {
+  display: none !important;
+}
+
+/* ---------- On top: the prey, and the night ---------- */
+
+.throne-top {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--edge-top) + 8px);
+  width: min(460px, 66vw);
+  transform: translateX(-50%);
+  text-shadow:
+    0 1px 0 #000,
+    0 0 4px #000;
+}
+
+.throne-prey {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.throne-face {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #7a5a26, #1e1420);
+  border: 2px solid var(--ui-bronze);
+  border-radius: 9px;
+  box-shadow: 0 0 0 1px #0b0810;
+}
+
+.throne-face .portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom;
+}
+
+.throne-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.throne-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 27px;
+}
+
+.throne-name,
+.throne-level {
+  white-space: nowrap;
+}
+
+.throne-name {
+  font-family: var(--ui-title);
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: #ffe08a;
+}
+
+.throne-level {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 17px;
+  color: #1a1220;
+  text-shadow: none;
+  background: #7fd6ea;
+  border-radius: 4px;
+}
+
+.throne-arms {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.throne-arm {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.throne-life {
+  position: relative;
+  height: 22px;
+  overflow: hidden;
+  background: rgb(20 8 14 / 0.9);
+  border: 2px solid #0b0810;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgb(255 214 140 / 0.45);
+}
+
+.throne-life-fill,
+.throne-life-late {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+}
+
+.throne-life-fill {
+  background: linear-gradient(#ff8a72, #c8283c 60%, #8c1830);
+}
+
+/* What he has just lost stays white for a moment. */
+.throne-life-late {
+  background: #ffe9d0;
+  transition: width 0.55s ease-out 0.28s;
+}
+
+.throne-life-text {
+  position: absolute;
+  inset: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 19px;
+  text-align: center;
+}
+
+.throne-top.low .throne-life {
+  animation: throne-low 0.7s ease-in-out infinite;
+}
+
+.throne-top.sealed .throne-arm {
+  filter: grayscale(1) brightness(0.45);
+}
+
+@keyframes throne-low {
+  50% {
+    box-shadow:
+      0 0 0 1px #ffd0a0,
+      0 0 14px 3px rgb(255 70 60 / 0.75);
+  }
+}
+
+.throne-night {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.throne-watch {
+  font-family: var(--ui-title);
+  font-size: 17px;
+  color: #cdb8ff;
+  white-space: nowrap;
+}
+
+.throne-hours {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.throne-hours i {
+  width: clamp(20px, 5vw, 38px);
+  height: 7px;
+  overflow: hidden;
+  background: rgb(12 8 26 / 0.85);
+  border: 1px solid #0b0810;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgb(150 120 220 / 0.45);
+}
+
+.throne-hours i > b {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(#b89cff, #6a48c8);
+}
+
+.throne-hours i:last-of-type > b {
+  background: linear-gradient(#ffe08a, #e88a3c);
+}
+
+.throne-moon,
+.throne-sun {
+  width: auto;
+  height: 16px;
+  image-rendering: pixelated;
+}
+
+.throne-left {
+  min-width: 38px;
+  font-weight: 700;
+}
+
+.throne-night.soon .throne-left {
+  color: #ffd27a;
+}
+
+/* ---------- At the bottom: the vessel, the hand, the seat ---------- */
+
+.throne-court {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--edge-bottom) + 12px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+/* The one card in question, in words. */
+.throne-told {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 1px 10px;
+  box-sizing: border-box;
+  max-width: min(560px, 94vw);
+  padding: 5px 14px 6px;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  background: rgb(16 10 24 / 0.86);
+  border: 1px solid #6a48a0;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #0b0810;
+  visibility: hidden;
+}
+
+.throne-told.shown {
+  visibility: visible;
+}
+
+.throne-told b {
+  font-size: 15px;
+  color: #e6c8ff;
+}
+
+.throne-told em {
+  font-style: normal;
+  color: #ff9a8a;
+}
+
+.throne-vessel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 34px 0 26px;
+  pointer-events: auto;
+}
+
+.throne-drop {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: auto;
+  height: 28px;
+  image-rendering: pixelated;
+  transform: translateY(-50%);
+}
+
+.throne-vessel i {
+  width: 30px;
+  height: 11px;
+  overflow: hidden;
+  background: rgb(14 6 26 / 0.92);
+  border: 1px solid #0b0810;
+  box-shadow: 0 0 0 1px rgb(176 96 255 / 0.4);
+}
+
+.throne-vessel i:first-of-type {
+  border-radius: 6px 0 0 6px;
+}
+
+.throne-vessel i:last-of-type {
+  border-radius: 0 6px 6px 0;
+}
+
+.throne-vessel i > b {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #6a38a8;
+}
+
+.throne-vessel i > b.full {
+  background: linear-gradient(#e6b4ff, #9a48f0 55%, #6a24c8);
+}
+
+.throne-vessel.brim i > b.full {
+  background: linear-gradient(#fff0ff, #d88cff 55%, #9a48f0);
+}
+
+.throne-power {
+  position: absolute;
+  right: 0;
+  width: 26px;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: right;
+  color: #f0dcff;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 5px #000;
+}
+
+.throne-vessel.refused {
+  animation: throne-no 0.3s;
+}
+
+.throne-hand {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.throne-card {
+  --edge: #6a5480;
+  position: relative;
+  box-sizing: border-box;
+  width: 80px;
+  height: 96px;
+  background: linear-gradient(180deg, #33244a, #140d20);
+  border: 2px solid var(--edge);
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 1px #0b0810,
+    0 5px 12px rgb(0 0 0 / 0.5);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  transition: transform 0.12s ease-out;
+}
+
+.throne-card-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.throne-card-face .portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom;
+  pointer-events: none;
+}
+
+.throne-card-icon {
+  width: auto;
+  height: 50%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.throne-card-face.dealt {
+  animation: throne-dealt 0.28s ease-out;
+}
+
+@keyframes throne-dealt {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+
+/* The part of its price that is still lacking lies in the dark. */
+.throne-short {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0;
+  background: rgb(8 4 14 / 0.72);
+  border-radius: 7px 7px 0 0;
+  pointer-events: none;
+}
+
+.throne-price {
+  position: absolute;
+  right: -7px;
+  top: -8px;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 1px 0 #3a1060;
+  background: #7a34c0;
+  border: 2px solid #0b0810;
+  border-radius: 50%;
+}
+
+.throne-card.barred .throne-price {
+  color: #c8b8d8;
+  background: #3c2c54;
+}
+
+.throne-key {
+  position: absolute;
+  left: 4px;
+  top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #cdbfe0;
+  text-shadow: 0 1px 0 #000;
+}
+
+.throne-card.ready {
+  --edge: #b07cf0;
+}
+
+@media (hover: hover) {
+  .throne-card:hover:not(.empty) {
+    transform: translateY(-4px);
+  }
+}
+
+.throne-card.held {
+  --edge: #fff0c0;
+  transform: translateY(-11px);
+  box-shadow:
+    0 0 0 1px #0b0810,
+    0 0 16px 3px rgb(190 110 255 / 0.75);
+}
+
+.throne-card.refused {
+  animation: throne-no 0.3s;
+}
+
+@keyframes throne-no {
+  25% {
+    translate: -5px 0;
+  }
+
+  75% {
+    translate: 5px 0;
+  }
+}
+
+/* The next one is on its way: a light rises where it will lie. */
+.throne-card.empty {
+  background: linear-gradient(
+    0deg,
+    rgb(122 60 200 / 0.6) calc(var(--comes, 0) * 100%),
+    rgb(16 10 24 / 0.75) 0
+  );
+  border-style: dashed;
+  box-shadow: none;
+  cursor: default;
+}
+
+.throne-card.empty :is(.throne-price, .throne-short, .throne-key) {
+  display: none;
+}
+
+/* The master's own seat. */
+.throne-seat {
+  --edge: #8a6d3b;
+  width: 88px;
+  height: 104px;
+  margin-left: 10px;
+  background: linear-gradient(180deg, #4a2438, #160a18);
+}
+
+.throne-seat .throne-price {
+  background: #b0602c;
+}
+
+.throne-seat .throne-chair {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  display: none;
+  width: auto;
+  height: 60%;
+  image-rendering: pixelated;
+  transform: translateX(-50%);
+}
+
+.throne-seat.ready {
+  --edge: #ffc94a;
+  animation: throne-ready 1.4s ease-in-out infinite;
+}
+
+@keyframes throne-ready {
+  50% {
+    box-shadow:
+      0 0 0 1px #0b0810,
+      0 0 18px 3px rgb(255 180 70 / 0.7);
+  }
+}
+
+.throne-stays {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--ui-title);
+  font-size: 19px;
+  color: #e8d2ff;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 6px #000;
+  pointer-events: none;
+}
+
+/* Out in the field: his life at the foot, his time around it. */
+.throne-seat.out {
+  --edge: #c888ff;
+}
+
+.throne-seat.out::before,
+.throne-seat.out::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  z-index: 1;
+  width: calc(var(--life, 1) * (100% - 8px));
+  height: 6px;
+  background: #e2404a;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #0b0810;
+}
+
+.throne-seat.out::after {
+  bottom: 13px;
+  width: calc(var(--stays, 1) * (100% - 8px));
+  background: #c888ff;
+}
+
+.throne-seat.gone {
+  opacity: 0.55;
+}
+
+.throne-seat.gone :is(.throne-card-face, .throne-price, .throne-key, .throne-short) {
+  display: none;
+}
+
+.throne-seat.gone .throne-chair {
+  display: block;
+}
+
+.throne-seat.out .throne-price {
+  display: none;
+}
+
+/* ---------- Over his head ---------- */
+
+.throne-bubble,
+.throne-learnt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+
+.throne-bubble.shown,
+.throne-learnt.shown {
+  opacity: 1;
+}
+
+.throne-bubble > span {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 5px 12px 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #2a1a10;
+  white-space: nowrap;
+  background: #fff4dc;
+  border: 2px solid #2a1a10;
+  border-radius: 10px;
+  transform: translateX(-50%);
+}
+
+.throne-bubble > span::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 3px);
+  width: 8px;
+  height: 8px;
+  background: #fff4dc;
+  border: solid #2a1a10;
+  border-width: 0 2px 2px 0;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.throne-bubble.pop > span {
+  animation: throne-pop 0.24s ease-out;
+}
+
+.throne-learnt > * {
+  position: absolute;
+  left: -17px;
+  bottom: 2px;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 5px rgb(255 224 138 / 0.9));
+}
+
+.throne-learnt.pop > * {
+  animation: throne-pop-icon 0.4s ease-out;
+}
+
+@keyframes throne-pop {
+  from {
+    transform: translateX(-50%) scale(0.5);
+  }
+
+  70% {
+    transform: translateX(-50%) scale(1.08);
+  }
+}
+
+@keyframes throne-pop-icon {
+  from {
+    transform: translateY(18px) scale(0.4);
+  }
+
+  70% {
+    transform: translateY(-4px) scale(1.2);
+  }
+}
+
+/* The first night: what to do next. */
+.throne-coach {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--edge-top) + 122px);
+  display: none;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(520px, 92vw);
+  padding: 7px 16px 8px;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+  color: #fff0c8;
+  background: rgb(38 22 10 / 0.88);
+  border: 1px solid var(--ui-gold);
+  border-radius: 9px;
+  box-shadow: 0 0 0 1px #0b0810;
+  transform: translateX(-50%);
+}
+
+.throne-coach.shown {
+  display: block;
+}
+
+.throne-coach.pop {
+  animation: throne-pop 0.24s ease-out;
+}
+
+/* ---------- 魔令 ---------- */
+
+.ui-levelup.edict {
+  --tone: #b060ff;
+  background: radial-gradient(ellipse at 50% 45%, rgb(22 8 36 / 0.62), rgb(10 4 18 / 0.86));
+}
+
+.ui-levelup.edict .ui-modal-title {
+  color: #dcb0ff;
+}
+
+.throne-news {
+  color: #ead8ff;
+  background: rgb(150 90 230 / 0.16);
+  border-left-color: #a868f0;
+}
+
+/* The pause menu's leaves: the cards of the night, and what has been decreed. */
+.throne-deck {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 9px;
+  padding: 4px 6px 4px 0;
+}
+
+.throne-deck-card {
+  position: relative;
+  width: 44px;
+  height: 46px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: linear-gradient(#2c1c42, #150d22);
+  border: 1px solid #6a48a0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.throne-deck-card.on {
+  background: linear-gradient(#4a2c72, #22123a);
+  border-color: #ffe08a;
+}
+
+.throne-deck-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.throne-deck-face .portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom;
+}
+
+.throne-deck-card.early .throne-deck-face {
+  opacity: 0.4;
+}
+
+.throne-deck-card .throne-price {
+  right: -6px;
+  top: -6px;
+  min-width: 19px;
+  height: 19px;
+  font-size: 12px;
+}
+
+.throne-deck-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: flex-start;
+  gap: 0 10px;
+  /* (Two lines, whatever is told: the cards stay where they are.) */
+  min-height: 42px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.throne-deck-words b {
+  font-size: 15px;
+  color: #e6c8ff;
+}
+
+.throne-deck-words em {
+  font-style: normal;
+  color: #b8a8cc;
+}
+
+.throne-decreed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.throne-decreed b {
+  color: #dcb0ff;
+}
+
+.throne-decreed-icon {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* (A line breaks between two things that are told, never within one.) */
+.throneside .ui-summary {
+  word-break: keep-all;
+}
+
+/* Who has hurt him, the worst first. */
+.throne-harm {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 290px;
+  font-size: 13px;
+}
+
+.throne-harm-title {
+  margin-bottom: 3px;
+  font-size: 12px;
+  color: #a99f95;
+}
+
+.throne-harm-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-right: 8px;
+  background: linear-gradient(90deg, rgb(200 90 255 / 0.26) var(--share), transparent var(--share));
+  border-radius: 6px;
+}
+
+.throne-harm-face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 34px;
+  overflow: hidden;
+}
+
+.throne-harm-face .portrait {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+
+.throne-harm-icon {
+  width: auto;
+  height: 22px;
+  image-rendering: pixelated;
+}
+
+.throne-harm-name {
+  flex: 1;
+}
+
+.throne-harm-hp {
+  font-weight: 700;
+}
+
+.throne-harm-share {
+  min-width: 34px;
+  text-align: right;
+  color: #a99f95;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .throne-seat.ready,
+  .throne-top.low .throne-life {
+    animation: none;
+  }
+}
+
+/* A phone held upright: six in a row. */
+@media (max-width: 600px) {
+  .throne-top {
+    left: calc(var(--edge-left) + 10px);
+    width: calc(100vw - var(--edge-left) - var(--edge-right) - 72px);
+    transform: none;
+  }
+
+  /* (Beside the pause button are his weapons: the speed, once bought, stands under it.) */
+  .throneside .ui-row-right {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  .throneside .ui-speed-button {
+    width: 36px;
+    margin-right: 0;
+    font-size: 13px;
+  }
+
+  .throne-face {
+    width: 48px;
+    height: 48px;
+  }
+
+  .throne-head {
+    height: 22px;
+    gap: 6px;
+  }
+
+  .throne-name {
+    font-size: 17px;
+  }
+
+  /* (With so many weapons there is no room for his name: his face is there.) */
+  .throne-head:has(.throne-arm:nth-child(5)) .throne-name {
+    display: none;
+  }
+
+  .throne-arm {
+    width: 18px;
+    height: 18px;
+  }
+
+  .throne-life {
+    height: 19px;
+  }
+
+  .throne-life-text {
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .throne-night {
+    gap: 7px;
+  }
+
+  .throne-court {
+    bottom: calc(var(--edge-bottom) + 2px);
+    gap: 7px;
+  }
+
+  .throne-told {
+    padding: 4px 10px 5px;
+    font-size: 13px;
+  }
+
+  .throne-hand {
+    gap: 5px;
+  }
+
+  .throne-card {
+    width: 54px;
+    height: 72px;
+  }
+
+  .throne-seat {
+    width: 60px;
+    height: 78px;
+    margin-left: 3px;
+  }
+
+  .throne-price {
+    right: -5px;
+    top: -7px;
+    min-width: 21px;
+    height: 21px;
+    font-size: 13px;
+  }
+
+  /* (Wide enough for the fourteen of 大肚量, with the edges and gaps between them.) */
+  .throne-vessel i {
+    width: calc((100vw - 110px) / 14 - 2px);
+    max-width: 24px;
+  }
+
+  .throne-coach {
+    top: calc(var(--edge-top) + 100px);
+    font-size: 14px;
+  }
+
+  .throne-side .portrait {
+    width: 62px;
+    height: 62px;
+  }
+}
+
+/* A phone held sideways: little height, so all of it is small, and the words stand beside the vessel. */
+@media (max-height: 520px) {
+  .throne-top {
+    top: var(--edge-top);
+    width: min(330px, 46vw);
+  }
+
+  .throne-face {
+    width: 40px;
+    height: 40px;
+  }
+
+  .throne-head {
+    height: 20px;
+  }
+
+  .throne-name {
+    font-size: 16px;
+  }
+
+  .throne-head:has(.throne-arm:nth-child(6)) .throne-name {
+    display: none;
+  }
+
+  .throne-arm {
+    width: 17px;
+    height: 17px;
+  }
+
+  .throne-life {
+    height: 16px;
+  }
+
+  .throne-life-text {
+    font-size: 11px;
+    line-height: 13px;
+  }
+
+  .throne-night {
+    margin-top: 3px;
+    font-size: 12px;
+  }
+
+  .throne-watch {
+    font-size: 14px;
+  }
+
+  .throne-hours i {
+    width: 27px;
+    height: 6px;
+  }
+
+  .throne-court {
+    bottom: calc(var(--edge-bottom) + 0px);
+    gap: 5px;
+  }
+
+  .throne-told {
+    padding: 2px 10px 3px;
+    font-size: 12px;
+  }
+
+  .throne-told b {
+    font-size: 13px;
+  }
+
+  .throne-card {
+    width: 54px;
+    height: 58px;
+  }
+
+  .throne-seat {
+    width: 60px;
+    height: 62px;
+  }
+
+  .throne-price {
+    right: -5px;
+    top: -6px;
+    min-width: 20px;
+    height: 20px;
+    font-size: 12px;
+  }
+
+  .throne-vessel i {
+    width: 24px;
+    height: 8px;
+  }
+
+  .throne-drop {
+    height: 22px;
+  }
+
+  .throne-power {
+    font-size: 15px;
+  }
+
+  .throne-coach {
+    top: calc(var(--edge-top) + 70px);
+    padding: 4px 12px 5px;
+    font-size: 13px;
+  }
+
+  .throneside .ui-announce {
+    top: calc(var(--edge-top) + 78px);
+  }
+
+  /* Under the first night's tip, not on it. */
+  .throneside:has(.throne-coach.shown) .ui-announce {
+    top: calc(var(--edge-top) + 106px);
+  }
+}

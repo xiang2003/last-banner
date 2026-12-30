@@ -14,6 +14,7 @@ import { RISEN } from "../../content/risen";
 import { KEG } from "../../content/sapper";
 import { ANTLER, FURY, HORNS, LEAVES, MELODY, SHAFT, STAG, TUSKS } from "../../content/soldierWays";
 import { STABLE } from "../../content/stable";
+import { CARDS, EDICT, GRADES, HOSTS, PREY, THRONE, TRICKS } from "../../content/throne";
 
 /** What may be tried out without editing content/ (the names are those of the constants there). */
 const TABLES = {
@@ -24,22 +25,27 @@ const TABLES = {
   BALL,
   BLACK,
   BLOWS,
+  CARDS,
   CHAMPION,
   COLOSSUS,
   DANCE,
+  EDICT,
   ENEMIES,
   FAVOUR,
   FURY,
   FUSIONS,
   GIFT,
+  GRADES,
   HARP,
   HEROES,
   HORNS,
+  HOSTS,
   KEG,
   LAVA,
   LEAVES,
   MELODY,
   MOUNT,
+  PREY,
   REMNANT,
   RISEN,
   SHAFT,
@@ -48,7 +54,9 @@ const TABLES = {
   STAG,
   STATUES,
   STRIDES,
+  THRONE,
   TRAMPLE,
+  TRICKS,
   TUSKS,
   VOW,
 };

@@ -16,6 +16,7 @@ import {
 } from "./content/army";
 import { bonusOf } from "./content/affixes";
 import { ARENA } from "./content/arena";
+import { HOSTS, preyBoosts, THRONE_NAME } from "./content/throne";
 import type { RunBoosts } from "./content/armory";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { dailyBoosts, dayKey } from "./content/daily";
@@ -48,6 +49,7 @@ import { Input, type MoveVector } from "./game/Input";
 import { enemiesAt } from "./game/march/March";
 import type { Offer } from "./game/progression";
 import { PLAIN_RUN, Session, type RunMode } from "./game/Session";
+import { ThronePlayer } from "./game/throne/throneBot";
 import { Tutorial } from "./game/Tutorial";
 import { wornPieces } from "./meta/forge";
 import { Progress } from "./meta/Progress";
@@ -64,6 +66,7 @@ import { FrostView } from "./render/frost/FrostView";
 import { TowerView, VOID } from "./render/TowerView";
 import { ARENA_LIGHT, ArenaView, NIGHT, RING_GATES, RING_LEAN, RING_SHOT } from "./render/ArenaView";
 import { drawMirrored } from "./render/arena/mirrorPass";
+import { THRONE_SHOT, ThroneView } from "./render/ThroneView";
 import { OmenView } from "./render/OmenView";
 import { ColossusView } from "./render/ColossusView";
 import { Campground } from "./render/camp/Campground";
@@ -122,6 +125,7 @@ import { Settings, type SettingsData } from "./ui/Settings";
 import { StageSelect } from "./ui/StageSelect";
 import { arenaMode, ringCard } from "./ui/arenaMode";
 import { marchMode } from "./ui/marchMode";
+import { throneMode } from "./ui/throneMode";
 import { TitleScreen } from "./ui/TitleScreen";
 import { BountyBoard } from "./ui/BountyBoard";
 import { BountyWatch } from "./ui/bountyUi";
@@ -578,6 +582,7 @@ async function main(): Promise<void> {
   /** Where the camera looks: at the hero, in the ring a little toward its middle. */
   const lookAt = () => {
     const { x, z } = hero.position;
+    if (session.throne.on) return throneView.eye;
     if (!session.arena.inside) return session.rift.sight ?? hero.position;
     const there = session.arena.phase === "gates" ? RING_GATES : 0;
     [eye.x, eye.z] = [x * RING_LEAN, z * RING_LEAN + there];
@@ -609,6 +614,15 @@ async function main(): Promise<void> {
       void assets.loadHero(holder).then(() => {
         if (arena.holder.hero === holder) arenaView.wear(assets.hero(holder));
       });
+  };
+  // 換你當魔王: the same battlefield from a little higher, and the eye goes after the hero without haste.
+  const throneView = new ThroneView(session.throne, hero, swarm);
+  scene.add(throneView.group);
+  const sitDown = () => {
+    if (!session.throne.on) return;
+    follow.frame(THRONE_SHOT);
+    throneView.begin();
+    follow.snapTo(hero.position);
   };
   // 異界裂縫: another floor, light and scenery, far off from the battlefield.
   const riftView = new RiftView(session.rift, swarm, hero);
@@ -701,6 +715,7 @@ async function main(): Promise<void> {
     assets.wantEnemies(needsOf(session.heroId, session.stageId, session.endless, away).enemies);
     if (session.arena.inside) assets.wantEnemies(ringNeeds());
     stepIntoRing();
+    sitDown();
   };
   // 遠征: on to another battlefield. Whoever can come to the stops after this one is fetched meanwhile.
   session.onMarch = () => {
@@ -806,14 +821,31 @@ async function main(): Promise<void> {
     stages.hide();
     campground.leave();
     // The daily challenge brings its own camp: full, whatever the player has.
-    const boosts = runMode.daily ? dailyBoosts() : progress.boosts();
-    const { march, arena } = runMode;
+    const { march, arena, throne } = runMode;
+    // (Whoever rides against the throne has the lands' people behind him, and nothing of the camp's.)
+    const boosts = runMode.daily
+      ? dailyBoosts()
+      : throne
+        ? preyBoosts(progress.data.cleared)
+        : progress.boosts();
     const needs = needsOf(id, stageId, endless, march !== undefined || arena !== undefined);
     // (Those the equipment sends along stand there from the first moment.)
     needs.soldiers = [...needs.soldiers, ...bonusOf(boosts.gear).squires.keys()];
+    if (throne) {
+      const { roles, master } = HOSTS[stageId];
+      needs.enemies = [...new Set([...needs.enemies, ...withCalled([...Object.values(roles), master])])];
+      // He takes whom he likes at once: nobody waits for a model then.
+      needs.soldiers = [...new Set([...needs.soldiers, ...recruitable(id, boosts)])];
+    }
     if (!assets.ready(needs)) {
       mode = "loading";
-      const goes = march ? "整裝待發…" : arena ? "走進擂台…" : `前往${STAGES[stageId].name}…`;
+      const goes = march
+        ? "整裝待發…"
+        : arena
+          ? "走進擂台…"
+          : throne
+            ? "坐上寶座…"
+            : `前往${STAGES[stageId].name}…`;
       loading.show(goes, () => assets.progress(needs));
       await assets.prepare(needs);
       wearHero(id);
@@ -841,21 +873,22 @@ async function main(): Promise<void> {
       stageId,
       endless,
       { ...runMode, calm },
-      // (Where a march will go nobody knows yet; and the ring is no battlefield.)
-      march || arena ? null : legacies[stageId],
-      march || arena ? null : rivals.on[stageId],
+      // (Where a march will go nobody knows yet; the ring is no battlefield, and a throne nobody's grave.)
+      march || arena || throne ? null : legacies[stageId],
+      march || arena || throne ? null : rivals.on[stageId],
     );
     dressStage(session.stageId);
     chronicle.begin();
     // The day's challenge borrows everything, so it fulfils nobody's 懸賞.
-    wanted = runMode.daily ? [] : progress.bounties;
+    wanted = runMode.daily || throne ? [] : progress.bounties;
     bountyWatch.begin(wanted);
     legacyView.clear(sceneries.get(stageId));
     endingDue = false;
     ui.showOutcome(null);
     ui.visible = true;
     pause.enabled = true;
-    hint.style.display = "";
+    // (On the throne the keys stand on the cards.)
+    hint.style.display = throne ? "none" : "";
   };
   const showMenu = (next: "title" | "camp" | "heroes" | "stages", notice = "") => {
     if (next === "heroes" && (mode === "title" || mode === "camp")) heroesFrom = mode;
@@ -872,6 +905,7 @@ async function main(): Promise<void> {
       effects.sweep();
       omenView.reset();
       ployView.reset();
+      throneView.leave();
       tidy();
     }
     mode = next;
@@ -931,7 +965,8 @@ async function main(): Promise<void> {
     const { heroId, stageId, endless, elapsed, kills, mode: played, arena } = session;
     const ending = chronicle.ending ?? "home";
     const ring = arena.inside && { arena: { rounds: arena.won } };
-    const facts = { hero: heroId, stage: stageId, rank: played.rank, endless, ending, ...ring };
+    const night = played.throne && { throne: played.throne };
+    const facts = { hero: heroId, stage: stageId, rank: played.rank, endless, ending, ...ring, ...night };
     const banner = progress.bannerOf(heroId);
     const done = { ...facts, seconds: elapsed, kills, date: new Date(), ...(banner && { banner }) };
     const { route, path } = session.march;
@@ -943,12 +978,15 @@ async function main(): Promise<void> {
     return { facts: { ...done, march: { goal, stops } }, leaves: [chart, ...chronicle.story] };
   };
   const unroll = (scroll: Tale<HTMLCanvasElement>) => {
-    const { stage, date, march, arena } = scroll.facts;
-    const field = march ? "遠征" : arena ? "鏡中擂台" : STAGES[stage].name;
+    const { stage, date, march, arena, throne } = scroll.facts;
+    const field = march ? "遠征" : arena ? "鏡中擂台" : throne ? THRONE_NAME : STAGES[stage].name;
     const name = `殘旗繪卷-${field}-${dayKey(date)}`;
     scrollView.open((scale) => paintScroll(scroll, scale), name);
   };
   ui.sight = () => follow.sight;
+  ui.night.sight = () => follow.sight;
+  ui.night.novice = () => progress.data.throne.runs === 0;
+  throneView.aim = ui.night.aim;
   ui.recruitModels = {
     ready: (ids) => assets.soldiersReady(ids),
     load: (ids) => assets.loadSoldiers(ids),
@@ -1063,6 +1101,16 @@ async function main(): Promise<void> {
         (arena) => startRun(chosenHero, DEFAULT_STAGE, false, { ...PLAIN_RUN, arena }),
         sfx,
       ),
+      throneMode(
+        progress,
+        portraits,
+        {
+          prey: () => chosenHero,
+          start: (throne, land) => void startRun(chosenHero, land, false, { ...PLAIN_RUN, throne }),
+          look: (land) => stages.onChoice?.(land, false),
+        },
+        sfx,
+      ),
     ],
     board,
     sfx,
@@ -1105,6 +1153,8 @@ async function main(): Promise<void> {
   showMenu("title");
 
   const input = new Input(renderer.domElement, app);
+  ui.night.listen(renderer.domElement);
+  input.claimed = () => mode === "run" && ui.night.claims();
   input.onTap = (x, y) => {
     if (mode !== "camp" || camp.reading) return;
     const { left, top, width, height } = renderer.domElement.getBoundingClientRect();
@@ -1117,7 +1167,7 @@ async function main(): Promise<void> {
       if (mode === "camp" && !camp.reading && !board.visible) return "walk";
       if (mode !== "run") return "menu";
       if (pause.paused) return "pause";
-      if (session.state === "playing") return "field";
+      if (session.state === "playing") return session.throne.on ? "throne" : "field";
       return session.state === "levelup" ? "draft" : "menu";
     },
   });
@@ -1126,14 +1176,15 @@ async function main(): Promise<void> {
   let felt = 0;
   input.onPress("KeyH", () => hud.toggle());
   input.onPress("KeyT", () => {
-    if (mode === "run" && session.state === "playing") session.tower.ask();
+    if (mode === "run" && session.state === "playing" && !session.throne.on) session.tower.ask();
   });
   input.onPress("KeyX", () => ui.onSpeed?.());
+  // (On the throne the army is not the player's.)
   input.onPress("KeyF", () => {
-    if (mode === "run" && !pause.paused) session.colossus.call();
+    if (mode === "run" && !pause.paused && !session.throne.on) session.colossus.call();
   });
   input.onPress("Space", () => {
-    if (mode !== "run") return;
+    if (mode !== "run" || session.throne.on) return;
     if (session.rift.inside && !pause.paused) session.rift.press();
     else session.toggleFormation();
   });
@@ -1149,6 +1200,10 @@ async function main(): Promise<void> {
   const inReach = (offers: readonly Offer[]) =>
     assets.soldiersReady(recruitsIn(offers)) &&
     offers.every((o) => o.kind !== "road" || ui.roadModels!(o.stop) === null);
+  /** 換你當魔王 needs somebody on the throne, too. */
+  let master = new ThronePlayer("cunning", 1);
+  /** One of the cards, as the bot likes it. */
+  const picks = () => (session.throne.on ? master.decree(session) : bot.pick(session));
   let god = false;
   const skip = (seconds: number) => {
     if (mode !== "run") return;
@@ -1165,10 +1220,13 @@ async function main(): Promise<void> {
       (session.state === "playing" || session.state === "levelup")
     ) {
       if (session.state === "levelup") {
-        session.choose(bot.pick(session));
+        session.choose(picks());
         continue;
       }
-      bot.steer(session, swarm, gems, step);
+      if (session.throne.on) {
+        master.act(session);
+        Object.assign(step, master.stick);
+      } else bot.steer(session, swarm, gems, step);
       if (god) hero.hp = hero.maxHp;
       hero.immortal = god;
       session.update(BOT_STEP, step);
@@ -1342,18 +1400,24 @@ async function main(): Promise<void> {
     const speed = mode === "run" ? (ui.speed?.() ?? 1) : 1;
     const simDt = realStep * speed;
     if (mode === "run" && autoplay) {
-      if (session.state === "levelup" && inReach(session.offers)) session.choose(bot.pick(session));
-      bot.steer(session, swarm, gems, move, simDt || BOT_STEP);
+      if (session.state === "levelup" && inReach(session.offers)) session.choose(picks());
+      if (session.throne.on) {
+        if (session.state === "playing" && simDt > 0) master.act(session);
+        Object.assign(move, master.stick);
+      } else bot.steer(session, swarm, gems, move, simDt || BOT_STEP);
       if (god) hero.hp = hero.maxHp;
       hero.immortal = god;
     }
+    ui.night.pad = padControl.active ? padControl.pad.stick : null;
+    ui.night.paused = pause.paused;
     if (mode === "run" && padControl.active && settings.data.shake && hero.hp < felt - 1)
       rumble(0.25 + (2 * (felt - hero.hp)) / hero.maxHp, 140);
     felt = hero.hp;
     profile.begin();
     // (In the camp the hero goes by the camp's own rules.)
     if (!campground.inside) {
-      const goes = mode !== "run" ? STILL : autoplay ? move : input.read(move);
+      const still = mode !== "run" || (ui.night.steers && !autoplay);
+      const goes = still ? STILL : autoplay ? move : input.read(move);
       inSteps(simDt, (step) => session.update(step, goes));
     }
     profile.mark("sim");
@@ -1407,7 +1471,9 @@ async function main(): Promise<void> {
           stage: session.stageId,
           elapsed: session.elapsed,
           endless: session.endless,
-          won: session.state === "won",
+          // (On the throne it is the hero who sees the morning, or nobody does.)
+          won: session.throne.on ? session.throne.phase === "dawn" : session.state === "won",
+          ...(session.throne.on && { hour: session.throne.hour }),
         },
         hero.position.x,
         hero.position.z,
@@ -1415,6 +1481,8 @@ async function main(): Promise<void> {
     if (mode === "run") {
       omenView.update(pause.paused ? 0 : dt * speed, time.value, hero.position.x, hero.position.z);
       ployView.update(time.value, hero.position.x, hero.position.z);
+      const goes = session.state === "playing" || session.state === "levelup";
+      throneView.update(pause.paused ? 0 : dt * speed, time.value, goes);
       if (session.ploys.id === "fort" && !lutist) {
         lutist = true;
         void assets.unitOf({ kind: "soldier", id: "priest" }).then((source) => ployView.wear(source));
@@ -1495,8 +1563,9 @@ async function main(): Promise<void> {
     }
     portraits.update();
     if (mode === "run") bountyWatch.update();
-    ui.update();
-    lessons.show(mode === "run" && !autoplay ? tutorial.update(dt, tutorialScene()) : null);
+    ui.update(pause.paused || mode !== "run" ? 0 : dt);
+    const taught = mode === "run" && !autoplay && !session.throne.on;
+    lessons.show(taught ? tutorial.update(dt, tutorialScene()) : null);
     updateMusic(simDt);
     profile.mark("ui");
 

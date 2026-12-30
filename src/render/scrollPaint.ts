@@ -2,6 +2,7 @@ import {
   clockInWords,
   dateInWords,
   EPILOGUES,
+  NIGHT_EPILOGUES,
   inWords,
   scrollTitle,
   type Ending,
@@ -10,6 +11,7 @@ import { heroDef, type HeroId } from "../content/heroes";
 import { FOREST_HILLS, FOREST_SILK } from "../content/lands/forest/land";
 import { FROST_HILLS, FROST_SILK } from "../content/lands/frost/land";
 import { STAGES, type StageId } from "../content/stages";
+import { GRADES, THRONE_NAME } from "../content/throne";
 import { bannerCanvas, CLOTH } from "./bannerCloth";
 import { clouds, grain, paint } from "./ink";
 
@@ -60,6 +62,9 @@ export const SILKS: Readonly<Record<StageId, readonly [string, string]>> = {
 /** 鏡中擂台 lies in no land: the silk is of the mirror's own bronze, and the hills are hardly there. */
 export const RING_SILK = ["#1d3f4a", "#7a5a2c"] as const;
 const RING_HILLS = "70, 104, 112";
+/** A night on the throne is on silk of its own colour, whatever the land. */
+export const NIGHT_SILK = ["#2c1a44", "#7a5a9c"] as const;
+const NIGHT_HILLS = "84, 62, 112";
 
 /** What is written on it besides the scenes. */
 export interface ScrollFacts {
@@ -75,6 +80,8 @@ export interface ScrollFacts {
   march?: { goal: StageId; stops: number };
   /** 鏡中擂台: so many rounds won. */
   arena?: { rounds: number };
+  /** 換你當魔王: how far the hero had come (his place in GRADES). */
+  throne?: { grade: number };
   /** The banner they carried, if it was sewn in the camp (its code). */
   banner?: string;
 }
@@ -254,15 +261,21 @@ export function paintScroll({ facts, leaves }: Tale<HTMLCanvasElement>, scale = 
   ctx.imageSmoothingEnabled = false;
   ctx.scale(scale, scale);
   const seed = Math.floor(facts.seconds * 7 + facts.kills);
-  const { march, arena } = facts;
-  ground(ctx, long, arena ? RING_SILK : SILKS[facts.stage], seed);
-  hills(ctx, long, arena ? RING_HILLS : HILLS[facts.stage], seed);
+  const { march, arena, throne } = facts;
+  ground(ctx, long, throne ? NIGHT_SILK : arena ? RING_SILK : SILKS[facts.stage], seed);
+  hills(ctx, long, throne ? NIGHT_HILLS : arena ? RING_HILLS : HILLS[facts.stage], seed);
 
   let right = long - END;
   const title = march ? `遠征${STAGES[march.goal].name}` : scrollTitle(STAGES[facts.stage].name);
-  column(ctx, arena ? "鏡中擂台" : title, right - 58, SILK + 26, 46);
+  column(ctx, throne ? THRONE_NAME : arena ? "鏡中擂台" : title, right - 58, SILK + 26, 46);
   const flags = `${facts.rank > 0 ? `${inWords(facts.rank)}階戰旗` : ""}${facts.endless ? "無盡" : ""}`;
-  const how = march ? `走過${inWords(march.stops)}站` : arena ? `贏得${inWords(arena.rounds)}回合` : flags;
+  const how = march
+    ? `走過${inWords(march.stops)}站`
+    : arena
+      ? `贏得${inWords(arena.rounds)}回合`
+      : throne
+        ? GRADES[throne.grade].name
+        : flags;
   const { name } = heroDef(facts.hero);
   column(ctx, name, right - 118, SILK + 44, 24);
   if (how) column(ctx, how, right - 118, SILK + 64 + name.length * 26, 18, RED);
@@ -280,13 +293,14 @@ export function paintScroll({ facts, leaves }: Tale<HTMLCanvasElement>, scale = 
     right -= widths[i];
   });
 
-  const { seal: carved, lines } = EPILOGUES[facts.ending];
+  const { seal: carved, lines } = (throne ? NIGHT_EPILOGUES : EPILOGUES)[facts.ending];
   column(ctx, `歷時${clockInWords(facts.seconds)}`, right - 34, SILK + 40, 20);
-  column(ctx, `斬敵${inWords(facts.kills)}`, right - 70, SILK + 40, 20);
+  column(ctx, `${throne ? "折損" : "斬敵"}${inWords(facts.kills)}`, right - 70, SILK + 40, 20);
   const [first, second = ""] = lines[seed % lines.length].split("，");
   column(ctx, first, right - 122, SILK + 40, 28);
   column(ctx, second, right - 162, SILK + 72, 28);
-  standard(ctx, facts.banner, facts.ending === "lost", right - 209, SILK + 52);
+  // (The banner is the hero's, whoever it is that has won.)
+  standard(ctx, facts.banner, facts.ending === (throne ? "won" : "lost"), right - 209, SILK + 52);
   seal(ctx, carved, right - 240, SILK + PAPER - 118, seed);
   return scroll;
 }

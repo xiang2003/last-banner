@@ -274,6 +274,8 @@ export class EnemySwarm {
   speedMul = 1;
   /** How wide everybody is next to what they are (異界裂縫's 小人國). */
   girth = 1;
+  /** Whose touch it was that `update` tells of (its `uid`; 0: nobody's). */
+  touchedBy = 0;
   /** What a red war banner does to the enemies it rouses (set from the stage's BannerDef). */
   rouseHaste = 1;
   rouseDamage = 1;
@@ -1013,6 +1015,7 @@ export class EnemySwarm {
     const turn = 1 - Math.exp(-dt * TURN_RATE);
     let touchDamage = 0;
     let touchBurn = 0;
+    this.touchedBy = 0;
     const nb = blockers?.count ?? 0;
     if (blockers) {
       blockers.touching.fill(0, 0, nb);
@@ -1162,7 +1165,10 @@ export class EnemySwarm {
       }
       const touch = keepOut + contactReach;
       if (hd2 <= touch * touch) {
-        if (contactDamage > touchDamage) touchDamage = contactDamage;
+        if (contactDamage > touchDamage) {
+          touchDamage = contactDamage;
+          this.touchedBy = this.uid[i];
+        }
         if (!this.meek && (k.contactBurn ?? 0) > touchBurn) touchBurn = k.contactBurn!;
       }
       if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach, contactDamage, dt);

@@ -69,6 +69,7 @@ export function trap(c: PloyContext): void {
   // (What it takes is told beforehand: neither the battlefield nor armour changes it.)
   const share = (Math.min(most, hero.maxHp * PLOY.hurt) + hero.armor) / hero.hurtMul;
   hero.bare();
+  hero.foe = 0;
   hero.takeDamage(share, c.now);
   c.cues?.emit("ployTrap", c.hx, c.hz);
 }

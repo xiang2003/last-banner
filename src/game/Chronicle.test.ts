@@ -22,6 +22,7 @@ function run() {
     hero: { hp: 100, maxHp: 100 },
     challenge: { id: "deathKnight" },
     rift: { inside: false },
+    throne: { on: false },
   };
   let taken = 0;
   let done = 0;

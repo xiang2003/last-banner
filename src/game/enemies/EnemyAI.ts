@@ -71,6 +71,8 @@ export class EnemyAI {
   private readonly forest: ForestCrowd;
   /** So has 霜嶺雪原's. */
   readonly frost: FrostCrowd;
+  /** 換你當魔王: whatever is thrown says by whom, so that one can tell who has hurt the hero. */
+  signs = false;
 
   constructor(
     private readonly swarm: EnemySwarm,
@@ -104,7 +106,7 @@ export class EnemyAI {
       const hx = watching || s.isBlind(i) ? heroX + NOWHERE : heroX;
       if (this.forest.moves(i, hx, hz) || this.frost.moves(i, hx, hz)) continue;
       // (What the forest's giant has announced is taken back when it falls.)
-      this.hazards.actor = this.forest.owner(i) || this.frost.owner(i);
+      this.hazards.actor = this.forest.owner(i) || this.frost.owner(i) || (this.signs ? s.uid[i] : 0);
       const def = DEFS[s.kind[i]];
       const art = ARTS[s.kind[i]];
       if (art && s.phase[i] === ART) {

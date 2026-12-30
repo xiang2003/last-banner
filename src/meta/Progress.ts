@@ -44,6 +44,7 @@ import { OMEN_IDS, type OmenId } from "../content/omens";
 import { SECRETS, SECRET_IDS, SECRET_MERIT, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, LAST_STAGE, STAGE_IDS, stageDef, type StageId } from "../content/stages";
 import { ARENA, VOW_IDS, type VowId } from "../content/arena";
+import { THRONE } from "../content/throne";
 import { MARCH } from "../content/march";
 import { LESSON_IDS, type LessonId } from "../content/tutorial";
 import { WEAPONS, type WeaponId } from "../content/upgrades";
@@ -72,6 +73,8 @@ import { giftWaits, type Feast } from "../game/camp/growth";
 import type { Rng } from "../util/rng";
 import { fillBoard, newBoard, readBoard, type Board } from "./board";
 import { bookArena, newArena, readArena, type ArenaBook, type ArenaOutcome } from "./arena";
+import { dayKey } from "../content/daily";
+import { bookThrone, newThrone, readThrone, type ThroneBook, type ThroneOutcome } from "./throne";
 import { bookMarch, newMarches, readMarches, type MarchBook, type MarchOutcome } from "./march";
 import { bookPloys, newPloys, readPloys, type PloyBook } from "./ploys";
 import { bannerFor, newHeraldry, readHeraldry, type Heraldry } from "./heraldry";
@@ -180,6 +183,8 @@ export interface SaveData {
   march: MarchBook;
   /** 鏡中擂台: how far each hero came, the vows, and who holds the ring. */
   arena: ArenaBook;
+  /** 換你當魔王: what was picked last, and whom one has brought down. */
+  throne: ThroneBook;
   /** 旗幟工坊: the banners sewn there. */
   heraldry: Heraldry;
 }
@@ -241,6 +246,7 @@ export function emptySave(): SaveData {
     ploys: newPloys(),
     march: newMarches(),
     arena: newArena(),
+    throne: newThrone(),
     heraldry: newHeraldry(),
   };
 }
@@ -354,6 +360,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.ploys = readPloys(data.ploys);
   save.march = readMarches(data.march);
   save.arena = readArena(data.arena);
+  save.throne = readThrone(data.throne);
   save.heraldry = readHeraldry(data.heraldry);
   if (typeof data.mode === "string") save.mode = data.mode;
   const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
@@ -374,6 +381,9 @@ export function readSave(raw: unknown): SaveData | null {
   save.endless = data.endless === true && save.cleared.includes(save.stage);
   if (save.cleared.length < MARCH.opensAfter) save.march.picked = false;
   if (save.cleared.length < ARENA.opensAfter && save.mode === "arena") save.mode = "";
+  if (save.cleared.length < THRONE.opensAfter && save.mode === "throne") save.mode = "";
+  // (One sits only on the thrones one has emptied.)
+  if (save.throne.land && !save.cleared.includes(save.throne.land)) save.throne.land = null;
   // (Only now is it known whose soldiers a line can be about.)
   save.forge = readForge(data.forge, save.cleared);
   return save;
@@ -468,6 +478,8 @@ export interface RunOutcome {
   march?: MarchOutcome;
   /** 鏡中擂台: the rounds it won, and against whom the last one was. */
   arena?: ArenaOutcome;
+  /** 換你當魔王: how the night went (the rest of this is then as good as empty: it is no run of the hero's). */
+  throne?: ThroneOutcome;
   /** 懸賞 it fulfilled (paid already, and other posters hang in their places). */
   bounties: Bounty[];
   /** Names of the stages this run's win opened. */
@@ -570,6 +582,25 @@ export class Progress {
   /** Whether 鏡中擂台 lets anybody in: some battlefields have to be won first. */
   get arenaOpen(): boolean {
     return this.data.cleared.length >= ARENA.opensAfter;
+  }
+
+  /** Whether there is a throne to sit down on: some battlefield has to be won first. */
+  get throneOpen(): boolean {
+    return this.data.cleared.length >= THRONE.opensAfter;
+  }
+
+  /** The land whose throne is picked: the one of last time, or else the one won last. */
+  get throneLand(): StageId {
+    const { throne, cleared } = this.data;
+    return throne.land ?? cleared.at(-1) ?? DEFAULT_STAGE;
+  }
+
+  /** 換你當魔王: whom to wait for next, and where. */
+  pickNight({ grade, land }: { grade?: number; land?: StageId }): void {
+    const { throne } = this.data;
+    if (grade !== undefined) throne.grade = grade;
+    if (land !== undefined) throne.land = land;
+    this.save();
   }
 
   /** 自縛: take vow `id` upon the next run in the ring, or lay it down. */
@@ -719,7 +750,11 @@ export class Progress {
   /** The achievements this save (with `run` just booked into it) newly reaches. */
   private reachAchievements(run: RunReport): readonly Achievement[] {
     const have = new Set(this.data.achievements);
-    const reached = ACHIEVEMENTS.filter((a) => !have.has(a.id) && a.count(this.data, run) >= a.goal);
+    // (On the throne it was the bot who played the hero: none of his feats are the player's.)
+    const night = run.throne !== undefined;
+    const reached = ACHIEVEMENTS.filter(
+      (a) => (a.night ?? false) === night && !have.has(a.id) && a.count(this.data, run) >= a.goal,
+    );
     this.data.achievements.push(...reached.map((a) => a.id));
     return reached;
   }
@@ -948,8 +983,52 @@ export class Progress {
     return true;
   }
 
+  /**
+   * 換你當魔王: a night on the throne is no run of the hero's (the bot played him), so nothing of it is booked but
+   * its own book, the 戰功 of the day and what can be achieved there.
+   */
+  private recordNight(report: RunReport): RunOutcome {
+    const d = this.data;
+    const lacked = PARTS.filter((part) => !earned(part, d));
+    const throne = bookThrone(d.throne, report, dayKey(new Date()))!;
+    const { night, before, merit: paid } = throne;
+    const lines: MeritLine[] = paid > 0 ? [{ label: "打倒英雄", amount: paid }] : [];
+    const reached = this.reachAchievements(report);
+    if (reached.length > 0)
+      lines.push({ label: "成就", amount: reached.reduce((sum, a) => sum + a.merit, 0) });
+    const merit = lines.reduce((sum, l) => sum + l.amount, 0);
+    d.records.meritEarned += merit;
+    d.merit += merit;
+    this.save();
+    const faster = night.felled && before?.grade === night.grade && night.seconds < before.seconds;
+    return {
+      sewing: lacked.filter((part) => earned(part, d)),
+      banner: null,
+      lines,
+      merit,
+      records: faster ? ["最快打倒這位英雄"] : [],
+      discovered: 0,
+      endless: null,
+      rifts: [],
+      legacy: null,
+      rival: { beaten: null, next: null, rose: false, took: null },
+      loot: { iron: 0, core: 0, pieces: [] },
+      firstIron: false,
+      throne,
+      bounties: [],
+      opened: [],
+      joined: [],
+      weapons: [],
+      secrets: [],
+      achievements: reached.map((a) => a.name),
+      rankOpened: null,
+      ending: false,
+    };
+  }
+
   /** Book a finished run: merit, records, codex and materials (`rng` picks what the tower gives). */
   recordRun(report: RunReport, rng: Rng = Math.random): RunOutcome {
+    if (report.throne) return this.recordNight(report);
     const d = this.data;
     const lacked = PARTS.filter((part) => !earned(part, d));
     const r = d.records;

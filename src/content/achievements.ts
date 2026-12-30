@@ -5,7 +5,7 @@ import type { EnemyId } from "./enemies";
 import { FUSION_ICONS } from "./fusionIcons";
 import { FORGE_TOP, GEAR_SLOTS } from "./gear";
 import { GEAR_ICONS, MATERIAL_ICONS } from "./gearIcons";
-import { GUEST_HEROES, STORY_HEROES } from "./heroes";
+import { GUEST_HEROES, HERO_IDS, STORY_HEROES } from "./heroes";
 import { FLAME_ICON, HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "./icons";
 import { TORN_FLAG } from "./legacy";
 import { RIVAL, RIVAL_ICON } from "./rivals";
@@ -17,6 +17,8 @@ import { STORY_GENERALS, WHITE_FLAG } from "./generals";
 import { HORSESHOE, STORY_MOUNTS } from "./mounts";
 import { OMEN_IDS } from "./omens";
 import { ARENA_ICON, CROWD_ICON, CROWN_OF_LAUREL } from "./arenaIcons";
+import { ART_ICONS, PREY_ARROW, THRONE_ICON } from "./throneIcons";
+import { GRADES } from "./throne";
 import { HORNS_ICON, MARCH_ICON, REST_ICONS } from "./marchIcons";
 import { FAN_ICON } from "./ployIcons";
 import { PLOY_IDS } from "./ploys";
@@ -41,6 +43,8 @@ export interface Achievement {
    */
   goal: number;
   count: (save: SaveData, run: RunReport | null) => number;
+  /** Of 換你當魔王: only a night on the throne can bring it. */
+  night?: true;
 }
 
 /** A feat within one run: all or nothing. */
@@ -199,6 +203,56 @@ const ALL: readonly Achievement[] = [
     merit: 80,
     goal: 1,
     count: feat((r) => (r.arena?.cheers ?? 0) >= 15),
+  },
+  {
+    id: "throne",
+    name: "一夜之主",
+    art: THRONE_ICON,
+    text: "坐上寶座，在天亮以前打倒來犯的英雄",
+    merit: 80,
+    goal: 1,
+    count: (s) => s.throne.wins,
+    night: true,
+  },
+  {
+    id: "thronePerson",
+    name: "御駕親征",
+    art: recoloured(THRONE_ICON, { v: 0xc8303c, u: 0x7a1a2a, p: 0xffb0a0 }),
+    text: "離開寶座親自上場，並在那時打倒英雄",
+    merit: 100,
+    goal: 1,
+    count: feat((r) => r.throne?.inPerson === true),
+    night: true,
+  },
+  {
+    id: "throneEarly",
+    name: "不見四更",
+    art: ART_ICONS.graves,
+    text: `不等四更，就打倒「${GRADES[1].name}」以上的英雄`,
+    merit: 120,
+    goal: 1,
+    count: feat((r) => r.throne !== undefined && r.throne.felled && r.throne.watch < 3 && r.throne.grade > 0),
+    night: true,
+  },
+  {
+    id: "throneLegend",
+    name: "傳奇落幕",
+    art: recoloured(HUD_ICONS.crown, { y: 0xb06af0, o: 0x5a2a96, r: 0xffd45a }),
+    text: `打倒「${GRADES[2].name}」的英雄`,
+    merit: 150,
+    goal: 1,
+    count: feat((r) => r.throne !== undefined && r.throne.felled && r.throne.grade === 2),
+    night: true,
+  },
+  {
+    id: "throneAll",
+    name: "獵盡群英",
+    art: PREY_ARROW,
+    text: "坐在寶座上，把每一位英雄都打倒過",
+    merit: 200,
+    goal: HERO_IDS.length,
+    count: (s) => Object.keys(s.throne.best).length,
+    night: true,
   },
   {
     id: "colossus",

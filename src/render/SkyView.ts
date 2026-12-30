@@ -22,6 +22,8 @@ export interface SkyRun {
   elapsed: number;
   endless: boolean;
   won: boolean;
+  /** The hour itself, where it does not go by the run's clock (0: evening, 1: the end of the night). */
+  hour?: number;
 }
 
 /**
@@ -108,7 +110,7 @@ export class SkyView {
   update(dt: number, run: SkyRun, x: number, z: number): void {
     const { world, light } = this;
     this.dawn = run.won ? Math.min(1, this.dawn + dt / DAWN) : 0;
-    const hour = hourOf(run.elapsed, STAGES[run.stage].bossAt, run.endless);
+    const hour = run.hour ?? hourOf(run.elapsed, STAGES[run.stage].bossAt, run.endless);
     let now = lightAt(run.stage, hour);
     if (this.dawn > 0) {
       const k = this.dawn * this.dawn * (3 - 2 * this.dawn);

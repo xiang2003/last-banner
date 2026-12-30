@@ -19,6 +19,7 @@ import { Arena, FIELD, type ArenaKit } from "./Arena";
 import type { FoeLook } from "./FoeShow";
 import { PLOY_CAST } from "./PloyShow";
 import { sections, type Show } from "./shows";
+import { throneCast } from "./ThroneShow";
 
 /**
  * The gallery of the skills' looks (fx-preview.html): a page of small battlefields, each fought by
@@ -217,9 +218,10 @@ async function main(): Promise<void> {
       standing.push(...standing.splice(standing.indexOf(card), 1));
       return;
     }
-    const { soldiers, mount, general, colossus, foe, scene: act, hero, sky, ploy } = card.show;
+    const { soldiers, mount, general, colossus, foe, scene: act, hero, sky, ploy, throne } = card.show;
     if (sky) kit.scenery ??= await loadSceneryModels(CONFIG.sceneryUrl).catch(() => null);
-    const asked = new Set([...(foe ? [foe] : []), ...(act?.band ?? []), ...(ploy ? PLOY_CAST : [])]);
+    const sent = throne ? throneCast(throne) : [];
+    const asked = new Set([...(foe ? [foe] : []), ...(act?.band ?? []), ...(ploy ? PLOY_CAST : []), ...sent]);
     const enemies = [...asked].filter((id) => id !== "skeleton" && !foes.has(id));
     if (enemies.length > 0) await assets.prepare({ hero: "commander", enemies, soldiers: [] });
     if (ploy === "fort") kit.lutist ??= await assets.unitOf({ kind: "soldier", id: "priest" });

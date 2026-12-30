@@ -37,7 +37,11 @@ import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upg
 import { TURN_IDS, TURNS, type TurnId } from "../content/affixes";
 import { TURN_ICONS } from "../content/affixIcons";
 import { inWords } from "../content/chronicle";
+import { THRONE_NAME } from "../content/throne";
+import { THRONE_ICON } from "../content/throneIcons";
 import type { CueName } from "../game/cues";
+import type { ThronePlay } from "./ThroneShow";
+import { THRONE_SHOWS } from "./throneShows";
 
 /**
  * What the gallery (fx-preview.html) shows: one small battlefield per skill. Weapons and soldiers
@@ -64,8 +68,9 @@ export interface Show {
   icon?: PixelArt;
   /** Who fights here, if not the commander. */
   hero?: HeroId;
-  /** The hero's weapon, at its top level. */
+  /** The hero's weapon, at its top level (or at this one). */
   weapon?: { id: WeaponId; form?: FormId };
+  level?: number;
   /** Or a fused skill of theirs. */
   fusion?: FusionId;
   /** 質變: what a line of the equipment has made of the weapon. */
@@ -82,6 +87,8 @@ export interface Show {
   ploy?: PloyId;
   /** Or one of the bags that are won that way, whose need arises over and over. */
   bag?: BagId;
+  /** 換你當魔王: what is played against the hero, over and over. */
+  throne?: ThronePlay;
   /** A giant that kneels here and is ridden, over and over (it needs soldiers too). */
   mount?: MountId;
   /** It is the hero's own, and comes running for them (馴獸師). */
@@ -653,6 +660,7 @@ export function sections(): Section[] {
       icon: FAN_ICON,
       shows: [...PLOY_IDS.map(ployShow), ...BAG_IDS.map(bagShow)],
     },
+    { id: "throne", name: THRONE_NAME, icon: THRONE_ICON, shows: [...THRONE_SHOWS] },
     { id: "rifts", name: "異界裂縫", icon: RIFT_ICON, shows: RIFT_IDS.map(riftShow) },
     {
       id: "foes",

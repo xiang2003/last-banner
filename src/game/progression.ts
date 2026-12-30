@@ -36,6 +36,7 @@ import {
 } from "../content/upgrades";
 import { shuffled, weightedOrder, type Rng } from "../util/rng";
 import { RESTS, STOPS, type RestId } from "../content/march";
+import { EDICTS, type EdictId } from "../content/throne";
 import type { Stop } from "./march/Route";
 import { Roster } from "./army/Roster";
 import { describeFusion, fuse, fusionCards, recipeWeights, remnantsOf, type Remnant } from "./fusion";
@@ -88,7 +89,8 @@ export type DraftKind =
   | "blessing"
   | "inherit"
   | "road"
-  | "rest";
+  | "rest"
+  | "edict";
 
 /** Whether weapon `id` comes with a stage won, rather than from the start. */
 const opensLater = (id: WeaponId): boolean => opensAfter(id) !== undefined;
@@ -140,7 +142,9 @@ export type Offer =
   | InheritOffer
   /** 遠征: the road to one of the stops ahead, and what a night in the camp is spent on. */
   | { kind: "road"; stop: Stop }
-  | { kind: "rest"; id: RestId };
+  | { kind: "rest"; id: RestId }
+  /** 換你當魔王: what a new watch of the night brings the horde. */
+  | { kind: "edict"; id: EdictId };
 
 /**
  * A corruption draft: up to `CORRUPTION.choices` curses not taken yet, then a refuse card; empty
@@ -601,6 +605,8 @@ export function describeOffer(offer: Offer): {
   }
   if (offer.kind === "rest")
     return { title: RESTS[offer.id].name, tag: "過一夜", text: RESTS[offer.id].text };
+  if (offer.kind === "edict")
+    return { title: EDICTS[offer.id].name, tag: "魔令", text: EDICTS[offer.id].text };
   if (offer.kind === "fuse") return describeFusion(offer.id);
   if (offer.kind === "inherit") return describeHeirloom(offer);
   if (offer.kind === "recruit") {

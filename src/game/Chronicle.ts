@@ -1,5 +1,6 @@
 import { inWords, MOMENTS, type Ending, type MomentDef, type MomentId } from "../content/chronicle";
 import { ARENA, REFLECTION_NAME } from "../content/arena";
+import { ART_IDS, LAND_ARTS } from "../content/throne";
 import { COLOSSI, COLOSSUS_IDS } from "../content/colossi";
 import { ENEMIES, ENEMY_IDS } from "../content/enemies";
 import { FUSION_IDS, fusionDef } from "../content/fusions";
@@ -74,6 +75,11 @@ const TOLD: Partial<Record<CueName, (value: number, slain: string) => [MomentId,
   kegChain: (many) => (many >= KEG.feat ? ["chain", inWords(many)] : null),
   heroDeath: () => ["lost", ""],
   victory: (_, slain) => ["won", slain],
+  throneMaster: (k) => ["master", ENEMIES[ENEMY_IDS[k]].name],
+  throneArt: (k) => ["art", LAND_ARTS[ART_IDS[k]].name],
+  throneSnare: () => ["snared", ""],
+  throneBite: () => ["bitten", ""],
+  throneDawn: () => ["dawn", ""],
 };
 
 /** The best of `scenes`, in the order they happened: the first and the last, and between them what counts most. */
@@ -137,7 +143,10 @@ export class Chronicle<P> {
 
   /** Something happened (every cue comes by here). */
   hear(name: CueName, x = 0, z = 0, value = 0): void {
+    const { throne, heroId } = this.session;
     if (name === "duelWon") this.note("beaten", generalName(this.session.challenge.id), { x, z });
+    // (Whoever sits on the throne has won by it.)
+    else if (name === "heroDeath" && throne.on) this.note("felled", HEROES[heroId].name);
     else {
       const told = TOLD[name]?.(value, this.slain);
       if (told) this.note(...told, { x, z });
@@ -150,15 +159,16 @@ export class Chronicle<P> {
         this.note("chord", inWords(value), { x, z });
       }
     }
-    if (name === "heroDeath") this.ending = "lost";
+    if (name === "heroDeath") this.ending = throne.on ? "won" : "lost";
     else if (name === "victory") this.ending = "won";
+    else if (name === "throneDawn") this.ending = "lost";
   }
 
   /** The run is over, one way or another. */
   finish(): void {
     if (this.ending) return;
     this.ending = "home";
-    this.note("home", "");
+    this.note(this.session.throne.on ? "risen" : "home", "");
   }
 
   /** Once a frame, when it has been drawn. */

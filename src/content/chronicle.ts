@@ -36,17 +36,26 @@ export const MOMENTS = {
   chord: { weight: 77, after: 0.3, says: (many) => `${many}弦齊鳴` },
   crowd: { weight: 71, after: 0.6, says: () => "滿堂喝采" },
   mirror: { weight: 91, after: 1.5, there: true, says: (who) => `${who}走出鏡面` },
+  master: { weight: 93, after: 1.1, there: true, says: (who) => `${who}親自出馬` },
+  art: { weight: 54, after: 1, there: true, says: (who) => who },
+  snared: { weight: 62, after: 0.2, there: true, says: () => "一腳踩進陷坑" },
+  bitten: { weight: 68, after: 0.2, there: true, says: () => "寶箱張開了嘴" },
   brink: { weight: 57, after: 0.1, says: () => "命懸一線" },
   lost: { weight: 100, after: 0.4, says: () => "旗倒於此" },
   won: { weight: 100, after: 0.9, says: (who) => (who ? `大敗${who}` : "奪下戰場") },
   home: { weight: 100, after: 0, says: () => "收兵回營" },
+  felled: { weight: 100, after: 0.5, says: (who) => `${who}倒下` },
+  dawn: { weight: 100, after: 1.2, says: () => "天亮了" },
+  risen: { weight: 100, after: 0, says: () => "寶座空了" },
 } as const satisfies Readonly<Record<string, MomentDef>>;
 export type MomentId = keyof typeof MOMENTS;
 
 /** How a run ended, for the last lines and the seal (`mark`: on the outside of the scroll). */
 export type Ending = "won" | "lost" | "home";
 
-export const EPILOGUES: Readonly<Record<Ending, { seal: string; mark: string; lines: readonly string[] }>> = {
+type Epilogues = Readonly<Record<Ending, { seal: string; mark: string; lines: readonly string[] }>>;
+
+export const EPILOGUES: Epilogues = {
   won: { seal: "大捷", mark: "捷", lines: ["殘旗所向，萬軍辟易", "旗在，城就在", "一人出陣，千軍歸心"] },
   lost: {
     seal: "殘旗",
@@ -54,6 +63,17 @@ export const EPILOGUES: Readonly<Record<Ending, { seal: string; mark: string; li
     lines: ["旗倒之處，自有後人", "一人之力，亦動千軍", "來日再來，取回此旗"],
   },
   home: { seal: "收兵", mark: "歸", lines: ["留得殘旗，明日再來", "知進知退，方為良將"] },
+};
+
+/** The same for a night on the throne, as it looks from there. */
+export const NIGHT_EPILOGUES: Epilogues = {
+  won: {
+    seal: "夜獵",
+    mark: "獵",
+    lines: ["王座之前，英雄止步", "一夜之間，旗落無聲", "萬軍所指，一人難回"],
+  },
+  lost: { seal: "天明", mark: "明", lines: ["天光乍破，英雄未倒", "一夜萬軍，留他不住"] },
+  home: { seal: "離座", mark: "離", lines: ["寶座猶溫，人已離去", "夜還未盡，先行退場"] },
 };
 
 const DIGITS = "〇一二三四五六七八九";

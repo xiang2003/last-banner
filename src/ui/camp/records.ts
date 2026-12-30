@@ -6,11 +6,13 @@ import { MAX_RANK, rankName } from "../../content/ranks";
 import { RIFT_ICON, RIFT_ICONS } from "../../content/riftIcons";
 import { RIFT_IDS, RIFTS } from "../../content/rifts";
 import { STAGE_IDS, stageDef } from "../../content/stages";
+import { THRONE_NAME } from "../../content/throne";
 import { endlessKey, type Progress } from "../../meta/Progress";
 import type { PortraitSource } from "../../render/Portraits";
 import { shortNumber } from "../../util/format";
 import { artImage, chip, portrait } from "../art";
 import { ringBests } from "../arenaUi";
+import { nightBests } from "../throneUi";
 import { clock, el } from "../dom";
 
 const RED_SKULL = recoloured(HUD_ICONS.skull, { w: 0xf0685a });
@@ -61,6 +63,7 @@ export function records(
   }
 
   if (data.arena.runs > 0) ringBests(section(body, "鏡中擂台"), data.arena, portraits);
+  if (data.throne.wins > 0) nightBests(section(body, THRONE_NAME), data.throne, portraits);
 
   const floors = HERO_IDS.flatMap((hero) => {
     const best = tower.best[hero];

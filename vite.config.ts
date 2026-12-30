@@ -33,7 +33,7 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? "/",
   build: {
     target: "es2022",
-    chunkSizeWarningLimit: 1200,
+    chunkSizeWarningLimit: 1300,
     // The game, and the effects preview page (fx-preview.html: every skill's look, live).
     rolldownOptions: {
       input: {
