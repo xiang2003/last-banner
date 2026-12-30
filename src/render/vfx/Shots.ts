@@ -18,7 +18,19 @@ const BODIES = 96;
 const NOWHERE = -50;
 
 type Body =
-  "arrow" | "axe" | "shield" | "spiked" | "blade" | "flask" | "tornado" | "skull" | "link" | "die" | "bomb";
+  | "arrow"
+  | "axe"
+  | "shield"
+  | "spiked"
+  | "blade"
+  | "flask"
+  | "tornado"
+  | "skull"
+  | "link"
+  | "die"
+  | "bomb"
+  | "dragon"
+  | "scale";
 
 interface ShotStyle {
   /** A solid shape, turned and sized by whoever flies it. */
@@ -66,6 +78,8 @@ export const SHOTS = {
   fireball: { ball: 0.78, halo: 2.3, trail: 0.32, span: 0.2, shed: ember, every: 0.16 },
   /** A bomblet or an ember thrown from a blast. */
   ember: { ball: 0.42, halo: 1.3, trail: 0.17, span: 0.18, shed: ember, every: 0.3 },
+  /** A rocket of 沖天煙火: a small head, a long tail that glitters. */
+  rocket: { ball: 0.34, halo: 1.2, trail: 0.13, span: 0.3, shed: twinkle, every: 0.55 },
   missile: { ball: 0.5, halo: 1.6, trail: 0.22, span: 0.27, shed: twinkle, every: 0.4 },
   /** Half of a split missile. */
   splinter: { ball: 0.34, halo: 1.1, trail: 0.14, span: 0.2, shed: twinkle, every: 0.6 },
@@ -83,6 +97,9 @@ export const SHOTS = {
   /** 貪食冥蛇: its skull, and one of the bones behind it (each about 0.6 m long). */
   serpentHead: { body: "skull", halo: 1.8, trail: 0, span: 0.2, shed: drip, every: 0.4, painted: true },
   serpentLink: { body: "link", halo: 0.95, trail: 0, span: 0.2, shed: drip, every: 2.5, painted: true },
+  /** 筆走龍蛇: a dragon's head of ink, and one of the scales behind it (each about 0.6 m long). */
+  inkDragon: { body: "dragon", halo: 2, trail: 0.16, span: 0.3, painted: true },
+  inkScale: { body: "scale", halo: 1, trail: 0, span: 0.2, painted: true },
   /** 命運骰子: a die of bone, of gold (豹子) and of lead (灌鉛骰); and 巨骰, of jade. */
   die: { body: "die", halo: 0.9, trail: 0.2, span: 0.2, painted: true },
   goldDie: { body: "die", halo: 1.1, trail: 0.22, span: 0.2, tint: 0xffc94a },
@@ -271,6 +288,59 @@ function link(): THREE.BufferGeometry[] {
   ];
 }
 
+const INK_BLACK = 0x1a2044;
+const INK_BLUE = 0x3a4a9c;
+const PALE = 0xc8d4ff;
+const GOLD_LEAF = 0xffd86a;
+
+/** A dragon's head along its local −Z: a long snout, brows, eyes of gold, antlers swept back, two whiskers. */
+function dragon(): THREE.BufferGeometry[] {
+  return [
+    paint(new THREE.BoxGeometry(0.5, 0.34, 0.5).translate(0, 0.06, 0.12), INK_BLACK),
+    paint(new THREE.BoxGeometry(0.34, 0.2, 0.52).translate(0, 0.02, -0.34), INK_BLUE),
+    paint(new THREE.BoxGeometry(0.4, 0.12, 0.14).translate(0, 0.12, -0.56), INK_BLACK),
+    paint(new THREE.BoxGeometry(0.3, 0.08, 0.5).rotateX(0.3).translate(0, -0.17, -0.28), INK_BLACK),
+    // Its mane, and the ridge of its brow.
+    paint(new THREE.ConeGeometry(0.36, 0.5, 5).rotateX(Math.PI / 2).translate(0, 0.02, 0.52), PALE),
+    paint(new THREE.BoxGeometry(0.1, 0.1, 0.5).translate(0, 0.27, 0.06), PALE),
+    ...[-1, 1].flatMap((side) => [
+      paint(new THREE.BoxGeometry(0.12, 0.12, 0.16).translate(side * 0.2, 0.24, -0.08), GOLD_LEAF),
+      paint(
+        new THREE.ConeGeometry(0.07, 0.8, 4)
+          .rotateX(1.05)
+          .rotateY(side * 0.35)
+          .translate(side * 0.24, 0.4, 0.42),
+        GOLD_LEAF,
+      ),
+      paint(
+        new THREE.ConeGeometry(0.05, 0.34, 4)
+          .rotateX(0.2)
+          .rotateZ(side * -0.7)
+          .translate(side * 0.36, 0.46, 0.36),
+        GOLD_LEAF,
+      ),
+      paint(
+        new THREE.BoxGeometry(0.05, 0.05, 0.9).rotateY(side * -0.55).translate(side * 0.44, 0.02, -0.32),
+        PALE,
+      ),
+    ]),
+  ];
+}
+
+/** A piece of its body: dark, a pale fin along its back and scales that catch the light to either side. */
+function scale(): THREE.BufferGeometry[] {
+  return [
+    paint(new THREE.IcosahedronGeometry(0.33, 0).scale(1, 0.9, 1.15), INK_BLACK),
+    paint(new THREE.ConeGeometry(0.13, 0.4, 4).rotateX(0.7).translate(0, 0.32, 0.1), PALE),
+    ...[-1, 1].map((side) =>
+      paint(
+        new THREE.BoxGeometry(0.1, 0.22, 0.34).rotateZ(side * 0.5).translate(side * 0.27, 0.06, 0),
+        INK_BLUE,
+      ),
+    ),
+  ];
+}
+
 /** Half a die's side (m, at scale 1). */
 export const DIE_HALF = 0.42;
 const BONE_WHITE = 0xfff4d8;
@@ -314,6 +384,8 @@ const BODY: Record<Body, () => THREE.BufferGeometry> = {
   tornado: () => merge(funnel()),
   skull: () => merge(skull()),
   link: () => merge(link()),
+  dragon: () => merge(dragon()),
+  scale: () => merge(scale()),
   // Along its local −Z, like the units.
   arrow: () =>
     merge([

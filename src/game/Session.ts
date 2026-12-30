@@ -919,6 +919,7 @@ export class Session {
     // (The hero's own people always come.)
     this.loadout.factions = new Set([...BASE_FACTIONS, ...boosts.factions, def.emblem]);
     this.loadout.soldiers = new Set(boosts.soldiers);
+    this.loadout.opened = new Set(boosts.weapons);
     this.rerolls = boosts.rerolls + this.bonus.rerolls;
     this.banishes = boosts.banishes + this.bonus.banishes;
     this.stillWeapons();

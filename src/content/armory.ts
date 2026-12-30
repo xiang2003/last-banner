@@ -10,6 +10,7 @@ import { readyIds } from "./coming";
 import type { WornGear } from "./gear";
 import type { Steed } from "./stable";
 import type { StageId } from "./stages";
+import { commonWeapons, opensAfter, type WeaponId } from "./upgrades";
 
 /** What the camp hands to the next run. Multipliers (`…Mul`) start at 1, counts at 0. */
 export interface RunBoosts {
@@ -37,6 +38,8 @@ export interface RunBoosts {
   steed?: Steed;
   /** Soldiers of an open faction that a stage won has added to the recruit pool. */
   soldiers: readonly SoldierId[];
+  /** Weapons that a stage won has added to the drafts. */
+  weapons: readonly WeaponId[];
   /** Stages won: their bosses join endless mode's rotation. */
   cleared: readonly StageId[];
   /** 裝備: the craftsman's pieces the hero sets out with. */
@@ -58,6 +61,7 @@ export const NO_BOOSTS: RunBoosts = {
   startSoldierChoices: 0,
   factions: [],
   soldiers: [],
+  weapons: [],
   cleared: [],
   gear: [],
 };
@@ -308,6 +312,7 @@ export function boostsFor(
     ...NO_BOOSTS,
     factions: openedFactions(cleared),
     soldiers: openedSoldiers(cleared),
+    weapons: openedWeapons(cleared),
     cleared: [...cleared],
   };
   for (const id of UNLOCK_IDS) if (unlocked.has(id)) unlockDef(id).apply(b);
@@ -326,6 +331,11 @@ export function openedFactions(cleared: readonly StageId[]): FactionId[] {
     const after = FACTIONS[id].opensAfter;
     return after !== undefined && cleared.includes(after);
   });
+}
+
+/** The weapons that stages won have added to the drafts. */
+export function openedWeapons(cleared: readonly StageId[]): WeaponId[] {
+  return commonWeapons(cleared).filter((id) => opensAfter(id) !== undefined);
 }
 
 /** The soldiers that stages won have added to the recruit pool on their own (not with a faction). */

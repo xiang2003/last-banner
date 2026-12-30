@@ -25,7 +25,7 @@ import { BAG_IDS, BAGS, PLOY_IDS, PLOYS, type BagId, type PloyId } from "../../c
 import { BOONS, SECRETS, type SecretDef } from "../../content/secrets";
 import { stageEnemies } from "../../content/stageEnemies";
 import { STAGE_IDS, stageDef, type StageId } from "../../content/stages";
-import { WEAPONS, type WeaponId } from "../../content/upgrades";
+import { opensAfter, WEAPONS, type WeaponId } from "../../content/upgrades";
 import type { PloyTally } from "../../meta/ploys";
 import type { Progress } from "../../meta/Progress";
 import type { PortraitSource } from "../../render/Portraits";
@@ -175,8 +175,13 @@ function soldierTile(id: SoldierId, portraits: PortraitSource): Exhibit {
 /** Three forms to every weapon; one not evolved yet is its weapon in the dark. */
 function formShelves({ data }: Progress): Shelf[] {
   const met = new Set<FormId>(data.codex.forms);
-  const exhibits = (Object.keys(EVOLUTIONS) as WeaponId[]).flatMap((weapon) =>
-    formsOf(weapon).map((form): Exhibit => {
+  const exhibits = (Object.keys(EVOLUTIONS) as WeaponId[]).flatMap((weapon) => {
+    const after = opensAfter(weapon);
+    const closed = after && !data.cleared.includes(after);
+    const hint = closed
+      ? `在${stageDef(after).name}獲勝後，升級時會出現`
+      : "武器滿級後，用魂晶選擇一種型態進化";
+    return formsOf(weapon).map((form): Exhibit => {
       const { name, blurb } = formInfo(weapon, form);
       const known = met.has(form);
       const picture = (face: HTMLElement) =>
@@ -188,11 +193,11 @@ function formShelves({ data }: Progress): Shelf[] {
         picture,
         describe: (panel) => {
           heading(panel, known ? name : "？？？", `${WEAPONS[weapon].name}・進化型態`, picture);
-          el(panel, "div", "camp-text", known ? blurb : "武器滿級後，用魂晶選擇一種型態進化");
+          el(panel, "div", "camp-text", known ? blurb : hint);
         },
       };
-    }),
-  );
+    });
+  });
   return [{ title: "武器型態", count: tally(exhibits), exhibits }];
 }
 

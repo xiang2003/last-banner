@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ARMY, BASE_FACTIONS, SOLDIERS, STAR_TRAITS, type SoldierId } from "../content/army";
-import { openedFactions, openedSoldiers } from "../content/armory";
+import { openedFactions, openedSoldiers, openedWeapons } from "../content/armory";
 import { xpToNext } from "../content/balance";
 import { STAGE_IDS, STORY_STAGES } from "../content/stages";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
@@ -236,5 +236,33 @@ describe("drafts favour what was already taken", () => {
     });
     expect(all.kinds).toBeGreaterThan(few.kinds + 6);
     expect(Math.abs(all.held - few.held)).toBeLessThan(0.03);
+  });
+
+  it("offers a weapon a stage opens only once that stage is won, and then no less of what is held", () => {
+    const [before, after] = [STORY_STAGES, STAGE_IDS].map((cleared) => {
+      const l = new Loadout();
+      l.reset("whirl");
+      l.passives.set("swift", 1);
+      l.opened = new Set(openedWeapons(cleared));
+      const share = (id: string) => rate(l, "upgrade", (other) => other === id);
+      return {
+        cards: l.upgradeCandidates().length,
+        held: [share("whirl"), share("swift")],
+        fresh: share("axe"),
+        late: [share("fireworks"), share("brush")],
+      };
+    });
+    expect(before.late).toEqual([0, 0]);
+    expect(after.cards).toBe(before.cards + 2);
+    // What the hero is building comes as often as it did; the new ones share with the other new cards.
+    for (const k of [0, 1]) expect(Math.abs(after.held[k] - before.held[k])).toBeLessThan(0.03);
+    for (const late of after.late) expect(Math.abs(late - after.fresh)).toBeLessThan(0.03);
+  });
+
+  it("raises a weapon a stage opens that the hero has got some other way", () => {
+    const l = new Loadout();
+    l.reset("brush");
+    expect(l.upgradeCandidates()).toContainEqual({ kind: "weapon", id: "brush", level: 2 });
+    expect(l.upgradeCandidates().some((o) => o.kind === "weapon" && o.id === "fireworks")).toBe(false);
   });
 });

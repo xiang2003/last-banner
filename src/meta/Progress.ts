@@ -9,6 +9,7 @@ import {
   boostsFor,
   openedFactions,
   openedSoldiers,
+  openedWeapons,
   unlockDef,
   type ArmoryId,
   type RunBoosts,
@@ -44,7 +45,7 @@ import { SECRETS, SECRET_IDS, SECRET_MERIT, type SecretId } from "../content/sec
 import { DEFAULT_STAGE, LAST_STAGE, STAGE_IDS, stageDef, type StageId } from "../content/stages";
 import { MARCH } from "../content/march";
 import { LESSON_IDS, type LessonId } from "../content/tutorial";
-import type { WeaponId } from "../content/upgrades";
+import { WEAPONS, type WeaponId } from "../content/upgrades";
 import type { RunReport } from "../game/Session";
 import type { RiftRecord } from "../game/rift/Rift";
 import type { TowerRecord } from "../game/tower/Tower";
@@ -457,6 +458,8 @@ export interface RunOutcome {
   opened: string[];
   /** Names of the factions and lone soldiers this run's win brought into the recruit pool. */
   joined: string[];
+  /** Names of the weapons it brought into the drafts. */
+  weapons: string[];
   /** Names of the secrets this run found for the first time. */
   secrets: string[];
   /** Names of the achievements this run reached. */
@@ -944,6 +947,7 @@ export class Progress {
     const closed = STAGE_IDS.filter((id) => !this.stageOpen(id));
     const before = openedFactions(d.cleared);
     const soldiersBefore = openedSoldiers(d.cleared);
+    const weaponsBefore = openedWeapons(d.cleared);
     const hadEnding = this.endingSeen;
     if (clears && !d.cleared.includes(report.stage)) d.cleared.push(report.stage);
     if (own && report.won && !d.heroWins.includes(report.hero)) d.heroWins.push(report.hero);
@@ -961,6 +965,9 @@ export class Progress {
     for (const id of openedSoldiers(d.cleared)) {
       if (!soldiersBefore.includes(id)) joined.push(SOLDIERS[id].name);
     }
+    const weapons = openedWeapons(d.cleared)
+      .filter((id) => !weaponsBefore.includes(id))
+      .map((id) => WEAPONS[id].name);
     const records: string[] = [];
     let endless: RunOutcome["endless"] = null;
     if (report.endless) {
@@ -1049,6 +1056,7 @@ export class Progress {
       bounties,
       opened,
       joined,
+      weapons,
       secrets,
       achievements,
       rankOpened,

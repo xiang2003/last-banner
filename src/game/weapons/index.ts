@@ -1,10 +1,12 @@
 import type { WeaponId } from "../../content/upgrades";
 import { ArcaneMissiles } from "./ArcaneMissiles";
+import { InkBrush } from "./Brush";
 import { ChainLightning } from "./ChainLightning";
 import { Fireball } from "./Fireball";
 import { FrostNova } from "./FrostNova";
 import { GuardShield } from "./GuardShield";
 import { FateDice } from "./FateDice";
+import { Fireworks } from "./Fireworks";
 import { GaleSlash } from "./GaleSlash";
 import { HammerQuake } from "./HammerQuake";
 import { FlameTrail } from "./FlameTrail";
@@ -44,6 +46,10 @@ export function createWeapon(id: WeaponId): Weapon {
       return new BreakerLance();
     case "dice":
       return new FateDice();
+    case "brush":
+      return new InkBrush();
+    case "fireworks":
+      return new Fireworks();
     case "gale":
       return new GaleSlash();
     case "quake":

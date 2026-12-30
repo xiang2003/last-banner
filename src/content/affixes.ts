@@ -12,7 +12,7 @@ import {
   type SynergyId,
 } from "./army";
 import type { Quality, WornGear } from "./gear";
-import { MULTI_SHOT_WEAPONS, WEAPONS, type WeaponId } from "./upgrades";
+import { commonWeapons, MULTI_SHOT_WEAPONS, WEAPONS, type WeaponId } from "./upgrades";
 
 /**
  * 詞墜: the lines a piece of equipment comes with besides its own number, drawn when it is made. The
@@ -285,10 +285,8 @@ const BOND_CHANCE = 0.5;
 /** A 質變 is of the skill its piece strengthens this often (else of any). */
 const SAME_SKILL = 0.5;
 
-/** The skills a line can be about: all that any hero can learn. */
-export const AFFIX_WEAPONS = (Object.keys(WEAPONS) as WeaponId[]).filter(
-  (id) => !("exclusive" in WEAPONS[id]),
-);
+/** The skills a line can be about: all that any hero can learn from the start. */
+export const AFFIX_WEAPONS = commonWeapons();
 
 const pick = <T>(from: readonly T[], rng: Rng): T => from[Math.floor(rng() * from.length)];
 const within = ([from, to]: Range, rng: Rng): number => from + Math.floor(rng() * (to - from + 1));

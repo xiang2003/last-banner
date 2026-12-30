@@ -19,6 +19,7 @@ import { RIFT_IDS, type RiftId } from "../content/rifts";
 import { STAGES } from "../content/stages";
 import type { RunReport } from "../game/Session";
 import { LESSON_IDS } from "../content/tutorial";
+import { WEAPONS } from "../content/upgrades";
 import { ALL_FORMS, Progress, SAVE_VERSION, emptySave, meritFor, readSave, type Store } from "./Progress";
 
 function memoryStore(initial: Record<string, string> = {}): Store & { data: Record<string, string> } {
@@ -234,6 +235,15 @@ describe("Progress", () => {
     // The ending comes up by itself only once.
     const again = p.recordRun(report({ stage: "citadel", won: true, seconds: 600 }));
     expect([again.ending, again.joined]).toEqual([false, []]);
+    // The lands beyond the story bring soldiers and a weapon each.
+    expect(citadel.weapons).toEqual([]);
+    const forest = p.recordRun(report({ stage: "forest", won: true, seconds: 600 }));
+    expect(forest.weapons).toEqual([WEAPONS.fireworks.name]);
+    expect(forest.joined.length).toBeGreaterThan(0);
+    const frost = p.recordRun(report({ stage: "frost", won: true, seconds: 600 }));
+    expect(frost.weapons).toEqual([WEAPONS.brush.name]);
+    expect(p.boosts().weapons).toEqual(["fireworks", "brush"]);
+    expect(p.recordRun(report({ stage: "frost", won: true, seconds: 600 })).weapons).toEqual([]);
   });
 
   it("opens the gate of heaven only once every earlier battlefield is won", () => {

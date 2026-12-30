@@ -27,6 +27,7 @@ import {
   AWAKEN,
   GAMBLE,
   NO_PASSIVES,
+  opensAfter,
   PASSIVES,
   WEAPONS,
   type PassiveId,
@@ -88,6 +89,9 @@ export type DraftKind =
   | "inherit"
   | "road"
   | "rest";
+
+/** Whether weapon `id` comes with a stage won, rather than from the start. */
+const opensLater = (id: WeaponId): boolean => opensAfter(id) !== undefined;
 
 /** Whether `kind` is one of the camp's opening drafts. */
 export function isOpeningDraft(kind: DraftKind): kind is "startSoldier" | "startSkill" {
@@ -232,6 +236,8 @@ export class Loadout {
   factions: ReadonlySet<FactionId> = new Set(BASE_FACTIONS);
   /** Soldiers a stage opens on their own that have joined (the others with an `opensAfter` are left out). */
   soldiers: ReadonlySet<SoldierId> = new Set();
+  /** Weapons that stages have opened (the others with an `opensAfter` are left out). */
+  opened: ReadonlySet<WeaponId> = new Set();
   /** The weights of the cards that lead to a fused skill, for the draft being rolled (`recipeWeights`). */
   private leaning: ReadonlyMap<string, number> = new Map();
   /** Endless mode: when upgrades run short, the draft fills with endless boosts. */
@@ -272,7 +278,7 @@ export class Loadout {
     const out: Offer[] = [];
     for (const id of Object.keys(WEAPONS) as WeaponId[]) {
       const level = this.weapons.get(id) ?? 0;
-      if (level === 0 && "exclusive" in WEAPONS[id]) continue;
+      if (level === 0 && ("exclusive" in WEAPONS[id] || (opensLater(id) && !this.opened.has(id)))) continue;
       const canAdd = level > 0 || this.weapons.size < MAX_WEAPONS;
       if (canAdd && level < WEAPONS[id].levels.length && !this.banished.has(`weapon:${id}`)) {
         out.push({ kind: "weapon", id, level: level + 1 });
@@ -455,7 +461,15 @@ export class Loadout {
 
   private weighted(pool: Offer[], rng: Rng): Offer[] {
     this.leaning = recipeWeights(this);
-    return weightedOrder(pool, (o) => this.offerWeight(o), rng);
+    // The weapons of the far lands must not put off what the hero is building: that weighs more by as much.
+    const fresh = pool.filter((o) => "level" in o && o.level === 1);
+    const late = fresh.filter((o) => o.kind === "weapon" && opensLater(o.id)).length;
+    const crowd = fresh.length > late ? fresh.length / (fresh.length - late) : 1;
+    const weigh = (o: Offer) => {
+      const weight = this.offerWeight(o);
+      return weight > 1 ? weight * crowd : weight;
+    };
+    return weightedOrder(pool, weigh, rng);
   }
 
   apply(offer: Offer): void {

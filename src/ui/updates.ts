@@ -36,6 +36,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "1.45.0",
+    date: "2026-12-30",
+    name: "筆墨煙花",
+    news: [
+      { art: WEAPON_ICONS.fireworks, text: "古森獲勝後，多一把武器：沖天煙火" },
+      { art: WEAPON_ICONS.brush, text: "霜嶺獲勝後，多一把武器：潑墨揮毫" },
+      { art: recoloured(WEAPON_ICONS.brush, { a: 0xf2c84a }), text: "走過的路就是一筆墨，繞一圈就潑滿" },
+    ],
+  },
+  {
     version: "1.44.0",
     date: "2026-12-30",
     name: "山林來客",

@@ -200,6 +200,18 @@ describe("Effects", () => {
     expect(drawn(effects)[LASTING]).toBe(2);
   });
 
+  it("keeps a long stroke of ink out of everybody else's way, and under it", () => {
+    const effects = new Effects();
+    effects.mark(MARK.fire, 7, 8, 1, 6, TONES.fire);
+    for (let k = 0; k < 300; k++) effects.mark(k % 2 === 0 ? MARK.ink : MARK.blot, k, 0, 1, 5, TONES.steel);
+    effects.update(0.016);
+    expect(Array.from(record(effects, LASTING).subarray(0, 2))).toEqual([7, 8]);
+    const counts = drawn(effects);
+    expect([counts[LASTING], counts[QUICK], counts.at(-1)]).toEqual([1, 0, 300]);
+    const orders = effects.group.children.map((o) => o.renderOrder);
+    expect(orders[counts.length - 1]).toBe(Math.min(...orders));
+  });
+
   it("places what follows the hero relative to them", () => {
     const effects = new Effects();
     effects.update(0.016, 10, 20);

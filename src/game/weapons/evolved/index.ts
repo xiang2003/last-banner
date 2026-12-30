@@ -5,7 +5,9 @@ import { AxeStorm, GreatAxe, TwinAxes } from "./axe";
 import { BallLightning, Overload, Thunderstorm } from "./chain";
 import { ClusterBomb, Flamethrower, Meteor } from "./fireball";
 import { Blizzard, Permafrost, Shatter } from "./frost";
+import { DryBrush, InkDragon, InkLake } from "./brush";
 import { ColossalDie, Jackpot, LoadedDice } from "./dice";
+import { Longevity, SilverTree, Starfield } from "./fireworks";
 import { Afterimage, FrenzyEdge, VacuumBlade } from "./gale";
 import { HolyCross, JudgmentHammer, Sanctuary } from "./holy";
 import { CrossLances, DragonLance, LanceFlurry } from "./lance";
@@ -60,6 +62,18 @@ export function createEvolved(form: FormId): Weapon {
       return new Sanctuary();
     case "hammer":
       return new JudgmentHammer();
+    case "dryBrush":
+      return new DryBrush();
+    case "inkLake":
+      return new InkLake();
+    case "inkDragon":
+      return new InkDragon();
+    case "starfield":
+      return new Starfield();
+    case "silverTree":
+      return new SilverTree();
+    case "longevity":
+      return new Longevity();
     case "afterimage":
       return new Afterimage();
     case "vacuumBlade":

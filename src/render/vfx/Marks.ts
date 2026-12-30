@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLYPHS } from "../../content/glyphs";
 import { InstanceRing, STRIDE, vfxMaterial, type VfxUniforms } from "./InstanceRing";
 
 /** What is drawn on the ground (the numbers are the shader's). */
@@ -35,6 +36,14 @@ export const MARK = {
   ripple: 14,
   /** The face of a die, in light. `param`: its number. */
   pips: 15,
+  /** A character of GLYPHS, written in fire. `param`: which one. */
+  glyph: 16,
+  /** A piece of a stroke of ink along its x axis (`turn`): it runs dry in its bristles. */
+  ink: 17,
+  /** Light running along such a piece. `param`: the share of its half length that is lit. */
+  edge: 18,
+  /** A blot of ink; many side by side are one pool. `param` 1: a pond that stays, slowly turning. */
+  blot: 19,
 } as const;
 
 /** Everything about a mark that has a usual value. */
@@ -87,7 +96,23 @@ void main() {
 }
 `;
 
+/** How wide a piece of ink is, a share of how long. */
+export const INK_WIDE = 0.72;
+/** The rows of all glyphs, a bit for each cell: the lowest is the leftmost. */
+const CELLS = GLYPHS[0].rows.length;
+const GLYPH_ROWS = GLYPHS.flatMap(({ rows }) =>
+  rows.map((row) => [...row].reduce((bits, cell, k) => bits + (cell === "#" ? 2 ** k : 0), 0)),
+);
+
 const FRAGMENT = /* glsl */ `
+const int GLYPH_ROWS[${GLYPH_ROWS.length}] = int[${GLYPH_ROWS.length}](${GLYPH_ROWS.join(", ")});
+
+/** Whether the cell of character \`n\` at \`c\` is lit. */
+float written(int n, ivec2 c) {
+  if (c.x < 0 || c.y < 0 || c.x >= ${CELLS} || c.y >= ${CELLS}) return 0.0;
+  return float((GLYPH_ROWS[n * ${CELLS} + c.y] >> c.x) & 1);
+}
+
 varying vec2 vP;
 varying vec2 vWorld;
 flat varying vec4 vInfo;
@@ -117,8 +142,8 @@ float triangle(vec2 p, float r, float w) {
 
 void main() {
   float r = length(vP);
-  if (r > 1.0) discard;
   int shape = int(vInfo.x + 0.5);
+  if (r > 1.0 && shape != ${MARK.glyph}) discard;
   float t = vInfo.y, age = vInfo.z, seed = vInfo.w;
   float param = vMore.y;
   vec2 dir = vP / max(r, 0.001);
@@ -288,6 +313,65 @@ void main() {
     float left = bands(min(1.0, (1.0 - t) * 1.6), 5.0);
     light = mix(vBright, vec3(1.0), 0.6 * step(d, size * 0.55)) * pip * left * 0.85 + vBright * frame * left * 0.8;
     light += vDeep * step(edge, 0.93) * left * 0.22;
+  } else if (shape == 16) {
+    // One stroke of the hand from the upper left to the lower right, then it burns down to embers.
+    vec2 g = (vP * 0.5 + 0.5) * ${CELLS}.0;
+    ivec2 c = ivec2(floor(g));
+    int n = int(param + 0.5);
+    float at = (g.x * 0.35 + g.y) / (${CELLS}.0 * 1.35);
+    float since = age - at * 0.45;
+    if (since > 0.0) {
+      vec2 f = fract(g) - 0.5;
+      // Its strokes, and a glow round them.
+      float on = written(n, c);
+      vec2 side = sign(f);
+      float near = max(written(n, c + ivec2(side.x, 0)), written(n, c + ivec2(0, side.y)));
+      float flicker = noise(vec2(vWorld.x * 3.1, vWorld.y * 2.2 + uTime * 3.6));
+      float heat = max(0.0, 1.0 - since / 0.35);
+      float left = min(1.0, vMore.w / 0.7);
+      if (on > 0.5) {
+        // White hot where the brush has just been, then glowing.
+        vec3 glow = flicker > 0.66 ? vBright : flicker > 0.42 ? vDeep : vDeep * 0.62;
+        light = mix(glow, vec3(1.0, 0.98, 0.86), heat * 0.85) * bands(left, 4.0);
+        cover = 0.5 * left;
+      } else if (near > 0.5) {
+        light = vDeep * 0.5 * bands(left * (0.5 + 0.5 * flicker), 4.0);
+      }
+    }
+  } else if (shape == 17 || shape == 18) {
+    // Rounded at both ends, and the same bristles all along, whichever piece they are in.
+    float side = abs(vP.y) / ${INK_WIDE};
+    float end = max(abs(vP.x) - 0.4, 0.0) / 0.6;
+    if (length(vec2(end, side)) > 1.0) discard;
+    float hair = noise(vec2(vP.y * 9.0 + 31.0, 4.0));
+    if (shape == 17) {
+      float dry = smoothstep(0.5, 1.05, side) * 0.75 + t * t * 0.95;
+      float wear = hair * 0.6 + noise(vWorld * 2.3) * 0.5;
+      if (dry > wear + 0.12) discard;
+      paint = vDeep * 0.17;
+      cover = 0.86 * min(1.0, age / 0.08);
+      // Wet: its edge and a few hairs catch the light.
+      float gleam = step(0.8, side) * 0.55 + step(0.72, hair) * step(0.45, noise(vWorld * 1.7 + 9.0)) * 0.5;
+      light = mix(vDeep, vBright, 0.35) * gleam * (1.0 - t) * 0.8;
+    } else {
+      // A line of light as thin as a blade, and its shine on the hairs beside it.
+      if (abs(vP.x) > param) discard;
+      float blade = step(side, 0.2 * (1.0 - t));
+      float shine = (1.0 - side) * (1.0 - t) * (0.25 + 0.75 * step(0.5, hair));
+      light = mix(vBright, vec3(1.0), 0.5) * blade + vDeep * bands(shine, 4.0) * 0.7;
+    }
+  } else if (shape == 19) {
+    float grow = 1.0 - pow(1.0 - min(1.0, age / 0.2), 2.0);
+    float ragged = r + 0.3 * (noise(dir * 2.6 + seed * 17.0) - 0.5) + 0.14 * (noise(dir * 8.0 + seed * 7.0) - 0.5);
+    if (ragged > 0.88 * grow) discard;
+    // Marbled: pale lines where the ink folds, one pattern over all the blots.
+    float slow = uTime * (param > 0.5 ? 0.16 : 0.05);
+    vec2 w = vWorld * 0.55 + 0.7 * vec2(noise(vWorld * 0.5 + slow), noise(vWorld * 0.5 - slow + 40.0));
+    float fold = abs(fract(noise(w * 1.6) * 4.5 + slow) - 0.5);
+    float left = min(1.0, vMore.w / 0.6);
+    paint = vDeep * (fold < 0.2 ? 0.26 : 0.15);
+    cover = 0.88 * bands(left, 4.0);
+    light = mix(vDeep, vBright, 0.5) * step(fold, 0.06) * left * 0.55;
   } else {
     float q = fract(r * param - age * 2.2);
     light = mix(vDeep, vBright, step(0.9, q)) * step(0.78, q) * bands((1.0 - r) * 1.3 * stay, 4.0);

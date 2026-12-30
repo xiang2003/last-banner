@@ -223,6 +223,40 @@ export const WEAPON_ICONS: Record<WeaponId, PixelArt> = {
     ],
     palette: { k: OUTLINE, w: 0xd8dee6, b: 0x8a5a2a, a: 0xd8c8a8 },
   },
+  // A brush held upright, its hair full of ink, and the stroke under it.
+  brush: {
+    rows: [
+      ".........kk",
+      "........kbk",
+      ".......kbk.",
+      "......kbk..",
+      ".....kyk...",
+      "....kwwk...",
+      "...kwwwk...",
+      "...kiik....",
+      "aa.kik..aaa",
+      ".aaaaaaaaa.",
+      "...aaaaa...",
+    ],
+    palette: { k: OUTLINE, b: 0xc89a5a, y: 0xf2c84a, w: 0xf4f0e0, i: 0x2c386c, a: 0x7c90e8 },
+  },
+  // A burst of gold, and the rocket's tail below it.
+  fireworks: {
+    rows: [
+      ".....y.....",
+      "..y..y..y..",
+      "...y.w.y...",
+      "....ywy....",
+      "yywwwkwwwyy",
+      "....ywy....",
+      "...y.w.y...",
+      "..y..y..y..",
+      ".....r..a..",
+      "....rr.....",
+      "...rr...a..",
+    ],
+    palette: { k: OUTLINE, y: 0xffcf5a, w: 0xfff2c8, r: 0xff8a3a, a: 0x7ac8ff },
+  },
   // A spear thrust up and to the right, a red pennant below its head.
   lance: {
     rows: [
@@ -300,6 +334,12 @@ export const FORM_PALETTES: Record<FormId, Readonly<Record<string, number>>> = {
   holyRing: { b: 0xf5f0e0, y: 0xf2c84a, a: 0xffe08a },
   spikedShield: { b: 0x5a5a66, y: 0xd83a3a, a: 0xff7a5a },
   shieldBurst: { b: 0x2a9ad8, y: 0xffffff, a: 0x7af0ff },
+  dryBrush: { a: 0xe8ecff, w: 0xffffff, i: 0x9aa8dc, y: 0xc8d0f0 },
+  inkLake: { a: 0x4a5ac8, w: 0xa8b4f0, i: 0x1c2450, b: 0x6a7ab8 },
+  inkDragon: { a: 0xf2c84a, w: 0xb8c4ff, i: 0x3c50c0, b: 0xf2c84a, y: 0xfff0b0 },
+  starfield: { y: 0x7ac8ff, w: 0xe8f8ff, r: 0x4a7ef8, a: 0xffcf5a },
+  silverTree: { y: 0xc4dcf4, w: 0xffffff, r: 0x8aa4c8, a: 0xe0f0ff },
+  longevity: { y: 0xff9a4a, w: 0xffe48a, r: 0xe8642a, a: 0xffcf5a },
   dragonLance: { w: 0xffd070, r: 0xff7a1a, a: 0xffb040 },
   lanceFlurry: { w: 0xc8f0ff, a: 0x7ad8ff },
   crossLances: { w: 0xfff0c0, r: 0xf2c84a, a: 0xffe08a },
