@@ -95,7 +95,7 @@ const ALL: readonly Achievement[] = [
     id: "guestHeroes",
     name: "化敵為友",
     art: recoloured(HUD_ICONS.crown, { y: 0x9fe0ff, o: 0x3f7ac0 }),
-    text: "用劍舞者、爆破師與風琴師各獲勝一次",
+    text: "用劍舞者、爆破師與撥弦者各獲勝一次",
     merit: 200,
     goal: GUEST_HEROES.length,
     count: (s) => among(GUEST_HEROES, s.heroWins),

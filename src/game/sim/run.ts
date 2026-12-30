@@ -151,6 +151,9 @@ export interface RunResult {
   /** 連環引信: how many kegs went off, and the most in one chain (the sapper's; `traitShare` is his too). */
   kegs: number;
   longestChain: number;
+  /** 五音: how many chords she played, and how many of them were 大和. */
+  chords: number;
+  grandChords: number;
   /** 異界裂縫 it went through (SIM_RIFTS=all). */
   rifts: RiftRecord[];
   /** 叫陣: who called the hero out, and how it went (null: the hero fell in it, or nobody came). */
@@ -556,6 +559,8 @@ export function play(
     figures: session.dance.figures,
     kegs: session.kegs.bursts,
     longestChain: session.kegs.longest,
+    chords: session.harp.played,
+    grandChords: session.harp.grand,
     legacy: banner
       ? {
           begunAt,

@@ -3,6 +3,7 @@ import { fusionDef } from "../content/fusions";
 import { gearDef, gearText } from "../content/gear";
 import { GEAR_ICONS } from "../content/gearIcons";
 import { FUSION_ICONS } from "../content/fusionIcons";
+import { CHORD_GRADES, HARP_ICON, STRING_VOICES, VOICES } from "../content/harpist";
 import { MENU_ICONS } from "../content/menuIcons";
 import { recipesInReach, remnantText } from "../game/fusion";
 import type { Session } from "../game/Session";
@@ -63,6 +64,34 @@ export function gearLeaf(session: Session): Leaf {
     return true;
   };
   return { name: "裝備", art: GEAR_ICONS.bulwark, write };
+}
+
+/** 和弦: the harpist's strings and what each brings, and what a chord of enough of them does. */
+export function harpLeaf({ harp, loadout }: Session): Leaf {
+  return {
+    name: "和弦",
+    art: HARP_ICON,
+    write: (page) => {
+      if (!harp.active) return false;
+      const { strings } = harp;
+      const row = el(page, "div", "ui-harp");
+      for (const { slot } of strings) {
+        const fused = loadout.fused.get(slot);
+        const form = loadout.evolved.get(slot);
+        const part = el(row, "span", "ui-harp-string");
+        const icon = fused ? `x:${fused}` : form ? `f:${slot}:${form}` : `w:${slot}`;
+        part.append(iconImage(icon, "ui-harp-icon", ""));
+        el(part, "span", "", VOICES[STRING_VOICES[slot]].text);
+      }
+      for (const grade of CHORD_GRADES) {
+        const has = strings.length >= grade.strings;
+        const line = el(page, "div", has ? "ui-harp-grade on" : "ui-harp-grade");
+        el(line, "b", "", `${grade.strings} 弦`);
+        el(line, "span", "", grade.text);
+      }
+      return true;
+    },
+  };
 }
 
 /**

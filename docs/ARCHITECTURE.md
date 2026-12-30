@@ -469,6 +469,8 @@ Music.ts           把音符變成節點：每首一個 Deck（聲道、回音�
 - `game/frost/Frost.ts` 管火盆、暴風雪與冰面，三者各一個檔案；誰站在火光裡、誰在風裡、誰在冰上，都只問它。`Hazards.frost` 是首領放在場上的東西（火藥桶與引信、避雷針與雷雲、雪崩與圖騰），由 `render/FrostWorksView.ts` 畫；一開局就先編好著色器，第一桶落地時才不會頓一下。
 - `game/enemies/ways.ts` 是兩塊土地共用的底：一種敵人一個檔案，各自說「怎麼走、什麼時候出手、同時最多幾名」。
 - 爆破師的桶在 `game/heroes/sapper.ts`（`Kegs`）。他聽得到自己武器的爆炸，靠的是包在武器提示外面的一層，所以沒有畫面的模擬也一樣會引爆。
+- 撥弦者的弦在 `game/heroes/harpist.ts`（`Harp`）。武器有沒有出手，看的是 `WeaponContext.casts`：每把武器出手時都會呼叫 `nextCooldown`，由它計數，`Session.wield` 比較前後就知道是哪一格響了。新武器只要照常呼叫 `nextCooldown`，就自動是她的弦；音色要在 `STRING_VOICES` 補一行（少了編譯不過）。
+- `game/heroes/dues.ts`（`Dues`）記「一道走動的波什麼時候碰到誰」，劍舞者與撥弦者共用；敵人在名單裡換了位置也找得到。
 - 圖鑑的首領卡是 `fxPreview/BossShow.ts`：把首領自己的腦袋接到空的場地上跑，只看不打人。
 
 **還沒開放的內容**放在 `content/coming.ts` 的 `COMING`：戰場、英雄、降將、坐騎、旗徽、成就各一個集合。`STAGE_IDS`、`HERO_IDS` 等清單都由 `readyIds()` 產生，會自動略過它們；選單、營地、圖鑑、骰子、機器人與特效圖鑑都走這些清單，所以同一份程式可以先帶著做到一半的東西發佈。要開放時把名字從集合拿掉即可。模擬可以用 `SIM_LAND=frost` 單獨量還沒開放的戰場。

@@ -50,6 +50,8 @@ export interface HeroDef {
   weaponDamageMul?: number;
   /** 步步生花: the steps leave footprints, and a blade runs along them (see `DANCE`). */
   dances?: true;
+  /** 五音: every weapon is a string, and all of them together make a chord (see `HARP`). */
+  plays?: true;
   /** What is announced when an enemy with the hero's own face arrives (default: the one from the throne). */
   double?: string;
 }
@@ -193,18 +195,23 @@ export const HEROES = {
     kegs: true,
     double: "雪中走出另一位爆破師，手裡的引信已經點著",
   },
-  // 2.0: the trait is still to come.
   harpist: {
-    name: "風琴師",
-    style: "琴音",
-    role: "以琴聲引動風雷，邊走邊彈",
+    name: "撥弦者",
+    style: "和弦",
+    role: "每把武器是一根弦，種類越多，和弦越響",
     unit: "wind-harpist",
     emblem: "sylvan",
     weapon: "chain",
-    maxHp: 125,
+    maxHp: 105,
     speed: 5,
-    trait: { name: "琴音", text: "（製作中）" },
+    trait: {
+      name: "五音",
+      text: "每把武器是一根弦，出手就響；全都響過就奏成和弦盪開，離她越近越痛。三根弦吹散敵箭、激勵士兵，五根弦還會盪回來。自己的武器傷害減半",
+    },
     unlock: "harpist",
+    plays: true,
+    weaponDamageMul: 0.5,
+    double: "風中走出另一位撥弦者，彈的是你的曲子",
   },
 } as const satisfies Record<string, HeroDef>;
 

@@ -4,6 +4,7 @@ import { DIE_FACES } from "../content/cardIcons";
 import { BLOOM } from "../content/dancer";
 import { FESTIVAL_ICONS, GIFT_ICON } from "../content/festivalIcons";
 import { FUSION_ICONS } from "../content/fusionIcons";
+import { HARP_ICON } from "../content/harpist";
 import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../content/icons";
 import { BEAST_ART } from "../content/lands/forest/beasts";
@@ -34,6 +35,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.43.0",
+    date: "2026-12-30",
+    name: "五音",
+    news: [
+      { art: HARP_ICON, text: "新英雄撥弦者：每把武器是一根弦，全響就成和弦" },
+      { art: WEAPON_ICONS.frost, text: "武器的種類越多，和弦越響；冰會減速，雷會定身" },
+      { art: MARCH_ICON, text: "走完 3 次遠征，她就願意出山" },
+    ],
+  },
   {
     version: "1.42.0",
     date: "2026-12-30",

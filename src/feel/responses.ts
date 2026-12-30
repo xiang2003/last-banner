@@ -10,6 +10,7 @@ import { FROST_CROWD_RESPONSES } from "./frostCrowdResponses";
 import { GENERAL_RESPONSES } from "./generalResponses";
 import { FOREST_BOSS_RESPONSES } from "./forestBossResponses";
 import { DANCER_RESPONSES } from "./dancerResponses";
+import { HARPIST_RESPONSES } from "./harpistResponses";
 import { FROST_BOSS_RESPONSES } from "./frostBossResponses";
 import { KEG_RESPONSES } from "./kegResponses";
 import { MARCH_RESPONSES } from "./marchResponses";
@@ -307,6 +308,7 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   ...FOREST_CROWD_RESPONSES,
   ...FOREST_BOSS_RESPONSES,
   ...DANCER_RESPONSES,
+  ...HARPIST_RESPONSES,
   ...FROST_CROWD_RESPONSES,
   ...FROST_LAND_RESPONSES,
   ...FROST_BOSS_RESPONSES,
