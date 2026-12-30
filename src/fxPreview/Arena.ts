@@ -51,6 +51,7 @@ import { RivalShow } from "./RivalShow";
 import { SkyShow } from "./SkyShow";
 import { FrostShow } from "./FrostShow";
 import { PLOY_CAST, PloyShow } from "./PloyShow";
+import { throneCast, ThroneShow } from "./ThroneShow";
 import type { Beat, Show } from "./shows";
 import { BossShow, isLed } from "./BossShow";
 import { FoeShow, type FoeLook } from "./FoeShow";
@@ -121,6 +122,7 @@ export class Arena {
   private readonly honed?: HonedSkill;
   private readonly omen?: OmenShow;
   private readonly ploy?: PloyShow;
+  private readonly throne?: ThroneShow;
   private readonly giant?: GiantShow;
   private readonly foe?: FoeShow | BossShow | RivalShow;
   private readonly rift?: RiftShow;
@@ -152,7 +154,7 @@ export class Arena {
     const spectacles = new Spectacles(this.effects);
     this.cues = {
       emit: (name, x, z, size, value) => {
-        this.begun ||= !this.ploy && !COMMON.has(name);
+        this.begun ||= !this.ploy && !show.throne && !COMMON.has(name);
         spectacles.emit(name, x, z, size, value);
         this.feel.emit(name, x, z, size, value);
       },
@@ -162,7 +164,8 @@ export class Arena {
     this.hero.position.set(atX, 0, atZ);
     const look = show.foe && kit.foes.get(show.foe);
     const vats: Partial<Record<EnemyId, VatData>> = { skeleton: kit.enemy };
-    for (const id of [show.foe, ...(show.scene?.band ?? []), ...(show.ploy ? PLOY_CAST : [])]) {
+    const sent = show.throne ? throneCast(show.throne) : [];
+    for (const id of [show.foe, ...(show.scene?.band ?? []), ...(show.ploy ? PLOY_CAST : []), ...sent]) {
       const vat = id && kit.foes.get(id)?.vat;
       if (vat) vats[id] = vat;
     }
@@ -173,6 +176,7 @@ export class Arena {
     this.swarm.onDeath = (x, z, kind, i) => {
       this.omen?.omens.died(x, z, kind, i);
       this.ploy?.ploys.died(i);
+      this.throne?.fell(i, x, z);
       this.risen?.fell(x, z, i);
       this.kegs?.fell(x, z, i);
       this.cues.emit("enemyDeath", x, z, 0, kind);
@@ -187,7 +191,7 @@ export class Arena {
     if (show.weapon) {
       const { id, form } = show.weapon;
       this.weapon = form ? createEvolved(form) : createWeapon(id);
-      this.weapon.level = 5;
+      this.weapon.level = show.level ?? 5;
     }
     if (show.fusion) {
       this.weapon = createFused(show.fusion);
@@ -224,6 +228,11 @@ export class Arena {
       const { hero, swarm, army, effects, cues, time } = this;
       this.ploy = new PloyShow(show, { hero, swarm, army, effects, cues, time }, kit.foes, kit.lutist);
       this.group.add(this.ploy.group);
+    }
+    if (show.throne) {
+      const { hero, swarm, effects, cues, time } = this;
+      this.throne = new ThroneShow(show.throne, { hero, swarm, effects, cues, time }, kit.foes);
+      this.group.add(this.throne.group);
     }
     const giant = show.mount ?? show.general ?? show.colossus;
     const source = giant && kit.giants.get(giant);
@@ -363,7 +372,7 @@ export class Arena {
   }
 
   update(dt: number): void {
-    const { hero, swarm, army, weapon, omen, ploy, giant, rift, ctx, effects, show } = this;
+    const { hero, swarm, army, weapon, omen, ploy, throne, giant, rift, ctx, effects, show } = this;
     const now = (this.time.value += dt);
     if (show.runs) {
       const a = (now * hero.speed) / (show.runs === true ? LAP : show.runs);
@@ -373,10 +382,16 @@ export class Arena {
     const { move, dance } = this;
     // Once round, and she stands still for her figure.
     if (dance && dance.loops.count > 0 && dance.phase !== "breath") move.x = move.z = 0;
-    const way = omen?.steer(move, dt, now) ?? ploy?.steer(move) ?? giant?.steer(move) ?? rift?.steer(move);
+    const way =
+      omen?.steer(move, dt, now) ??
+      ploy?.steer(move) ??
+      throne?.steer(move) ??
+      giant?.steer(move) ??
+      rift?.steer(move);
     hero.update(dt, this.frost?.steer() ?? way ?? move, now);
     this.frost?.slide(dt);
     ploy?.update(dt, now, enemyHpAt(HP_AT));
+    throne?.update(dt, now);
     const { x, z } = hero.position;
     this.refill(x, z);
     omen?.update(dt, now, enemyHpAt(HP_AT));
@@ -393,7 +408,7 @@ export class Arena {
     ctx.heroZ = z;
     ctx.now = now;
     if (this.harp) this.harp.update(dt, ctx);
-    else if (weapon) {
+    else if (weapon && !throne?.sealed) {
       if (this.honed) this.honed.wield(weapon, dt, ctx);
       else weapon.update(dt, ctx);
     }
@@ -410,7 +425,7 @@ export class Arena {
       now,
       (slot) => Math.floor(now) % (2 * GEAR_SLOTS.length) === 2 * GEAR_SLOTS.indexOf(slot),
     );
-    this.begun ||= (this.ploy ?? this.foe)?.begun ?? false;
+    this.begun ||= (ploy ?? throne ?? this.foe)?.begun ?? false;
     if (show.bruised && army && Math.floor(now / BRUISES.every) > Math.floor((now - dt) / BRUISES.every))
       for (const s of army.list) {
         // (They do not fall of it.)

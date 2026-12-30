@@ -11,7 +11,7 @@ import type { Progress, StageMode } from "../meta/Progress";
 import type { PortraitSource } from "../render/Portraits";
 import { artImage, chip, portrait } from "./art";
 import type { BountyBoard } from "./BountyBoard";
-import { button, el } from "./dom";
+import { button, el, keyLabel } from "./dom";
 import { bannerWaiting } from "./legacyUi";
 import { needed, type Mode } from "./modes";
 import { rivalWaiting } from "./rivalUi";
@@ -214,6 +214,7 @@ export class StageSelect {
     const { choice } = this;
     for (const [field, tile] of this.tiles) tile.classList.toggle("on", field === choice);
     this.startButton.disabled = !this.open;
+    keyLabel(this.startButton, (typeof choice === "string" ? null : choice.go) ?? "出征", "Enter");
     if (typeof choice === "string") this.describe(choice);
     else {
       this.card.replaceChildren();
@@ -221,7 +222,8 @@ export class StageSelect {
       el(who, "div", "pick-name", choice.name);
       choice.describe(who, el(this.card, "div", "pick-trait"));
     }
-    this.onChoice?.(typeof choice === "string" ? choice : this.progress.data.stage, this.mode.endless);
+    const seen = typeof choice === "string" ? choice : (choice.land?.() ?? this.progress.data.stage);
+    this.onChoice?.(seen, this.mode.endless);
   }
 
   /** The chosen battlefield in words. */

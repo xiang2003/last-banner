@@ -305,6 +305,13 @@ renderer.setAnimationLoop
     - 畫面：`src/render/ArenaView.ts` 與 `src/render/arena/`（鏡面、看台、關口、禮物、倒影）。`mirrorPass.ts` 把攝影機翻到鏡面底下再畫一次，只畫角色與站在台上的東西（`signLayer.ts` 的招牌不進倒影）；台上只有幾個人，所以省電模式也照畫，只是看台少畫後排的影子。擂台有自己的鏡頭（`RING_SHOT`），`FollowCamera.sight` 讓首領指標照實際的鏡頭算。
     - 特效與聲音：`arenaSpectacles.ts`、`arenaResponses.ts`；介面：`src/ui/arenaMode.ts`（選單卡片）、`ArenaHud.ts`（喝采、回合、關口）、`arenaUi.ts`（結算與營地），樣式在 `src/arena.css`。
     - 存檔：`SaveData.arena`（`src/meta/arena.ts`）記場數、勝場、每位英雄的最佳、上次立下的與守過的自縛，以及擂主。
+  - 換你當魔王：
+    - 規則：`src/content/throne.ts`（一夜的長度、魔氣、牌、絕活、魔令、來頭、七張寶座的文字與數值）、`throneLines.ts`（英雄的台詞與第一夜的提示）、`src/game/throne/`：`Throne` 是一夜的流程（魔氣、鑽出來的部下、陷阱、魔令、親自上場），`Hand` 是牌組與手牌，`Aim` 是「拿著哪張牌、指著哪裡」，`arts.ts` 是七種絕活。
+    - 英雄由 `Bot`（和平衡模擬同一個）操作：`Throne` 每一步問它往哪裡走、升級選什麼；玩家的方向鍵只帶著魔王本人。`RunMode.throne` 帶著來頭進來，`RunReport.throne` 帶著結果出去。
+    - **署名**：夜裡每一道預警與投射物都寫著是誰放的（`EnemyAI.signs`、`Hazards.actor`；不是敵人放的用負數）。`Hero.weigh` 在挨打的那一刻問 `Throne`：這一下是哪張牌的、值多少。結算的「誰傷了他」與每張牌的力道都從這裡來。
+    - 模擬：`PlayJob.throne`（來頭與哪一種玩家）、`throneBot.ts`（什麼都不做、亂放、會算三種玩家）、`src/game/throne.sim.test.ts`。`SIM_CARD=mob` 讓整夜只有同一張牌，用來量每張牌值多少。
+    - 畫面：`src/render/ThroneView.ts`（跟著英雄的鏡頭 `THRONE_SHOT`、地上的黑池、只有玩家看得見的陷阱、荊棘籠、瞄準的圈線與落點）、`throneSpectacles.ts`（絕活留在地上的火、沼、冰也在這裡，落地時由 `arts.ts` 通知）、`src/feel/throneResponses.ts`；介面：`src/ui/throneMode.ts`（選單卡片）、`src/ui/throne/`（`PreyBar` 上方的獵物、`Court` 下方的手牌、`ThroneHud` 把滑鼠、手指、鍵盤與手把接到 `Aim`、`nightLeaves` 暫停選單的牌組與魔令）、`throneUi.ts`（結算與營地），樣式在 `src/throne.css`。圖鑑用 `src/fxPreview/ThroneShow.ts` 直接跑這個模式的規則，卡片列在 `throneShows.ts`。
+    - 存檔：`SaveData.throne`（`src/meta/throne.ts`）記場數、勝場、每位英雄的最佳、上次選的來頭與寶座，以及今天領過哪幾種戰功。`Progress.recordNight` 只記這些，不動英雄的任何戰績。
   - 亡者大軍（巫妖王的特性）：
     - 規則：`src/content/risen.ts`（數值）、`src/game/Risen.ts`（誰站起來、何時炸開、傷害記成 `risen`）。`src/game/Pack.ts` 是一群「站在英雄這邊、長得像小兵」的人形：追擊、出手、彼此隔開，異象「亡者倒戈」也用它。
     - 掛鉤：`HeroDef.raises` 打開；`Session` 在有人倒下時呼叫 `risen.fell()`；`EnemySwarm.lure` 讓附近的敵人改追亡者（只在場上有亡者時才掛上）。

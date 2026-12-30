@@ -18,6 +18,7 @@ import type { MountId } from "../../content/mounts";
 import { STAGE_IDS, type StageId } from "../../content/stages";
 import { OMEN, OMEN_IDS, type OmenId } from "../../content/omens";
 import type { LawId } from "../../content/tower";
+import { CARD_IDS, preyBoosts } from "../../content/throne";
 import { makeArmy, makeGameSwarm, makeGems, makeHero } from "../../test-support/fixtures";
 import { seededRng } from "../../util/rng";
 import type { ArenaCard } from "../arena/Arena";
@@ -28,6 +29,7 @@ import { Bot, BOT_STEP } from "../Bot";
 import type { RiftRecord } from "../rift/Rift";
 import type { PlayJob } from "./pool";
 import { Session, type RunReport } from "../Session";
+import { ThronePlayer } from "../throne/throneBot";
 import { flaws } from "./sound";
 import { tryOut } from "./tuning";
 
@@ -361,6 +363,7 @@ export function play(
   ploys = process.env.SIM_PLOYS as PlayJob["ploys"],
   march?: PlayJob["march"],
   arena?: ArenaCard,
+  throne?: PlayJob["throne"],
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
@@ -390,8 +393,12 @@ export function play(
   if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => wanted.split(",").includes(id));
   if (ploys === "none") session.ploys.ids = [];
   if (ploys === "none") session.march.ploys = [];
-  const mode = { rank, daily: null, calm, march: march?.over, arena };
-  session.restart({ ...boosts, gear, steed }, heroId, stageId, endless, mode, banner, rival);
+  const mode = { rank, daily: null, calm, march: march?.over, arena, throne };
+  const player = throne && new ThronePlayer(throne.player, seed);
+  // SIM_CARD=mob: a whole night of nothing else, to weigh one card.
+  const only = CARD_IDS.find((id) => id === process.env.SIM_CARD);
+  const prey = throne && preyBoosts(picks === "seasoned" ? STAGE_IDS : ["graveyard"]);
+  session.restart(prey ?? { ...boosts, gear, steed }, heroId, stageId, endless, mode, banner, rival);
   const { colossus, mounts } = session;
   colossus.enabled = process.env.SIM_COLOSSUS !== "none";
   mounts.enabled = !onFoot && process.env.SIM_MOUNTS !== "none";
@@ -460,6 +467,10 @@ export function play(
     session.elapsed < giveUpAt &&
     session.time < giveUpAt + 3600
   ) {
+    if (player && session.state === "levelup") {
+      session.choose(player.decree(session));
+      continue;
+    }
     if (session.state === "levelup") {
       // A demon (lizard, celestial, wild) run takes one of its own whenever one is offered.
       const around = builtAround(picks);
@@ -473,7 +484,9 @@ export function play(
       }
       continue;
     }
-    bot.steer(session, swarm, gems, move);
+    if (only) session.throne.hand.slots.fill(only);
+    if (player) player.act(session);
+    else bot.steer(session, swarm, gems, move);
     // 衝鋒旗: whoever wears it changes the formation, and back, as often as that sounds the charge.
     if (session.chargeShare === 1) {
       session.toggleFormation();
@@ -490,7 +503,7 @@ export function play(
     }
     const stood = colossus.stands;
     const { kneeling, riding } = mounts;
-    session.update(STEP, move);
+    session.update(STEP, player?.stick ?? move);
     const { offer, id, phase, served } = session.generals;
     if (offer && offer !== offered)
       knelt.push({ id: offer.id, at: Math.round(session.elapsed), seconds: 0, downs: 0 });
@@ -604,7 +617,7 @@ export function play(
     weaponDamage: Object.fromEntries(
       session.meter.list("weapon").map((r) => [r.id, { damage: r.damage, time: r.time }]),
     ),
-    end: won ? "won" : session.state === "dead" ? nearestEnemy(swarm, hero) : "time",
+    end: won && !throne ? "won" : session.state === "playing" ? "time" : nearestEnemy(swarm, hero),
     taken,
     alive: swarm.alive,
     chests,
@@ -668,5 +681,6 @@ export function playJob(job: PlayJob): RunResult {
     job.ploys,
     job.march,
     job.arena,
+    job.throne,
   );
 }

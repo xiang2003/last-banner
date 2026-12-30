@@ -2656,6 +2656,8 @@
     width: 82px;
     padding: 8px;
     font-size: 16px;
+    /* Two words a line: 選擇／戰場. */
+    text-wrap: balance;
   }
 
   .pick-go.need {

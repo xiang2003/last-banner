@@ -368,6 +368,7 @@ export class Hazards {
         if (harmful) {
           if (Hazards.contains(h, hx, hz, HERO_RADIUS)) {
             // Invulnerability stops the blow, not the fire: being hit a moment ago is no shelter.
+            hero.foe = h.by;
             hero.takeDamage(h.share > 0 ? hero.maxHp * h.share : h.damage, now);
             hero.ignite(h.burn, now, h.burnLethal);
           } else if (this.onMiss && this.grazes(h, hx, hz, this.onMiss.within)) {
@@ -444,8 +445,10 @@ export class Hazards {
       };
       if (harmful) {
         const { x: hx, z: hz } = hero.position;
-        if (passes(hx, hz)) hero.takeDamage(w.damage, now);
-        else if (this.onMiss && reaches(hx, hz)) this.onMiss.tell();
+        if (passes(hx, hz)) {
+          hero.foe = w.by;
+          hero.takeDamage(w.damage, now);
+        } else if (this.onMiss && reaches(hx, hz)) this.onMiss.tell();
         for (const s of army?.list ?? []) {
           if (s.alive && passes(s.position.x, s.position.z)) army!.hurt(s, w.damage, now);
         }
@@ -539,6 +542,7 @@ export class Hazards {
       let hit = false;
       if ((x - hx) ** 2 + (z - hz) ** 2 <= heroReach) {
         if (harmful) {
+          hero.foe = this.shotBy[s];
           hero.takeDamage(this.shotDamage[s], now);
           hero.ignite(this.shotBurn[s], now);
         }

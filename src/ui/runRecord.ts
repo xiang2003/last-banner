@@ -15,6 +15,7 @@ import { BOONS, type BoonId } from "../content/secrets";
 import { STAGES } from "../content/stages";
 import { OMENS, type OmenId } from "../content/omens";
 import { BAGS, type BagId } from "../content/ploys";
+import { THRONE_NAME } from "../content/throne";
 import { BLESSINGS } from "../content/tower";
 import { PASSIVES, WEAPONS, type WeaponId } from "../content/upgrades";
 import { dps, type MeterRow } from "../game/DamageMeter";
@@ -29,6 +30,7 @@ import { clock } from "./dom";
 import { isFusion } from "../game/fusion";
 import type { Loot } from "../meta/forge";
 import { ringText, vowText } from "./arenaUi";
+import { nightLine, nightText, nightTitle } from "./throneUi";
 import { gearName } from "./gearUi";
 import { rivalName } from "../content/rivals";
 import type { RivalRecord } from "../game/rival/Vendetta";
@@ -60,6 +62,8 @@ function keptForm(s: Session, id: WeaponId): FormId | undefined {
 /** How the run ended, as the end panel's title. */
 export function endTitle(s: Session): string {
   const ring = s.arena.inside;
+  const night = s.throne.record(s.xp.level);
+  if (night) return nightTitle(night);
   if (s.state === "won") return s.march.on ? "遠征完成！" : ring ? "擂台稱王！" : "勝利！";
   return s.hasRetreated ? "撤退" : ring ? "敗下陣來" : "陣亡";
 }
@@ -69,6 +73,7 @@ export function modeName(s: Session): string {
   if (s.mode.daily) return `每日挑戰 ${s.mode.daily.date}`;
   if (s.march.on) return "遠征";
   if (s.arena.inside) return "鏡中擂台";
+  if (s.throne.on) return THRONE_NAME;
   const flags = s.mode.rank > 0 ? [rankName(s.mode.rank)] : [];
   return [...(s.endless ? ["無盡"] : []), ...flags].join("・");
 }
@@ -76,6 +81,8 @@ export function modeName(s: Session): string {
 /** The run in one line, as it stands under the end panel's title. */
 export function summaryLine(s: Session): string {
   const mode = modeName(s);
+  const night = s.throne.record(s.xp.level);
+  if (night) return `${mode}　${nightLine(night)}`;
   const clocked = clock(s.elapsed);
   const how = s.arena.inside ? `贏得 ${s.arena.won} 回合　用時 ${clocked}` : `存活 ${clocked}`;
   const kills = s.arena.inside ? "" : `　擊殺 ${s.kills}`;
@@ -157,6 +164,17 @@ export interface RunDevice {
  */
 export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDevice): string {
   const mode = modeName(s);
+  const played = `${device.touch ? "觸控" : "鍵鼠"} ${device.width}×${device.height}`;
+  const night = s.throne.record(s.xp.level);
+  if (night) {
+    const merit = outcome ? [`戰功 ${outcome.merit}`] : [];
+    return [
+      `《殘旗》${device.version}　${mode}　${nightTitle(night)}`,
+      ...nightText(night),
+      ...merit,
+      played,
+    ].join("\n");
+  }
   const lines = [
     `《殘旗》${device.version}　${endTitle(s)}`,
     `${HEROES[s.heroId].name}・${s.arena.inside ? mode : `${STAGES[s.stageId].name}${mode && `（${mode}）`}`}`,
@@ -216,6 +234,6 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
       lines.push(`  ${sourceName(s, r)}　${shortNumber(r.damage)}（${share}%）　DPS ${dpsText(dps(r))}`);
     }
   }
-  lines.push(`${device.touch ? "觸控" : "鍵鼠"} ${device.width}×${device.height}`);
+  lines.push(played);
   return lines.join("\n");
 }

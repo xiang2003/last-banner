@@ -564,8 +564,8 @@ body {
   font-family: var(--ui-title);
 }
 
-/* The clock and the bosses' bars would show through behind the title. */
-.ended .ui-top {
+/* The clock, the bosses' bars and the last words of the run would show through behind the title. */
+.ended :is(.ui-top, .ui-announce) {
   visibility: hidden;
 }
 
@@ -896,6 +896,10 @@ body {
   max-width: 92vw;
   text-align: center;
   font-size: 16px;
+  /* A crown or a beast may stand right behind the line. */
+  text-shadow:
+    0 1px 0 #000,
+    0 0 4px rgb(0 0 0 / 0.9);
 }
 
 /* The debug overlay moves below the top bar now that the game has its own UI. */

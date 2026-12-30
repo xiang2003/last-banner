@@ -11,6 +11,7 @@ import type { InkCue } from "./weapons/inkCues";
 import type { SkyCue } from "./weapons/skyCues";
 import type { OmenCue } from "./omens/omenCues";
 import type { ArenaCue } from "./arena/arenaCues";
+import type { ThroneCue } from "./throne/throneCues";
 import type { MarchCue } from "./march/marchCues";
 import type { ForestCue } from "./forest/forestCues";
 import type { PloyCue } from "./ploys/ployCues";
@@ -412,6 +413,7 @@ export type CueName =
   | PloyCue
   | MarchCue
   | ArenaCue
+  | ThroneCue
   | RiftCue
   | ColossusCue
   | MountCue

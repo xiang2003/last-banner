@@ -11,6 +11,7 @@ import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { STOPS } from "../content/march";
 import { REST_ICONS, stopArt } from "../content/marchIcons";
 import { MENU_ICONS, mainColour } from "../content/menuIcons";
+import { EDICT_ICONS } from "../content/throneIcons";
 import { STAGES } from "../content/stages";
 import { GAMBLE, PASSIVES, WEAPONS, type WeaponId } from "../content/upgrades";
 import type { Stop } from "../game/march/Route";
@@ -238,6 +239,8 @@ function plainArt(offer: Offer): PixelArt {
       return WEAPON_ICONS.shield;
     case "rest":
       return REST_ICONS[offer.id];
+    case "edict":
+      return EDICT_ICONS[offer.id];
     default:
       // Away from the tower.
       return PASSIVE_ICONS.swift;

@@ -683,6 +683,192 @@ export const SOUNDS = {
     noise(v, { filter: "bandpass", freq: 2600, to: 600, q: 2, attack: 0.08, decay: 0.4, gain: 0.1 });
   }),
   arenaBreak: sfx(0.9, 3, 0.06, (v) => splinters(v, 9, 0.35, 0.2)),
+  // 換你當魔王: the ground breathes in and bursts; a watchman's clapper and gong tell the hours of the night.
+  thronePool: sfx(0.9, 3, 0.07, (v) => {
+    tone(v, { type: "sine", freq: 62, to: 128, attack: 0.25, decay: 0.5, gain: 0.24 });
+    noise(v, { filter: "bandpass", freq: 220, to: 620, q: 1.4, attack: 0.3, decay: 0.4, gain: 0.13 });
+    tone(v, { type: "triangle", freq: 330, to: 247, decay: 0.16, gain: 0.07 });
+  }),
+  throneLeap: sfx(0.7, 4, 0.06, (v) => {
+    noise(v, { filter: "lowpass", freq: 1100, to: 120, decay: 0.22, gain: 0.34 });
+    tone(v, { type: "sine", freq: 150, to: 48, decay: 0.24, gain: 0.32 });
+    noise(v, {
+      filter: "bandpass",
+      freq: 700,
+      to: 1700,
+      q: 1.1,
+      at: 0.05,
+      attack: 0.05,
+      decay: 0.2,
+      gain: 0.1,
+    });
+  }),
+  throneWatch: sfx(
+    2.9,
+    1,
+    1,
+    (v) => {
+      for (const at of [0, 0.2])
+        noise(v, { filter: "bandpass", freq: 1650, q: 6, at, decay: 0.06, gain: 0.42 });
+      for (const [f, decay, gain] of [
+        [123.5, 2.1, 0.22],
+        [186, 1.5, 0.11],
+        [262, 1.1, 0.07],
+        [371, 0.7, 0.04],
+      ])
+        tone(v, { type: "sine", freq: f * 1.02, to: f, at: 0.5, attack: 0.012, decay, gain });
+    },
+    0,
+  ),
+  throneEdict: sfx(
+    1.8,
+    1,
+    0.5,
+    (v) => {
+      // A seal comes down on the paper, and it takes hold.
+      noise(v, { filter: "lowpass", freq: 600, decay: 0.07, gain: 0.4 });
+      tone(v, { type: "sine", freq: 130, to: 62, decay: 0.24, gain: 0.32 });
+      for (const [k, f] of [146.8, 174.6, 220].entries())
+        tone(v, {
+          type: "sawtooth",
+          freq: f,
+          at: 0.1 + k * 0.03,
+          attack: 0.12,
+          decay: 1.2,
+          gain: 0.055,
+          lowpass: 900,
+        });
+    },
+    0,
+  ),
+  throneDig: sfx(0.5, 2, 0.08, (v) => {
+    noise(v, { filter: "bandpass", freq: 900, to: 320, q: 0.9, decay: 0.12, gain: 0.26 });
+    noise(v, { filter: "bandpass", freq: 1200, to: 420, q: 0.9, at: 0.14, decay: 0.14, gain: 0.2 });
+    tone(v, { type: "square", freq: 1380, at: 0.27, decay: 0.025, gain: 0.07, lowpass: 3200 });
+  }),
+  throneSnare: sfx(0.9, 2, 0.1, (v) => {
+    tone(v, { type: "square", freq: 1900, to: 720, decay: 0.05, gain: 0.16, lowpass: 5200 });
+    noise(v, { filter: "bandpass", freq: 3100, q: 3, decay: 0.05, gain: 0.32 });
+    tone(v, { type: "triangle", freq: 990, at: 0.02, decay: 0.45, gain: 0.07 });
+    boom(v, 0.5, 0.36);
+  }),
+  throneBait: sfx(0.9, 2, 0.1, (v) => {
+    arpeggio(v, "sine", [E5, G5, E6], 0.07, 0.4, 0.09);
+    tone(v, { type: "sine", freq: 170, to: 80, decay: 0.12, gain: 0.2 });
+  }),
+  throneBite: sfx(0.9, 2, 0.1, (v) => {
+    noise(v, { filter: "bandpass", freq: 1500, to: 480, q: 1.6, decay: 0.1, gain: 0.36 });
+    tone(v, { type: "sawtooth", freq: 170, to: 66, at: 0.03, decay: 0.42, gain: 0.2, lowpass: 900 });
+    boom(v, 0.6, 0.4);
+  }),
+  throneDrum: sfx(1.7, 1, 0.5, (v) => {
+    for (const [at, gain] of [
+      [0, 0.38],
+      [0.17, 0.26],
+      [0.34, 0.38],
+      [0.51, 0.26],
+      [0.68, 0.46],
+    ]) {
+      tone(v, { type: "sine", freq: 108, to: 46, at, decay: 0.34, gain });
+      noise(v, { filter: "lowpass", freq: 420, at, decay: 0.06, gain: gain * 0.6 });
+    }
+    throng(v, 96, 122, 0.5, 0.8, 0.05);
+  }),
+  throneSeal: sfx(1.5, 1, 0.3, (v) => {
+    tone(v, { type: "sine", freq: 880, to: 196, attack: 0.02, decay: 0.5, gain: 0.14 });
+    tone(v, { type: "sine", freq: 1320, to: 294, attack: 0.02, decay: 0.42, gain: 0.07 });
+    noise(v, { filter: "bandpass", freq: 2400, to: 260, q: 1.4, attack: 0.05, decay: 0.4, gain: 0.14 });
+    tone(v, { type: "triangle", freq: 98, at: 0.4, decay: 0.9, gain: 0.24 });
+  }),
+  throneUnseal: sfx(0.9, 1, 0.3, (v) => {
+    splinters(v, 6, 0.24, 0.13);
+    tone(v, { type: "triangle", freq: 294, to: 588, attack: 0.02, decay: 0.32, gain: 0.1 });
+  }),
+  throneArt: sfx(1.3, 2, 0.2, (v) => {
+    tone(v, { type: "sawtooth", freq: 82, to: 164, attack: 0.22, decay: 0.6, gain: 0.13, lowpass: 720 });
+    noise(v, { filter: "bandpass", freq: 340, to: 1300, q: 1.2, attack: 0.26, decay: 0.4, gain: 0.16 });
+    tone(v, { type: "sine", freq: 493.9, to: 466.2, at: 0.1, attack: 0.1, decay: 0.7, gain: 0.05 });
+  }),
+  throneRise: sfx(0.5, 4, 0.05, (v) => {
+    noise(v, { filter: "lowpass", freq: 760, to: 200, attack: 0.02, decay: 0.2, gain: 0.2 });
+    tone(v, { type: "sawtooth", freq: 92, to: 130, attack: 0.05, decay: 0.22, gain: 0.06, lowpass: 520 });
+  }),
+  throneBurst: sfx(0.6, 4, 0.05, (v) => {
+    tone(v, { type: "sine", freq: 330, to: 88, decay: 0.16, gain: 0.2 });
+    noise(v, { filter: "bandpass", freq: 1200, to: 300, q: 1, decay: 0.2, gain: 0.2 });
+  }),
+  throneMaster: sfx(
+    3,
+    1,
+    1,
+    (v) => {
+      boom(v, 1.7, 0.85);
+      throng(v, 74, 58, 0.5, 1.9, 0.13);
+      for (const [f, decay, gain] of [
+        [73.4, 2.5, 0.22],
+        [110, 2, 0.12],
+        [155.6, 1.5, 0.07],
+      ])
+        tone(v, { type: "sine", freq: f, at: 0.1, attack: 0.05, decay, gain });
+    },
+    0,
+  ),
+  throneLeaves: sfx(1.5, 1, 0.5, (v) => {
+    noise(v, { filter: "bandpass", freq: 1400, to: 160, q: 1.2, attack: 0.1, decay: 0.9, gain: 0.18 });
+    tone(v, { type: "sine", freq: 220, to: 55, attack: 0.05, decay: 1, gain: 0.18 });
+  }),
+  throneBlood: sfx(0.7, 1, 0.25, (v) => {
+    tone(v, { type: "sine", freq: 294, to: 440, attack: 0.02, decay: 0.18, gain: 0.11 });
+    tone(v, { type: "sine", freq: 440, to: 587, at: 0.09, attack: 0.02, decay: 0.28, gain: 0.09 });
+  }),
+  throneWon: sfx(
+    3.8,
+    1,
+    1,
+    (v) => {
+      boom(v, 1.5, 0.7);
+      throng(v, 98, 82, 0.6, 2.4, 0.13);
+      // Down into the dark, and there it stays.
+      for (const [k, f] of [293.7, 233.1, 220, 146.8].entries())
+        tone(v, {
+          type: "sawtooth",
+          freq: f,
+          at: 0.18 + k * 0.24,
+          attack: 0.03,
+          decay: k === 3 ? 2 : 0.5,
+          gain: 0.09,
+          lowpass: 1300,
+        });
+      for (const f of [73.4, 110])
+        tone(v, { type: "sine", freq: f, at: 0.9, attack: 0.06, decay: 2.2, gain: 0.2 });
+    },
+    0,
+  ),
+  throneDawn: sfx(
+    3.4,
+    1,
+    1,
+    (v) => {
+      // A cock far off, and the light.
+      for (const [at, f, to] of [
+        [0, 660, 880],
+        [0.2, 700, 940],
+        [0.4, 880, 640],
+      ])
+        tone(v, {
+          type: "triangle",
+          freq: f,
+          to,
+          at,
+          attack: 0.03,
+          decay: at === 0.4 ? 0.6 : 0.12,
+          gain: 0.07,
+        });
+      for (const [k, f] of [C5, E5, G5, C6].entries())
+        tone(v, { type: "sine", freq: f, at: 0.9 + k * 0.13, attack: 0.04, decay: 1.3, gain: 0.1 });
+    },
+    0,
+  ),
   // 三十六計: two strokes of the clapper and a low string; seen through, the strings run up; fallen for, a gong.
   ployComing: sfx(
     1.8,

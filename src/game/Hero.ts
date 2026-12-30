@@ -206,6 +206,11 @@ export class Hero {
     return this.dodge !== null && this.movedFor >= this.dodge.moveFor && now >= this.dodgeAt;
   }
 
+  /** Whose blow it is that falls next, or fell last (the `uid` of an enemy; 0: nobody in particular's). */
+  foe = 0;
+  /** What the blow that lands now is worth, by who deals it (null: what it is; 換你當魔王 weighs its cards so). */
+  weigh: ((foe: number) => number) | null = null;
+
   /** Apply damage unless still invulnerable from the last hit. Returns true if it landed. */
   takeDamage(amount: number, now: number): boolean {
     if (!this.alive || now < this.invulnerableUntil) return false;
@@ -224,6 +229,7 @@ export class Hero {
       this.cues?.emit("heroDodge", this.position.x, this.position.z, 0, heading);
       return false;
     }
+    if (this.weigh) amount *= this.weigh(this.foe);
     amount = Math.max(1, amount * this.hurtMul - this.armor);
     const absorbed = Math.min(this.shield, amount);
     this.shield -= absorbed;

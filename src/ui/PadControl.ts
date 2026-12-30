@@ -2,11 +2,21 @@ import { Pad, type PadButton, type PadState } from "../game/Pad";
 import { PadNav } from "./padNav";
 
 /** What is on the screen, as far as a pad's buttons go. */
-export type PadScene = "field" | "walk" | "draft" | "pause" | "menu";
+export type PadScene = "field" | "throne" | "walk" | "draft" | "pause" | "menu";
 
 /** The key each button stands for, where it is not for the menus' marked button. */
 const KEYS: Readonly<Record<PadScene, Partial<Record<PadButton, string>>>> = {
   field: { a: "Space", b: "KeyX", x: "KeyF", y: "KeyT", start: "Escape" },
+  // (換你當魔王: the shoulders go along the hand, A puts down what is held, B lays it back.)
+  throne: {
+    a: "Enter",
+    b: "KeyQ",
+    x: "KeyX",
+    y: "Digit6",
+    lb: "BracketLeft",
+    rb: "BracketRight",
+    start: "Escape",
+  },
   walk: { a: "KeyE", b: "Escape", start: "Enter" },
   draft: { x: "KeyR", y: "KeyB", start: "Enter" },
   pause: { b: "Escape", start: "Escape" },
@@ -97,7 +107,7 @@ export class PadControl {
       pad.rest();
       nav.clear();
     }
-    const menus = scene !== "field" && scene !== "walk";
+    const menus = scene !== "field" && scene !== "throne" && scene !== "walk";
     if (menus) {
       if (pad.look) nav.scroll(pad.look * SCROLLS * dt);
       nav.keep();

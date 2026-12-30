@@ -1,5 +1,6 @@
 import type { PixelArt } from "../content/icons";
 import { MENU_ICONS } from "../content/menuIcons";
+import type { StageId } from "../content/stages";
 import { artImage } from "./art";
 import { el } from "./dom";
 
@@ -18,6 +19,10 @@ export interface Mode {
   wins: () => number;
   /** In words, beneath its name: `who` takes a line and the chips, `side` the rest (while it is locked: `needed`). */
   describe: (who: HTMLElement, side: HTMLElement) => void;
+  /** What the button to set out says (default: 出征). */
+  readonly go?: string;
+  /** The battlefield the hero stands on while it is looked at (default: the one picked last). */
+  land?: () => StageId;
   start: () => void;
 }
 
