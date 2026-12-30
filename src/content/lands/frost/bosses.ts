@@ -20,7 +20,7 @@ export const FROST_BOSSES = {
     behavior: "charger",
     knockback: 0,
     elite: true,
-    hpMul: 66,
+    hpMul: 58,
     speedMin: 1.3,
     speedMax: 1.3,
     radius: 0.95,
@@ -28,20 +28,14 @@ export const FROST_BOSSES = {
     contactDamage: 15,
     xp: 25,
     clipSpeed: 1.1,
+    // (What he does: game/enemies/frost/mountainBrute.ts.)
     castClip: "Slam",
-    windup: 1.4,
-    cooldown: 5.5,
-    dashSpeed: 7.5,
-    dashRange: 7.5,
-    dashTrigger: 7,
-    slamRadius: 4,
-    slamDamage: 24,
   },
   orcSeer: {
     name: "獸人先知",
     unit: "orc-seer",
     render: "skinned",
-    behavior: "summoner",
+    behavior: "scripted",
     knockback: 0.3,
     elite: true,
     hpMul: 36,
@@ -52,11 +46,6 @@ export const FROST_BOSSES = {
     contactDamage: 4,
     xp: 25,
     clipSpeed: 1.6,
-    castEvery: 6.5,
-    raiseRadius: 7,
-    raiseCount: 5,
-    summons: "frostGrunt",
-    hex: { radius: 1.9, warn: 1.5, damage: 10, burn: 0 },
   },
   demolitionMaster: {
     name: "爆破大師",
@@ -70,7 +59,8 @@ export const FROST_BOSSES = {
     speedMin: 2.2,
     speedMax: 2.2,
     radius: 0.85,
-    scale: 1.7,
+    // (On top of the model's own in units.json: 2.3 m tall.)
+    scale: 1.31,
     contactDamage: 12,
     xp: 60,
     clipSpeed: 1.4,
@@ -95,38 +85,27 @@ export const FROST_BOSSES = {
   },
 } as const satisfies Record<string, EnemyDef>;
 
-/** What the giant and the aide can besides (enemyArts.ts). */
+/** What the giant can besides (enemyArts.ts). */
 export const FROST_BOSS_ARTS = {
   mountainBrute: {
     name: "雪崩",
     kind: "wave",
-    look: "steel",
+    look: "frost",
     reach: 6.5,
     stand: 1.1,
     every: 3.2,
-    damage: 13,
-    rings: 2,
-    gap: 0.85,
+    damage: 10,
+    rings: 3,
+    gap: 0.9,
     radius: 8.5,
     speed: 5,
     half: 0.6,
-  },
-  orcSeer: {
-    name: "冰牢",
-    kind: "prison",
-    look: "steel",
-    reach: 9,
-    stand: 0.9,
-    every: 2.6,
-    damage: 15,
-    inner: 1.15,
-    radius: 2.5,
-    warn: 1.35,
   },
 } as const satisfies Partial<Record<EnemyId, Art>>;
 
 /** How the scripted ones' blows land (enemyArts.ts, BOSS_LOOKS). */
 export const FROST_BOSS_LOOKS = {
+  orcSeer: "steel",
   demolitionMaster: "fire",
   thunderWarden: "holy",
 } as const satisfies Partial<Record<EnemyId, HazardLook>>;
@@ -152,15 +131,35 @@ export const FROST_EVENTS: readonly StageEvent[] = [
 
 /** Whom the scripted ones call (stageEnemies.ts): exactly those their brains do. */
 export const FROST_SUMMONS = {
+  orcSeer: ["frostGrunt"],
   demolitionMaster: [],
   thunderWarden: ["frostGrunt", "dwarfMiner"],
 } as const satisfies Partial<Record<EnemyId, readonly EnemyId[]>>;
 
-/** 爆破大師: bombs where the hero stands and will stand, then the charge he has buried under himself. */
+/** 獸人先知 (an aide): he calls the mountain; the avalanche and his totems themselves are in works.ts. */
+export const ORC_SEER = {
+  keepDistance: 6.5,
+  /** Seconds before his first move, and between two; he waits for the hero to be this near (m). */
+  first: 1.8,
+  every: 4.4,
+  reach: 13,
+  castTime: 0.9,
+  /** Orcs he calls. */
+  grunts: 4,
+} as const;
+
+/**
+ * 爆破大師: bombs where the hero stands and will stand, and the charge he has buried under himself. His barrels,
+ * the fuse, the mines and the barrel he rides are in works.ts.
+ */
 export const DEMOLITION_MASTER = {
-  /** Seconds between two moves; under half his HP they come this much sooner. */
-  every: 3,
-  haste: 0.7,
+  /** Seconds before his first move, and between two; under `angryAt` of his HP they come this much sooner. */
+  first: 1.4,
+  every: 3.2,
+  haste: 0.75,
+  angryAt: 0.5,
+  /** So long he stands over the fuse. */
+  lights: 0.9,
   /** He waits for the hero to be this near. */
   reach: 11,
   /** Bombs: the first at the hero, the others around them. */
@@ -178,46 +177,70 @@ export const DEMOLITION_MASTER = {
   chargeDamage: 22,
 } as const;
 
-/** 雷霆守望者: lightning along the ground and out of the sky; only beside his rods is it safe. */
+/**
+ * 雷霆守望者: lightning along the lines between his rods, out of the sky, and thrown. The rods, the clouds and
+ * the hammer themselves are in works.ts.
+ */
 export const THUNDER_WARDEN = {
   keepDistance: 5.5,
-  every: 3.2,
-  /** Under this HP share the moves come `risen` times as far apart. */
-  risenAt: 0.5,
-  risen: 0.7,
-  castTime: 1,
+  /** The storm opens once he is this near (m), after so many seconds at the latest; his first move follows it. */
+  opens: 9.5,
+  latest: 3.5,
+  first: 2.6,
+  /** He has three phases: the second and the third begin at these shares of his HP. */
+  phases: [2 / 3, 1 / 3],
+  /** In each of them: seconds between two moves, rods at a time, clouds. */
+  every: [3.1, 2.9, 2.7],
+  rods: [4, 5, 6],
+  clouds: [0, 2, 3],
+  /** Seconds between two rods; the first `opening` come down together. */
+  rodEvery: 2.4,
+  opening: 3,
+  castTime: 0.9,
   /** Bolts out of the sky, one after another, each where the hero stands as it is called. */
   bolts: 4,
   boltGap: 0.45,
   boltWarn: 0.95,
-  boltRadius: 1.8,
-  boltDamage: 20,
+  boltRadius: 1.7,
+  boltDamage: 18,
   /** Forks along the ground, `forkFan` radians from the first to the last. */
   forks: 3,
   forkFan: 0.8,
   forkWarn: 1,
   forkLength: 14,
-  forkWidth: 0.8,
-  forkDamage: 20,
-  /** Every so many moves he calls the garrison instead: orcs and dwarves by turns. */
-  callEvery: 3,
+  forkWidth: 0.75,
+  forkDamage: 18,
+  /** Orcs and dwarves by turns. */
   grunts: 6,
   miners: 4,
-  /** 萬鈞雷霆 (his ultimate): lightning over everything around the hero but beside these rods. */
+  /**
+   * 九天雷落 (his ultimate): everything so far round the hero is struck but the ground round one rod, about
+   * `near` metres from them and never farther than `far`.
+   */
   stormRadius: 15,
-  rods: 2,
-  rodDistance: 5.5,
-  rodRadius: 2.4,
+  shelter: 2.4,
+  near: 5.5,
+  far: 8.5,
 } as const;
 
-/** 爆破大師 as a general: what his great move does (generals.ts, MOVES)… */
+/**
+ * 爆破大師 as a general: what his great move does (generals.ts, MOVES). So many barrels come down in a row
+ * through the crowd, `apart` metres from each other, one every `lands` seconds; the first goes off `burns`
+ * seconds after the move begins, the others `every` seconds after each other. His flare hangs over the
+ * strongest enemy for so long, and whoever strikes that one strikes harder…
+ */
 export const DEMOLITION_MASTER_MOVE = {
-  damage: 1.15,
-  bombs: 5,
-  every: 0.12,
+  damage: 1.1,
+  barrels: 5,
+  apart: 1.9,
+  lands: 0.06,
+  falls: 0.22,
+  burns: 0.5,
+  every: 0.13,
   sight: 8.5,
   radius: 1.9,
   shove: 5,
+  flare: 6,
 } as const;
 
 /**
@@ -235,8 +258,8 @@ export const DEMOLITION_MASTER_CREED = {
 
 /** …and what is told of both. */
 export const DEMOLITION_MASTER_GENERAL: GeneralDef = {
-  move: "連環炸藥",
-  moveText: "向敵人最密的地方連丟五包炸藥",
+  move: "連環火桶",
+  moveText: "火藥桶連環炸穿敵陣，信號彈標出的強敵受傷更重",
   creed: "引信未熄",
   text: "他擊倒的敵人隨即爆開，炸傷身邊的敵人",
   lord: "thunderWarden",
@@ -277,6 +300,6 @@ export const DEMOLITION_MASTER_LOOK: GeneralLook = {
 export const MOUNTAIN_BRUTE_STRIDE = { damage: 1.5, shove: 15 } as const;
 
 /** …what is told of it, how its dust glows, and where the hero sits (MountView's LOOKS). */
-export const MOUNTAIN_BRUTE_MOUNT: MountDef = { trait: "蠻力", text: "踩得比別的巨獸更重，把敵人遠遠撞飛" };
+export const MOUNTAIN_BRUTE_MOUNT: MountDef = { trait: "蠻力", text: "撞人又重又遠，每走十步便踏出一道震波" };
 export const MOUNTAIN_BRUTE_LIGHT = 0xb8dcf4;
 export const MOUNTAIN_BRUTE_SEAT = { knees: 0.26, up: 0.15, back: 0.25 } as const;

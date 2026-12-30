@@ -7,6 +7,8 @@ export interface GroundPatch {
   /** How broad the patches are (m, about), and the share of the ground they cover. */
   size: number;
   share: number;
+  /** Drawn out this many times as long from left to right as they are deep: ripples the wind has left. */
+  long?: number;
 }
 
 /** A floor painted in one large tile rather than a small one that repeats every four metres. */
@@ -27,17 +29,17 @@ const rgbOf = (hex: string): Rgb => {
 };
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** Soft hills between 0 and 1 over a tile, `cells` of them each way, that go on seamlessly past its edge. */
-function hills(cells: number, rand: Rng): (u: number, v: number) => number {
-  const at = Float32Array.from({ length: cells * cells }, () => rand());
+/** Soft hills between 0 and 1 over a tile, so many across and down, that go on seamlessly past its edge. */
+function hills(across: number, down: number, rand: Rng): (u: number, v: number) => number {
+  const at = Float32Array.from({ length: across * down }, () => rand());
   return (u, v) => {
-    const x = u * cells;
-    const y = v * cells;
+    const x = u * across;
+    const y = v * down;
     const x0 = Math.floor(x);
     const y0 = Math.floor(y);
     const fx = smooth(x - x0);
     const fy = smooth(y - y0);
-    const p = (i: number, j: number) => at[((y0 + j) % cells) * cells + ((x0 + i) % cells)];
+    const p = (i: number, j: number) => at[((y0 + j) % down) * across + ((x0 + i) % across)];
     const top = p(0, 0) + (p(1, 0) - p(0, 0)) * fx;
     return top + (p(0, 1) + (p(1, 1) - p(0, 1)) * fx - top) * fy;
   };
@@ -62,11 +64,12 @@ export function paintGround(
   };
   const earth = floor.map(rgbOf);
   for (let k = 0; k < side * side; k++) put(k, earth[Math.floor(rand() * rand() * earth.length)]);
-  for (const { colors, size, share } of paint.patches) {
+  for (const { colors, size, share, long = 1 } of paint.patches) {
     const tones = colors.map(rgbOf);
-    const cells = Math.max(2, Math.round(paint.meters / size));
-    const broad = hills(cells, rand);
-    const fine = hills(cells * 4, rand);
+    const down = Math.max(2, Math.round(paint.meters / size));
+    const across = Math.max(2, Math.round(paint.meters / size / long));
+    const broad = hills(across, down, rand);
+    const fine = hills(across * 4, down * 4, rand);
     const high = new Float32Array(side * side);
     for (let k = 0; k < high.length; k++) {
       const u = (k % side) / side;

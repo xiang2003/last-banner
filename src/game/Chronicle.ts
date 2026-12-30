@@ -8,6 +8,7 @@ import { MOUNT_IDS, mountName } from "../content/mounts";
 import { OMEN_IDS, OMENS } from "../content/omens";
 import { PLOY_IDS, PLOYS } from "../content/ploys";
 import { RIFT_IDS, RIFTS } from "../content/rifts";
+import { KEG } from "../content/sapper";
 import type { CueName } from "./cues";
 import type { Session } from "./Session";
 
@@ -47,8 +48,8 @@ const GREATER = 1.25;
 const BRINK = 0.12;
 const WELL = 0.4;
 
-/** What a cue tells of: which moment, and who it is about. */
-const TOLD: Partial<Record<CueName, (value: number, slain: string) => [MomentId, string]>> = {
+/** What a cue tells of: which moment, and who it is about (null: nothing worth a word). */
+const TOLD: Partial<Record<CueName, (value: number, slain: string) => [MomentId, string] | null>> = {
   bossArrive: (k) => ["boss", ENEMIES[ENEMY_IDS[k]].name],
   bossDeath: (k) => ["slain", ENEMIES[ENEMY_IDS[k]].name],
   duelBegin: (k) => ["duel", generalName(GENERAL_IDS[k])],
@@ -66,6 +67,7 @@ const TOLD: Partial<Record<CueName, (value: number, slain: string) => [MomentId,
   legacyRaised: (k) => ["legacy", HEROES[HERO_IDS[k]].name],
   secretSolve: () => ["secret", ""],
   towerEnter: () => ["tower", ""],
+  kegChain: (many) => (many >= KEG.feat ? ["chain", inWords(many)] : null),
   heroDeath: () => ["lost", ""],
   victory: (_, slain) => ["won", slain],
 };

@@ -1,4 +1,5 @@
 import { readyIds } from "./coming";
+import type { FrostDef } from "./lands/frost/terrain";
 import type { EnemyId } from "./enemies";
 import type { GroundPaint } from "../world/groundPaint";
 import type { BrambleDef } from "../game/forest/Brambles";
@@ -164,6 +165,8 @@ export interface Stage {
   /** 千年古森: the great old trees, and the brambles between them. */
   eldertrees?: EldertreeDef;
   brambles?: BrambleDef;
+  /** Fires, blizzards and ice (霜嶺雪原). */
+  frost?: FrostDef;
 }
 
 const GRAVEYARD: Stage = {

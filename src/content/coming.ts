@@ -4,11 +4,11 @@
  * tables keep them, so that they can be worked on and tested. Take a line out once its thing is done.
  */
 export const COMING: Readonly<Record<string, ReadonlySet<string>>> = {
-  stages: new Set(["frost"]),
-  heroes: new Set(["sapper", "harpist"]),
-  generals: new Set(["demolitionMaster"]),
-  mounts: new Set(["mountainBrute"]),
-  emblems: new Set(["snow", "harp", "bomb"]),
+  stages: new Set([]),
+  heroes: new Set(["harpist"]),
+  generals: new Set([]),
+  mounts: new Set([]),
+  emblems: new Set(["harp"]),
   achievements: new Set(["guestHeroes"]),
 };
 

@@ -3,7 +3,7 @@ import { STAGES, type StageId } from "../content/stages";
 import { castShadows, PLAIN_LIGHT } from "./castShadow";
 import { MoteCloud, onScreen, overlay, strewn } from "./motes";
 import type { StageLight, WorldLight } from "./OmenView";
-import { between, hourOf, lightAt, SKIES, weatherAt } from "./skies";
+import { between, hourOf, lightAt, MORNING_AT, SKIES, weatherAt } from "./skies";
 import { COMMON } from "./vfx/shaders";
 
 /** Seconds the morning takes to come once the stage's master has fallen. */
@@ -38,8 +38,9 @@ export class SkyView {
     sun: 0,
     bright: 1,
   };
-  /** Whether the run is out under it. */
+  /** Whether the run is out under it, and at what hour of its day. */
   open = false;
+  hour = 0;
   private readonly ambientPower: number;
   private readonly sunPower: number;
   /** How far the morning has come (0–1). */
@@ -113,6 +114,7 @@ export class SkyView {
       const k = this.dawn * this.dawn * (3 - 2 * this.dawn);
       now = between(now, SKIES[run.stage].dawn, k);
     }
+    this.hour = hour + (MORNING_AT - hour) * this.dawn;
     light.sky = now.sky;
     light.ambient[0] = now.above;
     light.ambient[1] = now.below;

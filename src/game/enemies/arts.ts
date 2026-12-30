@@ -1,6 +1,7 @@
 import { type Art, type ArtOf, LOOK_COLORS } from "../../content/enemyArts";
 import type { Hazards } from "../Hazards";
 import { crescent, leap, roots } from "./forest/forestArts";
+import { letSlide, slide } from "./frost/frostArts";
 
 /** Who performs an art, at whom, and which way that is (a unit vector). */
 export interface Duel {
@@ -118,6 +119,9 @@ export function begin(art: Art, hazards: Hazards, now: number, duel: Duel): void
     case "roots":
       roots(art, hazards, now, duel, damage, mark);
       break;
+    case "bounce":
+      slide(art, hazards, now, duel, mark);
+      break;
     case "whirl":
     case "prison": {
       const round = art.kind === "whirl";
@@ -192,6 +196,8 @@ export function release(art: Art, hazards: Hazards, now: number, duel: Duel): vo
         { turn: (-side * art.speed) / bend, look: art.shot ?? "dart" },
       );
     }
+  } else if (art.kind === "bounce") {
+    letSlide(art, hazards, now, duel, damage, color);
   } else if (art.kind === "wave") {
     for (let k = 0; k < art.rings; k++) {
       // The way through is to the hero's left, then to the right.

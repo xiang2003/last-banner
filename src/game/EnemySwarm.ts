@@ -8,6 +8,7 @@ import {
 } from "../render/vat";
 import { BALANCE } from "../content/balance";
 import { defaultRng, type Rng } from "../util/rng";
+import { uploadUsed } from "../util/upload";
 import { turnToward, yawToward } from "./angles";
 import { SpatialHash } from "./SpatialHash";
 import { carryTo, makeWay, newBody, type Body, type Stand } from "./squeeze";
@@ -240,6 +241,8 @@ export class EnemySwarm {
   readonly faint: Uint8Array;
   /** Leaves that circle round it: each takes one whole blow (葉語者). */
   readonly leaves: Uint8Array;
+  /** 1 while it is out of the fight (under the snow, inside a snowball): unseen, untouched, moved by others. */
+  readonly away: Uint8Array;
   private readonly grid: SpatialHash;
   /** Per kind: VAT clip per animation slot (null for kinds not drawn here). */
   private readonly clips: (VatClip[] | null)[];
@@ -251,6 +254,8 @@ export class EnemySwarm {
   private readonly hits: Int32Array;
   private readonly stamp: Uint32Array;
   private query = 0;
+  /** How many of `hits` are still being gone through: a search a callback sets off writes behind them. */
+  private held = 0;
   private nextUid = 1;
   private readonly nearestDist = new Float32Array(MAX_NEAREST);
   /** Every per-instance array, so swap-remove copies them without allocating. */
@@ -306,6 +311,8 @@ export class EnemySwarm {
    * taken from it, and whether it fell. It must not strike anyone itself: a search may be under way.
    */
   onBlow?: (i: number, dealt: number, died: boolean) => void;
+  /** Told of every push on somebody alive: its way, and how fast it sends them (m/s). On ice they slip. */
+  onPush: ((i: number, ux: number, uz: number, speed: number) => void) | null = null;
   /** What share of a blow on enemy `i` gets through while others stand in for it (黑旗's guards). */
   cover?: (i: number) => number;
   /** Says how much of a blow on enemy `i` gets through (通天塔's laws). */
@@ -385,7 +392,8 @@ export class EnemySwarm {
     this.veer = f32();
     this.faint = u8();
     this.leaves = u8();
-    this.hits = new Int32Array(cap);
+    this.away = u8();
+    this.hits = new Int32Array(cap * 2);
     this.stamp = new Uint32Array(cap);
     // Cells as large as the widest pair of bodies, so separation only needs the 3×3 neighbourhood.
     const widest = Math.max(...kinds.map((k) => k.radius));
@@ -443,6 +451,7 @@ export class EnemySwarm {
       this.veer,
       this.faint,
       this.leaves,
+      this.away,
     ];
 
     this.clips = kinds.map((k) => (k.vat ? this.clipTable(k.name, k.vat) : null));
@@ -535,6 +544,7 @@ export class EnemySwarm {
     this.veer[i] = 0;
     this.faint[i] = 0;
     this.leaves[i] = 0;
+    this.away[i] = 0;
     // Start the walk cycle at a random point so the crowd does not march in lockstep.
     this.walk(i, this.rng());
     this.alive++;
@@ -585,7 +595,7 @@ export class EnemySwarm {
    * Returns true when this hit killed it.
    */
   damage(i: number, amount: number, fromX: number, fromZ: number): boolean {
-    if (!this.isAlive(i)) return false;
+    if (!this.isAlive(i) || this.away[i]) return false;
     const now = this.time.value;
     this.flashUntil[i] = now + this.opts.flashTime;
     if (this.invulnerable[i]) return false;
@@ -796,6 +806,12 @@ export class EnemySwarm {
     return this.exposeUntil[i] > this.time.value;
   }
 
+  /** Enemy `i` stands as firmly now as after many pushes (shoulder to shoulder with others). */
+  brace(i: number): void {
+    this.braced[i] = 1;
+    this.bracedAt[i] = this.time.value;
+  }
+
   /** Push enemy `i` away from (fromX, fromZ) at `speed` m/s (heavy kinds yield less). */
   shove(i: number, fromX: number, fromZ: number, speed: number): void {
     if (!this.isAlive(i)) return;
@@ -818,6 +834,7 @@ export class EnemySwarm {
     const d = Math.hypot(dx, dz) || 1;
     this.vx[i] += (dx / d) * push;
     this.vz[i] += (dz / d) * push;
+    if (this.onPush && this.hp[i] > 0) this.onPush(i, dx / d, dz / d, push);
   }
 
   /** Who can move enemy `i` out of the way by walking (see game/squeeze). */
@@ -862,6 +879,7 @@ export class EnemySwarm {
       const dz = this.z[i] - z;
       if (dx * dx + dz * dz > r2 || (who && !who(i))) continue;
       this.state[i] = ALIVE;
+      this.away[i] = 0;
       this.tossUntil[i] = 0;
       this.hp[i] = hp;
       this.maxHp[i] = hp;
@@ -893,24 +911,28 @@ export class EnemySwarm {
     this.play(i, slot, clip && seconds > 0 ? clip.duration / seconds : 1);
   }
 
-  /** Call `fn(i)` for every living enemy within `r` of (x, z). Damaging inside `fn` is safe. */
+  /** Call `fn(i)` for every living enemy within `r` of (x, z). Damaging and searching inside `fn` are safe. */
   forEachAliveInRadius(x: number, z: number, r: number, fn: (i: number) => void): void {
     const { grid, stamp, hits } = this;
     const id = ++this.query;
     // Large bodies count when their edge is in range, so widen the search by the widest radius.
     const reach = r + grid.cellSize / 2;
-    let n = 0;
+    const from = this.held;
+    let n = from;
     for (let cx = grid.cell(x - reach), cx1 = grid.cell(x + reach); cx <= cx1; cx++) {
       for (let cz = grid.cell(z - reach), cz1 = grid.cell(z + reach); cz <= cz1; cz++) {
         for (let j = grid.head[grid.bucket(cx, cz)]; j !== -1; j = grid.next[j]) {
           if (stamp[j] === id || j >= this.count || this.state[j] !== ALIVE) continue;
           stamp[j] = id;
-          if (this.within(j, x, z, r)) hits[n++] = j;
+          if (n < hits.length && this.within(j, x, z, r)) hits[n++] = j;
         }
       }
     }
-    // Callbacks run after the walk, so a kill inside `fn` cannot disturb it.
-    for (let k = 0; k < n; k++) fn(hits[k]);
+    // Callbacks run after the walk, so a kill inside `fn` cannot disturb it; nor can a search that the kill
+    // sets off, whose hits come behind these.
+    this.held = n;
+    for (let k = from; k < n; k++) fn(hits[k]);
+    this.held = from;
   }
 
   /** True if any living enemy is within `r` of (x, z). Allocation-free, for per-frame hit tests. */
@@ -937,7 +959,7 @@ export class EnemySwarm {
     const max2 = maxRange * maxRange;
     let found = 0;
     for (let i = 0; i < this.count; i++) {
-      if (this.state[i] !== ALIVE || this.invulnerable[i]) continue;
+      if (this.state[i] !== ALIVE || this.invulnerable[i] || this.away[i]) continue;
       const dx = this.x[i] - x;
       const dz = this.z[i] - z;
       const d2 = dx * dx + dz * dz;
@@ -975,6 +997,7 @@ export class EnemySwarm {
   ): number {
     const now = this.time.value;
     const { hero } = this;
+    this.held = 0;
     // From where it was after having been held up.
     carryTo(hero, hx, hz, hero.x + hero.backX, hero.z + hero.backZ);
     hero.radius = heroRadius;
@@ -997,7 +1020,7 @@ export class EnemySwarm {
     }
 
     grid.clear();
-    for (let i = 0; i < n; i++) if (state[i] === ALIVE) grid.insert(i, x[i], z[i]);
+    for (let i = 0; i < n; i++) if (state[i] === ALIVE && !this.away[i]) grid.insert(i, x[i], z[i]);
 
     for (let i = 0; i < n; i++) {
       if (state[i] !== ALIVE) {
@@ -1017,7 +1040,7 @@ export class EnemySwarm {
         continue;
       }
       const k = kinds[kind[i]];
-      if (k.bodiless) continue;
+      if (k.bodiless || this.away[i]) continue;
       const r = k.radius * this.girth;
       let dx = hx - x[i];
       let dz = hz - z[i];
@@ -1186,6 +1209,7 @@ export class EnemySwarm {
 
   /** True while enemy `i` is stealthed: alive and farther from the hero than its kind shows. */
   hidden(i: number): boolean {
+    if (this.away[i]) return true;
     const stealth = this.veil || (this.kinds[this.kind[i]].stealth ?? 0);
     if (stealth <= 0 || this.named[i] || !this.isAlive(i)) return false;
     return (this.x[i] - this.heroX) ** 2 + (this.z[i] - this.heroZ) ** 2 > stealth * stealth;
@@ -1357,16 +1381,9 @@ export class EnemySwarm {
       if (!mesh) continue;
       const n = drawn[k];
       mesh.count = n;
-      upload(mesh.instanceMatrix, n * 16);
-      upload(mesh.geometry.attributes[VAT_ANIM_ATTRIBUTE] as THREE.InstancedBufferAttribute, n * 4);
-      upload(mesh.geometry.attributes[VAT_FX_ATTRIBUTE] as THREE.InstancedBufferAttribute, n * 2);
+      uploadUsed(mesh.instanceMatrix, n * 16);
+      uploadUsed(mesh.geometry.attributes[VAT_ANIM_ATTRIBUTE] as THREE.InstancedBufferAttribute, n * 4);
+      uploadUsed(mesh.geometry.attributes[VAT_FX_ATTRIBUTE] as THREE.InstancedBufferAttribute, n * 2);
     }
   }
-}
-
-/** Upload only the used part of an instance buffer. */
-function upload(attr: THREE.BufferAttribute, floats: number): void {
-  attr.clearUpdateRanges();
-  if (floats > 0) attr.addUpdateRange(0, floats);
-  attr.needsUpdate = true;
 }

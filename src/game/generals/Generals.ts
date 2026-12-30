@@ -29,8 +29,8 @@ export interface GeneralsHost {
   army: Army;
   swarm: EnemySwarm;
   cues?: Cues;
-  /** What the enemies shoot. */
-  hazards: Pick<Hazards, "takeShots" | "shotCount">;
+  /** What the enemies shoot, and what stands on the field. */
+  hazards: Pick<Hazards, "takeShots" | "shotCount" | "frost">;
   meter: DamageMeter;
   chests: Pick<Chests, "has" | "take">;
   /** Its walls, while the army is inside. */
@@ -157,6 +157,10 @@ export class Generals implements Captain {
 
   get cues(): Cues | undefined {
     return this.host.cues;
+  }
+
+  get field(): GeneralsHost["hazards"] {
+    return this.host.hazards;
   }
 
   /** He is on his feet, and can be struck. */

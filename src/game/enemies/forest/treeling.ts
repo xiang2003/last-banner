@@ -5,7 +5,7 @@ import { LOST, OWN, STRIKE, claim, flying, strike, type ForestStep } from "./ste
 
 /** It has taken root and is growing; it is a tree. */
 const ROOTING = OWN;
-export const TREE = OWN + 1;
+const TREE = OWN + 1;
 
 /**
  * 樹苗: slow and harmless to look at. One that is left alone takes root for a moment and stands up as a
@@ -73,6 +73,12 @@ function rooting(c: ForestStep, i: number): void {
   s.timer[i] = 0.6;
   s.walk(i);
   c.hazards.cues?.emit("treelingGrown", s.x[i], s.z[i], s.scale[i]);
+}
+
+/** How many of them stand there as trees, or are about to? */
+export function treelingSeen(c: ForestStep, i: number): void {
+  const phase = c.swarm.phase[i];
+  if (phase === STRIKE || phase >= ROOTING) c.grown++;
 }
 
 /** Slain at (x, z), it leaves thorns: a tree more than a sapling. */

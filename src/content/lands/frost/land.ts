@@ -5,6 +5,7 @@ import type { ScenerySet } from "../../scenery";
 import type { Stage } from "../../stages";
 import { FROST_EVENTS } from "./bosses";
 import { FROST_WAVES } from "./crowd";
+import { FROST_FIELD } from "./terrain";
 
 /**
  * 霜嶺雪原: the battlefield itself, its sky, its secret, and how it looks on maps, scrolls and in the camp.
@@ -44,8 +45,9 @@ const FROST_SCENERY: ScenerySet = {
       clump: { size: [3, 6], radius: 1.6 },
     },
   ],
-  grade: { desaturate: 0.45, tint: [0.78, 0.86, 1] },
+  grade: { desaturate: 0.4, tint: [1.08, 1.16, 1.28] },
   clearRadius: 4,
+  seeThrough: true,
 };
 
 export const FROST: Stage = {
@@ -65,51 +67,78 @@ export const FROST: Stage = {
     sky: 0x1c2532,
     ambient: [0xccdcf0, 0x2c3646],
     sun: 0xffecd4,
-    // Trodden snow in the shade: bright enough to be snow, dark enough for whatever comes at the hero.
-    floor: ["#56616e", "#5e6a78", "#667382", "#4e5966", "#6e7884"],
-    specks: ["#8a97a6", "#434e5a"],
+    // Snow in the shade: bright enough to be snow, and well below white, so that the crowd's dark furs, the
+    // marks on the ground and every kind of light stand out from it.
+    floor: ["#8698af", "#8fa1b8", "#98aac0", "#7e90a8", "#a2b3c8"],
+    specks: ["#c6d6e8", "#6e8098"],
     stones: { color: 0x7c8896, shape: "slab" },
+    ground: {
+      meters: 32,
+      patches: [
+        // Blue hollows, crests the wind has drawn out, bare frozen ground here and there.
+        { colors: ["#7c8fa9", "#74879f", "#6d809a"], size: 6.4, share: 0.34 },
+        { colors: ["#a9bace", "#b4c5d8", "#bfcfe0"], size: 1.3, share: 0.26, long: 4.5 },
+        { colors: ["#70808c", "#66757e", "#727a70"], size: 3.2, share: 0.05 },
+      ],
+      strewn: { colors: ["#d4e3f2", "#e2eefa", "#c4d6ea"], each: 1.1 },
+    },
   },
   scenery: FROST_SCENERY,
+  frost: FROST_FIELD,
 };
 
-/** A pale afternoon, a blue dusk with snow, a clear night, and the snow again as the master comes. */
+/** When the aurora comes, is all there, fades and is gone, in the hours of its sky. */
+export const FROST_AURORA = { from: 0.66, full: 0.8, fades: 1.12, gone: 1.24 } as const;
+
+/** A pale morning, a low gold sun by noon, a short violet dusk, and a clear night under the aurora. */
 export const FROST_SKY: StageSky = {
   hours: [
     {
       at: 0,
-      sky: 0x202a38,
-      above: 0xd8e2f0,
-      below: 0x303a48,
-      sun: 0xffe8cc,
-      bright: 0.98,
-      stands: [-6, 8.5, 4],
-      shade: 0.32,
+      sky: 0x26303e,
+      above: 0xd8e4f4,
+      below: 0x323e4e,
+      sun: 0xfff0dc,
+      bright: 1,
+      stands: [8, 8, 4],
+      shade: 0.3,
       dark: 0,
-      clouds: 0.26,
+      clouds: 0.24,
     },
     {
-      at: 0.4,
-      sky: 0x2a2c44,
-      above: 0xc8ccf0,
-      below: 0x343850,
-      sun: 0xffc8a0,
-      bright: 1.1,
-      stands: [-9, 6.5, 4],
+      at: 0.34,
+      sky: 0x34323e,
+      above: 0xd4d4ea,
+      below: 0x3c3c50,
+      sun: 0xffd098,
+      bright: 1.15,
+      stands: [-9, 6.2, 4],
+      shade: 0.38,
+      dark: 0,
+      clouds: 0.16,
+    },
+    {
+      at: 0.6,
+      sky: 0x241f3a,
+      above: 0xc0beee,
+      below: 0x32305a,
+      sun: 0xf0c4d0,
+      bright: 1.16,
+      stands: [-9.5, 6.4, 3],
       shade: 0.36,
-      dark: 0,
-      clouds: 0.18,
+      dark: 0.08,
+      clouds: 0.08,
     },
     {
-      at: 0.74,
-      sky: 0x0e1626,
-      above: 0xa8c0ec,
-      below: 0x24304a,
-      sun: 0xd0e4ff,
-      bright: 0.94,
+      at: 0.8,
+      sky: 0x0a1622,
+      above: 0x98c4dc,
+      below: 0x1c3040,
+      sun: 0xc4e6f0,
+      bright: 0.98,
       stands: [3, 10, 5],
       shade: 0.32,
-      dark: 0.18,
+      dark: 0.2,
       clouds: 0,
     },
   ],
@@ -126,40 +155,33 @@ export const FROST_SKY: StageSky = {
   },
   weather: [
     {
-      from: 0.16,
-      to: 0.56,
-      motes: { color: 0xf0f6ff, size: 2, share: 0.8, rise: -1.1, drift: 0.5, sway: 0.5 },
+      from: 0.08,
+      to: 0.62,
+      motes: { color: 0xf0f6ff, size: 2, share: 0.7, rise: -1.1, drift: 0.5, sway: 0.5 },
     },
     {
-      from: 0.76,
+      // In the great cold of the night the air itself glitters.
+      from: 0.72,
       to: 1.3,
-      motes: { color: 0xf0f6ff, size: 2, share: 0.9, rise: -1.8, drift: -1.6, sway: 0.4 },
+      motes: { color: 0xd4fff0, size: 2, share: 0.3, rise: -0.22, drift: 0.12, sway: 0.3, blinks: true },
     },
   ],
 };
 
 export const FROST_SECRET: SecretDef = {
-  id: "frostAltars",
+  id: "frostFlame",
   stage: "frost",
-  name: "三座烽火台",
-  puzzle: {
-    kind: "altars",
-    sites: [
-      [0, -30],
-      [26, 15],
-      [-26, 15],
-    ],
-    radius: 1.3,
-    hold: 1,
-  },
-  clue: "compass",
-  boon: "magmaHeart",
-  color: 0xffa85a,
-  riddle: "雪地裡，也有不肯熄的火。",
-  how: "點燃起點三方各 30 公尺的烽火台",
+  name: "千年不滅火",
+  // It burns far out in the plain, near one brazier and in sight of none; the altar by the start is cold.
+  puzzle: { kind: "carry", from: [31, -27], home: [-3.5, -5.5], radius: 1.4, pickup: 1.5, flame: 6 },
+  clue: "trail",
+  boon: "undyingEmber",
+  color: 0xff9a3c,
+  riddle: "冷了千年的祭壇，等著一把不曾熄過的火。",
+  how: "捧起東北方的不滅火，趁風雪還沒吹熄它，放上起點旁的祭壇",
 };
 /** What somebody in the camp knows of it (campGround.ts): at most 26 characters. */
-export const FROST_RUMOUR = "雪原的北邊、東南和西南，各有一座烽火台。";
+export const FROST_RUMOUR = "雪原東北有團火，千年沒熄過，怕的只有暴風雪。";
 
 /** 天鐵 for its master (gear.ts). */
 export const FROST_IRON = 8;
@@ -171,7 +193,7 @@ export const FROST_SILK = ["#2c4a62", "#47697f"] as const;
 export const FROST_CAMP_COLOR = 0x9cc8e8;
 
 /** What its sky does, for the gallery. */
-export const FROST_NIGHT = "雪從黃昏下起，月亮升起時停了一會";
+export const FROST_NIGHT = "這裡的白天很短；天一黑，極光就垂到雪原上";
 
 /** The places on it that 遠征 goes through. */
 export const FROST_PLACES: readonly string[] = [

@@ -83,6 +83,6 @@
   "ram-rider": { "file": "rts-units-ram-rider.glb", "role": "ally" },
   "orc-brute": { "file": "rts-units-orc-brute.glb", "role": "ally" },
   "orc-seer": { "file": "rts-units-orc-seer.glb", "role": "enemy" },
-  "demolition-master": { "file": "rts-units-demolition-master.glb", "role": "hero" },
+  "demolition-master": { "file": "rts-units-demolition-master.glb", "role": "hero", "scale": 1.3 },
   "thunder-warden": { "file": "rts-units-thunder-warden.glb", "role": "enemy" }
 }

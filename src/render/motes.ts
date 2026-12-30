@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { CONFIG } from "../config";
 
 /** What hangs in the air: sizes in game pixels, speeds in m/s. */
 export interface Motes {
@@ -6,9 +7,10 @@ export interface Motes {
   size: number;
   /** Share of all the motes there are. */
   share: number;
-  /** Up (negative: falling) and sideways. */
+  /** Up (negative: falling) and sideways; and towards the camera. */
   rise: number;
   drift: number;
+  deep?: number;
   /** Drawn as a stroke of this many pixels along its way instead of a dot. */
   streak?: number;
   /** How far each swings to and fro (m), at its own pace. */
@@ -17,8 +19,11 @@ export interface Motes {
   blinks?: boolean;
   /** How much each covers of what is behind it (0–1; by default 0.75). */
   cover?: number;
+  /** None within this distance of the hero (m): they come in over the next few metres. */
+  clear?: number;
 }
 
+const SIN_PITCH = Math.sin((CONFIG.cameraPitchDeg * Math.PI) / 180);
 /** The space the motes fill round the hero (m): across, up, deep. */
 const BOX = [28, 7, 24] as const;
 
@@ -62,17 +67,20 @@ export class MoteCloud {
     const u = this.points.material.uniforms;
     this.moved.x += look.drift * step;
     this.moved.y += look.rise * step;
+    this.moved.z += (look.deep ?? 0) * step;
     (u.uMoved.value as THREE.Vector3).copy(this.moved);
     (u.uHero.value as THREE.Vector2).set(x, z);
     onScreen(look.color, u.uColor.value as THREE.Vector3);
-    const long = Math.hypot(look.drift, look.rise) || 1;
-    (u.uWay.value as THREE.Vector2).set(look.drift / long, -look.rise / long);
+    const down = (look.deep ?? 0) * SIN_PITCH - look.rise;
+    const long = Math.hypot(look.drift, down) || 1;
+    (u.uWay.value as THREE.Vector2).set(look.drift / long, down / long);
     u.uStreak.value = look.streak ? 1 : 0;
     u.uSize.value = look.streak ?? look.size;
     u.uShare.value = look.share * share;
     u.uSway.value = look.sway ?? 0;
     u.uBlinks.value = look.blinks ? 1 : 0;
     u.uCover.value = look.cover ?? 0.75;
+    u.uClear.value = look.clear ?? -9;
     u.uTime.value += step;
   }
 }
@@ -92,11 +100,12 @@ function moteMaterial(): THREE.ShaderMaterial {
       uSway: { value: 0 },
       uBlinks: { value: 0 },
       uCover: { value: 0.75 },
+      uClear: { value: -9 },
     },
     vertexShader: /* glsl */ `
       uniform vec2 uHero;
       uniform vec3 uMoved, uBox;
-      uniform float uTime, uSize, uShare, uSway, uBlinks;
+      uniform float uTime, uSize, uShare, uSway, uBlinks, uClear;
       varying float vShow;
       void main() {
         float own = fract(position.x * 7.31 + position.z * 3.17);
@@ -110,6 +119,7 @@ function moteMaterial(): THREE.ShaderMaterial {
         float edge = min(p.y, uBox.y - p.y);
         vShow = step(fract(position.y * 13.7 + position.x), uShare) * clamp(edge * 1.5, 0.0, 1.0);
         vShow *= mix(1.0, smoothstep(0.1, 0.8, sin(uTime * (1.1 + own) + own * 97.0)), uBlinks);
+        vShow *= smoothstep(uClear, uClear + 3.5, length(p.xz - uHero));
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         gl_PointSize = uSize;
       }`,

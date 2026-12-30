@@ -5,11 +5,14 @@ import { seededRng } from "../util/rng";
 /** After a step the stones listen this long (s) before they cry again; after a wrong one, so long. */
 const LISTEN = 7;
 const HUSHED = 1.6;
+/** A carried flame that has suffered in the cold is as strong as ever after so long by a fire, or in calm (s). */
+const REKINDLES = 2.5;
 
 /**
  * What happened to the stage's secret this frame, for the session to announce:
  * - step: a site lit (value = sites lit so far), or the channel woke (value = 0);
- * - fail: a sequence was lit out of order (value 1: lit sites went out; 0: nothing was lit);
+ * - fail: a sequence was lit out of order (value 1: lit sites went out; 0: nothing was lit), or a carried
+ *   flame has gone out;
  * - keyDrop / key: the key fell where its keeper died / the hero picked it (or the thing to carry) up;
  * - sealed: the hero stands on a key site (or an empty home) without what it wants;
  * - cry: a stone cries like its animal (value = which site);
@@ -41,6 +44,8 @@ export class Secrets {
   keyX = 0;
   keyZ = 0;
   hasKey = false;
+  /** A carried flame: how strong it still burns (1: as ever, 0: it goes out). */
+  glow = 1;
   solved = false;
   /** Cries: the order they go in (sites), the one crying now (−1: none) and since when (s). */
   readonly order: number[] = [];
@@ -66,6 +71,7 @@ export class Secrets {
     this.keyDropped = false;
     this.keyOnGround = false;
     this.hasKey = false;
+    this.glow = 1;
     this.solved = false;
     this.crying = -1;
     this.cries = 0;
@@ -75,9 +81,23 @@ export class Secrets {
     if (def?.puzzle.kind === "cries") this.shuffle(sites, seed);
     if (def?.puzzle.kind === "carry") {
       this.keyDropped = true;
-      this.keyOnGround = true;
-      [this.keyX, this.keyZ] = def.puzzle.from;
+      this.layDown(def.puzzle.from);
     }
+  }
+
+  /** What is to be carried lies where it belongs. */
+  private layDown([x, z]: readonly [number, number]): void {
+    this.hasKey = false;
+    this.keyOnGround = true;
+    this.keyX = x;
+    this.keyZ = z;
+    this.glow = 1;
+  }
+
+  /** The hero carries fire. */
+  get torch(): boolean {
+    const p = this.def?.puzzle;
+    return this.hasKey && p?.kind === "carry" && p.flame !== undefined;
   }
 
   /** Sites lit so far. */
@@ -98,7 +118,8 @@ export class Secrets {
     this.emit("keyDrop", x, z, 0);
   }
 
-  update(dt: number, hx: number, hz: number): void {
+  /** `dt` seconds later, with the hero at (hx, hz); `cold`: out in a blizzard, with no fire near. */
+  update(dt: number, hx: number, hz: number, cold = false): void {
     const def = this.def;
     if (!def || this.solved) return;
     const p = def.puzzle;
@@ -173,6 +194,12 @@ export class Secrets {
           this.keyOnGround = false;
           this.hasKey = true;
           this.emit("key", hx, hz, 0);
+        } else if (this.hasKey && p.kind === "carry" && p.flame) {
+          this.glow = Math.min(1, this.glow + (cold ? -dt / p.flame : dt / REKINDLES));
+          if (this.glow <= 0) {
+            this.layDown(p.from);
+            this.emit("fail", hx, hz, 1);
+          }
         }
         const goal = p.kind === "key" ? p.site : p.home;
         const here = on(goal, p.radius) ? 0 : -1;

@@ -44,6 +44,8 @@ export interface HeroDef {
   raises?: true;
   /** 蓋牌: every upgrade draft has one more card, face down (progression.ts). */
   gambles?: true;
+  /** 連環引信: the fallen leave powder kegs (content/sapper.ts). */
+  kegs?: true;
   /** What the hero's own weapons deal (default 1). */
   weaponDamageMul?: number;
   /** 步步生花: the steps leave footprints, and a blade runs along them (see `DANCE`). */
@@ -174,19 +176,24 @@ export const HEROES = {
     dances: true,
     double: "林中走出另一位劍舞者，步伐與你一模一樣",
   },
-  // 2.0: their traits are still to come.
   sapper: {
     name: "爆破師",
     style: "爆破",
-    role: "走到哪裡炸到哪裡，火力驚人",
+    role: "把火藥桶踢進敵群，一桶接一桶炸開",
     unit: "demolition-master",
     emblem: "dwarf",
     weapon: "fireball",
-    maxHp: 140,
+    maxHp: 125,
     speed: 4.8,
-    trait: { name: "爆破", text: "（製作中）" },
+    trait: {
+      name: "連環引信",
+      text: "身邊每倒下 8 名敵人，就留下一桶火藥：撞上去會踢飛，碰到你的爆炸會引爆；一桶接一桶，越炸越狠",
+    },
     unlock: "sapper",
+    kegs: true,
+    double: "雪中走出另一位爆破師，手裡的引信已經點著",
   },
+  // 2.0: the trait is still to come.
   harpist: {
     name: "風琴師",
     style: "琴音",

@@ -153,9 +153,10 @@ export const MOUNT_SPECTACLES: Partial<Record<MountCue, Spectacle>> = {
     },
   },
   mountQuake: {
-    play(fx, x, z, r) {
-      fx.mark(MARK.shock, x, z, r, 0.4, TONES.holy, { from: 0.15, param: 0.08 });
-      fx.mark(MARK.cracks, x, z, r * 0.6, 0.8, TONES.holy, { alpha: 0.6 });
+    play(fx, x, z, r, who) {
+      const tone = toneFor(who);
+      fx.mark(MARK.shock, x, z, r, 0.4, tone, { from: 0.15, param: 0.08 });
+      fx.mark(MARK.cracks, x, z, r * 0.6, 0.8, tone, { alpha: 0.6 });
       fx.rim(STONE, 8, x, z, r * 0.4, 3.5, 5);
       fx.rim(DUST, 8, x, z, r * 0.6, 3, 0.8);
     },

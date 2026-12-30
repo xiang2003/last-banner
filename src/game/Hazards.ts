@@ -3,6 +3,7 @@ import { BALANCE } from "../content/balance";
 import type { Effects } from "../render/Effects";
 import type { Army } from "./army/Army";
 import type { Cues } from "./cues";
+import { FrostWorks } from "./enemies/bosses/frostWorks";
 import type { Hero } from "./Hero";
 import type { Pools } from "./Pools";
 
@@ -125,8 +126,15 @@ export interface Guest {
 }
 
 /** How a shot looks. */
-export const SHOT_LOOKS = ["orb", "arrow", "spine", "dart", "ring", "leaf"] as const;
+export const SHOT_LOOKS = ["orb", "arrow", "spine", "dart", "ring", "leaf", "axe", "icicle"] as const;
 export type EnemyShotLook = (typeof SHOT_LOOKS)[number];
+
+/** Where a shot goes on to when it has flown its range: a unit vector, and how far. */
+export interface Bounce {
+  dirX: number;
+  dirZ: number;
+  range: number;
+}
 
 export type HazardSpec = Partial<Omit<Hazard, "id" | "born" | "at" | "safe">> & {
   shape: HazardShape;
@@ -170,6 +178,10 @@ export class Hazards {
   readonly shotLook = new Uint8Array(MAX_SHOTS);
   /** The `uid` of whoever threw it (0: somebody who is not named). */
   private readonly shotBy = new Uint32Array(MAX_SHOTS);
+  /** Where it goes on to where its way ends, and how far (0: nowhere). */
+  private readonly shotOnX = new Float32Array(MAX_SHOTS);
+  private readonly shotOnZ = new Float32Array(MAX_SHOTS);
+  private readonly shotOn = new Float32Array(MAX_SHOTS);
   /** Rings on their way outward (read-only outside). */
   readonly waves: Wave[] = [];
   /** Somebody besides the hero and the army whom a blow may meet (降將). */
@@ -207,6 +219,11 @@ export class Hazards {
 
   /** Whose blows strike the crowd as well (鏡中之我). */
   crossfire: Crossfire | null = null;
+  /** Barrels, rods, totems: what the bosses of 霜嶺雪原 set up. */
+  readonly frost = new FrostWorks(this);
+  /** Is `update` going through its lists? And who has fallen meanwhile (`withdraw`)? */
+  private stepping = false;
+  private readonly leaving: number[] = [];
 
   /** Announce a strike landing after `warn` seconds. */
   strike(now: number, warn: number, damage: number, spec: HazardSpec): Hazard {
@@ -258,7 +275,7 @@ export class Hazards {
     color = 0xff6a7a,
     burn = 0,
     pool?: { radius: number; seconds: number },
-    { turn = 0, look = "orb" }: { turn?: number; look?: EnemyShotLook } = {},
+    { turn = 0, look = "orb", bounce }: { turn?: number; look?: EnemyShotLook; bounce?: Bounce } = {},
   ): void {
     if (this.shotCount >= MAX_SHOTS) return;
     this.cues?.emit("enemyShot", x, z);
@@ -278,6 +295,9 @@ export class Hazards {
     this.shotTurn[s] = turn;
     this.shotLook[s] = SHOT_LOOKS.indexOf(look);
     this.shotBy[s] = this.actor;
+    this.shotOnX[s] = bounce?.dirX ?? 0;
+    this.shotOnZ[s] = bounce?.dirZ ?? 0;
+    this.shotOn[s] = bounce?.range ?? 0;
   }
 
   /** True when a body of radius `r` at (px, pz) is inside hazard `h`. */
@@ -319,6 +339,7 @@ export class Hazards {
     harmful: boolean,
     effects?: Effects,
   ): void {
+    this.stepping = true;
     const hx = hero.position.x;
     const hz = hero.position.z;
     let slow = 1;
@@ -388,6 +409,10 @@ export class Hazards {
     }
     this.updateWaves(now, hero, army, harmful);
     this.updateShots(dt, now, hero, army, harmful);
+    if (this.frost.busy) this.frost.update(dt, now, hero, army, harmful);
+    this.stepping = false;
+    for (const uid of this.leaving) this.withdraw(uid);
+    this.leaving.length = 0;
   }
 
   /** Each body a ring passes over is struck once: when the front goes by. */
@@ -445,16 +470,26 @@ export class Hazards {
     }
   }
 
-  /** Boss `uid` fights no more: what it has announced does not come down. (Ground that burns burns on.) */
+  /**
+   * Boss `uid` fights no more: what it has announced does not come down. (Ground that burns burns on.) A blow
+   * that lands may well be somebody's end, by a barrel of his own or by the burst of a soldier it fells: what
+   * he had announced is taken back when that step is over, not out of the lists it is going through.
+   */
   withdraw(uid: number): void {
+    if (this.stepping) {
+      this.leaving.push(uid);
+      return;
+    }
     for (let k = this.list.length - 1; k >= 0; k--)
       if (this.list[k].by === uid && this.list[k].role !== "zone") this.release(k);
     for (let k = this.waves.length - 1; k >= 0; k--) if (this.waves[k].by === uid) this.waves.splice(k, 1);
+    this.frost.withdraw(uid);
   }
 
   clear(): void {
     for (let k = this.list.length - 1; k >= 0; k--) this.release(k);
     this.waves.length = 0;
+    this.frost.clear();
     this.shotCount = 0;
     this.heroPoison = 0;
     this.poisonAt = 0;
@@ -503,6 +538,14 @@ export class Hazards {
           }
         }
       }
+      if (!hit && this.shotLeft[s] <= 0 && this.shotOn[s] > 0) {
+        // It comes off the ice, and goes on another way.
+        this.shotDx[s] = this.shotOnX[s];
+        this.shotDz[s] = this.shotOnZ[s];
+        this.shotLeft[s] = this.shotOn[s];
+        this.shotOn[s] = 0;
+        this.cues?.emit("axeBounce", x, z, 0, Math.atan2(this.shotDz[s], this.shotDx[s]));
+      }
       if (hit || this.shotLeft[s] <= 0) {
         if (this.shotPool[s] > 0) {
           this.poison(now, this.shotPool[s], { shape: "circle", x, z, radius: this.shotPoolRadius[s] });
@@ -548,6 +591,9 @@ export class Hazards {
     this.shotTurn[s] = this.shotTurn[last];
     this.shotLook[s] = this.shotLook[last];
     this.shotBy[s] = this.shotBy[last];
+    this.shotOnX[s] = this.shotOnX[last];
+    this.shotOnZ[s] = this.shotOnZ[last];
+    this.shotOn[s] = this.shotOn[last];
   }
 
   /** Report a landed strike at its middle, sized by its reach. */

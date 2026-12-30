@@ -1,4 +1,4 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 import type { UnitSource } from "../assets/unitLoader";
 import { GENERAL, type GeneralId } from "../content/generals";
 import { DamageMeter } from "../game/DamageMeter";
@@ -6,6 +6,7 @@ import { Generals } from "../game/generals/Generals";
 import { Hazards } from "../game/Hazards";
 import type { MoveVector } from "../game/Input";
 import type { BlobShadows } from "../render/BlobShadows";
+import { FrostWorksView } from "../render/FrostWorksView";
 import { GeneralView } from "../render/GeneralView";
 import type { GiantParts, GiantShow } from "./GiantShows";
 
@@ -19,8 +20,12 @@ const STILL: MoveVector = { x: 0, z: 0 };
 /** 降將: he kneels, the hero takes his word, and he fights on their side for a while. */
 export class GeneralShow implements GiantShow {
   readonly holdsArmy = false;
+  readonly group = new THREE.Group();
   private readonly generals: Generals;
   private readonly view: GeneralView;
+  /** What some of them set up on the field. */
+  private readonly hazards = new Hazards();
+  private readonly works = new FrostWorksView(this.hazards.frost);
   private quiet = 0;
   private served = 0;
 
@@ -31,7 +36,7 @@ export class GeneralShow implements GiantShow {
   ) {
     this.generals = new Generals({
       ...parts,
-      hazards: new Hazards(),
+      hazards: this.hazards,
       meter: new DamageMeter(),
       chests: { has: () => true, take: () => undefined },
       tower: { inside: false, x: 0, z: 0, radius: 0 },
@@ -41,10 +46,7 @@ export class GeneralShow implements GiantShow {
     });
     this.view = new GeneralView(this.generals);
     this.view.add(id, source);
-  }
-
-  get group(): THREE.Group {
-    return this.view.group;
+    this.group.add(this.view.group, this.works.group);
   }
 
   /** Up to him while he kneels, and as it likes from then on. */
@@ -74,6 +76,9 @@ export class GeneralShow implements GiantShow {
     }
     generals.update(dt, now);
     this.view.update(now);
+    const { hero } = parts;
+    this.hazards.frost.update(dt, now, hero, undefined, false);
+    this.works.update(dt, now, hero.position.x, hero.position.z);
   }
 
   shade(shadows: BlobShadows, k: number): number {

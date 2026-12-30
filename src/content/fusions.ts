@@ -284,6 +284,34 @@ export const FUSIONS = {
       eliteMul: 0.7,
     },
   },
+  thunderShell: {
+    name: "震天雷",
+    needs: { weapons: ["fireball"], passive: "armor" },
+    text: "火藥裝進鐵殼，拋向最密集的敵群；落地一炸就彈向下一群，一次比一次更大更重，有敵人倒下就多彈一次，最後鐵殼迸裂，鐵片四射",
+    color: 0xffa03c,
+    stats: {
+      /** Its first burst; it is thrown so far, and is so long in the air (s). */
+      damage: 85,
+      radius: 2.8,
+      cooldown: 2.1,
+      range: 11,
+      flight: 0.55,
+      /** It goes off so often for certain, and once more for every burst that fells somebody, so often at most. */
+      sure: 3,
+      more: 2,
+      /** From one burst to the next: how far (m) and how long (s). */
+      leap: 3.6,
+      hop: 0.34,
+      /** Every burst is so much harder and wider than the one before, so many times at most. */
+      harder: 1.14,
+      wider: 1.07,
+      steps: 4,
+      eliteMul: 1.5,
+      /** Its iron flies so much farther than the last burst. */
+      shard: 80,
+      shardReach: 3.2,
+    },
+  },
 } as const satisfies Record<string, FusionDef>;
 
 export type FusionId = keyof typeof FUSIONS;

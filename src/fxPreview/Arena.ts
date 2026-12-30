@@ -40,14 +40,17 @@ import { Spectacles } from "../render/spectacles";
 import type { VatData } from "../render/vat";
 import { viewHeightFor } from "../render/viewFit";
 import { GeneralShow } from "./GeneralShow";
+import { KegShow } from "./KegShow";
 import { ColossusShow, MountShow, type GiantShow } from "./GiantShows";
 import { OmenShow } from "./OmenShow";
 import type { StageLight, WorldLight } from "../render/OmenView";
 import { RiftShow } from "./RiftShow";
 import { RivalShow } from "./RivalShow";
 import { SkyShow } from "./SkyShow";
+import { FrostShow } from "./FrostShow";
 import { PLOY_CAST, PloyShow } from "./PloyShow";
 import type { Beat, Show } from "./shows";
+import { BossShow, isLed } from "./BossShow";
 import { FoeShow, type FoeLook } from "./FoeShow";
 
 /** What the ground all battlefields of the page share is called in the scene. */
@@ -114,13 +117,15 @@ export class Arena {
   private readonly omen?: OmenShow;
   private readonly ploy?: PloyShow;
   private readonly giant?: GiantShow;
-  private readonly foe?: FoeShow | RivalShow;
+  private readonly foe?: FoeShow | BossShow | RivalShow;
   private readonly rift?: RiftShow;
   private readonly sky?: SkyShow;
+  private readonly frost?: FrostShow;
   private readonly risen?: Risen;
   private readonly dead?: RisenView;
   private readonly dance?: Dance;
   private readonly petals?: DancerView;
+  private readonly kegs?: KegShow;
   private readonly ctx: TurnContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
   private gear?: GearView;
@@ -147,9 +152,11 @@ export class Arena {
       },
     };
     this.hero = new Hero((show.hero && kit.heroes.get(show.hero)) ?? kit.hero, BALANCE.hero);
+    const [atX, atZ] = show.at ?? [0, 0];
+    this.hero.position.set(atX, 0, atZ);
     const look = show.foe && kit.foes.get(show.foe);
     const vats: Partial<Record<EnemyId, VatData>> = { skeleton: kit.enemy };
-    for (const id of [show.foe, ...(show.ploy ? PLOY_CAST : [])]) {
+    for (const id of [show.foe, ...(show.scene?.band ?? []), ...(show.ploy ? PLOY_CAST : [])]) {
       const vat = id && kit.foes.get(id)?.vat;
       if (vat) vats[id] = vat;
     }
@@ -161,6 +168,7 @@ export class Arena {
       this.omen?.omens.died(x, z, kind, i);
       this.ploy?.ploys.died(i);
       this.risen?.fell(x, z, i);
+      this.kegs?.fell(x, z, i);
       this.cues.emit("enemyDeath", x, z, 0, kind);
     };
     this.shadows = new BlobShadows(LILLIPUT.crowd + 40);
@@ -190,7 +198,7 @@ export class Arena {
       });
       const roster = new Roster();
       for (const id of show.soldiers) for (let k = 0; k < RECRUITS_FOR_THREE_STARS; k++) roster.recruit(id);
-      this.army.sync(roster, 0, 0);
+      this.army.sync(roster, atX, atZ);
       this.group.add(this.army.group);
       // They were here before the curtain rose.
       this.feel.clear();
@@ -221,6 +229,11 @@ export class Arena {
       this.sky = new SkyShow(show.sky, kit.world, kit.scenery);
       this.group.add(this.sky.group);
     }
+    if (show.frost) {
+      const { hero, swarm, army, cues } = this;
+      this.frost = new FrostShow(show.frost, { hero, swarm, army, cues });
+      this.group.add(this.frost.group);
+    }
     if (show.rift) {
       const { hero, swarm, cues } = this;
       const dreamer = show.foe && look ? { id: show.foe, look } : null;
@@ -228,7 +241,10 @@ export class Arena {
       this.group.add(this.rift.group);
     } else if (show.foe && look) {
       const { hero, swarm, effects, cues } = this;
-      this.foe = new FoeShow(show.foe, look, { hero, swarm, effects, cues });
+      const cast = { hero, swarm, effects, cues };
+      this.foe = isLed(show.foe)
+        ? new BossShow(show.foe, look, cast, show.scene?.left)
+        : new FoeShow(show.foe, look, cast, show.scene);
       this.group.add(this.foe.group);
     } else if (show.rival) {
       const { hero, swarm, effects, cues } = this;
@@ -251,6 +267,12 @@ export class Arena {
       this.petals = new DancerView(this.dance);
       this.group.add(this.petals.group);
     }
+    if (show.hero && heroDef(show.hero).kegs) {
+      const { hero, swarm, army, cues, effects } = this;
+      const baseHp = () => enemyHpAt(HP_AT);
+      this.kegs = new KegShow(show.hero, { hero, swarm, army, cues, effects, baseHp });
+      this.group.add(this.kegs.group);
+    }
     this.ctx = {
       swarm: this.swarm,
       effects: this.effects,
@@ -258,6 +280,7 @@ export class Arena {
         emit: (...moment) => {
           this.cues.emit(...moment);
           this.omen?.omens.heard(...moment);
+          this.kegs?.heard(...moment);
         },
       },
       heroX: 0,
@@ -281,7 +304,7 @@ export class Arena {
     for (let k = 0; k < show.crowd; k++) {
       const a = turn + k * 2.399963;
       const r = 2.4 + 3 * Math.sqrt((k + 0.5) / show.crowd);
-      this.swarm.spawnAt(Math.cos(a) * r, Math.sin(a) * r, this.crowdHp);
+      this.swarm.spawnAt(atX + Math.cos(a) * r, atZ + Math.sin(a) * r, this.crowdHp);
     }
   }
 
@@ -328,7 +351,8 @@ export class Arena {
     // Once round, and she stands still for her figure.
     if (dance && dance.loops.count > 0 && dance.phase !== "breath") move.x = move.z = 0;
     const way = omen?.steer(move, dt, now) ?? ploy?.steer(move) ?? giant?.steer(move) ?? rift?.steer(move);
-    hero.update(dt, way ?? move, now);
+    hero.update(dt, this.frost?.steer() ?? way ?? move, now);
+    this.frost?.slide(dt);
     ploy?.update(dt, now, enemyHpAt(HP_AT));
     const { x, z } = hero.position;
     this.refill(x, z);
@@ -356,6 +380,7 @@ export class Arena {
     this.dead?.update(now, false);
     dance?.update(dt, move);
     this.petals?.update(now, false);
+    this.kegs?.update(dt);
     // One piece after the other shines, as it does when it is at work.
     this.gear?.update(
       now,
@@ -370,6 +395,7 @@ export class Arena {
     this.follow.update(this.rift?.eye ?? this.sight(), dt);
     rift?.stage(this.camera.position.x);
     this.sky?.on(dt, x, z);
+    this.frost?.update(dt, now, this.sky?.hour ?? 0);
     this.placeShadows();
     this.sky?.off(this.kit.plain);
   }

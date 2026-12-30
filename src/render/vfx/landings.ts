@@ -15,6 +15,7 @@ const TONES: Record<Exclude<HazardLook, "plain">, Tone> = {
   holy: { deep: 0x8a3c10, base: 0xf0a020, bright: 0xffe078, hot: 0xfffbe0 },
   steel: { deep: 0x5a2030, base: 0xa8b4cc, bright: 0xe4ecfa, hot: 0xffffff },
   shadow: { deep: 0x280a34, base: 0x8428a8, bright: 0xd070f0, hot: 0xffdcff },
+  frost: { deep: 0x203a6c, base: 0x5a9cd8, bright: 0xb4e0fa, hot: 0xf0faff },
 };
 
 /** A bolt is gone before it is seen: a thin streak, never a white bar across the hero. */
@@ -111,6 +112,12 @@ export function land(fx: Effects, h: Hazard): void {
       for (const [x, z] of spots(h, 1.5, 6))
         fx.pillar(x, z, tone, 0.26, 0.5, 3.4, { delay: Math.random() * 0.1, alpha: 0.8 });
       fx.rise(glow(tone), 7, h.x, h.z, wide, 2.4);
+      break;
+    // Ice breaks out of the ground, and lies about in splinters.
+    case "frost":
+      for (const [x, z, a] of spots(h, 0.7, 10))
+        fx.spike(x, z, 0.35 + Math.random() * 0.4, a, tone, 0.5, false, Math.random() * 0.05);
+      fx.burst(chips(tone), 6, h.x, 0.2, h.z, 1.6 + wide, 3.4);
       break;
   }
 }

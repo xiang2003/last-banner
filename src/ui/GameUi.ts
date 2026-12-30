@@ -47,6 +47,8 @@ import { SynergyPanel } from "./SynergyPanel";
 import { TowerHud, towerTitle } from "./TowerHud";
 import { ColossusButton } from "./ColossusButton";
 import { OmenHud } from "./OmenHud";
+import { FrostHud } from "./FrostHud";
+import { BRAZIER } from "../content/lands/frost/icon";
 import { PloyHud } from "./PloyHud";
 import { RiftHud } from "./RiftHud";
 
@@ -116,7 +118,7 @@ interface DropPointer {
 /** A relic (or, with none, a chest) off screen: `dx`, `dy` CSS px from the screen centre, `d` away. */
 interface OffScreenDrop {
   key: string;
-  relic: RelicId | "gate" | "banner" | "rival" | "mount" | "general" | "rift" | null;
+  relic: RelicId | "gate" | "banner" | "rival" | "mount" | "general" | "rift" | "fire" | null;
   dx: number;
   dy: number;
   d: number;
@@ -126,7 +128,7 @@ const dropIcons = new Map<OffScreenDrop["relic"], string>();
 
 /** What else than a relic (or a chest) such an arrow points at: its icon and its name. */
 const SPOTS: Readonly<
-  Record<"gate" | "banner" | "rival" | "mount" | "general" | "rift", { art: PixelArt; name: string }>
+  Record<"gate" | "banner" | "rival" | "mount" | "general" | "rift" | "fire", { art: PixelArt; name: string }>
 > = {
   gate: { art: MENU_ICONS.tower, name: "通天塔" },
   banner: { art: TORN_FLAG, name: "殘旗" },
@@ -134,6 +136,7 @@ const SPOTS: Readonly<
   mount: { art: HORSESHOE, name: "坐騎" },
   general: { art: WHITE_FLAG, name: "降將" },
   rift: { art: RIFT_ICON, name: "異界裂縫" },
+  fire: { art: BRAZIER, name: "火盆" },
 };
 const isSpot = (relic: OffScreenDrop["relic"]): relic is keyof typeof SPOTS =>
   relic !== null && relic in SPOTS;
@@ -228,6 +231,7 @@ export class GameUi {
   private readonly omen: OmenHud;
   private readonly ploy: PloyHud;
   private readonly riftHud: RiftHud;
+  private readonly frostHud: FrostHud;
   private readonly colossus: ColossusButton;
   private readonly offerCard: GeneralCard;
   private generalRow: { tile: HTMLDivElement; fill: HTMLDivElement; status: HTMLSpanElement } | null = null;
@@ -383,6 +387,7 @@ export class GameUi {
     this.omen = new OmenHud(this.root, this.countdown, this.session);
     this.ploy = new PloyHud(this.root, this.countdown, this.session);
     this.riftHud = new RiftHud(this.root, this.countdown, this.session);
+    this.frostHud = new FrostHud(xp, this.session);
     this.offerCard = new GeneralCard(this.root, this.portraits);
     this.colossus = new ColossusButton(this.root, this.session);
 
@@ -528,7 +533,7 @@ export class GameUi {
       curses: s.curses,
       boons: s.boons,
       key: s.secrets.hasKey,
-      carried: s.secrets.def?.puzzle.kind === "carry" ? "banner" : "key",
+      carried: s.secrets.torch ? "flame" : s.secrets.def?.puzzle.kind === "carry" ? "banner" : "key",
     });
 
     this.updateArmy();
@@ -672,6 +677,7 @@ export class GameUi {
     this.omen.update();
     this.ploy.update();
     this.riftHud.update();
+    this.frostHud.update();
     this.colossus.update();
     this.offerCard.update(s.generals, s.challenge, s.state === "playing");
     this.updateBossPointers();
@@ -709,7 +715,8 @@ export class GameUi {
       Number(s.vendetta.pointed) +
       Number(s.mounts.kneeling !== null) +
       Number(s.generals.offer !== null) +
-      Number(s.rift.phase === "open");
+      Number(s.rift.phase === "open") +
+      Number(s.frost.refuge !== null);
     const drops = playing ? s.chests.count + s.relics.count + spots : 0;
     const aspect = window.innerWidth / window.innerHeight;
     const metres = viewHeightFor(aspect, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
@@ -769,7 +776,7 @@ export class GameUi {
     halfW: number,
     halfH: number,
   ): void {
-    const { chests, relics, hero, tower, legacy, vendetta, mounts, generals, rift } = this.session;
+    const { chests, relics, hero, tower, legacy, vendetta, mounts, generals, rift, frost } = this.session;
     const off: OffScreenDrop[] = [];
     /** Note thing `k` of `things` if it is off screen; `relic`: which one it is, if it is one. */
     const note = (
@@ -791,6 +798,9 @@ export class GameUi {
         note({ x: () => vendetta.x, z: () => vendetta.z, serial: () => 1 }, 0, "rival");
       if (rift.phase === "open")
         note({ x: () => rift.x, z: () => rift.z, serial: () => rift.past.length }, 0, "rift");
+      const { refuge } = frost;
+      if (refuge && !tower.inside)
+        note({ x: () => refuge.x, z: () => refuge.z, serial: () => frost.blizzard.blown }, 0, "fire");
       const beast = mounts.kneeling;
       if (beast) note({ x: () => beast.x, z: () => beast.z, serial: () => mounts.ridden.length }, 0, "mount");
       const { offer } = generals;

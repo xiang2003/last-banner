@@ -4,6 +4,7 @@ import { BALANCE } from "../content/balance";
 import type { EnemySwarm } from "../game/EnemySwarm";
 import type { Omens } from "../game/omens/Omens";
 import type { UnitSource } from "../assets/unitLoader";
+import { uploadUsed } from "../util/upload";
 import { Ball } from "../game/omens/ball";
 import { Echo } from "../game/omens/echo";
 import { Eclipse } from "../game/omens/eclipse";
@@ -507,7 +508,7 @@ export class OmenView {
     }
     eyes.geometry.setDrawRange(0, n / 3);
     eyes.material.uniforms.uAlpha.value = this.k;
-    upload(eyeAt, n);
+    uploadUsed(eyeAt, n);
   }
 
   /** 雙生命運: from chest to chest, brighter just after a blow has run down it. */
@@ -533,8 +534,8 @@ export class OmenView {
     }
     threads.geometry.setDrawRange(0, rule.count * 2);
     threads.material.opacity = 0.8 * this.k;
-    upload(threadAt, rule.count * 6);
-    upload(threadColor, rule.count * 6);
+    uploadUsed(threadAt, rule.count * 6);
+    uploadUsed(threadColor, rule.count * 6);
   }
 
   /** 黃金雨: each falls out of the sky, then lies there turning under a thread of light. */
@@ -608,13 +609,6 @@ export class OmenView {
 
 const SIDES = [-1, 1] as const;
 const ENDS = [0, 1] as const;
-
-/** Upload only the used part of a buffer. */
-function upload(attribute: THREE.BufferAttribute, floats: number): void {
-  attribute.clearUpdateRanges();
-  if (floats > 0) attribute.addUpdateRange(0, floats);
-  attribute.needsUpdate = true;
-}
 
 function ringMaterial(): THREE.ShaderMaterial {
   return overlay({

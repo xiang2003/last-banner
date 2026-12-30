@@ -4,6 +4,10 @@ import { type EnemyShotLook, type Hazards, SHOT_LOOKS, type Thrown, type Wave } 
 import { HOSTILE_FX, HOSTILE_ORDER } from "./teamColor";
 
 const SHOT_HEIGHT = 0.9;
+/** An axe slides over the ground. */
+const SLIDE_HEIGHT = 0.16;
+/** What turns about itself as it flies. */
+const SPINNING: ReadonlySet<EnemyShotLook> = new Set<EnemyShotLook>(["dart", "leaf", "axe"]);
 const GROUND_Y = 0.04;
 const MOST = 96;
 /** A thrown thing is seen for its last so many seconds, and rises so high for every metre it flies. */
@@ -59,6 +63,20 @@ const BODIES: Record<Body, () => [body: THREE.BufferGeometry, glow: THREE.Buffer
     ),
     new THREE.CircleGeometry(0.42, 7).scale(1.25, 0.75, 1).rotateX(-Math.PI / 2),
   ],
+  // Flat on the ice: a haft, and a blade to either side of its head.
+  axe: () => [
+    join(
+      rod(0.95, 0.07),
+      new THREE.CylinderGeometry(0.34, 0.34, 0.06, 7, 1, false, 0.5, Math.PI - 1).translate(0.3, 0, 0.02),
+      new THREE.CylinderGeometry(0.34, 0.34, 0.06, 7, 1, false, Math.PI + 0.5, Math.PI - 1).translate(
+        0.3,
+        0,
+        -0.02,
+      ),
+    ),
+    new THREE.CylinderGeometry(0.62, 0.62, 0.04, 14),
+  ],
+  icicle: () => [cone(0.11, 0.62, 4), join(cone(0.22, 0.8, 4), tail(0.8, 0.13))],
   flask: () => [
     join(new THREE.SphereGeometry(0.2, 7, 5), rod(0.24, 0.12).translate(0.22, 0, 0)),
     new THREE.SphereGeometry(0.34, 7, 5),
@@ -140,8 +158,9 @@ export class EnemyShots {
     for (let s = 0; s < hazards.shotCount; s++) {
       const look = SHOT_LOOKS[hazards.shotLook[s]];
       const heading = Math.atan2(hazards.shotDz[s], hazards.shotDx[s]);
-      const yaw = look === "dart" || look === "leaf" ? now * SPIN + s : -heading;
-      this.fly(look, hazards.shotX[s], SHOT_HEIGHT, hazards.shotZ[s], yaw, 0, hazards.shotColor[s]);
+      const yaw = SPINNING.has(look) ? now * SPIN + s : -heading;
+      const y = look === "axe" ? SLIDE_HEIGHT : SHOT_HEIGHT;
+      this.fly(look, hazards.shotX[s], y, hazards.shotZ[s], yaw, 0, hazards.shotColor[s]);
     }
     for (const h of hazards.list) {
       if (h.role !== "strike" || h.unseen) continue;

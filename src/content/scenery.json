@@ -4,7 +4,8 @@
     "trees-pack/Birch_Bark": [0.42, 0.41, 0.38],
     "trees-pack/Tree_Leaves": [0.05, 0.08, 0.035],
     "trees-pack/Birch_Leaves": [0.08, 0.1, 0.03],
-    "trees-pack/Pine_Leaves": [0.03, 0.06, 0.035]
+    "trees-pack/Pine_Leaves": [0.03, 0.06, 0.035],
+    "nature-pack/Snow": [0.56, 0.63, 0.72]
   },
   "models": [
     "trees-pack/DeadTree_1",

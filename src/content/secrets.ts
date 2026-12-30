@@ -29,8 +29,11 @@ export type Puzzle =
    * Without the key the site only says it is sealed.
    */
   | { kind: "key"; dropFrom: EnemyId; site: Spot; radius: number; pickup: number }
-  /** Something lies at `from` from the start; carry it to the site `home` (near the start). */
-  | { kind: "carry"; from: Spot; home: Spot; radius: number; pickup: number }
+  /**
+   * Something lies at `from` from the start; carry it to the site `home` (near the start). `flame`: it is
+   * fire, which goes out once it has been in a blizzard's cold for so long (s) and then burns at `from` again.
+   */
+  | { kind: "carry"; from: Spot; home: Spot; radius: number; pickup: number; flame?: number }
   /**
    * Stones that cry like animals one after the other while the hero is within `hear` of them, `gap` seconds
    * apart, over again after `pause`: they want to be walked in that order, which is another in every run.
@@ -49,7 +52,13 @@ export type Puzzle =
 export type Clue = "compass" | "trail" | "fireflies" | "glow";
 
 export type BoonId =
-  "soulLantern" | "magmaHeart" | "runeResonance" | "angelWings" | "bannerHome" | "forestFriend";
+  | "soulLantern"
+  | "magmaHeart"
+  | "runeResonance"
+  | "angelWings"
+  | "bannerHome"
+  | "forestFriend"
+  | "undyingEmber";
 
 export interface BoonDef {
   name: string;
@@ -71,12 +80,15 @@ export const BOON = {
   bannerHome: { captureMul: 2, weaponDamage: 0.2 },
   /** 森林之友: a white stag runs through the crowd (game/forest/ForestFriend). */
   forestFriend: { every: 20, speed: 15, length: 24, width: 1.5, strike: 3, toss: 2.6, air: 0.45, daze: 0.8 },
+  /** 不滅火種: no cold reaches the hero, and whoever comes near him burns, every `every` seconds. */
+  undyingEmber: { every: 0.6, radius: 2.6, damage: 7, perMinute: 1 },
 } as const satisfies Record<BoonId, object>;
 
 const L = BOON.soulLantern;
 const M = BOON.magmaHeart;
 const W = BOON.angelWings;
 const B = BOON.bannerHome;
+const E = BOON.undyingEmber;
 
 export const BOONS: Readonly<Record<BoonId, BoonDef>> = {
   soulLantern: {
@@ -103,6 +115,10 @@ export const BOONS: Readonly<Record<BoonId, BoonDef>> = {
     name: "森林之友",
     text: `每 ${BOON.forestFriend.every} 秒，一頭白鹿從最密的敵群中奔過，把擋路的敵人頂飛`,
   },
+  undyingEmber: {
+    name: "不滅火種",
+    text: `風雪不侵，路過的火盆自己點燃；${E.radius} 公尺內的敵人不斷受到 ${E.damage} 點灼燒（每分鐘 +${E.perMinute}）`,
+  },
 };
 
 /** War merit for finding a secret the first time. */
@@ -115,7 +131,7 @@ export type SecretId =
   | "heavenReliquary"
   | "citadelStandard"
   | "forestAltars"
-  | "frostAltars";
+  | "frostFlame";
 
 export interface SecretDef {
   id: SecretId;

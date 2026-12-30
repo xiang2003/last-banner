@@ -3,6 +3,8 @@ import type { SecretDef, Spot } from "../content/secrets";
 import { secretSites } from "../content/secrets";
 import type { Secrets } from "../game/Secrets";
 import { cryingStone, type CryingStone } from "./forest/cryingStones";
+import { CarriedFlame, flameSite } from "./frost/carriedFlame";
+import { cinder } from "./frost/shapes";
 
 const FIREFLIES = 8;
 const GLINTS = 4;
@@ -82,6 +84,8 @@ export class SecretView {
   private readonly key: THREE.Group;
   /** The old banner of 淪陷王城, lying in wait or on the hero's back. */
   private readonly flag: THREE.Group;
+  /** The flame of 霜嶺雪原, wherever it is. */
+  private readonly flame = new CarriedFlame();
   private readonly lantern: THREE.Mesh;
 
   constructor(private readonly secrets: Secrets) {
@@ -154,7 +158,8 @@ export class SecretView {
       });
     }
     const carry = p.kind === "carry";
-    this.flag.visible = carry && (s.keyOnGround || s.hasKey);
+    this.flame.show(s, carry && p.flame ? p.home : null, hx, hz, now);
+    this.flag.visible = carry && !p.flame && (s.keyOnGround || s.hasKey);
     if (this.flag.visible) {
       // Leaning in the ground, or upright on the hero's back.
       if (s.hasKey) this.flag.position.set(hx - 0.25, 0.5, hz - 0.25);
@@ -191,7 +196,8 @@ export class SecretView {
     this.group.clear();
     for (const child of old) {
       // The key, the old banner and the lantern are kept for every stage.
-      if (child === this.key || child === this.flag || child === this.lantern) continue;
+      if (child === this.key || child === this.flag || child === this.lantern || child === this.flame.object)
+        continue;
       child.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
@@ -205,7 +211,8 @@ export class SecretView {
     this.motes = [];
     this.glints = [];
     this.progress = null;
-    this.group.add(this.key, this.flag, this.lantern);
+    this.group.add(this.key, this.flag, this.lantern, this.flame.object);
+    this.flame.object.visible = false;
     if (!def) return;
     const p = def.puzzle;
     secretSites(def).forEach(([x, z], k) => {
@@ -333,6 +340,7 @@ export class SecretView {
       case "carry": {
         // First the empty socket near the start, then the mound the old banner stands in.
         const home = k === 0;
+        if (def.puzzle.flame) return { x, z, ...flameSite(root, home, def.color) };
         const stone = new THREE.Mesh(
           home
             ? new THREE.CylinderGeometry(0.4, 0.55, 0.35, 8)
@@ -376,6 +384,7 @@ export class SecretView {
   private trail(def: SecretDef): void {
     // The old banner's embers lead to it alone, not back to its socket.
     const sites = def.puzzle.kind === "carry" ? [def.puzzle.from] : secretSites(def);
+    const burns = def.puzzle.kind === "carry" && def.puzzle.flame !== undefined;
     const cx = sites.reduce((s, p) => s + p[0], 0) / sites.length;
     const cz = sites.reduce((s, p) => s + p[1], 0) / sites.length;
     const dist = Math.hypot(cx, cz);
@@ -386,7 +395,7 @@ export class SecretView {
       const side = Math.sin(k * 2.7) * 0.9;
       const speck = new THREE.Mesh(
         flat(new THREE.CircleGeometry(0.12 + 0.05 * (k % 3), 6)),
-        glow(def.color, 0.6),
+        burns ? cinder(def.color, 0.6) : glow(def.color, 0.6),
       );
       speck.position.set(dx * d - dz * side, 0.03, dz * d + dx * side);
       this.specks.push(speck);

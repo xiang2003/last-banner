@@ -6,6 +6,7 @@ import { STAGES, type Stage, type StageId } from "../content/stages";
 import { seededRng, type Rng } from "../util/rng";
 import type { Banners } from "./Banners";
 import type { Brambles } from "./forest/Brambles";
+import type { Frost } from "./frost/Frost";
 import type { Eldertrees } from "./forest/Eldertrees";
 import type { Cues } from "./cues";
 import type { EnemySwarm } from "./EnemySwarm";
@@ -29,6 +30,7 @@ export interface LegacyField {
   readonly banners: Banners;
   readonly eldertrees?: Eldertrees;
   readonly brambles?: Brambles;
+  readonly frost?: Frost;
   /** An elite has come (it gets a health bar and a pointer). */
   met(enemy: EnemyId, uid: number): void;
   announce(text: string): void;
@@ -50,7 +52,10 @@ const isElite = (def: EnemyDef): boolean => def.elite === true && !def.boss;
 
 /** How far (x, z) is from the edge of the nearest fixed thing on `stageId`'s field (m), up to `far`. */
 export function clearanceAt(
-  field: Pick<LegacyField, "eruptions" | "pools" | "pillars" | "banners" | "eldertrees" | "brambles">,
+  field: Pick<
+    LegacyField,
+    "eruptions" | "pools" | "pillars" | "banners" | "eldertrees" | "brambles" | "frost"
+  >,
   stageId: StageId,
   x: number,
   z: number,
@@ -69,6 +74,9 @@ export function clearanceAt(
   field.banners.forEachBanner(x, z, reach, (bx, bz) => near(bx, bz));
   field.eldertrees?.forEachTree(x, z, reach, (tx, tz) => near(tx, tz, 1));
   field.brambles?.forEachBush(x, z, reach, (bx, bz) => near(bx, bz, 0.5));
+  field.frost?.fires.forEachFire(x, z, reach, (fx, fz) => near(fx, fz, 1));
+  // (A lake reaches farther than a tree: its middle is looked for that much farther off.)
+  field.frost?.ice.forEachLake(x, z, reach + 7, near);
   return clear;
 }
 

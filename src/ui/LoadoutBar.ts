@@ -62,8 +62,8 @@ export interface LoadoutInput {
   boons?: readonly BoonId[];
   /** Carrying a secret's key. */
   key?: boolean;
-  /** What is carried is a banner, not a key (淪陷王城). */
-  carried?: "key" | "banner";
+  /** What is carried is a banner, not a key (淪陷王城), or fire (霜嶺雪原). */
+  carried?: "key" | "banner" | "flame";
 }
 
 /** What a weapon has become, or how far it is. */
@@ -147,6 +147,8 @@ export function loadoutView(input: LoadoutInput): LoadoutView {
   }));
   if (input.key && input.carried === "banner")
     boons.push({ text: "舊旗", title: "無主的舊旗\n它想回到出發的地方：跟著金色的光點走" });
+  else if (input.key && input.carried === "flame")
+    boons.push({ text: "不滅火", title: "千年不滅火\n把它放上起點旁的祭壇；在暴風雪裡太久，它就會熄" });
   else if (input.key) boons.push({ text: "鑰匙", title: "金鑰匙\n它在指引某處：跟著金色的光點走" });
   return { weapons, passives, extras, boons };
 }

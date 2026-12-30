@@ -1,9 +1,10 @@
 import { MOVES, type GeneralId } from "../../content/generals";
 import type { Giant } from "../colossus/greatMoves";
 import type { EnemySwarm } from "../EnemySwarm";
+import type { Hazards } from "../Hazards";
 import { biggest, densest, segmentDistance } from "../weapons/evolved/targeting";
 import { starDance } from "./bladeDancer";
-import { charges } from "./demolitionMaster";
+import { chain } from "./demolitionMaster";
 
 /** A general as his great moves see him. */
 export interface Captain extends Omit<Giant, "leap"> {
@@ -12,6 +13,8 @@ export interface Captain extends Omit<Giant, "leap"> {
    * he is there. Says where that will be.
    */
   rush(x: number, z: number, seconds: number, high: number, end?: () => void): { x: number; z: number };
+  /** Where what he sets up on the field stands. */
+  readonly field: Pick<Hazards, "frost">;
 }
 
 const heading = (dx: number, dz: number) => Math.atan2(dz, dx);
@@ -119,5 +122,5 @@ export const GENERAL_MOVES: Readonly<Record<GeneralId, (g: Captain) => void>> = 
   avenger: swords,
   ogreMercenary: stamps,
   bladeDancer: starDance,
-  demolitionMaster: charges,
+  demolitionMaster: chain,
 };

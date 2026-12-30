@@ -11,7 +11,12 @@ import { ENEMIES, type EnemyId } from "../content/enemies";
 import { GEAR_IDS, GEAR_SLOTS, gearDef, QUALITIES, type Quality, type WornGear } from "../content/gear";
 import { GEAR_ICONS } from "../content/gearIcons";
 import { ENEMY_ARTS, type Art, type ArtKind } from "../content/enemyArts";
+import type { FoeScene } from "./FoeShow";
 import { FOREST_CROWD_SHOWS } from "./forestShows";
+import { FROST_BOSS_SHOWS } from "./frostBossShows";
+import { FROST_CROWD_SHOWS } from "./frostCrowdShows";
+import type { FrostPlay } from "./FrostShow";
+import { FROST_LAND_SHOWS } from "./frostLandShows";
 import { GENERAL_ICONS } from "../content/generalIcons";
 import { GENERAL_IDS, generalName, GENERALS, WHITE_FLAG, type GeneralId } from "../content/generals";
 import { HORSESHOE, MOUNT_IDS, mountName, MOUNTS, type MountId } from "../content/mounts";
@@ -24,6 +29,7 @@ import { RIFT_IDS, RIFTS, type RiftId } from "../content/rifts";
 import { stageEnemies } from "../content/stageEnemies";
 import { STAGE_IDS, STAGES, type StageId } from "../content/stages";
 import { FOREST_NIGHT } from "../content/lands/forest/land";
+import { SNOW_PEAK } from "../content/lands/frost/icon";
 import { FROST_NIGHT } from "../content/lands/frost/land";
 import { MENU_ICONS } from "../content/menuIcons";
 import { RELICS } from "../content/relics";
@@ -66,6 +72,10 @@ export interface Show {
   turn?: TurnId;
   /** The battlefield whose evening, night and morning go by here. */
   sky?: StageId;
+  /** What 霜嶺雪原's own land does here. */
+  frost?: FrostPlay;
+  /** Where on it the hero stands (its middle, unless said). */
+  at?: readonly [x: number, z: number];
   /** An omen that holds here, over and over (it needs soldiers too). */
   omen?: OmenId;
   /** A stratagem the hero sees through, over and over (it needs soldiers too). */
@@ -82,6 +92,8 @@ export interface Show {
   rift?: RiftId;
   /** An enemy that attacks the hero, over and over (or, in a rift, the one who dreams it). */
   foe?: EnemyId;
+  /** …and how, if there is more to it than one who comes on and strikes. */
+  scene?: FoeScene;
   /** 宿敵, who goes for the hero with what he took from them. */
   rival?: Rival;
   /** 裝備 the hero wears. */
@@ -360,8 +372,8 @@ function fusionShow(id: FusionId): Show {
 }
 
 /** A hero with the weapon they start with. */
-function heroShow(id: HeroId): Show {
-  const { name, trait, weapon, raises, dances } = heroDef(id);
+export function heroShow(id: HeroId): Show {
+  const { name, trait, weapon, raises, dances, kegs } = heroDef(id);
   return {
     id: `hero-${id}`,
     name: `${name}・${trait.name}`,
@@ -370,9 +382,9 @@ function heroShow(id: HeroId): Show {
     hero: id,
     weapon: { id: weapon },
     soldiers: ["footman"],
-    // Many have to fall, and near him, before anyone gets up again.
-    crowd: raises ? 38 : CROWD,
-    tough: raises ? 0.12 : 1,
+    // Many have to fall, and near him, before anyone gets up again or leaves a powder keg.
+    crowd: raises || kegs ? 38 : CROWD,
+    tough: raises || kegs ? 0.12 : 1,
     // One round is what her chain closes in.
     runs: dances ? 1.55 : !raises,
   };
@@ -529,12 +541,17 @@ const ANSWERS: Record<ArtKind, string> = {
   crescent: "箭雨落在你背後，截斷退路：別往後跑，迎上去或站定。",
   leap: "從人群上方躍來，落在圈裡：離開那幾個圈，趁牠轉身時反擊。",
   roots: "樹根沿著地面蜿蜒竄來：看它彎向哪邊，往另一邊讓。",
+  bounce: "斧頭貼冰滑來，到底會折向一次：兩條線都畫在地上，站到線外。",
 };
 
-/** The attacks of everybody who is met on some battlefield. */
+/** 霜嶺雪原's crowd has cards of its own, once that battlefield can be met. */
+const FROST_FOES = STAGE_IDS.includes("frost") ? FROST_CROWD_SHOWS : [];
+const OWN_CARDS = new Set(FROST_CROWD_SHOWS.map(({ foe }) => foe));
+
+/** The attacks of everybody who is met on some battlefield, and has no card of its own. */
 function foeArts(): [EnemyId, Art][] {
   const met = new Set(STAGE_IDS.flatMap((id) => [...stageEnemies(id)]));
-  return (Object.entries(ENEMY_ARTS) as [EnemyId, Art][]).filter(([id]) => met.has(id));
+  return (Object.entries(ENEMY_ARTS) as [EnemyId, Art][]).filter(([id]) => met.has(id) && !OWN_CARDS.has(id));
 }
 
 function foeShow([id, art]: [EnemyId, Art]): Show {
@@ -615,6 +632,16 @@ export function sections(): Section[] {
     { id: "gear", name: "裝備", icon: GEAR_ICONS.unyielding, shows: QUALITIES.map(outfitShow) },
     TURNED_SKILLS,
     { id: "skies", name: "天色", icon: MENU_ICONS.moon, shows: STAGE_IDS.map(skyShow) },
+    ...(STAGE_IDS.includes("frost")
+      ? [
+          {
+            id: "frost",
+            name: STAGES.frost.name,
+            icon: SNOW_PEAK,
+            shows: [...FROST_LAND_SHOWS, ...FROST_BOSS_SHOWS],
+          },
+        ]
+      : []),
     { id: "omens", name: "天降異象", icon: OMEN_ICONS.eclipse, shows: OMEN_IDS.map(omenShow) },
     {
       id: "ploys",
@@ -627,7 +654,7 @@ export function sections(): Section[] {
       id: "foes",
       name: "敵人的招式",
       icon: HUD_ICONS.skull,
-      shows: [...foeArts().map(foeShow), ...FOREST_CROWD_SHOWS],
+      shows: [...foeArts().map(foeShow), ...FOREST_CROWD_SHOWS, ...FROST_FOES],
     },
     {
       id: "rivals",

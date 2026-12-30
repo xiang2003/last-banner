@@ -261,7 +261,7 @@ export class StageSelect {
     const ranks = this.progress.rankOpen(id);
     const endlessOpen = this.progress.endlessOpen(id);
     if (ranks === 0 && !endlessOpen) {
-      el(side, "div", "pick-text", "擊敗首領後，開啟下一個戰場，以及這裡的無盡模式與戰旗階級。");
+      el(side, "div", "pick-text", firstWinText(id));
       return;
     }
     const { mode } = this;
@@ -285,6 +285,12 @@ export class StageSelect {
     loop.disabled = !endlessOpen;
     for (const line of modeText(mode)) el(side, "div", "pick-text", line);
   }
+}
+
+/** What the first win on battlefield `id` brings: the last of them opens no other. */
+export function firstWinText(id: StageId): string {
+  const onward = STAGE_IDS.some((next) => stageDef(next).after?.includes(id));
+  return `擊敗首領後，開啟${onward ? "下一個戰場，以及" : ""}這裡的無盡模式與戰旗階級。`;
 }
 
 /** What the picked ways to fight a stage again mean, a line each. */
