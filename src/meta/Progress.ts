@@ -32,6 +32,7 @@ import {
   type Cost,
   type GearId,
   type GearSlot,
+  type WornGear,
 } from "../content/gear";
 import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes";
 import { MAX_RANK, RANKS, RANK_MERIT } from "../content/ranks";
@@ -44,6 +45,7 @@ import { OMEN_IDS, type OmenId } from "../content/omens";
 import { SECRETS, SECRET_IDS, SECRET_MERIT, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, LAST_STAGE, STAGE_IDS, stageDef, type StageId } from "../content/stages";
 import { ARENA, VOW_IDS, type VowId } from "../content/arena";
+import { DEN, type Prize, type TableId } from "../content/den";
 import { THRONE } from "../content/throne";
 import { MARCH } from "../content/march";
 import { LESSON_IDS, type LessonId } from "../content/tutorial";
@@ -77,6 +79,7 @@ import { dayKey } from "../content/daily";
 import { bookThrone, newThrone, readThrone, type ThroneBook, type ThroneOutcome } from "./throne";
 import { bookMarch, newMarches, readMarches, type MarchBook, type MarchOutcome } from "./march";
 import { bookPloys, newPloys, readPloys, type PloyBook } from "./ploys";
+import { bookStake, bookWin, newDen, readDen, unpack, type DenBook, type Luck, type Payout } from "./den";
 import { bannerFor, newHeraldry, readHeraldry, type Heraldry } from "./heraldry";
 import {
   SWAP_MERIT,
@@ -187,6 +190,8 @@ export interface SaveData {
   throne: ThroneBook;
   /** 旗幟工坊: the banners sewn there. */
   heraldry: Heraldry;
+  /** 賭坊: its tables, the chest, and how the luck has been. */
+  den: DenBook;
 }
 
 /** The most stars and the highest count in one of 異界裂縫's worlds. */
@@ -248,6 +253,7 @@ export function emptySave(): SaveData {
     arena: newArena(),
     throne: newThrone(),
     heraldry: newHeraldry(),
+    den: newDen(),
   };
 }
 
@@ -362,6 +368,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.arena = readArena(data.arena);
   save.throne = readThrone(data.throne);
   save.heraldry = readHeraldry(data.heraldry);
+  save.den = readDen(data.den);
   if (typeof data.mode === "string") save.mode = data.mode;
   const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
   if (daily) {
@@ -403,7 +410,8 @@ export interface MeritLine {
 /**
  * The merit a run earns, line by line. `firstWin`: no earlier run beat the stage (or came to the end of a
  * march, or won the ring). A tougher stage adds a bonus line on top, and so do a march, wherever it ended,
- * and every vow taken into the ring.
+ * every vow taken into the ring, curses, banners and gear: each a share of what the run itself was worth.
+ * (They add up; multiplied with one another they came to twenty times that.)
  */
 export function meritFor(report: RunReport, firstWin: boolean): MeritLine[] {
   const lines: MeritLine[] = [
@@ -414,34 +422,17 @@ export function meritFor(report: RunReport, firstWin: boolean): MeritLine[] {
   ];
   if (report.won) lines.push({ label: "通關", amount: MERIT.victory });
   if (report.won && firstWin) lines.push({ label: "首次通關", amount: MERIT.firstVictory });
-  // Endless mode's curses: each one taken adds a share of what the run earned.
-  if (report.curses > 0) {
-    const sum = lines.reduce((total, l) => total + l.amount, 0);
-    const amount = Math.floor(sum * CORRUPTION.merit * report.curses);
-    lines.push({ label: `腐化 ×${report.curses}`, amount });
-  }
-  if (report.rank > 0) {
-    const sum = lines.reduce((total, l) => total + l.amount, 0);
-    lines.push({
-      label: `戰旗${RANKS[report.rank - 1].name}`,
-      amount: Math.floor(sum * RANK_MERIT * report.rank),
-    });
-  }
-  const { arena } = report;
-  if (arena && arena.vows.length > 0) {
-    const sum = lines.reduce((total, l) => total + l.amount, 0);
-    const amount = Math.floor(sum * ARENA.vowMerit * arena.vows.length);
-    lines.push({ label: `自縛 ×${arena.vows.length}`, amount });
-  }
-  const mul = report.march ? MARCH.merit : arena ? 1 : stageDef(report.stage).meritMul;
-  if (mul !== 1) {
-    const sum = lines.reduce((total, l) => total + l.amount, 0);
-    lines.push({ label: report.march ? "遠征加成" : "戰場加成", amount: Math.floor(sum * (mul - 1)) });
-  }
-  if (report.spoils) {
-    const sum = lines.reduce((total, l) => total + l.amount, 0);
-    lines.push({ label: "裝備詞墜", amount: Math.floor(sum * report.spoils) });
-  }
+  const base = lines.reduce((total, l) => total + l.amount, 0);
+  const more = (label: string, share: number) => {
+    if (share > 0) lines.push({ label, amount: Math.floor(base * share) });
+  };
+  const { arena, curses, rank, march, spoils } = report;
+  more(`腐化 ×${curses}`, CORRUPTION.merit * curses);
+  if (rank > 0) more(`戰旗${RANKS[rank - 1].name}`, RANK_MERIT * rank);
+  if (arena) more(`自縛 ×${arena.vows.length}`, ARENA.vowMerit * arena.vows.length);
+  const mul = march ? MARCH.merit : arena ? 1 : stageDef(report.stage).meritMul;
+  more(march ? "遠征加成" : "戰場加成", mul - 1);
+  more("裝備詞墜", spoils ?? 0);
   return lines.filter((l) => l.amount > 0);
 }
 
@@ -747,11 +738,11 @@ export class Progress {
     return lines;
   }
 
-  /** The achievements this save (with `run` just booked into it) newly reaches. */
-  private reachAchievements(run: RunReport): readonly Achievement[] {
+  /** The achievements this save (with `run` just booked into it; null: nothing but the camp) newly reaches. */
+  private reachAchievements(run: RunReport | null): readonly Achievement[] {
     const have = new Set(this.data.achievements);
     // (On the throne it was the bot who played the hero: none of his feats are the player's.)
-    const night = run.throne !== undefined;
+    const night = run?.throne !== undefined;
     const reached = ACHIEVEMENTS.filter(
       (a) => (a.night ?? false) === night && !have.has(a.id) && a.count(this.data, run) >= a.goal,
     );
@@ -879,6 +870,72 @@ export class Progress {
     forge.core += core;
     this.save();
     return true;
+  }
+
+  /** Whether the masked man has put up his tent in the camp. */
+  get denOpen(): boolean {
+    return this.data.cleared.length >= DEN.opensAfter;
+  }
+
+  /** What putting up the next table costs (戰功); null once they are all there. */
+  get denCost(): number | null {
+    return DEN.levels[this.data.den.level - 1] ?? null;
+  }
+
+  raiseDen(): boolean {
+    const cost = this.denCost;
+    if (cost === null || cost > this.data.merit) return false;
+    this.data.merit -= cost;
+    this.data.den.level++;
+    this.save();
+    return true;
+  }
+
+  /** Whether a round at this stake is on the house: the first small one of the day. */
+  denTreats(stake: number): boolean {
+    return stake <= DEN.treat && this.data.den.treated !== dayKey(new Date());
+  }
+
+  /** Sit down at `table` with this stake; it is gone at once. False: there is not enough 戰功. */
+  stakeDen(table: TableId, stake: number, prize: Prize): boolean {
+    const { data } = this;
+    const { den } = data;
+    const treat = this.denTreats(stake);
+    if (!treat && stake > data.merit) return false;
+    if (treat) den.treated = dayKey(new Date());
+    else data.merit -= stake;
+    bookStake(den, table, stake, prize);
+    this.save();
+    return true;
+  }
+
+  /** A round is over that was worth `worth` (戰功) for `stake`: what it is paid in, and feats newly reached. */
+  payDen(
+    prize: Prize,
+    stake: number,
+    worth: number,
+    luck?: Partial<Luck>,
+  ): Payout & { feats: readonly Achievement[] } {
+    const { data } = this;
+    const paid = bookWin(data.den, prize, stake, worth, luck);
+    data.merit += paid.merit;
+    data.forge.iron += paid.iron;
+    data.forge.core += paid.core;
+    // (What is reached in the camp is paid there: no run comes along to book it.)
+    const feats = this.reachAchievements(null);
+    data.merit += feats.reduce((sum, a) => sum + a.merit, 0);
+    this.save();
+    return { ...paid, feats };
+  }
+
+  /** Open the den's chest: the piece, and whether there was room for it. Null: too little is in it. */
+  openDenChest(rng: Rng = Math.random): { piece: WornGear; kept: boolean } | null {
+    const { den, forge, cleared } = this.data;
+    const piece = unpack(den, rng, openFactions(cleared));
+    if (!piece) return null;
+    const kept = keepPiece(forge, piece) !== null;
+    this.save();
+    return { piece, kept };
   }
 
   /** The banner `hero` carries, as a code (null: the plain cloth in the hero's own colour). */

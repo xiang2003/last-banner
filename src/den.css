@@ -1,0 +1,831 @@
+/* 賭坊: a world of its own behind it; a bar on top, and all that is asked beside the picture (or below it). */
+.den {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.den-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: calc(var(--edge-top) + 12px) calc(var(--edge-right) + 16px) 8px calc(var(--edge-left) + 16px);
+  background: linear-gradient(180deg, rgb(10 6 14 / 0.78), transparent);
+}
+
+/* The picture itself, for a finger. */
+.den-field {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.den-top {
+  position: relative;
+}
+
+.den-top > *,
+.den-dock > *,
+.den-sheet > * {
+  pointer-events: auto;
+}
+
+.den-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  font-size: 26px;
+}
+
+.den-title-icon {
+  height: 33px;
+  image-rendering: pixelated;
+}
+
+.den-means {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 14px;
+  font-size: 16px;
+  background: #0f0b14;
+  border: 1px solid var(--ui-bronze);
+  border-radius: 20px;
+}
+
+.den-means .chip-icon {
+  height: 20px;
+}
+
+.den-merit {
+  font-size: 19px;
+  font-weight: 700;
+  color: #ffe08a;
+}
+
+.den-dock {
+  position: absolute;
+  top: calc(var(--edge-top) + 70px);
+  right: calc(var(--edge-right) + 16px);
+  bottom: calc(var(--edge-bottom) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 340px;
+  height: fit-content;
+  max-height: calc(100% - var(--edge-top) - var(--edge-bottom) - 86px);
+  padding: 14px;
+  margin: auto 0;
+  overflow-y: auto;
+  pointer-events: auto;
+  background: var(--ui-frame);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 12px;
+  box-shadow: var(--ui-depth);
+}
+
+.den-tabs,
+.den-prizes,
+.den-stakes {
+  display: flex;
+  gap: 8px;
+}
+
+.den-tab {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffe08a;
+  white-space: nowrap;
+  cursor: pointer;
+  background: rgb(255 236 190 / 0.05);
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+
+.den-tab.on {
+  flex: 1.9;
+  background: rgb(232 196 106 / 0.14);
+  border-color: var(--ui-gold);
+}
+
+.den-tab-icon {
+  height: 28px;
+  image-rendering: pixelated;
+}
+
+.den-tab.shut .den-tab-icon {
+  filter: grayscale(1) brightness(0.55);
+}
+
+.den-tab-lock {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  height: 14px;
+  image-rendering: pixelated;
+}
+
+.den-table {
+  display: contents;
+}
+
+.den-play {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.den-bets {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.den-bet {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: span 2;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  padding: 8px 6px 7px;
+  font: inherit;
+  color: #e8e2cf;
+  cursor: pointer;
+  background: rgb(31 106 72 / 0.38);
+  border: 1px solid rgb(120 200 150 / 0.28);
+  border-radius: 9px;
+}
+
+.den-bet:is([data-bet="small"], [data-bet="big"]) {
+  grid-column: span 3;
+}
+
+.den-bet.on {
+  background: rgb(31 126 82 / 0.85);
+  border-color: var(--ui-gold);
+  box-shadow: 0 0 0 1px var(--ui-gold);
+}
+
+.den-bet.came {
+  border-color: #fff0b0;
+}
+
+.den-bet-dice {
+  display: flex;
+  gap: 2px;
+  justify-content: center;
+  width: 100%;
+}
+
+.den-die {
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+}
+
+.den-bet-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.den-bet-pays {
+  font-size: 13px;
+  color: #ffe08a;
+}
+
+/* 小鋼珠: what is left to shoot and what has been won, the knob, and a slap. */
+.den-counts {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 8px;
+}
+
+.den-count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 44px;
+  font-size: 23px;
+  font-weight: 700;
+  background: #0f0b14;
+  border: 1px solid rgb(255 236 190 / 0.14);
+  border-radius: 9px;
+}
+
+.den-count.won {
+  color: #ffe08a;
+}
+
+.den-count .chip {
+  margin-left: 6px;
+  font-size: 14px;
+  color: #b8b0a0;
+}
+
+.den-count .chip-icon {
+  height: 16px;
+}
+
+.den-ball {
+  height: 22px;
+  image-rendering: pixelated;
+}
+
+.den-ball.gold {
+  filter: sepia(1) saturate(3.4) hue-rotate(-12deg);
+}
+
+.den-knob {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.den-step {
+  width: 36px;
+  height: 34px;
+  font: inherit;
+  font-size: 13px;
+  color: #ffe08a;
+  cursor: pointer;
+  background: rgb(255 236 190 / 0.08);
+  border: 1px solid rgb(232 196 106 / 0.4);
+  border-radius: 8px;
+}
+
+.den-track {
+  position: relative;
+  flex: 1;
+  height: 22px;
+  overflow: hidden;
+  cursor: ew-resize;
+  touch-action: none;
+  background: repeating-linear-gradient(90deg, #0f0b14 0 9%, #2a1d30 9% 10%);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 7px;
+}
+
+.den-track span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #4a8ad0, #f2c84a 60%, #e0503a);
+  background-size: 260px 100%;
+}
+
+.den-slap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.den-slap .chip-icon {
+  height: 22px;
+}
+
+.den-slaps {
+  color: #ffe08a;
+  letter-spacing: 0.1em;
+}
+
+.den-legend {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  font-size: 14px;
+  color: #b8b0a0;
+}
+
+.den-legend .chip-icon {
+  height: 19px;
+}
+
+/* 群魔賽跑: the five of today, each in the colour of their lane; more is told only of the one picked. */
+.den-runners {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.den-runner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 2px 5px;
+  font: inherit;
+  color: #e8e2cf;
+  cursor: pointer;
+  background: rgb(255 236 190 / 0.06);
+  border: 1px solid transparent;
+  border-top: 4px solid var(--lane);
+  border-radius: 8px;
+}
+
+.den-runner.on {
+  background: color-mix(in srgb, var(--lane) 30%, transparent);
+  border-color: var(--lane);
+  box-shadow: 0 0 0 1px var(--lane);
+}
+
+.den-runner .portrait {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.den-runner-odds {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffe08a;
+}
+
+.den-form {
+  height: 11px;
+  image-rendering: pixelated;
+}
+
+.den-place {
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  display: none;
+  min-width: 19px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 19px;
+  text-align: center;
+  background: #0f0b14;
+  border-radius: 5px;
+}
+
+.den.busy .den-place {
+  display: block;
+}
+
+.den.busy .den-runner[data-place="1"] .den-place {
+  color: #2a1804;
+  background: #ffd23a;
+}
+
+.den-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 9px;
+  min-height: 46px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.den-about-name {
+  font-weight: 700;
+}
+
+.den-about-habit {
+  padding: 1px 8px;
+  font-size: 13px;
+  color: #ffe08a;
+  background: rgb(232 196 106 / 0.16);
+  border-radius: 5px;
+}
+
+.den-about-text {
+  width: 100%;
+  font-size: 13px;
+  color: #b8b0a0;
+}
+
+.den-bone {
+  height: 26px;
+  image-rendering: pixelated;
+}
+
+.den-bone.gone {
+  opacity: 0.3;
+}
+
+.den-face .portrait {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.den-note {
+  min-height: 1.4em;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #b8b0a0;
+  text-align: center;
+}
+
+.den-note:empty {
+  display: none;
+}
+
+.den-prize {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px 6px;
+  font: inherit;
+  font-size: 13px;
+  color: #b8b0a0;
+  cursor: pointer;
+  background: rgb(255 236 190 / 0.05);
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+
+.den-prize.on {
+  color: #ffe08a;
+  background: rgb(232 196 106 / 0.14);
+  border-color: var(--ui-gold);
+}
+
+.den-prize-icon {
+  height: 26px;
+  image-rendering: pixelated;
+}
+
+.den-prize:not(.on) .den-prize-icon {
+  filter: grayscale(0.6) brightness(0.8);
+}
+
+.den-chest {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.den-chest-icon {
+  height: 36px;
+  image-rendering: pixelated;
+}
+
+.den-chest-middle {
+  flex: 1;
+}
+
+.den-chest-line {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: #ffe08a;
+}
+
+.den-chest-next {
+  color: #b8b0a0;
+}
+
+.den-gauge {
+  height: 7px;
+  overflow: hidden;
+  background: #0f0b14;
+  border: 1px solid var(--ui-bronze);
+  border-radius: 5px;
+}
+
+.den-gauge span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #8a4cb8, #f2c84a);
+}
+
+.den-stakes {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.den-stake {
+  min-width: 52px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: #e8e2cf;
+  cursor: pointer;
+  background: #0f0b14;
+  border: 2px dashed rgb(232 196 106 / 0.35);
+  border-radius: 999px;
+}
+
+.den-stake.on {
+  color: #2a1804;
+  background: linear-gradient(180deg, #f8dd92, #c18b33);
+  border: 2px dashed #7a4a10;
+}
+
+.den-stake:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.den-go {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  font-size: 19px;
+  letter-spacing: 0.12em;
+}
+
+.den-go .chip {
+  font-size: 16px;
+  letter-spacing: 0;
+}
+
+.den-go-treat {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.den.busy :is(.den-prize, .den-stake, .den-tab, .den-chest) {
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+.den.shut :is(.den-prizes, .den-chest, .den-stakes) {
+  display: none !important;
+}
+
+.den-words {
+  z-index: 1;
+}
+
+/* What a round came to. */
+.den-banner {
+  position: absolute;
+  top: 24%;
+  left: calc((100% - 356px) / 2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 26px;
+  visibility: hidden;
+  background: rgb(12 7 16 / 0.86);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 12px;
+  opacity: 0;
+  transform: translate(-50%, 12px) scale(0.92);
+}
+
+.den-banner.on {
+  visibility: visible;
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition:
+    opacity 0.16s,
+    transform 0.22s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.den-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  color: #d8cfb8;
+}
+
+.den-banner .den-die {
+  width: 27px;
+  height: 27px;
+}
+
+.den-banner-got {
+  display: flex;
+  gap: 16px;
+  font-size: 24px;
+  font-weight: 700;
+  color: #9a90a0;
+}
+
+.den-banner-got .chip-icon {
+  height: 27px;
+}
+
+.den-banner.won {
+  border-color: var(--ui-gold);
+}
+
+.den-banner.won .den-banner-got {
+  color: #ffe08a;
+}
+
+.den-banner.great {
+  background: linear-gradient(180deg, rgb(110 32 48 / 0.94), rgb(30 10 26 / 0.94));
+  box-shadow: 0 0 44px rgb(255 200 90 / 0.4);
+}
+
+.den-banner.great .den-banner-got {
+  font-size: 34px;
+}
+
+.den-banner-feat {
+  font-size: 14px;
+  color: #a8e0a0;
+}
+
+/* What was in the chest. */
+.den-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  background: rgb(8 5 12 / 0.66);
+}
+
+.den-sheet.on {
+  display: flex;
+}
+
+.den-card {
+  --glow: #8a8494;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 240px;
+  max-width: min(340px, 86vw);
+  padding: 22px 26px;
+  background: var(--ui-frame);
+  border: 1px solid var(--glow);
+  border-radius: 14px;
+  box-shadow:
+    var(--ui-depth),
+    0 0 60px color-mix(in srgb, var(--glow) 55%, transparent);
+  animation: den-card 0.34s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.den-card[data-quality="1"] {
+  --glow: #5aa0e0;
+}
+
+.den-card[data-quality="2"] {
+  --glow: #b06ae8;
+}
+
+.den-card[data-quality="3"] {
+  --glow: #f2a23a;
+}
+
+@keyframes den-card {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.den-card-chest {
+  height: 60px;
+  image-rendering: pixelated;
+}
+
+.den-card-text {
+  font-size: 15px;
+  text-align: center;
+}
+
+/* Held upright: the picture above, and all that is asked below it. */
+@media (max-aspect-ratio: 1/1) {
+  .den-top {
+    gap: 8px;
+    padding: calc(var(--edge-top) + 6px) 10px 6px;
+  }
+
+  .den-title .menu-title-text {
+    display: none;
+  }
+
+  .den-dock {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    gap: 9px;
+    width: auto;
+    max-height: 62%;
+    padding: 10px 12px calc(var(--edge-bottom) + 10px);
+    margin: 0;
+    border-width: 1px 0 0;
+    border-radius: 14px 14px 0 0;
+  }
+
+  .den-prize {
+    flex-direction: row;
+    justify-content: center;
+    padding: 7px 4px;
+  }
+
+  /* While a race or a round of balls is on, the picture is what matters. */
+  .den.busy:is([data-table="pachinko"], [data-table="race"])
+    :is(.den-tabs, .den-prizes, .den-chest, .den-stakes, .den-legend, .den-table ~ .den-note) {
+    display: none !important;
+  }
+
+  .den-banner {
+    top: 15%;
+    left: 50%;
+    width: max-content;
+    max-width: 84vw;
+  }
+
+  .den-stake {
+    min-width: 40px;
+    padding: 5px 7px;
+    font-size: 13px;
+  }
+}
+
+/* A phone held sideways: everything smaller, and the dock as high as the screen. */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .den-top {
+    gap: 8px;
+    padding: calc(var(--edge-top) + 4px) calc(var(--edge-right) + 336px) 4px calc(var(--edge-left) + 8px);
+  }
+
+  .den-dock {
+    top: calc(var(--edge-top) + 4px);
+    right: calc(var(--edge-right) + 6px);
+    bottom: calc(var(--edge-bottom) + 4px);
+    gap: 7px;
+    width: 304px;
+    max-height: calc(100% - var(--edge-top) - var(--edge-bottom) - 8px);
+    padding: 8px 10px;
+  }
+
+  .den-title .menu-title-text {
+    display: none;
+  }
+
+  .den-tab {
+    height: 34px;
+    font-size: 13px;
+  }
+
+  .den-tab-icon {
+    height: 21px;
+  }
+
+  .den-bet {
+    padding: 4px;
+  }
+
+  .den-prize {
+    flex-direction: row;
+    justify-content: center;
+    padding: 4px;
+  }
+
+  .den-prize-icon {
+    height: 19px;
+  }
+
+  .den-stakes {
+    gap: 5px;
+  }
+
+  .den-stake {
+    min-width: 38px;
+    padding: 3px 5px;
+    font-size: 12px;
+  }
+
+  .den-go {
+    min-height: 38px;
+    font-size: 16px;
+  }
+
+  .den-banner {
+    top: 20%;
+    left: calc((100% - 320px) / 2);
+  }
+}

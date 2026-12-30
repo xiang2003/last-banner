@@ -300,6 +300,112 @@ export const SOUNDS = {
     noise(v, { filter: "lowpass", freq: 320, to: 70, attack: 0.01, decay: 0.2, gain: 0.3 });
   }),
   // A win: a rising run of bells, and coins pouring out after it.
+  /** 賭坊: the cup is shaken, a die falls on the felt and spins on its corner, chips, and how it ends. */
+  denShake: sfx(1, 1, 0.3, (v) => {
+    for (let k = 0; k < 13; k++) {
+      const at = 0.16 + k * 0.058 + Math.random() * 0.02;
+      noise(v, { filter: "bandpass", freq: 1500 + Math.random() * 1300, q: 4, at, decay: 0.03, gain: 0.17 });
+    }
+  }),
+  denHit: sfx(0.12, 6, 0.03, (v) => {
+    noise(v, { filter: "bandpass", freq: 1900, q: 3, decay: 0.03, gain: 0.22 });
+    tone(v, { type: "triangle", freq: 420, to: 220, decay: 0.05, gain: 0.12 });
+  }),
+  denSpin: sfx(1.9, 1, 0.5, (v) => {
+    for (let k = 0, at = 0; k < 17; k++, at += 0.045 + k * 0.0085)
+      tone(v, { type: "triangle", freq: 900 - k * 22, at, decay: 0.03, gain: 0.09 });
+  }),
+  denChip: sfx(0.14, 3, 0.03, (v) => {
+    tone(v, { type: "triangle", freq: 2300, decay: 0.05, gain: 0.14 });
+    tone(v, { type: "triangle", freq: 3100, at: 0.035, decay: 0.05, gain: 0.1 });
+  }),
+  denWin: sfx(0.9, 1, 0.2, (v) => {
+    arpeggio(v, "triangle", [523, 659, 784, 1047], 0.075, 0.22, 0.14);
+    crackle(v, 9, 0.2, 0.55, 0.07);
+  }),
+  denGreat: sfx(2.2, 1, 0.5, (v) => {
+    arpeggio(v, "square", [392, 523, 659, 784, 1047, 1319, 1568], 0.085, 0.3, 0.05);
+    arpeggio(v, "triangle", [196, 262, 330, 392], 0.17, 0.6, 0.17);
+    crackle(v, 26, 0.3, 1.6, 0.08);
+  }),
+  denLose: sfx(0.6, 1, 0.2, (v) => {
+    tone(v, { type: "triangle", freq: 330, to: 262, decay: 0.22, gain: 0.14 });
+    tone(v, { type: "triangle", freq: 247, to: 175, at: 0.2, decay: 0.32, gain: 0.14 });
+  }),
+  /** 小鋼珠: steel on brass, a ball on its way, into a cup and through the gate; the reels; a slap on the frame. */
+  denPing: sfx(
+    0.12,
+    7,
+    0.025,
+    (v) => {
+      tone(v, { type: "sine", freq: 2900, decay: 0.05, gain: 0.05 });
+      tone(v, { type: "triangle", freq: 4700, decay: 0.025, gain: 0.025 });
+    },
+    0.16,
+  ),
+  denShot: sfx(0.14, 3, 0.05, (v) => {
+    noise(v, { filter: "bandpass", freq: 900, to: 1700, q: 2, decay: 0.05, gain: 0.08 });
+    tone(v, { type: "sine", freq: 190, to: 300, decay: 0.05, gain: 0.07 });
+  }),
+  denCatch: sfx(0.3, 3, 0.04, (v) => arpeggio(v, "triangle", [G5, E6], 0.06, 0.14, 0.12), 0),
+  denGate: sfx(0.16, 5, 0.03, (v) => arpeggio(v, "triangle", [E6, 1568], 0.03, 0.07, 0.08), 0.03),
+  denClick: sfx(0.08, 4, 0.03, (v) => {
+    noise(v, { filter: "bandpass", freq: 1500, q: 3, decay: 0.02, gain: 0.14 });
+    tone(v, { type: "square", freq: 260, to: 170, decay: 0.03, gain: 0.04 });
+  }),
+  denTease: sfx(
+    2.4,
+    1,
+    0.5,
+    (v) => {
+      for (let k = 0, at = 0; at < 2.3; k++, at += 0.14 + k * 0.004)
+        tone(v, {
+          type: "triangle",
+          freq: 440 * 2 ** ((k % 2 ? 1 : 0) / 12 + k / 24),
+          at,
+          decay: 0.1,
+          gain: 0.08,
+        });
+    },
+    0,
+  ),
+  /** 群魔賽跑: the horn, many feet, somebody falls or does what only they do, a bone in the air, the first is home. */
+  denHorn: sfx(1.1, 1, 0.5, (v) => {
+    for (const [freq, at, decay] of [
+      [294, 0, 0.16],
+      [294, 0.19, 0.12],
+      [440, 0.36, 0.6],
+    ])
+      tone(v, { type: "sawtooth", freq, at, attack: 0.03, decay, gain: 0.09, lowpass: 1500 });
+  }),
+  denGallop: sfx(0.2, 3, 0.1, (v) => {
+    for (const at of [0, 0.07, 0.12]) {
+      noise(v, { filter: "lowpass", freq: 420, to: 160, at, decay: 0.045, gain: 0.13 });
+      tone(v, { type: "sine", freq: 96, to: 62, at, decay: 0.05, gain: 0.09 });
+    }
+  }),
+  denTrip: sfx(0.4, 3, 0.08, (v) => {
+    noise(v, { filter: "lowpass", freq: 900, to: 140, decay: 0.16, gain: 0.26 });
+    tone(v, { type: "triangle", freq: 520, to: 130, decay: 0.24, gain: 0.12 });
+  }),
+  denHabit: sfx(0.4, 3, 0.08, (v) => {
+    noise(v, { filter: "bandpass", freq: 500, to: 2300, q: 1.6, attack: 0.03, decay: 0.2, gain: 0.12 });
+    tone(v, { type: "triangle", freq: 330, to: 700, decay: 0.16, gain: 0.08 });
+  }),
+  denBone: sfx(0.5, 1, 0.2, (v) => {
+    noise(v, { filter: "bandpass", freq: 1200, to: 600, q: 2, attack: 0.05, decay: 0.2, gain: 0.13 });
+    for (const at of [0.32, 0.4])
+      noise(v, { filter: "bandpass", freq: 2100, q: 5, at, decay: 0.03, gain: 0.24 });
+  }),
+  denFinish: sfx(1.9, 1, 0.6, (v) => {
+    throng(v, 240, 310, 0.16, 1.2, 0.08);
+    arpeggio(v, "triangle", [G5, C6, E6], 0.08, 0.3, 0.12);
+    crackle(v, 14, 0.2, 1.1, 0.05);
+  }),
+  denSlap: sfx(0.4, 2, 0.1, (v) => {
+    boom(v, 0.6, 0.5);
+    crackle(v, 7, 0.02, 0.18, 0.08);
+  }),
   windfall: sfx(1.3, 1, 0.4, (v) => {
     boom(v, 1.2, 0.6);
     arpeggio(v, "triangle", [C5, G5, C6, E6], 0.06, 0.3, 0.1);

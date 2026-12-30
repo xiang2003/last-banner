@@ -1,5 +1,6 @@
 import { ARMORY_IDS, unlockDef } from "../../content/armory";
 import { HEROES_SAY, KEEPERS_SAY, RUMOURS, type SpotId } from "../../content/campGround";
+import { chestQuality, DEN } from "../../content/den";
 import { ENEMIES } from "../../content/enemies";
 import { FESTIVALS, SOON } from "../../content/festivals";
 import { heroDef, HEROES, HERO_IDS, type HeroId } from "../../content/heroes";
@@ -40,6 +41,10 @@ const NEWS: Partial<Record<SpotId, (progress: Progress) => (string | false | und
   records: ({ data }) => [
     data.records.totalKills >= 1000 &&
       `你打倒過 ${data.records.totalKills.toLocaleString("en-US")} 個敵人，我數的。`,
+  ],
+  den: (p) => [
+    p.denTreats(DEN.treat) && "今天第一把算我的。輸了也不收你錢。",
+    chestQuality(p.data.den.chest) !== null && "你的寶箱夠重了，不打開看看？",
   ],
   banner: ({ data }) => [data.heraldry.banner === null && "你的旗上還什麼都沒有。坐，我們縫一面。"],
   gate: ({ data }) => [

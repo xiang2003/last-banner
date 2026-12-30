@@ -1,4 +1,6 @@
 import { BANNER_ICONS } from "./bannerIcons";
+import { DEALER_SAYS } from "./den";
+import { DEN_ICON } from "./denIcons";
 import { GIFT_ICON } from "./festivalIcons";
 import { MATERIAL_ICONS } from "./gearIcons";
 import type { HeroId } from "./heroes";
@@ -22,8 +24,8 @@ import type { StageLook } from "./stages";
 export type CampPage =
   "armory" | "smithy" | "stable" | "unlocks" | "achievements" | "codex" | "records" | "banner";
 
-/** Somewhere to go up to: a page of the camp, 懸賞榜, a festival's gift, or the way out. */
-export type SpotId = CampPage | "board" | "gift" | "gate";
+/** Somewhere to go up to: a page of the camp, 懸賞榜, 賭坊, a festival's gift, or the way out. */
+export type SpotId = CampPage | "board" | "den" | "gift" | "gate";
 
 export interface Spot {
   name: string;
@@ -44,6 +46,7 @@ export const SPOTS: Readonly<Record<SpotId, Spot>> = {
   codex: { name: "圖鑑", art: PASSIVE_ICONS.learning, x: -4.2, z: 6, body: 0.45, reach: 2 },
   records: { name: "戰績", art: MENU_ICONS.flag, x: 3.3, z: -7.5, body: 0.45, reach: 2 },
   board: { name: "懸賞榜", art: MENU_ICONS.wanted, x: 6.3, z: -4.7, body: 0.9, reach: 2 },
+  den: { name: "賭坊", art: DEN_ICON, x: -7, z: 4.65, body: 0.45, reach: 2 },
   gift: { name: "節禮", art: GIFT_ICON, x: -4, z: -0.8, body: 0.6, reach: 1.75 },
   gate: { name: "出征", art: MENU_ICONS.tower, x: 0, z: -9.9, body: 0, reach: 2 },
   banner: { name: "旗匠", art: BANNER_ICONS.banner, x: 3.9, z: 7.9, body: 0.45, reach: 2 },
@@ -100,7 +103,7 @@ export const NOOKS: readonly { x: number; z: number; r: number }[] = [
   { x: -2.2, z: 8.1, r: 0.35 },
   { x: -3, z: -4.4, r: 0.3 },
   { x: 2.3, z: -9, r: 0.3 },
-  { x: -7.6, z: 4.6, r: 0.35 },
+  { x: -7.4, z: -1.3, r: 0.3 },
 ];
 
 /**
@@ -169,6 +172,7 @@ export const KEEPERS_SAY: Partial<Record<SpotId, readonly string[]>> = {
   codex: ["你遇過的，我都畫下來了。", "每個戰場都藏著一個秘密，先看看腳邊。"],
   records: ["升起來的旗，都是你打下來的戰場。", "通過五階之後，還有五面黑旗。"],
   gate: ["出了這道門，就是戰場。", "路上小心，早點回來烤火。"],
+  den: DEALER_SAYS.greets,
   banner: [
     "旗破了可以再縫，先說你要什麼顏色。",
     "你倒下的地方，插的就是這面旗。",

@@ -37,6 +37,7 @@ export class CampScreen {
   private readonly merit: HTMLSpanElement;
   private readonly notice: HTMLDivElement;
   private readonly tabs = new Map<CampPage, HTMLButtonElement>();
+  private readonly denTab: HTMLButtonElement;
   private readonly books = new Map<BookId, HTMLButtonElement>();
   private readonly bookRow: HTMLDivElement;
   /** The craftsman's materials. */
@@ -70,8 +71,9 @@ export class CampScreen {
       start: () => void;
       back: () => void;
       ending: () => void;
-      /** 懸賞榜. */
+      /** 懸賞榜, and 賭坊. */
       board: () => void;
+      den: () => void;
       /** 藏卷: put the kept scrolls in their row; whether there are any. */
       scrolls: (row: HTMLElement) => Promise<boolean>;
       /** Take a festival's gift: what it was (null: there is none). */
@@ -111,6 +113,11 @@ export class CampScreen {
       tab.title = name;
       this.tabs.set(id, tab);
     }
+    // (No page of the camp: the way to the masked man for whoever does not want to walk there.)
+    this.denTab = button(tabs, "camp-tab", "", () => this.actions.den());
+    this.denTab.title = SPOTS.den.name;
+    this.denTab.append(artImage(SPOTS.den.art, "camp-tab-icon"));
+    el(this.denTab, "span", "", SPOTS.den.name);
     this.bookRow = el(panel, "div", "camp-books");
     for (const { id, name, art } of BOOKS)
       this.books.set(
@@ -234,6 +241,7 @@ export class CampScreen {
     if (!spot) return;
     if (spot === "gate") this.start();
     else if (spot === "board") this.actions.board();
+    else if (spot === "den") this.actions.den();
     else if (spot === "gift") this.unwrap();
     else this.open(spot);
   }
@@ -329,6 +337,7 @@ export class CampScreen {
     this.actions.changed();
     this.root.classList.toggle("walking", this.tab === null);
     for (const [id, b] of this.tabs) b.classList.toggle("on", id === this.tab);
+    this.denTab.style.display = this.progress.denOpen ? "" : "none";
     for (const [id, b] of this.books) b.classList.toggle("on", id === this.book);
     this.bookRow.style.display = this.tab === "codex" ? "flex" : "none";
     this.means.style.display = this.tab === "smithy" || this.tab === "stable" ? "flex" : "none";
