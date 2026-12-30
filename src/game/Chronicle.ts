@@ -8,6 +8,7 @@ import { MOUNT_IDS, mountName } from "../content/mounts";
 import { OMEN_IDS, OMENS } from "../content/omens";
 import { PLOY_IDS, PLOYS } from "../content/ploys";
 import { RIFT_IDS, RIFTS } from "../content/rifts";
+import { HARP } from "../content/harpist";
 import { KEG } from "../content/sapper";
 import type { CueName } from "./cues";
 import type { Session } from "./Session";
@@ -103,6 +104,8 @@ export class Chronicle<P> {
   private blow = 0;
   private best = 0;
   private told = false;
+  /** 五音: the most strings that have made a chord so far. */
+  private strings = 0;
   /** How the run ended, once it has. */
   ending: Ending | null = null;
 
@@ -121,6 +124,7 @@ export class Chronicle<P> {
     this.due = [];
     this.times.clear();
     this.low = this.told = false;
+    this.strings = HARP.major.strings - 1;
     this.slain = "";
     this.fallen = [];
     this.blow = this.best = 0;
@@ -135,6 +139,11 @@ export class Chronicle<P> {
       const told = TOLD[name]?.(value, this.slain);
       if (told) this.note(...told, { x, z });
       if (name === "bossDeath") this.slain = ENEMIES[ENEMY_IDS[value]].name;
+      // (She plays all the time: only a greater chord than any before is worth a picture.)
+      if (name === "harpChord" && value > this.strings) {
+        this.strings = value;
+        this.note("chord", inWords(value), { x, z });
+      }
     }
     if (name === "heroDeath") this.ending = "lost";
     else if (name === "victory") this.ending = "won";

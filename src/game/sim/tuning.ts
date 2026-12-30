@@ -4,6 +4,7 @@ import { BALANCE } from "../../content/balance";
 import { BLOWS, COLOSSUS } from "../../content/colossi";
 import { ENEMIES } from "../../content/enemies";
 import { FUSIONS, REMNANT } from "../../content/fusions";
+import { HARP } from "../../content/harpist";
 import { HEROES } from "../../content/heroes";
 import { MOUNT, STRIDES, TRAMPLE } from "../../content/mounts";
 import { BALL, LAVA, STATUES } from "../../content/omens";
@@ -23,6 +24,7 @@ const TABLES = {
   DANCE,
   ENEMIES,
   FUSIONS,
+  HARP,
   HEROES,
   KEG,
   LAVA,

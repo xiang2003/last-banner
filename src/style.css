@@ -2014,6 +2014,46 @@ body {
   margin: 0 7px 0 3px;
 }
 
+/* The pause menu's harp: every string with what it brings, and what a chord of enough of them does. */
+.ui-harp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 8px;
+  padding: 4px 0 6px;
+}
+
+.ui-harp-string {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 62px;
+  font-size: 12px;
+}
+
+.ui-harp-icon {
+  width: 33px;
+  height: 33px;
+  image-rendering: pixelated;
+}
+
+.ui-harp-grade {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 13px;
+  opacity: 0.45;
+}
+
+.ui-harp-grade b {
+  width: 38px;
+  color: #ffe08a;
+}
+
+.ui-harp-grade.on {
+  opacity: 1;
+}
+
 /* The pause menu's equipment: three pieces, and the words about one. */
 .ui-gear-row {
   display: flex;

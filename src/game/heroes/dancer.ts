@@ -8,6 +8,7 @@ import type { Hero } from "../Hero";
 import type { MoveVector } from "../Input";
 import { inOutline, outlineArea } from "../weapons/fused/outline";
 import { Crescents } from "./crescents";
+import { Dues } from "./dues";
 import { findLoops, nearestOnPath, newLoops, type Nearest } from "./path";
 
 /** What the dance needs of the run; the session hands it over. */
@@ -80,10 +81,7 @@ export class Dance {
   private stoodFor = 0;
   private foot = 0;
   /** Whom the blade will cut, and when. */
-  private readonly uid = new Uint32Array(MOST_CUT);
-  private readonly hint = new Int32Array(MOST_CUT);
-  private readonly due = new Float32Array(MOST_CUT);
-  private cuts = 0;
+  private readonly cuts = new Dues(MOST_CUT);
   /** Footprints the blade has come past. */
   private passed = 0;
   private readonly nearest: Nearest = { off: 0, along: 0 };
@@ -108,7 +106,8 @@ export class Dance {
 
   /** The chain is gone, and so is a figure under way: she is somewhere else now. */
   clear(): void {
-    this.count = this.cuts = this.loops.count = 0;
+    this.count = this.loops.count = 0;
+    this.cuts.clear();
     this.crescents.clear();
     this.stoodFor = 0;
     this.phase = "steps";
@@ -207,17 +206,16 @@ export class Dance {
     const beat = 1 + DANCE.perBeat * this.beat;
     this.damage = (DANCE.damage + DANCE.damagePerPetal * n) * arms * beat;
     findLoops(this.x, this.z, n, DANCE.near, DANCE.apart, this.loops);
-    this.cuts = this.passed = 0;
-    for (let i = 0; i < swarm.count && this.cuts < MOST_CUT; i++) {
+    this.cuts.clear();
+    this.passed = 0;
+    for (let i = 0; i < swarm.count; i++) {
       if (!swarm.isAlive(i)) continue;
       const wide = this.reach + swarm.kinds[swarm.kind[i]].radius;
       const at = nearestOnPath(this.x, this.z, n, swarm.x[i], swarm.z[i], this.nearest);
       if (at.off > wide && this.line !== null && swarm.uid[i] !== this.reflection)
         nearestOnPath(this.x, this.z, n, swarm.x[i], 2 * this.line - swarm.z[i], at);
       if (at.off > wide) continue;
-      this.uid[this.cuts] = swarm.uid[i];
-      this.hint[this.cuts] = i;
-      this.due[this.cuts++] = this.t + (at.along / (n - 1)) * DANCE.run;
+      this.cuts.add(swarm, i, this.t + (at.along / (n - 1)) * DANCE.run);
     }
     cues?.emit("figure", x, z, this.reach, n);
   }
@@ -246,16 +244,7 @@ export class Dance {
       const k = this.passed;
       cues?.emit("blossom", this.x[k], this.z[k], this.reach, this.way(k));
     }
-    for (let k = this.cuts - 1; k >= 0; k--) {
-      if (this.t < this.due[k]) continue;
-      let i = this.hint[k];
-      if (swarm.uid[i] !== this.uid[k]) i = swarm.indexOf(this.uid[k]);
-      if (i >= 0 && swarm.isAlive(i)) this.strike(i, 1);
-      const last = --this.cuts;
-      this.uid[k] = this.uid[last];
-      this.hint[k] = this.hint[last];
-      this.due[k] = this.due[last];
-    }
+    this.cuts.pay(swarm, this.t, (i) => this.strike(i, 1));
     if (this.t - this.begunAt < DANCE.run) return;
     if (this.loops.count > 0) this.round();
     this.fly();

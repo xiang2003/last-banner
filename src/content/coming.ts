@@ -5,11 +5,11 @@
  */
 export const COMING: Readonly<Record<string, ReadonlySet<string>>> = {
   stages: new Set([]),
-  heroes: new Set(["harpist"]),
+  heroes: new Set([]),
   generals: new Set([]),
   mounts: new Set([]),
-  emblems: new Set(["harp"]),
-  achievements: new Set(["guestHeroes"]),
+  emblems: new Set([]),
+  achievements: new Set([]),
 };
 
 /** The names in `table` that are ready to be met, in its order. `kind`: which of the above it is. */

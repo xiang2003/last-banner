@@ -271,7 +271,7 @@ describe("Progress", () => {
     expect(p.boosts()).toMatchObject({ rerolls: 2, banishes: 2 });
   });
 
-  it("the heroes of the later lands ask for a win there, 風琴師 for three marches", () => {
+  it("the heroes of the later lands ask for a win there, 撥弦者 for three marches", () => {
     const p = new Progress(memoryStore());
     p.data.merit = 5000;
     const open = () => (["dancer", "sapper", "harpist"] as const).filter((id) => p.unlockOpen(id));

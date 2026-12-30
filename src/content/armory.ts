@@ -253,8 +253,8 @@ export const UNLOCKS = {
     apply: noBoost,
   },
   harpist: {
-    name: "英雄：風琴師",
-    text: "起手連鎖閃電；以琴聲引動風雷",
+    name: "英雄：撥弦者",
+    text: "起手連鎖閃電；每把武器是一根弦，全都響過就奏成和弦",
     cost: 350,
     condition: { text: "需要：走完 3 次遠征", met: (f: ProgressFacts) => f.marches >= 3 },
     apply: noBoost,

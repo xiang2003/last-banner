@@ -1228,6 +1228,28 @@ export const SOUNDS = {
   }),
 
   // 步步生花: a step is a soft pluck (its note goes up with the chain), the figure a blade being drawn.
+  // 五音: a string is plucked, once softly when its weapon goes off and once full in the chord (its note comes
+  // from audio/harpKey.ts); the wind goes with the chord, and comes back.
+  harpNote: sfx(1, 5, 0.05, (v) => pluck(v, 440, 0, 0.065), 0),
+  harpRing: sfx(
+    1,
+    8,
+    0.03,
+    (v) => {
+      pluck(v, 440, 0, 0.12);
+      tone(v, { type: "sine", freq: 220, decay: 0.5, gain: 0.05 });
+    },
+    0,
+  ),
+  harpWind: sfx(0.5, 2, 0.3, (v) => {
+    noise(v, { filter: "bandpass", freq: 420, to: 1500, q: 0.9, attack: 0.08, decay: 0.34, gain: 0.11 });
+  }),
+  harpBack: sfx(0.6, 2, 0.4, (v) => {
+    noise(v, { filter: "bandpass", freq: 1500, to: 380, q: 0.9, attack: 0.2, decay: 0.3, gain: 0.1 });
+  }),
+  harpHush: sfx(0.2, 2, 0.12, (v) => {
+    noise(v, { filter: "bandpass", freq: 2400, to: 900, q: 1.4, decay: 0.13, gain: 0.07 });
+  }),
   danceStep: sfx(
     0.35,
     3,

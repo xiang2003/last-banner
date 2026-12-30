@@ -220,6 +220,9 @@ export class Army {
   /** 衝鋒旗 and 殉旗: until when the whole army attacks faster, and how much. */
   private chargeUntil = -Infinity;
   private chargeMul = 1;
+  /** 五音: until when the harpist's music has the whole army attack faster, and how much. */
+  private songUntil = -Infinity;
+  private songMul = 1;
   /** 殉旗: a soldier's fall hurts the enemies around it and has the others attack so much faster. */
   martyr: { damage: number; fury: number } | null = null;
   /** 靜默: every soldier's attack speed is multiplied by this while the omen holds. */
@@ -521,6 +524,7 @@ export class Army {
     this.hornAt = 0;
     this.hornUntil = -Infinity;
     this.chargeUntil = -Infinity;
+    this.songUntil = -Infinity;
     for (const s of this.soldiers) this.group.remove(s.object);
     this.soldiers = [];
     this.aura.clear();
@@ -712,6 +716,17 @@ export class Army {
     this.chargeMul = mul;
     this.chargeUntil = until;
     this.opts.cues?.emit("warhorn", this.heroX, this.heroZ);
+  }
+
+  /** 小和: the harpist's music has everybody attack so much faster for so many seconds. */
+  hearten(mul: number, seconds: number): void {
+    this.songMul = mul;
+    this.songUntil = this.now + seconds;
+  }
+
+  /** 大和: whoever stands gets this share of their full HP back. */
+  mend(share: number): void {
+    for (const s of this.soldiers) if (s.alive) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * share);
   }
 
   /** Is the hero's banner driving everybody on just now? */
@@ -1496,6 +1511,7 @@ export class Army {
     mul *= this.upgrades.attackSpeedMul ?? 1;
     if (now < this.hornUntil) mul *= AWAKEN.warhorn.attackSpeedMul;
     if (now < this.chargeUntil) mul *= this.chargeMul;
+    if (now < this.songUntil) mul *= this.songMul;
     mul *= this.fury;
     return mul * this.auraBonus(s, "attackSpeed");
   }

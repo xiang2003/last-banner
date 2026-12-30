@@ -40,6 +40,7 @@ import { Spectacles } from "../render/spectacles";
 import type { VatData } from "../render/vat";
 import { viewHeightFor } from "../render/viewFit";
 import { GeneralShow } from "./GeneralShow";
+import { HarpShow } from "./HarpShow";
 import { KegShow } from "./KegShow";
 import { ColossusShow, MountShow, type GiantShow } from "./GiantShows";
 import { OmenShow } from "./OmenShow";
@@ -126,6 +127,7 @@ export class Arena {
   private readonly dance?: Dance;
   private readonly petals?: DancerView;
   private readonly kegs?: KegShow;
+  private readonly harp?: HarpShow;
   private readonly ctx: TurnContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
   private gear?: GearView;
@@ -273,6 +275,19 @@ export class Arena {
       this.kegs = new KegShow(show.hero, { hero, swarm, army, cues, effects, baseHp });
       this.group.add(this.kegs.group);
     }
+    if (show.hero && heroDef(show.hero).plays && this.weapon) {
+      const { hero, swarm, army, cues, time } = this;
+      const baseHp = () => enemyHpAt(HP_AT);
+      this.harp = new HarpShow(show.hero, this.weapon, {
+        hero,
+        swarm,
+        army,
+        cues,
+        baseHp,
+        now: () => time.value,
+      });
+      this.group.add(this.harp.group);
+    }
     this.ctx = {
       swarm: this.swarm,
       effects: this.effects,
@@ -369,7 +384,8 @@ export class Arena {
     ctx.heroX = x;
     ctx.heroZ = z;
     ctx.now = now;
-    if (weapon) {
+    if (this.harp) this.harp.update(dt, ctx);
+    else if (weapon) {
       if (this.honed) this.honed.wield(weapon, dt, ctx);
       else weapon.update(dt, ctx);
     }

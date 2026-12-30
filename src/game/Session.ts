@@ -84,6 +84,7 @@ import { Omens } from "./omens/Omens";
 import { Ploys } from "./ploys/Ploys";
 import { Risen } from "./Risen";
 import { Dance } from "./heroes/dancer";
+import { Harp } from "./heroes/harpist";
 import { Mirror } from "./omens/mirror";
 import { Kegs } from "./heroes/sapper";
 import { Rift, type RiftRecord } from "./rift/Rift";
@@ -324,6 +325,8 @@ export class Session {
   readonly dance: Dance;
   /** 連環引信: the sapper's powder kegs. */
   readonly kegs: Kegs;
+  /** 五音: the harpist's strings and chords. */
+  readonly harp: Harp;
   /** 叫陣: the duel a mini-boss of another battlefield asks for. */
   readonly challenge: Challenge;
   /** 異界裂縫: the way into another world, once a run. */
@@ -722,6 +725,15 @@ export class Session {
       body: () => (this.mounts.riding ? MOUNT.radius : BALANCE.hero.radius),
       mirror,
     });
+    this.harp = new Harp({
+      ...giants,
+      hazards: this.hazards,
+      now: () => parts.time.value,
+      weapons: () => this.loadout.weapons,
+      area: () => this.ctx.areaMul,
+      heal: (amount) => parts.hero.heal(amount),
+      mirror,
+    });
     this.hazards.guest = parts.army.comrade = this.generals;
     this.challenge = new Challenge({
       hero: parts.hero,
@@ -758,6 +770,7 @@ export class Session {
       stillWeapons: () => {
         this.stillWeapons();
         this.dance.clear();
+        this.harp.clear();
       },
       announce: (text) => this.announce(text),
       onFoot,
@@ -870,6 +883,7 @@ export class Session {
     this.risen.reset(this.heroDef.raises ?? false, heroId);
     this.dance.reset(this.heroDef.dances ?? false, heroId);
     this.kegs.reset(this.heroDef.kegs ?? false, heroId, this.runSeed);
+    this.harp.reset(this.heroDef.plays ?? false, heroId, deriveSeed(this.runSeed, "harp"));
     const own = this.stage.events.find((ev) => isGeneral(ev.enemy))?.enemy;
     this.challenge.reset(this.stream("duel"), own, calm);
     this.boons.length = 0;
@@ -1019,6 +1033,7 @@ export class Session {
     this.risen.clear();
     this.dance.clear();
     this.kegs.clear();
+    this.harp.clear();
     this.bosses.length = this.tracked.length = 0;
     const { x, z } = march.spot();
     hero.position.x = x;
@@ -1243,7 +1258,10 @@ export class Session {
       this.colossus.end();
       this.challenge.stop();
       // (A chain under way goes up over the end of the run.)
-      if (!away) this.kegs.update(dt, true);
+      if (!away) {
+        this.kegs.update(dt, true);
+        this.harp.update(dt, true);
+      }
     }
 
     // Soldiers block the swarm; the swarm reports who it touches.
@@ -1353,6 +1371,7 @@ export class Session {
       this.risen.update(dt, this.tower.inside);
       this.dance.update(dt, move);
       this.kegs.update(dt);
+      this.harp.update(dt);
     }
     army.room = this.mounts.riding ? MOUNT.room : 0;
     army.update(dt, now, swarm, hero, this.state === "playing");
@@ -1546,6 +1565,7 @@ export class Session {
     this.generals.reset();
     this.dance.clear();
     this.kegs.clear();
+    this.harp.clear();
   }
 
   /** What the hero fights with, most damage first. */
@@ -2244,8 +2264,10 @@ export class Session {
     swarm.damageMul = this.weaponDamageMul * mul * (multi ? this.shotDamageMul : 1);
     swarm.source = source;
     swarm.damageType = MAGIC_WEAPONS.has(w.id) ? "magic" : "physical";
+    const { casts } = this.ctx;
     if (honed) honed.wield(w, own, this.ctx);
     else w.update(own, this.ctx);
+    this.harp.heard(slot, this.ctx.casts !== casts);
     this.meter.tick("weapon", source, dt);
   }
 

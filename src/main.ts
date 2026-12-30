@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CONFIG } from "./config";
+import { tuneHarp } from "./audio/harpKey";
 import { Mood, trackFor } from "./audio/music/mood";
 import { Music } from "./audio/music/Music";
 import { Sfx } from "./audio/Sfx";
@@ -69,6 +70,7 @@ import { GeneralView } from "./render/GeneralView";
 import { MountView } from "./render/MountView";
 import { RisenView } from "./render/RisenView";
 import { DancerView } from "./render/DancerView";
+import { HarpView } from "./render/HarpView";
 import { KegView } from "./render/KegView";
 import { BlobShadows } from "./render/BlobShadows";
 import { SkyView } from "./render/SkyView";
@@ -498,7 +500,8 @@ async function main(): Promise<void> {
   const risenView = new RisenView(session.risen, swarm);
   const dancerView = new DancerView(session.dance);
   const kegView = new KegView(session.kegs, effects);
-  scene.add(risenView.group, dancerView.group, kegView.group);
+  const harpView = new HarpView(session.harp);
+  scene.add(risenView.group, dancerView.group, kegView.group, harpView.group);
   const challengeView = new ChallengeView(session.challenge, session.generals);
   scene.add(generalView.group, challengeView.group);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
@@ -1213,6 +1216,7 @@ async function main(): Promise<void> {
     const duck = mode === "run" && (pause.paused || session.state === "levelup");
     const hush = mode === "run" && session.rift.inside && session.rift.def.hush === true;
     music.update(trackFor(mode === "run", session.state), session.stageId, heat, duck, hush);
+    tuneHarp(session.stageId);
   };
 
   const move: MoveVector = { x: 0, z: 0 };
@@ -1336,6 +1340,7 @@ async function main(): Promise<void> {
     risenView.update(time.value, session.rift.inside);
     dancerView.update(time.value, session.rift.inside);
     kegView.update(session.rift.inside);
+    harpView.update(hero.position.x, hero.position.z, mode !== "run" || session.rift.inside);
     // (So that the first to rise does not stall a frame.)
     if (risenView.prepare(time.value)) void renderer.compileAsync(risenView.group, follow.camera, scene);
     challengeView.update(time.value);

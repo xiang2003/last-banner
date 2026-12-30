@@ -40,6 +40,8 @@ export interface CombatContext {
   hazards?: Pick<Hazards, "takeShots">;
   /** 連珠: the weapon now firing goes off several times each time. */
   cadence?: Cadence;
+  /** How often a weapon has gone off so far (counted by `nextCooldown`): the harpist's strings hear it. */
+  casts?: number;
   /** 軍魂: how strong whoever casts now is, next to the hero (what heals the hero counts so much). */
   power?: number;
 }
@@ -64,6 +66,7 @@ const ECHO_DELAY = 0.1;
  * so the weapon goes off again at once.
  */
 export function nextCooldown(ctx: CombatContext, base: number): number {
+  ctx.casts = (ctx.casts ?? 0) + 1;
   const { cadence } = ctx;
   let spent = 0;
   if (cadence) {

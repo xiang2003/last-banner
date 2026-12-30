@@ -4,6 +4,7 @@ import type { ForestCrowdCue } from "./enemies/forest/forestCues";
 import type { FrostCrowdCue } from "./enemies/frost/frostCues";
 import type { GeneralCue } from "./generals/generalCues";
 import type { DancerCue } from "./heroes/dancerCues";
+import type { HarpistCue } from "./heroes/harpistCues";
 import type { MountCue } from "./mounts/mountCues";
 import type { OmenCue } from "./omens/omenCues";
 import type { MarchCue } from "./march/marchCues";
@@ -414,6 +415,7 @@ export type CueName =
   | ForestCrowdCue
   | ForestBossCue
   | DancerCue
+  | HarpistCue
   | FrostCrowdCue
   | FrostLandCue
   | FrostBossCue
