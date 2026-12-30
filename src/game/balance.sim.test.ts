@@ -13,7 +13,9 @@
  * gate of heaven is cleared ("celestial", against the "conqueror" camp's free picks on the graveyard
  * and the gate).
  * The citadel's: a camp that won the first four stages can finish it, and never more often than the
- * same camp finishes the gate of heaven ("royal").
+ * same camp finishes the gate of heaven ("royal"). Beyond it: a camp that won every land and builds around
+ * the soldiers that the forest and the frost sent it ("wild", against its free picks, "seasoned", on the
+ * graveyard and the citadel).
  * M11's: endless mode ("endless": a maxed camp that has won both stages, on the graveyard) reports how
  * long a run lasts; the goal is a median of 18–25 minutes, asserted once the mode is tuned.
  * The games run on worker threads (sim/pool.ts). Still minutes, so it is not part of `npm test`; run it with `npm run sim` after changing
@@ -119,6 +121,10 @@ const LIZARD_EXTRA_WINS = 0.3;
 const CELESTIAL_WIN_RATE: [number, number] = [0.3, 1];
 /** …and on neither stage wins far more often than the conqueror camp's free picks (share of the seeds). */
 const CELESTIAL_EXTRA_WINS = 0.3;
+/** Built around the soldiers that the forest and the frost send, a camp that won every land wins the graveyard in this band… */
+const WILD_WIN_RATE: [number, number] = [0.3, 1];
+/** …and on neither stage wins far more often than the same camp's free picks (share of the seeds). */
+const WILD_EXTRA_WINS = 0.3;
 /** Ranks are replays for a grown camp: a maxed one still beats the top rank in this band… */
 const TOP_RANK_WIN_RATE: [number, number] = [0.2, 0.6];
 /** …and a rank may win this share more than all the ones below it on average, by chance alone. */
@@ -171,6 +177,7 @@ it.concurrent(
       only === "demon" ||
       only === "lizard" ||
       only === "celestial" ||
+      only === "wild" ||
       only === "heaven" ||
       only === "citadel" ||
       only === "veteran" ||
@@ -404,7 +411,7 @@ it.concurrent(
  */
 async function expectFactionBuild(
   expect: ExpectStatic,
-  built: "demon" | "lizard" | "celestial",
+  built: keyof typeof BUILT_TYPES,
   free: Picks,
   stages: readonly [StageId, StageId],
   band: [number, number],
@@ -494,6 +501,24 @@ it.concurrent(
       CELESTIAL_WIN_RATE,
       CELESTIAL_EXTRA_WINS,
       "heavenly",
+    );
+  },
+);
+
+it.concurrent(
+  "the riders and diggers of the far lands are a new way to build an army, not a must-pick",
+  { timeout: 1_800_000 },
+  async ({ expect }) => {
+    const only = process.env.SIM_ONLY;
+    if (only !== undefined && only !== "wild") return;
+    await expectFactionBuild(
+      expect,
+      "wild",
+      "seasoned",
+      ["graveyard", "citadel"],
+      WILD_WIN_RATE,
+      WILD_EXTRA_WINS,
+      "far lands'",
     );
   },
 );

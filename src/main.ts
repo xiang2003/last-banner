@@ -530,7 +530,7 @@ async function main(): Promise<void> {
   });
   scene.add(frostWorksView.group);
   scene.add(rivalView.group);
-  const leafView = new LeafView(swarm);
+  const leafView = new LeafView(swarm, army);
   scene.add(leafView.mesh);
   const frostCrowdView = new FrostCrowdView(swarm, session.ai.frost);
   scene.add(frostCrowdView.group);
@@ -1363,7 +1363,7 @@ async function main(): Promise<void> {
       shadows.commit(shadow);
     } else {
       if (giant.stands) shadows.set(shadow++, giant.x, giant.z, giant.radius * 3);
-      else for (const s of army.list) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
+      else for (const s of army.list) if (!s.under) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
       shadows.commit(shadows.crowd(shadow, swarm, time.value, ploys.shadows));
     }
     // Behind the pause menu and the results the picture stands still.

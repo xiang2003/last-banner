@@ -18,6 +18,7 @@ import { MOUNT_RESPONSES } from "./mountResponses";
 import { OMEN_RESPONSES } from "./omenResponses";
 import { PLOY_RESPONSES } from "./ployResponses";
 import { RIFT_RESPONSES } from "./riftResponses";
+import { WAY_RESPONSES } from "./wayResponses";
 
 /** A pixel effect played for a cue. */
 export interface FxResponse {
@@ -309,6 +310,7 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   ...FOREST_BOSS_RESPONSES,
   ...DANCER_RESPONSES,
   ...HARPIST_RESPONSES,
+  ...WAY_RESPONSES,
   ...FROST_CROWD_RESPONSES,
   ...FROST_LAND_RESPONSES,
   ...FROST_BOSS_RESPONSES,

@@ -61,6 +61,17 @@ export interface SoldierDef {
   venom?: { dps: number; seconds: number };
   /** Support with an `aura` radius: each pulse shields the soldiers in it for this share of their max HP. */
   ward?: number;
+  /** Ranged only: enemies its shots pass through after the first, whatever its star. */
+  pierce?: number;
+  /** Ranged only: its shots are heavy ones, drawn this much bigger. */
+  heavy?: number;
+  /** It has no place in the formation: it fights where its own way takes it (game/army/ways). */
+  roams?: true;
+  /** It wears a model the enemy fields as well: a ring on the ground says whose it is. */
+  ringed?: true;
+  /** What it attacks with, if not the usual swing, and what its own way of fighting looks like (clips). */
+  attackClip?: string;
+  artClip?: string;
 }
 
 export const SOLDIERS = {
@@ -491,6 +502,142 @@ export const SOLDIERS = {
     projectileSpeed: 28,
     splash: 0,
   },
+  // Those of the two lands beyond the capital each fight in a way of their own (content/soldierWays.ts).
+  antlerArcher: {
+    name: "鹿角弓手",
+    unit: "antler-archer",
+    faction: "sylvan",
+    class: "marksman",
+    role: "ranged",
+    opensAfter: "forest",
+    ringed: true,
+    blurb: "一箭射穿整排敵人，把沒倒下的前兩個釘在一起",
+    maxHp: 80,
+    damage: 24,
+    cooldown: 2,
+    range: 10,
+    projectileSpeed: 24,
+    splash: 0,
+    pierce: 20,
+    heavy: 1.7,
+    attackClip: "Volley",
+  },
+  stagRider: {
+    name: "牡鹿騎兵",
+    unit: "stag-rider",
+    faction: "sylvan",
+    class: "brawler",
+    role: "melee",
+    opensAfter: "forest",
+    ringed: true,
+    roams: true,
+    blurb: "繞著軍隊越跑越快，再一躍踏進敵人最密的地方",
+    maxHp: 130,
+    damage: 19,
+    cooldown: 1,
+    range: 0.9,
+    splash: 0,
+    artClip: "Rear",
+  },
+  leafSeer: {
+    name: "葉語者",
+    unit: "leaf-seer",
+    faction: "sylvan",
+    class: "mystic",
+    magic: true,
+    role: "support",
+    opensAfter: "forest",
+    ringed: true,
+    blurb: "不攻擊；替傷得最重的兵種掛上 3 片葉子，葉子擋完傷害或時間到，就飛去割敵人",
+    maxHp: 90,
+    damage: 0,
+    cooldown: 4,
+    range: 8,
+    splash: 0,
+    attackClip: "Cast1",
+  },
+  windHarpist: {
+    name: "風琴師",
+    unit: "wind-harpist",
+    faction: "sylvan",
+    class: "caster",
+    magic: true,
+    role: "ranged",
+    opensAfter: "forest",
+    ringed: true,
+    blurb: "奏出一道長風，傷到一路上的敵人，把他們往兩旁推開",
+    maxHp: 85,
+    damage: 17,
+    cooldown: 2.4,
+    range: 7,
+    splash: 0,
+    attackClip: "Play",
+  },
+  orcBrute: {
+    name: "獸人蠻兵",
+    unit: "orc-brute",
+    faction: "horde",
+    class: "guardian",
+    role: "melee",
+    opensAfter: "frost",
+    ringed: true,
+    blurb: "挨打和出手都會累積怒氣，越怒打得越重；怒滿時雙拳砸地，震開周圍敵人",
+    maxHp: 230,
+    damage: 20,
+    cooldown: 1.15,
+    range: 0.9,
+    splash: 0.9,
+    artClip: "Slam",
+  },
+  boarRider: {
+    name: "野豬騎兵",
+    unit: "boar-rider",
+    faction: "horde",
+    class: "brawler",
+    role: "melee",
+    opensAfter: "frost",
+    ringed: true,
+    blurb: "每隔幾秒衝過整群敵人再衝回來，把一路上的都撞開",
+    maxHp: 140,
+    damage: 19,
+    cooldown: 0.95,
+    range: 0.9,
+    splash: 0.9,
+    artClip: "Gore",
+  },
+  dwarfMiner: {
+    name: "矮人礦工",
+    unit: "dwarf-miner",
+    faction: "dwarf",
+    class: "guardian",
+    role: "melee",
+    opensAfter: "frost",
+    ringed: true,
+    blurb: "鑽進地底，從敵人最密的地方破土而出，把他們掀上天；偶爾挖到寶石",
+    maxHp: 185,
+    damage: 21,
+    cooldown: 1,
+    range: 0.7,
+    splash: 0.7,
+    artClip: "Work1",
+  },
+  ramRider: {
+    name: "山羊騎兵",
+    unit: "ram-rider",
+    faction: "dwarf",
+    class: "brawler",
+    role: "melee",
+    opensAfter: "frost",
+    ringed: true,
+    roams: true,
+    blurb: "跳向附近血最多的敵人，一頭撞暈，再翻到另一側接著撞",
+    maxHp: 140,
+    damage: 30,
+    cooldown: 1.2,
+    range: 0.6,
+    splash: 0,
+    artClip: "Butt",
+  },
 } as const satisfies Record<string, SoldierDef>;
 
 export type SoldierId = keyof typeof SOLDIERS;
@@ -575,6 +722,8 @@ export interface TraitFx {
   bloomSlow?: number;
   /** Druid: seconds the bloom takes off the respawn of fallen soldiers in range. */
   bloomRespawn?: number;
+  /** How far its own way of fighting has come (game/army/ways): 1 with ★2's trait, 2 with ★3's. */
+  way?: 1 | 2;
 }
 
 export interface StarTrait {
@@ -801,6 +950,38 @@ export const STAR_TRAITS: Record<SoldierId, readonly [StarTrait, StarTrait]> = {
       text: "每第 3 箭在命中處炸開 1.8 公尺，傷害 ×1.5",
       fx: { every: { n: 3, radius: 1.8, damageMul: 1.5 } },
     },
+  ],
+  antlerArcher: [
+    { name: "釘骨", text: "被釘住的敵人 2.5 秒內受到所有傷害 +25%", fx: { way: 1 } },
+    { name: "鹿角開枝", text: "箭飛到盡頭時岔成 5 支，呈扇形射出去", fx: { way: 2 } },
+  ],
+  stagRider: [
+    { name: "蹄下生荊", text: "落地處長出荊棘 2.5 秒，踏入的敵人受傷並減速", fx: { way: 1 } },
+    { name: "白影", text: "落地後一道白影跟著再踏一次，傷害為 60%", fx: { way: 2 } },
+  ],
+  leafSeer: [
+    { name: "並蒂", text: "一次替 2 名兵種掛葉，飛葉傷害 +60%", fx: { way: 1 } },
+    { name: "新芽", text: "附近倒下的兵種，復活時間縮短 40%", fx: { way: 2 } },
+  ],
+  windHarpist: [
+    { name: "伴奏", text: "每一曲讓附近的兵種攻速 +20%，持續 1.8 秒", fx: { way: 1 } },
+    { name: "回風", text: "每第 3 曲把附近飛來的敵箭吹回去", fx: { way: 2 } },
+  ],
+  orcBrute: [
+    { name: "越戰越怒", text: "怒氣越高出手越快，最多 +50%", fx: { way: 1 } },
+    { name: "擲人", text: "砸地時把敵人拋出去，砸傷落地處的其他敵人", fx: { way: 2 } },
+  ],
+  boarRider: [
+    { name: "獠牙", text: "衝撞把敵人挑飛到兩旁，摔暈 0.5 秒", fx: { way: 1 } },
+    { name: "焦土", text: "衝過的路燒起來，灼傷踏入的敵人 2.5 秒", fx: { way: 2 } },
+  ],
+  dwarfMiner: [
+    { name: "碎甲鎬", text: "打中的敵人 2 秒內受到所有傷害 +25%", fx: { expose: 2 } },
+    { name: "礦脈", text: "每第 5 次破土挖到礦脈，範圍更大，噴出 5 顆寶石", fx: { way: 2 } },
+  ],
+  ramRider: [
+    { name: "擒王", text: "對精英與首領的傷害 +60%", fx: { bigDamage: 1.6 } },
+    { name: "破防", text: "被撞的敵人 3 秒內受到所有傷害 +25%", fx: { expose: 3 } },
   ],
 };
 

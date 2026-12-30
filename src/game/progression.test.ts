@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ARMY, BASE_FACTIONS, SOLDIERS, STAR_TRAITS, type SoldierId } from "../content/army";
+import { openedFactions, openedSoldiers } from "../content/armory";
 import { xpToNext } from "../content/balance";
+import { STAGE_IDS, STORY_STAGES } from "../content/stages";
 import { PASSIVES, WEAPONS } from "../content/upgrades";
 import { seededRng } from "../util/rng";
 import {
@@ -221,5 +223,18 @@ describe("drafts favour what was already taken", () => {
     const held = rate(l, "recruit", (id) => id === "footman");
     const fresh = rate(l, "recruit", (id) => id === "archer");
     expect(held).toBeGreaterThan(fresh * 1.1);
+  });
+
+  it("offers a soldier of the army as often, however many kinds there are to draw from", () => {
+    const [few, all] = [STORY_STAGES, STAGE_IDS].map((cleared) => {
+      const l = new Loadout();
+      l.reset("whirl");
+      l.factions = new Set([...BASE_FACTIONS, ...openedFactions(cleared)]);
+      l.soldiers = new Set(openedSoldiers(cleared));
+      l.roster.recruit("footman");
+      return { l, kinds: l.recruitCandidates().length, held: rate(l, "recruit", (id) => id === "footman") };
+    });
+    expect(all.kinds).toBeGreaterThan(few.kinds + 6);
+    expect(Math.abs(all.held - few.held)).toBeLessThan(0.03);
   });
 });

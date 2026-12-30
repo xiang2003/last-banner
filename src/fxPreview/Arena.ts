@@ -32,6 +32,7 @@ import { BlobShadows } from "../render/BlobShadows";
 import { Effects } from "../render/Effects";
 import { FollowCamera } from "../render/FollowCamera";
 import { FxPool } from "../render/FxPool";
+import { LeafView } from "../render/LeafView";
 import { PixelFxLayer } from "../render/PixelFxLayer";
 import { RisenView } from "../render/RisenView";
 import { Dance } from "../game/heroes/dancer";
@@ -69,6 +70,8 @@ const FX_BUDGET = 1.6;
 const LAP = 3.4;
 /** A giant the soldiers become stands behind the hero: the camera looks this far past the hero (m). */
 const LOOKS_PAST = 2.6;
+/** Whoever is there to be hit takes a blow this often (s), worth such a share of their HP. */
+const BRUISES = { every: 0.6, share: 0.09 };
 /** Seconds a show may take to get going before the curtain rises. */
 const WARM_UP = 6;
 /** What goes on all the time, and is not what a show is about. */
@@ -113,6 +116,7 @@ export class Arena {
   private readonly swarm: EnemySwarm;
   private readonly shadows: BlobShadows;
   private readonly army?: Army;
+  private readonly leaves?: LeafView;
   private readonly weapon?: Weapon;
   private readonly honed?: HonedSkill;
   private readonly omen?: OmenShow;
@@ -202,6 +206,10 @@ export class Arena {
       for (const id of show.soldiers) for (let k = 0; k < RECRUITS_FOR_THREE_STARS; k++) roster.recruit(id);
       this.army.sync(roster, atX, atZ);
       this.group.add(this.army.group);
+      if (show.soldiers.includes("leafSeer")) {
+        this.leaves = new LeafView(this.swarm, this.army);
+        this.group.add(this.leaves.mesh);
+      }
       // They were here before the curtain rose.
       this.feel.clear();
       this.pool.clear();
@@ -403,7 +411,14 @@ export class Arena {
       (slot) => Math.floor(now) % (2 * GEAR_SLOTS.length) === 2 * GEAR_SLOTS.indexOf(slot),
     );
     this.begun ||= (this.ploy ?? this.foe)?.begun ?? false;
+    if (show.bruised && army && Math.floor(now / BRUISES.every) > Math.floor((now - dt) / BRUISES.every))
+      for (const s of army.list) {
+        // (They do not fall of it.)
+        if (s.hp < s.maxHp * 0.5) s.hp = s.maxHp;
+        army.hurt(s, s.maxHp * BRUISES.share, now);
+      }
     army?.update(dt, now, swarm, hero, true);
+    this.leaves?.update(now);
     this.announce(dt);
     this.feel.update(dt, x, z);
     this.pool.update(dt);
@@ -487,7 +502,7 @@ export class Arena {
     shadows.set(k++, hero.position.x, hero.position.z, 1);
     if (giant) k = giant.shade(shadows, k);
     if (!giant?.holdsArmy)
-      for (const s of this.army?.list ?? []) shadows.set(k++, s.position.x, s.position.z, 0.85);
+      for (const s of this.army?.list ?? []) if (!s.under) shadows.set(k++, s.position.x, s.position.z, 0.85);
     shadows.commit(shadows.crowd(k, swarm, this.time.value, this.ploy?.ploys.shadows));
   }
 }

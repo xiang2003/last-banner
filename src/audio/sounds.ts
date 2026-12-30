@@ -1227,6 +1227,66 @@ export const SOUNDS = {
     });
   }),
 
+  // Our own riders, diggers and players (game/army/ways): short, and softer than the enemy's.
+  /** Hooves, or somebody thrown, come down on turf. */
+  hoovesLand: sfx(0.35, 2, 0.12, (v) => {
+    for (const [k, at] of [0, 0.035, 0.075].entries())
+      tone(v, { type: "sine", freq: 118 - k * 12, to: 48, at, decay: 0.09, gain: 0.2 - k * 0.04 });
+    noise(v, { filter: "lowpass", freq: 1100, to: 260, decay: 0.16, gain: 0.13 });
+  }),
+  tuskGallop: sfx(0.75, 2, 0.3, (v) => {
+    tone(v, {
+      type: "sawtooth",
+      freq: 260,
+      to: 390,
+      attack: 0.04,
+      decay: 0.2,
+      gain: 0.06,
+      lowpass: 1500,
+    });
+    for (let k = 0; k < 6; k++)
+      tone(v, { type: "sine", freq: 102, to: 50, at: 0.05 + k * 0.1, decay: 0.07, gain: 0.16 });
+  }),
+  /** Horn on helmet, and the ringing after it. */
+  hornButt: sfx(0.4, 3, 0.1, (v) => {
+    tone(v, { type: "square", freq: 210, to: 120, decay: 0.07, gain: 0.12, lowpass: 1200 });
+    tone(v, { type: "triangle", freq: 1480, to: 1390, at: 0.02, decay: 0.26, gain: 0.05 });
+    noise(v, { filter: "bandpass", freq: 900, q: 1.4, decay: 0.05, gain: 0.18 });
+  }),
+  /** Earth thrown up, and stones that ring. */
+  veinFound: sfx(0.9, 1, 0.4, (v) => {
+    noise(v, { filter: "lowpass", freq: 500, to: 2400, attack: 0.05, decay: 0.24, gain: 0.22 });
+    [1319, 1568, 1976, 2637].forEach((freq, k) =>
+      tone(v, { type: "triangle", freq, at: 0.08 + k * 0.06, decay: 0.24, gain: 0.07 }),
+    );
+  }),
+  /** Two fists on the ground. */
+  furySlam: sfx(0.55, 2, 0.2, (v) => {
+    for (const at of [0, 0.05]) tone(v, { type: "sine", freq: 98, to: 38, at, decay: 0.22, gain: 0.28 });
+    noise(v, { filter: "lowpass", freq: 700, to: 160, decay: 0.28, gain: 0.24 });
+  }),
+  /** A heavy arrow goes into wood and stays there, humming. */
+  antlerPins: sfx(0.3, 3, 0.1, (v) => {
+    noise(v, { filter: "bandpass", freq: 1500, to: 600, q: 1.6, decay: 0.05, gain: 0.2 });
+    tone(v, { type: "triangle", freq: 190, to: 150, at: 0.01, decay: 0.16, gain: 0.16 });
+  }),
+  /** Three strings, and the wind they send off. */
+  windMelody: sfx(0.8, 3, 0.2, (v) => {
+    [587, 740, 880].forEach((freq, k) =>
+      tone(v, { type: "triangle", freq, at: k * 0.05, decay: 0.3, gain: 0.07 }),
+    );
+    noise(v, {
+      filter: "bandpass",
+      freq: 700,
+      to: 2000,
+      q: 1,
+      at: 0.08,
+      attack: 0.16,
+      decay: 0.36,
+      gain: 0.09,
+    });
+  }),
+
   // 步步生花: a step is a soft pluck (its note goes up with the chain), the figure a blade being drawn.
   // 五音: a string is plucked, once softly when its weapon goes off and once full in the chord (its note comes
   // from audio/harpKey.ts); the wind goes with the chord, and comes back.

@@ -1,8 +1,12 @@
 import * as THREE from "three";
+import type { Army } from "../game/army/Army";
 import type { EnemySwarm } from "../game/EnemySwarm";
 
 /** Leaves drawn at most (three to everybody a seer looks after). */
-const MOST = 72;
+const MOST = 108;
+/** The enemy's are sap green, ours the wind's green. */
+const THEIRS = new THREE.Color(1, 1, 1);
+const OURS = new THREE.Color(0.5, 1.15, 1.5);
 const TAU = Math.PI * 2;
 /** How fast they go round (radians a second), and how far they rise and sink (m). */
 const SPIN = 2.8;
@@ -22,8 +26,8 @@ function leaf(): THREE.BufferGeometry {
 }
 
 /**
- * 葉語者's leaves round whoever they protect: as many as there are blows they still take, so that one can
- * count them. Reads the swarm only.
+ * 葉語者's leaves round whoever they protect, among the enemies or in the army: as many as are left, so that
+ * one can count them. Reads the swarm and the army only.
  */
 export class LeafView {
   readonly mesh = new THREE.InstancedMesh(
@@ -36,32 +40,61 @@ export class LeafView {
   private readonly turn = new THREE.Quaternion();
   private readonly euler = new THREE.Euler(0, 0, 0, "YXZ");
   private readonly size = new THREE.Vector3();
+  private drawn = 0;
 
-  constructor(private readonly swarm: EnemySwarm) {
+  constructor(
+    private readonly swarm: EnemySwarm,
+    private readonly army?: Pick<Army, "list">,
+  ) {
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
+    // (There from the start: a mesh that gets its colours later has to be compiled again.)
+    this.mesh.setColorAt(0, THEIRS);
   }
 
   update(now: number): void {
-    const { swarm: s, mesh } = this;
-    let n = 0;
-    for (let i = 0; i < s.count && n < MOST; i++) {
+    const { swarm: s, army, mesh } = this;
+    this.drawn = 0;
+    for (let i = 0; i < s.count && this.drawn < MOST; i++) {
       const left = s.leaves[i];
       if (left === 0 || !s.isAlive(i) || s.hidden(i)) continue;
-      const big = s.scale[i];
       const round = s.kinds[s.kind[i]].radius * 0.8 + 0.42;
-      for (let k = 0; k < left && n < MOST; k++) {
-        const a = now * SPIN + s.uid[i] + (k * TAU) / left;
-        const y = 0.85 * Math.max(1, big) + SWAY * Math.sin(now * 3.1 + k * 2.1) + s.sinkOffset(i, now);
-        this.at.set(s.x[i] + Math.cos(a) * round, y, s.z[i] + Math.sin(a) * round);
-        // Along its way round, leaning into the turn.
-        this.turn.setFromEuler(this.euler.set(0.5, -a - Math.PI / 2, 0));
-        this.matrix.compose(this.at, this.turn, this.size.setScalar(1.35));
-        mesh.setMatrixAt(n++, this.matrix);
-      }
+      const high = 0.85 * Math.max(1, s.scale[i]) + s.sinkOffset(i, now);
+      this.wreath(now, s.x[i], high, s.z[i], round, left, s.uid[i], THEIRS);
     }
+    for (const o of army?.list ?? []) {
+      if (o.leaves === 0 || !o.object.visible) continue;
+      const { x, y, z } = o.position;
+      this.wreath(now, x, y + 0.95, z, 0.78, o.leaves, o.uid, OURS);
+    }
+    const n = this.drawn;
     mesh.count = n;
     mesh.visible = n > 0;
-    if (n > 0) mesh.instanceMatrix.needsUpdate = true;
+    if (n === 0) return;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
+  }
+
+  /** `count` leaves going round (x, z), `round` metres off and `high` above the ground. */
+  private wreath(
+    now: number,
+    x: number,
+    high: number,
+    z: number,
+    round: number,
+    count: number,
+    seed: number,
+    color: THREE.Color,
+  ): void {
+    for (let k = 0; k < count && this.drawn < MOST; k++) {
+      const a = now * SPIN + seed + (k * TAU) / count;
+      const y = high + SWAY * Math.sin(now * 3.1 + k * 2.1);
+      this.at.set(x + Math.cos(a) * round, y, z + Math.sin(a) * round);
+      // Along its way round, leaning into the turn.
+      this.turn.setFromEuler(this.euler.set(0.5, -a - Math.PI / 2, 0));
+      this.matrix.compose(this.at, this.turn, this.size.setScalar(1.35));
+      this.mesh.setMatrixAt(this.drawn, this.matrix);
+      this.mesh.setColorAt(this.drawn++, color);
+    }
   }
 }

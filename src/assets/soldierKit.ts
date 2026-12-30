@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { SOLDIERS, type SoldierId } from "../content/army";
+import { SOLDIERS, type SoldierDef, type SoldierId } from "../content/army";
 import { applyUnitMaterials } from "../render/materials";
 import { TEAM_HUES } from "../render/teamColor";
 import { placeholderSoldier, type PlaceholderSoldierLook } from "./placeholderUnit";
@@ -45,6 +45,14 @@ const PLACEHOLDER_LOOKS: Record<SoldierId, PlaceholderSoldierLook> = {
   lightbearer: { body: 0xf0e8c8, skin: 0xf0d8b0, weapon: "bow" },
   halberdier: { body: 0x3a5a9a, skin: 0xe0b48a, weapon: "blade" },
   crossbowman: { body: 0x4a4a6a, skin: 0xe0b48a, weapon: "bow" },
+  antlerArcher: { body: 0x5a4a2a, skin: 0xf0d0b0, weapon: "bow" },
+  stagRider: { body: 0x9a6a3a, skin: 0xf0d0b0, weapon: "blade" },
+  leafSeer: { body: 0x6a9a4a, skin: 0xf0d0b0, weapon: "bow" },
+  windHarpist: { body: 0x4a9a8a, skin: 0xf0d0b0, weapon: "bow" },
+  orcBrute: { body: 0x6a5a3a, skin: 0x6f9a3c, weapon: "blade" },
+  boarRider: { body: 0x6a5040, skin: 0x6f9a3c, weapon: "blade" },
+  dwarfMiner: { body: 0x6a5a44, skin: 0xd8a07a, weapon: "blade" },
+  ramRider: { body: 0xc8c0b0, skin: 0xd8a07a, weapon: "blade" },
 };
 
 const SOLDIER_IDS = Object.keys(SOLDIERS) as SoldierId[];
@@ -60,12 +68,15 @@ export function placeholderSoldierFor(id: SoldierId): UnitSource {
   return placeholderSoldier(id, PLACEHOLDER_LOOKS[id]);
 }
 
-function clipsOf(unit: UnitSource) {
+function clipsOf(unit: UnitSource, { attackClip, artClip }: SoldierDef) {
+  // (A stand-in has the common ones only.)
+  const own = (name?: string) => unit.animations.find((clip) => clip.name === name);
   return {
     idle: requireClip(unit, "Idle1"),
     run: requireClip(unit, "Run"),
-    attack: requireClip(unit, "Attack1"),
+    attack: own(attackClip) ?? requireClip(unit, "Attack1"),
     death: requireClip(unit, "Death1"),
+    art: own(artClip),
   };
 }
 
@@ -100,7 +111,7 @@ export function createSoldierKit(sourceOf: (type: SoldierId) => UnitSource) {
       const source = sourceOf(type);
       let c = clips.get(source);
       if (!c) {
-        c = clipsOf(source);
+        c = clipsOf(source, SOLDIERS[type]);
         clips.set(source, c);
       }
       return c;

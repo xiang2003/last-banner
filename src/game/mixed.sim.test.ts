@@ -33,7 +33,7 @@ function mix(seed: number): PlayJob {
   const stage = one(STAGE_IDS);
   const climbs = stage === "citadel" && rng() < 0.5;
   return {
-    picks: one(["royal", "maxed", "army", "solo"] as const),
+    picks: one(["royal", "maxed", "army", "solo", "seasoned", "wild"] as const),
     seed,
     hero,
     stage,

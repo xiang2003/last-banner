@@ -50,6 +50,11 @@ const UPGRADE_DRAFT_SIZE = 3;
  */
 export const OWNED_OFFER_WEIGHT = 1.25;
 /**
+ * With more kinds of soldiers than this to draw from, one the army has weighs more by as much: otherwise
+ * every land won, and every soldier it brings, would put the third of a kind (and ★3) farther off.
+ */
+export const RECRUIT_KINDS = 30;
+/**
  * The same for the next level of a weapon or passive the hero has. Heavier than for soldiers: with
  * eight weapons and twelve passives to draw from, a lighter weight spreads a run over too many
  * half-levelled things (docs/DECISIONS.md, 46).
@@ -370,7 +375,13 @@ export class Loadout {
       return this.weighted(fresh, rng).slice(0, this.startSkillDraftSize);
     }
     if (kind === "recruit") {
-      const pool = weightedOrder(this.recruitCandidates(), (o) => this.offerWeight(o), rng);
+      const candidates = this.recruitCandidates();
+      const crowd = Math.max(1, candidates.length / RECRUIT_KINDS);
+      const weigh = (o: Offer) => {
+        const weight = this.offerWeight(o);
+        return weight > 1 ? weight * crowd : weight;
+      };
+      const pool = weightedOrder(candidates, weigh, rng);
       if (pool.length > 0) {
         const draft = pool.slice(0, this.recruitDraftSize);
         const merge = pool.find((o) => o.kind === "recruit" && o.star > 1);
