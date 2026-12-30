@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import type { UnitSource } from "../assets/unitLoader";
+import { CLIPS, type UnitSource } from "../assets/unitLoader";
 import { ENEMIES, ENEMY_CLIPS, ENEMY_IDS, ENEMY_INDEX, type EnemyId } from "../content/enemies";
 import { ANIM, type EnemySwarm } from "../game/EnemySwarm";
 import { applyUnitMaterials } from "./materials";
@@ -49,7 +49,11 @@ export class EnemyModels {
   readonly group = new THREE.Group();
   private readonly views = new Map<number, View>();
   private readonly pool = new Map<number, View[]>();
-  private readonly templates = new Map<number, { scene: THREE.Object3D; clips: THREE.AnimationClip[] }>();
+  /** By kind: the model, a clip for every animation slot, and how it stands about. */
+  private readonly templates = new Map<
+    number,
+    { scene: THREE.Object3D; clips: THREE.AnimationClip[]; idle: THREE.AnimationClip }
+  >();
   private readonly radius = new Map<number, number>();
   /** Who stands on something, by uid, and how high (m). Kept by whoever draws that thing. */
   readonly lifted = new Map<number, number>();
@@ -73,7 +77,7 @@ export class EnemyModels {
     clips[ANIM.attack] = attack;
     clips[ANIM.cast] = cast;
     clips[ANIM.death] = death;
-    this.templates.set(kind, { scene, clips });
+    this.templates.set(kind, { scene, clips, idle: find(CLIPS.idle) ?? walk });
     this.radius.set(kind, def.radius);
   }
 
@@ -141,12 +145,14 @@ export class EnemyModels {
   }
 
   /**
-   * A see-through double of `id`'s model in the glow of `light`, with its casting clip, for a view that moves
-   * it by itself; null until the model is in.
+   * A see-through double of `id`'s model in the glow of `light`, casting or only standing there, for a view
+   * that moves it by itself; null until the model is in.
    */
   double(
     id: EnemyId,
     light: number,
+    does: "cast" | "idle" = "cast",
+    { solid = 0.45, shade = 0xffffff } = {},
   ): { object: THREE.Object3D; mixer: THREE.AnimationMixer; action: THREE.AnimationAction } | null {
     const template = this.templates.get(ENEMY_INDEX[id]);
     if (!template) return null;
@@ -159,12 +165,17 @@ export class EnemyModels {
       if (!mesh.isMesh) return;
       const material = (mesh.material as THREE.MeshToonMaterial).clone();
       material.transparent = true;
-      material.opacity = 0.45;
+      material.opacity = solid;
+      material.color.multiply(new THREE.Color(shade));
       material.emissive.setHex(light).multiplyScalar(0.6);
       mesh.material = material;
     });
     const mixer = new THREE.AnimationMixer(object);
-    return { object, mixer, action: mixer.clipAction(template.clips[ANIM.cast]) };
+    return {
+      object,
+      mixer,
+      action: mixer.clipAction(does === "idle" ? template.idle : template.clips[ANIM.cast]),
+    };
   }
 
   private play(view: View, slot: number, speed: number): void {

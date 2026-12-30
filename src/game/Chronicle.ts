@@ -1,4 +1,5 @@
 import { inWords, MOMENTS, type Ending, type MomentDef, type MomentId } from "../content/chronicle";
+import { ARENA, REFLECTION_NAME } from "../content/arena";
 import { COLOSSI, COLOSSUS_IDS } from "../content/colossi";
 import { ENEMIES, ENEMY_IDS } from "../content/enemies";
 import { FUSION_IDS, fusionDef } from "../content/fusions";
@@ -68,6 +69,8 @@ const TOLD: Partial<Record<CueName, (value: number, slain: string) => [MomentId,
   legacyRaised: (k) => ["legacy", HEROES[HERO_IDS[k]].name],
   secretSolve: () => ["secret", ""],
   towerEnter: () => ["tower", ""],
+  arenaCheer: () => ["crowd", ""],
+  arenaCall: (round) => (round >= ARENA.rounds ? ["mirror", REFLECTION_NAME] : null),
   kegChain: (many) => (many >= KEG.feat ? ["chain", inWords(many)] : null),
   heroDeath: () => ["lost", ""],
   victory: (_, slain) => ["won", slain],
@@ -139,6 +142,8 @@ export class Chronicle<P> {
       const told = TOLD[name]?.(value, this.slain);
       if (told) this.note(...told, { x, z });
       if (name === "bossDeath") this.slain = ENEMIES[ENEMY_IDS[value]].name;
+      // (He leaves no body, and nobody falls after him.)
+      if (name === "arenaCall" && value >= ARENA.rounds) this.slain = REFLECTION_NAME;
       // (She plays all the time: only a greater chord than any before is worth a picture.)
       if (name === "harpChord" && value > this.strings) {
         this.strings = value;

@@ -8,6 +8,7 @@ import {
   type SoldierId,
   type TraitFx,
 } from "../../content/army";
+import { asSign } from "../../render/signLayer";
 import { turnToward, yawToward } from "../angles";
 import { wayOf } from "./ways";
 import type { Way } from "./ways/Way";
@@ -54,10 +55,10 @@ let barBack: THREE.SpriteMaterial | undefined;
 function makeHealthBar(): { bar: THREE.Group; fill: THREE.Sprite } {
   barBack ??= new THREE.SpriteMaterial({ color: BAR_BACK, depthTest: false });
   const bar = new THREE.Group();
-  const back = new THREE.Sprite(barBack);
+  const back = asSign(new THREE.Sprite(barBack));
   back.scale.set(BAR_WIDTH + 0.06, BAR_HEIGHT + 0.06, 1);
   back.renderOrder = 20;
-  const fill = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x5fd35f, depthTest: false }));
+  const fill = asSign(new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x5fd35f, depthTest: false })));
   fill.center.set(0, 0.5);
   fill.position.x = -BAR_WIDTH / 2;
   fill.scale.set(BAR_WIDTH, BAR_HEIGHT, 1);

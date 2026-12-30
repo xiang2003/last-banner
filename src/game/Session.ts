@@ -3,7 +3,7 @@ import { bonusOf, fusedBonus, type GearBonus } from "../content/affixes";
 import { GEAR_RULES, gearValues, type GearSlot, type GearValues, type WornGear } from "../content/gear";
 import { ARMY, BASE_FACTIONS, type FactionId, type SoldierId } from "../content/army";
 import { NO_BOOSTS, type RunBoosts } from "../content/armory";
-import { BALANCE, enemyHpAt } from "../content/balance";
+import { BALANCE, enemyHpAt, xpToNext } from "../content/balance";
 import { BOSS_LOOKS } from "../content/enemyArts";
 import { ENEMIES, ENEMY_IDS, ENEMY_INDEX, type EnemyDef, type EnemyId } from "../content/enemies";
 import { SOUL, formInfo, formsOf, type FormId } from "../content/evolutions";
@@ -39,15 +39,18 @@ import {
   type PassiveId,
   type WeaponId,
 } from "../content/upgrades";
-import { BLESSINGS, floorHp, TOWER } from "../content/tower";
+import { ARENA } from "../content/arena";
+import { BLESSINGS, TOWER } from "../content/tower";
 import type { OmenId } from "../content/omens";
 import { PLOY, type BagId } from "../content/ploys";
 import type { RiftId } from "../content/rifts";
 import type { Effects } from "../render/Effects";
 import { BLACK, rankEffects, rankName } from "../content/ranks";
 import { defaultRng, deriveSeed, seededRng, type Rng } from "../util/rng";
+import { Arena, type ArenaCard, type ArenaRecord } from "./arena/Arena";
 import type { Army } from "./army/Army";
 import { BlackBanner } from "./BlackBanner";
+import type { BossRing, Floor } from "./BossRing";
 import { Brambles } from "./forest/Brambles";
 import { Eldertrees } from "./forest/Eldertrees";
 import { ForestFriend } from "./forest/ForestFriend";
@@ -225,6 +228,8 @@ export interface RunReport {
   spoils?: number;
   /** 遠征: how far it went, and through what. */
   march?: MarchRecord;
+  /** 鏡中擂台: how many rounds were won, and under which vows. */
+  arena?: ArenaRecord;
 }
 
 /** What sets a run apart from a plain one on its stage: a banner rank, or the day's challenge. */
@@ -235,6 +240,8 @@ export interface RunMode {
   calm?: boolean;
   /** 遠征, over these battlefields: the map decides where it is fought, and what comes when. */
   march?: readonly StageId[];
+  /** 鏡中擂台: it is fought in the ring from beginning to end. */
+  arena?: ArenaCard;
 }
 
 export const PLAIN_RUN: Readonly<RunMode> = { rank: 0, daily: null };
@@ -247,6 +254,18 @@ const DEFS: readonly EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id]);
 const ANNOUNCE_TIME = 3.5;
 /** No blizzard rises so shortly before a master comes (s): the storm is his. */
 const FROST_CLEAR = 18;
+
+/** `stage` with nothing on it: the ring has a floor of its own. */
+const bareGround = (stage: Stage): Stage => ({
+  ...stage,
+  eruptions: undefined,
+  pools: undefined,
+  pillars: undefined,
+  banners: undefined,
+  eldertrees: undefined,
+  brambles: undefined,
+  frost: undefined,
+});
 
 /** The worlds with the battlefield's own master in them, and nobody else who matters. */
 const KINGS: ReadonlySet<RiftId> = new Set<RiftId>(["dream", "overlord"]);
@@ -313,6 +332,8 @@ export class Session {
   private starFell = false;
   /** 通天塔 (the citadel's endless mode). */
   readonly tower: Tower;
+  /** 鏡中擂台 (a run of its own). */
+  readonly arena: Arena;
   /** 天降異象: the heavens change the rules for a while. */
   readonly omens: Omens;
   /** 三十六計: the enemy's strategist, and the bags won from him. */
@@ -348,6 +369,10 @@ export class Session {
   heroId: HeroId = DEFAULT_HERO;
   /** Until when (shared clock) the blademaster's frenzy lasts. */
   frenzyUntil = 0;
+  /** 戰鼓: until when (shared clock) the hero strikes and walks faster, and by how much. */
+  private haste = { until: 0, cooldownMul: 1, speedMul: 1 };
+  /** 鏡中擂台: what 學識 has added to the levels won, and is not a whole one yet. */
+  private promised = 0;
   /** Kills toward the next frenzy. */
   private frenzyKills = 0;
   /** Draft rerolls and banishes left this run. */
@@ -589,6 +614,48 @@ export class Session {
       },
       weapons: () => this.weaponsByDamage(),
     });
+    this.arena = new Arena({
+      ...parts,
+      hazards: this.hazards,
+      met: (enemy, uid) => {
+        // (The hero's own reflection is nobody to put down in the codex.)
+        if (enemy !== "reflection") this.seen.add(enemy);
+        this.tracked.push(uid);
+      },
+      announce: (text) => this.announce(text),
+      draft: (kind) => this.drafts.push(kind),
+      rise: (levels) => this.rise(levels),
+      promotes: () => this.loadout.roster.promotions().length > 0,
+      feast: (share) => {
+        parts.hero.maxHpMul *= 1 + share;
+        this.syncLoadout();
+      },
+      hasten: (seconds, cooldownMul, speedMul) => {
+        this.haste = { until: parts.time.value + seconds, cooldownMul, speedMul };
+      },
+      gather: () => this.magnetAll(),
+      cheered: () => {
+        // (Nobody has a hundred to cut down in here.)
+        const { frenzy } = this.heroDef;
+        if (frenzy) this.rage(frenzy.seconds * ARENA.rage);
+      },
+      weapons: () => this.weaponsByDamage(),
+    });
+    const ring = () => this.ring;
+    const floor: Floor = {
+      get inside() {
+        return ring().inside;
+      },
+      get x() {
+        return ring().x;
+      },
+      get z() {
+        return ring().z;
+      },
+      get radius() {
+        return ring().radius;
+      },
+    };
     const world: OmenHost = {
       ...parts,
       hazards: this.hazards,
@@ -675,7 +742,7 @@ export class Session {
     const giants = {
       ...parts,
       meter: this.meter,
-      tower: this.tower,
+      floor,
       baseHp: () => this.commonHp,
       commanding: () => this.commanding,
       announce: (text: string) => this.announce(text),
@@ -790,6 +857,7 @@ export class Session {
     parts.swarm.onDeath = (x, z, kind, i) => {
       // Nobody in another world is anybody's kill.
       if (this.rift.inside) return;
+      if (this.arena.fell(parts.swarm.uid[i], x, z)) parts.swarm.vanish(i);
       this.omens.died(x, z, kind, i);
       this.ploys.died(i);
       this.risen.fell(x, z, i);
@@ -873,27 +941,31 @@ export class Session {
     this.stageId = stageId;
     this.endless = endless;
     /** What comes over a run by itself does not in this one: on a march it waits at a stop. */
-    const calm = marches !== undefined || (mode.calm ?? false);
+    const calm = marches !== undefined || mode.arena !== undefined || (mode.calm ?? false);
     // First of all: an omen of the last run may still hold.
     this.blackBanner.reset(mode.rank);
     const skies = this.blackBanner.has("skies") ? BLACK.skies : undefined;
     this.omens.reset(deriveSeed(this.runSeed, "omens"), this.stage, endless, calm, skies);
     this.ploys.reset(deriveSeed(this.runSeed, "ploys"), STAGES[stageId], endless, calm);
     this.layField();
-    this.secrets.use(marches ? undefined : secretFor(stageId), deriveSeed(this.runSeed, "cries"));
+    this.secrets.use(
+      marches || mode.arena ? undefined : secretFor(stageId),
+      deriveSeed(this.runSeed, "cries"),
+    );
     this.friend.use(null);
-    this.legacy.reset(mode.daily ? null : banner, stageId, deriveSeed(this.runSeed, "legacy"));
+    const own = mode.daily === null && mode.arena === undefined;
+    this.legacy.reset(own ? banner : null, stageId, deriveSeed(this.runSeed, "legacy"));
     // (After the banner: he keeps away from it.)
-    this.vendetta.reset(mode.daily ? null : rival, stageId, deriveSeed(this.runSeed, "rival"));
+    this.vendetta.reset(own ? rival : null, stageId, deriveSeed(this.runSeed, "rival"));
     this.colossus.reset();
     this.mounts.reset();
     this.generals.reset();
-    this.risen.reset(this.heroDef.raises ?? false, heroId);
+    this.risen.reset(this.heroDef.raises ?? false, heroId, mode.arena ? ENEMY_INDEX[ARENA.bones] : undefined);
     this.dance.reset(this.heroDef.dances ?? false, heroId);
     this.kegs.reset(this.heroDef.kegs ?? false, heroId, this.runSeed);
     this.harp.reset(this.heroDef.plays ?? false, heroId, deriveSeed(this.runSeed, "harp"));
-    const own = this.stage.events.find((ev) => isGeneral(ev.enemy))?.enemy;
-    this.challenge.reset(this.stream("duel"), own, calm);
+    const local = this.stage.events.find((ev) => isGeneral(ev.enemy))?.enemy;
+    this.challenge.reset(this.stream("duel"), local, calm);
     this.boons.length = 0;
     this.solved.length = 0;
     this.lanternAt = 0;
@@ -910,7 +982,8 @@ export class Session {
     this.dress(boosts.gear);
     hero.maxHpMul = boosts.heroHpMul * this.bonus.stats.life;
     this.mounts.bring(boosts.steed);
-    this.frenzyUntil = 0;
+    this.frenzyUntil = this.haste.until = 0;
+    this.promised = 0;
     this.frenzyKills = 0;
     this.loadout.recruitDraftSize = ARMY.recruitDraftSize + boosts.recruitChoices + (def.recruitChoices ?? 0);
     this.loadout.startSoldierDraftSize = boosts.startSoldierChoices;
@@ -942,6 +1015,7 @@ export class Session {
     swarm.clear();
     gems.clear();
     hero.reset();
+    this.arena.reset(deriveSeed(this.runSeed, "arena"), mode.arena ?? null);
     this.director.reset(this.stage, endless ? endlessPlan(stageId, boosts.cleared) : null);
     this.curses.length = 0;
     this.nextCorrupt = CORRUPTION.every;
@@ -950,11 +1024,16 @@ export class Session {
     // summons stop at the director's cap. (A normal run's ten minutes never get far past it, and its
     // balance counts on them. The Lich King's ritual necromancers always come.)
     swarm.summonCap = endless ? BALANCE.spawn.maxAlive : Infinity;
+    if (mode.arena) swarm.summonCap = ARENA.summonCap;
     this.xp.reset();
     this.loadout.reset(def.weapon);
-    if (def.startSoldier) this.loadout.roster.recruit(def.startSoldier);
+    // There is nothing to pick up in the ring.
+    if (mode.arena) this.loadout.banished.add("passive:magnet");
+    const { alone } = this.arena;
+    if (def.startSoldier && !alone) this.loadout.roster.recruit(def.startSoldier);
     for (const [id, levels] of this.bonus.taught) this.loadout.teach(id, levels);
-    for (const [id, n] of this.bonus.squires) for (let k = 0; k < n; k++) this.loadout.roster.recruit(id);
+    if (!alone)
+      for (const [id, n] of this.bonus.squires) for (let k = 0; k < n; k++) this.loadout.roster.recruit(id);
     this.loadout.endless = endless;
     this.syncLoadout();
     this.state = "playing";
@@ -983,14 +1062,15 @@ export class Session {
     if (marches) this.drafts.push("road");
     // The camp's opening drafts, before the first enemy: soldiers first, so the army's passives can
     // be among the skills.
-    for (let k = 0; k < boosts.startSoldierPicks; k++) this.drafts.push("startSoldier");
+    for (let k = 0; k < boosts.startSoldierPicks; k++)
+      this.drafts.push(alone ? "startSkill" : "startSoldier");
     for (let k = 0; k < boosts.startSkillPicks; k++) this.drafts.push("startSkill");
     if (this.drafts.length > 0) this.openDraft();
   }
 
   /** What the battlefield itself does, and whose fall ends it all. */
   private layField(): void {
-    const { stage } = this;
+    const stage: Stage = this.mode.arena ? bareGround(this.stage) : this.stage;
     const { swarm } = this.parts;
     this.finalKind = ENEMY_INDEX[stage.finalBoss];
     this.eruptions.use(stage.eruptions);
@@ -1073,9 +1153,31 @@ export class Session {
     }
   }
 
-  /** The HP of a common enemy of this minute, or of this floor of the tower. */
+  /** 鏡中擂台: `levels` won, and what 學識 makes of them. */
+  private rise(levels: number): void {
+    this.promised += levels * this.xpMul;
+    const { hero, cues } = this.parts;
+    const { x, z } = hero.position;
+    const { recruitEvery } = this.heroDef;
+    let risen = 0;
+    for (; this.promised > 1 - 1e-6; this.promised--, risen++) {
+      this.xp.level++;
+      this.drafts.push(this.arena.alone ? "upgrade" : draftKindAt(this.xp.level, recruitEvery));
+    }
+    this.xp.xp = Math.max(0, this.promised) * xpToNext(this.xp.level);
+    if (risen === 0) return;
+    cues?.emit("levelUp", x, z, 0, this.xp.level);
+    if (this.bonus.renew > 0) hero.heal(hero.maxHp * this.bonus.renew * risen);
+  }
+
+  /** The floor the hero is on, where bosses are fought one after another: the arena's, or the tower's. */
+  get ring(): BossRing {
+    return this.arena.inside ? this.arena : this.tower;
+  }
+
+  /** The HP of a common enemy of this minute, or of this floor of the tower or round of the arena. */
   private get commonHp(): number {
-    if (this.tower.inside) return floorHp(this.tower.floor);
+    if (this.ring.inside) return this.ring.commonHp;
     return enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
   }
 
@@ -1170,6 +1272,7 @@ export class Session {
     }
     const now = time.value;
     const playing = this.state === "playing";
+    const { ring } = this;
 
     const steadfast = this.heroDef.steadfast;
     const { x: atX, z: atZ } = hero.position;
@@ -1181,38 +1284,41 @@ export class Session {
         : (1 - slow * (steadfast ? 1 - steadfast.slowResist : 1)) * wading(swarm.hero.pressed);
     const frenzy = this.heroDef.frenzy && now < this.frenzyUntil ? this.heroDef.frenzy : null;
     if (army.martyr) army.martyr.damage = GEAR_RULES.martyr.hurt * this.commonHp;
+    const haste = now < this.haste.until ? this.haste : null;
     const hunted = hero.hp < hero.maxHp * GEAR_RULES.gale.below;
     hero.speedMul =
       this.baseSpeedMul *
       (frenzy?.speedMul ?? 1) *
+      (haste?.speedMul ?? 1) *
       this.mounts.pace *
       (hunted ? 1 + percent(this.gear.gale) : 1);
     this.stands = move.x === 0 && move.z === 0;
     hero.hurtMul =
       BALANCE.hero.hurt *
-      (this.tower.inside
-        ? this.tower.hurt
-        : this.stage.hurtMul * (this.endless ? endlessHurtMul(this.elapsed) : 1)) *
+      (ring.inside ? ring.hurt : this.stage.hurtMul * (this.endless ? endlessHurtMul(this.elapsed) : 1)) *
       this.rankHurt *
       this.bonus.stats.guard *
       (this.stands ? 1 - percent(this.gear.bulwark) : 1);
-    this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
-    const elsewhere = this.tower.inside || this.rift.inside;
+    this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1) * (haste?.cooldownMul ?? 1);
+    const elsewhere = ring.inside || this.rift.inside;
     this.frost.hold(hero.position);
     hero.update(own, playing ? this.omens.steer(move, own, elsewhere) : STILL, now);
     this.frost.slide(own, hero.position, this.mounts.riding !== null, elsewhere);
-    this.tower.holdHero();
+    ring.holdHero();
     if (!elsewhere) this.eldertrees.keepOut(hero.position, BALANCE.hero.radius);
     // Into another world or back: from here on the hero is wherever that is.
-    if (playing && !this.tower.inside) this.rift.step(dt, now, this.elapsed);
+    if (playing && !ring.inside) this.rift.step(dt, now, this.elapsed);
     const { inside: away } = this.rift;
     const hx = hero.position.x;
     const hz = hero.position.z;
 
     if (elsewhere && this.ploys.phase !== "idle") this.ploys.stop();
-    // Inside the tower the field and its clock stand still.
-    if (playing && this.tower.inside) this.tower.update(dt, now, hx, hz);
-    else if (playing && !away) {
+    // Inside the tower the field and its clock stand still; in the arena there is none, and its clock runs in a fight.
+    if (playing && ring.inside) {
+      ring.update(dt, now, hx, hz);
+      if (this.arena.inside) this.elapsed = this.arena.seconds;
+      if (this.arena.phase === "done") this.won = true;
+    } else if (playing && !away) {
       this.elapsed += dt;
       this.march.update(dt, this.elapsed);
       if (!this.march.closing)
@@ -1377,18 +1483,18 @@ export class Session {
       this.colossus.update(dt, now);
       this.mounts.update(dt, now);
       this.generals.update(dt, now);
-      this.risen.update(dt, this.tower.inside);
+      this.risen.update(dt, ring.inside);
       this.dance.update(dt, move);
       this.kegs.update(dt);
       this.harp.update(dt);
     }
     army.room = this.mounts.riding ? MOUNT.room : 0;
     army.update(dt, now, swarm, hero, this.state === "playing");
-    this.tower.confine();
+    this.ring.confine();
     if (this.state === "playing" && !away && !this.colossus.stands) this.tickSoldiers(dt);
 
-    if (this.state === "playing" && !away && !this.starFell && this.elapsed >= STAR_FALL.at)
-      this.dropStar(hx, hz);
+    const starry = !away && !this.arena.inside && !this.starFell;
+    if (this.state === "playing" && starry && this.elapsed >= STAR_FALL.at) this.dropStar(hx, hz);
 
     const unrolls = this.state === "playing" && !away && this.march.unrolls();
     // (Whatever is still on its way when the map opens has arrived.)
@@ -1587,9 +1693,10 @@ export class Session {
 
   /** How the run has gone so far. */
   report(): RunReport {
-    // Struck down on the field, in a run of one's own: that makes a name for somebody.
-    const fell = this.state === "dead" && !this.retreated && !this.mode.daily;
-    const famous = fell && !this.tower.inside && this.elapsed >= RIVAL.minSeconds;
+    // Struck down on the field, in a run of one's own: that makes a name for somebody. (The ring is no field.)
+    const own = !this.mode.daily && !this.arena.inside;
+    const fell = this.state === "dead" && !this.retreated && own;
+    const famous = fell && !this.ring.inside && this.elapsed >= RIVAL.minSeconds;
     return {
       hero: this.heroId,
       stage: this.stageId,
@@ -1622,6 +1729,7 @@ export class Session {
       rival: this.vendetta.record(famous ? this.weaponsByDamage() : null),
       spoils: this.mode.daily ? 0 : this.bonus.stats.spoils - 1,
       march: this.march.record(this.state === "won"),
+      arena: this.arena.record(this.state === "dead" && !this.retreated),
     };
   }
 
@@ -1679,7 +1787,12 @@ export class Session {
     return this.bossBars()[0] ?? null;
   }
 
-  /** The same, and after it the others that hold this floor of 通天塔. */
+  /** Who has a name of their own on this field. */
+  private nameOf(uid: number): string | null {
+    return this.vendetta.nameOf(uid) ?? this.arena.nameOf(uid);
+  }
+
+  /** The same, and after it the others that hold this floor of 通天塔 or this round of 鏡中擂台. */
   bossBars(): BossBar[] {
     const swarm = this.parts.swarm;
     let best: BossBar | null = null;
@@ -1691,12 +1804,12 @@ export class Session {
       const boss = "boss" in def && def.boss === true;
       // Bosses before elites, then the toughest.
       const lesser = best && (best.boss !== boss ? best.boss : best.maxHp >= swarm.maxHp[i]);
-      if (lesser && !this.tower.inside) continue;
-      const brain = this.tower.brainOf(uid) ?? this.bosses.find((b) => b.uid === uid);
+      if (lesser && !this.ring.inside) continue;
+      const brain = this.ring.brainOf(uid) ?? this.bosses.find((b) => b.uid === uid);
       const guards = this.blackBanner.guardsOf(uid);
       const mood = brain?.status || (this.blackBanner.paceOf(uid) > 1 ? "狂暴" : "");
       const bar: BossBar = {
-        name: this.vendetta.nameOf(uid) ?? def.name,
+        name: this.nameOf(uid) ?? def.name,
         hp: swarm.hp[i],
         maxHp: swarm.maxHp[i],
         boss,
@@ -1705,7 +1818,7 @@ export class Session {
         x: swarm.x[i],
         z: swarm.z[i],
       };
-      if (this.tower.inside) others.push(bar);
+      if (this.ring.inside) others.push(bar);
       else best = bar;
     }
     return best ? [best] : others;
@@ -1721,7 +1834,7 @@ export class Session {
       if (swarm.veil > 0 && swarm.hidden(i)) continue;
       const def = DEFS[swarm.kind[i]];
       const boss = "boss" in def && def.boss === true;
-      const name = this.vendetta.nameOf(uid) ?? def.name;
+      const name = this.nameOf(uid) ?? def.name;
       out.push({ uid, name, boss, x: swarm.x[i], z: swarm.z[i] });
     }
     return out.toSorted((a, b) => Number(b.boss) - Number(a.boss));
@@ -1729,7 +1842,8 @@ export class Session {
 
   /** The worst thing on the field: the stage's final boss, any other elite or boss, or neither. */
   foe(): "none" | "elite" | "final" {
-    if (this.tower.phase === "fight") return "final";
+    // The arena keeps the last verse of its song for whoever steps out of the mirror.
+    if (this.ring.fighting) return this.arena.inside && !this.arena.last ? "elite" : "final";
     // He walks in his own dream; and his music is for whoever has his place.
     if (this.rift.inside) return KINGS.has(this.rift.id) ? "final" : "none";
     const swarm = this.parts.swarm;
@@ -1995,7 +2109,7 @@ export class Session {
     this.curse = curseEffects(daily ? [daily.curse, ...this.curses] : this.curses, ranked);
     this.director.curse = this.curse;
     this.parts.swarm.speedMul = this.curse.speedMul;
-    this.parts.hero.healMul = this.curse.healMul;
+    this.parts.hero.healMul = this.curse.healMul * this.arena.healMul;
   }
 
   /** A line across the top of the field for a moment. */
@@ -2043,12 +2157,22 @@ export class Session {
     this.parts.hero.heal(heal);
   }
 
+  /** 劍舞狂熱: for so long (s) from now on. */
+  private rage(seconds: number): void {
+    const now = this.parts.time.value;
+    if (now >= this.frenzyUntil) {
+      const { x, z } = this.parts.hero.position;
+      this.parts.cues?.emit("frenzy", x, z);
+    }
+    this.frenzyUntil = now + seconds;
+  }
+
   private onEnemyDeath(x: number, z: number, kind: number, fallen: Fallen): void {
     const { shade, kneels, called, rival, empty } = fallen;
     this.kills++;
-    // In the tower a boss leaves only what clearing the floor wins.
-    const inTower = this.tower.inside;
-    if (!inTower && !shade) this.secrets.enemyDied(ENEMY_IDS[kind], x, z);
+    // In the tower and in the arena a boss leaves only what clearing the floor wins.
+    const indoors = this.ring.inside;
+    if (!indoors && !shade) this.secrets.enemyDied(ENEMY_IDS[kind], x, z);
     // 血祭: every so many kills heal a share of the hero's life.
     if (this.loadout.isAwakened("lifesteal") && ++this.bloodKills >= AWAKEN.lifesteal.kills) {
       this.bloodKills = 0;
@@ -2068,15 +2192,10 @@ export class Session {
     // A counter, not `kills % every`: kills landing during a level-up still count.
     if (frenzy && ++this.frenzyKills >= frenzy.every) {
       this.frenzyKills = 0;
-      const now = this.parts.time.value;
-      if (now >= this.frenzyUntil) {
-        const { x: hx, z: hz } = this.parts.hero.position;
-        this.parts.cues?.emit("frenzy", hx, hz);
-      }
-      this.frenzyUntil = now + frenzy.seconds;
+      this.rage(frenzy.seconds);
     }
-    if (def.xp > 0 && !empty) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
-    if (elite && !inTower && kind !== this.finalKind) {
+    if (def.xp > 0 && !empty && !this.arena.inside) this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue);
+    if (elite && !indoors && kind !== this.finalKind) {
       // One on its knees has pushed its chest behind it, out of the way of whoever comes to ride it.
       const { x: hx, z: hz } = this.parts.hero.position;
       if (offer) {
@@ -2089,13 +2208,13 @@ export class Session {
       }
     }
     // A stage's mini-boss (and every boss endless mode brings back) carries 將星; who came to a duel does not.
-    if (cue === "bossDeath" && !inTower && !called && kind !== this.finalKind) {
+    if (cue === "bossDeath" && !indoors && !called && kind !== this.finalKind) {
       const spot = offer ? this.generals.beside(-1) : { x, z };
       if (this.relics.drop("generalStar", spot.x, spot.z)) this.announce(RELICS.generalStar.dropped);
     }
     this.maybeDropSoul(x, z, elite);
     this.maybeDropCore(x, z, cue !== "enemyDeath");
-    if (cue === "bossDeath" && !inTower && !called && this.tower.earnSeal())
+    if (cue === "bossDeath" && !indoors && !called && this.tower.earnSeal())
       this.announceNext = "得到一枚塔印：登塔時可換一個塔之恩賜";
     if (def.deathFog) {
       const fog = def.deathFog;
@@ -2118,7 +2237,7 @@ export class Session {
         color: fire.color,
       });
     }
-    if (kind === this.finalKind && !inTower) {
+    if (kind === this.finalKind && !indoors) {
       const { rank } = this.mode;
       if (this.endless && rank > 0 && !this.legacy.fieldTaken) this.announceNext = `${rankName(rank)}通過！`;
       this.legacy.fieldTaken = true;

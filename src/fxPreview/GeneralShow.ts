@@ -39,7 +39,7 @@ export class GeneralShow implements GiantShow {
       hazards: this.hazards,
       meter: new DamageMeter(),
       chests: { has: () => true, take: () => undefined },
-      tower: { inside: false, x: 0, z: 0, radius: 0 },
+      floor: { inside: false, x: 0, z: 0, radius: 0 },
       announce: () => undefined,
       tell: () => true,
       loot: () => undefined,

@@ -135,6 +135,45 @@ function crackle(v: Voice, count: number, from: number, over: number, gain: numb
   }
 }
 
+/** Many throats at once on about `freq`, sliding to `to`: they swell for so long, and die away. */
+function throng(v: Voice, freq: number, to: number, swell: number, dies: number, gain: number): void {
+  for (const [k, off] of [0.94, 1, 1.05, 1.12, 1.5].entries())
+    tone(v, {
+      type: "sawtooth",
+      freq: freq * off,
+      to: to * off,
+      at: k * 0.03,
+      attack: swell,
+      decay: dies,
+      gain: gain * (k === 4 ? 0.3 : 0.5),
+      lowpass: freq * 4.5,
+    });
+  noise(v, {
+    filter: "bandpass",
+    freq: freq * 5,
+    to: to * 5,
+    q: 0.7,
+    attack: swell,
+    decay: dies,
+    gain: gain * 1.5,
+  });
+}
+
+/** A thin pane breaks: `n` splinters within `over` seconds. */
+function splinters(v: Voice, n: number, over: number, gain: number): void {
+  noise(v, { filter: "highpass", freq: 3200, decay: 0.12, gain });
+  for (let k = 0; k < n; k++) {
+    const at = (k / n) * over + Math.random() * 0.03;
+    tone(v, {
+      type: "sine",
+      freq: 2100 + Math.random() * 3400,
+      at,
+      decay: 0.12 + Math.random() * 0.18,
+      gain: gain * 0.4 * (1 - (0.6 * k) / n),
+    });
+  }
+}
+
 const sfx = (
   duration: number,
   maxVoices: number,
@@ -582,6 +621,68 @@ export const SOUNDS = {
       noise(v, { filter: "highpass", freq: 2600, at: 0.2 + k * 0.23, decay: 0.02, gain: 0.16 });
     tone(v, { type: "triangle", freq: 196, at: 0.3, attack: 0.2, decay: 1.2, gain: 0.07 });
   }),
+  // 鏡中擂台: the mirror rings like a bowl, a gong calls the round, and the shades have voices.
+  arenaRise: sfx(1.9, 1, 0.5, (v) => {
+    for (const [f, gain] of [
+      [392, 0.1],
+      [588, 0.07],
+      [1046, 0.035],
+    ])
+      tone(v, { type: "sine", freq: f * 0.985, to: f, attack: 0.35, decay: 1.2, gain });
+    noise(v, { filter: "bandpass", freq: 500, to: 2400, q: 1.4, attack: 0.4, decay: 0.5, gain: 0.07 });
+  }),
+  arenaCall: sfx(
+    3,
+    1,
+    0.5,
+    (v) => {
+      noise(v, { filter: "bandpass", freq: 900, q: 0.8, decay: 0.09, gain: 0.22 });
+      for (const [f, decay, gain] of [
+        [98, 2.6, 0.3],
+        [147.5, 2, 0.15],
+        [211, 1.6, 0.12],
+        [298, 1.1, 0.08],
+        [441, 0.7, 0.05],
+      ])
+        tone(v, { type: "sine", freq: f * 1.02, to: f, attack: 0.012, decay, gain });
+    },
+    0,
+  ),
+  arenaWin: sfx(
+    2.6,
+    1,
+    0.5,
+    (v) => {
+      throng(v, 230, 285, 0.3, 1.9, 0.09);
+      for (const [k, f] of [C5, E5, G5, C6].entries())
+        tone(v, { type: "triangle", freq: f, at: 0.05 + k * 0.1, decay: k === 3 ? 1 : 0.32, gain: 0.15 });
+      crackle(v, 22, 0.3, 1.6, 0.05);
+    },
+    0,
+  ),
+  arenaCheer: sfx(1.9, 1, 0.8, (v) => {
+    throng(v, 220, 270, 0.22, 1.3, 0.075);
+    crackle(v, 14, 0.2, 1.1, 0.045);
+  }),
+  arenaGift: sfx(0.8, 2, 0.1, (v) => {
+    tone(v, { type: "sine", freq: 210, to: 90, decay: 0.12, gain: 0.22 });
+    arpeggio(v, "sine", [E5, C6], 0.08, 0.36, 0.1);
+  }),
+  arenaTake: sfx(1, 2, 0.1, (v) => arpeggio(v, "triangle", [G5, C6, E6], 0.065, 0.34, 0.14)),
+  arenaBoo: sfx(2.3, 1, 1, (v) => throng(v, 150, 104, 0.35, 1.7, 0.12), 0),
+  arenaHair: sfx(0.5, 1, 0.9, (v) => {
+    noise(v, { filter: "bandpass", freq: 760, to: 1500, q: 1.2, attack: 0.12, decay: 0.26, gain: 0.05 });
+  }),
+  arenaNet: sfx(0.7, 2, 0.1, (v) => {
+    noise(v, { filter: "bandpass", freq: 1800, to: 420, q: 1, attack: 0.04, decay: 0.28, gain: 0.2 });
+    tone(v, { type: "sine", freq: 150, to: 60, at: 0.12, decay: 0.2, gain: 0.24 });
+  }),
+  arenaStep: sfx(1, 2, 0.2, (v) => {
+    tone(v, { type: "sine", freq: 1900, to: 520, attack: 0.03, decay: 0.5, gain: 0.1 });
+    tone(v, { type: "sine", freq: 2850, to: 790, attack: 0.03, decay: 0.4, gain: 0.045 });
+    noise(v, { filter: "bandpass", freq: 2600, to: 600, q: 2, attack: 0.08, decay: 0.4, gain: 0.1 });
+  }),
+  arenaBreak: sfx(0.9, 3, 0.06, (v) => splinters(v, 9, 0.35, 0.2)),
   // 三十六計: two strokes of the clapper and a low string; seen through, the strings run up; fallen for, a gong.
   ployComing: sfx(
     1.8,

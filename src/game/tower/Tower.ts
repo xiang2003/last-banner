@@ -1,5 +1,5 @@
 import { ARMY } from "../../content/army";
-import { ENEMIES, ENEMY_INDEX } from "../../content/enemies";
+import { ENEMIES } from "../../content/enemies";
 import { fusionDef } from "../../content/fusions";
 import { yieldText } from "../../content/gear";
 import {
@@ -21,10 +21,8 @@ import type { Banners } from "../Banners";
 import type { Brambles } from "../forest/Brambles";
 import type { Eldertrees } from "../forest/Eldertrees";
 import type { Chests } from "../Chests";
+import { BossRing, type RingHost } from "../BossRing";
 import { createBossBrain, type BossBrain } from "../enemies/bosses";
-import { EnemyAI } from "../enemies/EnemyAI";
-import { MODE } from "../EnemySwarm";
-import type { Hazards } from "../Hazards";
 import type { MoveVector } from "../Input";
 import type { DraftKind, Loadout, Offer } from "../progression";
 import type { Relics } from "../Relics";
@@ -33,8 +31,7 @@ import type { SoulCrystals } from "../SoulCrystals";
 import { createLaw, starStrike, type Law, type LawContext } from "./laws";
 
 /** What the tower needs of the run it stands in; the session hands it over. */
-export interface TowerHost extends Omit<SessionParts, "hazards" | "chests" | "crystals" | "rng"> {
-  hazards: Hazards;
+export interface TowerHost extends RingHost, Omit<SessionParts, "hazards" | "chests" | "crystals" | "rng"> {
   chests: Chests;
   crystals: SoulCrystals;
   relics: Relics;
@@ -44,8 +41,6 @@ export interface TowerHost extends Omit<SessionParts, "hazards" | "chests" | "cr
   loadout: Loadout;
   /** The brains of the bosses outside: they wait as well. */
   bosses: BossBrain[];
-  /** A boss has come: point at it, and note it for the codex. */
-  met(enemy: TowerBossId, uid: number): void;
   announce(text: string): void;
   /** Queue a draft; it opens at the end of the step. */
   draft(kind: DraftKind): void;
@@ -66,9 +61,6 @@ export interface TowerRecord {
 /** none: it has not risen; gate: the hero is outside; fight, rest: on a floor, and after it is cleared. */
 export type TowerPhase = "none" | "gate" | "fight" | "rest";
 
-/** How close to the arena's edge the hero can stand. */
-const HERO_EDGE = 0.5;
-
 /**
  * 通天塔: the gate on the field, the floors behind it, and the field waiting meanwhile. The session
  * asks it a few questions each step and hands it the step while the hero is inside; what is on the
@@ -76,31 +68,23 @@ const HERO_EDGE = 0.5;
  *
  * Simulation only; render/TowerView draws it.
  */
-export class Tower {
+export class Tower extends BossRing {
+  // (Where the gate stands is also the middle of the arena.)
   phase: TowerPhase = "none";
-  /** Where the gate stands, which is also the middle of the arena. */
-  x = 0;
-  z = 0;
   /** When it rose (shared clock). */
   risenAt = 0;
   /** The floor being fought, or the next one to be. */
   floor = 1;
   /** Floors cleared this run. */
   cleared = 0;
-  /** How far from the middle one can stand now (縮界 draws it in). */
-  radius: number = TOWER.radius;
   /** How fast the world runs next to the hero (時砂). */
   pace = 1;
-  /** What blows on the hero are multiplied by on this floor. */
-  hurt = 1;
   /** 塔印: bosses felled on the field since the tower rose, each worth a blessing on the way in. */
   seals = 0;
   /** The weapon a boss has stolen (竊技). */
   stolen: WeaponId | null = null;
   /** The laws at work on the floor being fought. */
   readonly laws: Law[] = [];
-  /** Uids of the bosses that have to fall. */
-  readonly bosses: number[] = [];
   /** Called when the hero goes in or comes out (the views change the scene). */
   onMove?: () => void;
 
@@ -109,14 +93,11 @@ export class Tower {
   private plan = new FloorPlan(0);
   /** Whether this run's battlefield has a tower. */
   private possible = false;
-  private readonly brains: BossBrain[] = [];
-  private readonly ai: EnemyAI;
-  private readonly ctx: LawContext;
+  protected readonly ctx: LawContext;
   /** Brings the field back, `seconds` later than it was left. */
   private field: ((seconds: number) => void) | null = null;
   private leftAt = 0;
   private startedAt = 0;
-  private overture = false;
   /** Rest: when the rewards come, and until when the next panel waits for what still flies in. */
   private rewardAt = 0;
   private gatherUntil = 0;
@@ -130,7 +111,7 @@ export class Tower {
   private shieldAt = 0;
 
   constructor(private readonly host: TowerHost) {
-    this.ai = new EnemyAI(host.swarm, host.hazards, host.effects);
+    super(host, TOWER.radius);
     this.ctx = {
       swarm: host.swarm,
       hazards: host.hazards,
@@ -149,8 +130,8 @@ export class Tower {
       z: 0,
       tier: 1,
       bosses: this.bosses,
-      addBoss: (enemy, x, z, hp) => this.addBoss(enemy, x, z, hp),
-      rebrain: (uid, enemy) => this.rebrain(uid, enemy),
+      addBoss: (enemy, x, z, hp) => void this.addBoss(enemy, x, z, hp),
+      rebrain: (uid, enemy) => this.rebrain(uid, enemy ? createBossBrain(enemy, uid) : undefined),
       setRadius: (radius) => (this.radius = radius),
       steal: (weapon) => {
         this.stolen = weapon;
@@ -167,6 +148,14 @@ export class Tower {
 
   get inside(): boolean {
     return this.phase === "fight" || this.phase === "rest";
+  }
+
+  get fighting(): boolean {
+    return this.phase === "fight";
+  }
+
+  get commonHp(): number {
+    return floorHp(this.floor);
   }
 
   /** The next floor to fight, or the one being fought. */
@@ -293,47 +282,13 @@ export class Tower {
       this.think();
       for (const law of this.laws) law.update(c);
     }
-    if (!this.bosses.some((uid) => this.stands(uid))) this.clear(now);
+    if (!this.standing) this.clear(now);
   }
 
-  /** Keep the hero on the floor. */
-  holdHero(): void {
-    if (!this.inside) return;
-    const p = this.host.hero.position;
-    const d = Math.hypot(p.x - this.x, p.z - this.z);
-    const most = this.radius - HERO_EDGE;
-    if (d <= most) return;
-    p.x = this.x + ((p.x - this.x) / d) * most;
-    p.z = this.z + ((p.z - this.z) / d) * most;
-  }
-
-  /** Keep everyone else on the floor. */
-  confine(): void {
-    if (!this.inside) return;
-    const { swarm, army } = this.host;
-    for (let i = 0; i < swarm.count; i++) {
-      const most = this.radius - swarm.kinds[swarm.kind[i]].radius;
-      const dx = swarm.x[i] - this.x;
-      const dz = swarm.z[i] - this.z;
-      const d2 = dx * dx + dz * dz;
-      if (d2 <= most * most) continue;
-      const k = most / Math.sqrt(d2);
-      swarm.x[i] = this.x + dx * k;
-      swarm.z[i] = this.z + dz * k;
-    }
-    army.confine(this.x, this.z, this.radius - ARMY.radius);
-  }
-
-  /** Inside: is (x, z) off the floor, or about to be struck by a law? (The bot asks.) */
-  danger(x: number, z: number): boolean {
-    if (!this.inside) return false;
-    if (Math.hypot(x - this.x, z - this.z) > this.radius - HERO_EDGE) return true;
-    return this.laws.some((law) => law.danger?.(x - this.x, z - this.z, this.radius) ?? false);
-  }
-
-  /** The brain that moves boss `uid`, if it is one of the floor's. */
-  brainOf(uid: number): BossBrain | undefined {
-    return this.brains.find((b) => b.uid === uid);
+  /** (A law may strike as well.) */
+  override danger(x: number, z: number): boolean {
+    if (super.danger(x, z)) return true;
+    return this.inside && this.laws.some((law) => law.danger?.(x - this.x, z - this.z, this.radius) ?? false);
   }
 
   /** 不滅殘燈: takes a killing blow back, if the lamp is lit. */
@@ -476,60 +431,6 @@ export class Tower {
     swarm.guard = undefined;
     swarm.veil = 0;
     hazards.bounds = null;
-  }
-
-  /** The bosses have been seen: let them loose. */
-  private wake(): void {
-    const { swarm } = this.host;
-    this.overture = false;
-    for (const uid of this.bosses) {
-      const i = swarm.indexOf(uid);
-      if (i < 0) continue;
-      swarm.mode[i] = MODE.chase;
-      swarm.invulnerable[i] = 0;
-    }
-  }
-
-  private think(): void {
-    const { swarm } = this.host;
-    for (let k = this.brains.length - 1; k >= 0; k--) {
-      const i = swarm.indexOf(this.brains[k].uid);
-      if (i < 0 || !swarm.isAlive(i)) this.brains.splice(k, 1);
-      else this.brains[k].update(this.ctx, i);
-    }
-  }
-
-  private stands(uid: number): boolean {
-    const i = this.host.swarm.indexOf(uid);
-    return i >= 0 && this.host.swarm.isAlive(i);
-  }
-
-  private addBoss(enemy: TowerBossId, x: number, z: number, hp: number): void {
-    const { swarm, cues } = this.host;
-    const d = Math.hypot(x - this.x, z - this.z);
-    const k = Math.min(1, (this.radius - TOWER.bossEdge) / (d || 1));
-    x = this.x + (x - this.x) * k;
-    z = this.z + (z - this.z) * k;
-    const kind = ENEMY_INDEX[enemy];
-    const i = swarm.spawnAt(x, z, hp, kind, this.ctx.hx, this.ctx.hz);
-    if (i < 0) return;
-    const uid = swarm.uid[i];
-    if (this.overture) {
-      // It waits for its laws, and nothing can hurt it until then.
-      swarm.mode[i] = MODE.hold;
-      swarm.invulnerable[i] = 1;
-    }
-    this.bosses.push(uid);
-    this.rebrain(uid, enemy);
-    this.host.met(enemy, uid);
-    cues?.emit("bossArrive", x, z, 0, kind);
-  }
-
-  private rebrain(uid: number, enemy: TowerBossId | null): void {
-    const k = this.brains.findIndex((b) => b.uid === uid);
-    if (k >= 0) this.brains.splice(k, 1);
-    const brain = enemy && createBossBrain(enemy, uid);
-    if (brain) this.brains.push(brain);
   }
 
   /** What the special blessings do by themselves, on the field as in the tower. */

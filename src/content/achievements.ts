@@ -16,6 +16,7 @@ import { COLOSSUS_IDS } from "./colossi";
 import { STORY_GENERALS, WHITE_FLAG } from "./generals";
 import { HORSESHOE, STORY_MOUNTS } from "./mounts";
 import { OMEN_IDS } from "./omens";
+import { ARENA_ICON, CROWD_ICON, CROWN_OF_LAUREL } from "./arenaIcons";
 import { HORNS_ICON, MARCH_ICON, REST_ICONS } from "./marchIcons";
 import { FAN_ICON } from "./ployIcons";
 import { PLOY_IDS } from "./ploys";
@@ -171,6 +172,33 @@ const ALL: readonly Achievement[] = [
     merit: 150,
     goal: 1,
     count: feat((r) => r.won && r.march !== undefined && r.march.path.every(({ kind }) => kind !== "camp")),
+  },
+  {
+    id: "arena",
+    name: "鏡中稱王",
+    art: ARENA_ICON,
+    text: "打贏鏡中擂台的十個回合",
+    merit: 100,
+    goal: 1,
+    count: (s) => s.arena.wins,
+  },
+  {
+    id: "arenaVows",
+    name: "作繭不縛",
+    art: CROWN_OF_LAUREL,
+    text: "立下三條自縛，打贏鏡中擂台",
+    merit: 150,
+    goal: 3,
+    count: (s) => Math.max(0, ...Object.values(s.arena.best).map(({ leaves }) => leaves)),
+  },
+  {
+    id: "arenaCheers",
+    name: "滿堂喝采",
+    art: CROWD_ICON,
+    text: "在鏡中擂台一局博得 15 次歡呼",
+    merit: 80,
+    goal: 1,
+    count: feat((r) => (r.arena?.cheers ?? 0) >= 15),
   },
   {
     id: "colossus",

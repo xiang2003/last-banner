@@ -364,6 +364,8 @@
 /* On the results: the stops the hero came to, one after the other. */
 .ui-trail {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 7px;
 }
 
@@ -448,7 +450,7 @@
 }
 
 .pick-map {
-  width: 78px;
+  width: 75%;
   image-rendering: pixelated;
 }
 

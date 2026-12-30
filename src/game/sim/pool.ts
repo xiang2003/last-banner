@@ -12,6 +12,7 @@
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
+import type { ArenaCard } from "../arena/Arena";
 import type { WornGear } from "../../content/gear";
 import type { Rival } from "../../content/rivals";
 import type { Steed } from "../../content/stable";
@@ -51,6 +52,8 @@ export interface PlayJob {
   ploys?: "none" | "fool" | "sage";
   /** 遠征 over these battlefields; the bot takes the first of these kinds a road leads to (else any road). */
   march?: { over: readonly StageId[]; likes?: readonly StopKind[] };
+  /** 鏡中擂台, with these vows and against whoever holds the ring. */
+  arena?: ArenaCard;
 }
 
 interface Pending {
@@ -99,6 +102,7 @@ export class SimPool {
       job.steed ?? null,
       job.ploys ?? null,
       job.march ?? null,
+      job.arena ?? null,
     ]);
     let result = this.played.get(key);
     if (!result) {

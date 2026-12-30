@@ -1,6 +1,15 @@
 import * as THREE from "three";
 import type { Shot } from "../content/rifts";
+import { SIGN_LAYER } from "./signLayer";
 import { atLeastOne, viewHeightFor } from "./viewFit";
+
+/** What is in the picture: its middle on the ground, its height (m), and how much of a step away from the camera shows. */
+export interface Sight {
+  x: number;
+  z: number;
+  metres: number;
+  flat: number;
+}
 
 /**
  * Fixed-angle orthographic camera that eases toward a target. The camera itself is snapped to the
@@ -34,6 +43,7 @@ export class FollowCamera {
     private readonly followRate: number,
   ) {
     this.viewHeight = baseHeight;
+    this.camera.layers.enable(SIGN_LAYER);
     this.tilt(pitchDeg);
   }
 
@@ -78,6 +88,11 @@ export class FollowCamera {
   setShake(pixelsX: number, pixelsY: number): void {
     this.shakeX = pixelsX;
     this.shakeY = pixelsY;
+  }
+
+  get sight(): Sight {
+    const { x, z } = this.focus;
+    return { x, z, metres: this.viewHeight, flat: this.sinPitch };
   }
 
   /** Game pixels per metre along the ground's screen-right axis. */

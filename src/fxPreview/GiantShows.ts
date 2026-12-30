@@ -60,7 +60,7 @@ export class MountShow implements GiantShow {
     this.mounts = new Mounts({
       ...parts,
       meter: new DamageMeter(),
-      tower: { inside: false },
+      floor: { inside: false },
       announce: () => undefined,
       tell: () => true,
       open: () => true,
@@ -122,7 +122,7 @@ export class ColossusShow implements GiantShow {
     this.colossus = new Colossus({
       ...parts,
       meter: new DamageMeter(),
-      tower: { inside: false, x: 0, z: 0, radius: 0 },
+      floor: { inside: false, x: 0, z: 0, radius: 0 },
       commanding: () => true,
       tell: () => true,
     });

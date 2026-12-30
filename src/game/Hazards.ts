@@ -219,6 +219,8 @@ export class Hazards {
 
   /** Whose blows strike the crowd as well (鏡中之我). */
   crossfire: Crossfire | null = null;
+  /** Told when a strike or a ring has come down so near the hero (m) and missed (鏡中擂台's shades love it). */
+  onMiss: { within: number; tell: () => void } | null = null;
   /** Barrels, rods, totems: what the bosses of 霜嶺雪原 set up. */
   readonly frost = new FrostWorks(this);
   /** Is `update` going through its lists? And who has fallen meanwhile (`withdraw`)? */
@@ -368,6 +370,8 @@ export class Hazards {
             // Invulnerability stops the blow, not the fire: being hit a moment ago is no shelter.
             hero.takeDamage(h.share > 0 ? hero.maxHp * h.share : h.damage, now);
             hero.ignite(h.burn, now, h.burnLethal);
+          } else if (this.onMiss && this.grazes(h, hx, hz, this.onMiss.within)) {
+            this.onMiss.tell();
           }
           if (army) {
             for (const s of army.list) {
@@ -415,6 +419,11 @@ export class Hazards {
     this.leaving.length = 0;
   }
 
+  /** `h` has missed the hero, but by no more than `within` (whoever stands in a storm's safe place, by a hair). */
+  private grazes(h: Hazard, hx: number, hz: number, within: number): boolean {
+    return h.shape === "storm" || Hazards.contains(h, hx, hz, HERO_RADIUS + within);
+  }
+
   /** Each body a ring passes over is struck once: when the front goes by. */
   private updateWaves(now: number, hero: Hero, army: Army | undefined, harmful: boolean): void {
     for (let k = this.waves.length - 1; k >= 0; k--) {
@@ -422,15 +431,21 @@ export class Hazards {
       if (now < w.born) continue;
       const from = w.front;
       w.front = (now - w.born) * w.speed;
+      const reaches = (x: number, z: number) => {
+        const d = Math.hypot(x - w.x, z - w.z);
+        return d > from && d <= w.front && d <= w.radius;
+      };
       const passes = (x: number, z: number) => {
+        if (!reaches(x, z)) return false;
         const dx = x - w.x;
         const dz = z - w.z;
         const d = Math.hypot(dx, dz);
-        if (d <= from || d > w.front || d > w.radius) return false;
         return Math.acos(Math.min(1, Math.max(-1, (dx * w.dirX + dz * w.dirZ) / d))) > w.half;
       };
       if (harmful) {
-        if (passes(hero.position.x, hero.position.z)) hero.takeDamage(w.damage, now);
+        const { x: hx, z: hz } = hero.position;
+        if (passes(hx, hz)) hero.takeDamage(w.damage, now);
+        else if (this.onMiss && reaches(hx, hz)) this.onMiss.tell();
         for (const s of army?.list ?? []) {
           if (s.alive && passes(s.position.x, s.position.z)) army!.hurt(s, w.damage, now);
         }

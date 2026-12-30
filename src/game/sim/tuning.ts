@@ -1,3 +1,4 @@
+import { ARENA, CHAMPION, FAVOUR, GIFT, VOW } from "../../content/arena";
 import { DANCE } from "../../content/dancer";
 import { ARMY, SOLDIERS } from "../../content/army";
 import { BALANCE } from "../../content/balance";
@@ -17,16 +18,20 @@ import { STABLE } from "../../content/stable";
 /** What may be tried out without editing content/ (the names are those of the constants there). */
 const TABLES = {
   ANTLER,
+  ARENA,
   ARMY,
   BALANCE,
   BALL,
   BLACK,
   BLOWS,
+  CHAMPION,
   COLOSSUS,
   DANCE,
   ENEMIES,
+  FAVOUR,
   FURY,
   FUSIONS,
+  GIFT,
   HARP,
   HEROES,
   HORNS,
@@ -45,6 +50,7 @@ const TABLES = {
   STRIDES,
   TRAMPLE,
   TUSKS,
+  VOW,
 };
 
 type Numbers = Record<string, unknown>;

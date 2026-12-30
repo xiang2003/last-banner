@@ -6,7 +6,7 @@ import type { Cues } from "../cues";
 import type { DamageMeter } from "../DamageMeter";
 import type { EnemySwarm } from "../EnemySwarm";
 import type { Hero } from "../Hero";
-import type { Tower } from "../tower/Tower";
+import type { Floor } from "../BossRing";
 import { biggest, densest } from "../weapons/evolved/targeting";
 import { Aftermath } from "./Aftermath";
 import { GREAT_MOVES, type Giant } from "./greatMoves";
@@ -19,7 +19,7 @@ export interface ColossusHost {
   cues?: Cues;
   meter: DamageMeter;
   /** Its walls, while the army is inside. */
-  tower: Pick<Tower, "inside" | "x" | "z" | "radius">;
+  floor: Floor;
   /** HP of a common enemy, here and now. */
   baseHp(): number;
   /** The army can be called: the run is on, nothing is being chosen, and it is not waiting elsewhere. */
@@ -100,7 +100,7 @@ export class Colossus implements Giant {
   private preyZ = 0;
   private hasPrey = false;
   private lookAt = 0;
-  private inTower = false;
+  private indoors = false;
   private flight: { fromX: number; fromZ: number; x: number; z: number; t: number; end: () => void } | null =
     null;
 
@@ -177,7 +177,7 @@ export class Colossus implements Giant {
     this.carried.clear();
     this.after.clock = 0;
     this.lookAt = 0;
-    this.inTower = false;
+    this.indoors = false;
     this.drop();
   }
 
@@ -233,10 +233,10 @@ export class Colossus implements Giant {
   update(dt: number, now: number): void {
     if (!this.enabled) return;
     this.now = now;
-    const { army, tower, meter } = this.host;
-    if (tower.inside !== this.inTower) {
+    const { army, floor, meter } = this.host;
+    if (floor.inside !== this.indoors) {
       // On another field now: what it had going on the last one stays behind.
-      this.inTower = tower.inside;
+      this.indoors = floor.inside;
       this.drop();
       this.join();
     }
@@ -400,13 +400,13 @@ export class Colossus implements Giant {
 
   /** Inside 通天塔 it stays on the floor. */
   private keepIn(p: { x: number; z: number }): void {
-    const { tower } = this.host;
-    if (!tower.inside) return;
-    const most = Math.max(0, tower.radius - this.radius);
-    const d = Math.hypot(p.x - tower.x, p.z - tower.z);
+    const { floor } = this.host;
+    if (!floor.inside) return;
+    const most = Math.max(0, floor.radius - this.radius);
+    const d = Math.hypot(p.x - floor.x, p.z - floor.z);
     if (d <= most) return;
-    p.x = tower.x + ((p.x - tower.x) / d) * most;
-    p.z = tower.z + ((p.z - tower.z) / d) * most;
+    p.x = floor.x + ((p.x - floor.x) / d) * most;
+    p.z = floor.z + ((p.z - floor.z) / d) * most;
   }
 
   private bearing(): number {

@@ -23,8 +23,8 @@ export interface MountsHost {
   swarm: EnemySwarm;
   cues?: Cues;
   meter: DamageMeter;
-  /** In the tower there is nobody to ride. */
-  tower: { readonly inside: boolean };
+  /** On the floor of a tower or a ring there is nobody to ride. */
+  floor: { readonly inside: boolean };
   /** HP of a common enemy, here and now. */
   baseHp(): number;
   /** Announce something: in place of what is being announced, or (`tell`) only if nothing is. */
@@ -144,7 +144,7 @@ export class Mounts {
    * is no longer the swarm's.
    */
   fell(enemy: EnemyId, x: number, z: number, yaw = 0): boolean {
-    if (!this.enabled || !isMount(enemy) || this.host.tower.inside) return false;
+    if (!this.enabled || !isMount(enemy) || this.host.floor.inside) return false;
     if (this.riding) {
       this.strength = Math.min(1, this.strength + MOUNT.again);
       return false;
@@ -178,7 +178,7 @@ export class Mounts {
     const dz = z - this.lastZ;
     this.lastX = x;
     this.lastZ = z;
-    if (this.host.tower.inside) {
+    if (this.host.floor.inside) {
       // Another field: whoever it was stays outside.
       this.dismount();
       this.kneeling = this.coming = null;

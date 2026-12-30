@@ -43,6 +43,7 @@ import { STABLE } from "../content/stable";
 import { OMEN_IDS, type OmenId } from "../content/omens";
 import { SECRETS, SECRET_IDS, SECRET_MERIT, type SecretId } from "../content/secrets";
 import { DEFAULT_STAGE, LAST_STAGE, STAGE_IDS, stageDef, type StageId } from "../content/stages";
+import { ARENA, VOW_IDS, type VowId } from "../content/arena";
 import { MARCH } from "../content/march";
 import { LESSON_IDS, type LessonId } from "../content/tutorial";
 import { WEAPONS, type WeaponId } from "../content/upgrades";
@@ -70,6 +71,7 @@ import { GIFT, type FestivalId } from "../content/festivals";
 import { giftWaits, type Feast } from "../game/camp/growth";
 import type { Rng } from "../util/rng";
 import { fillBoard, newBoard, readBoard, type Board } from "./board";
+import { bookArena, newArena, readArena, type ArenaBook, type ArenaOutcome } from "./arena";
 import { bookMarch, newMarches, readMarches, type MarchBook, type MarchOutcome } from "./march";
 import { bookPloys, newPloys, readPloys, type PloyBook } from "./ploys";
 import { bannerFor, newHeraldry, readHeraldry, type Heraldry } from "./heraldry";
@@ -176,6 +178,8 @@ export interface SaveData {
   ploys: PloyBook;
   /** 遠征: how many set out, and how far they came. */
   march: MarchBook;
+  /** 鏡中擂台: how far each hero came, the vows, and who holds the ring. */
+  arena: ArenaBook;
   /** 旗幟工坊: the banners sewn there. */
   heraldry: Heraldry;
 }
@@ -236,6 +240,7 @@ export function emptySave(): SaveData {
     board: newBoard(),
     ploys: newPloys(),
     march: newMarches(),
+    arena: newArena(),
     heraldry: newHeraldry(),
   };
 }
@@ -348,6 +353,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.board = readBoard(data.board);
   save.ploys = readPloys(data.ploys);
   save.march = readMarches(data.march);
+  save.arena = readArena(data.arena);
   save.heraldry = readHeraldry(data.heraldry);
   if (typeof data.mode === "string") save.mode = data.mode;
   const daily = (typeof data.daily === "object" && data.daily) as Record<string, unknown> | false;
@@ -367,6 +373,7 @@ export function readSave(raw: unknown): SaveData | null {
   if (!stageOpenIn(save, save.stage)) save.stage = DEFAULT_STAGE;
   save.endless = data.endless === true && save.cleared.includes(save.stage);
   if (save.cleared.length < MARCH.opensAfter) save.march.picked = false;
+  if (save.cleared.length < ARENA.opensAfter && save.mode === "arena") save.mode = "";
   // (Only now is it known whose soldiers a line can be about.)
   save.forge = readForge(data.forge, save.cleared);
   return save;
@@ -385,7 +392,8 @@ export interface MeritLine {
 
 /**
  * The merit a run earns, line by line. `firstWin`: no earlier run beat the stage (or came to the end of a
- * march). A tougher stage adds a bonus line on top, and so does a march, wherever it ended.
+ * march, or won the ring). A tougher stage adds a bonus line on top, and so do a march, wherever it ended,
+ * and every vow taken into the ring.
  */
 export function meritFor(report: RunReport, firstWin: boolean): MeritLine[] {
   const lines: MeritLine[] = [
@@ -409,7 +417,13 @@ export function meritFor(report: RunReport, firstWin: boolean): MeritLine[] {
       amount: Math.floor(sum * RANK_MERIT * report.rank),
     });
   }
-  const mul = report.march ? MARCH.merit : stageDef(report.stage).meritMul;
+  const { arena } = report;
+  if (arena && arena.vows.length > 0) {
+    const sum = lines.reduce((total, l) => total + l.amount, 0);
+    const amount = Math.floor(sum * ARENA.vowMerit * arena.vows.length);
+    lines.push({ label: `自縛 ×${arena.vows.length}`, amount });
+  }
+  const mul = report.march ? MARCH.merit : arena ? 1 : stageDef(report.stage).meritMul;
   if (mul !== 1) {
     const sum = lines.reduce((total, l) => total + l.amount, 0);
     lines.push({ label: report.march ? "遠征加成" : "戰場加成", amount: Math.floor(sum * (mul - 1)) });
@@ -452,6 +466,8 @@ export interface RunOutcome {
   firstIron: boolean;
   /** A march: how far it came, next to the best before it. */
   march?: MarchOutcome;
+  /** 鏡中擂台: the rounds it won, and against whom the last one was. */
+  arena?: ArenaOutcome;
   /** 懸賞 it fulfilled (paid already, and other posters hang in their places). */
   bounties: Bounty[];
   /** Names of the stages this run's win opened. */
@@ -551,6 +567,19 @@ export class Progress {
     return STAGE_IDS.filter((id) => this.stageOpen(id));
   }
 
+  /** Whether 鏡中擂台 lets anybody in: some battlefields have to be won first. */
+  get arenaOpen(): boolean {
+    return this.data.cleared.length >= ARENA.opensAfter;
+  }
+
+  /** 自縛: take vow `id` upon the next run in the ring, or lay it down. */
+  vow(id: VowId): void {
+    const { arena } = this.data;
+    const taken = arena.vows.includes(id);
+    arena.vows = VOW_IDS.filter((v) => (v === id ? !taken : arena.vows.includes(v)));
+    this.save();
+  }
+
   /** The way to play that was picked last (see ui/modes.ts), or null if it was a battlefield. */
   get modePicked(): string | null {
     const { march, mode } = this.data;
@@ -617,6 +646,7 @@ export class Progress {
       banners: STAGE_IDS.filter((id) => legacies[id]),
       rivals: STAGE_IDS.filter((id) => rivals.on[id]),
       march: this.marchOpen,
+      arena: this.arenaOpen,
     };
   }
 
@@ -925,9 +955,12 @@ export class Progress {
     const r = d.records;
     // A daily run borrows its hero, stage and camp, so it opens nothing and sets no normal record.
     const own = report.daily === null;
-    // The end of a march is no battlefield won: its master was only the last of many there.
-    const clears = own && report.won && !report.march;
-    const first = report.march ? d.march.wins === 0 : !d.cleared.includes(report.stage);
+    // The end of a march is no battlefield won: its master was only the last of many there. Nor is the ring.
+    const { arena: ring } = report;
+    const field = !report.march && !ring;
+    const clears = own && report.won && field;
+    const wins = ring ? d.arena.wins : d.march.wins;
+    const first = field ? !d.cleared.includes(report.stage) : wins === 0;
     const lines = meritFor(report, own && first);
     const bounties = own ? this.bounties.filter((b) => isMet(b, report)) : [];
     if (!own) lines.push(...this.recordDaily(report));
@@ -982,7 +1015,7 @@ export class Progress {
         seconds: Math.max(best?.seconds ?? 0, seconds),
         kills: Math.max(best?.kills ?? 0, report.kills),
       };
-    } else if (own && !report.march) {
+    } else if (own && field) {
       if (r.runs > 0 && report.seconds > r.bestSeconds) records.push("最長存活");
       if (r.runs > 0 && report.kills > r.bestKills) records.push("最多擊殺");
       r.bestSeconds = Math.max(r.bestSeconds, Math.floor(report.seconds));
@@ -1002,6 +1035,8 @@ export class Progress {
     }
     const march = bookMarch(d.march, report);
     if (march && march.best > 0 && march.stops > march.best) records.push("遠征走得最遠");
+    const arena = bookArena(d.arena, report);
+    if (arena?.before && arena.rounds > arena.before.rounds) records.push("擂台贏得最多");
     const legacy = bookBanner(d.legacies, report.stage, report.legacy, report.seconds);
     const cloth = this.bannerOf(report.hero);
     if (cloth && report.legacy?.left && legacy === report.legacy.left) legacy.cloth = cloth;
@@ -1053,6 +1088,7 @@ export class Progress {
       loot,
       firstIron,
       march,
+      arena,
       bounties,
       opened,
       joined,

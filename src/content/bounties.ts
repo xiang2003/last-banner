@@ -16,6 +16,7 @@ import { TORN_FLAG } from "./legacy";
 import { RIVAL_ICON } from "./rivals";
 import { WEAPON_ICONS } from "./loadoutIcons";
 import { MENU_ICONS } from "./menuIcons";
+import { ARENA_ICON, CROWN_OF_LAUREL } from "./arenaIcons";
 import { MARCH_ICON } from "./marchIcons";
 import { FAN_ICON } from "./ployIcons";
 import { isMount, mountName, type MountId } from "./mounts";
@@ -48,6 +49,7 @@ export const BOUNTY_GOALS = {
   recruits: 4,
   schemes: 2,
   stops: 5,
+  rounds: 5,
   /** The hard ones: more kills than a run of ten minutes has, the boss down so soon (s), and so long in endless mode (min). */
   slaughter: 5000,
   swift: 15,
@@ -94,8 +96,9 @@ export interface BountyCamp {
   /** Where a banner of the player's lies, and where a 宿敵 waits. */
   banners: readonly StageId[];
   rivals: readonly StageId[];
-  /** 遠征 can set out. */
+  /** 遠征 can set out, and 鏡中擂台 lets somebody in. */
   march: boolean;
+  arena: boolean;
 }
 
 interface Kind {
@@ -109,6 +112,8 @@ const G = BOUNTY_GOALS;
 const always = () => [""];
 /** The stage's master has fallen (a normal run is won by it, an endless one goes on). */
 const won = (run: RunReport) => run.won || run.fieldTaken === true;
+/** (A march that ends on a battlefield has come from elsewhere, and the ring lies on none.) */
+const onField = (run: RunReport) => !run.march && !run.arena;
 const yes = (test: (run: RunReport) => unknown) => (run: RunReport) => (test(run) ? 1 : 0);
 
 /** Who comes to the battlefields that are open, out of those `wanted`. */
@@ -199,8 +204,7 @@ const KINDS: Readonly<Record<string, Kind>> = {
         text: `在${name}獲勝`,
         art: { kind: "enemy", id: finalBoss },
         goal: 1,
-        // (A march that ends there has come from elsewhere.)
-        count: yes((r) => won(r) && !r.march && r.stage === id),
+        count: yes((r) => won(r) && onField(r) && r.stage === id),
       };
     },
   },
@@ -286,6 +290,28 @@ const KINDS: Readonly<Record<string, Kind>> = {
       art: MARCH_ICON,
       goal: 1,
       count: yes((r) => r.won && r.march),
+    }),
+  },
+  ring: {
+    tier: 1,
+    subjects: (camp) => (camp.arena ? always() : []),
+    poster: () => ({
+      name: "登臺",
+      text: `在鏡中擂台贏下 ${G.rounds} 回合`,
+      art: ARENA_ICON,
+      goal: G.rounds,
+      count: (r) => r.arena?.rounds ?? 0,
+    }),
+  },
+  ringEnd: {
+    tier: 2,
+    subjects: (camp) => (camp.arena ? always() : []),
+    poster: () => ({
+      name: "奪擂",
+      text: "打敗鏡中擂台的擂主",
+      art: CROWN_OF_LAUREL,
+      goal: 1,
+      count: yes((r) => r.won && r.arena),
     }),
   },
   stars: {
@@ -376,7 +402,7 @@ const KINDS: Readonly<Record<string, Kind>> = {
         art: { kind: "enemy", id: finalBoss },
         goal: 1,
         count: yes(
-          (r) => r.won && !r.march && r.stage === id && r.seconds <= masterAt(id as StageId) + G.swift,
+          (r) => r.won && onField(r) && r.stage === id && r.seconds <= masterAt(id as StageId) + G.swift,
         ),
       };
     },
@@ -447,4 +473,5 @@ export const FULL_CAMP: BountyCamp = {
   banners: STAGE_IDS,
   rivals: STAGE_IDS,
   march: true,
+  arena: true,
 };

@@ -28,6 +28,7 @@ import { shortNumber } from "../util/format";
 import { clock } from "./dom";
 import { isFusion } from "../game/fusion";
 import type { Loot } from "../meta/forge";
+import { ringText, vowText } from "./arenaUi";
 import { gearName } from "./gearUi";
 import { rivalName } from "../content/rivals";
 import type { RivalRecord } from "../game/rival/Vendetta";
@@ -58,16 +59,38 @@ function keptForm(s: Session, id: WeaponId): FormId | undefined {
 
 /** How the run ended, as the end panel's title. */
 export function endTitle(s: Session): string {
-  if (s.state === "won") return s.march.on ? "遠征完成！" : "勝利！";
-  return s.hasRetreated ? "撤退" : "陣亡";
+  const ring = s.arena.inside;
+  if (s.state === "won") return s.march.on ? "遠征完成！" : ring ? "擂台稱王！" : "勝利！";
+  return s.hasRetreated ? "撤退" : ring ? "敗下陣來" : "陣亡";
 }
 
 /** What set the run apart from a plain one, or "". */
 export function modeName(s: Session): string {
   if (s.mode.daily) return `每日挑戰 ${s.mode.daily.date}`;
   if (s.march.on) return "遠征";
+  if (s.arena.inside) return "鏡中擂台";
   const flags = s.mode.rank > 0 ? [rankName(s.mode.rank)] : [];
   return [...(s.endless ? ["無盡"] : []), ...flags].join("・");
+}
+
+/** The run in one line, as it stands under the end panel's title. */
+export function summaryLine(s: Session): string {
+  const mode = modeName(s);
+  const clocked = clock(s.elapsed);
+  const how = s.arena.inside ? `贏得 ${s.arena.won} 回合　用時 ${clocked}` : `存活 ${clocked}`;
+  const kills = s.arena.inside ? "" : `　擊殺 ${s.kills}`;
+  return `${mode && `${mode}　`}${how}　等級 ${s.xp.level}${kills}`;
+}
+
+/** The rounds of 鏡中擂台. */
+function ringLines(s: Session): string[] {
+  const { arena } = s;
+  if (!arena.inside) return [];
+  const vows = vowText(arena);
+  return [
+    `贏得 ${arena.won} 回合　喝采 ${arena.crowd.cheers} 次${vows && `　自縛：${vows}`}`,
+    ...(arena.path.length > 0 ? [`對手：${ringText(arena, s.state === "dead" && !s.hasRetreated)}`] : []),
+  ];
 }
 
 /** How far the run got in 通天塔. */
@@ -136,10 +159,11 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   const mode = modeName(s);
   const lines = [
     `《殘旗》${device.version}　${endTitle(s)}`,
-    `${HEROES[s.heroId].name}・${STAGES[s.stageId].name}${mode && `（${mode}）`}`,
+    `${HEROES[s.heroId].name}・${s.arena.inside ? mode : `${STAGES[s.stageId].name}${mode && `（${mode}）`}`}`,
     `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}${outcome ? `　戰功 ${outcome.merit}` : ""}`,
   ];
   if (s.march.on) lines.push(...marchText(s.march));
+  lines.push(...ringLines(s));
   if (s.tower.record) lines.push(towerText(s.tower.record));
   lines.push(...s.rift.past.map(riftText));
   lines.push(...rivalText(s.vendetta.record(s.state === "dead" ? [] : null)));

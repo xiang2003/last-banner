@@ -19,8 +19,7 @@ import type { Stop } from "../game/march/Route";
 import type { Offer } from "../game/progression";
 import type { Session } from "../game/Session";
 import type { SoundSink } from "../feel/Feel";
-import { viewHeightFor } from "../render/viewFit";
-import { CONFIG } from "../config";
+import type { Sight } from "../render/FollowCamera";
 import type { RunOutcome } from "../meta/Progress";
 import { CHEST_ICON, drawPixelArt } from "../render/markers";
 import type { PortraitSource } from "../render/Portraits";
@@ -39,12 +38,23 @@ import { marchTrail } from "./marchTrail";
 import { version } from "../../package.json";
 import { stamped } from "./bountyUi";
 import { lootLine } from "./gearUi";
-import { endTitle, riftText, runRecord, sourceName, dpsText, modeName, towerText } from "./runRecord";
+import {
+  dpsText,
+  endTitle,
+  modeName,
+  riftText,
+  runRecord,
+  sourceName,
+  summaryLine,
+  towerText,
+} from "./runRecord";
+import { ringNews, ringTrail } from "./arenaUi";
 import { GeneralCard } from "./GeneralCard";
 import { edgePoint, type PointerBox } from "./edgePointer";
 import { hudIcon } from "./hudIcon";
 import { SynergyPanel } from "./SynergyPanel";
 import { TowerHud, towerTitle } from "./TowerHud";
+import { ArenaHud } from "./ArenaHud";
 import { ColossusButton } from "./ColossusButton";
 import { OmenHud } from "./OmenHud";
 import { FrostHud } from "./FrostHud";
@@ -90,7 +100,16 @@ const MAX_DROP_POINTERS = 3;
 const MAX_CHEST_POINTERS = 2;
 /** How far (CSS px) a drop's icon sits inward from its arrow. */
 const DROP_ICON_INSET = 20;
-const SIN_PITCH = Math.sin((CONFIG.cameraPitchDeg * Math.PI) / 180);
+
+/** The picture in the page's pixels: its middle on the ground, a metre across and away, and half its size. */
+interface Lens {
+  x: number;
+  z: number;
+  across: number;
+  away: number;
+  halfW: number;
+  halfH: number;
+}
 
 /** Restart a one-shot CSS animation by removing and re-adding its class. */
 function replay(e: HTMLElement, className: string): void {
@@ -228,6 +247,7 @@ export class GameUi {
   private readonly synergies: SynergyPanel;
   private readonly formation: HTMLButtonElement;
   private readonly tower: TowerHud;
+  private readonly ring: ArenaHud;
   private readonly omen: OmenHud;
   private readonly ploy: PloyHud;
   private readonly riftHud: RiftHud;
@@ -284,6 +304,8 @@ export class GameUi {
   floorModels?: (floor: Floor) => Promise<void> | null;
   /** The same for a stop of 遠征: whoever can come there. */
   roadModels?: (stop: Stop) => Promise<void> | null;
+  /** Set by main: what the camera shows. */
+  sight: () => Sight = () => ({ x: 0, z: 0, metres: 12, flat: 1 });
   /** An arrow on the screen edge points at something. */
   pointing = false;
   private readonly shown = new Map<string, string>();
@@ -384,6 +406,7 @@ export class GameUi {
     this.formation.addEventListener("mousedown", (e) => e.preventDefault());
     this.tower = new TowerHud(this.root, this.bossBar, this.session);
     this.way = new MarchHud(this.countdown, crown, this.session);
+    this.ring = new ArenaHud(this.countdown, this.session);
     this.omen = new OmenHud(this.root, this.countdown, this.session);
     this.ploy = new PloyHud(this.root, this.countdown, this.session);
     this.riftHud = new RiftHud(this.root, this.countdown, this.session);
@@ -472,6 +495,7 @@ export class GameUi {
       const best = outcome.tower.best > 0 ? `　先前最高 ${outcome.tower.best} 層` : "";
       el(this.meritBox, "div", "ui-merit-endless", `${towerText(outcome.tower)}${best}`);
     }
+    if (outcome.arena) ringNews(this.meritBox, outcome.arena);
     lootLine(this.meritBox, outcome.loot);
     stamped(this.meritBox, outcome.bounties, this.portraits);
     for (const visit of outcome.rifts) {
@@ -561,19 +585,16 @@ export class GameUi {
 
     const over = this.ended;
     this.gameOver.style.display = over ? "flex" : "none";
+    this.root.classList.toggle("ended", over);
     if (over) {
       const won = s.state === "won";
       this.set(this.endTitle, "end", endTitle(s));
       this.gameOver.classList.toggle("won", won);
-      const mode = modeName(s);
-      this.set(
-        this.summary,
-        "summary",
-        `${mode && `${mode}　`}存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}`,
-      );
+      this.set(this.summary, "summary", summaryLine(s));
       if (!this.statsShown) {
         this.renderStats();
-        marchTrail(this.trail, s.march.path, !won);
+        if (s.arena.inside) ringTrail(this.trail, s.arena, !won && !s.hasRetreated, this.portraits);
+        else marchTrail(this.trail, s.march.path, !won);
         this.copyButton.textContent = COPY_LABEL;
         this.recordText.style.display = "none";
       }
@@ -651,9 +672,10 @@ export class GameUi {
   /** Boss countdown, the toughest enemy's health bar and stage announcements. */
   private updateStage(): void {
     const s = this.session;
-    const bossIn = s.tower.inside || s.rift.inside ? 0 : s.bossIn;
+    const bossIn = s.ring.inside || s.rift.inside ? 0 : s.bossIn;
     // The army waits outside: there is nothing for its buttons to do.
-    this.root.classList.toggle("armyless", s.rift.inside);
+    this.root.classList.toggle("armyless", s.rift.inside || s.arena.alone);
+    this.root.classList.toggle("ringside", s.arena.inside);
     this.countdown.style.display = bossIn > 0 ? "" : "none";
     // Who comes is worth words only once it is near.
     const time = clock(Math.ceil(bossIn));
@@ -675,6 +697,7 @@ export class GameUi {
     }
     this.tower.update();
     this.way.update();
+    this.ring.update();
     this.omen.update();
     this.ploy.update();
     this.riftHud.update();
@@ -694,8 +717,8 @@ export class GameUi {
    * Arrows on the screen edge toward every elite and boss off screen (bosses first): gold and
    * large for bosses, crimson for elites, with a glow behind, the name and distance inward of it,
    * a ping when one first appears and a faster pulse once it is about to walk into view.
-   * The camera is a fixed-angle orthographic one centred on the hero: screen-right is world +X
-   * and screen-down is world +Z shortened by sin(pitch).
+   * The camera is a fixed-angle orthographic one: screen-right is world +X and screen-down is world +Z,
+   * shortened by how flat it looks at the ground.
    */
   private updateBossPointers(): void {
     const s = this.session;
@@ -719,11 +742,11 @@ export class GameUi {
       Number(s.rift.phase === "open") +
       Number(s.frost.refuge !== null);
     const drops = playing ? s.chests.count + s.relics.count + spots : 0;
-    const aspect = window.innerWidth / window.innerHeight;
-    const metres = viewHeightFor(aspect, CONFIG.viewHeightMeters, CONFIG.cameraPitchDeg);
-    const pxPerMeter = window.innerHeight / metres;
+    const { x, z, metres, flat } = this.sight();
+    const across = window.innerHeight / metres;
     const halfW = window.innerWidth / 2;
     const halfH = window.innerHeight / 2;
+    const lens: Lens = { x, z, across, away: across * flat, halfW, halfH };
     // Stop at the UI's edge margins (wider on phones), below the timer and boss bar and above
     // the HP bar, measured from the screen centre.
     const box = threats.length > 0 || drops > 0 ? this.pointerBox() : null;
@@ -731,8 +754,8 @@ export class GameUi {
     const placed: { x: number; y: number }[] = [];
     for (const t of threats) {
       if (used === MAX_POINTERS || !box) break;
-      const dx = (t.x - hero.x) * pxPerMeter;
-      const dy = (t.z - hero.z) * SIN_PITCH * pxPerMeter;
+      const dx = (t.x - x) * lens.across;
+      const dy = (t.z - z) * lens.away;
       const out = Math.max(Math.abs(dx) / halfW, Math.abs(dy) / halfH);
       if (out <= POINTER_SHOW) continue;
       const { x: px, y: py } = edgePoint(box, halfW, halfH, dx, dy);
@@ -762,7 +785,7 @@ export class GameUi {
       p.root.style.display = "none";
       p.uid = -1;
     }
-    this.updateDropPointers(box, placed, pxPerMeter, halfW, halfH);
+    this.updateDropPointers(box, placed, lens);
   }
 
   /**
@@ -770,14 +793,9 @@ export class GameUi {
    * chests (decision 59). No label or pulse, and they give way to any boss pointer standing where
    * they would.
    */
-  private updateDropPointers(
-    box: PointerBox | null,
-    placed: { x: number; y: number }[],
-    pxPerMeter: number,
-    halfW: number,
-    halfH: number,
-  ): void {
-    const { chests, relics, hero, tower, legacy, vendetta, mounts, generals, rift, frost } = this.session;
+  private updateDropPointers(box: PointerBox | null, placed: { x: number; y: number }[], lens: Lens): void {
+    const { chests, relics, tower, legacy, vendetta, mounts, generals, rift, frost } = this.session;
+    const { halfW, halfH } = lens;
     const off: OffScreenDrop[] = [];
     /** Note thing `k` of `things` if it is off screen; `relic`: which one it is, if it is one. */
     const note = (
@@ -785,8 +803,8 @@ export class GameUi {
       k: number,
       relic: OffScreenDrop["relic"],
     ) => {
-      const dx = (things.x(k) - hero.position.x) * pxPerMeter;
-      const dy = (things.z(k) - hero.position.z) * SIN_PITCH * pxPerMeter;
+      const dx = (things.x(k) - lens.x) * lens.across;
+      const dy = (things.z(k) - lens.z) * lens.away;
       if (Math.max(Math.abs(dx) / halfW, Math.abs(dy) / halfH) <= POINTER_SHOW) return;
       off.push({ key: `${relic ?? "chest"}:${things.serial(k)}`, relic, dx, dy, d: Math.hypot(dx, dy) });
     };

@@ -16,7 +16,7 @@ import type { Cues } from "../cues";
 import type { DamageMeter } from "../DamageMeter";
 import type { EnemySwarm } from "../EnemySwarm";
 import type { Hero } from "../Hero";
-import type { Tower } from "../tower/Tower";
+import type { Floor } from "../BossRing";
 import { biggest, densest } from "../weapons/evolved/targeting";
 import type { Hazards } from "../Hazards";
 import { pirouette } from "./bladeDancer";
@@ -34,7 +34,7 @@ export interface GeneralsHost {
   meter: DamageMeter;
   chests: Pick<Chests, "has" | "take">;
   /** Its walls, while the army is inside. */
-  tower: Pick<Tower, "inside" | "x" | "z" | "radius">;
+  floor: Floor;
   /** HP of a common enemy, here and now. */
   baseHp(): number;
   /** Announce something: in place of what is being announced, or (`tell`) only if nothing is. */
@@ -124,7 +124,7 @@ export class Generals implements Captain {
   private shownAt = 0;
   private heroHp = 0;
   private pressure = 0;
-  private inTower = false;
+  private indoors = false;
   private hasPrey = false;
   private preyX = 0;
   private preyZ = 0;
@@ -181,7 +181,7 @@ export class Generals implements Captain {
     this.served.length = 0;
     this.unsaid = "";
     this.lord = -1;
-    this.inTower = false;
+    this.indoors = false;
     this.after.clock = 0;
     this.lookAt = this.fuseAt = this.creedAt = this.shownAt = 0;
     this.host.army.recall = 1;
@@ -193,7 +193,7 @@ export class Generals implements Captain {
    * is no longer the swarm's, and what he leaves belongs `beside` him.
    */
   fell(enemy: EnemyId, x: number, z: number, yaw = 0): boolean {
-    if (!this.enabled || !isGeneral(enemy) || this.host.tower.inside || this.offer) return false;
+    if (!this.enabled || !isGeneral(enemy) || this.host.floor.inside || this.offer) return false;
     this.offer = { id: enemy, x, z, yaw, left: GENERAL.kneels + GENERAL.waits, pledge: 0, chest: 0 };
     this.throwBack(x, z);
     this.cues?.emit("generalKneel", x, z, 0, GENERAL_IDS.indexOf(enemy));
@@ -227,10 +227,10 @@ export class Generals implements Captain {
   /** A step of the run, once the hero has moved. */
   update(dt: number, now: number): void {
     this.now = now;
-    const { army, tower, meter } = this.host;
-    if (tower.inside !== this.inTower) {
+    const { army, floor, meter } = this.host;
+    if (floor.inside !== this.indoors) {
       // Another field: he comes along, whoever was still kneeling does not.
-      this.inTower = tower.inside;
+      this.indoors = floor.inside;
       this.offer = null;
       this.drop();
       this.join();
@@ -574,13 +574,13 @@ export class Generals implements Captain {
 
   /** Inside 通天塔 he stays on the floor. */
   private keepIn(p: { x: number; z: number }): void {
-    const { tower } = this.host;
-    if (!tower.inside) return;
-    const most = Math.max(0, tower.radius - GENERAL.body);
-    const d = Math.hypot(p.x - tower.x, p.z - tower.z);
+    const { floor } = this.host;
+    if (!floor.inside) return;
+    const most = Math.max(0, floor.radius - GENERAL.body);
+    const d = Math.hypot(p.x - floor.x, p.z - floor.z);
     if (d <= most) return;
-    p.x = tower.x + ((p.x - tower.x) / d) * most;
-    p.z = tower.z + ((p.z - tower.z) / d) * most;
+    p.x = floor.x + ((p.x - floor.x) / d) * most;
+    p.z = floor.z + ((p.z - floor.z) / d) * most;
   }
 
   private bearing(): number {
