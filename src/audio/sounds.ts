@@ -369,6 +369,73 @@ export const SOUNDS = {
     },
     0,
   ),
+  /** 夾娃娃機: a coin, the motor, down, shut, the jerk at the top, a doll slips, one falls out, more are poured in. */
+  clawCoin: sfx(0.4, 1, 0.1, (v) => {
+    tone(v, { type: "triangle", freq: 1900, to: 2300, decay: 0.07, gain: 0.12 });
+    noise(v, { filter: "bandpass", freq: 3200, q: 4, at: 0.1, decay: 0.03, gain: 0.1 });
+    arpeggio(v, "square", [C5, E5, G5], 0.07, 0.09, 0.05);
+  }),
+  clawRun: sfx(0.14, 3, 0.05, (v) => {
+    tone(v, { type: "sawtooth", freq: 92, to: 98, attack: 0.02, decay: 0.12, gain: 0.05, lowpass: 420 });
+    noise(v, { filter: "bandpass", freq: 700, q: 3, decay: 0.03, gain: 0.03 });
+  }),
+  clawDown: sfx(1, 1, 0.3, (v) => {
+    tone(v, { type: "sawtooth", freq: 240, to: 120, attack: 0.03, decay: 0.9, gain: 0.06, lowpass: 700 });
+    noise(v, { filter: "bandpass", freq: 1300, to: 600, q: 2, decay: 0.8, gain: 0.03 });
+  }),
+  clawShut: sfx(0.4, 1, 0.1, (v) => {
+    for (const at of [0, 0.06, 0.12])
+      noise(v, { filter: "bandpass", freq: 1900 + at * 4000, q: 5, at, decay: 0.03, gain: 0.16 });
+    tone(v, { type: "square", freq: 180, to: 140, at: 0.16, decay: 0.12, gain: 0.05, lowpass: 900 });
+  }),
+  clawJerk: sfx(0.4, 1, 0.1, (v) => {
+    noise(v, { filter: "lowpass", freq: 480, decay: 0.09, gain: 0.32 });
+    tone(v, { type: "sine", freq: 150, to: 90, decay: 0.18, gain: 0.16 });
+  }),
+  clawSlip: sfx(0.6, 2, 0.1, (v) => {
+    tone(v, { type: "triangle", freq: 520, to: 170, decay: 0.32, gain: 0.12 });
+    noise(v, { filter: "lowpass", freq: 520, at: 0.34, decay: 0.09, gain: 0.26 });
+  }),
+  clawWon: sfx(1.1, 2, 0.1, (v) => {
+    noise(v, { filter: "lowpass", freq: 420, decay: 0.12, gain: 0.34 });
+    arpeggio(v, "triangle", [G5, C5 * 2, E6, 1568], 0.08, 0.26, 0.14);
+  }),
+  clawRain: sfx(1.2, 1, 0.5, (v) => {
+    for (let k = 0; k < 7; k++)
+      noise(v, { filter: "lowpass", freq: 380 + k * 30, at: 0.35 + k * 0.1, decay: 0.07, gain: 0.16 });
+  }),
+  /** 推金山: a coin falls on others, over the edge, the shelf comes forward, something great falls, the bell. */
+  coinLand: sfx(0.14, 6, 0.03, (v) => {
+    tone(v, { type: "triangle", freq: 2300, to: 2100, decay: 0.05, gain: 0.045 });
+    noise(v, { filter: "bandpass", freq: 4200, q: 5, decay: 0.02, gain: 0.05 });
+  }),
+  coinFall: sfx(
+    0.2,
+    8,
+    0.035,
+    (v) => {
+      tone(v, { type: "triangle", freq: 1568, decay: 0.06, gain: 0.09 });
+      tone(v, { type: "triangle", freq: 2093, at: 0.045, decay: 0.09, gain: 0.08 });
+    },
+    0.06,
+  ),
+  coinPush: sfx(0.9, 1, 0.4, (v) => {
+    noise(v, { filter: "lowpass", freq: 260, to: 170, decay: 0.55, gain: 0.12 });
+    tone(v, { type: "sawtooth", freq: 74, to: 62, attack: 0.05, decay: 0.4, gain: 0.05, lowpass: 240 });
+  }),
+  coinToken: sfx(0.9, 2, 0.1, (v) => {
+    noise(v, { filter: "lowpass", freq: 420, decay: 0.1, gain: 0.3 });
+    arpeggio(v, "triangle", [E5, G5, C6, E6], 0.06, 0.2, 0.13);
+  }),
+  coinBell: sfx(2, 1, 0.5, (v) => {
+    for (const [freq, gain] of [
+      [880, 0.16],
+      [1760, 0.09],
+      [2637, 0.05],
+    ])
+      tone(v, { type: "sine", freq, decay: 1.4, gain });
+    tone(v, { type: "sine", freq: 880, at: 0.34, decay: 1.4, gain: 0.14 });
+  }),
   /** 群魔賽跑: the horn, many feet, somebody falls or does what only they do, a bone in the air, the first is home. */
   denHorn: sfx(1.1, 1, 0.5, (v) => {
     for (const [freq, at, decay] of [

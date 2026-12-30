@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACHIEVEMENT_IDS } from "../content/achievements";
+import { DOLL_IDS, TIERS } from "../content/claw";
 import { DEN, DEN_TOP, DICE_BETS } from "../content/den";
 import { seededRng } from "../util/rng";
 import { bookWin, newDen, readDen, unpack } from "./den";
@@ -79,9 +80,24 @@ describe("賭坊 in the camp", () => {
     expect(progress.raiseDen()).toBe(true);
     expect([progress.data.den.level, progress.data.merit]).toEqual([2, 0]);
     expect(progress.raiseDen()).toBe(false);
-    progress.data.merit = DEN.levels[1];
-    expect(progress.raiseDen()).toBe(true);
+    for (const cost of DEN.levels.slice(1)) {
+      progress.data.merit = cost;
+      expect(progress.raiseDen()).toBe(true);
+    }
+    expect(progress.data.den.level).toBe(DEN_TOP);
     expect(progress.denCost).toBeNull();
+  });
+
+  it("puts every doll on the shelf once, and pays for the first of a kind", () => {
+    const progress = camp(0);
+    const [plain, gold] = [DOLL_IDS[0], DOLL_IDS[DOLL_IDS.length - 1]];
+    expect(progress.keepDoll(gold)).toBe(TIERS[3].fresh);
+    expect(progress.keepDoll(plain)).toBe(TIERS[0].fresh);
+    expect(progress.keepDoll(gold)).toBe(0);
+    expect(progress.data.merit).toBe(TIERS[3].fresh + TIERS[0].fresh);
+    // (In the order they stand in, and nobody who does not exist.)
+    expect(readDen({ dolls: [gold, "enemy:nobody", plain, gold] }).dolls).toEqual([plain, gold]);
+    expect(progress.data.den.dolls).toEqual([plain, gold]);
   });
 
   it("takes the stake at once, and none it cannot have", () => {

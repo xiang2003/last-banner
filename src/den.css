@@ -577,9 +577,10 @@
   z-index: 1;
 }
 
-/* What a round came to. */
+/* What a round came to (over whatever the dealer is saying). */
 .den-banner {
   position: absolute;
+  z-index: 2;
   top: 24%;
   left: calc((100% - 356px) / 2);
   display: flex;
@@ -667,6 +668,197 @@
   display: flex;
 }
 
+/* 夾娃娃機: whoever is under the claw, the time left, and the shelf of dolls. */
+.den-doll {
+  --tier: #8a8494;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 3px 12px 3px 4px;
+  background: rgb(8 6 12 / 0.45);
+  border: 1px solid color-mix(in srgb, var(--tier) 60%, transparent);
+  border-radius: 9px;
+}
+
+.den-doll[data-tier="1"],
+.den-shelf-row[data-tier="1"] {
+  --tier: #5aa0e0;
+}
+
+.den-doll[data-tier="2"],
+.den-shelf-row[data-tier="2"] {
+  --tier: #b06ae8;
+}
+
+.den-doll[data-tier="3"],
+.den-shelf-row[data-tier="3"] {
+  --tier: #f2b83a;
+}
+
+.den-doll .portrait {
+  width: 44px;
+  height: 44px;
+}
+
+.den-doll-hint {
+  flex: 1;
+  font-size: 13px;
+  color: #b8b0a0;
+  text-align: center;
+}
+
+.den-doll-name {
+  flex: 1;
+  font-size: 15px;
+}
+
+.den-doll-new {
+  margin-left: 8px;
+  padding: 1px 6px;
+  font-size: 11px;
+  color: #1c1206;
+  background: #ffd35a;
+  border-radius: 8px;
+}
+
+.den-doll-tier {
+  font-size: 12px;
+  color: var(--tier);
+}
+
+.den-time {
+  opacity: 0;
+}
+
+.den.busy .den-time {
+  opacity: 1;
+}
+
+/* 推金山: how many coins are left, how many have fallen, and what else lies there. */
+.den-heap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 5px 12px;
+  font-size: 14px;
+  background: rgb(8 6 12 / 0.45);
+  border: 1px solid rgb(255 206 80 / 0.35);
+  border-radius: 9px;
+}
+
+.den-heap-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.den-heap-left {
+  flex: 1;
+}
+
+.den-heap-fallen {
+  color: #b8b0a0;
+}
+
+.den-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  justify-content: center;
+}
+
+.den-token {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+  color: #c8bfae;
+}
+
+.den-token-icon {
+  height: 18px;
+}
+
+.den-won-token {
+  height: 34px;
+}
+
+.den-shelf-open {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  align-self: center;
+}
+
+.den-shelf-open .chip-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.den.busy .den-shelf-open {
+  visibility: hidden;
+}
+
+.den-won-doll .portrait {
+  width: 40px;
+  height: 40px;
+}
+
+.den-card.den-shelf {
+  max-width: min(600px, 94vw);
+  max-height: 88vh;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.den-shelf-title {
+  font-size: 17px;
+}
+
+.den-shelf-row {
+  --tier: #8a8494;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: center;
+}
+
+.den-shelf-doll {
+  display: block;
+  width: 46px;
+  height: 46px;
+  background: color-mix(in srgb, var(--tier) 26%, #14101a);
+  border: 1px solid color-mix(in srgb, var(--tier) 70%, transparent);
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.den-shelf-doll .portrait {
+  width: 100%;
+  height: 100%;
+}
+
+.den-shelf-doll.unseen {
+  background: #100c16;
+  border-color: rgb(255 255 255 / 0.12);
+}
+
+.den-shelf-doll.unseen .portrait {
+  opacity: 0.55;
+  filter: brightness(0) invert(0.32);
+}
+
+.den-shelf-doll.unseen.inside {
+  border-color: #ffd35a;
+  box-shadow: 0 0 8px rgb(255 211 90 / 0.55);
+}
+
+.den-shelf-doll.unseen.inside .portrait {
+  opacity: 0.75;
+  filter: brightness(0) invert(0.35) sepia(1);
+}
+
 .den-card {
   --glow: #8a8494;
   display: flex;
@@ -746,9 +938,13 @@
   }
 
   /* While a race or a round of balls is on, the picture is what matters. */
-  .den.busy:is([data-table="pachinko"], [data-table="race"])
+  .den.busy:is([data-table="pachinko"], [data-table="race"], [data-table="claw"], [data-table="pusher"])
     :is(.den-tabs, .den-prizes, .den-chest, .den-stakes, .den-legend, .den-table ~ .den-note) {
     display: none !important;
+  }
+
+  .den.busy .den-shelf-open {
+    display: none;
   }
 
   .den-banner {

@@ -1,5 +1,6 @@
 import type { Prize, TableId } from "../../content/den";
 import type { SoundSink } from "../../feel/Feel";
+import type { MoveVector } from "../../game/Input";
 import type { Luck } from "../../meta/den";
 import type { Progress } from "../../meta/Progress";
 import type { PortraitSource } from "../../render/Portraits";
@@ -13,6 +14,8 @@ export interface Result {
   /** What is to be said of it: a few words, and pictures before them. */
   title: string;
   faces?: readonly HTMLElement[];
+  /** What it was worth besides, whatever had been asked for (戰功, paid already). */
+  extra?: number;
 }
 
 /** The den, as one of its tables sees it. */
@@ -30,6 +33,10 @@ export interface House {
   done(result: Result): void;
   /** Another bet was chosen: what it needs has changed. */
   changed(): void;
+  /** Where the stick of a gamepad is pushed (null: none is in use). */
+  stick(): MoveVector | null;
+  /** Something to be looked at over the table, until one has seen enough of it. */
+  sheet(fill: (card: HTMLElement) => void): void;
 }
 
 /** One of the den's tables, as it is played: what one bets on, and how a round goes. */
@@ -46,6 +53,10 @@ export interface Play {
   /** What the button that begins a round says, and what it is good for while one is on (nothing: null). */
   readonly verb: string;
   readonly mid: string | null;
+  /** Whether a stick steers something just now. */
+  readonly steers?: boolean;
+  /** One looks at the table, which is not up yet. */
+  peek?(): void;
   /** One comes to the table, or leaves it (whatever is on is played out at once). */
   enter(): void;
   leave(): void;

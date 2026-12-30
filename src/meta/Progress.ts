@@ -16,6 +16,7 @@ import {
   type UnlockId,
 } from "../content/armory";
 import { ACHIEVEMENTS, ACHIEVEMENT_IDS, type Achievement } from "../content/achievements";
+import { DOLL_IDS, dollDef, TIERS, type DollId } from "../content/claw";
 import { DAILY_MERIT } from "../content/daily";
 import { CORRUPTION } from "../content/endless";
 import { ENEMY_IDS, type EnemyId } from "../content/enemies";
@@ -926,6 +927,17 @@ export class Progress {
     data.merit += feats.reduce((sum, a) => sum + a.merit, 0);
     this.save();
     return { ...paid, feats };
+  }
+
+  /** A doll out of the claw machine goes on the shelf; the first of its kind is worth something besides (戰功). */
+  keepDoll(id: DollId): number {
+    const { den } = this.data;
+    if (den.dolls.includes(id)) return 0;
+    den.dolls = DOLL_IDS.filter((doll) => doll === id || den.dolls.includes(doll));
+    const { fresh } = TIERS[dollDef(id).tier];
+    this.data.merit += fresh;
+    this.save();
+    return fresh;
   }
 
   /** Open the den's chest: the piece, and whether there was room for it. Null: too little is in it. */

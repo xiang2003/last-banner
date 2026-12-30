@@ -3,7 +3,7 @@ import { ARENA_ICON, CROWD_ICON, CROWN_OF_LAUREL } from "../content/arenaIcons";
 import { BANNER_ICONS } from "../content/bannerIcons";
 import { DIE_FACES } from "../content/cardIcons";
 import { BLOOM } from "../content/dancer";
-import { DEN_ICON, TABLE_ICONS } from "../content/denIcons";
+import { BELL_ICON, DEN_ICON, TABLE_ICONS } from "../content/denIcons";
 import { FESTIVAL_ICONS, GIFT_ICON } from "../content/festivalIcons";
 import { FUSION_ICONS } from "../content/fusionIcons";
 import { HARP_ICON } from "../content/harpist";
@@ -38,6 +38,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.2.0",
+    date: "2026-12-31",
+    name: "娃娃與金山",
+    news: [
+      { art: TABLE_ICONS.claw, text: "賭坊新檯子「夾娃娃機」：櫃子裡全是你打過的人" },
+      { art: TABLE_ICONS.pusher, text: "「推金山」：兩個食人魔幫你把金幣推下來" },
+      { art: BELL_ICON, text: "42 種娃娃擺上娃娃架，第一次得到有戰功" },
+    ],
+  },
   {
     version: "2.1.0",
     date: "2026-12-31",

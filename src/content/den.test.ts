@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CLAW, DOLL_IDS, dollDef, SHAPES, STOCK, TIERS } from "./claw";
 import {
   chestQuality,
   DEN,
@@ -14,7 +15,9 @@ import {
 import { ENEMIES } from "./enemies";
 import { GEAR_IDS, salvageOf, type Quality } from "./gear";
 import { PACHINKO, PINS, POCKETS, REELS, WHEELS } from "./pachinko";
+import { PUSHER, TOKEN_IDS, TOKENS } from "./pusher";
 import { HABITS, RACE, RACERS } from "./racers";
+import { STAGE_IDS, STAGES } from "./stages";
 
 const at = (p: { x: number; y: number }) => `${p.x.toFixed(2)}/${p.y.toFixed(2)}`;
 const FACES = [1, 2, 3, 4, 5, 6];
@@ -120,5 +123,49 @@ describe("群魔賽跑's runners", () => {
   it("use every habit there is", () => {
     const used = new Set(RACERS.map(({ habit }) => habit));
     expect(Object.keys(HABITS).filter((id) => !used.has(id as keyof typeof HABITS))).toEqual([]);
+  });
+});
+
+describe("夾娃娃機's dolls", () => {
+  it("has one of everybody who is somebody, each once", () => {
+    expect(new Set(DOLL_IDS).size).toBe(DOLL_IDS.length);
+    const gold = DOLL_IDS.filter((id) => dollDef(id).tier === 3);
+    expect(gold).toHaveLength(STAGE_IDS.length);
+    for (const id of STAGE_IDS) expect(gold).toContain(`enemy:${STAGES[id].finalBoss}`);
+    for (const { id } of RACERS) expect(DOLL_IDS).toContain(`enemy:${id}`);
+    for (const id of DOLL_IDS) expect(dollDef(id).name.length).toBeGreaterThan(1);
+  });
+
+  it("pays more for whoever is harder to hold, and never more than the house can", () => {
+    const tiers = [0, 1, 2, 3] as const;
+    for (const tier of tiers.slice(1)) {
+      expect(TIERS[tier].pays).toBeGreaterThan(TIERS[(tier - 1) as 0].pays);
+      expect(TIERS[tier].needs).toBeGreaterThan(TIERS[(tier - 1) as 0].needs);
+    }
+    expect(fits(Math.max(...DEN.stakes), TIERS[3].pays)).toBe(true);
+    expect(tiers.reduce<number>((sum, tier) => sum + STOCK[tier].share, 0)).toBeCloseTo(1);
+  });
+
+  it("makes every shape small enough for the chute", () => {
+    for (const { balls } of Object.values(SHAPES))
+      for (const [x, , z, r] of balls) expect(Math.hypot(x, z) + r).toBeLessThan(CLAW.chute);
+  });
+});
+
+describe("推金山's table", () => {
+  it("never pays more than the house can, and the dealer keeps his coins", () => {
+    for (const id of TOKEN_IDS) expect(fits(Math.max(...DEN.stakes), TOKENS[id].pays)).toBe(true);
+    expect(PUSHER.coins).toBeLessThan(PUSHER.worth);
+    expect(TOKENS.coin.pays * PUSHER.worth).toBeCloseTo(1);
+  });
+
+  it("has walls as far as the shelf comes, and an open edge before it", () => {
+    const { shelf, open, front, back, pours, spread } = PUSHER;
+    expect(shelf.from).toBeLessThan(shelf.to);
+    expect(shelf.to).toBeLessThan(open);
+    expect(open).toBeLessThan(front);
+    // (Coins come down on the shelf wherever it is.)
+    expect(pours - spread).toBeGreaterThan(back + TOKENS.coin.r);
+    expect(pours + spread).toBeLessThan(shelf.from);
   });
 });

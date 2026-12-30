@@ -1,4 +1,5 @@
 import type { FactionId } from "../content/army";
+import { DOLL_IDS, type DollId } from "../content/claw";
 import { rollAffixes } from "../content/affixes";
 import {
   chestQuality,
@@ -21,6 +22,10 @@ export interface Luck {
   gates: number;
   /** Runners nobody else would have backed, and who won. */
   outsiders: number;
+  /** How often the claw brought more than one doll. */
+  pairs: number;
+  /** Bells of 推金山 that were shoved over the edge. */
+  rains: number;
 }
 
 /** 賭坊 as a save keeps it. */
@@ -42,6 +47,8 @@ export interface DenBook extends Luck {
   best: number;
   /** The day the house's own round was last taken (YYYY-MM-DD). */
   treated: string;
+  /** Everybody whose doll stands on the shelf. */
+  dolls: DollId[];
 }
 
 export const newDen = (): DenBook => ({
@@ -59,9 +66,24 @@ export const newDen = (): DenBook => ({
   triples: 0,
   gates: 0,
   outsiders: 0,
+  pairs: 0,
+  rains: 0,
+  dolls: [],
 });
 
-const COUNTS = ["chest", "change", "wins", "staked", "won", "best", "triples", "gates", "outsiders"] as const;
+const COUNTS = [
+  "chest",
+  "change",
+  "wins",
+  "staked",
+  "won",
+  "best",
+  "triples",
+  "gates",
+  "outsiders",
+  "pairs",
+  "rains",
+] as const;
 
 const count = (v: unknown): number =>
   typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
@@ -77,6 +99,8 @@ export function readDen(raw: unknown): DenBook {
   if ((PRIZES as readonly unknown[]).includes(data.prize)) book.prize = data.prize as Prize;
   if ((DEN.stakes as readonly unknown[]).includes(data.stake)) book.stake = data.stake as number;
   if (typeof data.treated === "string") book.treated = data.treated.slice(0, 10);
+  const { dolls } = data;
+  if (Array.isArray(dolls)) book.dolls = DOLL_IDS.filter((id) => dolls.includes(id));
   const played = (data.played ?? {}) as Partial<Record<TableId, unknown>>;
   for (const id of TABLES) {
     const n = count(played[id]);
@@ -118,6 +142,8 @@ export function bookWin(
   book.triples += luck.triples ?? 0;
   book.gates += luck.gates ?? 0;
   book.outsiders += luck.outsiders ?? 0;
+  book.pairs += luck.pairs ?? 0;
+  book.rains += luck.rains ?? 0;
   const paid: Payout = { merit: 0, iron: 0, core: 0, chest: 0 };
   if (prize === "merit") paid.merit = worth;
   else if (prize === "gear") book.chest += paid.chest = worth;

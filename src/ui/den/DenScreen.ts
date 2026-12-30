@@ -18,6 +18,7 @@ import { MATERIAL_ICONS } from "../../content/gearIcons";
 import type { PixelArt } from "../../content/icons";
 import { MENU_ICONS } from "../../content/menuIcons";
 import type { SoundSink } from "../../feel/Feel";
+import type { MoveVector } from "../../game/Input";
 import type { Progress } from "../../meta/Progress";
 import type { DenView, Free } from "../../render/den/DenView";
 import type { PortraitSource } from "../../render/Portraits";
@@ -25,8 +26,10 @@ import { affixList } from "../affixUi";
 import { artImage, chip } from "../art";
 import { button, el } from "../dom";
 import { gearName, gearTile, materials } from "../gearUi";
+import { ClawPlay } from "./ClawPlay";
 import { DicePlay } from "./DicePlay";
 import { PachinkoPlay } from "./PachinkoPlay";
+import { PusherPlay } from "./PusherPlay";
 import type { House, Play, Result } from "./play";
 import { RacePlay } from "./RacePlay";
 
@@ -69,6 +72,8 @@ export class DenScreen {
   private readonly go: HTMLButtonElement;
   private readonly sheet: HTMLElement;
   private readonly plays: Readonly<Record<TableId, Play>>;
+  /** The stick of the gamepad in use, if there is one. */
+  stick: MoveVector | null = null;
   private at: TableId = "dice";
   private prize: Prize = "merit";
   private stake: number = DEN.stakes[0];
@@ -129,6 +134,8 @@ export class DenScreen {
       dice: new DicePlay(this.table, house),
       pachinko: new PachinkoPlay(this.table, house),
       race: new RacePlay(this.table, house),
+      claw: new ClawPlay(this.table, house),
+      pusher: new PusherPlay(this.table, house),
     };
 
     // Ahead of everyone else: the camp behind it waits.
@@ -145,6 +152,11 @@ export class DenScreen {
     new ResizeObserver(() => this.measure()).observe(this.dock);
     window.addEventListener("resize", () => this.measure());
     this.root.style.display = "none";
+  }
+
+  /** Whether the stick steers something on the table. */
+  get steers(): boolean {
+    return this.up && this.play.steers === true && !this.sheet.classList.contains("on");
   }
 
   get visible(): boolean {
@@ -170,9 +182,10 @@ export class DenScreen {
     this.words.classList.toggle("on", this.speaks > 0);
     if (this.speaks > 0) {
       const { x, y } = this.view.mouth;
-      // (Wherever he stands, the whole of it stays in the picture.)
+      // (Wherever he stands, the whole of it stays in the picture, and beside the dock.)
       const half = this.words.offsetWidth / 2 + 8;
-      this.words.style.left = `${Math.round(Math.min(innerWidth - half, Math.max(half, x * innerWidth)))}px`;
+      const most = this.free.w * innerWidth - half;
+      this.words.style.left = `${Math.round(Math.max(half, Math.min(most, x * innerWidth)))}px`;
       this.words.style.top = `${Math.round(y * innerHeight)}px`;
     }
     this.tells -= dt;
@@ -205,6 +218,8 @@ export class DenScreen {
       say: (text) => this.say(text),
       done: (result) => this.done(result),
       changed: () => this.render(),
+      stick: () => own().stick,
+      sheet: (fill) => this.unfold(fill),
     };
   }
 
@@ -231,6 +246,7 @@ export class DenScreen {
       play.root.style.display = play.id === id && this.up ? "" : "none";
     this.view.show(id);
     if (this.up) this.play.enter();
+    else this.play.peek?.();
     if (!quietly) this.sound?.play("uiMove");
     this.render();
   }
@@ -278,7 +294,7 @@ export class DenScreen {
     this.render();
   }
 
-  private done({ worth, luck, title, faces }: Result): void {
+  private done({ worth, luck, title, faces, extra = 0 }: Result): void {
     const { stake, prize, progress, view, banner } = this;
     const paid = progress.payDen(prize, stake, worth, luck);
     const won = worth > stake;
@@ -294,6 +310,7 @@ export class DenScreen {
     if (paid.core > 0) chip(got, MATERIAL_ICONS.core, `+${figure(paid.core)}`, "塔心");
     if (paid.iron > 0) chip(got, MATERIAL_ICONS.iron, `+${figure(paid.iron)}`, "天鐵");
     if (paid.chest > 0) chip(got, CHEST_ICONS[2], `+${figure(paid.chest)}`, "寶箱");
+    if (extra > 0) el(banner, "div", "den-banner-feat", `第一次收藏　戰功 +${extra}`);
     for (const { name, merit } of paid.feats)
       el(banner, "div", "den-banner-feat", `成就「${name}」　戰功 +${merit}`);
     banner.classList.toggle("won", won);
@@ -317,19 +334,26 @@ export class DenScreen {
     const { piece, kept } = got;
     this.sound?.play(piece.quality >= 2 ? "denGreat" : "chestOpen");
     this.actions.changed();
+    this.unfold((card) => {
+      card.dataset.quality = String(piece.quality);
+      card.append(artImage(CHEST_ICONS[piece.quality], "den-card-chest"));
+      gearTile(card, piece);
+      const name = el(card, "span", "gear-name", gearName(piece));
+      name.dataset.quality = String(piece.quality);
+      el(card, "div", "den-card-text", gearText(piece));
+      affixList(card, piece.affixes);
+      el(card, "div", "den-note", kept ? "收進工匠的倉庫" : "倉庫滿了，工匠把它拆成了材料");
+    }, "收下");
+    this.render();
+  }
+
+  /** Something to be looked at, over everything else. */
+  private unfold(fill: (card: HTMLElement) => void, verb = "好"): void {
     this.sheet.replaceChildren();
     const card = el(this.sheet, "div", "den-card");
-    card.dataset.quality = String(piece.quality);
-    card.append(artImage(CHEST_ICONS[piece.quality], "den-card-chest"));
-    gearTile(card, piece);
-    const name = el(card, "span", "gear-name", gearName(piece));
-    name.dataset.quality = String(piece.quality);
-    el(card, "div", "den-card-text", gearText(piece));
-    affixList(card, piece.affixes);
-    el(card, "div", "den-note", kept ? "收進工匠的倉庫" : "倉庫滿了，工匠把它拆成了材料");
-    button(card, "menu-button primary", "收下", () => this.fold(), "Enter");
+    fill(card);
+    button(card, "menu-button primary", verb, () => this.fold(), "Enter");
     this.sheet.classList.add("on");
-    this.render();
   }
 
   private fold(): void {
