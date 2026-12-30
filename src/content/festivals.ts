@@ -62,6 +62,7 @@ export const FESTIVALS: Readonly<Record<FestivalId, FestivalDef>> = {
       commander: "新年第一件事：把旗洗乾淨，把隊伍帶整齊。",
       gambler: "一年就這幾天，沒人敢說我賭。",
       dancer: "紅綢借我一條。今天不舞劍，舞這個。",
+      sapper: "煙火交給我。放心，今晚只往天上炸。",
       unlocks: "今晚不敲戰鼓，敲慶鼓！",
       gate: "恭喜發財！出征之前，先去火邊領個紅包。",
     },
@@ -80,6 +81,7 @@ export const FESTIVALS: Readonly<Record<FestivalId, FestivalDef>> = {
       codex: "猜燈謎嗎？謎底都在我的書裡。",
       records: "天燈飛得比我的箭還高。",
       dancer: "繞著花燈走一圈，影子也跟著跳舞。",
+      sapper: "天燈我來點。只飛，不炸，我保證。",
     },
     gift: "燈謎彩頭",
     dress: { look: { ambient: [0xa890c4, 0x6c4a38] } },
@@ -91,6 +93,7 @@ export const FESTIVALS: Readonly<Record<FestivalId, FestivalDef>> = {
     says: {
       paladin: "枯了一整年的樹，也會開花。",
       dancer: "今天不用我，地上自己就開滿了花。",
+      sapper: "今天不點引信，別驚了滿樹的花。",
       stable: "牠在花瓣裡打滾，洗了我一個下午。",
       codex: "花瓣又落在書頁上了。……就夾著吧。",
     },
@@ -112,6 +115,7 @@ export const FESTIVALS: Readonly<Record<FestivalId, FestivalDef>> = {
     says: {
       thane: "粽子我能吃十個。鹹的。",
       dancer: "我站在船頭給他們打拍子，一次也沒落水。",
+      sapper: "炮響三聲就開船。三聲都是我點的。",
       smithy: "龍舟的龍頭是我刻的，看看那對角。",
       unlocks: "划龍舟也要有人打鼓，那個人就是我。",
     },
@@ -133,6 +137,7 @@ export const FESTIVALS: Readonly<Record<FestivalId, FestivalDef>> = {
     says: {
       blademaster: "她在河的那邊。……別問。",
       dancer: "橋再窄也能跳舞，何況是鵲鳥搭的。",
+      sapper: "那顆不是流星，是我的引信。快退後。",
       records: "那兩顆星，今晚離得最近。",
       banner: "看見流星就許願，別出聲。",
     },
@@ -155,6 +160,7 @@ export const FESTIVALS: Readonly<Record<FestivalId, FestivalDef>> = {
     says: {
       lich: "今晚他們都回來了。放心，他們認得你。",
       dancer: "今晚這支舞，是跳給看不見的人看的。",
+      sapper: "今晚我只點香，不點引信。",
       armory: "別從背後拍人肩膀。今晚不行。",
       gate: "門開著，讓他們進來坐坐。",
     },
@@ -185,6 +191,7 @@ export const FESTIVALS: Readonly<Record<FestivalId, FestivalDef>> = {
       smithy: "爐子今天借他們烤肉，別說出去。",
       lich: "這麼多年，月亮倒是沒變過。",
       dancer: "月光夠亮，劍可以留在鞘裡。",
+      sapper: "圓的東西都好：月亮、月餅、火藥桶。",
     },
     gift: "月餅",
     dress: {
@@ -207,6 +214,7 @@ export const FESTIVALS: Readonly<Record<FestivalId, FestivalDef>> = {
       unlocks: "不給糖？那就出征！",
       thane: "我的南瓜最大。用雷錘挖的。",
       dancer: "我扮成風。看不出來？那就對了。",
+      sapper: "南瓜挖空了，剛好裝一桶火藥。",
       gambler: "搗蛋還是給糖？擲一把，單數給糖。",
     },
     gift: "糖果",
@@ -228,6 +236,7 @@ export const FESTIVALS: Readonly<Record<FestivalId, FestivalDef>> = {
     says: {
       thane: "這點雪？我家鄉的夏天比這冷。",
       dancer: "雪地真好，跳過的每一步都看得見。",
+      sapper: "雪夜裡點一根引信，也能暖手。",
       gate: "先喝口熱的再走，戰場不會跑。",
       paladin: "最長的夜過後，白天就一天比一天長。",
     },

@@ -80,6 +80,26 @@ describe("Hazards", () => {
     expect(h.waves.map((w) => w.by)).toEqual([0]);
   });
 
+  it("whoever falls while a blow of theirs lands takes back the others once the step is over", () => {
+    const h = new Hazards();
+    const hero = makeHero();
+    const spec = { shape: "circle", x: 0, z: 0, radius: 2 } as const;
+    h.actor = 7;
+    h.strike(0, 1, 5, spec);
+    h.strike(0, 9, 5, spec);
+    h.strike(0, 1, 5, spec);
+    h.actor = 0;
+    const other = h.strike(0, 9, 5, spec);
+    // (What it struck burst, say, and that was its end.)
+    hero.onHurt = () => h.withdraw(7);
+    h.update(1 / 60, 1.01, hero, undefined, true);
+    expect(h.list).toEqual([other]);
+    h.actor = 7;
+    h.strike(1, 1, 5, spec);
+    h.withdraw(7);
+    expect(h.list).toEqual([other]);
+  });
+
   it("lands a strike only after its warning, hurting whoever is inside", () => {
     const h = new Hazards();
     const hero = makeHero();

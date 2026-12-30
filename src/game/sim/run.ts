@@ -148,6 +148,9 @@ export interface RunResult {
   /** 步步生花: the share of all damage her figures dealt, and how many there were (the dancer's runs). */
   traitShare: number;
   figures: number;
+  /** 連環引信: how many kegs went off, and the most in one chain (the sapper's; `traitShare` is his too). */
+  kegs: number;
+  longestChain: number;
   /** 異界裂縫 it went through (SIM_RIFTS=all). */
   rifts: RiftRecord[];
   /** 叫陣: who called the hero out, and how it went (null: the hero fell in it, or nobody came). */
@@ -551,6 +554,8 @@ export function play(
       session.meter.list("trait").reduce((sum, row) => sum + row.damage, 0) /
       Math.max(1, session.meter.total),
     figures: session.dance.figures,
+    kegs: session.kegs.bursts,
+    longestChain: session.kegs.longest,
     legacy: banner
       ? {
           begunAt,

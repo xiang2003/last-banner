@@ -681,6 +681,146 @@ const FOREST: Song = {
   ],
 };
 
+/**
+ * 霜嶺雪原 (beyond the forest): a long march through deep snow, three and three and then two by two. Wide and
+ * bright, but it never quite comes home. Ice in glass and bells, the dwarves' picks on an anvil; the horns
+ * of the mountain only for the last of them.
+ */
+const FROST: Song = {
+  root: 58, // B flat, and most of the time its minor
+  mode: "major",
+  bpm: 138,
+  beats: 6,
+  div: 2,
+  trim: 1.8,
+  phrases: ["6 3 4 1", "6 3 2 3", "4 1 2 6", "2 4 3 5s"],
+  form: [0, 1, 0, 2, 3, 1],
+  final: { bpm: 160, phrases: ["6 4 2 3M", "6 3 4 3M", "4 1 2 3M"], form: [0, 1, 0, 2] },
+  parts: [
+    {
+      kind: "chord",
+      voice: "strings",
+      heat: [0, 5],
+      low: 50,
+      level: -20,
+      echo: 0.3,
+      bars: [["x-----------"]],
+    },
+    {
+      kind: "bass",
+      voice: "bass",
+      heat: [0, 1],
+      low: 34,
+      level: -11,
+      bars: [["0-----------"], ["0-----2-----"]],
+    },
+    {
+      kind: "bass",
+      voice: "bass",
+      heat: [2, 3],
+      low: 34,
+      level: -10,
+      bars: [["0--0--0-2-0-"], ["0--0--0-2-3-"]],
+    },
+    {
+      kind: "bass",
+      voice: "bass",
+      heat: [4, 5],
+      low: 34,
+      level: -9,
+      bars: [["0.00.00.2.0."], ["0.00.00.2.3."]],
+    },
+    {
+      kind: "notes",
+      voice: "glass",
+      heat: [0, 5],
+      low: 69,
+      level: -19,
+      pan: 0.35,
+      echo: 0.5,
+      bars: [["0..2..1.3.2."], ["1..3..2.1.0."], ["0..1..2.3.4."]],
+    },
+    {
+      kind: "notes",
+      voice: "bell",
+      heat: [0, 3],
+      low: 64,
+      level: -18,
+      pan: -0.3,
+      echo: 0.5,
+      play: [1, 0, 1, 1, 0],
+      bars: [
+        ["4-----------", "......3-----", "2-----------", "......3-----"],
+        ["3-----------", "......2-----", "1-----2-----", "3-----------"],
+      ],
+    },
+    {
+      kind: "notes",
+      voice: "choir",
+      heat: [1, 4],
+      low: 62,
+      level: -17,
+      echo: 0.35,
+      play: [0, 1, 1, 0, 1, 1],
+      bars: [
+        ["1-----2-3---", "2---------1-", "3-----2-b---", "1-----------"],
+        ["2--3--4-----", "3-----2-----", "1--2--3---2-", "2-----------"],
+        ["......2-3---", "4-----3-2---", "3-----------", "2-----------"],
+      ],
+    },
+    {
+      kind: "notes",
+      voice: "harp",
+      heat: [2, 4],
+      low: 58,
+      level: -16,
+      pan: -0.4,
+      echo: 0.25,
+      bars: [["0..1..2.1.0."], ["2..1..0.1.2."]],
+    },
+    {
+      kind: "notes",
+      voice: "strings",
+      heat: [4, 5],
+      low: 58,
+      level: -17,
+      pan: -0.35,
+      bars: [["0.12.12.3.2."], ["3.21.21.0.1."]],
+    },
+    {
+      kind: "notes",
+      voice: "brass",
+      heat: [5, 5],
+      low: 55,
+      level: -13,
+      echo: 0.25,
+      play: [0, 1, 1],
+      bars: [
+        ["2-----3-4---", "3-----------", "2--1--2-3---", "2-----------"],
+        ["4--3--2-----", "3-----2-1---", "2-----3-4---", "3-----------"],
+      ],
+    },
+    {
+      kind: "drum",
+      voice: "shaker",
+      heat: [1, 5],
+      level: -24,
+      pan: -0.4,
+      bars: [["x.ox.ox.x.o."]],
+    },
+    {
+      kind: "drum",
+      voice: "anvil",
+      heat: [2, 5],
+      level: -25,
+      pan: 0.3,
+      bars: [["......x....."], ["...x....x..."], ["......x...o."]],
+    },
+    { kind: "drum", voice: "tom", heat: [2, 3], level: -13, bars: [["x..o..x...o."], ["x..x..x.o.o."]] },
+    { kind: "drum", voice: "taiko", heat: [4, 5], level: -9, bars: [["X..x..X.x.x."], ["X..X..X.x.xx"]] },
+  ],
+};
+
 const CAMP: Song = {
   root: 67, // G
   mode: "mixolydian",
@@ -736,8 +876,7 @@ export const SONGS: Readonly<Record<StageId | "citadel" | "camp", Song>> = {
   heaven: HEAVEN,
   citadel: CITADEL,
   forest: FOREST,
-  // Borrowed until it has its own.
-  frost: CITADEL,
+  frost: FROST,
   camp: CAMP,
 };
 

@@ -57,6 +57,8 @@ import { EldertreeView } from "./render/forest/EldertreeView";
 import { StagView } from "./render/forest/StagView";
 import { keepInSight } from "./render/seeThrough";
 import { groundTaken } from "./game/forest/taken";
+import { frostTaken } from "./game/frost/taken";
+import { FrostView } from "./render/frost/FrostView";
 import { TowerView, VOID } from "./render/TowerView";
 import { OmenView } from "./render/OmenView";
 import { ColossusView } from "./render/ColossusView";
@@ -67,6 +69,7 @@ import { GeneralView } from "./render/GeneralView";
 import { MountView } from "./render/MountView";
 import { RisenView } from "./render/RisenView";
 import { DancerView } from "./render/DancerView";
+import { KegView } from "./render/KegView";
 import { BlobShadows } from "./render/BlobShadows";
 import { SkyView } from "./render/SkyView";
 import { ChestBeacons } from "./render/ChestBeacons";
@@ -74,6 +77,7 @@ import { LegacyView } from "./render/LegacyView";
 import { GuardView } from "./render/GuardView";
 import { RivalView } from "./render/RivalView";
 import { LeafView } from "./render/LeafView";
+import { FrostCrowdView } from "./render/FrostCrowdView";
 import { RelicView } from "./render/RelicView";
 import { RiftView } from "./render/RiftView";
 import { Effects } from "./render/Effects";
@@ -89,6 +93,7 @@ import { PixelFxLayer } from "./render/PixelFxLayer";
 import { PixelView } from "./render/PixelView";
 import { PillarView } from "./render/PillarView";
 import { ForestBossView } from "./render/ForestBossView";
+import { FrostWorksView } from "./render/FrostWorksView";
 import { PoolView } from "./render/PoolView";
 import { packTale, unpackTale } from "./render/scrollFile";
 import { paintChart } from "./render/mapPaint";
@@ -237,6 +242,7 @@ async function main(): Promise<void> {
       models.add(id, source);
       mountView.add(id, source);
       generalView.add(id, source);
+      frostView.add(id, source);
     }
   });
   const titleHero = progress.heroOpen(progress.data.hero) ? progress.data.hero : HERO_IDS[0];
@@ -288,7 +294,7 @@ async function main(): Promise<void> {
     const stage = STAGES[id];
     dress(stage.look);
     for (const object of sceneries.values()) object.visible = false;
-    const taken = groundTaken(stage);
+    const taken = groundTaken(stage) ?? frostTaken(stage);
     birdsView.use(taken);
     let scenery = sceneries.get(id);
     if (!scenery && sceneryModels) {
@@ -451,6 +457,7 @@ async function main(): Promise<void> {
   const brambleView = new BrambleView(session.brambles);
   const stagView = new StagView(session.friend);
   scene.add(brambleView.group, stagView.group);
+  const frostView = new FrostView(session.frost);
   const secretView = new SecretView(session.secrets);
   scene.add(secretView.group);
   const legacyView = new LegacyView(session.legacy);
@@ -490,7 +497,8 @@ async function main(): Promise<void> {
   const generalView = new GeneralView(session.generals);
   const risenView = new RisenView(session.risen, swarm);
   const dancerView = new DancerView(session.dance);
-  scene.add(risenView.group, dancerView.group);
+  const kegView = new KegView(session.kegs, effects);
+  scene.add(risenView.group, dancerView.group, kegView.group);
   const challengeView = new ChallengeView(session.challenge, session.generals);
   scene.add(generalView.group, challengeView.group);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
@@ -511,10 +519,18 @@ async function main(): Promise<void> {
     effects,
     prepare: (object) => void renderer.compileAsync(object, follow.camera, scene),
   });
-  landmarks.add(forestBossView.group);
+  landmarks.add(forestBossView.group, frostView.group);
+  const frostWorksView = new FrostWorksView(session.hazards.frost, {
+    models,
+    effects,
+    prepare: (object) => void renderer.compileAsync(object, follow.camera, scene),
+  });
+  scene.add(frostWorksView.group);
   scene.add(rivalView.group);
   const leafView = new LeafView(swarm);
   scene.add(leafView.mesh);
+  const frostCrowdView = new FrostCrowdView(swarm, session.ai.frost);
+  scene.add(frostCrowdView.group);
   outside.add(ground.object, landmarks);
   scene.add(outside, towerView.group);
   session.tower.onMove = () => {
@@ -602,6 +618,9 @@ async function main(): Promise<void> {
   });
   session.onRestart = () => {
     forestBossView.reset();
+    frostWorksView.reset();
+    // (Its bosses set up much at once: that is ready before the first of them comes.)
+    if (session.stageId === "frost") frostWorksView.prepare();
     mood.reset();
     omenView.reset();
     ployView.reset();
@@ -615,6 +634,8 @@ async function main(): Promise<void> {
   // 遠征: on to another battlefield. Whoever can come to the stops after this one is fetched meanwhile.
   session.onMarch = () => {
     forestBossView.reset();
+    frostWorksView.reset();
+    if (session.stageId === "frost") frostWorksView.prepare();
     fxPool.clear();
     effects.sweep();
     omenView.reset();
@@ -1264,10 +1285,13 @@ async function main(): Promise<void> {
       hero.position.z,
       follow.camera.right,
     );
+    frostWorksView.update(still ? 0 : simDt, time.value, hero.position.x, hero.position.z);
     bannerView.update(hero.position.x, hero.position.z, time.value);
     eldertreeView.update(hero.position.x, hero.position.z, time.value);
     brambleView.update(hero.position.x, hero.position.z);
     stagView.update();
+    const feet = session.mounts.riding ? 2.2 : 1;
+    frostView.update(hero.position.x, hero.position.z, time.value, feet, skyView.hour);
     birdsView.update(hero.position.x, hero.position.z, time.value, session.eldertrees.def !== null);
     keepInSight(hero.position.x, hero.position.z);
     secretView.update(hero.position.x, hero.position.z, time.value, session.boons.includes("soulLantern"));
@@ -1276,6 +1300,7 @@ async function main(): Promise<void> {
     legacyView.update(hero.position.x, hero.position.z, time.value);
     rivalView.update(time.value);
     leafView.update(time.value);
+    frostCrowdView.update(time.value);
     guardView.update(time.value);
     towerView.update(time.value, hero.position.x, hero.position.z);
     if (mode === "run" && !session.tower.inside && !session.rift.inside)
@@ -1310,13 +1335,20 @@ async function main(): Promise<void> {
     generalView.update(time.value);
     risenView.update(time.value, session.rift.inside);
     dancerView.update(time.value, session.rift.inside);
+    kegView.update(session.rift.inside);
     // (So that the first to rise does not stall a frame.)
     if (risenView.prepare(time.value)) void renderer.compileAsync(risenView.group, follow.camera, scene);
     challengeView.update(time.value);
 
     let shadow = 0;
     shadows.set(shadow++, hero.position.x, hero.position.z, 1.0);
-    for (const cast of [mountView.shadow, riftView.shadow, stagView.shadow, ...generalView.shadows])
+    for (const cast of [
+      mountView.shadow,
+      riftView.shadow,
+      stagView.shadow,
+      ...generalView.shadows,
+      ...frostCrowdView.shadows,
+    ])
       if (cast.size > 0) shadows.set(shadow++, cast.x, cast.z, cast.size);
     const menu = mode === "run" || mode === "loading" ? null : mode;
     const giant = session.colossus;

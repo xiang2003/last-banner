@@ -17,7 +17,8 @@ const BODIES = 96;
 /** Where a shot waits before its first placing, out of sight. */
 const NOWHERE = -50;
 
-type Body = "arrow" | "axe" | "shield" | "spiked" | "blade" | "flask" | "tornado" | "skull" | "link" | "die";
+type Body =
+  "arrow" | "axe" | "shield" | "spiked" | "blade" | "flask" | "tornado" | "skull" | "link" | "die" | "bomb";
 
 interface ShotStyle {
   /** A solid shape, turned and sized by whoever flies it. */
@@ -88,6 +89,17 @@ export const SHOTS = {
   leadDie: { body: "die", halo: 0.9, trail: 0.2, span: 0.2, tint: 0x9cb4e0 },
   giantDie: { body: "die", halo: 0, trail: 0, span: 0.2, tint: 0x8af0c4 },
   crownDie: { body: "die", halo: 0, trail: 0, span: 0.2, tint: 0xffc94a },
+  /** 震天雷: a shell of iron, its fuse burning (about 0.8 m across). */
+  shell: {
+    body: "bomb",
+    halo: 1.7,
+    trail: 0.17,
+    span: 0.22,
+    shed: ember,
+    every: 0.2,
+    tumble: 7,
+    painted: true,
+  },
   /** A soldier's arrow, axe or bullet. */
   arrow: { body: "arrow", halo: 0, trail: 0.07, span: 0.12 },
 } as const satisfies Record<string, ShotStyle>;
@@ -283,8 +295,20 @@ function die(): THREE.BufferGeometry[] {
   return parts;
 }
 
+/** A ball of iron with a hoop of brass round it, and in its neck the fuse, alight. */
+function bomb(): THREE.BufferGeometry[] {
+  return [
+    paint(new THREE.IcosahedronGeometry(0.38, 1), 0x8490a6),
+    paint(new THREE.CylinderGeometry(0.4, 0.4, 0.13, 10, 1), 0xe8ac44),
+    paint(new THREE.CylinderGeometry(0.13, 0.16, 0.16, 6).translate(0, 0.4, 0), 0x5c667c),
+    paint(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 4).rotateZ(-0.5).translate(0.05, 0.55, 0), 0xd8b070),
+    paint(new THREE.IcosahedronGeometry(0.09, 0).translate(0.1, 0.65, 0), 0xffe890),
+  ];
+}
+
 const BODY: Record<Body, () => THREE.BufferGeometry> = {
   die: () => merge(die()),
+  bomb: () => merge(bomb()),
   tornado: () => merge(funnel()),
   skull: () => merge(skull()),
   link: () => merge(link()),

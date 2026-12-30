@@ -19,6 +19,9 @@ const HURT_COLOR = new THREE.Color(0.9, 0.15, 0.1);
 const NO_GLOW = new THREE.Color(0, 0, 0);
 const BURN_GLOW = new THREE.Color(0.55, 0.18, 0.02);
 const POISON_GLOW = new THREE.Color(0.12, 0.45, 0.05);
+const COLD_GLOW = new THREE.Color(0.1, 0.32, 0.6);
+/** How long one bite of the cold shows (s). */
+const COLD_SHOWS = 0.7;
 const glow = new THREE.Color();
 
 export interface HeroStats {
@@ -102,6 +105,8 @@ export class Hero {
   private invulnerableUntil = 0;
   /** Until when the hero shows poisoned (a green glow). */
   private poisonedUntil = 0;
+  /** Until when the cold shows on them (a blue glow). */
+  private frozenUntil = 0;
   private hurtUntil = 0;
   private model!: THREE.Object3D;
   private mixer!: THREE.AnimationMixer;
@@ -173,6 +178,7 @@ export class Hero {
     this.regen = this.stats.regen;
     this.invulnerableUntil = 0;
     this.poisonedUntil = 0;
+    this.frozenUntil = 0;
     this.hurtUntil = 0;
     this.burnCap = BURN.maxStacks;
     this.dodge = null;
@@ -351,6 +357,21 @@ export class Hero {
       this.cues?.emit("heroPoison", this.position.x, this.position.z, 0, before - this.hp);
   }
 
+  /**
+   * The cold takes `share` of max HP: the shield soaks it, armor and invulnerability do not, and it never
+   * takes the hero below `floor` of max HP (nor lower than blows left it).
+   */
+  freeze(share: number, floor: number, now: number): void {
+    if (!this.alive || this.guard) return;
+    const amount = this.maxHp * share;
+    const absorbed = Math.min(this.shield, amount);
+    this.shield -= absorbed;
+    const before = this.hp;
+    this.hp = Math.max(Math.min(before, this.maxHp * floor), before - (amount - absorbed));
+    this.frozenUntil = now + COLD_SHOWS;
+    if (this.hp < before) this.cues?.emit("heroCold", this.position.x, this.position.z, 0, before - this.hp);
+  }
+
   /** Raise the shield to `amount` (shields do not stack). */
   addShield(amount: number): void {
     if (this.alive) this.shield = Math.max(this.shield, amount);
@@ -403,6 +424,8 @@ export class Hero {
       glow.copy(BURN_GLOW).multiplyScalar(flicker * (0.6 + (0.4 * this.burnStacks) / BURN.maxStacks));
     } else if (now < this.poisonedUntil) {
       glow.copy(POISON_GLOW).multiplyScalar(0.6 + 0.4 * Math.sin(now * 6));
+    } else if (now < this.frozenUntil) {
+      glow.copy(COLD_GLOW).multiplyScalar((this.frozenUntil - now) / COLD_SHOWS);
     } else glow.copy(NO_GLOW);
     this.shine(glow);
     this.mixer.update(dt);

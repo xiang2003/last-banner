@@ -12,7 +12,7 @@ import { FROST_ARTS } from "./lands/frost/crowd";
  */
 
 /** Whose hand an attack comes from: how its mark on the ground, its flight and its landing look. */
-export type HazardLook = "plain" | "bone" | "fire" | "venom" | "holy" | "steel" | "shadow";
+export type HazardLook = "plain" | "bone" | "fire" | "venom" | "holy" | "steel" | "shadow" | "frost";
 
 interface ArtBase {
   /** Its name in the codex and the gallery. */
@@ -139,6 +139,15 @@ export type Art = ArtBase &
         sway: number;
         bends: number;
       }
+    | {
+        /** An axe that slides over the ice through the hero's place, and comes off once at an angle. */
+        kind: "bounce";
+        speed: number;
+        /** So far behind the hero it turns (m), by so much (radians), and goes on so far (m). */
+        past: number;
+        turn: number;
+        back: number;
+      }
   );
 
 export type ArtKind = Art["kind"];
@@ -160,6 +169,7 @@ export const ARTS_AT_ONCE: Record<ArtKind, number> = {
   crescent: 3,
   leap: 6,
   roots: 2,
+  bounce: 3,
 };
 export type ArtOf<K extends ArtKind> = Extract<Art, { kind: K }>;
 
@@ -172,6 +182,7 @@ export const LOOK_COLORS: Record<HazardLook, number> = {
   holy: 0xffcf5a,
   steel: 0x9fb8e8,
   shadow: 0xa050e0,
+  frost: 0x7cc8f8,
 };
 
 /** Who knows what. Chargers and summoners take turns between this and their usual attack. */

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { uploadUsed } from "../util/upload";
 
 export interface GemOptions {
   capacity: number;
@@ -152,6 +153,6 @@ export class Gems {
       m[o + 14] = this.z[i];
       m[o + 15] = 1;
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    uploadUsed(this.mesh.instanceMatrix, this.count * 16);
   }
 }

@@ -247,7 +247,7 @@ export const UNLOCKS = {
   },
   sapper: {
     name: "英雄：爆破師",
-    text: "起手火球；走到哪裡炸到哪裡",
+    text: "起手火球；倒下的敵人留下火藥桶，踢進敵群就接連炸開",
     cost: 350,
     condition: { text: "需要：在霜嶺雪原獲勝", met: (f: ProgressFacts) => f.cleared.includes("frost") },
     apply: noBoost,

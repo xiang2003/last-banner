@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { MAX_RANK, PLAIN_RANKS } from "../content/ranks";
-import { modeText } from "./StageSelect";
+import { STAGE_IDS } from "../content/stages";
+import { firstWinText, modeText } from "./StageSelect";
 
 it("says what banner ranks and endless mode mean, apart and together", () => {
   expect(modeText({ endless: false, rank: 0 })).toEqual([expect.stringContaining("可以同時開")]);
@@ -10,6 +11,11 @@ it("says what banner ranks and endless mode mean, apart and together", () => {
   expect(both).toHaveLength(2);
   expect(both[0]).toContain("戰功 +100%");
   expect(both[1]).toContain("通過這一階");
+});
+
+it("promises another battlefield wherever there is one, and none after the last", () => {
+  const promises = STAGE_IDS.map((id) => firstWinText(id).includes("下一個戰場"));
+  expect(promises).toEqual(STAGE_IDS.map((_, k) => k < STAGE_IDS.length - 1));
 });
 
 it("says of a black banner only what it adds", () => {

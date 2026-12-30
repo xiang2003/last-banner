@@ -22,6 +22,7 @@ const BOSS_MARK = 0xffd040;
 /** Marker height above the feet, in the model's own (unscaled) metres, and its bob. */
 const MARK_Y = 2.5;
 const MARK_BOB = 0.12;
+const RING_Y = 0.04;
 
 interface View {
   kind: number;
@@ -50,6 +51,8 @@ export class EnemyModels {
   private readonly pool = new Map<number, View[]>();
   private readonly templates = new Map<number, { scene: THREE.Object3D; clips: THREE.AnimationClip[] }>();
   private readonly radius = new Map<number, number>();
+  /** Who stands on something, by uid, and how high (m). Kept by whoever draws that thing. */
+  readonly lifted = new Map<number, number>();
   private frame = 0;
 
   /** Add an elite or boss type once its model is loaded (types the swarm draws are ignored). */
@@ -87,7 +90,10 @@ export class EnemyModels {
         this.views.set(uid, view);
       }
       view.seen = frame;
-      view.object.position.set(swarm.x[i], swarm.sinkOffset(i, now), swarm.z[i]);
+      const up = this.lifted.get(uid) ?? 0;
+      view.object.position.set(swarm.x[i], swarm.sinkOffset(i, now) + up, swarm.z[i]);
+      // (The ring stays on the ground.)
+      view.ring.position.y = RING_Y - up / swarm.scale[i];
       view.object.rotation.y = swarm.yaw[i];
       view.object.scale.setScalar(swarm.scale[i]);
       const slot = swarm.anim[i];
@@ -208,7 +214,7 @@ export class EnemyModels {
           ringMaterial(BOSS_MARK, 0.7),
         ),
       );
-    ring.position.y = 0.04;
+    ring.position.y = RING_Y;
     // Sized to the body (the model's own scale is applied on top).
     ring.scale.setScalar(this.radius.get(kind)! / ENEMIES.boneGolem.radius / ENEMY_SCALE[kind]);
     object.add(ring);

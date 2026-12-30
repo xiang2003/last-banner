@@ -15,6 +15,9 @@ export interface MenuPose {
 /** What the menus show of the world; everything else (enemies, effects) is on the default layer only. */
 export const MENU_LAYER = 1;
 
+/** How tall the portraits and the card are together on a phone held upright (CSS pixels). */
+const DOCK = { heroes: 550, stages: 518 } as const;
+
 /** Where each menu leaves room for the hero, on a window of this size in CSS pixels. */
 export function menuPose(
   menu: "title" | "camp" | "heroes" | "stages",
@@ -23,8 +26,11 @@ export function menuPose(
 ): MenuPose {
   // A phone held sideways: the panels stand on the right.
   if (height <= 520 && width > height && menu !== "camp") return { x: 0.2, feet: 0.82, height: 0.56 };
-  // Held upright the card is tall and narrow: the hero stands in what is left above the portraits.
-  if (width <= 600 && (menu === "heroes" || menu === "stages")) return { x: 0.5, feet: 0.43, height: 0.29 };
+  // Held upright the card is tall and narrow: the hero stands in what is left above the two rows of portraits.
+  if (width <= 600 && (menu === "heroes" || menu === "stages")) {
+    const feet = THREE.MathUtils.clamp(1 - DOCK[menu] / height, 0.2, 0.43);
+    return { x: 0.5, feet, height: Math.min(0.29, feet - 0.1) };
+  }
   if (menu === "heroes") return { x: 0.5, feet: 0.5, height: 0.36 };
   if (menu === "stages") return { x: 0.5, feet: 0.46, height: 0.26 };
   // In the room the camp's panel leaves at the left (it covers a narrow window whole).

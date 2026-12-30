@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE, enemyHpAt } from "../../content/balance";
 import { ENEMIES, ENEMY_INDEX, type EnemyId } from "../../content/enemies";
+import { TENTH } from "../../content/lands/frost/ways";
 import { isMount, MOUNT, MOUNT_IDS, MOUNTS, STRIDES, TRAMPLE, type MountId } from "../../content/mounts";
 import { STAGE_IDS } from "../../content/stages";
 import { stageEnemies } from "../../content/stageEnemies";
@@ -379,5 +380,27 @@ describe("what each of them is good for", () => {
     expect(lost(run, i) / worth(run)).toBeCloseTo(TRAMPLE.damage * (1 + STRIDES.armoredGiant.damage), 1);
     wait(run, 2 * DT, WEST);
     expect(mounts.charge).toBeLessThan(0.1);
+  });
+});
+
+describe("雪山蠻王", () => {
+  it("every tenth of its steps shakes the ground, and no other", () => {
+    const run = mounted("mountainBrute");
+    const { cues } = run;
+    /** How many steps it had taken at each quake, and what that took off somebody beside it. */
+    const steps: number[] = [];
+    const struck: number[] = [];
+    for (let k = 0; k < 400 && steps.length < 2; k++) {
+      // (Far enough aside not to be run over.)
+      const i = enemy(run, 0.4, TENTH.radius - 0.6);
+      step(run, EAST);
+      if (cues.count("mountQuake") > steps.length) {
+        steps.push(cues.count("mountStep"));
+        struck.push(Math.round((lost(run, i) / worth(run)) * 10) / 10);
+      }
+      run.swarm.clear();
+    }
+    expect(steps).toEqual([TENTH.every, TENTH.every * 2]);
+    expect(struck).toEqual([TENTH.damage, TENTH.damage]);
   });
 });

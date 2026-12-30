@@ -8,6 +8,7 @@ import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../content/icons";
 import { BEAST_ART } from "../content/lands/forest/beasts";
 import { SEASON_TREE } from "../content/lands/forest/icon";
+import { BRAZIER, SNOW_PEAK } from "../content/lands/frost/icon";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { TORN_FLAG } from "../content/legacy";
 import { MARCH_ICON, SWORDS_ICON } from "../content/marchIcons";
@@ -17,6 +18,7 @@ import { OMEN_ICONS } from "../content/omenIcons";
 import { BAG_ICON, FAN_ICON, PLOY_ICONS } from "../content/ployIcons";
 import { LIFE_SIGN, RIFT_ICON, RIFT_ICONS, TURNED_SIGN } from "../content/riftIcons";
 import { RIVAL_ICON } from "../content/rivals";
+import { KEG_ICON } from "../content/sapper";
 import { CHEST_ICON } from "../render/markers";
 
 /** One released version, as its players are told of it: a line and a picture for each thing worth a look. */
@@ -32,6 +34,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "1.42.0",
+    date: "2026-12-30",
+    name: "霜嶺雪原",
+    news: [
+      { art: SNOW_PEAK, text: "古森獲勝後，第七戰場「霜嶺雪原」開啟" },
+      { art: BRAZIER, text: "暴風雪要來了：點燃火盆，躲進火光裡" },
+      { art: KEG_ICON, text: "新英雄爆破師：把火藥桶踢進敵群" },
+      { art: FUSION_ICONS.thunderShell, text: "新融合技震天雷：火球投擲＋鐵甲" },
+    ],
+  },
   {
     version: "1.41.1",
     date: "2026-12-30",

@@ -10,6 +10,7 @@ import { BloodTornado } from "./BloodTornado";
 import { PilgrimLight } from "./PilgrimLight";
 import { StillTime } from "./StillTime";
 import { ThousandBlades } from "./ThousandBlades";
+import { ThunderShell } from "./ThunderShell";
 import { Windfall } from "./Windfall";
 
 /** The behaviour of a fused skill (its numbers are in content/fusions.ts). */
@@ -37,5 +38,7 @@ export function createFused(id: FusionId): Weapon {
       return new Frostfire();
     case "constellation":
       return new Constellation();
+    case "thunderShell":
+      return new ThunderShell();
   }
 }

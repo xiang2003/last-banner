@@ -217,10 +217,10 @@ async function main(): Promise<void> {
       standing.push(...standing.splice(standing.indexOf(card), 1));
       return;
     }
-    const { soldiers, mount, general, colossus, foe, hero, sky, ploy } = card.show;
+    const { soldiers, mount, general, colossus, foe, scene: act, hero, sky, ploy } = card.show;
     if (sky) kit.scenery ??= await loadSceneryModels(CONFIG.sceneryUrl).catch(() => null);
-    const asked = [...(foe ? [foe] : []), ...(ploy ? PLOY_CAST : [])];
-    const enemies = asked.filter((id) => id !== "skeleton" && !foes.has(id));
+    const asked = new Set([...(foe ? [foe] : []), ...(act?.band ?? []), ...(ploy ? PLOY_CAST : [])]);
+    const enemies = [...asked].filter((id) => id !== "skeleton" && !foes.has(id));
     if (enemies.length > 0) await assets.prepare({ hero: "commander", enemies, soldiers: [] });
     if (ploy === "fort") kit.lutist ??= await assets.unitOf({ kind: "soldier", id: "priest" });
     if (soldiers) await assets.loadSoldiers(soldiers);

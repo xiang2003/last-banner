@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { STAGES, type StageId } from "../content/stages";
+import { frostTaken } from "../game/frost/taken";
 import type { WorldLight } from "../render/OmenView";
 import { SkyView } from "../render/SkyView";
 import { seededRng } from "../util/rng";
@@ -30,7 +31,14 @@ export class SkyShow {
     // (Over the one the page's battlefields share.)
     ground.position.y = 0.004;
     this.group.add(ground, this.view.group);
-    if (models) this.group.add(buildScenery(models, planScenery(scenery, seededRng(2024), WOODS), scenery));
+    const taken = frostTaken(STAGES[id]);
+    const plan = planScenery(scenery, seededRng(2024), WOODS, [], taken);
+    if (models) this.group.add(buildScenery(models, plan, scenery));
+  }
+
+  /** The hour it is there. */
+  get hour(): number {
+    return this.view.hour;
   }
 
   /** The light of this moment, `dt` seconds later, with the hero at (`x`, `z`). */

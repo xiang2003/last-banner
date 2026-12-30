@@ -9,6 +9,7 @@ import { MOUNT, STRIDES, TRAMPLE } from "../../content/mounts";
 import { BALL, LAVA, STATUES } from "../../content/omens";
 import { BLACK } from "../../content/ranks";
 import { RISEN } from "../../content/risen";
+import { KEG } from "../../content/sapper";
 import { STABLE } from "../../content/stable";
 
 /** What may be tried out without editing content/ (the names are those of the constants there). */
@@ -23,6 +24,7 @@ const TABLES = {
   ENEMIES,
   FUSIONS,
   HEROES,
+  KEG,
   LAVA,
   MOUNT,
   REMNANT,

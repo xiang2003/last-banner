@@ -233,5 +233,5 @@ export const RUMOURS: Readonly<Record<SecretId, { hero: HeroId; text: string }>>
   heavenReliquary: { hero: "banner", text: "第一尊大理石巨像身上，帶著一把鑰匙。" },
   citadelStandard: { hero: "commander", text: "王城起點有個空旗座，舊旗掉在西北邊。" },
   forestAltars: { hero: "commander", text: FOREST_RUMOUR },
-  frostAltars: { hero: "commander", text: FROST_RUMOUR },
+  frostFlame: { hero: "commander", text: FROST_RUMOUR },
 };

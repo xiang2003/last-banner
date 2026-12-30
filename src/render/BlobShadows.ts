@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { EnemySwarm } from "../game/EnemySwarm";
+import { uploadUsed } from "../util/upload";
 import { castNow, lyingMaterial } from "./castShadow";
 
 /** How much of its true length a body's shadow gets: a crowd's would cover the whole field. */
@@ -79,7 +80,7 @@ export class BlobShadows {
 
   commit(count: number): void {
     this.mesh.count = count;
-    this.mesh.instanceMatrix.needsUpdate = true;
+    uploadUsed(this.mesh.instanceMatrix, count * 16);
     // For the next frame's.
     this.turn();
   }

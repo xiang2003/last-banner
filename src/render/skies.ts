@@ -360,7 +360,7 @@ export const SKIES: Record<StageId, StageSky> = {
 
 /** Endless runs go round: the morning after the first master, and evening again at `DAY`. */
 export const DAY = 1.6;
-const MORNING_AT = 1.25;
+export const MORNING_AT = 1.25;
 /** Weather comes and goes within this share of the way to the master. */
 const TURNS = 0.06;
 

@@ -212,6 +212,8 @@ export class Army {
   heroBanner: HeroBanner | null = null;
   /** The stage's war banners: the gold ones quicken the soldiers near them (set by the session). */
   warBanners: Banners | null = null;
+  /** The fires of 霜嶺雪原: soldiers near one attack faster (set by the session). */
+  warmth: { hasteAt(x: number, z: number): number } | null = null;
   /** 衝鋒號: when the horn sounds next, and until when the soldiers attack faster. */
   private hornAt = 0;
   private hornUntil = -Infinity;
@@ -616,6 +618,14 @@ export class Army {
   /** Hit soldier `s` with an enemy attack (formation and armour apply). */
   hurt(s: Soldier, amount: number, now: number): void {
     this.wound(s, amount * this.damageTakenMul(s), now);
+  }
+
+  /** The cold takes `share` of max HP off whoever is not `warm`, never below `floor` of it: nobody falls to it. */
+  freeze(share: number, floor: number, warm: (x: number, z: number) => boolean): void {
+    if (this.within) return;
+    for (const s of this.soldiers)
+      if (s.alive && !warm(s.position.x, s.position.z))
+        s.hp = Math.max(Math.min(s.hp, s.maxHp * floor), s.hp - s.maxHp * share);
   }
 
   /** Damage that got past formation and armour, through the awakenings (戰地急救, 鋼鐵方陣). */
@@ -1482,6 +1492,7 @@ export class Army {
     if (s.def.class === "marksman" && this.classAt(s, 1)) mul *= SYNERGY.marksmanAttackSpeed;
     if (this.bannered(s)) mul *= this.heroBanner!.attackSpeedMul;
     if (this.warBanners?.guards(s.position.x, s.position.z)) mul *= this.warBanners.def!.guardSpeed;
+    if (this.warmth) mul *= this.warmth.hasteAt(s.position.x, s.position.z);
     mul *= this.upgrades.attackSpeedMul ?? 1;
     if (now < this.hornUntil) mul *= AWAKEN.warhorn.attackSpeedMul;
     if (now < this.chargeUntil) mul *= this.chargeMul;

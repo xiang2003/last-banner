@@ -17,6 +17,7 @@ import { Mountain } from "./omens/mountain";
 import { Statues } from "./omens/statues";
 import { answerTo } from "./ploys/answer";
 import type { Offer } from "./progression";
+import { towardKeg } from "./heroes/kegBot";
 import { Dream } from "./rift/worlds";
 import type { Session } from "./Session";
 import { deriveSeed, seededRng } from "../util/rng";
@@ -260,6 +261,10 @@ function towardLegacy({ legacy, hero }: Session): [number, number] | null {
   return [legacy.x - hero.position.x, legacy.z - hero.position.z];
 }
 
+/** To a powder keg the bot runs round a crowd, and straight at it from this near (m). */
+const KEG_NEAR = 2;
+const KEG_WILL = 2.5;
+
 /** The bot walks to a kneeling giant if it can be there in time, and straight up to it from this near (m). */
 const MOUNT_NEAR = 3.5;
 const MOUNT_HP = 0.25;
@@ -484,6 +489,13 @@ function steer(
     makeFor(grudge, hero, swarm, move);
     return;
   }
+  // 連環引信: straight through it at the last, or it rolls off to the side.
+  const keg = towardKeg(session, swarm);
+  if (keg) {
+    if (keg.off < KEG_NEAR) [move.x, move.z] = keg.way;
+    else makeFor(keg.way, hero, swarm, move, KEG_WILL);
+    return;
+  }
   let fx = 0;
   let fz = 0;
   for (let i = 0; i < swarm.count; i++) {
@@ -561,6 +573,12 @@ function steer(
     [gx, gz] = there ? [0, 0] : legacy;
     if (there) roam = 0.1;
   }
+  // 霜嶺雪原: a blizzard drives it to the next brazier, unless a boss holds it where it is.
+  const fire = target < 0 ? toFire(session) : null;
+  if (fire) {
+    [gx, gz] = fire;
+    roam = 0.1;
+  }
   const pull = Math.hypot(gx, gz);
   const push = Math.hypot(fx, fz);
   let mx = Math.cos(wander) * roam;
@@ -595,6 +613,24 @@ function aroundTree({ hero, eldertrees }: Session): [number, number] | null {
   // On in the direction it has begun: turning back empties the ring.
   const at = Math.atan2(z - tree.z, x - tree.x) + (tree.turn < 0 ? -TREE_AHEAD : TREE_AHEAD);
   return [tree.x + Math.cos(at) * TREE_ROUND - x, tree.z + Math.sin(at) * TREE_ROUND - z];
+}
+
+/** 霜嶺雪原: a brazier this near (m) is worth running to in a blizzard, if it burns for so long yet (s). */
+const FIRE_SEEK = 26;
+const FIRE_LASTS = 3;
+/** The bot lights one from this near (m), and then keeps within this share of its warm circle. */
+const FIRE_STAND = 1.5;
+const FIRE_KEEP = 0.6;
+
+/** The way to the fire a blizzard drives one to ([0, 0]: it is reached), or null. */
+export function toFire({ hero, frost }: Session): [number, number] | null {
+  const { def, blizzard, fires } = frost;
+  if (!def || blizzard.phase === "calm" || frost.ember) return null;
+  const { x, z } = hero.position;
+  const fire = fires.haven(x, z, FIRE_SEEK, FIRE_LASTS);
+  if (!fire) return null;
+  const near = fire.burns ? def.fires.warm * FIRE_KEEP : FIRE_STAND;
+  return Math.hypot(fire.x - x, fire.z - z) < near ? [0, 0] : [fire.x - x, fire.z - z];
 }
 
 /** 叫陣: the bot keeps so far from his edge and from the ring's (m); with less than this share of its HP it leaves. */

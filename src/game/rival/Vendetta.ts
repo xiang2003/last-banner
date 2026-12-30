@@ -7,6 +7,7 @@ import type { WeaponId } from "../../content/upgrades";
 import { seededRng, type Rng } from "../../util/rng";
 import type { Banners } from "../Banners";
 import type { Brambles } from "../forest/Brambles";
+import type { Frost } from "../frost/Frost";
 import type { Eldertrees } from "../forest/Eldertrees";
 import type { Cues } from "../cues";
 import { begin, release, type Duel } from "../enemies/arts";
@@ -30,6 +31,7 @@ export interface VendettaHost {
   readonly banners: Banners;
   readonly eldertrees?: Eldertrees;
   readonly brambles?: Brambles;
+  readonly frost?: Frost;
   readonly legacy: Legacy;
   /** Something else has the field: he does not come of himself until it is over. */
   busy(): boolean;

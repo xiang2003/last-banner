@@ -126,6 +126,23 @@ describe("EnemySwarm combat", () => {
     expect(swarm.alive).toBe(1);
   });
 
+  it("goes on where it was when a callback sets off another search", () => {
+    const { swarm } = makeSwarm();
+    spawnMany(swarm, 6);
+    for (const i of [0, 1, 2]) place(swarm, i, i * 0.6, 0);
+    for (const i of [3, 4, 5]) place(swarm, i, i * 0.6, 12);
+    swarm.update(0, 0, 30, HERO_R, REACH);
+    const near: number[] = [];
+    const far: number[] = [];
+    swarm.forEachAliveInRadius(0, 0, 3, (i) => {
+      // (One falls to his knees, say, and whoever stands about him is thrown back.)
+      if (near.length === 0) swarm.forEachAliveInRadius(2, 12, 3, (j) => far.push(j));
+      near.push(i);
+    });
+    expect(near.toSorted((a, b) => a - b)).toEqual([0, 1, 2]);
+    expect(far.toSorted((a, b) => a - b)).toEqual([3, 4, 5]);
+  });
+
   it("lists the nearest living enemies first", () => {
     const { swarm } = makeSwarm();
     spawnMany(swarm, 4);
@@ -153,6 +170,18 @@ describe("EnemySwarm kinds", () => {
       HERO_R + ENEMIES.boneGolem.radius - 1e-3,
     );
     expect(swarm.update(1 / 60, 0, 0, HERO_R, REACH)).toBe(ENEMIES.boneGolem.contactDamage);
+  });
+
+  it("sends nothing to the graphics card for a kind nobody of whom is there, and little for the others", () => {
+    const { swarm, time } = makeSwarm();
+    const drawn = () =>
+      (swarm.group.children as THREE.InstancedMesh[]).filter((mesh) => mesh.instanceMatrix.version > 0);
+    swarm.update(1 / 60, 0, 0, HERO_R, REACH);
+    expect(drawn()).toEqual([]);
+    swarm.spawnAt(9, 0, 50, 0);
+    swarm.spawnAt(-9, 0, 50, 0);
+    step(swarm, time, 0.1);
+    expect(drawn().map((mesh) => mesh.instanceMatrix.updateRanges)).toEqual([[{ start: 0, count: 32 }]]);
   });
 
   it("keeps uids stable while indices shift", () => {

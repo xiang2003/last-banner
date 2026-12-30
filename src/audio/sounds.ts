@@ -1417,6 +1417,467 @@ export const SOUNDS = {
       noise(v, { filter: "bandpass", freq: 1500, q: 2, at, decay: 0.16, gain: 0.16 });
     }
   }),
+  // 霜嶺雪原's crowd.
+  /** A war horn that breaks off. */
+  wedgeBreaks: sfx(0.8, 2, 0.25, (v) => {
+    tone(v, { type: "sawtooth", freq: 196, to: 131, attack: 0.04, decay: 0.42, gain: 0.13, lowpass: 900 });
+    tone(v, { type: "triangle", freq: 294, to: 175, attack: 0.05, decay: 0.36, gain: 0.08 });
+    noise(v, { filter: "lowpass", freq: 700, to: 200, at: 0.18, decay: 0.22, gain: 0.14 });
+  }),
+  /** Iron over ice, one long stroke. */
+  axerGlides: sfx(0.5, 2, 0.18, (v) => {
+    noise(v, { filter: "bandpass", freq: 3400, to: 1700, q: 2.4, attack: 0.07, decay: 0.32, gain: 0.07 });
+  }),
+  /** Iron set down on the ice, and away over it. */
+  axeSlides: sfx(0.75, 2, 0.14, (v) => {
+    tone(v, { type: "triangle", freq: 1240, to: 960, decay: 0.09, gain: 0.07 });
+    noise(v, {
+      filter: "bandpass",
+      freq: 2100,
+      to: 3600,
+      q: 3,
+      at: 0.03,
+      attack: 0.05,
+      decay: 0.5,
+      gain: 0.09,
+    });
+  }),
+  /** It comes off the ice, and rings. */
+  axeBounce: sfx(0.6, 2, 0.1, (v) => {
+    for (const [k, f] of [1480, 2217, 3110].entries())
+      tone(v, { type: "triangle", freq: f, at: k * 0.012, decay: 0.3 - k * 0.07, gain: 0.07 - k * 0.015 });
+    noise(v, { filter: "highpass", freq: 3800, decay: 0.12, gain: 0.12 });
+  }),
+  /** A pick into frozen snow, and the snow that falls after him. */
+  minerDigs: sfx(0.5, 2, 0.2, (v) => {
+    noise(v, { filter: "bandpass", freq: 1900, to: 700, q: 1.4, decay: 0.08, gain: 0.2 });
+    noise(v, { filter: "lowpass", freq: 900, to: 260, at: 0.07, attack: 0.05, decay: 0.3, gain: 0.2 });
+  }),
+  /** Snow pushed aside, close under the feet. */
+  minerTunnels: sfx(0.2, 2, 0.16, (v) => {
+    noise(v, { filter: "bandpass", freq: 620, to: 380, q: 1.6, attack: 0.04, decay: 0.11, gain: 0.08 });
+  }),
+  minerUp: sfx(0.6, 2, 0.12, (v) => {
+    noise(v, { filter: "lowpass", freq: 500, to: 2400, attack: 0.05, decay: 0.24, gain: 0.26 });
+    tone(v, { type: "sine", freq: 95, to: 48, decay: 0.2, gain: 0.3 });
+    tone(v, { type: "square", freq: 1180, at: 0.06, decay: 0.07, gain: 0.05, lowpass: 3000 });
+  }),
+  /** A long cold breath; the next begins before the last is over. */
+  frostBreath: sfx(0.9, 2, 0.42, (v) => {
+    noise(v, { filter: "bandpass", freq: 1500, to: 2600, q: 1.2, attack: 0.22, decay: 0.55, gain: 0.13 });
+    noise(v, { filter: "highpass", freq: 5200, attack: 0.3, decay: 0.4, gain: 0.03 });
+  }),
+  /** The ground cracks, and ice comes up through it, block after block. */
+  iceWall: sfx(0.7, 2, 0.2, (v) => {
+    noise(v, { filter: "lowpass", freq: 1100, to: 160, decay: 0.3, gain: 0.32 });
+    [659, 880, 740, 988, 1175].forEach((freq, k) =>
+      tone(v, { type: "triangle", freq, to: freq * 1.4, at: 0.03 + k * 0.035, decay: 0.16, gain: 0.06 }),
+    );
+  }),
+  /** Not as bright as `shatter`: this is thick. */
+  iceBreak: sfx(0.45, 2, 0.08, (v) => {
+    for (const f of [1319, 1760, 2349]) tone(v, { type: "triangle", freq: f, decay: 0.14, gain: 0.06 });
+    noise(v, { filter: "bandpass", freq: 3200, to: 1100, q: 0.9, decay: 0.22, gain: 0.22 });
+    tone(v, { type: "sine", freq: 150, to: 70, decay: 0.14, gain: 0.24 });
+  }),
+  iceMelt: sfx(0.4, 1, 0.4, (v) => {
+    for (const [at, freq] of [
+      [0, 880],
+      [0.11, 1175],
+      [0.19, 988],
+    ])
+      tone(v, { type: "sine", freq, to: freq * 0.7, at, decay: 0.08, gain: 0.05 });
+  }),
+  /** A hoof scrapes the frozen ground, and it snorts. */
+  boarPaws: sfx(0.45, 2, 0.2, (v) => {
+    noise(v, { filter: "bandpass", freq: 700, to: 1500, q: 1.5, attack: 0.04, decay: 0.1, gain: 0.16 });
+    noise(v, { filter: "lowpass", freq: 520, to: 240, at: 0.16, attack: 0.03, decay: 0.18, gain: 0.2 });
+  }),
+  /** A squeal, and hooves that come on. */
+  boarRuns: sfx(1.3, 2, 0.3, (v) => {
+    tone(v, {
+      type: "sawtooth",
+      freq: 330,
+      to: 520,
+      attack: 0.05,
+      decay: 0.3,
+      gain: 0.12,
+      lowpass: 1700,
+    });
+    for (let k = 0; k < 9; k++)
+      tone(v, { type: "sine", freq: 105, to: 52, at: 0.06 + k * 0.115, decay: 0.08, gain: 0.24 });
+    noise(v, { filter: "lowpass", freq: 420, to: 900, attack: 0.5, decay: 0.5, gain: 0.12 });
+  }),
+  /** Hooves push off, and wind. */
+  ramHop: sfx(0.6, 2, 0.14, (v) => {
+    tone(v, { type: "sine", freq: 150, to: 78, decay: 0.1, gain: 0.24 });
+    noise(v, {
+      filter: "bandpass",
+      freq: 700,
+      to: 2200,
+      q: 1.2,
+      at: 0.03,
+      attack: 0.14,
+      decay: 0.3,
+      gain: 0.1,
+    });
+  }),
+  /** Four hooves on frozen ground, close together. */
+  ramLands: sfx(0.4, 2, 0.1, (v) => {
+    for (const [k, at] of [0, 0.03, 0.07, 0.1].entries())
+      tone(v, { type: "sine", freq: 132 - k * 14, to: 50, at, decay: 0.1, gain: 0.26 - k * 0.04 });
+    noise(v, { filter: "lowpass", freq: 1500, to: 300, decay: 0.2, gain: 0.2 });
+  }),
+  /** Snow pressed together, turn after turn. */
+  ballForms: sfx(1.3, 1, 0.5, (v) => {
+    for (let k = 0; k < 4; k++)
+      noise(v, {
+        filter: "bandpass",
+        freq: 520 - k * 60,
+        to: 300,
+        q: 1.4,
+        at: k * 0.3,
+        attack: 0.12,
+        decay: 0.18,
+        gain: 0.12 + k * 0.03,
+      });
+  }),
+  /** It comes nearer, and it is heavy. */
+  ballRolls: sfx(2.2, 2, 0.5, (v) => {
+    noise(v, { filter: "lowpass", freq: 180, to: 340, attack: 0.7, decay: 1.4, gain: 0.34 });
+    for (let k = 0; k < 7; k++)
+      tone(v, { type: "sine", freq: 62, to: 44, at: 0.1 + k * 0.28, decay: 0.2, gain: 0.2 + k * 0.02 });
+  }),
+  ballSwallows: sfx(0.3, 3, 0.08, (v) => {
+    noise(v, { filter: "lowpass", freq: 800, to: 220, decay: 0.14, gain: 0.24 });
+    tone(v, { type: "sine", freq: 240, to: 90, decay: 0.12, gain: 0.16 });
+  }),
+  ballBursts: sfx(0.9, 2, 0.15, (v) => {
+    boom(v, 1.4, 0.8);
+    for (const [k, f] of [1047, 1397, 1865, 2489].entries())
+      tone(v, { type: "triangle", freq: f, at: 0.03 + k * 0.03, decay: 0.18, gain: 0.045 });
+    noise(v, { filter: "highpass", freq: 3000, at: 0.05, decay: 0.35, gain: 0.08 });
+  }),
+  /** Two fists into frozen ground. */
+  bruteBeats: sfx(0.7, 2, 0.2, (v) => {
+    boom(v, 1.1, 0.75);
+    tone(v, { type: "sine", freq: 74, to: 36, at: 0.05, decay: 0.32, gain: 0.4 });
+    noise(v, { filter: "bandpass", freq: 1600, to: 500, q: 1, at: 0.04, decay: 0.2, gain: 0.1 });
+  }),
+  /** Head first into the snow. */
+  boarStuck: sfx(0.8, 2, 0.2, (v) => {
+    noise(v, { filter: "lowpass", freq: 1500, to: 180, decay: 0.4, gain: 0.36 });
+    tone(v, { type: "sine", freq: 88, to: 40, decay: 0.26, gain: 0.4 });
+    tone(v, { type: "sawtooth", freq: 300, to: 150, at: 0.24, decay: 0.3, gain: 0.07, lowpass: 900 });
+  }),
+  // 霜嶺雪原: a brazier catches, and goes out with a hiss; the wind rises, howls, goes over in gusts, and falls.
+  brazierLit: sfx(1.6, 1, 0.3, (v) => {
+    noise(v, { filter: "bandpass", freq: 340, to: 900, q: 0.7, attack: 0.12, decay: 0.5, gain: 0.26 });
+    noise(v, { filter: "lowpass", freq: 520, to: 260, at: 0.2, attack: 0.2, decay: 1.1, gain: 0.12 });
+    for (const [k, at] of [0.18, 0.31, 0.38, 0.6, 0.86, 1.04].entries())
+      noise(v, { filter: "highpass", freq: 2400 + k * 180, at, decay: 0.02, gain: 0.15 });
+    tone(v, { type: "triangle", freq: 196, to: 294, at: 0.06, attack: 0.1, decay: 0.7, gain: 0.07 });
+  }),
+  brazierOut: sfx(0.9, 1, 0.3, (v) => {
+    noise(v, { filter: "highpass", freq: 3800, to: 1500, attack: 0.02, decay: 0.7, gain: 0.08 });
+    tone(v, { type: "triangle", freq: 220, to: 130, decay: 0.4, gain: 0.05 });
+  }),
+  windRises: sfx(3.8, 1, 2, (v) => {
+    noise(v, { filter: "bandpass", freq: 210, to: 620, q: 1.6, attack: 1.7, decay: 1.9, gain: 0.3 });
+    noise(v, { filter: "bandpass", freq: 900, to: 1350, q: 7, at: 0.6, attack: 1.3, decay: 1.6, gain: 0.1 });
+    // A horn far off, that somebody blows to call the others in.
+    tone(v, { type: "sawtooth", freq: 147, at: 0.1, attack: 0.25, decay: 1.3, gain: 0.08, lowpass: 520 });
+    tone(v, { type: "sawtooth", freq: 220, at: 0.8, attack: 0.25, decay: 1.4, gain: 0.07, lowpass: 640 });
+  }),
+  windHowls: sfx(3, 1, 2, (v) => {
+    noise(v, { filter: "bandpass", freq: 520, to: 260, q: 1.4, attack: 0.5, decay: 2.2, gain: 0.32 });
+    noise(v, { filter: "bandpass", freq: 1250, to: 760, q: 8, at: 0.1, attack: 0.6, decay: 1.9, gain: 0.13 });
+    noise(v, { filter: "highpass", freq: 4600, attack: 0.4, decay: 1.6, gain: 0.03 });
+  }),
+  windGust: sfx(
+    1.7,
+    1,
+    0.9,
+    (v) => {
+      noise(v, { filter: "bandpass", freq: 330, to: 540, q: 1.3, attack: 0.55, decay: 0.95, gain: 0.17 });
+      noise(v, {
+        filter: "bandpass",
+        freq: 1050,
+        to: 820,
+        q: 8,
+        at: 0.1,
+        attack: 0.5,
+        decay: 0.8,
+        gain: 0.06,
+      });
+    },
+    0.18,
+  ),
+  windFalls: sfx(2.4, 1, 2, (v) => {
+    noise(v, { filter: "bandpass", freq: 460, to: 150, q: 1.2, attack: 0.15, decay: 2, gain: 0.18 });
+    for (const [k, freq] of [1174.7, 880, 1318.5].entries())
+      tone(v, { type: "sine", freq, at: 0.7 + k * 0.28, attack: 0.02, decay: 0.6, gain: 0.035 });
+  }),
+  coldBite: sfx(
+    0.4,
+    1,
+    0.8,
+    (v) => {
+      noise(v, { filter: "highpass", freq: 5200, to: 3200, attack: 0.01, decay: 0.18, gain: 0.07 });
+      for (const [k, freq] of [2093, 1661].entries())
+        tone(v, { type: "triangle", freq, at: k * 0.05, decay: 0.2, gain: 0.03 });
+    },
+    0.1,
+  ),
+  iceSlip: sfx(
+    0.34,
+    3,
+    0.07,
+    (v) => {
+      noise(v, { filter: "bandpass", freq: 2900, to: 1300, q: 2.2, attack: 0.02, decay: 0.16, gain: 0.12 });
+      tone(v, { type: "sine", freq: 170, to: 80, at: 0.15, decay: 0.12, gain: 0.16 });
+    },
+    0.15,
+  ),
+  // 霜嶺雪原's bosses. 爆破大師: wood in the snow, a fuse that catches and is stamped out, powder going up.
+  kegLands: sfx(0.4, 3, 0.07, (v) => {
+    noise(v, { filter: "bandpass", freq: 1500, to: 600, q: 0.8, decay: 0.1, gain: 0.12 });
+    tone(v, { type: "triangle", freq: 210, to: 120, at: 0.02, decay: 0.12, gain: 0.2 });
+    tone(v, { type: "triangle", freq: 330, at: 0.05, decay: 0.07, gain: 0.07 });
+  }),
+  fuseCatches: sfx(1.3, 1, 0.3, (v) => {
+    noise(v, { filter: "highpass", freq: 2200, decay: 0.09, gain: 0.16 });
+    noise(v, {
+      filter: "bandpass",
+      freq: 5200,
+      to: 6800,
+      q: 1.2,
+      at: 0.08,
+      attack: 0.05,
+      decay: 1,
+      gain: 0.1,
+    });
+    for (const at of [0.2, 0.31, 0.47, 0.6, 0.78])
+      noise(v, { filter: "highpass", freq: 4200, at, decay: 0.025, gain: 0.1 });
+  }),
+  fuseOut: sfx(1.1, 1, 0.2, (v) => {
+    noise(v, { filter: "highpass", freq: 5200, to: 900, decay: 0.22, gain: 0.16 });
+    tone(v, { type: "sine", freq: 120, to: 70, decay: 0.1, gain: 0.2 });
+    for (const [k, f] of [587.3, 880].entries()) pluck(v, f, 0.1 + k * 0.08, 0.1);
+  }),
+  kegHisses: sfx(0.95, 3, 0.1, (v) => {
+    noise(v, { filter: "bandpass", freq: 2400, to: 7800, q: 1.6, attack: 0.7, decay: 0.14, gain: 0.12 });
+  }),
+  barrelBlast: sfx(0.9, 3, 0.07, (v) => {
+    boom(v, 2, 0.8);
+    noise(v, { filter: "bandpass", freq: 1900, to: 700, q: 1.2, at: 0.02, decay: 0.12, gain: 0.2 });
+    for (const [at, freq] of [
+      [0.16, 520],
+      [0.24, 410],
+      [0.35, 610],
+    ])
+      tone(v, { type: "triangle", freq, to: freq * 0.7, at, decay: 0.05, gain: 0.05 });
+  }),
+  kegKicked: sfx(0.9, 2, 0.1, (v) => {
+    tone(v, { type: "triangle", freq: 260, to: 130, decay: 0.12, gain: 0.26 });
+    noise(v, { filter: "bandpass", freq: 900, q: 2, decay: 0.05, gain: 0.18 });
+    for (let k = 0; k < 6; k++)
+      tone(v, { type: "sine", freq: 104 + (k % 2) * 18, at: 0.12 + k * 0.1, decay: 0.07, gain: 0.14 });
+  }),
+  kegBackfires: sfx(1.4, 1, 0.3, (v) => {
+    boom(v, 2.6, 1);
+    for (const [k, f] of [392, 587.3, 784].entries()) pluck(v, f, 0.18 + k * 0.09, 0.12);
+  }),
+  kegRide: sfx(1.5, 1, 0.5, (v) => {
+    tone(v, { type: "sawtooth", freq: 220, to: 440, attack: 0.06, decay: 0.34, gain: 0.07, lowpass: 1600 });
+    for (let k = 0; k < 9; k++)
+      tone(v, { type: "sine", freq: 92 + (k % 3) * 14, at: 0.3 + k * 0.11, decay: 0.09, gain: 0.17 });
+    noise(v, { filter: "lowpass", freq: 260, attack: 0.3, decay: 1, gain: 0.16 });
+  }),
+  flareUp: sfx(1.1, 1, 0.3, (v) => {
+    tone(v, { type: "sine", freq: 700, to: 2300, attack: 0.03, decay: 0.34, gain: 0.06 });
+    noise(v, { filter: "bandpass", freq: 3200, q: 1.4, at: 0.34, decay: 0.09, gain: 0.16 });
+    tone(v, { type: "triangle", freq: 1174.7, at: 0.36, decay: 0.6, gain: 0.05 });
+  }),
+  // 雷霆守望者: thunder far off and near, iron, a hum that climbs, and a hammer that whirls away and back.
+  thunderFar: sfx(3.4, 1, 1, (v) => {
+    noise(v, { filter: "lowpass", freq: 260, to: 70, attack: 0.35, decay: 2.6, gain: 0.42 });
+    for (const [at, gain] of [
+      [0.2, 0.26],
+      [0.75, 0.2],
+      [1.4, 0.13],
+    ])
+      noise(v, { filter: "lowpass", freq: 180, to: 60, at, attack: 0.08, decay: 0.7, gain });
+    noise(v, { filter: "bandpass", freq: 500, to: 1300, q: 0.7, attack: 1.2, decay: 1.4, gain: 0.08 });
+  }),
+  thunderNear: sfx(1.6, 2, 0.12, (v) => {
+    noise(v, { filter: "highpass", freq: 3000, decay: 0.05, gain: 0.22 });
+    noise(v, { filter: "bandpass", freq: 1500, to: 260, q: 0.7, at: 0.03, decay: 0.24, gain: 0.32 });
+    noise(v, { filter: "lowpass", freq: 340, to: 60, at: 0.1, attack: 0.04, decay: 1.2, gain: 0.34 });
+    tone(v, { type: "sine", freq: 82, to: 34, at: 0.05, decay: 0.5, gain: 0.3 });
+  }),
+  rodLands: sfx(0.9, 3, 0.09, (v) => {
+    noise(v, { filter: "lowpass", freq: 900, to: 160, decay: 0.14, gain: 0.26 });
+    for (const [freq, gain] of [
+      [311, 0.12],
+      [823, 0.07],
+      [1561, 0.04],
+    ])
+      tone(v, { type: "triangle", freq, decay: 0.6, gain });
+  }),
+  linesHum: sfx(1.5, 1, 0.5, (v) => {
+    tone(v, { type: "sawtooth", freq: 58, to: 116, attack: 1.1, decay: 0.28, gain: 0.1, lowpass: 900 });
+    tone(v, { type: "square", freq: 466, to: 932, attack: 1.25, decay: 0.12, gain: 0.018, lowpass: 2600 });
+    tone(v, { type: "square", freq: 470, to: 948, attack: 1.25, decay: 0.12, gain: 0.018, lowpass: 2600 });
+  }),
+  arcRuns: sfx(0.5, 2, 0.05, (v) => {
+    for (const at of [0, 0.035, 0.09])
+      noise(v, { filter: "highpass", freq: 3600, at, decay: 0.03, gain: 0.16 });
+    tone(v, { type: "sawtooth", freq: 1300, to: 110, decay: 0.16, gain: 0.07, lowpass: 3800 });
+    noise(v, { filter: "lowpass", freq: 480, to: 90, at: 0.04, decay: 0.34, gain: 0.2 });
+  }),
+  rodFalls: sfx(1.1, 1, 0.2, (v) => {
+    tone(v, { type: "triangle", freq: 220, to: 160, attack: 0.05, decay: 0.3, gain: 0.08 });
+    noise(v, { filter: "lowpass", freq: 700, to: 140, at: 0.42, decay: 0.16, gain: 0.26 });
+    tone(v, { type: "triangle", freq: 294, at: 0.42, decay: 0.4, gain: 0.12 });
+    for (const [k, f] of [587.3, 880].entries()) pluck(v, f, 0.02 + k * 0.08, 0.09);
+  }),
+  hammerFlies: sfx(1, 1, 0.3, (v) => {
+    for (let k = 0; k < 5; k++)
+      noise(v, {
+        filter: "bandpass",
+        freq: 420,
+        to: 900,
+        q: 2.4,
+        at: k * 0.14,
+        attack: 0.06,
+        decay: 0.07,
+        gain: 0.3,
+      });
+    tone(v, { type: "sawtooth", freq: 880, to: 220, decay: 0.2, gain: 0.05, lowpass: 3000 });
+  }),
+  hammerTurns: sfx(0.8, 1, 0.3, (v) => {
+    for (const f of [659.3, 988]) tone(v, { type: "sine", freq: f, attack: 0.05, decay: 0.6, gain: 0.07 });
+  }),
+  hammerCaught: sfx(0.6, 1, 0.3, (v) => {
+    noise(v, { filter: "lowpass", freq: 1200, to: 300, decay: 0.07, gain: 0.26 });
+    for (const f of [311, 830]) tone(v, { type: "triangle", freq: f, decay: 0.42, gain: 0.09 });
+  }),
+  // The storm is over: nothing for a moment, then a light that slowly swells.
+  stormOver: sfx(
+    4.6,
+    1,
+    1,
+    (v) => {
+      for (const [k, f] of [293.7, 440, 587.3, 740].entries())
+        tone(v, { type: "sine", freq: f, at: 0.7 + k * 0.28, attack: 1.1, decay: 1.8, gain: 0.06 });
+    },
+    0,
+  ),
+  // 獸人先知: a horn of the mountains, snow that begins to run, and the whole slope.
+  mountainCall: sfx(2.6, 1, 0.5, (v) => {
+    tone(v, { type: "sawtooth", freq: 87.3, to: 98, attack: 0.5, decay: 1.9, gain: 0.17, lowpass: 480 });
+    tone(v, { type: "sawtooth", freq: 131, to: 147, attack: 0.7, decay: 1.6, gain: 0.09, lowpass: 620 });
+    noise(v, { filter: "lowpass", freq: 90, to: 240, attack: 1.8, decay: 0.7, gain: 0.3 });
+  }),
+  snowTrickles: sfx(0.3, 3, 0.1, (v) => {
+    noise(v, { filter: "bandpass", freq: 3200, to: 1800, q: 1.1, attack: 0.02, decay: 0.16, gain: 0.05 });
+  }),
+  snowFront: sfx(1, 3, 0.22, (v) => {
+    noise(v, { filter: "lowpass", freq: 420, to: 110, attack: 0.1, decay: 0.8, gain: 0.34 });
+    noise(v, { filter: "bandpass", freq: 1500, to: 700, q: 0.6, attack: 0.08, decay: 0.4, gain: 0.1 });
+  }),
+  threadLost: sfx(1.2, 1, 0.3, (v) => {
+    tone(v, { type: "sawtooth", freq: 147, to: 62, decay: 0.45, gain: 0.12, lowpass: 700 });
+    noise(v, { filter: "highpass", freq: 5000, decay: 0.12, gain: 0.08 });
+    for (const [k, f] of [587.3, 880, 1174.7].entries()) pluck(v, f, 0.06 + k * 0.07, 0.09);
+  }),
+  // 連環引信: wood comes down on the ground (after its hop), a boot against it, two that meet, a fuse, and
+  // the bursts, which their cue tunes deeper from link to link.
+  kegDrop: sfx(0.8, 2, 0.09, (v) => {
+    for (const [at, loud] of [
+      [0.43, 1],
+      [0.55, 0.4],
+    ]) {
+      tone(v, { type: "triangle", freq: 205, to: 118, at, decay: 0.08, gain: 0.26 * loud });
+      noise(v, { filter: "bandpass", freq: 880, q: 2.6, at, decay: 0.035, gain: 0.22 * loud });
+    }
+  }),
+  kegKick: sfx(0.6, 2, 0.08, (v) => {
+    tone(v, { type: "sine", freq: 155, to: 60, decay: 0.13, gain: 0.5 });
+    noise(v, { filter: "bandpass", freq: 740, q: 2, decay: 0.05, gain: 0.32 });
+    // It rumbles off over the stones.
+    for (let k = 0; k < 5; k++)
+      tone(v, {
+        type: "triangle",
+        freq: 132 - k * 9,
+        to: 82,
+        at: 0.1 + k * 0.085,
+        decay: 0.05,
+        gain: 0.15 - k * 0.024,
+      });
+  }),
+  kegKnock: sfx(0.25, 3, 0.05, (v) => {
+    tone(v, { type: "triangle", freq: 345, to: 190, decay: 0.07, gain: 0.3 });
+    noise(v, { filter: "bandpass", freq: 1350, q: 3, decay: 0.03, gain: 0.26 });
+  }),
+  kegFuse: sfx(0.5, 2, 0.12, (v) => {
+    noise(v, { filter: "highpass", freq: 4300, attack: 0.02, decay: 0.36, gain: 0.11 });
+    noise(v, { filter: "bandpass", freq: 6800, to: 5200, q: 1.5, decay: 0.2, gain: 0.07 });
+  }),
+  kegBlast: sfx(
+    1.1,
+    4,
+    0.04,
+    (v) => {
+      boom(v, 1.6, 0.9);
+      // The staves crack over it, and the earth comes down again.
+      noise(v, { filter: "bandpass", freq: 2000, to: 700, q: 1.2, decay: 0.07, gain: 0.3 });
+      noise(v, { filter: "lowpass", freq: 640, to: 180, at: 0.24, attack: 0.05, decay: 0.42, gain: 0.12 });
+    },
+    0.02,
+  ),
+  kegBomblet: sfx(0.35, 3, 0.05, (v) => boom(v, 0.7, 0.38)),
+  kegFizzle: sfx(0.6, 1, 0.3, (v) => {
+    noise(v, { filter: "highpass", freq: 3000, to: 900, attack: 0.03, decay: 0.42, gain: 0.07 });
+  }),
+  // The last of them rolls away over the hills.
+  kegEcho: sfx(2.4, 1, 0.6, (v) => {
+    for (const [at, loud] of [
+      [0, 1],
+      [0.34, 0.6],
+      [0.78, 0.34],
+    ]) {
+      noise(v, {
+        filter: "lowpass",
+        freq: 420,
+        to: 70,
+        at,
+        attack: 0.06,
+        decay: 0.8,
+        gain: 0.26 * loud,
+      });
+      tone(v, { type: "sine", freq: 58, to: 34, at, attack: 0.04, decay: 0.7, gain: 0.3 * loud });
+    }
+  }),
+  // 震天雷: powder shut up in iron, so the bang rings; at the last the iron itself flies whistling.
+  shellBlast: sfx(0.9, 3, 0.05, (v) => {
+    boom(v, 1.1, 0.6);
+    for (const [freq, loud] of [
+      [1180, 1],
+      [1790, 0.55],
+    ])
+      tone(v, { type: "triangle", freq, to: freq * 0.96, decay: 0.24, gain: 0.07 * loud });
+  }),
+  shellBreak: sfx(1, 2, 0.2, (v) => {
+    noise(v, { filter: "bandpass", freq: 3400, to: 1500, q: 1.6, decay: 0.11, gain: 0.3 });
+    for (let k = 0; k < 5; k++) {
+      const freq = 2100 + ((k * 7) % 5) * 330;
+      const at = 0.03 + k * 0.045;
+      tone(v, { type: "triangle", freq, to: freq * 0.55, at, decay: 0.2, gain: 0.05 });
+      noise(v, { filter: "bandpass", freq: freq * 1.5, q: 6, at: at + 0.12, decay: 0.03, gain: 0.08 });
+    }
+  }),
 } as const satisfies Record<string, SoundDef>;
 
 export type SoundId = keyof typeof SOUNDS;

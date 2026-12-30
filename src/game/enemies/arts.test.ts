@@ -53,8 +53,9 @@ describe("every attack", () => {
   it.each(KNOWN.filter(([, art]) => art.kind !== "prison" && art.kind !== "crescent"))(
     "of %s strikes who does not mind it",
     (_, art) => {
-      // Three turns: the way out may happen to be where the hero stands.
-      expect(perform(art, art.kind === "sweep" ? 1.6 : 3, 0).hits.length).toBeGreaterThan(0);
+      // Three turns: the way out may happen to be where the hero stands. (A short one is made from close by.)
+      const near = art.kind === "sweep" || art.reach < 3 ? 1.6 : 3;
+      expect(perform(art, near, 0).hits.length).toBeGreaterThan(0);
     },
   );
 });

@@ -3,7 +3,7 @@ import { ENEMY_INDEX } from "../content/enemies";
 import { formInfo, formsOf, type FormId } from "../content/evolutions";
 import { FUSION_ICONS } from "../content/fusionIcons";
 import { CORE, FUSIONS, FUSION_IDS, fusionDef, REMNANT, type FusionId } from "../content/fusions";
-import { HEROES, HERO_IDS, type HeroId } from "../content/heroes";
+import { HEROES, type HeroId } from "../content/heroes";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
 import { makeArmy, makeGems, makeHero, makeSwarm } from "../test-support/fixtures";
 import { seededRng } from "../util/rng";
@@ -392,16 +392,14 @@ it("leaves room in the bag: a two-weapon fusion frees the second slot", () => {
   }
 });
 
-/** 爆破師 is not finished: 火球投擲 gets its recipe along with their trait, and they leave this list. */
-const UNFINISHED: ReadonlySet<HeroId> = new Set<HeroId>(["sapper"]);
-
 it("every hero's own weapon has a one-weapon recipe", () => {
   const single = new Set<string>(
     FUSION_IDS.filter((id) => fusionDef(id).needs.weapons.length === 1).map(
       (id) => FUSIONS[id].needs.weapons[0],
     ),
   );
-  const missing = HERO_IDS.filter((h) => !UNFINISHED.has(h) && !single.has(HEROES[h].weapon));
+  // (Those still to come as well.)
+  const missing = (Object.keys(HEROES) as HeroId[]).filter((h) => !single.has(HEROES[h].weapon));
   expect(missing).toEqual([]);
 });
 
@@ -426,6 +424,7 @@ describe("the drafts", () => {
     loadout.reset("fireball");
     raise(loadout, "weapon", "fireball", 5);
     raise(loadout, "passive", "multicast", 3);
-    expect(recipeWeights(loadout).size).toBe(0);
+    // Only what fuses with the one they have (震天雷), though 冰火輪迴 is well on its way but for 冰霜新星.
+    expect([...recipeWeights(loadout).keys()]).toEqual(["weapon:fireball", "passive:armor"]);
   });
 });

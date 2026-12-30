@@ -60,6 +60,7 @@ import { Director, type DirectorSink } from "./Director";
 import { createBossBrain, type BossBrain, type BossContext } from "./enemies/bosses";
 import { EnemyAI } from "./enemies/EnemyAI";
 import { Eruptions } from "./Eruptions";
+import { Frost } from "./frost/Frost";
 import { Pillars } from "./Pillars";
 import { Pools } from "./Pools";
 import type { EnemySwarm } from "./EnemySwarm";
@@ -84,6 +85,7 @@ import { Ploys } from "./ploys/Ploys";
 import { Risen } from "./Risen";
 import { Dance } from "./heroes/dancer";
 import { Mirror } from "./omens/mirror";
+import { Kegs } from "./heroes/sapper";
 import { Rift, type RiftRecord } from "./rift/Rift";
 import type { InheritOffer } from "./inheritance";
 import { Legacy, type LegacyRecord } from "./Legacy";
@@ -241,6 +243,8 @@ const STILL: MoveVector = { x: 0, z: 0 };
 const percent = (value = 0) => value / 100;
 const DEFS: readonly EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id]);
 const ANNOUNCE_TIME = 3.5;
+/** No blizzard rises so shortly before a master comes (s): the storm is his. */
+const FROST_CLEAR = 18;
 
 /** The worlds with the battlefield's own master in them, and nobody else who matters. */
 const KINGS: ReadonlySet<RiftId> = new Set<RiftId>(["dream", "overlord"]);
@@ -287,6 +291,8 @@ export class Session {
   readonly brambles = new Brambles(this.eldertrees);
   /** 森林之友, once its secret is solved. */
   readonly friend = new ForestFriend();
+  /** 霜嶺雪原's fires, blizzards and ice (idle elsewhere). */
+  readonly frost: Frost;
   /** The stage's hidden puzzle (none on a stage without one). */
   readonly secrets = new Secrets();
   /** Boons from secrets solved this run, in order. */
@@ -316,6 +322,8 @@ export class Session {
   /** 亡者大軍: those who get up again for the lich king. */
   readonly risen: Risen;
   readonly dance: Dance;
+  /** 連環引信: the sapper's powder kegs. */
+  readonly kegs: Kegs;
   /** 叫陣: the duel a mini-boss of another battlefield asks for. */
   readonly challenge: Challenge;
   /** 異界裂縫: the way into another world, once a run. */
@@ -382,7 +390,8 @@ export class Session {
   private readonly director: Director;
   /** The kind whose death wins the run. */
   private finalKind = 0;
-  private readonly ai: EnemyAI;
+  /** The crowd's (the views read what it leaves standing on the field). */
+  readonly ai: EnemyAI;
   /** The brains of the scripted ones on the field (the views read what they hold up). */
   readonly bosses: BossBrain[] = [];
   /** Uids of elites and bosses, for the health bar. */
@@ -505,10 +514,11 @@ export class Session {
     this.ctx = {
       swarm: parts.swarm,
       effects: parts.effects,
-      // (There without anybody to see them too: the brambles hear the blows.)
+      // (There without anybody to see them too: the brambles and the kegs hear the blows.)
       cues: {
         emit: (...moment) => {
           this.brambles.heard(...moment);
+          this.kegs.heard(...moment);
           if (!parts.cues) return;
           parts.cues.emit(...moment);
           this.omens.heard(...moment);
@@ -543,6 +553,16 @@ export class Session {
       eldertrees: this.eldertrees,
       announce: (text) => this.announce(text),
     };
+    this.frost = new Frost({
+      ...parts,
+      quiet: () =>
+        this.omens.phase === "idle" &&
+        this.ploys.phase === "idle" &&
+        this.challenge.phase !== "fight" &&
+        this.bossIn > FROST_CLEAR &&
+        this.foe() !== "final",
+      announce: (text) => this.announce(text),
+    });
     this.tower = new Tower({
       ...parts,
       hazards: this.hazards,
@@ -603,6 +623,7 @@ export class Session {
       banners: this.banners,
       eldertrees: this.eldertrees,
       brambles: this.brambles,
+      frost: this.frost,
       met: (enemy, uid) => {
         this.seen.add(enemy);
         this.tracked.push(uid);
@@ -631,6 +652,7 @@ export class Session {
       banners: this.banners,
       eldertrees: this.eldertrees,
       brambles: this.brambles,
+      frost: this.frost,
       legacy: this.legacy,
       busy: () =>
         this.omens.phase !== "idle" ||
@@ -677,6 +699,11 @@ export class Session {
       open: () => this.challenge.phase !== "fight",
       meter: this.meter,
     });
+    // The reflection the hero has just now, if the mirror is whole.
+    const mirror = () => {
+      const { rule, ruling } = this.omens;
+      return ruling && rule instanceof Mirror && rule.brokenAt === 0 ? rule : null;
+    };
     this.dance = new Dance({
       hero: parts.hero,
       swarm: parts.swarm,
@@ -685,11 +712,15 @@ export class Session {
       baseHp: () => this.commonHp,
       level: () => this.xp.level,
       arms: () => this.armsLevel(),
-      mirror: () => {
-        const { rule, ruling } = this.omens;
-        return ruling && rule instanceof Mirror && rule.brokenAt === 0 ? rule : null;
-      },
+      mirror,
       announce: (text) => this.announce(text),
+    });
+    this.kegs = new Kegs({
+      ...giants,
+      level: () => this.xp.level,
+      area: () => this.ctx.areaMul,
+      body: () => (this.mounts.riding ? MOUNT.radius : BALANCE.hero.radius),
+      mirror,
     });
     this.hazards.guest = parts.army.comrade = this.generals;
     this.challenge = new Challenge({
@@ -762,11 +793,14 @@ export class Session {
         parts.swarm.vanish(i);
         this.hazards.withdraw(parts.swarm.uid[i]);
       }
+      if (this.kegs.fell(x, z, i)) parts.swarm.vanish(i);
       const empty = this.blackBanner.rose(parts.swarm.uid[i]) || this.ploys.straw(i);
       this.onEnemyDeath(x, z, kind, { shade, kneels, called, rival, empty });
     };
-    parts.swarm.onBigHit = (i, amount) =>
+    parts.swarm.onBigHit = (i, amount) => {
       parts.cues?.emit("bigHit", parts.swarm.x[i], parts.swarm.z[i], parts.swarm.uid[i], amount);
+      this.kegs.struck(i, amount);
+    };
     // 致命一擊 (利刃 awakened) shows its triple-damage crits apart from the ordinary ones.
     parts.swarm.onCrit = (i) =>
       parts.cues?.emit(this.critMul > CRIT.mul ? "deadlyCrit" : "crit", parts.swarm.x[i], parts.swarm.z[i]);
@@ -779,6 +813,7 @@ export class Session {
     parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value) || this.tower.rekindle();
     parts.hero.onWings = () => this.wingsBlast();
     parts.army.warBanners = this.banners;
+    parts.army.warmth = this.frost;
     this.banners.onEvent = (event, x, z) => this.onBanner(event, x, z);
     this.eldertrees.onMeet = () => this.announce("繞古樹走一圈，它就會醒來");
     this.eldertrees.onWake = (x, z, golden) => {
@@ -834,6 +869,7 @@ export class Session {
     this.generals.reset();
     this.risen.reset(this.heroDef.raises ?? false, heroId);
     this.dance.reset(this.heroDef.dances ?? false, heroId);
+    this.kegs.reset(this.heroDef.kegs ?? false, heroId, this.runSeed);
     const own = this.stage.events.find((ev) => isGeneral(ev.enemy))?.enemy;
     this.challenge.reset(this.stream("duel"), own, calm);
     this.boons.length = 0;
@@ -940,6 +976,7 @@ export class Session {
     this.banners.use(stage.banners);
     this.eldertrees.use(stage.eldertrees, deriveSeed(this.runSeed, "golden"));
     this.brambles.use(stage.brambles);
+    this.frost.use(stage.frost, seededRng(deriveSeed(this.runSeed, "frost")));
     swarm.rouseHaste = stage.banners?.haste ?? 1;
     swarm.rouseDamage = stage.banners?.damage ?? 1;
     this.ploys.castFrom(STAGES[this.stageId]);
@@ -981,6 +1018,7 @@ export class Session {
     swarm.clear();
     this.risen.clear();
     this.dance.clear();
+    this.kegs.clear();
     this.bosses.length = this.tracked.length = 0;
     const { x, z } = march.spot();
     hero.position.x = x;
@@ -1111,7 +1149,7 @@ export class Session {
 
     const steadfast = this.heroDef.steadfast;
     const { x: atX, z: atZ } = hero.position;
-    const slow = 1 - Math.min(this.hazards.heroSlow, this.brambles.slowAt(atX, atZ));
+    const slow = 1 - Math.min(this.hazards.heroSlow, this.brambles.slowAt(atX, atZ), this.frost.slow);
     // A giant wades through whatever slows a man: mud, frost, or the crowd he squeezes through.
     hero.slowMul =
       this.mounts.riding || this.rift.inside
@@ -1136,7 +1174,9 @@ export class Session {
       (this.stands ? 1 - percent(this.gear.bulwark) : 1);
     this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1);
     const elsewhere = this.tower.inside || this.rift.inside;
+    this.frost.hold(hero.position);
     hero.update(own, playing ? this.omens.steer(move, own, elsewhere) : STILL, now);
+    this.frost.slide(own, hero.position, this.mounts.riding !== null, elsewhere);
     this.tower.holdHero();
     if (!elsewhere) this.eldertrees.keepOut(hero.position, BALANCE.hero.radius);
     // Into another world or back: from here on the hero is wherever that is.
@@ -1191,7 +1231,8 @@ export class Session {
       this.eldertrees.update(dt, now, hx, hz, this.commonHp, swarm, this.hazards, this.hazards.cues);
       this.eldertrees.mend(dt, this.army.list);
       this.brambles.update(dt, now, hx, hz, swarm);
-      this.secrets.update(dt, hx, hz);
+      this.frost.update(dt, now, this.secrets.torch);
+      this.secrets.update(dt, hx, hz, this.frost.cold);
       this.legacy.update(dt, now, this.elapsed, hx, hz, baseHp);
       this.vendetta.update(this.elapsed, baseHp);
       this.tower.watch(now, hx, hz);
@@ -1201,6 +1242,8 @@ export class Session {
       this.ploys.stop();
       this.colossus.end();
       this.challenge.stop();
+      // (A chain under way goes up over the end of the run.)
+      if (!away) this.kegs.update(dt, true);
     }
 
     // Soldiers block the swarm; the swarm reports who it touches.
@@ -1286,6 +1329,10 @@ export class Session {
           swarm.sourceKind = "weapon";
           swarm.source = "";
         }
+        if (this.frost.ember) {
+          this.meter.tick("secret", "undyingEmber", dt);
+          this.frost.scorch(now, this.elapsed / 60, hx, hz);
+        }
         // 引力場: every gem on the field comes in, at once on awakening and then on a timer.
         if (this.loadout.isAwakened("magnet") && now >= this.gravityAt) {
           this.magnetAll();
@@ -1305,6 +1352,7 @@ export class Session {
       this.generals.update(dt, now);
       this.risen.update(dt, this.tower.inside);
       this.dance.update(dt, move);
+      this.kegs.update(dt);
     }
     army.room = this.mounts.riding ? MOUNT.room : 0;
     army.update(dt, now, swarm, hero, this.state === "playing");
@@ -1497,6 +1545,7 @@ export class Session {
     this.mounts.reset();
     this.generals.reset();
     this.dance.clear();
+    this.kegs.clear();
   }
 
   /** What the hero fights with, most damage first. */
@@ -1823,6 +1872,7 @@ export class Session {
       case "fail":
         cues?.emit("secretFail", x, z);
         if (p.kind === "cries") this.announce(value > 0 ? "石頭靜了下來……順序不對" : "還沒輪到這一塊");
+        else if (p.kind === "carry") this.announce("手裡的火滅了……它還在原處燒著");
         else this.announce(value > 0 ? "火盆熄滅了……順序不對" : "火盆沒有反應");
         break;
       case "keyDrop":
@@ -1830,11 +1880,18 @@ export class Session {
         break;
       case "key":
         cues?.emit("secretKey", x, z);
-        this.announce(p.kind === "carry" ? "拾起舊旗——它想回到出發的地方" : "拾得一把金鑰匙——它在指引某處");
+        if (this.secrets.torch) {
+          // (Fire is not carried off without the winter noticing.)
+          this.frost.blizzard.call();
+          this.announce("捧起不滅的火——沿路點燃火盆，別讓風雪吹熄它");
+        } else
+          this.announce(p.kind === "carry" ? "拾起舊旗——它想回到出發的地方" : "拾得一把金鑰匙——它在指引某處");
         break;
       case "sealed":
         cues?.emit("secretFail", x, z);
-        this.announce(p.kind === "carry" ? "空的旗座，等著一面旗" : "聖匣被封印著");
+        this.announce(
+          p.kind !== "carry" ? "聖匣被封印著" : p.flame ? "冰冷的祭壇，等著一把火" : "空的旗座，等著一面旗",
+        );
         break;
       case "solved":
         cues?.emit("secretSolve", x, z);
@@ -1867,6 +1924,9 @@ export class Session {
         break;
       case "forestFriend":
         this.friend.use(BOON.forestFriend);
+        break;
+      case "undyingEmber":
+        this.frost.ember = true;
         break;
     }
   }

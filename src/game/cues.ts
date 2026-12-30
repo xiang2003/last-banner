@@ -1,5 +1,7 @@
+import type { FrostLandCue } from "./frost/frostCues";
 import type { ColossusCue } from "./colossus/colossusCues";
 import type { ForestCrowdCue } from "./enemies/forest/forestCues";
+import type { FrostCrowdCue } from "./enemies/frost/frostCues";
 import type { GeneralCue } from "./generals/generalCues";
 import type { DancerCue } from "./heroes/dancerCues";
 import type { MountCue } from "./mounts/mountCues";
@@ -9,6 +11,8 @@ import type { ForestCue } from "./forest/forestCues";
 import type { PloyCue } from "./ploys/ployCues";
 import type { RiftCue } from "./rift/riftCues";
 import type { ForestBossCue } from "./forestBossCues";
+import type { FrostBossCue } from "./frostBossCues";
+import type { SapperCue } from "./heroes/sapperCues";
 
 /**
  * Moments the player should feel: the game logic announces them, and the feel layer (src/feel)
@@ -410,6 +414,10 @@ export type CueName =
   | ForestCrowdCue
   | ForestBossCue
   | DancerCue
+  | FrostCrowdCue
+  | FrostLandCue
+  | FrostBossCue
+  | SapperCue
   | "victory";
 
 export interface Cues {

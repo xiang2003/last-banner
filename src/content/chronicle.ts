@@ -32,6 +32,7 @@ export const MOMENTS = {
   secret: { weight: 76, after: 0.6, there: true, says: () => "揭開秘密" },
   tower: { weight: 70, after: 4, says: () => "登通天塔" },
   feat: { weight: 82, after: 0, says: (many) => `一瞬斬敵${many}` },
+  chain: { weight: 79, after: 0.2, there: true, says: (many) => `連環${many}響` },
   brink: { weight: 57, after: 0.1, says: () => "命懸一線" },
   lost: { weight: 100, after: 0.4, says: () => "旗倒於此" },
   won: { weight: 100, after: 0.9, says: (who) => (who ? `大敗${who}` : "奪下戰場") },

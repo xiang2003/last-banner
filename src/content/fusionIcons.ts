@@ -192,4 +192,21 @@ export const FUSION_ICONS: Record<FusionId, PixelArt> = {
     ],
     palette: { k: OUTLINE, b: 0x3f9ad8, i: 0xd0f4ff, w: 0xffffff },
   },
+  // An iron shell with a band round it, its fuse burning.
+  thunderShell: {
+    rows: [
+      ".......y.y.",
+      "......koy..",
+      ".....kbkyy.",
+      "...kkkbk...",
+      "..kiiikkk..",
+      ".kiwiiiiik.",
+      ".kwiiiiidk.",
+      ".kbbbbbbbk.",
+      ".kiiiiiddk.",
+      "..kiiiddk..",
+      "...kkkkk...",
+    ],
+    palette: { k: OUTLINE, i: 0x6a7488, w: 0xd4e0f0, d: 0x40475a, b: 0xe0a848, o: 0xff7a24, y: 0xffd860 },
+  },
 };

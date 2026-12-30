@@ -1,3 +1,4 @@
+import { FROST_LAND_RESPONSES } from "./frostLandResponses";
 import type { FxOptions } from "pixelfx";
 import type { SoundId } from "../audio/sounds";
 import type { CueName } from "../game/cues";
@@ -5,9 +6,12 @@ import type { FxId } from "../render/fxLibrary";
 import { COLOSSUS_RESPONSES } from "./colossusResponses";
 import { FOREST_RESPONSES } from "./forestResponses";
 import { FOREST_CROWD_RESPONSES } from "./forestCrowdResponses";
+import { FROST_CROWD_RESPONSES } from "./frostCrowdResponses";
 import { GENERAL_RESPONSES } from "./generalResponses";
 import { FOREST_BOSS_RESPONSES } from "./forestBossResponses";
 import { DANCER_RESPONSES } from "./dancerResponses";
+import { FROST_BOSS_RESPONSES } from "./frostBossResponses";
+import { KEG_RESPONSES } from "./kegResponses";
 import { MARCH_RESPONSES } from "./marchResponses";
 import { MOUNT_RESPONSES } from "./mountResponses";
 import { OMEN_RESPONSES } from "./omenResponses";
@@ -303,6 +307,10 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   ...FOREST_CROWD_RESPONSES,
   ...FOREST_BOSS_RESPONSES,
   ...DANCER_RESPONSES,
+  ...FROST_CROWD_RESPONSES,
+  ...FROST_LAND_RESPONSES,
+  ...FROST_BOSS_RESPONSES,
+  ...KEG_RESPONSES,
   lawSplit: { fx: { id: "implosion", palette: RUNE, priority: 4 }, sound: "bossPhase" },
   lawRise: { fx: { id: "manaBurst", palette: VIOLET, priority: 4 }, sound: "bossArrive" },
   shieldBreak: { fx: { id: "hitSpark", palette: GOLD, priority: 4 }, sound: "shatter", hitStop: 0.06 },

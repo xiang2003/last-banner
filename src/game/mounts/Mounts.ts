@@ -9,6 +9,7 @@ import {
   TRAMPLE,
   type MountId,
 } from "../../content/mounts";
+import { TENTH } from "../../content/lands/frost/ways";
 import { STABLE, type Steed } from "../../content/stable";
 import type { Cues } from "../cues";
 import type { DamageMeter } from "../DamageMeter";
@@ -103,6 +104,8 @@ export class Mounts {
   private walked = 0;
   private aweAt = 0;
   private stampAt = 0;
+  /** Strides of this ride. */
+  private strides = 0;
   private bonesAt = 0;
   /** Whom it has struck (uid), and until when they are left alone. */
   private readonly struck = new Map<number, number>();
@@ -275,7 +278,7 @@ export class Mounts {
     this.strength = 1;
     this.rode = 0;
     this.charge = 0;
-    this.walked = 0;
+    this.walked = this.strides = 0;
     this.stampAt = this.now + STRIDES.marbleColossus.every;
     this.struck.clear();
     hero.extinguish();
@@ -370,7 +373,7 @@ export class Mounts {
   }
 
   private step(id: MountId, x: number, z: number): void {
-    const { cues, swarm } = this.host;
+    const { cues } = this.host;
     cues?.emit(
       "mountStep",
       x,
@@ -385,9 +388,20 @@ export class Mounts {
       cues?.emit("colossusEmber", x, z, radius, seconds);
     }
     if (id === "elderTreant" && this.now >= this.stampAt) this.takeRoot(x, z);
+    if (id === "mountainBrute" && ++this.strides % TENTH.every === 0) this.quake(id, x, z, TENTH);
     if (id !== "marbleColossus" || this.now < this.stampAt) return;
-    const { every, radius, damage, root, shove } = STRIDES.marbleColossus;
-    this.stampAt = this.now + every;
+    this.stampAt = this.now + STRIDES.marbleColossus.every;
+    this.quake(id, x, z, STRIDES.marbleColossus);
+  }
+
+  /** The ground quakes under it: whoever stands near is struck, and does not get away for a moment. */
+  private quake(
+    id: MountId,
+    x: number,
+    z: number,
+    { radius, damage, root, shove }: { radius: number; damage: number; root: number; shove: number },
+  ): void {
+    const { cues, swarm } = this.host;
     cues?.emit("mountQuake", x, z, radius, MOUNT_IDS.indexOf(id));
     swarm.forEachAliveInRadius(x, z, radius, (i) => {
       if (!this.hit(i, damage, shove, x, z)) swarm.root(i, this.now + root);

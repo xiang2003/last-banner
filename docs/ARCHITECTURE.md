@@ -150,6 +150,8 @@ renderer.setAnimationLoop
 
 每幀不配置新物件（敵群狀態全在 typed array 裡，危險區域物件有物件池），避免 GC 造成卡頓。
 
+大的實例緩衝（敵群 3000 名、影子、經驗晶石）每幀只上傳用到的那一段，一律走 `util/upload.ts` 的 `uploadUsed`；一個都沒畫的就不上傳。直接設 `needsUpdate` 而不給範圍，three.js 會把整條緩衝送出去。
+
 ## 載入（`assets/GameAssets.ts`）
 
 模型一共約 29 MB，只在需要時載入，前面的先到：
@@ -206,7 +208,7 @@ renderer.setAnimationLoop
 - 離英雄太遠的敵人（衝刺中除外，Boss 也一樣）重新放到外圈，避免 Boss 落在畫面外追不上。
 - **受傷與死亡**：`damage()` 扣血、擊退（乘上種類倍率）、閃白；`invulnerable` 時只閃白不扣血，也不會被選為目標。致死時播死亡動畫，屍體保留一段時間後下沉，再以「與最後一隻交換」移除，陣列保持緊密（`uid` 不變，用 `indexOf(uid)` 找回）。
 - **其他**：`chill()` 減速、`raise()` 把附近可復活的屍體救回來（死靈法師）、`crumble()` 讓雜兵直接倒下、不算擊殺（巫妖王出場與倒下時）。
-- **範圍查詢**：`forEachAliveInRadius`（回呼在走訪完網格後才執行，所以回呼裡殺敵是安全的）、`anyAliveInRadius`、`nearestAlive`。都不配置記憶體。
+- **範圍查詢**：`forEachAliveInRadius`（回呼在走訪完網格後才執行，所以回呼裡殺敵是安全的；回呼引發的另一次查詢把結果寫在後面，也不會互相蓋掉）、`anyAliveInRadius`、`nearestAlive`。都不配置記憶體。
 
 ## 危險區域與 Boss（`game/Hazards.ts`、`game/enemies/`）
 
@@ -461,6 +463,13 @@ Music.ts           把音符變成節點：每首一個 Deck（聲道、回音�
 - 每張表都展開（spread）進共用的表：`ENEMIES`、`ENEMY_ARTS`、`STAGES`、`SECRETS`…。所以這些檔案只能從共用的表匯入**型別**，否則會循環匯入。
 - 規則在 `game/forest/`（`Eldertrees` 古樹、`Brambles` 荊棘、`ForestFriend` 白鹿）、`game/enemies/forest/`（`ForestCrowd` 由 `EnemyAI` 呼叫，每種敵人一個檔案）與 `game/enemies/bosses/`（`grove`、`dancer`、`harpist`；`figures` 是舞步的幾何）。
 - 畫面在 `render/forest/`。地面由 `world/groundPaint.ts` 畫成一張 512 px 的磚（苔、土、落葉床），`render/seeThrough.ts` 讓擋住英雄的樹冠與枝幹露出後面的打鬥：用網點，不用半透明，所以不必排序。
+
+霜嶺雪原（`content/lands/frost/`）照同樣的分法，另外：
+
+- `game/frost/Frost.ts` 管火盆、暴風雪與冰面，三者各一個檔案；誰站在火光裡、誰在風裡、誰在冰上，都只問它。`Hazards.frost` 是首領放在場上的東西（火藥桶與引信、避雷針與雷雲、雪崩與圖騰），由 `render/FrostWorksView.ts` 畫；一開局就先編好著色器，第一桶落地時才不會頓一下。
+- `game/enemies/ways.ts` 是兩塊土地共用的底：一種敵人一個檔案，各自說「怎麼走、什麼時候出手、同時最多幾名」。
+- 爆破師的桶在 `game/heroes/sapper.ts`（`Kegs`）。他聽得到自己武器的爆炸，靠的是包在武器提示外面的一層，所以沒有畫面的模擬也一樣會引爆。
+- 圖鑑的首領卡是 `fxPreview/BossShow.ts`：把首領自己的腦袋接到空的場地上跑，只看不打人。
 
 **還沒開放的內容**放在 `content/coming.ts` 的 `COMING`：戰場、英雄、降將、坐騎、旗徽、成就各一個集合。`STAGE_IDS`、`HERO_IDS` 等清單都由 `readyIds()` 產生，會自動略過它們；選單、營地、圖鑑、骰子、機器人與特效圖鑑都走這些清單，所以同一份程式可以先帶著做到一半的東西發佈。要開放時把名字從集合拿掉即可。模擬可以用 `SIM_LAND=frost` 單獨量還沒開放的戰場。
 

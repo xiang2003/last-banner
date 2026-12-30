@@ -86,10 +86,10 @@ public/units/              ← `npm run sync-units` 產生，只含遊戲用到�
     nature-pack/   ← 150 個模型：四季與積雪版的樹、岩石、樹樁、原木、草、灌木、仙人掌…
     trees-pack/    ← 45 棵較高的樹：Birch、DeadBirch、DeadTree、Pine、Tree（各 5–10 公尺）
   ```
-- 遊戲用的模型列在 `src/content/scenery.json`。`npm run build-scenery` 把它們轉成一個 `public/scenery/nature.glb`（**進版控**，約 730 KiB、gzip 後約 380 KiB）：
+- 遊戲用的模型列在 `src/content/scenery.json`。`npm run build-scenery` 把它們轉成一個 `public/scenery/nature.glb`（**進版控**，約 1.4 MiB、gzip 後約 750 KiB）：
   - 每個模型一個節點，名稱就是 OBJ 檔名（`DeadTree_3`），保留原本的公尺單位與原點（樹幹底部）。
   - 只保留頂點位置與顏色（材質的 Kd 直接寫進頂點色），貼圖座標與法線丟掉，遊戲用平面著色。
-  - trees-pack 的材質是等貼圖用的灰色佔位，顏色改由 `scenery.json` 的 `materials` 指定。
+  - trees-pack 的材質是等貼圖用的灰色佔位，nature-pack 的積雪則偏粉紫；兩者的顏色都改由 `scenery.json` 的 `materials` 指定。
 - 改了清單之後要重跑 `npm run build-scenery` 並提交新的 `nature.glb`；`Scenery.test.ts` 會檢查兩者一致。
 - 各戰場放哪些模型、多密、多高、怎麼調色，寫在 `src/content/scenery.ts`（亡者墓園與熔岩深淵各一套，熔岩深淵用同一批模型、調成焦黑）。積雪、秋季、仙人掌、棕櫚等版本留給之後的戰場。
 

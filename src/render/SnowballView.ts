@@ -16,11 +16,12 @@ const DEEP = 0.12;
 /** Toward the top they are trodden into the snow by the hero's feet: from here on, and gone from here. */
 const TRODDEN = [0.55, 0.86] as const;
 /** The snow's own colours, in light. */
-const WHITE = new THREE.Color(0xffffff);
-const BLUE = new THREE.Color(0xb4cbe6);
+// (Colder than snow is: the low sun of its land is warm.)
+const WHITE = new THREE.Color(0xe0eeff);
+const BLUE = new THREE.Color(0x9cbce2);
 
 /** A ball with patches of packed snow, so that one sees it roll. */
-function ballMesh(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> {
+export function ballMesh(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> {
   const geometry = new THREE.IcosahedronGeometry(1, 3);
   const { position } = geometry.attributes;
   const colors = new Float32Array(position.count * 3);
