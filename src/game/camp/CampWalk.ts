@@ -93,9 +93,10 @@ export class CampWalk {
   }
 
   /** What stands in the camp by now. */
-  furnish({ heroes, board, festival, gift }: CampGrowth): void {
+  furnish({ heroes, board, den, festival, gift }: CampGrowth): void {
     this.seats = heroes.slice(0, SEATS.length).map((hero, k) => ({ hero, ...SEATS[k] }));
-    this.spots = SPOT_IDS.filter((id) => (id !== "board" || board) && (id !== "gift" || gift));
+    const away = { board: !board, den: den === 0, gift: !gift } as Partial<Record<SpotId, boolean>>;
+    this.spots = SPOT_IDS.filter((id) => !away[id]);
     // (What was put up for the festival stays in its place when the gift is gone.)
     const { gift: stand } = SPOTS;
     this.posts = [

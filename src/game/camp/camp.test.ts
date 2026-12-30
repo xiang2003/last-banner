@@ -57,8 +57,8 @@ const tellsOfAltars = (progress: Progress) =>
 describe("the camp's plan", () => {
   it("has a keeper's place for every page", () => {
     expect(CAMP_PAGES.every((page) => SPOT_IDS.includes(page))).toBe(true);
-    // (Besides them: 懸賞榜, a festival's gift, and the way out.)
-    expect(new Set(CAMP_PAGES).size).toBe(SPOT_IDS.length - 3);
+    // (Besides them: 懸賞榜, 賭坊, a festival's gift, and the way out.)
+    expect(new Set(CAMP_PAGES).size).toBe(SPOT_IDS.length - 4);
   });
 
   it("keeps the places apart: at one of them one is at no other", () => {
@@ -99,6 +99,7 @@ describe("campOf", () => {
       cups: 0,
       books: 1,
       board: false,
+      den: 0,
       festival: null,
       gift: false,
       banner: null,
@@ -327,6 +328,11 @@ describe("CampWalk", () => {
     walk.z = SPOTS.board.z + 0.2;
     walk.update(DT, STILL, PACE);
     expect(walk.near).toBeNull();
+  });
+
+  it("has no 賭坊 before the first battlefield is won", () => {
+    expect(walkIn(emptySave()).spots).not.toContain("den");
+    expect(walkIn().spots).toContain("den");
   });
 
   it("comes back from the field through the gate", () => {

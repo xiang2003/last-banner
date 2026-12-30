@@ -1459,10 +1459,11 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 8px 16px;
+  padding: 8px 11px;
   font: inherit;
   font-size: 15px;
   color: #b8b0a0;
+  white-space: nowrap;
   cursor: pointer;
   background: rgb(255 236 190 / 0.05);
   border: 1px solid transparent;
@@ -2217,6 +2218,18 @@
   font-size: 14px;
 }
 
+.camp-best-den {
+  --faction: #6a2438;
+}
+
+.camp-best-art {
+  width: 30px;
+  height: 30px;
+  margin: 9px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
 .camp-ending {
   align-self: flex-start;
 }
@@ -2449,6 +2462,10 @@
     gap: 5px;
     padding: 9px 2px;
     white-space: nowrap;
+  }
+
+  .menu-camp.walking .camp-tab {
+    padding: 8px 2px;
   }
 
   .camp-tabs .camp-tab.on {
@@ -2736,6 +2753,15 @@
     border: 1px solid transparent;
     border-right: none;
     border-radius: 9px 0 0 9px;
+  }
+
+  /* (Nine of them, one below the other.) */
+  .menu-camp.walking .camp-tab {
+    padding: 2px 10px;
+  }
+
+  .camp-tabs .camp-tab-icon {
+    height: 20px;
   }
 
   .camp-tabs .camp-tab.on {

@@ -3,6 +3,7 @@ import { ARENA_ICON, CROWD_ICON, CROWN_OF_LAUREL } from "../content/arenaIcons";
 import { BANNER_ICONS } from "../content/bannerIcons";
 import { DIE_FACES } from "../content/cardIcons";
 import { BLOOM } from "../content/dancer";
+import { DEN_ICON, TABLE_ICONS } from "../content/denIcons";
 import { FESTIVAL_ICONS, GIFT_ICON } from "../content/festivalIcons";
 import { FUSION_ICONS } from "../content/fusionIcons";
 import { HARP_ICON } from "../content/harpist";
@@ -37,6 +38,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.1.0",
+    date: "2026-12-31",
+    name: "鴉面人的賭坊",
+    news: [
+      { art: DEN_ICON, text: "營地來了賭坊：押戰功，贏什麼自己選" },
+      { art: TABLE_ICONS.pachinko, text: "骰盅、小鋼珠，還有你打過的怪物賽跑" },
+      { art: MENU_ICONS.medal, text: "戰功加成改成相加：開頭不變，後期變少" },
+    ],
+  },
   {
     version: "2.0.0",
     date: "2026-12-31",

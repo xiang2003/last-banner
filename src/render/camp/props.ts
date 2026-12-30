@@ -260,6 +260,60 @@ function loom(): Parts {
   ];
 }
 
+/** 賭坊: a round pavilion in wine and plum behind him, and a little table with his cup on it. */
+function den(tables: number): Parts {
+  const sides = 12;
+  const inTurn = ({ x, z }: THREE.Vector3) =>
+    Math.floor(((Math.atan2(x, z) / Math.PI + 1) / 2) * sides) % 2 === 0 ? 0x8a2a40 : 0x4e2448;
+  const parts = [
+    paintedBy(new THREE.CylinderGeometry(1.35, 1.45, 1.5, sides, 1, true).translate(0, 0.75, 0), inTurn),
+    paintedBy(new THREE.ConeGeometry(1.75, 1.25, sides, 1, true).translate(0, 2.05, 0), inTurn),
+    painted(new THREE.TorusGeometry(1.72, 0.05, 4, sides).rotateX(Math.PI / 2).translate(0, 1.46, 0), GOLD),
+    painted(new THREE.SphereGeometry(0.15, 7, 5).translate(0, 2.78, 0), GOLD),
+    box(0.8, 1.2, 0.1, 0, 0.6, 1.4, 0x1a1018),
+    painted(new THREE.BoxGeometry(0.4, 1.16, 0.07).rotateY(-0.8).translate(0.56, 0.58, 1.5), 0x8a2a40),
+  ];
+  // With the second table a board of pins leans on the tent, with the third there is a flag for the races.
+  if (tables >= 2)
+    parts.push(
+      ...[
+        box(0.8, 1.25, 0.1, 0, 0.62, 0, 0xa8283c),
+        box(0.64, 1.06, 0.03, 0, 0.62, 0.06, 0x2c4a8c),
+        ...[0, 1, 2, 3, 4, 5, 6].map((k) =>
+          box(0.05, 0.05, 0.04, -0.2 + (k % 3) * 0.2, 0.36 + Math.floor(k / 3) * 0.24, 0.09, GOLD),
+        ),
+      ].map((part) => part.rotateX(-0.16).rotateY(-0.7).translate(-1.35, 0, 1.05)),
+    );
+  if (tables >= 3)
+    parts.push(
+      rod(0.05, 2.6, -1.95, 0, 0.3, WOOD),
+      ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) =>
+        box(
+          0.2,
+          0.2,
+          0.04,
+          -1.8 + (k % 4) * 0.2,
+          2.42 - Math.floor(k / 4) * 0.2,
+          0.3,
+          (k + Math.floor(k / 4)) % 2 ? PAPER : SOOT,
+        ),
+      ),
+    );
+  return parts;
+}
+
+/** His little table, the cup on it, and two dice as big as fists: that is his sign. */
+const denTable = (): Parts => [
+  painted(new THREE.CylinderGeometry(0.46, 0.46, 0.08, 10).translate(0, 0.72, 0), 0x1f6a48),
+  painted(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 10).translate(0, 0.68, 0), DARK_WOOD),
+  rod(0.09, 0.68, 0, 0, 0, DARK_WOOD),
+  painted(new THREE.CylinderGeometry(0.1, 0.15, 0.27, 8).translate(-0.16, 0.9, -0.12), LEATHER),
+  box(0.19, 0.19, 0.19, 0.17, 0.85, 0.1, PAPER),
+  box(0.19, 0.19, 0.19, -0.1, 0.85, 0.24, PAPER),
+  box(0.06, 0.02, 0.06, 0.17, 0.95, 0.1, 0xb0322e),
+  box(0.06, 0.02, 0.06, -0.1, 0.95, 0.24, 0xb0322e),
+];
+
 /** The rails of the pen, open toward the woods. */
 function pen(): Parts {
   const parts: Parts = [];
@@ -391,6 +445,17 @@ export function campGeometry(camp: CampGrowth): {
     ...put(desk(), table.x, table.z, 0.2),
     ...put(pile(camp.books), table.x - 0.95, table.z + 0.35, 0.3),
     ...(camp.board ? put(board(), notices.x, notices.z, -0.3) : []),
+    ...(camp.den > 0
+      ? [
+          ...put(
+            den(camp.den).map((part) => part.scale(0.86, 0.86, 0.86)),
+            SPOTS.den.x - 2.5,
+            SPOTS.den.z + 0.35,
+            0.72,
+          ),
+          ...put(denTable(), SPOTS.den.x - 0.95, SPOTS.den.z + 0.65),
+        ]
+      : []),
     ...put(chest(), savings.x, savings.z, -0.3),
     ...put(loom(), frame.x, frame.z),
     ...pen(),

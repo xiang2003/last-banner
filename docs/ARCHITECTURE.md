@@ -33,6 +33,8 @@ src/
                        affixIcons.ts 是它們的圖示
     stageEnemies.ts    一局會遇到哪些敵人（波次、事件、召喚），決定要載入哪些模型
     tutorial.ts        新手教學每一步的文字與時間
+    den.ts             賭坊：押注、獎品換算、骰盅的賠率；pachinko.ts 是小鋼珠的盤面，racers.ts 是跑者與怪癖，
+                       denIcons.ts 與 digits.ts 是圖示和 3×5 的數字
   assets/              模型載入（GameAssets：何時載入什麼；LoadQueue：優先序佇列）、替代單位、
                        兵種外觀（soldierKit：依星級換色）、敵人模型與 VAT 烘焙（enemyKit）
   game/                遊戲邏輯（不碰 DOM）
@@ -60,6 +62,7 @@ src/
                        turns.ts 是十種質變各自做的事
     SoulCrystals.ts    魂晶：綁定一把滿級武器的掉落物，撿到開啟進化抽卡
     Relics.ts          稀有掉落物（將星）：掉落、吸取、撿到什麼；openSpot 找敵人最少的方向
+    den/               賭坊的三張檯子（純邏輯、可指定種子）：dice、pachinko（彈跳與輪盤）、race（賽跑與莊家的賠率）
     army/              軍隊：Roster（誰在隊上，純邏輯）、Army（陣形、戰鬥、殘旗、羈絆）、
                        Soldier（單一兵種的模型與動畫）、Projectiles（箭與飛斧）
   render/              渲染：像素視窗、鏡頭、材質、VAT、隊伍顏色、陰影、
@@ -312,6 +315,12 @@ renderer.setAnimationLoop
     - 模擬：`PlayJob.throne`（來頭與哪一種玩家）、`throneBot.ts`（什麼都不做、亂放、會算三種玩家）、`src/game/throne.sim.test.ts`。`SIM_CARD=mob` 讓整夜只有同一張牌，用來量每張牌值多少。
     - 畫面：`src/render/ThroneView.ts`（跟著英雄的鏡頭 `THRONE_SHOT`、地上的黑池、只有玩家看得見的陷阱、荊棘籠、瞄準的圈線與落點）、`throneSpectacles.ts`（絕活留在地上的火、沼、冰也在這裡，落地時由 `arts.ts` 通知）、`src/feel/throneResponses.ts`；介面：`src/ui/throneMode.ts`（選單卡片）、`src/ui/throne/`（`PreyBar` 上方的獵物、`Court` 下方的手牌、`ThroneHud` 把滑鼠、手指、鍵盤與手把接到 `Aim`、`nightLeaves` 暫停選單的牌組與魔令）、`throneUi.ts`（結算與營地），樣式在 `src/throne.css`。圖鑑用 `src/fxPreview/ThroneShow.ts` 直接跑這個模式的規則，卡片列在 `throneShows.ts`。
     - 存檔：`SaveData.throne`（`src/meta/throne.ts`）記場數、勝場、每位英雄的最佳、上次選的來頭與寶座，以及今天領過哪幾種戰功。`Progress.recordNight` 只記這些，不動英雄的任何戰績。
+  - 賭坊：
+    - 規則：`src/content/den.ts`（押注、獎品換算、骰盅的賠率）、`pachinko.ts`（盤面）、`racers.ts`（跑者與怪癖）；`src/game/den/`：`dice.ts` 擲骰，`Pachinko` 用固定步長算每一顆球（圓對圓、圓對線）與輪盤，`Race` 跑一場，`Bookmaker` 試跑之後定賠率。都能指定種子；畫面與聲音只讀它們的 `news`。
+    - 存檔：`SaveData.den`（`src/meta/den.ts`）記擺了幾張檯子、寶箱、零頭、各桌玩過幾把、最大一把與請客的日期。押注先扣（`Progress.stakeDen`），結果出來才付（`payDen`）；玩到一半離開，由那張檯子的 `leave()` 結清。
+    - 畫面：`src/render/den/`：`DenView` 管鏡頭與站在檯子旁的兩個人，每張檯子是一個 `DenSet`（自己的模型，加上 `shot`：要看到多大一塊），第一次走到才建。`kit.ts`、`Figure`（真模型的人）、`Bits`（碎屑）、`Pops`（頭上的圖示）、`Coins` 是共用的積木。鏡頭依介面沒遮到的範圍取景，手機直放時改用 `must`。
+    - 介面：`src/ui/den/`：`DenScreen` 是外框（檯子、獎品、押注、寶箱），每張檯子一個 `Play`（`begin`、`push`、`update`、`key`、`touch`、`leave`）。加一張檯子：一個 `Play`、一個 `DenSet`、`TABLES` 一筆。樣式在 `src/den.css`。
+    - 模擬：`npm run sim -- den` 量長期回報率。
   - 亡者大軍（巫妖王的特性）：
     - 規則：`src/content/risen.ts`（數值）、`src/game/Risen.ts`（誰站起來、何時炸開、傷害記成 `risen`）。`src/game/Pack.ts` 是一群「站在英雄這邊、長得像小兵」的人形：追擊、出手、彼此隔開，異象「亡者倒戈」也用它。
     - 掛鉤：`HeroDef.raises` 打開；`Session` 在有人倒下時呼叫 `risen.fell()`；`EnemySwarm.lure` 讓附近的敵人改追亡者（只在場上有亡者時才掛上）。

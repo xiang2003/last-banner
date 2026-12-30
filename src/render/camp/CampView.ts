@@ -69,6 +69,11 @@ const KEEPERS: readonly { spot: SpotId; who: Someone; role: Role }[] = [
     who: { kind: "soldier", id: "druid" },
     role: { ...MAN, x: SPOTS.banner.x, z: SPOTS.banner.z, toward: CLUTTER.frame, act: "Cast1" },
   },
+  {
+    spot: "den",
+    who: { kind: "enemy", id: "plagueDoctor" },
+    role: { ...MAN, x: SPOTS.den.x, z: SPOTS.den.z, toward: { x: 0, z: 7 }, act: "Cast2" },
+  },
 ];
 
 /** Where the tamed giants stand, the one that goes along first. */
@@ -217,8 +222,8 @@ export class CampView {
 
   /** Show what the save has made of the camp by now; whatever is new comes up at once. */
   grow(camp: CampGrowth): void {
-    const { tents, rack, forge, cups, books, board, festival, gift } = camp;
-    const now = JSON.stringify([tents, rack, forge, cups, books, board, festival, gift]);
+    const { tents, rack, forge, cups, books, board, den, festival, gift } = camp;
+    const now = JSON.stringify([tents, rack, forge, cups, books, board, den, festival, gift]);
     if (now !== this.built) {
       this.built = now;
       const { still, glow } = campGeometry(camp);
@@ -237,7 +242,7 @@ export class CampView {
     camp.flags.forEach((id, k) => this.raise(id, k, false));
     camp.black.forEach((id, k) => this.raise(id, k, true));
     if (this.staffed) {
-      for (const { spot, who, role } of KEEPERS) this.call(spot, who, role);
+      for (const { spot, who, role } of KEEPERS) if (spot !== "den" || den > 0) this.call(spot, who, role);
       camp.giants.forEach((id, k) =>
         this.call(`giant:${id}`, { kind: "mount", id }, { ...GIANT, ...PEN[k], toward: SPOTS.stable }),
       );

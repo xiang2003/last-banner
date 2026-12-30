@@ -12,9 +12,11 @@ import {
 } from "../content/armory";
 import { FACTIONS, SOLDIERS } from "../content/army";
 import { COLOSSUS_IDS } from "../content/colossi";
+import { CORRUPTION } from "../content/endless";
 import { GENERAL_IDS } from "../content/generals";
 import { MOUNT_IDS } from "../content/mounts";
 import { OMEN_IDS } from "../content/omens";
+import { RANK_MERIT } from "../content/ranks";
 import { RIFT_IDS, type RiftId } from "../content/rifts";
 import { STAGES } from "../content/stages";
 import type { RunReport } from "../game/Session";
@@ -78,6 +80,26 @@ describe("merit", () => {
     expect(line?.amount).toBe(Math.floor(total(plain) * 0.5));
     expect(total(cursed)).toBe(total(plain) + line!.amount);
     expect(plain.some((l) => l.label.startsWith("腐化"))).toBe(false);
+  });
+
+  it("bonuses are shares of the run itself: they add up, and none of them raises another", () => {
+    const run = {
+      endless: true,
+      stage: "frost",
+      seconds: 1800,
+      kills: 15_000,
+      elites: 30,
+      bosses: 8,
+    } as const;
+    const plain = total(meritFor(report({ ...run, stage: "graveyard" }), false));
+    const all = meritFor(report({ ...run, curses: 6, rank: 5, spoils: 0.2 }), false);
+    const shares = 6 * CORRUPTION.merit + 5 * RANK_MERIT + (STAGES.frost.meritMul - 1) + 0.2;
+    expect(total(all)).toBeLessThanOrEqual(plain * (1 + shares));
+    expect(total(all)).toBeGreaterThan(plain * (1 + shares) - 5);
+    // A plain win on the first battlefield brings what it always has.
+    expect(total(meritFor(report({ won: true, seconds: 600 }), true))).toBe(
+      (600 / 60) * MERIT.perMinute + 20 + 2 * MERIT.elite + MERIT.victory + MERIT.firstVictory,
+    );
   });
 
   it("a loss halfway through pays about half of a win", () => {

@@ -1,3 +1,5 @@
+import { TABLE_NAMES, TABLES } from "../../content/den";
+import { CHEST_ICONS, DEN_ICON, TABLE_ICONS } from "../../content/denIcons";
 import { HERO_IDS, heroDef } from "../../content/heroes";
 import { HUD_ICONS, type PixelArt } from "../../content/icons";
 import { PASSIVE_ICONS } from "../../content/loadoutIcons";
@@ -7,6 +9,7 @@ import { RIFT_ICON, RIFT_ICONS } from "../../content/riftIcons";
 import { RIFT_IDS, RIFTS } from "../../content/rifts";
 import { STAGE_IDS, stageDef } from "../../content/stages";
 import { THRONE_NAME } from "../../content/throne";
+import type { DenBook } from "../../meta/den";
 import { endlessKey, type Progress } from "../../meta/Progress";
 import type { PortraitSource } from "../../render/Portraits";
 import { shortNumber } from "../../util/format";
@@ -19,7 +22,7 @@ const RED_SKULL = recoloured(HUD_ICONS.skull, { w: 0xf0685a });
 
 /**
  * 戰績: the whole save in numbers, the last runs' scrolls (`scrolls` puts them in their row, if there are any),
- * then the best of 鏡中擂台, of 通天塔 and of endless mode.
+ * then the best of 鏡中擂台, what became of the 戰功 in 賭坊, the best of 通天塔 and of endless mode.
  */
 export function records(
   body: HTMLElement,
@@ -64,6 +67,7 @@ export function records(
 
   if (data.arena.runs > 0) ringBests(section(body, "鏡中擂台"), data.arena, portraits);
   if (data.throne.wins > 0) nightBests(section(body, THRONE_NAME), data.throne, portraits);
+  if (data.den.staked > 0) denBests(section(body, "賭坊"), data.den);
 
   const floors = HERO_IDS.flatMap((hero) => {
     const best = tower.best[hero];
@@ -99,6 +103,22 @@ export function records(
     chip(row, PASSIVE_ICONS.haste, clock(seconds), "最長存活");
     chip(row, HUD_ICONS.skull, shortNumber(kills), "最多擊殺");
   }
+}
+
+/** 賭坊: how often one sat down at each of the tables, and what all of it came to. */
+function denBests(list: HTMLElement, { played, wins, best, staked, won }: DenBook): void {
+  const line = (art: PixelArt, name: string) => {
+    const row = el(list, "div", "camp-best camp-best-den");
+    row.append(artImage(art, "camp-best-art"));
+    el(row, "span", "camp-best-name", name);
+    return row;
+  };
+  const sum = line(DEN_ICON, "押出／贏回");
+  chip(sum, MENU_ICONS.medal, `${shortNumber(staked)}／${shortNumber(won)}`);
+  const top = line(CHEST_ICONS[3], "最大一把");
+  chip(top, MENU_ICONS.medal, shortNumber(best));
+  chip(top, MENU_ICONS.trophy, String(wins), "贏的次數");
+  for (const id of TABLES) el(line(TABLE_ICONS[id], TABLE_NAMES[id]), "span", "", `${played[id] ?? 0} 把`);
 }
 
 function shelf(body: HTMLElement, title: string): HTMLDivElement {

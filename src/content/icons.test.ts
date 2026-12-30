@@ -5,6 +5,8 @@ import { affixArt, TURN_ICONS } from "./affixIcons";
 import * as arenaIcons from "./arenaIcons";
 import { SYNERGY_IDS } from "./army";
 import { BLESSING_ICONS, BOOST_ICONS, CURSE_ICONS } from "./cardIcons";
+import * as denIcons from "./denIcons";
+import { GLYPHS, numberArt } from "./digits";
 import { ENEMIES } from "./enemies";
 import { GEAR_ICONS, MATERIAL_ICONS, SLOT_ICONS } from "./gearIcons";
 import { SYNERGY_ICONS, type PixelArt } from "./icons";
@@ -51,6 +53,21 @@ describe("icons", () => {
 
   it("every stratagem, the fan and the bag are drawn well", () => {
     expect([PLOY_ICONS, { FAN_ICON, BAG_ICON }].flatMap(flawsOf)).toEqual([]);
+  });
+
+  it("the den's drawings are well-formed, and so are its figures", () => {
+    const { DEN_ICON, DIE_FACES, BONE_ICON, SLAP_ICON, BALL_ICON, CHEST_ICONS, EMPTY_CHEST } = denIcons;
+    const { TABLE_ICONS, REEL_ICONS, SIGN_ICONS, FORM_ICONS, POCKET_ICONS } = denIcons;
+    expect(flawsOf({ DEN_ICON, BONE_ICON, SLAP_ICON, BALL_ICON, EMPTY_CHEST })).toEqual([]);
+    expect(
+      [TABLE_ICONS, REEL_ICONS, SIGN_ICONS, FORM_ICONS, POCKET_ICONS].flatMap((icons) => flawsOf(icons)),
+    ).toEqual([]);
+    expect([...DIE_FACES, ...CHEST_ICONS].flatMap((art, k) => flaws(String(k), art))).toEqual([]);
+    expect(DIE_FACES).toHaveLength(6);
+    // (On the reels each is as large as the others: they turn past one behind the other.)
+    expect(new Set(Object.values(REEL_ICONS).map(({ rows }) => rows.length))).toEqual(new Set([11]));
+    expect(Object.values(GLYPHS).filter((rows) => rows.length !== 5)).toEqual([]);
+    expect(flawsOf({ a: numberArt("+4"), b: numberArt("×12.5"), c: numberArt("0123456789!") })).toEqual([]);
   });
 
   it("the ring's drawings are well-formed", () => {

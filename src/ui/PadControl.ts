@@ -2,7 +2,7 @@ import { Pad, type PadButton, type PadState } from "../game/Pad";
 import { PadNav } from "./padNav";
 
 /** What is on the screen, as far as a pad's buttons go. */
-export type PadScene = "field" | "throne" | "walk" | "draft" | "pause" | "menu";
+export type PadScene = "field" | "throne" | "walk" | "draft" | "pause" | "den" | "menu";
 
 /** The key each button stands for, where it is not for the menus' marked button. */
 const KEYS: Readonly<Record<PadScene, Partial<Record<PadButton, string>>>> = {
@@ -20,6 +20,8 @@ const KEYS: Readonly<Record<PadScene, Partial<Record<PadButton, string>>>> = {
   walk: { a: "KeyE", b: "Escape", start: "Enter" },
   draft: { x: "KeyR", y: "KeyB", start: "Enter" },
   pause: { b: "Escape", start: "Escape" },
+  // (The shoulders go from table to table; X slaps the pachinko machine, Y asks for another prize.)
+  den: { b: "Escape", x: "KeyX", y: "KeyC", lb: "KeyQ", rb: "KeyE", start: "Enter" },
   menu: { b: "Escape", start: "Enter", lb: "ArrowLeft", rb: "ArrowRight" },
 };
 const BUTTONS = Object.keys({ a: 0, b: 0, x: 0, y: 0, lb: 0, rb: 0, back: 0, start: 0 }) as PadButton[];

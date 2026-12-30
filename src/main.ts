@@ -111,6 +111,8 @@ import { Spectacles } from "./render/spectacles";
 import { VentView } from "./render/VentView";
 import { scrollRow } from "./ui/camp/scrolls";
 import { CampScreen } from "./ui/CampScreen";
+import { DenScreen } from "./ui/den/DenScreen";
+import { DenView } from "./render/den/DenView";
 import { watchTouch } from "./ui/dom";
 import { EndingScreen } from "./ui/EndingScreen";
 import { GAME_OVER_DELAY, GameUi, recruitsIn } from "./ui/GameUi";
@@ -209,6 +211,8 @@ declare global {
       gpuProbe(n?: number): number;
       effects: Effects;
       camera: THREE.Camera;
+      /** 賭坊: `__game.den.open()` in the camp. */
+      den: DenScreen;
       /** Draw the scene as it stands. */
       draw(): void;
     };
@@ -1057,6 +1061,10 @@ async function main(): Promise<void> {
       back: () => showMenu("title"),
       ending: () => ending.show(),
       board: () => board.open(),
+      den: () => {
+        camp.hide();
+        den.open();
+      },
       scrolls: async (row) => {
         const kept = await scrolls.list();
         scrollRow(row, kept, portraits, (scroll) => void unpackTale(scroll).then(unroll));
@@ -1071,6 +1079,19 @@ async function main(): Promise<void> {
     sfx,
   );
   campground.walk.onArrive = (spot) => camp.use(spot);
+  // 賭坊: a world of its own, drawn in place of the camp while it is open.
+  const denView = new DenView(
+    (who) => assets.unitOf(who),
+    (object) => void renderer.compileAsync(object, denView.camera, denView.scene),
+  );
+  const den = new DenScreen(
+    app,
+    progress,
+    portraits,
+    denView,
+    { leave: () => camp.show(), changed: () => campground.grow() },
+    sfx,
+  );
   const heroes = new HeroSelect(
     app,
     progress,
@@ -1156,7 +1177,7 @@ async function main(): Promise<void> {
   ui.night.listen(renderer.domElement);
   input.claimed = () => mode === "run" && ui.night.claims();
   input.onTap = (x, y) => {
-    if (mode !== "camp" || camp.reading) return;
+    if (mode !== "camp" || camp.reading || den.visible) return;
     const { left, top, width, height } = renderer.domElement.getBoundingClientRect();
     campground.tap((x - left) / width, (y - top) / height);
   };
@@ -1164,6 +1185,7 @@ async function main(): Promise<void> {
     root: app,
     read: padInHand,
     scene: () => {
+      if (den.visible) return "den";
       if (mode === "camp" && !camp.reading && !board.visible) return "walk";
       if (mode !== "run") return "menu";
       if (pause.paused) return "pause";
@@ -1339,6 +1361,7 @@ async function main(): Promise<void> {
     effects,
     draw,
     camera: follow.camera,
+    den,
   };
 
   follow.snapTo(hero.position);
@@ -1535,7 +1558,10 @@ async function main(): Promise<void> {
     riftView.stage(follow.camera.position.x);
     const { x: groundX, z: groundZ } = ground.object.position;
     ground.follow(hero.position.x - groundX, hero.position.z - groundZ);
-    if (menu === "camp") {
+    if (den.visible) {
+      den.update(dt, view.width, view.height);
+      view.shift(0, 0);
+    } else if (menu === "camp") {
       const goes = board.visible ? STILL : input.read(move);
       campground.update(dt, goes, camp.reading, view.width, view.height);
       camp.mark(campground.sign, campground.words);
@@ -1551,7 +1577,8 @@ async function main(): Promise<void> {
     const size = mode !== "run" ? 0 : mountView.shadow.size > 0 ? RIDER : 1;
     effects.keepClear(follow.camera, view.width, view.height, follow.pixelsPerMeter, size);
     profile.mark("world");
-    if (menu) renderer.render(scene, menuCamera.camera);
+    if (den.visible) renderer.render(denView.scene, denView.camera);
+    else if (menu) renderer.render(scene, menuCamera.camera);
     else draw();
     profile.mark("render");
     fxLayer.render();

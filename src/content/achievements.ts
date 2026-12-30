@@ -1,6 +1,8 @@
 import type { RunReport } from "../game/Session";
 import type { SaveData } from "../meta/Progress";
 import { COMING } from "./coming";
+import { TABLES } from "./den";
+import { DIE_FACES, TABLE_ICONS } from "./denIcons";
 import type { EnemyId } from "./enemies";
 import { FUSION_ICONS } from "./fusionIcons";
 import { FORGE_TOP, GEAR_SLOTS } from "./gear";
@@ -23,7 +25,7 @@ import { HORNS_ICON, MARCH_ICON, REST_ICONS } from "./marchIcons";
 import { FAN_ICON } from "./ployIcons";
 import { PLOY_IDS } from "./ploys";
 import { MAX_RANK, PLAIN_RANKS } from "./ranks";
-import { RIFT_ICON } from "./riftIcons";
+import { RIFT_COIN, RIFT_ICON } from "./riftIcons";
 import { RIFT_IDS } from "./rifts";
 import { STORY_SECRETS } from "./secrets";
 import { STAGE_IDS, stageDef } from "./stages";
@@ -586,6 +588,51 @@ const ALL: readonly Achievement[] = [
     merit: 300,
     goal: FORGE_TOP,
     count: (save) => save.forge.level,
+  },
+  {
+    id: "denRound",
+    name: "初試手氣",
+    art: TABLE_ICONS.dice,
+    text: "賭坊的每一張檯子都玩過",
+    merit: 40,
+    goal: TABLES.length,
+    count: (save) => TABLES.filter((id) => save.den.played[id]).length,
+  },
+  {
+    id: "denTriple",
+    name: "豹子",
+    art: DIE_FACES[5],
+    text: "骰盅押豹子，開出豹子",
+    merit: 100,
+    goal: 1,
+    count: (save) => save.den.triples,
+  },
+  {
+    id: "denGate",
+    name: "魔王開口",
+    art: TABLE_ICONS.pachinko,
+    text: "小鋼珠的大門開過 5 次",
+    merit: 60,
+    goal: 5,
+    count: (save) => save.den.gates,
+  },
+  {
+    id: "denOutsider",
+    name: "大冷門",
+    art: TABLE_ICONS.race,
+    text: "群魔賽跑押中 10 倍以上的冷門",
+    merit: 80,
+    goal: 1,
+    count: (save) => save.den.outsiders,
+  },
+  {
+    id: "denSpender",
+    name: "千金散盡",
+    art: RIFT_COIN,
+    text: "在賭坊一共押出 50,000 戰功",
+    merit: 100,
+    goal: 50_000,
+    count: (save) => save.den.staked,
   },
 ];
 export const ACHIEVEMENTS = ALL.filter((a) => !COMING.achievements.has(a.id));
