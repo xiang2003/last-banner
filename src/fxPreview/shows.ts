@@ -126,7 +126,8 @@ const CROWD = 26;
 
 function weaponSection(id: WeaponId): Section {
   const { name, describe } = WEAPONS[id];
-  const base = { crowd: CROWD, runs: id === "trail" };
+  // (Who paints with their own way has to go round for it: 潑墨揮毫 in circles small enough to close.)
+  const base = { crowd: CROWD, runs: id === "brush" ? 2.6 : id === "trail" };
   return {
     id,
     name,

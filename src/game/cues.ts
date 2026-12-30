@@ -7,6 +7,8 @@ import type { DancerCue } from "./heroes/dancerCues";
 import type { HarpistCue } from "./heroes/harpistCues";
 import type { MountCue } from "./mounts/mountCues";
 import type { WayCue } from "./army/ways/wayCues";
+import type { InkCue } from "./weapons/inkCues";
+import type { SkyCue } from "./weapons/skyCues";
 import type { OmenCue } from "./omens/omenCues";
 import type { MarchCue } from "./march/marchCues";
 import type { ForestCue } from "./forest/forestCues";
@@ -418,6 +420,8 @@ export type CueName =
   | DancerCue
   | HarpistCue
   | WayCue
+  | SkyCue
+  | InkCue
   | FrostCrowdCue
   | FrostLandCue
   | FrostBossCue

@@ -1,3 +1,5 @@
+import type { StageId } from "./stages";
+
 /**
  * Weapons and passives offered on level-up. Each entry lists its stats per level (index 0 = level 1),
  * so the max level is the length of `levels`. Descriptions are shown on the level-up cards.
@@ -135,6 +137,28 @@ export interface ShieldStats {
   push: number;
 }
 
+export interface BrushStats {
+  damage: number;
+  /** Half the stroke's width (m). */
+  half: number;
+  cooldown: number;
+  /** What a closed loop does to everybody inside. */
+  splash: number;
+  /** How often its edge runs along the stroke: to the hero, or away from them and back. */
+  strokes: number;
+  /** A stroke ends with a flick at somebody up to so far off (m; 0: it does not). */
+  flick: number;
+}
+
+export interface FireworksStats {
+  damage: number;
+  count: number;
+  radius: number;
+  cooldown: number;
+  /** How many kinds of burst it knows (game/weapons/Fireworks.ts: SHAPES). */
+  shapes: number;
+}
+
 export interface LanceStats {
   damage: number;
   /** Lances per thrust, fanned out around the aim. */
@@ -217,6 +241,8 @@ interface UpgradeBase<S> {
   army?: true;
   /** A hero's own weapon: never offered as a new weapon, only levelled by the hero who starts with it. */
   exclusive?: true;
+  /** Only offered as a new weapon once this stage has been won. */
+  opensAfter?: StageId;
 }
 
 /** What a passive turns into at its max level: a new way to play, not a bigger number. */
@@ -361,6 +387,44 @@ export const WEAPONS = {
       { damage: 43, count: 3, length: 7.5, width: 0.7, cooldown: 1.3, eliteMul: 2.5 },
     ],
   },
+  fireworks: {
+    name: "沖天煙火",
+    opensAfter: "forest",
+    describe: (l: number) =>
+      [
+        "朝敵群連射煙火，落下時炸開；每輪最後一支最大",
+        "學會「星芒」：五道火光往外竄",
+        "煙火數 +1",
+        "學會「垂柳」：火星落地繼續燒",
+        "煙火數 +1，學會「秋菊」：外圈再炸一次",
+      ][l - 1],
+    levels: [
+      { damage: 13, count: 2, radius: 1.5, cooldown: 2.3, shapes: 1 },
+      { damage: 16, count: 2, radius: 1.6, cooldown: 2.2, shapes: 2 },
+      { damage: 17, count: 3, radius: 1.7, cooldown: 2.1, shapes: 2 },
+      { damage: 21, count: 3, radius: 1.8, cooldown: 2.0, shapes: 3 },
+      { damage: 24, count: 4, radius: 2.0, cooldown: 1.8, shapes: 4 },
+    ],
+  },
+  brush: {
+    name: "潑墨揮毫",
+    opensAfter: "frost",
+    describe: (l: number) =>
+      [
+        "走過的路留下墨跡，拖慢並割傷敵人；繞成一圈就潑滿墨",
+        "墨跡更寬，傷害提升",
+        "每一筆的收尾甩出一道墨，打向最強的敵人",
+        "墨鋒更快再走一次，潑墨更痛",
+        "墨鋒去而復返，來回各割一次",
+      ][l - 1],
+    levels: [
+      { damage: 20, half: 0.75, cooldown: 2.4, splash: 32, strokes: 1, flick: 0 },
+      { damage: 26, half: 0.85, cooldown: 2.3, splash: 40, strokes: 1, flick: 0 },
+      { damage: 30, half: 0.85, cooldown: 2.2, splash: 48, strokes: 1, flick: 7.5 },
+      { damage: 37, half: 0.9, cooldown: 1.9, splash: 72, strokes: 1, flick: 7.5 },
+      { damage: 40, half: 1, cooldown: 1.8, splash: 90, strokes: 2, flick: 7.5 },
+    ],
+  },
   gale: {
     name: "疾風連斬",
     exclusive: true,
@@ -422,6 +486,8 @@ export const WEAPONS = {
   | UpgradeBase<AxeStats>
   | UpgradeBase<ShieldStats>
   | UpgradeBase<LanceStats>
+  | UpgradeBase<FireworksStats>
+  | UpgradeBase<BrushStats>
 >;
 
 const LEVELS_5 = [1, 2, 3, 4, 5];
@@ -552,6 +618,18 @@ export const AWAKEN = {
 
 export type WeaponId = keyof typeof WEAPONS;
 
+/** The stage that has to be won before weapon `id` turns up in the drafts, if there is one. */
+export const opensAfter = (id: WeaponId): StageId | undefined =>
+  (WEAPONS[id] as UpgradeBase<unknown>).opensAfter;
+
+/** The weapons any hero can learn, once the stages in `cleared` are won. */
+export function commonWeapons(cleared: readonly StageId[] = []): WeaponId[] {
+  return (Object.keys(WEAPONS) as WeaponId[]).filter((id) => {
+    const after = opensAfter(id);
+    return !("exclusive" in WEAPONS[id]) && (after === undefined || cleared.includes(after));
+  });
+}
+
 /**
  * Weapons whose hits are spells (magic damage); the rest are blades and hammers (physical). An
  * evolved weapon keeps its base weapon's type.
@@ -564,6 +642,8 @@ export const MAGIC_WEAPONS: ReadonlySet<WeaponId> = new Set<WeaponId>([
   "holy",
   "poison",
   "trail",
+  "fireworks",
+  "brush",
 ]);
 export type PassiveId = keyof typeof PASSIVES;
 
@@ -577,6 +657,7 @@ export const GAMBLE = { levels: [0, 1, 1, 2, 2, 3], consolation: 4 } as const;
  */
 export const MULTI_SHOT_WEAPONS: ReadonlySet<WeaponId> = new Set<WeaponId>([
   "fireball",
+  "fireworks",
   "arcane",
   "holy",
   "poison",

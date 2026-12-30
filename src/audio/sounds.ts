@@ -126,6 +126,15 @@ function boom(v: Voice, size: number, gain: number): void {
   tone(v, { type: "sine", freq: 120, to: 38, decay: 0.28 * size, gain: 0.7 * gain });
 }
 
+/** `count` little reports between `from` and `from + over` seconds. */
+function crackle(v: Voice, count: number, from: number, over: number, gain: number): void {
+  for (let k = 0; k < count; k++) {
+    const at = from + ((k + Math.random()) / count) * over;
+    const freq = 2600 + Math.random() * 3200;
+    noise(v, { filter: "bandpass", freq, q: 3, at, decay: 0.018, gain: gain * (0.5 + Math.random() * 0.5) });
+  }
+}
+
 const sfx = (
   duration: number,
   maxVoices: number,
@@ -1201,6 +1210,70 @@ export const SOUNDS = {
       decay: 0.12,
       gain: 0.06,
     });
+  }),
+  // 潑墨揮毫. Hair drawn fast over paper; a flick of it; a bowl of ink thrown over the ground.
+  inkEdge: sfx(0.42, 2, 0.34, (v) => {
+    noise(v, { filter: "bandpass", freq: 1500, to: 3600, q: 1.1, attack: 0.05, decay: 0.3, gain: 0.09 });
+    noise(v, { filter: "highpass", freq: 5200, attack: 0.08, decay: 0.22, gain: 0.03 });
+  }),
+  inkFlick: sfx(0.34, 2, 0.12, (v) => {
+    noise(v, { filter: "bandpass", freq: 900, to: 3800, q: 1.6, attack: 0.02, decay: 0.16, gain: 0.15 });
+    tone(v, { type: "triangle", freq: 1240, to: 620, at: 0.05, decay: 0.16, gain: 0.05 });
+  }),
+  inkSplash: sfx(0.7, 2, 0.2, (v) => {
+    noise(v, { filter: "lowpass", freq: 1500, to: 280, attack: 0.01, decay: 0.3, gain: 0.24 });
+    tone(v, { type: "sine", freq: 210, to: 74, decay: 0.24, gain: 0.2 });
+    for (const [k, at] of [0.12, 0.2, 0.31, 0.44].entries())
+      tone(v, { type: "sine", freq: 620 + k * 130, to: 980 + k * 160, at, decay: 0.05, gain: 0.045 });
+  }),
+  /** 筆走龍蛇: a long breath, and a deep string under it. */
+  inkDragon: sfx(1.4, 1, 0.6, (v) => {
+    noise(v, { filter: "bandpass", freq: 300, to: 1500, q: 1.2, attack: 0.3, decay: 0.8, gain: 0.2 });
+    tone(v, { type: "sawtooth", freq: 98, to: 147, attack: 0.2, decay: 0.9, gain: 0.08, lowpass: 700 });
+    pluck(v, 392, 0.12, 0.09);
+  }),
+  // 沖天煙火. A rocket whistles up; its burst is a soft thump and a crackle after it.
+  rocketUp: sfx(0.5, 2, 0.12, (v) => {
+    tone(v, { type: "sine", freq: 820, to: 1900, attack: 0.03, decay: 0.38, gain: 0.035 });
+    noise(v, { filter: "highpass", freq: 2200, to: 4600, attack: 0.03, decay: 0.34, gain: 0.05 });
+  }),
+  skyBurst: sfx(
+    0.8,
+    4,
+    0.07,
+    (v) => {
+      tone(v, { type: "sine", freq: 150, to: 52, decay: 0.2, gain: 0.26 });
+      noise(v, { filter: "lowpass", freq: 1900, to: 240, decay: 0.2, gain: 0.2 });
+      crackle(v, 7, 0.12, 0.42, 0.07);
+    },
+    0.14,
+  ),
+  /** A long one that rains down: hardly a thump, all crackle. */
+  skyRain: sfx(1.3, 2, 0.15, (v) => {
+    tone(v, { type: "sine", freq: 130, to: 46, decay: 0.2, gain: 0.2 });
+    crackle(v, 16, 0.08, 1, 0.075);
+  }),
+  skyPop: sfx(
+    0.2,
+    3,
+    0.06,
+    (v) => {
+      noise(v, { filter: "bandpass", freq: 2600, to: 1200, q: 1.2, decay: 0.05, gain: 0.12 });
+      tone(v, { type: "sine", freq: 260, to: 110, decay: 0.07, gain: 0.1 });
+    },
+    0.2,
+  ),
+  /** 火樹銀花: the hiss of a fountain, swelling and dying. */
+  silverHiss: sfx(2.6, 1, 0.9, (v) => {
+    noise(v, { filter: "highpass", freq: 3200, to: 5200, attack: 0.25, decay: 2.1, gain: 0.05 });
+    crackle(v, 14, 0.2, 2, 0.045);
+  }),
+  /** 萬壽無疆: a small gong under a long crackle. */
+  skyGlyph: sfx(1.9, 1, 0.5, (v) => {
+    tone(v, { type: "triangle", freq: 196, to: 190, decay: 1.5, gain: 0.16 });
+    tone(v, { type: "sine", freq: 523, at: 0.01, decay: 0.9, gain: 0.07 });
+    tone(v, { type: "sine", freq: 787, at: 0.02, decay: 0.5, gain: 0.04 });
+    crackle(v, 14, 0.1, 1.3, 0.06);
   }),
   /** A breath of wind through leaves, and the faint tone they keep. */
   leafWhisper: sfx(0.8, 2, 0.4, (v) => {

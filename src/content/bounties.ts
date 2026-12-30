@@ -23,7 +23,7 @@ import { RANKS } from "./ranks";
 import { RIFT_ICON } from "./riftIcons";
 import { STAGE_IDS, stageDef, type StageId } from "./stages";
 import { TOWER } from "./tower";
-import { WEAPONS, type WeaponId } from "./upgrades";
+import { commonWeapons, WEAPONS, type WeaponId } from "./upgrades";
 
 /** How hard it is: one, two or three stars. */
 export type Tier = 0 | 1 | 2;
@@ -217,7 +217,7 @@ const KINDS: Readonly<Record<string, Kind>> = {
   },
   evolve: {
     tier: 1,
-    subjects: () => (Object.keys(WEAPONS) as WeaponId[]).filter((id) => !("exclusive" in WEAPONS[id])),
+    subjects: (camp) => commonWeapons(camp.cleared),
     poster: (id) => ({
       name: "神兵",
       text: `把${WEAPONS[id as WeaponId].name}進化`,

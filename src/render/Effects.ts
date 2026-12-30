@@ -83,6 +83,8 @@ export class Effects {
   private readonly lasting: Marks;
   private readonly quick: Marks;
   private readonly held: Marks;
+  /** The player's ink: a long stroke of it must not push anything else out, and lies under all of it. */
+  private readonly inks: Marks;
   private readonly sparks: Sparks;
   private readonly glints: Sparks;
   private readonly cracks: Streaks;
@@ -106,6 +108,7 @@ export class Effects {
     // through anything.
     const onGround = markMaterial(u);
     this.lasting = new Marks(onGround, 160, 0);
+    this.inks = new Marks(onGround, 320, -0.1);
     this.held = new Marks(onGround, 12, 0.2);
     this.quick = new Marks(onGround, 224, 0.4);
     const inAir = sparkMaterial(u);
@@ -238,7 +241,8 @@ export class Effects {
     tone: Tone,
     options?: MarkOptions,
   ): void {
-    const pool = life + (options?.delay ?? 0) > LASTING ? this.lasting : this.quick;
+    const inky = shape === MARK.ink || shape === MARK.blot;
+    const pool = inky ? this.inks : life + (options?.delay ?? 0) > LASTING ? this.lasting : this.quick;
     tone = dyedTone(tone, this.dye);
     if (options?.follow) {
       x -= this.heroX;
@@ -284,6 +288,35 @@ export class Effects {
     delay = 0,
   ): void {
     this.fan(look, count, x, y, z, 0, Math.PI, speed, up, delay);
+  }
+
+  /**
+   * A flower of light: `petals` sparks to every side of (x, y, z), evenly spread from `turn` on, each of them
+   * `reach` m on its way by the end (whatever the look's drag is), and thrown up at `up` m/s. They start
+   * `from` m from the middle.
+   */
+  bloom(
+    look: SparkLook,
+    petals: number,
+    x: number,
+    y: number,
+    z: number,
+    reach: number,
+    up: number,
+    turn = 0,
+    delay = 0,
+    from = 0,
+  ): void {
+    const n = this.many(petals);
+    look = dyedLook(look, this.dye);
+    const { drag, life } = look;
+    const v = reach * (drag > 0 ? drag / (1 - Math.exp(-drag * life)) : 1 / life);
+    for (let k = 0; k < n; k++) {
+      const a = turn + (k / n) * TAU;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      this.sparks.fly(look, this.time + delay, x + c * from, y, z + s * from, c * v, up, s * v);
+    }
   }
 
   /** Throw sparks along `heading`, up to `half` radians to either side. */
@@ -686,6 +719,7 @@ export class Effects {
       this.streaks,
       this.shards,
       this.blades,
+      this.inks,
     ]);
   }
   private poolList: readonly (Marks | Sparks | Streaks | Shards | Blades)[] | undefined;

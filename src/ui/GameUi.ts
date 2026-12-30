@@ -484,6 +484,7 @@ export class GameUi {
       ...(outcome.discovered > 0 ? [`圖鑑新增 ${outcome.discovered} 項`] : []),
       ...outcome.opened.map((name) => `新戰場開啟：${name}`),
       ...outcome.joined.map((name) => `加入招募：${name}`),
+      ...outcome.weapons.map((name) => `新武器：${name}`),
       ...outcome.secrets.map((name) => `發現秘密：${name}`),
       ...(outcome.achievements.length > 0 ? [`達成成就：${outcome.achievements.join("、")}`] : []),
       ...(outcome.rankOpened ? [`戰旗${outcome.rankOpened}開啟`] : []),
