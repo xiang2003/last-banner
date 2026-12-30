@@ -2,10 +2,13 @@ import * as THREE from "three";
 import type { TableId } from "../../content/den";
 import type { HeroId } from "../../content/heroes";
 import { atLeastOne } from "../viewFit";
+import { CASE, ClawMachine } from "./ClawMachine";
 import { DiceTable } from "./DiceTable";
 import { Figure, type Load } from "./Figure";
 import type { DenSet, Shot } from "./kit";
 import { MACHINE, PachinkoBoard } from "./PachinkoBoard";
+import { PlushShop } from "./Plush";
+import { PusherTable, STAND } from "./PusherTable";
 import { PLACE, RaceTrack } from "./RaceTrack";
 import { Room } from "./room";
 
@@ -31,6 +34,8 @@ const PLACES: Readonly<
   dice: { dealer: [0.35, -2.6, 0], hero: [-2.75, 0.75, 1.9] },
   pachinko: { dealer: [MACHINE.x + 2.15, 0.2, -0.5], hero: [MACHINE.x - 2.15, 0.7, 1.1] },
   race: { dealer: [PLACE.x - 2.1, PLACE.z - 3.4, 0.9], hero: [PLACE.x - 2.1, PLACE.z + 3.2, 1.3] },
+  pusher: { dealer: [STAND.x + 2.5, 0.4, -0.5], hero: [STAND.x - 2.5, 0.9, 0.9] },
+  claw: { dealer: [CASE.x + 2.34, 0.5, -0.5], hero: [CASE.x - 2.34, 1, 0.9] },
   finish: { dealer: [PLACE.x + 40.6, PLACE.z - 3.6, -0.9], hero: [PLACE.x + 40.8, PLACE.z + 2.6, -1.2] },
 };
 
@@ -43,6 +48,7 @@ export class DenView {
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   private room: Room | null = null;
   private readonly sets: Partial<Record<TableId, DenSet>> = {};
+  private readonly shop: PlushShop;
   private table: TableId = "dice";
   private dealer: Figure | null = null;
   private hero: Figure | null = null;
@@ -60,6 +66,7 @@ export class DenView {
     private readonly load: Load,
     private readonly fresh: (object: THREE.Object3D) => void,
   ) {
+    this.shop = new PlushShop(load, fresh);
     this.scene.background = new THREE.Color(0x120a14);
     const sun = new THREE.DirectionalLight(0xffdcb0, 2.1);
     sun.position.set(-3, 7, 6);
@@ -77,6 +84,14 @@ export class DenView {
 
   get race(): RaceTrack {
     return this.built("race", () => new RaceTrack(this.load, this.fresh));
+  }
+
+  get claw(): ClawMachine {
+    return this.built("claw", () => new ClawMachine(this.shop));
+  }
+
+  get pusher(): PusherTable {
+    return this.built("pusher", () => new PusherTable(this.load, this.shop, this.fresh));
   }
 
   /** How far the pachinko's knob is turned. */
@@ -127,6 +142,15 @@ export class DenView {
   onScreen(x: number, y: number, z: number): { x: number; y: number } {
     const p = this.point.set(x, y, z).project(this.camera);
     return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
+  }
+
+  /** Where on a level `y` metres over the floor a point of the picture is (which is given in shares of it). */
+  onLevel(sx: number, sy: number, y: number): { x: number; z: number } {
+    // (Seen from so far off, a step is as long everywhere.)
+    const o = this.onScreen(0, y, 0);
+    const x = this.onScreen(1, y, 0).x - o.x;
+    const z = this.onScreen(0, y, 1).y - o.y;
+    return { x: (sx - o.x) / x, z: (sy - o.y) / z };
   }
 
   /** Over his head, where his words belong. */

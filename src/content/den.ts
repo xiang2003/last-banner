@@ -9,28 +9,32 @@ export const PRIZES = ["merit", "iron", "gear"] as const;
 export type Prize = (typeof PRIZES)[number];
 export const PRIZE_NAMES: Readonly<Record<Prize, string>> = { merit: "戰功", iron: "材料", gear: "裝備" };
 
-export const TABLES = ["dice", "pachinko", "race"] as const;
+export const TABLES = ["dice", "pachinko", "race", "claw", "pusher"] as const;
 export type TableId = (typeof TABLES)[number];
 export const TABLE_NAMES: Readonly<Record<TableId, string>> = {
   dice: "骰盅",
   pachinko: "小鋼珠",
   race: "群魔賽跑",
+  claw: "夾娃娃機",
+  pusher: "推金山",
 };
 /** What one does at each, in a line. */
 export const TABLE_TEXT: Readonly<Record<TableId, string>> = {
   dice: "三顆骰子蓋在盅裡，猜它開出什麼。",
   pachinko: "五十顆鋼珠，瞄準魔王的嘴。三個圖案連成一線，底下的大門就開了。",
   race: "你打過的怪物排成一列起跑。押一個，再決定把骨頭丟給誰。",
+  claw: "玻璃櫃裡全是你打過的人。夾得起來就是你的，還能擺上娃娃架。",
+  pusher: "兩個食人魔推著一座金山。把硬幣倒上去，推下來的全是你的。",
 };
 
 export const DEN = {
   /** It opens once so many battlefields are won. */
   opensAfter: 1,
   /** What putting up the next table costs (戰功); every one of them also raises the stakes. */
-  levels: [800, 2500],
+  levels: [800, 2500, 3500, 5000],
   stakes: [50, 100, 200, 500, 1000, 2000, 5000],
   /** The highest stake, by how many tables there are. */
-  tops: [200, 1000, 5000],
+  tops: [200, 1000, 5000, 5000, 5000],
   /** No bet can win more than this (戰功): on a long shot that keeps the stake small. */
   most: 50_000,
   /** What one 天鐵 and one 塔心 count for (戰功), and how much of a win goes into whole 塔心 first. */

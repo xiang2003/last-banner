@@ -18,7 +18,7 @@ import { firelight } from "../camp/fires";
 import { own, shining, standing } from "./kit";
 
 /** The inside of the den's tent (m): how far it goes to either side, and where its back wall hangs. */
-export const ROOM = { left: -9, right: 15, back: -3.6, front: 4.6, high: 6.2 } as const;
+export const ROOM = { left: -16.5, right: 27, back: -3.6, front: 4.6, high: 6.2 } as const;
 
 const PLUM = 0x4a2040;
 const WINE = 0x7a2438;
@@ -141,6 +141,9 @@ export const LANTERNS: readonly { x: number; y: number; z: number }[] = [
   { x: 3.1, y: 3.8, z: -1.7 },
   { x: 7.1, y: 4.3, z: -0.6 },
   { x: -6.4, y: 3.9, z: -1.2 },
+  { x: -14.4, y: 4.1, z: -1.3 },
+  { x: 16.9, y: 4.2, z: -1 },
+  { x: 24.4, y: 4, z: -1.2 },
 ];
 
 const lantern = ({ x, y, z }: { x: number; y: number; z: number }): Parts => [
@@ -163,6 +166,8 @@ export class Room {
       ...hangings(),
       ...rug(0, 0.1, 3.3),
       ...rug(10, 0.9, 2.6),
+      ...rug(-11, 0.9, 3.1),
+      ...rug(20.6, 0.7, 3.4),
       ...put(shelf(), -5.6, -2.7, 0.12),
       ...barrel(-4.1, -2.5),
       ...barrel(4.3, -2.4),
@@ -171,11 +176,15 @@ export class Room {
       ...crate(0.6, 4.7, -1.45, 0.78),
       ...crate(0.8, 13.6, -1.6),
       ...barrel(12.9, -2.6),
+      ...barrel(-14.9, -2.5),
+      ...barrel(25, -2.5),
+      ...barrel(16.4, -2.6, 0.9),
+      ...crate(0.8, -14.2, -2.2),
       ...bottle(4.35, 1.3, -1.35, GLASS[1]),
       ...bottle(-4.1, 1.05, -2.4, GLASS[0]),
       ...LANTERNS.flatMap(lantern),
       // What holds the tent up.
-      ...[-7.6, 5.9, 14.2].flatMap((x) => [
+      ...[-15.6, -7.6, 5.9, 15.4, 25.8].flatMap((x) => [
         rod(0.16, ROOM.high, x, 0, -2.9, WOOD),
         painted(
           new THREE.TorusGeometry(0.2, 0.05, 5, 10).rotateX(Math.PI / 2).translate(x, 1.7, -2.9),

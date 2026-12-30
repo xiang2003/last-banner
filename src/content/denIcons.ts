@@ -1,4 +1,5 @@
 import type { PixelArt } from "./icons";
+import type { TokenId } from "./pusher";
 
 const OUTLINE = 0x140d08;
 
@@ -48,6 +49,44 @@ export const DIE_FACES: readonly PixelArt[] = [
 /** What there is to play. */
 export const TABLE_ICONS = {
   dice: DEN_ICON,
+  /** A claw over a doll with a big head. */
+  claw: {
+    rows: [
+      "......kk.....",
+      "......ss.....",
+      ".....kssk....",
+      "...kksssskk..",
+      "..ksk.kk.ksk.",
+      ".ksk......ksk",
+      ".ksk.kkkk.ksk",
+      "..kskppppksk.",
+      "...kpeppepk..",
+      "...kppppppk..",
+      "....krrrrk...",
+      "...krrrrrrk..",
+      "....kk..kk...",
+    ],
+    palette: { k: OUTLINE, s: 0xd4dcec, p: 0xf0c8a0, e: 0x2a1830, r: 0xc83a50 },
+  },
+  /** A mountain of coins, and one on its way down. */
+  pusher: {
+    rows: [
+      "...kkk.......",
+      "..kyyok......",
+      "..kykok......",
+      "..kyyok......",
+      "...kkk..kk...",
+      ".......kyok..",
+      "...kk.kyyook.",
+      "..kyokyykook.",
+      ".kyyokyyyoook",
+      "kyykyoyykyook",
+      "kyyyyokyyyook",
+      "kooookooooook",
+      "kkkkkkkkkkkkk",
+    ],
+    palette: { k: OUTLINE, y: 0xffd84a, o: 0xd0901e },
+  },
   /** A steel ball on its way down between the pins. */
   pachinko: {
     rows: [
@@ -457,3 +496,47 @@ export const POCKET_ICONS = {
     palette: { k: OUTLINE, y: 0xf2c84a, s: 0x6c6484, o: 0xffb040, w: 0xffe8a0 },
   },
 } satisfies Readonly<Record<string, PixelArt>>;
+
+/** What lies among the coins of 推金山 and has no picture elsewhere: a coin with a square hole, a golden bell. */
+export const CASH_ICON: PixelArt = {
+  rows: [
+    "..kkkkk..",
+    ".kyyyyyk.",
+    "kywyyyyok",
+    "kyykkkyok",
+    "kyyk.kyok",
+    "kyykkkyok",
+    "kyyyyyook",
+    ".kyooook.",
+    "..kkkkk..",
+  ],
+  palette: { k: OUTLINE, y: 0xffd84a, o: 0xd0901e, w: 0xfff6c8 },
+};
+export const BELL_ICON: PixelArt = {
+  rows: [
+    "....kkk....",
+    "....krk....",
+    "...kyyyk...",
+    "..kywyyok..",
+    "..kywyyok..",
+    "..kywyyok..",
+    ".kyyyyyyok.",
+    ".kyyyyyyok.",
+    "kyyyyyyyyok",
+    "kkkkkkkkkkk",
+    "....kok....",
+    ".....k.....",
+  ],
+  palette: { k: OUTLINE, y: 0xffd23a, o: 0xc8881c, w: 0xfff6c8, r: 0xe04a5a },
+};
+
+/** Everything that may lie on the table of 推金山. */
+export const TOKEN_ART: Readonly<Record<TokenId, PixelArt>> = {
+  coin: CASH_ICON,
+  wood: CHEST_ICONS[0],
+  iron: CHEST_ICONS[1],
+  gold: CHEST_ICONS[3],
+  doll: TABLE_ICONS.claw,
+  bell: BELL_ICON,
+  crown: REEL_ICONS.crown,
+};

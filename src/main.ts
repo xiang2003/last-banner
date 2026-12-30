@@ -1185,7 +1185,7 @@ async function main(): Promise<void> {
     root: app,
     read: padInHand,
     scene: () => {
-      if (den.visible) return "den";
+      if (den.visible) return den.steers ? "table" : "den";
       if (mode === "camp" && !camp.reading && !board.visible) return "walk";
       if (mode !== "run") return "menu";
       if (pause.paused) return "pause";
@@ -1559,6 +1559,7 @@ async function main(): Promise<void> {
     const { x: groundX, z: groundZ } = ground.object.position;
     ground.follow(hero.position.x - groundX, hero.position.z - groundZ);
     if (den.visible) {
+      den.stick = padControl.active ? padControl.pad.stick : null;
       den.update(dt, view.width, view.height);
       view.shift(0, 0);
     } else if (menu === "camp") {

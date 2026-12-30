@@ -1,8 +1,9 @@
 import type { RunReport } from "../game/Session";
 import type { SaveData } from "../meta/Progress";
 import { COMING } from "./coming";
+import { DOLL_IDS } from "./claw";
 import { TABLES } from "./den";
-import { DIE_FACES, TABLE_ICONS } from "./denIcons";
+import { BELL_ICON, DIE_FACES, TABLE_ICONS } from "./denIcons";
 import type { EnemyId } from "./enemies";
 import { FUSION_ICONS } from "./fusionIcons";
 import { FORGE_TOP, GEAR_SLOTS } from "./gear";
@@ -624,6 +625,51 @@ const ALL: readonly Achievement[] = [
     merit: 80,
     goal: 1,
     count: (save) => save.den.outsiders,
+  },
+  {
+    id: "denDoll",
+    name: "第一隻娃娃",
+    art: TABLE_ICONS.claw,
+    text: "在賭坊得到一隻娃娃",
+    merit: 30,
+    goal: 1,
+    count: (save) => save.den.dolls.length,
+  },
+  {
+    id: "denPair",
+    name: "一爪兩隻",
+    art: TABLE_ICONS.claw,
+    text: "夾娃娃機一次夾回兩隻以上",
+    merit: 80,
+    goal: 1,
+    count: (save) => save.den.pairs,
+  },
+  {
+    id: "denShelf",
+    name: "娃娃收藏家",
+    art: TABLE_ICONS.claw,
+    text: "娃娃架上有 20 種娃娃",
+    merit: 200,
+    goal: 20,
+    count: (save) => save.den.dolls.length,
+  },
+  {
+    id: "denEverybody",
+    name: "全員到齊",
+    art: TABLE_ICONS.claw,
+    text: `集滿 ${DOLL_IDS.length} 種娃娃`,
+    merit: 500,
+    goal: DOLL_IDS.length,
+    count: (save) => save.den.dolls.length,
+  },
+  {
+    id: "denRain",
+    name: "金雨",
+    art: BELL_ICON,
+    text: "推金山推下 3 個金鈴",
+    merit: 60,
+    goal: 3,
+    count: (save) => save.den.rains,
   },
   {
     id: "denSpender",
