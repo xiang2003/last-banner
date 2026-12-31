@@ -1,0 +1,236 @@
+/* 戰史牆, in the camp's records: a painted frieze, whoever is looked at, and what all of them tell. */
+
+.hall {
+  margin-bottom: 18px;
+}
+
+.hall-epic {
+  margin-bottom: 8px;
+  color: #ffe08a;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+.hall-frieze {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 112px;
+  padding: 14px 14px 12px;
+  overflow: auto hidden;
+  border-block: 7px solid #6e3a2c;
+  background:
+    linear-gradient(#0000 70%, #1a120e66),
+    repeating-linear-gradient(90deg, #0000 0 62px, #2a1f1833 62px 64px),
+    repeating-linear-gradient(#0000 0 24px, #2a1f1833 24px 26px), #a8977c;
+  scrollbar-color: #6e3a2c #2a1f18;
+  scrollbar-width: thin;
+}
+
+.hall-faded {
+  flex: none;
+  align-self: center;
+  margin-right: 10px;
+  color: #6b5b45;
+  font-size: 12px;
+  writing-mode: vertical-rl;
+}
+
+.hall-day {
+  flex: none;
+  align-self: stretch;
+  padding-right: 3px;
+  border-right: 1px solid #6b5b4588;
+  color: #57482f;
+  font-size: 11px;
+  writing-mode: vertical-rl;
+}
+
+.hall-run {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  justify-content: center;
+  height: 72px;
+  padding: 0 1px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.hall-figure {
+  width: 52px;
+  image-rendering: pixelated;
+}
+
+.lost > .hall-figure {
+  width: 68px;
+}
+
+.hall-run.on {
+  background: linear-gradient(#0000, #ffe9a8aa);
+  box-shadow: 0 3px 0 #ffd25a;
+}
+
+.hall-run:focus-visible {
+  outline: 2px solid #ffd25a;
+}
+
+.hall-told {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 72px;
+  padding: 10px 12px;
+  border-radius: 0 0 6px 6px;
+  background: #1c1526cc;
+}
+
+.hall-face {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+}
+
+.hall-by {
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 0 5px #d0402c);
+}
+
+.hall-words {
+  min-width: 0;
+}
+
+.hall-place {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 16px;
+}
+
+.hall-seal {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #5b5468;
+  color: #fff2dc;
+  font-size: 13px;
+}
+
+.hall-seal.won {
+  background: #b8862c;
+}
+
+.hall-seal.lost {
+  background: #8e2f28;
+}
+
+.hall-sums {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 18px;
+  align-items: start;
+  margin-top: 12px;
+}
+
+.hall-heroes {
+  display: grid;
+  gap: 5px;
+}
+
+.hall-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 52px;
+  gap: 8px;
+  align-items: center;
+}
+
+.hall-small {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.hall-bar {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #4a4256;
+}
+
+.hall-won {
+  height: 100%;
+}
+
+.hall-count {
+  color: #cfc6b4;
+  font-size: 12px;
+  text-align: right;
+}
+
+.hall-slayers {
+  display: grid;
+  grid-template-columns: repeat(3, 52px);
+  gap: 8px;
+}
+
+.hall-slayer {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border: 1px solid #6e3a2c;
+  border-radius: 4px;
+  background: #241a22;
+}
+
+.hall-slayer .portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.hall-times {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  color: #ffd9a0;
+  font-size: 12px;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 3px #000;
+}
+
+@media (width <= 560px), (height <= 480px) {
+  .hall-frieze {
+    height: 88px;
+  }
+
+  .hall-run {
+    height: 54px;
+  }
+
+  .hall-figure {
+    width: 39px;
+  }
+
+  .lost > .hall-figure {
+    width: 51px;
+  }
+}
+
+@media (width <= 560px) {
+  .hall-sums {
+    grid-template-columns: 1fr;
+  }
+
+  .hall-slayers {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .hall-slayer {
+    width: auto;
+  }
+}

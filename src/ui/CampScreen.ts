@@ -3,6 +3,7 @@ import { GIFT } from "../content/festivals";
 import type { PixelArt } from "../content/icons";
 import { MENU_ICONS } from "../content/menuIcons";
 import type { SoundSink } from "../feel/Feel";
+import type { History } from "../meta/history";
 import type { Progress } from "../meta/Progress";
 import type { PortraitSource } from "../render/Portraits";
 import { artImage } from "./art";
@@ -10,6 +11,7 @@ import { BannerForge } from "./camp/bannerForge";
 import { BOOKS, codexShelves, type BookId } from "./camp/codex";
 import { achievementShelves } from "./camp/feats";
 import { records } from "./camp/records";
+import { wall } from "./camp/wall";
 import { seasonShelves } from "./camp/seasons";
 import { SaveBox } from "./camp/SaveBox";
 import { armoryShelves, unlockShelves } from "./camp/shop";
@@ -74,6 +76,8 @@ export class CampScreen {
       /** 懸賞榜, and 賭坊. */
       board: () => void;
       den: () => void;
+      /** What is painted on 戰史牆. */
+      history: History;
       /** 藏卷: put the kept scrolls in their row; whether there are any. */
       scrolls: (row: HTMLElement) => Promise<boolean>;
       /** Take a festival's gift: what it was (null: there is none). */
@@ -359,6 +363,7 @@ export class CampScreen {
   /** The records, and what is done with the save itself. */
   private recordsPage(): void {
     this.page.replaceChildren();
+    wall(this.page, this.actions.history, this.portraits);
     records(this.page, this.progress, this.portraits, this.actions.scrolls);
     if (this.progress.endingSeen) {
       button(this.page, "menu-button small camp-ending", "重看結局", () => {

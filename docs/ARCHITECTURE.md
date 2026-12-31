@@ -358,6 +358,7 @@ renderer.setAnimationLoop
     - `src/content/chronicle.ts`：每種時刻的分量、多久之後最好看、題字，以及數字的中文讀法與跋語。`src/game/Chronicle.ts`：聽提示、排隊拍照、挑出八幕（泛型，不知道圖片是什麼）。
     - `src/render/ink.ts`：把一張戰場畫面畫成設色紙本（純函式）。`src/render/scrollPaint.ts`：取景（`sceneFrame`）、紙、綾、遠山、題字、印章，組成一幅手卷。`src/render/scrollFile.ts`：圖片與檔案互轉。
     - `src/ui/ScrollView.ts`：攤開、自己展開、拖曳與存圖。`src/meta/ScrollShelf.ts`：藏卷，存在 IndexedDB（資料庫 `lastBanner.scrolls`），`src/ui/camp/scrolls.ts` 把它們排在戰績頁。樣式在 `src/scroll.css`。
+    - 戰史牆：`src/meta/history.ts` 在每局結束時記一行（`localStorage` 的 `last-banner-history`，在存檔之外，最多 400 行，`tally` 與 `epic` 從這些行算出統計和那句話），`src/ui/camp/wall.ts` 與 `src/wall.css` 畫成牆，小人在 `src/content/wallArt.ts`。
     - `main.ts` 的 `portray` 在畫完一幀的同一刻，從 WebGL 畫布與特效層各抄一塊；除錯用 `__game.chronicle.story`。
   - 通天塔：
     - `src/content/tower.ts`：數值、塔律、恩賜，以及由種子排出樓層的 `FloorPlan`。
