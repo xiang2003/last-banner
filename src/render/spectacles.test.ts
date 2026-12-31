@@ -8,6 +8,11 @@ import { MARK } from "./vfx/Marks";
 import { TONES } from "./vfx/palette";
 
 const NAMES = Object.keys(SPECTACLES) as CueName[];
+/** Every file that adds looks to the one table, or answers to that of the sounds. */
+const PARTS = {
+  ...import.meta.glob<Record<string, object>>("./**/*pectacles.ts", { eager: true }),
+  ...import.meta.glob<Record<string, object>>("../feel/*Responses.ts", { eager: true }),
+};
 
 /** Stands in for Effects and notes every call, so a look can be read back. */
 function recorder() {
@@ -48,6 +53,23 @@ function coloursOf(args: unknown[]): number[] {
 }
 
 describe("the looks (SPECTACLES)", () => {
+  it("no cue is in two of the tables: one would silently stand over the other", () => {
+    const seen = new Map<string, string>();
+    const twice: string[] = [];
+    for (const [file, module] of Object.entries(PARTS))
+      for (const [name, table] of Object.entries(module)) {
+        if (!/_(SPECTACLES|RESPONSES)$/.test(name)) continue;
+        for (const cue of Object.keys(table)) {
+          const kind = name.endsWith("RESPONSES") ? "sound" : "look";
+          const first = seen.get(`${kind} ${cue}`);
+          if (first) twice.push(`${kind} of ${cue}: ${first} and ${file}`);
+          seen.set(`${kind} ${cue}`, file);
+        }
+      }
+    expect(seen.size).toBeGreaterThan(200);
+    expect(twice).toEqual([]);
+  });
+
   it("only the enemy's blow wears the enemy's red", () => {
     expect(deepRed(HOSTILE_FX)).toBe(true);
     for (const [element, tone] of Object.entries(TONES))

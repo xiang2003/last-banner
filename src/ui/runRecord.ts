@@ -10,7 +10,7 @@ import { generalName, type GeneralId } from "../content/generals";
 import { STOPS } from "../content/march";
 import { mountName, type MountId } from "../content/mounts";
 import { rankName } from "../content/ranks";
-import { RIFTS } from "../content/rifts";
+import { countText, RIFTS } from "../content/rifts";
 import { SCHOOLS } from "../content/schools";
 import { BOONS, type BoonId } from "../content/secrets";
 import { STAGES } from "../content/stages";
@@ -120,8 +120,7 @@ function marchText({ path }: March): string[] {
 
 /** How a visit to another world went. */
 export function riftText({ id, score, stars }: RiftRecord): string {
-  const { name, counts } = RIFTS[id];
-  return `異界・${name} ${"★".repeat(stars)}${"☆".repeat(3 - stars)}　${counts} ${score}`;
+  return `異界・${RIFTS[id].name} ${"★".repeat(stars)}${"☆".repeat(3 - stars)}　${countText(id, score)}`;
 }
 
 /** 宿敵 on this field, and how it went. */

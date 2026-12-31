@@ -6,7 +6,7 @@ import { PASSIVE_ICONS } from "../../content/loadoutIcons";
 import { MENU_ICONS, recoloured } from "../../content/menuIcons";
 import { MAX_RANK, rankName } from "../../content/ranks";
 import { RIFT_ICON, RIFT_ICONS } from "../../content/riftIcons";
-import { RIFT_IDS, RIFTS } from "../../content/rifts";
+import { countText, RIFT_IDS, RIFTS } from "../../content/rifts";
 import { STAGE_IDS, stageDef } from "../../content/stages";
 import { THRONE_NAME } from "../../content/throne";
 import type { DenBook } from "../../meta/den";
@@ -61,7 +61,7 @@ export function records(
       el(box, "span", "camp-world-name", best ? RIFTS[id].name : "？？？");
       const stars = el(box, "span", "camp-world-stars");
       for (let k = 0; k < 3; k++) el(stars, "span", best && k < best.stars ? "won" : "", "★");
-      if (best) box.title = `${RIFTS[id].counts} ${best.score}`;
+      if (best) box.title = countText(id, best.score);
     }
   }
 

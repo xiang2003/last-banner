@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Shot } from "../content/rifts";
+import type { Panorama } from "../game/rift/world";
 import { SIGN_LAYER } from "./signLayer";
 import { atLeastOne, viewHeightFor } from "./viewFit";
 
@@ -29,6 +30,9 @@ export class FollowCamera {
   private viewHeight: number;
   /** The scene is looked at like this for now (null: as the battlefield is). */
   private shot: Shot | null = null;
+  /** It has drawn back so far to have something large in the picture (null: it has not). */
+  private panorama: Panorama | null = null;
+  private drawn = 0;
   private width = 16;
   private height = 9;
   private shakeX = 0;
@@ -60,14 +64,28 @@ export class FollowCamera {
     this.setViewport(this.width, this.height);
   }
 
+  /** Draw back as far as `panorama` says, or be as near as ever. */
+  drawBack(panorama: Panorama | null): void {
+    const share = panorama?.share ?? 0;
+    if (share === this.drawn) return;
+    this.drawn = share;
+    this.panorama = panorama;
+    this.setViewport(this.width, this.height);
+  }
+
   setViewport(rawWidth: number, rawHeight: number): void {
     // A viewport with no size must not put NaN into the projection.
     const width = (this.width = atLeastOne(rawWidth));
     const height = (this.height = atLeastOne(rawHeight));
-    const { shot } = this;
+    const { shot, panorama } = this;
     this.viewHeight = shot
       ? Math.max(shot.tall, (shot.across * height) / width)
       : viewHeightFor(width / height, this.baseHeight, this.pitchDeg);
+    if (panorama) {
+      const { share, wide, deep } = panorama;
+      const all = Math.max(this.viewHeight, deep * this.sinPitch, (wide * height) / width);
+      this.viewHeight += (all - this.viewHeight) * THREE.MathUtils.smoothstep(share, 0, 1);
+    }
     const halfH = this.viewHeight / 2;
     const halfW = (halfH * width) / height;
     this.camera.left = -halfW;

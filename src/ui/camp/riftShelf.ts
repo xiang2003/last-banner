@@ -1,6 +1,6 @@
 import { MENU_ICONS } from "../../content/menuIcons";
 import { RIFT_ICONS } from "../../content/riftIcons";
-import { RIFT_IDS, RIFTS, type RiftId } from "../../content/rifts";
+import { countText, RIFT_IDS, RIFTS, type RiftId } from "../../content/rifts";
 import { RIFT_TALES } from "../../content/riftTales";
 import type { Progress, RiftBest } from "../../meta/Progress";
 import { artImage, chip } from "../art";
@@ -17,7 +17,7 @@ export function riftExhibits({ data }: Progress, unknown: (id: string, hint: str
 }
 
 function riftTile(id: RiftId, { stars, score }: RiftBest): Exhibit {
-  const { name, goal, counts } = RIFTS[id];
+  const { name, goal } = RIFTS[id];
   const tale = RIFT_TALES[id];
   const picture = (face: HTMLElement) => face.append(artImage(RIFT_ICONS[id], "camp-icon"));
   return {
@@ -30,7 +30,7 @@ function riftTile(id: RiftId, { stars, score }: RiftBest): Exhibit {
     describe: (panel) => {
       heading(panel, name, `異界裂縫・${"★".repeat(stars)}${"☆".repeat(3 - stars)}`, picture);
       const chips = el(panel, "div", "camp-chips");
-      chip(chips, RIFT_ICONS[id], `${counts} ${score}`, "最好的一次");
+      chip(chips, RIFT_ICONS[id], countText(id, score), "最好的一次");
       el(panel, "div", "camp-text", goal);
       if (tale) el(panel, "div", "camp-text riddle", `「${tale}」`);
     },

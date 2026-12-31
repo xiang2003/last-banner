@@ -19,7 +19,7 @@ import { BLACK_FLAG, GUARD_SHIELD, MENU_ICONS, recoloured } from "../content/men
 import { HORSESHOE } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
 import { BAG_ICON, FAN_ICON, PLOY_ICONS } from "../content/ployIcons";
-import { LIFE_SIGN, RIFT_ICON, RIFT_ICONS, TURNED_SIGN } from "../content/riftIcons";
+import { CRANE_UP, DRAGON_HEAD, LIFE_SIGN, RIFT_ICON, RIFT_ICONS, TURNED_SIGN } from "../content/riftIcons";
 import { RIVAL_ICON } from "../content/rivals";
 import { KEG_ICON } from "../content/sapper";
 import { SCHOOL_ICONS } from "../content/schoolIcons";
@@ -39,6 +39,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.5.0",
+    date: "2026-12-31",
+    name: "水墨江山",
+    news: [
+      { art: RIFT_ICONS.ink, text: "第十一個異界：你就是筆，繞一圈回來，圈住的整片畫滿" },
+      { art: DRAGON_HEAD, text: "畫得夠多，白鶴、墨龍和紅日都會來幫忙" },
+      { art: CRANE_UP, text: "畫好的江山會原樣裱進這一局的繪卷" },
+    ],
+  },
   {
     version: "2.4.0",
     date: "2026-12-31",

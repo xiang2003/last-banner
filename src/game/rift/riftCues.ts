@@ -60,4 +60,18 @@ export type RiftCue =
   | "drumMiss"
   | "drumHold"
   | "drumCall"
-  | "drumRoll";
+  | "drumRoll"
+  /** 水墨江山: the brush goes over white paper; what it went round is painted (size = how wide, value = how
+   * many cells); one who was in there is a splash of colour (value = which); one the hero ran into spills
+   * (size = how wide); one has washed so much that nothing is left of it, or the sun dries it. */
+  | "scrollStroke"
+  | "scrollFill"
+  | "scrollBloom"
+  | "scrollSpill"
+  | "scrollGone"
+  /** With the stars the picture comes to life: cranes, a dragon, the sun. */
+  | "scrollCranes"
+  | "scrollDragon"
+  | "scrollSun"
+  /** The brush is laid down, and the picture gets its seal (value = how much of it there is, %). */
+  | "scrollSeal";

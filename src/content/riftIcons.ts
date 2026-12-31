@@ -238,6 +238,23 @@ export const RIFT_ICONS: Readonly<Record<RiftId, PixelArt>> = {
       b: 0xa87040,
     },
   },
+  // A sheet of paper with hills of ink and a red sun, and the brush over it.
+  ink: {
+    rows: [
+      ".........kb",
+      "kkkkkkkkbbk",
+      "kwwwwwwbbwk",
+      "kwrrwwsswwk",
+      "kwrrwwsdwwk",
+      "kwwwwddwwwk",
+      "kwwddwwwdwk",
+      "kwddddwdddk",
+      "kdddddddddk",
+      "kwssswwsswk",
+      "kkkkkkkkkkk",
+    ],
+    palette: { k: OUTLINE, w: 0xf6efdc, r: 0xd8402c, d: 0x2c3440, s: 0x8a97a4, b: 0xb07a44 },
+  },
 };
 
 /** The signs over the gates of 八陣圖: a sprout, a skull, and what is on the back of both. */
@@ -288,4 +305,93 @@ export const TURNED_SIGN: PixelArt = {
     "...kkkkk...",
   ],
   palette: { k: OUTLINE, w: 0xf0ecdc, d: 0x2c3a44 },
+};
+
+/** 水墨江山: a crane with its wings up, and with them down. */
+export const CRANE_UP: PixelArt = {
+  rows: [
+    "......kk..............",
+    ".....kwwkk............",
+    ".....kwwwwkk..........",
+    "......kwwwwwk.........",
+    "......kswwwwwk....rk..",
+    ".......kswwwwwk..kwwyy",
+    "kk......kswwwwwkkwk...",
+    ".kkk...kkwwwwwwwwk....",
+    "..kwwwwwwwwwwwwkk.....",
+    "lllkkwwwwwwwkkk.......",
+    "....lkkkkkkk..........",
+  ],
+  palette: { k: 0x1c2036, w: 0xfcfaf2, s: 0xc4ccdc, r: 0xe0522c, y: 0xe8b84a, l: 0x4a4458 },
+};
+
+/** And down. */
+export const CRANE_DOWN: PixelArt = {
+  rows: [
+    "..................rk..",
+    ".................kwwyy",
+    "kk......kkkkkkk.kwk...",
+    ".kkk..kkwwwwwwwkwk....",
+    "..kwwwwwwwwwwwwwk.....",
+    "lllkkwwwwwwwwwkk......",
+    "....lkkwwwwwwk........",
+    "......kswwwwwk........",
+    ".....kswwwwwk.........",
+    ".....kwwwwkk..........",
+    "......kkkk............",
+  ],
+  palette: { k: 0x1c2036, w: 0xfcfaf2, s: 0xc4ccdc, r: 0xe0522c, y: 0xe8b84a, l: 0x4a4458 },
+};
+
+/** The dragon from above: its head (it looks to the right), and a stretch of its back. */
+export const DRAGON_HEAD: PixelArt = {
+  rows: [
+    "......gg...........",
+    "...ggggk...........",
+    ".oookkkkkk.....g...",
+    "oooobbbbbbkk..g....",
+    ".oobbttbbbbbkkg....",
+    "oobbtttbbwekbbkk...",
+    ".obbttttbbkkbbbbkk.",
+    "oobbttttbbbbbttbbwk",
+    ".obbttttbbkkbbbbkk.",
+    "oobbtttbbwekbbkk...",
+    ".oobbttbbbbbkkg....",
+    "oooobbbbbbkk..g....",
+    ".oookkkkkk.....g...",
+    "...ggggk...........",
+    "......gg...........",
+  ],
+  palette: { k: 0x141a3a, b: 0x2c4c9a, t: 0x5cb4c8, g: 0xf0c050, o: 0xe07a30, w: 0xffffff, e: 0x141a3a },
+};
+
+/** A stretch of its back; it goes on and on. */
+export const DRAGON_BODY: PixelArt = {
+  rows: [
+    "kkkkkkkkkkkkkkkk",
+    "ddbkddbkddbkddbk",
+    "bbtbbbtbbbtbbbtb",
+    "ttttbtttbtttbttt",
+    "gggogggogggogggo",
+    "ttttbtttbtttbttt",
+    "bbtbbbtbbbtbbbtb",
+    "ddbkddbkddbkddbk",
+    "kkkkkkkkkkkkkkkk",
+  ],
+  palette: { k: 0x141a3a, d: 0x243c80, b: 0x2c4c9a, t: 0x5cb4c8, g: 0xf0c050, o: 0xe07a30 },
+};
+
+/** One of its four claws, stretched out. */
+export const DRAGON_CLAW: PixelArt = {
+  rows: [
+    "g..g..g..",
+    "gk.gk.gk.",
+    ".kbkbkbk.",
+    "..kbtbk..",
+    "...kbtk..",
+    "....kbbk.",
+    "....kbtk.",
+    "...kbbk..",
+  ],
+  palette: { k: 0x141a3a, b: 0x2c4c9a, t: 0x5cb4c8, g: 0xf0c050 },
 };

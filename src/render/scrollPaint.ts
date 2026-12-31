@@ -131,6 +131,27 @@ export function sceneFrame(
   };
 }
 
+/**
+ * All of something that is `wide` × `high` dots about the middle of a picture (as far as it shows it): which part
+ * that is, and how large it goes into a scene.
+ */
+export function wholeFrame(
+  picture: { width: number; height: number },
+  wide: number,
+  high: number,
+): { x: number; y: number; width: number; height: number; to: { width: number; height: number } } {
+  const width = Math.min(picture.width, Math.round(wide));
+  const height = Math.min(picture.height, Math.round(high));
+  const k = Math.min(1, SCENE.width / width, SCENE.height / height);
+  return {
+    x: Math.round((picture.width - width) / 2),
+    y: Math.round((picture.height - height) / 2),
+    width,
+    height,
+    to: { width: Math.round(width * k), height: Math.round(height * k) },
+  };
+}
+
 /** `text` from the top down, a character under the other. */
 function column(ctx: Ctx, text: string, x: number, y: number, size: number, colour = INK): void {
   ctx.font = `${size}px ${getComputedStyle(document.getElementById("app")!).getPropertyValue("--ui-title")}`;

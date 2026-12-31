@@ -9,6 +9,8 @@ export interface MomentDef {
   says: (who: string) => string;
   /** The picture is of the place it happened at, and not of the hero. */
   there?: true;
+  /** It is of a picture somebody has painted: all of that, and as it is. */
+  whole?: true;
 }
 
 export const MOMENTS = {
@@ -22,6 +24,7 @@ export const MOMENTS = {
   steed: { weight: 86, after: 1, there: true, says: (who) => `${who}來接` },
   colossus: { weight: 92, after: 1.1, there: true, says: (who) => `萬軍化身${who}` },
   rift: { weight: 88, after: 7, says: (who) => `走進${who}` },
+  painted: { weight: 91, after: 2.1, whole: true, says: (share) => `畫成江山${share}` },
   omen: { weight: 60, after: 3.5, says: (who) => `天降${who}` },
   ploy: { weight: 73, after: 0.25, says: (who) => `識破${who}` },
   fusion: { weight: 72, after: 2.5, says: (who) => `悟得${who}` },
@@ -105,6 +108,13 @@ export function inWords(n: number): string {
   const words = (high > 0 ? `${inWords(high)}萬` : "") + zero + small(low);
   // (Ten is 十, not 一十, where nothing stands before it.)
   return words.startsWith("一十") ? words.slice(1) : words;
+}
+
+/** A share (%) as one says it: 80 → 八成, 77 → 七成五. */
+export function shareInWords(share: number): string {
+  const whole = Math.floor(share / 10);
+  if (whole === 0) return "半成";
+  return `${inWords(whole)}成${share % 10 >= 5 ? "五" : ""}`;
 }
 
 /** 200 → 三分二十秒, 241 → 四分零一秒. */

@@ -3,6 +3,7 @@ import { ANIM, type Heading } from "../EnemySwarm";
 import { Chess } from "./Chess";
 import { Drums } from "./Drums";
 import { Gates } from "./Gates";
+import { Ink } from "./Ink";
 import { Maze } from "./Maze";
 import { Overlord } from "./Overlord";
 import { Puppets } from "./Puppets";
@@ -283,6 +284,7 @@ const WORLDS: Readonly<Record<RiftId, new () => World>> = {
   gates: Gates,
   puppets: Puppets,
   drums: Drums,
+  ink: Ink,
 };
 
 export const createWorld = (id: RiftId): World => new WORLDS[id]();

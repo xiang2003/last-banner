@@ -33,6 +33,15 @@ export interface Spot {
   z: number;
 }
 
+/** How far the camera has drawn back to have all of something in the picture (0–1), and how large that is (m). */
+export interface Panorama {
+  share: number;
+  wide: number;
+  deep: number;
+  /** So much at each edge is only air round it: not worth having in a picture of it. */
+  bare: number;
+}
+
 /** The rules of one world. */
 export interface World {
   /** How wide the hero is in there for those it squeezes aside (m), if not as anywhere behind a rift. */
@@ -46,6 +55,10 @@ export interface World {
   press?(): void;
   /** Where the picture's middle rests, if it does not go along with the hero. */
   readonly eye?: Spot;
+  /** And whether it is to show more than usual. */
+  readonly panorama?: Panorama;
+  /** The last seconds of a visit are only there to look at what was made: the clock does not count them. */
+  readonly epilogue?: number;
   /** What the HUD says in place of the count, where something else matters more in there. */
   tally?(): string;
   /** Where a player would run now; null: to where they stand thickest. */

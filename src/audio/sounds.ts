@@ -1375,6 +1375,77 @@ export const SOUNDS = {
     0,
   ),
 
+  // 水墨江山: the brush over paper; strings that run up as a picture fills (the larger, the higher), and one of them
+  // for each flower; water spilt, and a drop of it that dries; cranes, a dragon's breath, the sun, and the seal.
+  scrollBrush: sfx(0.3, 2, 0.26, (v) =>
+    noise(v, { filter: "bandpass", freq: 1300, to: 2600, q: 0.9, attack: 0.05, decay: 0.2, gain: 0.03 }),
+  ),
+  scrollFill: sfx(1.1, 2, 0.15, (v) => {
+    [293.7, 392, 440, 523.3, 587.3, 784].forEach((freq, k) => pluck(v, freq, k * 0.055, 0.12 - k * 0.008));
+    noise(v, { filter: "bandpass", freq: 700, to: 2800, q: 0.8, attack: 0.1, decay: 0.45, gain: 0.05 });
+  }),
+  scrollBloom: sfx(
+    0.7,
+    3,
+    0.05,
+    (v) => {
+      pluck(v, 523.3, 0, 0.13);
+      pluck(v, 1046.5, 0.07, 0.06);
+    },
+    0,
+  ),
+  scrollSpill: sfx(0.5, 2, 0.15, (v) => {
+    noise(v, { filter: "lowpass", freq: 1700, to: 320, decay: 0.26, gain: 0.2 });
+    tone(v, { type: "sine", freq: 460, to: 130, decay: 0.2, gain: 0.14 });
+  }),
+  scrollDrip: sfx(0.14, 3, 0.08, (v) =>
+    tone(v, { type: "sine", freq: 700, to: 1250, decay: 0.06, gain: 0.045 }),
+  ),
+  scrollCrane: sfx(1, 1, 0.5, (v) => {
+    for (const [at, freq] of [
+      [0, 760],
+      [0.24, 880],
+      [0.44, 820],
+    ]) {
+      tone(v, {
+        type: "sawtooth",
+        freq,
+        to: freq * 1.16,
+        at,
+        attack: 0.03,
+        decay: 0.17,
+        gain: 0.045,
+        lowpass: 2600,
+      });
+      noise(v, { filter: "bandpass", freq: 1900, q: 3, at, attack: 0.03, decay: 0.12, gain: 0.03 });
+    }
+  }),
+  scrollDragon: sfx(1.8, 1, 0.8, (v) => {
+    noise(v, { filter: "bandpass", freq: 260, to: 1200, q: 1, attack: 0.35, decay: 1, gain: 0.18 });
+    tone(v, { type: "sawtooth", freq: 73.4, to: 110, attack: 0.25, decay: 1.1, gain: 0.1, lowpass: 520 });
+    [293.7, 440, 587.3].forEach((freq, k) => pluck(v, freq, 0.15 + k * 0.12, 0.09));
+  }),
+  scrollSun: sfx(2, 1, 1, (v) => {
+    tone(v, { type: "sine", freq: 196, to: 193, attack: 0.01, decay: 1.7, gain: 0.2 });
+    tone(v, { type: "sine", freq: 294, to: 290, attack: 0.01, decay: 1.3, gain: 0.1 });
+    arpeggio(v, "sine", [784, 987.8, 1174.7, 1568], 0.09, 0.7, 0.05);
+  }),
+  scrollSeal: sfx(
+    2.4,
+    1,
+    0.5,
+    (v) => {
+      // (The camera draws back first.)
+      const at = 1.3;
+      tone(v, { type: "sine", freq: 150, to: 52, at, decay: 0.2, gain: 0.5 });
+      noise(v, { filter: "lowpass", freq: 1500, to: 200, at, decay: 0.07, gain: 0.3 });
+      tone(v, { type: "triangle", freq: 640, to: 420, at, decay: 0.05, gain: 0.12 });
+      pluck(v, 293.7, at + 0.16, 0.1);
+      pluck(v, 587.3, at + 0.3, 0.08);
+    },
+    0,
+  ),
+
   // 萬軍化身: the army called together, the giant's coming, its blows, and its end.
   colossusCall: sfx(
     0.9,

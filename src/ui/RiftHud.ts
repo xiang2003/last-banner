@@ -1,8 +1,10 @@
 import { RIFT_ICONS } from "../content/riftIcons";
-import { RIFT, RIFTS, type RiftId } from "../content/rifts";
+import { countText, RIFT, RIFTS, type RiftId } from "../content/rifts";
+import { Ink } from "../game/rift/Ink";
 import type { Session } from "../game/Session";
 import { drawPixelArt } from "../render/markers";
 import { clock, el } from "./dom";
+import { InkSheet } from "./InkSheet";
 
 const icons = new Map<RiftId, string>();
 
@@ -32,6 +34,8 @@ export class RiftHud {
   private readonly noticeIcon: HTMLImageElement;
   private readonly name: HTMLDivElement;
   private readonly goal: HTMLDivElement;
+  /** 水墨江山 shows how much of the picture there is (made when it is first needed). */
+  private sheet: InkSheet | null = null;
   private shown: RiftId | null = null;
   private words = false;
   private won = -1;
@@ -70,10 +74,10 @@ export class RiftHud {
     }
     const words = id !== null && rift.clock < WORDS_FOR;
     if (words !== this.words) this.notice.classList.toggle("show", (this.words = words));
+    if (id !== "ink") this.sheet?.canvas.classList.remove("show");
     if (!id) return;
-    const { counts, marks } = RIFTS[id];
-    const next = marks[rift.stars];
-    const said = next ? `${counts} ${rift.score}/${next}` : `${counts} ${rift.score}`;
+    const next = RIFTS[id].marks[rift.stars];
+    const said = countText(id, next ? `${rift.score}/${next}` : rift.score);
     const count = rift.world?.tally?.() ?? said;
     if (this.count.textContent !== count) this.count.textContent = count;
     if (rift.stars !== this.won) {
@@ -82,7 +86,16 @@ export class RiftHud {
     }
     const time = clock(Math.ceil(rift.left));
     if (this.time.textContent !== time) this.time.textContent = time;
-    this.fill.style.transform = `scaleX(${(rift.left / RIFT.seconds).toFixed(3)})`;
+    const all = RIFT.seconds - (rift.world?.epilogue ?? 0);
+    this.fill.style.transform = `scaleX(${(rift.left / all).toFixed(3)})`;
+    if (rift.world instanceof Ink) this.unroll(rift.world);
+  }
+
+  /** The sheet as a whole, under the count (there is no need for it once all of it is in the picture). */
+  private unroll(world: Ink): void {
+    if (!this.sheet) this.chip.after((this.sheet = new InkSheet()).canvas);
+    this.sheet.update(world);
+    this.sheet.canvas.classList.toggle("show", world.doneAt < 0);
   }
 
   private dress(id: RiftId): void {

@@ -20,6 +20,7 @@ const RIFT_TONES: Readonly<Record<RiftId, Tone>> = {
   gates: TONES.wind,
   puppets: TONES.holy,
   drums: TONES.fire,
+  ink: TONES.steel,
 };
 const toneAt = (index: number) => RIFT_TONES[RIFT_IDS[Math.round(index) % RIFT_IDS.length]];
 
@@ -94,6 +95,38 @@ const DULL = sparkLook({
   life: 0.4,
   size: 0.24,
   endSize: 0.4,
+});
+/** Drops of ink, of colour and of water. */
+const INK_DROPS = sparkLook({
+  shape: SPARK.chip,
+  color: 0x2a3058,
+  endColor: 0x10142c,
+  life: 0.42,
+  size: 0.18,
+  endSize: 0.07,
+  gravity: 12,
+  solid: true,
+});
+const PETALS = [0xf6c04a, 0x5aa4f0, 0xb084f0, 0x4ccaa0].map((color) =>
+  sparkLook({
+    color,
+    endColor: 0xfff6e0,
+    life: 0.75,
+    size: 0.24,
+    endSize: 0.1,
+    gravity: 5,
+    solid: true,
+    spin: 3,
+  }),
+);
+const WATER = sparkLook({
+  shape: SPARK.puff,
+  color: 0xc8dcf0,
+  endColor: 0x8ca4c4,
+  life: 0.5,
+  size: 0.24,
+  endSize: 0.5,
+  gravity: 3,
 });
 const EMBER = sparkLook({ color: 0xecc8ff, endColor: 0x6b2cc0, life: 0.6, size: 0.18, endSize: 0.04 });
 
@@ -356,6 +389,66 @@ export const RIFT_SPECTACLES: Record<RiftCue, Spectacle> = {
     play(fx, x, z) {
       fx.mark(MARK.shock, x, z, 7, 0.5, TONES.fire, { from: 0.6, param: 0.04, alpha: 0.45 });
     },
+  },
+  scrollStroke: {
+    most: 1,
+    play(fx, x, z) {
+      if (Math.random() < 0.3) fx.burst(INK_DROPS, 1, x, 0.1, z, 1.6, 1.6);
+    },
+  },
+  scrollFill: {
+    play(fx, x, z, r) {
+      const wide = Math.min(9, r * 1.25);
+      fx.mark(MARK.shock, x, z, wide, 0.55, TONES.holy, { from: 0.15, param: 0.05, alpha: 0.7 });
+      fx.rise(GLITTER, Math.min(26, 5 + Math.round(r * 3)), x, z, r * 0.8, 1.7, 0.4);
+    },
+  },
+  scrollBloom: {
+    most: 5,
+    play(fx, x, z, r, which) {
+      fx.mark(MARK.shock, x, z, r * 1.2, 0.4, TONES.holy, { from: 0.2, param: 0.12, alpha: 0.75 });
+      fx.burst(
+        PETALS[(Math.round(Math.abs(which)) + PETALS.length - 1) % PETALS.length],
+        16,
+        x,
+        0.5,
+        z,
+        3.6,
+        4,
+      );
+    },
+  },
+  scrollSpill: {
+    play(fx, x, z, r) {
+      fx.mark(MARK.shock, x, z, r * 1.3, 0.4, TONES.frost, { from: 0.2, param: 0.14, alpha: 0.8 });
+      fx.burst(WATER, 9, x, 0.4, z, 3, 2.6);
+      fx.burst(INK_DROPS, 7, x, 0.4, z, 3, 3.4);
+    },
+  },
+  scrollGone: {
+    most: 4,
+    play(fx, x, z) {
+      fx.rise(WATER, 5, x, z, 0.4, 1.3, 0.2);
+    },
+  },
+  scrollCranes: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 6, 0.7, TONES.frost, { from: 0.1, param: 0.05, alpha: 0.5 });
+    },
+  },
+  scrollDragon: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 7, 0.8, TONES.storm, { from: 0.1, param: 0.06, alpha: 0.6 });
+      fx.spiral(WISPS, 16, x, z, 2.4, 0.5, 2.4, 1.6, 0.3, 2);
+    },
+  },
+  scrollSun: {
+    play(fx, x, z) {
+      fx.mark(MARK.rays, x, z, 6, 0.9, TONES.holy, { alpha: 0.35 });
+    },
+  },
+  scrollSeal: {
+    play() {},
   },
   riftBlow: {
     play(fx, x, z) {

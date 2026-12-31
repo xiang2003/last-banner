@@ -8,7 +8,17 @@ import type { StageLook } from "./stages";
  * render/RiftView.
  */
 export type RiftId =
-  "lilliput" | "hunt" | "dream" | "snowball" | "chess" | "maze" | "overlord" | "gates" | "puppets" | "drums";
+  | "lilliput"
+  | "hunt"
+  | "dream"
+  | "snowball"
+  | "chess"
+  | "maze"
+  | "overlord"
+  | "gates"
+  | "puppets"
+  | "drums"
+  | "ink";
 
 export const RIFT = {
   /** When it tears open (s), give or take `jitter`; in endless mode again after so long. */
@@ -42,8 +52,9 @@ export interface RiftDef {
   name: string;
   /** What to do there, in a line. */
   goal: string;
-  /** What is counted: 「踩扁 123」. */
+  /** What is counted: 「踩扁 123」, and in what, if not in heads. */
   counts: string;
+  unit?: string;
   /** So many of them for each of the three stars. */
   marks: readonly [number, number, number];
   look: StageLook;
@@ -312,9 +323,72 @@ export const RIFTS: Readonly<Record<RiftId, RiftDef>> = {
     scenery: { kinds: [], grade: { desaturate: 0, tint: [1, 1, 1] }, clearRadius: 4 },
     hush: true,
   },
+  ink: {
+    name: "水墨江山",
+    goal: "你就是筆！繞一圈回來，圈住的整片畫滿",
+    counts: "畫成",
+    unit: "%",
+    marks: [20, 50, 75],
+    look: {
+      sky: 0x241a1c,
+      ambient: [0xffffff, 0xd8d0c4],
+      sun: 0xfff4e2,
+      // The table the paper lies on.
+      floor: ["#33221f", "#2d1e1c", "#3a2824", "#271a19", "#40302a"],
+      specks: ["#4a352e", "#1f1514"],
+      stones: null,
+    },
+    scenery: { kinds: [], grade: { desaturate: 0, tint: [1, 1, 1] }, clearRadius: 4 },
+  },
 };
 
 export const RIFT_IDS = Object.keys(RIFTS) as RiftId[];
+
+/** What was counted in there, in words: 「踩扁 123」, 「畫成 47%」. */
+export const countText = (id: RiftId, score: number | string): string =>
+  `${RIFTS[id].counts} ${score}${RIFTS[id].unit ?? ""}`;
+
+/** 水墨江山: a sheet of paper, cell by cell; the hero is the brush, and whatever its stroke goes round is painted. */
+export const INK = {
+  /** So many cells across and deep, each so wide (m); the hero keeps this far from the edge (m). */
+  wide: 54,
+  deep: 38,
+  cell: 0.5,
+  edge: 0.4,
+  /** How far the brush paints to each side (m), and how wide a patch there is to begin with. */
+  brush: 0.9,
+  first: 2.4,
+  /** A stroke that comes back upon itself is closed, if what it meets is so old (s). */
+  crosses: 0.9,
+  /** What has been gone round is painted from the brush outward (m/s). */
+  spreads: 24,
+  /** Those who wash it away: so many at first and at most, one more every so often (s), from the edge but never so
+   * near to the hero (m); their pace (m/s), the track they leave (m to each side), and the cells one can wash. */
+  washers: { first: 3, most: 6, every: 2.6, off: 6, pace: 1.3, wide: 0.5, holds: 46 },
+  /** Wet ink draws so many of them, if there is this much of it (cells). */
+  thirst: 0.45,
+  fresh: 12,
+  /** One who was gone round becomes a splash of colour (m), which nobody washes away. */
+  splash: 1.9,
+  hues: 4,
+  /** Run into, one spills (m), and the brush is of no use for a while (s). */
+  touch: 0.72,
+  spill: 1.6,
+  dry: 0.7,
+  /** ★ cranes: so many, each in a lane of its own (m apart) from edge to edge (m/s), painting to each side (m). */
+  cranes: { many: 3, apart: 3.2, speed: 9.5, wide: 0.6, from: 3 },
+  /** ★★ a dragon swims through what is still white (m/s, rad/s), and paints this wide (m), for so long (s). */
+  dragon: { speed: 9, turns: 3.6, wide: 1.2, seconds: 5.5, sways: 0.7, joints: 15, joint: 0.62 },
+  /**
+   * At the end the brush is laid down, and for so long (s) all of the picture is in sight, with so much around it
+   * (m), of which so much is only bare ground.
+   */
+  shows: 2.7,
+  around: 2.2,
+  bare: 0.7,
+  /** The bot: loops of so many metres to a side, how it shies from long ones (a second), and how near is there (m). */
+  bot: { sides: [2.6, 12] as readonly [number, number], tries: 46, shies: 0.055, near: 0.45 },
+} as const;
 
 /** 鼓陣: five drums, one in the middle and one in each direction, and a crowd that hops to their beat. */
 export const DRUMS = {
