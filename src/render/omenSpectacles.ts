@@ -26,6 +26,9 @@ const OMEN_TONES: Readonly<Record<OmenId, Tone>> = {
   statues: TONES.holy,
   lava: TONES.fire,
   ball: TONES.earth,
+  dominoes: TONES.steel,
+  yinyang: TONES.holy,
+  bubbles: TONES.frost,
 };
 
 /** The light of the omen at `index` in OMEN_IDS. */
@@ -38,6 +41,35 @@ const RUBBLE = sparkLook({
   size: 0.17,
   gravity: 14,
   solid: true,
+});
+/** Bits of bone off a tile. */
+const CHIPS = sparkLook({
+  shape: SPARK.chip,
+  color: 0xf0e8d0,
+  endColor: 0x9a8e74,
+  life: 0.55,
+  size: 0.2,
+  gravity: 13,
+  solid: true,
+});
+/** Shreds of light. */
+const TEAR = sparkLook({
+  shape: SPARK.streak,
+  color: 0xf4fffc,
+  endColor: 0x6ad0c8,
+  life: 0.32,
+  size: 0.34,
+  drag: 3,
+});
+const FOAM = sparkLook({
+  shape: SPARK.bubble,
+  color: 0xe8fcff,
+  endColor: 0x9cc8ff,
+  life: 0.6,
+  size: 0.26,
+  endSize: 0.12,
+  gravity: 2.5,
+  drag: 2,
 });
 const DUST = sparkLook({
   shape: SPARK.puff,
@@ -362,6 +394,64 @@ export const OMEN_SPECTACLES: Record<OmenCue, Spectacle> = {
     play(fx, x, z, force) {
       fx.mark(MARK.shock, x, z, 0.6 + 0.5 * force, 0.2, TONES.holy, { from: 0.3, param: 0.2 });
       fx.burst(STARS, 2 + 3 * force, x, 0.8, z, 4, 3);
+    },
+  },
+  omenTile: {
+    most: 5,
+    play(fx, x, z, _size, place) {
+      // The further the row, the wider the slab's thud and the more of it chips off.
+      const far = Math.min(1, place / 12);
+      fx.mark(MARK.shock, x, z, 0.7 + 0.7 * far, 0.24, far < 1 ? TONES.steel : TONES.holy, {
+        from: 0.35,
+        param: 0.18,
+        alpha: 0.5 + 0.4 * far,
+      });
+      fx.burst(DUST, 3, x, 0.2, z, 2.4, 0.9);
+      fx.burst(CHIPS, 2 + 4 * far, x, 0.7, z, 3.6, 3.2);
+    },
+  },
+  omenHalf: {
+    play(fx, x, z, eye, dark) {
+      const tone = eye > 0 ? TONES.heal : dark > 0 ? TONES.comet : TONES.holy;
+      fx.mark(MARK.shock, x, z, 1.7, 0.4, tone, { from: 0.35, param: 0.14, alpha: 0.9 });
+      fx.rim(
+        sparkLook({ shape: SPARK.dot, color: tone.bright, life: 0.5, size: 0.14 }),
+        10,
+        x,
+        z,
+        0.8,
+        1.4,
+        1.2,
+      );
+    },
+  },
+  omenTorn: {
+    most: 6,
+    play(fx, x, z, _size, sign) {
+      const tone = sign > 0 ? TONES.holy : TONES.comet;
+      fx.mark(MARK.glow, x, z, 0.8, 0.22, tone, { alpha: 0.7 });
+      // Torn in two: one half up, one half down the line.
+      const a = random() * TAU;
+      for (const way of [0, Math.PI])
+        for (let k = 0; k < 4; k++) {
+          const v = 2 + k * 1.3;
+          fx.spark(TEAR, x, 0.7, z, Math.cos(a + way) * v, 1.2, Math.sin(a + way) * v);
+        }
+    },
+  },
+  omenBubble: {
+    most: 5,
+    play(fx, x, z, wide) {
+      fx.mark(MARK.shock, x, z, wide, 0.25, TONES.frost, { from: 0.5, param: 0.12, alpha: 0.6 });
+      fx.rim(FOAM, 6, x, z, wide * 0.8, 0.8, 1.4);
+    },
+  },
+  omenPop: {
+    most: 5,
+    play(fx, x, z, wide, ours) {
+      const tone = ours > 0 ? TONES.frost : TONES.murk;
+      fx.mark(MARK.shock, x, z, wide * (ours > 0 ? 1.9 : 1.3), 0.28, tone, { from: 0.45, param: 0.14 });
+      fx.burst(FOAM, ours > 0 ? 12 : 6, x, 1.1, z, 4.4, 2.4);
     },
   },
   omenRam: {

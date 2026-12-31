@@ -1,6 +1,9 @@
 import type { OmenCue } from "../game/omens/omenCues";
 import type { CueResponse } from "./responses";
 
+/** A pentatonic scale, in semitones. */
+const TILES = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+
 /** How the moments of 天降異象 are felt; spread into RESPONSES. Nothing shakes the picture. */
 export const OMEN_RESPONSES: Partial<Record<OmenCue, CueResponse>> = {
   omenComing: { sound: "omenComing" },
@@ -28,4 +31,10 @@ export const OMEN_RESPONSES: Partial<Record<OmenCue, CueResponse>> = {
   omenKick: { sound: "omenKick" },
   omenBounce: { sound: "omenBounce" },
   omenBowl: { sound: "omenBounce" },
+  // (Every tile of a row clacks a step higher, up to two octaves.)
+  omenTile: { sound: "omenTile", tune: (place) => TILES[Math.min(TILES.length, place) - 1] },
+  omenHalf: { sound: "omenHalf", tune: (dark) => (dark > 0 ? -7 : 0) },
+  omenTorn: { sound: "omenTorn" },
+  omenBubble: { sound: "omenBubble" },
+  omenPop: { sound: "omenPop", tune: (ours) => (ours > 0 ? 0 : -5) },
 };

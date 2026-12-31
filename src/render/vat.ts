@@ -148,7 +148,7 @@ export const VAT_ANIM_ATTRIBUTE = "aAnim";
 /**
  * Per-instance effects: x = 1 to loop the clip, 0 to hold its last frame, plus 2 × a tint (1 =
  * warded, gold; 2 = poisoned, green; 3 = roused, red; 4 = a shade, cold and pale; 5 = hard to make out;
- * 6 = asleep, still and dark; 7 = a figure of ink); y = flash until (s).
+ * 6 = asleep, still and dark; 7 = a figure of ink; 8 = of stone, stiff in its steps); y = flash until (s).
  */
 export const VAT_FX_ATTRIBUTE = "aFx";
 
@@ -192,6 +192,7 @@ int vatFrame() {
   float count = max(${VAT_ANIM_ATTRIBUTE}.y, 1.0);
   // (Whoever sleeps stands as it stood in the middle of a step.)
   if (${VAT_FX_ATTRIBUTE}.x > 11.5 && ${VAT_FX_ATTRIBUTE}.x < 13.5) local = floor(fract(${VAT_ANIM_ATTRIBUTE}.z * 7.31) * count);
+  if (${VAT_FX_ATTRIBUTE}.x > 15.5) local = floor(local / 6.0) * 6.0;
   float f = mod(${VAT_FX_ATTRIBUTE}.x, 2.0) > 0.5 ? mod(local, count) : min(local, count - 1.0);
   return int(${VAT_ANIM_ATTRIBUTE}.x + f);
 }`,
@@ -218,7 +219,8 @@ varying float vVatTint;`,
         "#include <emissivemap_fragment>",
         /* glsl */ `#include <emissivemap_fragment>
 if (vVatTint > 4.5 && vVatTint < 5.5 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard;
-if (vVatTint > 6.5) diffuseColor.rgb = vec3(0.035, 0.045, 0.09) + vec3(0.1, 0.12, 0.17) * dot(diffuseColor.rgb, vec3(0.6));
+if (vVatTint > 7.5) diffuseColor.rgb = vec3(0.56, 0.54, 0.5) * (0.3 + dot(diffuseColor.rgb, vec3(0.75)));
+else if (vVatTint > 6.5) diffuseColor.rgb = vec3(0.035, 0.045, 0.09) + vec3(0.1, 0.12, 0.17) * dot(diffuseColor.rgb, vec3(0.6));
 else if (vVatTint > 5.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.4))), 0.45) * vec3(0.5, 0.58, 0.86);
 if (vVatTint > 3.5 && vVatTint < 4.5) diffuseColor.rgb = vec3(0.3, 0.48, 0.72) * (0.08 + dot(diffuseColor.rgb, vec3(0.6)));
 totalEmissiveRadiance += vec3(0.85) * vVatFlash;

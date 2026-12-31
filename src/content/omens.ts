@@ -36,7 +36,10 @@ export type OmenId =
   | "echo"
   | "statues"
   | "lava"
-  | "ball";
+  | "ball"
+  | "dominoes"
+  | "yinyang"
+  | "bubbles";
 
 export interface OmenDef {
   name: string;
@@ -117,6 +120,22 @@ export const OMENS: Readonly<Record<OmenId, OmenDef>> = {
     name: "蹴鞠",
     text: "天上掉下一顆大鞠球：撞上去，就把它踢進敵群",
     advice: "別讓球停下來，敵人會踢回來；看到紅線就閃開",
+  },
+  // 萬物有形: the heavens give everything another shape.
+  dominoes: {
+    name: "骨牌",
+    text: "小兵化成石牌排隊走來，打起來很硬；倒下的會壓倒後一塊，越倒越重",
+    advice: "站在一列的盡頭，打倒最前面那塊",
+  },
+  yinyang: {
+    name: "陰陽",
+    text: "太極在腳下轉：陽面出手重，挨打也重；陰面全軍療傷，出手卻輕",
+    advice: "帶敵人跨過分界，他們會被撕開；魚眼裡只有好處",
+  },
+  bubbles: {
+    name: "泡影",
+    text: "被你打中的小兵不會倒下，而是裝進泡泡飄走；放著不管會氣沖沖掉出來",
+    advice: "跑去撞破泡泡，把裡面的敵人射進人群",
   },
 };
 
@@ -622,4 +641,84 @@ export const BALL = {
   width: 1.1,
   theirs: 17,
   hurt: 13,
+} as const;
+
+/** 骨牌. */
+export const DOMINOES = {
+  /** What gets through their stone of a blow. */
+  stone: 0.75,
+  /** Rows round the hero, how much they wind (radians a metre) and turn (radians a second). */
+  rows: 7,
+  winds: 0.12,
+  turns: 0.1,
+  /** How hard one steps aside into its row (1: as hard as it walks on), and how near (m) no longer. */
+  aside: 1.4,
+  near: 1.7,
+  /** Seconds a tile takes to come down, how far it reaches (m), how far to either side, and how much further
+   * (for each metre) the further off. */
+  falls: 0.11,
+  reach: 2.6,
+  wide: 0.5,
+  opens: 0.4,
+  /** What the first one does to the next, how much more every one after it, and at most. */
+  damage: 1.2,
+  more: 0.2,
+  most: 6,
+  /** With every so many in a row, so many crystals (`worth` XP each). */
+  great: 12,
+  gems: 6,
+  worth: 2,
+  /** Fallen tiles kept, and seconds they lie there. */
+  room: 256,
+  lies: 2.6,
+} as const;
+
+/** 陰陽. */
+export const YINYANG = {
+  /** How far its rim is from its middle, how wide its eyes are (m), and how fast it turns (radians a second). */
+  wide: 9,
+  eye: 1.6,
+  turns: 0.32,
+  /** It comes along once the hero is so far from its middle (m), so fast (m/s). */
+  slack: 5.5,
+  follows: 7,
+  /** What the hero's blows are worth in either half, and what the enemies' are in the light one. */
+  light: { might: 1.6, frail: 1.5 },
+  /** Shares of their full HP the hero and the soldiers get back in a second. */
+  dark: { might: 0.6, heals: 0.012, mends: 0.03 },
+  /** What it does to whoever gets from one half into the other, and seconds until it can again. */
+  tears: 1,
+  again: 1.5,
+} as const;
+
+/** 泡影. */
+export const BUBBLES = {
+  /** Bubbles at once, how many fit in one, how wide one is (m), and for each more in it. */
+  most: 24,
+  holds: 4,
+  wide: 0.95,
+  more: 0.16,
+  /** How high it floats (m), how fast it drifts (m/s), and seconds until it bursts by itself. */
+  high: 0.5,
+  drifts: 0.6,
+  lasts: 5,
+  /** Seconds before the hero can burst it, and how near they have to come (m from its skin). */
+  sets: 0.3,
+  touch: 0.3,
+  /** Seconds until the same one can be caught again. */
+  again: 2.5,
+  /** Out of a bubble nobody burst, they are angry so long, so much faster and stronger. */
+  angry: 4,
+  haste: 1.35,
+  might: 1.25,
+  /** Those who fly out of a burst one: how far (m), for how long, and how long they are dazed (s). */
+  far: 4.6,
+  air: 0.4,
+  daze: 0.6,
+  fliers: 64,
+  /** Where one comes down: how wide (m), what it does to the others and to itself, and how it pushes them. */
+  radius: 1.5,
+  damage: 1.5,
+  own: 1.2,
+  shove: 7,
 } as const;

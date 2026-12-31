@@ -290,6 +290,7 @@ renderer.setAnimationLoop
     - 時光殘影：`omens/echo.ts` 記下英雄兩秒內走過的路、打出的傷害（`guard`）和武器發出的提示（`Omen.heard`，由 `Session` 給武器的 `ctx.cues` 轉來），時間到就重播。
     - 兩者都用 `src/render/HeroDouble.ts` 複製英雄的模型，再由 `MirrorView.ts`、`EchoView.ts` 決定顏色與標記。`Omen.over` 讓異象可以提早結束。
     - 眾神的遊戲（木頭人、岩漿地板、蹴鞠）的畫面在 `src/render/GamesView.ts`：地上的眼睛和岩漿各是一個著色器平面，島的位置每幀以 uniform 傳入；`EnemySwarm.meek` 讓天眼底下誰也不咬人。
+    - 萬物有形（骨牌、陰陽、泡影）的畫面在 `src/render/ShapesView.ts`：立著和倒下的石牌是同一批 instance，點數寫在屬性裡；太極是一個著色器平面，和 `Yinyang.at()` 用同一條算式分陰陽；泡泡是面向鏡頭的圓片。`EnemySwarm.stony` 把小兵畫成石頭；`afloat` 是被舉在半空的高度，和 `away`（退出戰鬥）一起用，就看得到卻打不到。
   - 三十六計（敵方軍師）：
     - 規則：`src/content/ploys.ts`（文字、時間、數值）、`src/game/ploys/`：`Ploys` 負責排程、預告、進行與結局，每條計一個檔案（`Ploy` 介面：`start`、`update` 回傳識破／上當／沒理他，可選的 `guard` 決定打在誰身上只剩幾成、`shadows` 影子幾個、`straw` 是不是草人）；`Bags` 是錦囊。排程和天降異象共用 `src/game/Schedule.ts`。
     - 演戲的人：`PloyContext.troupe` 記著誰在演（`Ploys.acts`），`EnemyAI` 不讓他們出手；`castOf` 從戰場的兵種表挑出步兵、騎兵、重甲與精英，每個戰場用自己的人。`trap()` 是上當時的一擊，扣的比例固定，不受護甲與戰場影響，也殺不死人。

@@ -245,6 +245,64 @@ export const OMEN_ICONS: Readonly<Record<OmenId, PixelArt>> = {
     ],
     palette: { k: OUTLINE, l: 0xd08a48, h: 0xf0b878, d: 0xa8662e, e: 0xa8662e, r: 0x8c2c22, y: 0xffd36a },
   },
+  // A tile with three pips over two.
+  dominoes: {
+    rows: [
+      ".kkkkkkkkk.",
+      ".kwwwwwwsk.",
+      ".kwbwwwwsk.",
+      ".kwwwbwwsk.",
+      ".kwwwwwbsk.",
+      ".kwwwwwwsk.",
+      ".kkkkkkkkk.",
+      ".kwwwwwwsk.",
+      ".kwbwwwwsk.",
+      ".kwwwwwwsk.",
+      ".kwwwwwbsk.",
+      ".kssssssdk.",
+      ".kkkkkkkkk.",
+    ],
+    palette: { k: OUTLINE, w: 0xf6eeda, s: 0xc4b592, d: 0x94845f, b: 0x3a2c30 },
+  },
+  // The taiji.
+  yinyang: {
+    rows: [
+      "....kkkkk....",
+      "..kkwwwwwkk..",
+      ".kwwwwwwwwdk.",
+      ".kwwwddwwwdk.",
+      "kwwwwddwwwddk",
+      "kwwwwwwwwdddk",
+      "kwwwwwwwddddk",
+      "kwwwwdddddddk",
+      "kwwwdddwwdddk",
+      ".kwwdddwwddk.",
+      ".kwwdddddddk.",
+      "..kkdddddkk..",
+      "....kkkkk....",
+    ],
+    palette: { k: OUTLINE, w: 0xfff2cc, d: 0x3c4a86 },
+  },
+  // Soap bubbles.
+  bubbles: {
+    rows: [
+      "....kkkkk....",
+      "..kkccccckk..",
+      ".kcwwccccclk.",
+      ".kwwcccccclk.",
+      "kcwccccccccpk",
+      "kcccccccccppk",
+      "kcccccccccppk",
+      ".kccccccccpk.",
+      ".kcccccccppk.",
+      "..kkcppppkk..",
+      "....kkkkk.kk.",
+      ".kk......kcwk",
+      "kwck.....kcck",
+      ".kk.......kk.",
+    ],
+    palette: { k: OUTLINE, w: 0xffffff, c: 0x9fe6f2, l: 0xd8d0ff, p: 0xb69cf0 },
+  },
 };
 
 const STROKES = { k: OUTLINE, g: 0xffd860, d: 0xd88a20 };

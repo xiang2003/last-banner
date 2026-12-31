@@ -44,4 +44,13 @@ export type OmenCue =
   | "omenKick"
   | "omenBounce"
   | "omenRoll"
-  | "omenBowl";
+  | "omenBowl"
+  /** 骨牌: a tile topples (value = the how manieth of its row). */
+  | "omenTile"
+  /** 陰陽: the hero gets into another part of it (size 1: an eye; value 1: the dark half); an enemy is torn. */
+  | "omenHalf"
+  | "omenTorn"
+  /** 泡影: a bubble closes round somebody, or round those of two (size = its radius); one bursts (value 1: the
+   *  hero has run into it). */
+  | "omenBubble"
+  | "omenPop";

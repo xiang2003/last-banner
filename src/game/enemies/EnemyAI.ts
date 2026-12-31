@@ -101,7 +101,7 @@ export class EnemyAI {
     this.forest.prepare(dt, now, baseHp);
     this.frost.look(dt, now, baseHp, watching ? heroX + NOWHERE : heroX, hz);
     for (let i = 0; i < s.count; i++) {
-      if (!s.isAlive(i) || s.named[i] || acts?.(i) || s.asleep(i)) continue;
+      if (!s.isAlive(i) || s.named[i] || acts?.(i) || s.asleep(i) || s.afloat[i] > 0) continue;
       // 日蝕: who cannot see the hero acts as if it were nowhere near.
       const hx = watching || s.isBlind(i) ? heroX + NOWHERE : heroX;
       if (this.forest.moves(i, hx, hz) || this.frost.moves(i, hx, hz)) continue;

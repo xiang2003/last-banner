@@ -18,6 +18,7 @@ import { EchoView } from "./EchoView";
 import { GamesView } from "./GamesView";
 import { GhostCrowd } from "./GhostCrowd";
 import { MirrorView } from "./MirrorView";
+import { ShapesView } from "./ShapesView";
 import { MoteCloud, onScreen, overlay, type Motes } from "./motes";
 import { HOSTILE_FX } from "./teamColor";
 import { COMMON } from "./vfx/shaders";
@@ -206,6 +207,39 @@ const LOOKS: Readonly<Record<OmenId, Look>> = {
     far: 0.14,
     motes: { color: 0xfff0b0, size: 2, share: 0.3, rise: -0.5, drift: 0.8 },
   },
+  dominoes: {
+    sky: 0x3a3830,
+    above: 0xf4ecda,
+    below: 0x625a4a,
+    sun: 0xffeccc,
+    bright: 1,
+    film: 0x6e6450,
+    near: 0.05,
+    far: 0.3,
+    motes: { color: 0xf0e6cc, size: 2, share: 0.35, rise: -0.3, drift: 0.5 },
+  },
+  yinyang: {
+    sky: 0x1c2230,
+    above: 0xe4ebf6,
+    below: 0x48506a,
+    sun: 0xf4f0e2,
+    bright: 0.98,
+    film: 0x141a2c,
+    near: 0,
+    far: 0.36,
+    motes: { color: 0xe2ecff, size: 2, share: 0.5, rise: 0.5, drift: 0.2 },
+  },
+  bubbles: {
+    sky: 0x2e5270,
+    above: 0xe4f6ff,
+    below: 0x5c809a,
+    sun: 0xffeaf6,
+    bright: 1.04,
+    film: 0x8cc8e8,
+    near: 0.02,
+    far: 0.16,
+    motes: { color: 0xd0f6ff, size: 3, share: 0.7, rise: 0.9, drift: 0.5 },
+  },
 };
 
 /** Seconds the world takes to change, and to change back; and how far it goes while one is announced. */
@@ -281,6 +315,7 @@ export class OmenView {
   private readonly mirror: MirrorView;
   private readonly echo = new EchoView();
   private readonly games = new GamesView();
+  private readonly shapes: ShapesView;
   /** The kind the ghosts of fallen soldiers are drawn as. */
   private foeKind = -1;
 
@@ -374,7 +409,14 @@ export class OmenView {
 
     this.ghosts = new GhostCrowd(swarm, GHOSTS.most + 16);
     this.mirror = new MirrorView(swarm);
-    this.group.add(this.ghosts.group, this.mirror.group, this.echo.group, this.games.group);
+    this.shapes = new ShapesView(swarm);
+    this.group.add(
+      this.ghosts.group,
+      this.mirror.group,
+      this.echo.group,
+      this.games.group,
+      this.shapes.group,
+    );
   }
 
   /** Whose reflection and echo there would be: the hero's model. */
@@ -419,6 +461,7 @@ export class OmenView {
     this.mirror.update(rule instanceof Mirror ? rule : null, now, hx, hz);
     this.echo.update(rule instanceof Echo ? rule : null, now, hx, hz);
     this.games.update(rule, this.k, dt, now, hx, hz);
+    this.shapes.update(rule, this.k, omens.ruled, now, hx, hz);
   }
 
   /** Turn the light `k` of the way from the battlefield's own to the omen's. */

@@ -40,6 +40,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "2.6.0",
+    date: "2026-12-31",
+    name: "萬物有形",
+    news: [
+      { art: OMEN_ICONS.dominoes, text: "異象「骨牌」：打倒一列的第一塊，整列一塊壓一塊地倒" },
+      { art: OMEN_ICONS.yinyang, text: "異象「陰陽」：陽面出手重、挨打也重，陰面全軍療傷" },
+      { art: OMEN_ICONS.bubbles, text: "異象「泡影」：打中的小兵裝進泡泡，撞破它，把人射進敵群" },
+    ],
+  },
+  {
     version: "2.5.0",
     date: "2026-12-31",
     name: "水墨江山",
