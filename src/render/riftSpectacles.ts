@@ -21,6 +21,7 @@ const RIFT_TONES: Readonly<Record<RiftId, Tone>> = {
   puppets: TONES.holy,
   drums: TONES.fire,
   ink: TONES.steel,
+  pinball: TONES.wind,
 };
 const toneAt = (index: number) => RIFT_TONES[RIFT_IDS[Math.round(index) % RIFT_IDS.length]];
 
@@ -449,6 +450,90 @@ export const RIFT_SPECTACLES: Record<RiftCue, Spectacle> = {
   },
   scrollSeal: {
     play() {},
+  },
+  pinShoot: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 1.7, 0.3, TONES.steel, { from: 0.2, param: 0.12, alpha: 0.7 });
+      fx.burst(GLITTER, 10, x, 0.5, z, 2.6, 4.4);
+    },
+  },
+  pinRail: {
+    most: 2,
+    play(fx, x, z, _size, hard) {
+      if (hard > 6) fx.burst(CHIPS, 3, x, 0.5, z, 2.4, 2.4);
+    },
+  },
+  pinDrum: {
+    most: 4,
+    play(fx, x, z, r) {
+      fx.mark(MARK.shock, x, z, r + 1.3, 0.3, TONES.fire, { from: 0.45, param: 0.1, alpha: 0.75 });
+      fx.burst(GLITTER, 9, x, 0.8, z, 3.4, 3.6);
+    },
+  },
+  pinLion: {
+    most: 4,
+    play(fx, x, z, r) {
+      fx.mark(MARK.shock, x, z, r + 1.2, 0.3, TONES.holy, { from: 0.45, param: 0.1, alpha: 0.75 });
+      fx.burst(CHIPS, 9, x, 0.7, z, 3.2, 3.4);
+    },
+  },
+  pinShield: {
+    most: 4,
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 1.5, 0.3, TONES.steel, { from: 0.2, param: 0.12, alpha: 0.75 });
+      fx.burst(CHIPS, 12, x, 0.5, z, 3, 3.6);
+    },
+  },
+  pinKnock: {
+    most: 8,
+    play(fx, x, z) {
+      fx.burst(GLITTER, 5, x, 0.7, z, 2.6, 3.4);
+      fx.burst(BITS, 3, x, 0.6, z, 2.2, 3);
+    },
+  },
+  pinWave: {
+    play(fx, x, z, wide) {
+      fx.rise(GLITTER, 44, x, z, wide, 2, 0.8);
+    },
+  },
+  pinRise: {
+    play(fx, x, z) {
+      fx.rise(GLITTER, 10, x, z, 3, 1, 0.3);
+    },
+  },
+  pinArrow: {
+    most: 2,
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 1.5, 0.3, TONES.wind, { from: 0.2, param: 0.1, alpha: 0.7 });
+      fx.rise(WISPS, 7, x, z, 0.5, 2.6, 0.15);
+    },
+  },
+  pinFlip: {
+    most: 2,
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 1.6, 0.25, TONES.steel, { from: 0.25, param: 0.12, alpha: 0.65 });
+      fx.burst(CHIPS, 6, x, 0.5, z, 2.8, 3);
+    },
+  },
+  pinLit: {
+    play(fx, x, z, half) {
+      fx.mark(MARK.rays, x, z, half * 2, 0.9, TONES.holy, { alpha: 0.4 });
+      fx.rise(GLITTER, 14, x, z, half, 2, 0.3);
+    },
+  },
+  pinJackpot: {
+    play(fx, x, z, half) {
+      fx.mark(MARK.shock, x, z, half * 5, 0.7, TONES.holy, { from: 0.1, param: 0.06, alpha: 0.85 });
+      fx.mark(MARK.rays, x, z, half * 3.4, 1.1, TONES.holy, { alpha: 0.4 });
+      fx.burst(GLITTER, 26, x, 1.4, z, 4.6, 5.4);
+      fx.rise(GLITTER, 26, x, z, half * 1.6, 3, 0.5);
+    },
+  },
+  pinDrain: {
+    play(fx, x, z) {
+      fx.mark(MARK.shock, x, z, 1.8, 0.4, TONES.arcane, { from: 0.9, param: 0.14, alpha: 0.6 });
+      fx.burst(WISPS, 8, x, 0.4, z, 2, 1.6);
+    },
   },
   riftBlow: {
     play(fx, x, z) {

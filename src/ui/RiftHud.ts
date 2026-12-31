@@ -107,5 +107,8 @@ export class RiftHud {
     // picture rests there is something to be seen all over it.
     const low = RIFTS[id].shot !== undefined || this.session.rift.sight !== null;
     this.notice.classList.toggle("low", low);
+    // Where all of it is shown from the start, the hero may be at the foot of the picture as well: beside that.
+    for (const it of [this.notice, this.chip])
+      it.classList.toggle("beside", this.session.rift.panorama !== null);
   }
 }

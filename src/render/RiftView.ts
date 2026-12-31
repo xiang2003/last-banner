@@ -14,6 +14,7 @@ import { InkView } from "./InkView";
 import { markerSprite } from "./markers";
 import { MazeView } from "./MazeView";
 import { OverlordView } from "./OverlordView";
+import { PinballView } from "./PinballView";
 import { PuppetView } from "./PuppetView";
 import { SnowballView } from "./SnowballView";
 
@@ -37,6 +38,7 @@ const RIMS: Readonly<Record<RiftId, number>> = {
   puppets: 0xffc860,
   drums: 0xff9a3c,
   ink: 0xf4e4c0,
+  pinball: 0x4af0e0,
 };
 const GOLDEN = 4;
 
@@ -88,6 +90,7 @@ export class RiftView {
   private readonly puppets: PuppetView;
   private readonly drums: DrumsView;
   private readonly ink = new InkView();
+  private readonly pinball: PinballView;
   private readonly portal = new THREE.Group();
   private readonly veil: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly ring = groundRing(0.9, 0.35);
@@ -111,7 +114,8 @@ export class RiftView {
     this.puppets = new PuppetView(swarm, hero);
     this.group.add(this.snow.group, this.chess.group, this.maze.group, this.lord.group, this.gates.group);
     this.drums = new DrumsView(hero);
-    this.group.add(this.puppets.group, this.drums.group, this.ink.group);
+    this.pinball = new PinballView(hero);
+    this.group.add(this.puppets.group, this.drums.group, this.ink.group, this.pinball.group);
     this.veil = new THREE.Mesh(
       new THREE.PlaneGeometry(WIDE * 2, HIGH * 2),
       new THREE.ShaderMaterial({
@@ -146,7 +150,7 @@ export class RiftView {
 
   /** What of it casts a shadow (size 0: nothing). */
   get shadow(): Readonly<{ x: number; z: number; size: number }> {
-    return this.snow.shadow;
+    return this.pinball.shadow.size > 0 ? this.pinball.shadow : this.snow.shadow;
   }
 
   /** The hero whose model `source` is plays from now on. */
@@ -185,6 +189,7 @@ export class RiftView {
     this.puppets.update(rift.world, now, dt);
     this.drums.update(rift.world, now);
     this.ink.update(rift.world, now, dt);
+    this.pinball.update(rift.world, now);
   }
 
   /** While the rift stands open: make what its world needs. Whether there is something new to compile. */
@@ -193,7 +198,8 @@ export class RiftView {
     return (
       (id === "puppets" && this.puppets.prepare()) ||
       (id === "drums" && this.drums.prepare()) ||
-      (id === "ink" && this.ink.prepare())
+      (id === "ink" && this.ink.prepare()) ||
+      (id === "pinball" && this.pinball.prepare())
     );
   }
 

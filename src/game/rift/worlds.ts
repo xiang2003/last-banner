@@ -6,6 +6,7 @@ import { Gates } from "./Gates";
 import { Ink } from "./Ink";
 import { Maze } from "./Maze";
 import { Overlord } from "./Overlord";
+import { Pinball } from "./Pinball";
 import { Puppets } from "./Puppets";
 import { Snowball } from "./Snowball";
 import { at, between, each, follow, TAU, type RiftContext, type Spot, type World } from "./world";
@@ -285,6 +286,7 @@ const WORLDS: Readonly<Record<RiftId, new () => World>> = {
   puppets: Puppets,
   drums: Drums,
   ink: Ink,
+  pinball: Pinball,
 };
 
 export const createWorld = (id: RiftId): World => new WORLDS[id]();

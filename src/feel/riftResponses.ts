@@ -7,6 +7,12 @@ const DRUM_TONES = [0, 4, 2, 3, 1];
 /** The flute climbs from tone to tone as the row grows, and stays up there. */
 const rung = (k: number) => FIVE_TONES[k % 5] + (k < 5 ? 0 : 12);
 
+/** The bells of 彈珠台: a tone higher with every hit in a row, for two octaves, and then they shake up there. */
+const ladder = (row: number) => {
+  const k = Math.max(0, Math.round(row) - 1);
+  return k < 10 ? FIVE_TONES[k % 5] + 12 * Math.floor(k / 5) : FIVE_TONES[3 + (k % 2)] + 12;
+};
+
 /** How the moments of 異界裂縫 are felt; spread into RESPONSES. Nothing shakes the picture. */
 export const RIFT_RESPONSES: Partial<Record<RiftCue, CueResponse>> = {
   riftOpen: { sound: "riftTear" },
@@ -61,4 +67,17 @@ export const RIFT_RESPONSES: Partial<Record<RiftCue, CueResponse>> = {
   scrollDragon: { sound: "scrollDragon" },
   scrollSun: { sound: "scrollSun" },
   scrollSeal: { sound: "scrollSeal" },
+  pinShoot: { sound: "pinTwang" },
+  pinRail: { sound: "pinRim" },
+  pinDrum: { sound: "pinDrum", tune: ladder },
+  pinLion: { sound: "pinLion", tune: ladder },
+  pinShield: { sound: "pinShield", tune: ladder },
+  pinKnock: { sound: "pinWood", tune: ladder },
+  pinWave: { sound: "pinWave" },
+  pinRise: { sound: "pinRise" },
+  pinArrow: { sound: "pinRush" },
+  pinFlip: { sound: "pinSwing" },
+  pinLit: { sound: "pinWake" },
+  pinJackpot: { sound: "pinJackpot" },
+  pinDrain: { sound: "pinDrain" },
 };

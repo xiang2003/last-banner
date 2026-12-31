@@ -40,6 +40,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "2.8.0",
+    date: "2026-12-31",
+    name: "彈珠台",
+    news: [
+      { art: RIFT_ICONS.pinball, text: "第十二個異界：你就是那顆彈珠，推著籠子在戰鼓之間彈來彈去" },
+      { art: RIFT_ICONS.drums, text: "連撞五下點亮牌樓，鑽過去拿大獎，還會多一顆金球幫你撞" },
+      { art: WEAPON_ICONS.shield, text: "撞倒每一面盾牌，掀起一道金浪掃平整張台子" },
+    ],
+  },
+  {
     version: "2.7.1",
     date: "2026-12-31",
     name: "流派校準",

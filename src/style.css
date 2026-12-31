@@ -2934,6 +2934,31 @@ html {
   bottom: 2%;
 }
 
+/* A phone held sideways: a world shown whole goes up to the very top, and what counts there is beside it too. */
+@media (max-height: 520px) {
+  .ui-rift.beside {
+    position: fixed;
+    top: calc(var(--edge-top) + 27px);
+    right: calc(var(--edge-right) + 58px);
+    margin: 0;
+  }
+}
+
+/* Right of whatever goes on in the middle of the foot. */
+@media (min-aspect-ratio: 9 / 10) {
+  .ui-omen-notice.low.beside {
+    right: calc(var(--edge-right) + 12px);
+    bottom: calc(var(--edge-bottom) + 12px);
+    left: auto;
+    max-width: calc(50vw - var(--edge-right) - 22vh - 12px);
+    transform: translate(0, -8px);
+  }
+
+  .ui-omen-notice.low.beside.show {
+    transform: none;
+  }
+}
+
 .ui-omen-notice.show {
   opacity: 1;
   visibility: visible;
