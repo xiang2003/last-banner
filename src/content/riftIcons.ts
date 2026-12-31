@@ -255,6 +255,32 @@ export const RIFT_ICONS: Readonly<Record<RiftId, PixelArt>> = {
     ],
     palette: { k: OUTLINE, w: 0xf6efdc, r: 0xd8402c, d: 0x2c3440, s: 0x8a97a4, b: 0xb07a44 },
   },
+  pinball: {
+    rows: [
+      "..kkkkkkk..",
+      ".kbbbbbbbk.",
+      "kbttttttgbk",
+      "kbtrrtttgbk",
+      "kbtrrttttbk",
+      "kbttttyyybk",
+      "kbtttyywyyk",
+      "kbtttyyyyyk",
+      "kbbttyyyyyk",
+      ".kssttyyybk",
+      "..kssssbbk.",
+      "...kkkkkk..",
+    ],
+    palette: {
+      k: OUTLINE,
+      b: 0xd8963a,
+      t: 0x1f5a62,
+      r: 0xe0502c,
+      g: 0x6af0c8,
+      y: 0xf0b840,
+      w: 0xfff8d8,
+      s: 0xc4d0de,
+    },
+  },
 };
 
 /** The signs over the gates of 八陣圖: a sprout, a skull, and what is on the back of both. */

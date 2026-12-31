@@ -74,4 +74,22 @@ export type RiftCue =
   | "scrollDragon"
   | "scrollSun"
   /** The brush is laid down, and the picture gets its seal (value = how much of it there is, %). */
-  | "scrollSeal";
+  | "scrollSeal"
+  /** 彈珠台 (value, where nothing else is said = how many hits in a row): the crossbow lets go; the cage runs hard into
+   * the rim (value = how hard, m/s); a drum, a lion (size = how big), a shield, one of the crowd is hit. */
+  | "pinShoot"
+  | "pinRail"
+  | "pinDrum"
+  | "pinLion"
+  | "pinShield"
+  | "pinKnock"
+  /** All shields are down and the wave runs (size = how wide the table is); they are up again. */
+  | "pinWave"
+  | "pinRise"
+  /** Over an arrow; a flipper swings (value = which); the gate lights up (size = how wide, to each side); through
+   * it (value = how often by now); between the flippers (value = the same). */
+  | "pinArrow"
+  | "pinFlip"
+  | "pinLit"
+  | "pinJackpot"
+  | "pinDrain";

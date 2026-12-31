@@ -18,7 +18,8 @@ export type RiftId =
   | "gates"
   | "puppets"
   | "drums"
-  | "ink";
+  | "ink"
+  | "pinball";
 
 export const RIFT = {
   /** When it tears open (s), give or take `jitter`; in endless mode again after so long. */
@@ -340,6 +341,22 @@ export const RIFTS: Readonly<Record<RiftId, RiftDef>> = {
     },
     scenery: { kinds: [], grade: { desaturate: 0, tint: [1, 1, 1] }, clearRadius: 4 },
   },
+  pinball: {
+    name: "彈珠台",
+    goal: "你就是那顆彈珠！推著籠子到處撞，牌樓亮了就鑽過去",
+    counts: "得分",
+    marks: [60, 110, 200],
+    look: {
+      sky: 0x140c1c,
+      ambient: [0xe8dcf4, 0x5a4460],
+      sun: 0xffe8c0,
+      // The hall the table stands in.
+      floor: ["#1c1424", "#18111f", "#211829", "#140e1a", "#271c30"],
+      specks: ["#33253e", "#0e0a14"],
+      stones: null,
+    },
+    scenery: { kinds: [], grade: { desaturate: 0, tint: [1, 1, 1] }, clearRadius: 4 },
+  },
 };
 
 export const RIFT_IDS = Object.keys(RIFTS) as RiftId[];
@@ -347,6 +364,75 @@ export const RIFT_IDS = Object.keys(RIFTS) as RiftId[];
 /** What was counted in there, in words: 「踩扁 123」, 「畫成 47%」. */
 export const countText = (id: RiftId, score: number | string): string =>
   `${RIFTS[id].counts} ${score}${RIFTS[id].unit ?? ""}`;
+
+/** 彈珠台: a table that leans toward whoever looks at it; the hero rolls over it in a cage of bronze. (All places are
+ * metres from the table's middle, and what is said of its left side goes for the right one too.) */
+export const PINBALL = {
+  /** Half as wide as it is; where its round top begins, and how much higher that is. */
+  wide: 5.8,
+  round: -3.4,
+  arch: 4.2,
+  /** Where its sides turn in; the flippers' joints; how wide and how deep the pit below them is. */
+  sides: 3.4,
+  joint: { x: 3.1, z: 5.7 },
+  pit: { x: 1, z: 7.9 },
+  /** The picture: its middle, and how much of the hall is to be seen round the table (m). */
+  eye: -0.75,
+  around: { wide: 1.1, deep: 3.4 },
+  draws: 1.1,
+  /** The cage, where it meets a rail (m, its radius); how the table draws it down and the stick pushes it (m/s²), how
+   * much of its speed it loses (a second), and how fast it ever gets (m/s). */
+  cage: 0.78,
+  leans: 9,
+  pushes: 12,
+  drags: 0.5,
+  most: 15,
+  /** The steps it rolls in (s), and what wood gives back of a blow. */
+  step: 1 / 120,
+  springs: 0.55,
+  /** Drums and lions throw it off (m/s), and count for so much. It strays so far to either side (radians): nobody
+   * comes straight down the way one went up, again and again. */
+  drum: { kick: 10.5, worth: 1 },
+  lion: { kick: 9.5, worth: 1 },
+  strays: 0.18,
+  /** So many of them, so close to each other (s), light up the gate, for so long (s); what it is worth to go through,
+   * and how wide it is (m, to each side). */
+  gate: { bumps: 5, within: 5, burns: 9, worth: 25, half: 1.25, post: 0.18 },
+  /** Behind it waits a ball of gold: how wide (m), for how long (s), and how it sets off (m/s). */
+  gold: { r: 0.5, lasts: 9, speed: 8 },
+  /** Shields: so far off the wall (m), worth so much; all of them down: worth so much more, and after so long (s) a
+   * wave has gone over the table; they are up again so long after (s). */
+  shield: { off: 0.2, worth: 3, all: 12, sweeps: 0.7, again: 2.2 },
+  /** Arrows on the floor: how near (m), and how fast one is after it (m/s). */
+  arrow: { near: 0.75, speed: 12.5 },
+  /** Flippers: how long, how far down they hang and up they swing (radians), how near makes them swing (m), and how
+   * soon again (s); how fast they throw (m/s), where to (radians from straight up toward the middle: from the joint, from
+   * the tip), and how much the stick has to say. */
+  flipper: {
+    long: 1.8,
+    rests: 0.42,
+    swings: -0.5,
+    near: 0.1,
+    again: 0.42,
+    throws: 14,
+    aims: [0.34, -0.04] as readonly [number, number],
+    steers: 0.34,
+  },
+  /** The great crossbow in the pit: where the cage comes to lie, from where on it is caught, how long it is drawn (s),
+   * how fast it lets go (m/s), and how far it can be turned (radians, and a second). With nobody at the stick it
+   * points past what stands right above it (see Table.past), to the other side every time. */
+  bow: { z: 7.05, catches: 6.75, draws: 0.95, throws: 15, turns: 0.42, heeds: 0.15, slews: 2.6, clear: 4.4 },
+  /** Those who stand on it: so far apart (m), knocked over from this speed on (m/s), which takes so much of it. */
+  pin: { apart: 0.92, from: 2.6, costs: 0.05, worth: 1, again: 3.4 },
+  /** One who is knocked over flies so far (m, and more for every m/s), so long (s), and takes along whom it meets this
+   * near (m) in the first part of it. */
+  flies: { far: 1.5, more: 0.12, seconds: 0.5, takes: 0.8, share: 0.7 },
+  /** Hits this close to one another (s) are a row. */
+  row: 0.9,
+  /** The bot: how often it looks up (s), how fast it wants to be (m/s; between two drums slower), and how long it
+   * takes to be so (s). */
+  bot: { looks: 0.34, speed: 8.5, careful: 5.5, eases: 0.45, falls: 3.8, spares: 0.2 },
+} as const;
 
 /** 水墨江山: a sheet of paper, cell by cell; the hero is the brush, and whatever its stroke goes round is painted. */
 export const INK = {

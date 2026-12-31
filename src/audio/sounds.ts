@@ -1481,6 +1481,104 @@ export const SOUNDS = {
     0,
   ),
 
+  // 彈珠台: bells, wood and bronze. A crossbow lets go; the rim; a drum with a bell in it, a lion's boss, a pin of
+  // wood, a shield (these four climb as the row of hits grows); an arrow; a flipper; the gate wakes, and is gone
+  // through; the wave; the shields are up again; down through the middle.
+  pinTwang: sfx(0.6, 1, 0.2, (v) => {
+    tone(v, { type: "sawtooth", freq: 98, to: 82, decay: 0.32, gain: 0.16, lowpass: 900 });
+    noise(v, { filter: "bandpass", freq: 700, to: 3000, q: 0.9, decay: 0.24, gain: 0.16 });
+    tone(v, { type: "triangle", freq: 320, to: 170, decay: 0.08, gain: 0.2 });
+  }),
+  pinRim: sfx(0.16, 2, 0.09, (v) => {
+    tone(v, { type: "triangle", freq: 420, to: 360, decay: 0.07, gain: 0.07 });
+    tone(v, { type: "sine", freq: 1720, decay: 0.09, gain: 0.02 });
+  }),
+  pinDrum: sfx(
+    0.5,
+    4,
+    0.05,
+    (v) => {
+      tone(v, { type: "sine", freq: 136, to: 66, decay: 0.2, gain: 0.42 });
+      noise(v, { filter: "lowpass", freq: 1300, to: 200, decay: 0.05, gain: 0.2 });
+      tone(v, { type: "sine", freq: 587.3, decay: 0.34, gain: 0.07 });
+      tone(v, { type: "sine", freq: 1174.7, decay: 0.2, gain: 0.025 });
+    },
+    0,
+  ),
+  pinLion: sfx(
+    0.7,
+    3,
+    0.05,
+    (v) => {
+      for (const [k, f] of [293.7, 440, 811, 1188].entries())
+        tone(v, { type: "sine", freq: f, decay: 0.5 - k * 0.1, gain: 0.13 / (k + 1) });
+      tone(v, { type: "triangle", freq: 170, to: 120, decay: 0.08, gain: 0.2 });
+    },
+    0,
+  ),
+  pinWood: sfx(
+    0.18,
+    5,
+    0.03,
+    (v) => {
+      tone(v, { type: "triangle", freq: 587.3, to: 560, decay: 0.09, gain: 0.13 });
+      noise(v, { filter: "bandpass", freq: 1500, q: 1.6, decay: 0.03, gain: 0.12 });
+    },
+    0,
+  ),
+  pinShield: sfx(
+    0.6,
+    3,
+    0.05,
+    (v) => {
+      for (const [k, f] of [587.3, 880, 1587, 2380].entries())
+        tone(v, { type: "sine", freq: f, decay: 0.42 - k * 0.07, gain: 0.09 / (k * 0.7 + 1) });
+      noise(v, { filter: "highpass", freq: 3200, decay: 0.03, gain: 0.08 });
+    },
+    0,
+  ),
+  pinRush: sfx(0.4, 2, 0.2, (v) => {
+    noise(v, { filter: "bandpass", freq: 500, to: 3000, q: 1.2, attack: 0.03, decay: 0.26, gain: 0.12 });
+    tone(v, { type: "sine", freq: 392, to: 1174.7, decay: 0.24, gain: 0.05 });
+  }),
+  pinSwing: sfx(0.22, 2, 0.05, (v) => {
+    noise(v, { filter: "bandpass", freq: 1900, to: 500, q: 1, decay: 0.1, gain: 0.16 });
+    tone(v, { type: "triangle", freq: 250, to: 180, decay: 0.07, gain: 0.24 });
+    tone(v, { type: "sine", freq: 1320, decay: 0.12, gain: 0.03 });
+  }),
+  pinWake: sfx(1, 1, 0.3, (v) => arpeggio(v, "sine", [587.3, 880, 1174.7], 0.1, 0.6, 0.08), 0),
+  pinJackpot: sfx(
+    1.8,
+    1,
+    0.3,
+    (v) => {
+      arpeggio(v, "triangle", [440, 587.3, 740, 880, 1174.7, 1480], 0.07, 0.5, 0.12);
+      arpeggio(v, "sine", [1760, 2349, 1760, 2349, 1760], 0.1, 0.3, 0.03);
+      tone(v, { type: "sine", freq: 146.8, to: 143, decay: 1.2, gain: 0.24 });
+      noise(v, { filter: "highpass", freq: 4200, attack: 0.05, decay: 0.7, gain: 0.03 });
+    },
+    0,
+  ),
+  pinWave: sfx(
+    1.4,
+    1,
+    0.4,
+    (v) => {
+      noise(v, { filter: "bandpass", freq: 300, to: 3600, q: 0.8, attack: 0.2, decay: 0.7, gain: 0.16 });
+      arpeggio(v, "sine", [293.7, 440, 587.3, 740, 880, 1174.7, 1480, 1760], 0.08, 0.4, 0.07);
+    },
+    0,
+  ),
+  pinRise: sfx(0.4, 1, 0.3, (v) => {
+    for (const k of [0, 1, 2])
+      tone(v, { type: "triangle", freq: 300 + 60 * k, at: k * 0.06, decay: 0.05, gain: 0.12 });
+  }),
+  pinDrain: sfx(0.9, 1, 0.3, (v) => {
+    tone(v, { type: "triangle", freq: 440, to: 98, decay: 0.5, gain: 0.16 });
+    tone(v, { type: "sine", freq: 90, to: 55, at: 0.3, decay: 0.3, gain: 0.3 });
+    noise(v, { filter: "lowpass", freq: 700, to: 150, at: 0.3, decay: 0.12, gain: 0.16 });
+  }),
+
   // 萬軍化身: the army called together, the giant's coming, its blows, and its end.
   colossusCall: sfx(
     0.9,
