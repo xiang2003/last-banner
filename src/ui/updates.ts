@@ -40,6 +40,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "2.7.1",
+    date: "2026-12-31",
+    name: "流派校準",
+    news: [
+      { art: SCHOOL_ICONS.flags, text: "掌旗官加強：兵種傷害 +35%，自己的武器只少 25%" },
+      { art: SCHOOL_ICONS.guards, text: "「親衛」替你擋下的傷害改成一成" },
+      { art: SCHOOL_ICONS.wheel, text: "「輪盤」改成每 11 秒停一次，每一格的效果不變" },
+    ],
+  },
+  {
     version: "2.7.0",
     date: "2026-12-31",
     name: "沉得住氣",
