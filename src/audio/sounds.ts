@@ -1195,6 +1195,28 @@ export const SOUNDS = {
     tone(v, { type: "sine", freq: 260, to: 120, decay: 0.1, gain: 0.2 });
     noise(v, { filter: "bandpass", freq: 1200, q: 1.6, decay: 0.03, gain: 0.1 });
   }),
+  // A tile of bone claps down on the next.
+  omenTile: sfx(0.22, 6, 0.04, (v) => {
+    noise(v, { filter: "bandpass", freq: 1900, q: 6, decay: 0.028, gain: 0.3 });
+    tone(v, { type: "triangle", freq: 523.3, decay: 0.12, gain: 0.15 });
+    tone(v, { type: "sine", freq: 1310, decay: 0.05, gain: 0.07 });
+  }),
+  // The great taiji's other half: a soft gong.
+  omenHalf: sfx(1.1, 2, 0.25, (v) => {
+    for (const [k, f] of [196, 392.6, 541, 789].entries())
+      tone(v, { type: "sine", freq: f, attack: 0.012, decay: 0.95 - k * 0.2, gain: 0.13 - k * 0.028 });
+  }),
+  omenTorn: sfx(0.22, 3, 0.06, (v) => {
+    noise(v, { filter: "bandpass", freq: 2600, to: 900, q: 2.4, attack: 0.01, decay: 0.12, gain: 0.2 });
+  }),
+  // A bubble closes, and one bursts.
+  omenBubble: sfx(0.2, 3, 0.08, (v) => {
+    tone(v, { type: "sine", freq: 340, to: 760, attack: 0.01, decay: 0.13, gain: 0.13 });
+  }),
+  omenPop: sfx(0.18, 4, 0.05, (v) => {
+    tone(v, { type: "sine", freq: 980, to: 320, decay: 0.07, gain: 0.24 });
+    noise(v, { filter: "highpass", freq: 3200, decay: 0.03, gain: 0.14 });
+  }),
 
   // 異界裂縫: the air is torn like cloth; and what one hears on the way through.
   riftTear: sfx(1.6, 1, 1, (v) => {

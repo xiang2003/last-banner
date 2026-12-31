@@ -13,6 +13,7 @@ import { Hazards, type Wave } from "./Hazards";
 import type { Hero } from "./Hero";
 import type { MoveVector } from "./Input";
 import { Ball } from "./omens/ball";
+import { Bubbles } from "./omens/bubbles";
 import { Lava } from "./omens/lava";
 import { Mountain } from "./omens/mountain";
 import { Statues } from "./omens/statues";
@@ -691,11 +692,11 @@ function spar({ challenge, hero }: Session, swarm: EnemySwarm, move: MoveVector)
 /** 木頭人: seconds the bot takes to stop, and when it dozes (one look in five). */
 const HALT = 0.2;
 const DOZE = 0.5;
-/** 蹴鞠: a ball this near (m) and slower than this (m/s) is worth a kick. */
+/** 蹴鞠, 泡影: a ball (or a bubble) this near (m) and slower than this (m/s) is worth a kick. */
 const BALL_NEAR = 5;
 const BALL_SLOW = 6;
 
-/** 眾神的遊戲: stand under the eye, hop from island to island, run into the ball. False: do as usual. */
+/** 眾神的遊戲: stand under the eye, hop from island to island, run into the ball and the bubbles. False: do as usual. */
 function plays(session: Session, swarm: EnemySwarm, move: MoveVector): boolean {
   const { hero, omens } = session;
   const rule = omens.ruling ? omens.rule : null;
@@ -707,6 +708,15 @@ function plays(session: Session, swarm: EnemySwarm, move: MoveVector): boolean {
   }
   if (rule instanceof Lava) {
     hop(rule, hero, swarm, move);
+    return true;
+  }
+  if (rule instanceof Bubbles) {
+    const b = rule.nearest(x, z, omens.ruled);
+    if (b < 0) return false;
+    const [bx, bz] = [rule.x[b] - x, rule.z[b] - z];
+    const off = Math.hypot(bx, bz);
+    if (off > BALL_NEAR || off < 1e-3) return false;
+    makeFor([bx / off, bz / off], hero, swarm, move);
     return true;
   }
   if (!(rule instanceof Ball) || rule.theirs || rule.high > 0 || rule.speed > BALL_SLOW) return false;

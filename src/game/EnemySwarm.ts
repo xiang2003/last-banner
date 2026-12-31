@@ -245,6 +245,8 @@ export class EnemySwarm {
   readonly leaves: Uint8Array;
   /** 1 while it is out of the fight (under the snow, inside a snowball): unseen, untouched, moved by others. */
   readonly away: Uint8Array;
+  /** How high somebody who is out of the fight is held up for all to see (泡影; m, 0: nobody holds it). */
+  readonly afloat: Float32Array;
   private readonly grid: SpatialHash;
   /** Per kind: VAT clip per animation slot (null for kinds not drawn here). */
   private readonly clips: (VatClip[] | null)[];
@@ -278,6 +280,8 @@ export class EnemySwarm {
   girth = 1;
   /** Everybody is a figure of ink (水墨江山). */
   inked = false;
+  /** The common crowd is of stone (骨牌). */
+  stony = false;
   /** Whose touch it was that `update` tells of (its `uid`; 0: nobody's). */
   touchedBy = 0;
   /** What a red war banner does to the enemies it rouses (set from the stage's BannerDef). */
@@ -402,6 +406,7 @@ export class EnemySwarm {
     this.faint = u8();
     this.leaves = u8();
     this.away = u8();
+    this.afloat = f32();
     this.hits = new Int32Array(cap * 2);
     this.stamp = new Uint32Array(cap);
     // Cells as large as the widest pair of bodies, so separation only needs the 3×3 neighbourhood.
@@ -462,6 +467,7 @@ export class EnemySwarm {
       this.faint,
       this.leaves,
       this.away,
+      this.afloat,
     ];
 
     this.clips = kinds.map((k) => (k.vat ? this.clipTable(k.name, k.vat) : null));
@@ -556,6 +562,7 @@ export class EnemySwarm {
     this.faint[i] = 0;
     this.leaves[i] = 0;
     this.away[i] = 0;
+    this.afloat[i] = 0;
     // Start the walk cycle at a random point so the crowd does not march in lockstep.
     this.walk(i, this.rng());
     this.alive++;
@@ -909,6 +916,7 @@ export class EnemySwarm {
       if (dx * dx + dz * dz > r2 || (who && !who(i))) continue;
       this.state[i] = ALIVE;
       this.away[i] = 0;
+      this.afloat[i] = 0;
       this.tossUntil[i] = 0;
       this.hp[i] = hp;
       this.maxHp[i] = hp;
@@ -1252,6 +1260,7 @@ export class EnemySwarm {
 
   /** How far below the ground enemy `i` is drawn (corpses sink before they vanish), or above it (thrown). */
   sinkOffset(i: number, now: number): number {
+    if (this.afloat[i] > 0) return this.afloat[i];
     const left = this.tossUntil[i] - now;
     if (left > 0) {
       const seconds = this.tossSeconds[i];
@@ -1364,7 +1373,7 @@ export class EnemySwarm {
     for (let i = 0; i < this.count; i++) {
       const k = this.kind[i];
       const mesh = this.meshes[k];
-      if (!mesh || this.hidden(i)) continue;
+      if (!mesh || (this.hidden(i) && this.afloat[i] === 0)) continue;
       const slot = drawn[k]++;
       const s = this.scale[i];
       const c = Math.cos(this.yaw[i]) * s;
@@ -1397,20 +1406,22 @@ export class EnemySwarm {
       a[slot * 4 + 3] = this.animSpeed[i];
       const f = mesh.geometry.attributes[VAT_FX_ATTRIBUTE].array as Float32Array;
       // Loop flag plus a tint: 2 = warded (gold), 4 = poisoned (green), 6 = roused (red), 8 = a shade,
-      // 10 = hard to make out, 12 = asleep, 14 = nothing but ink.
+      // 10 = hard to make out, 12 = asleep, 14 = nothing but ink, 16 = of stone.
       const tint = this.inked
         ? 14
-        : this.sleepUntil[i] > now && this.state[i] === ALIVE
-          ? 12
-          : this.wardUntil[i] > now && this.wardHp[i] > 0
-            ? 2
-            : this.venomUntil[i] > now
-              ? 4
-              : this.rousedUntil[i] > now
-                ? 6
-                : this.shade[i] === 1
-                  ? 8
-                  : this.faint[i] * 10;
+        : this.stony && this.common(i)
+          ? 16
+          : this.sleepUntil[i] > now && this.state[i] === ALIVE
+            ? 12
+            : this.wardUntil[i] > now && this.wardHp[i] > 0
+              ? 2
+              : this.venomUntil[i] > now
+                ? 4
+                : this.rousedUntil[i] > now
+                  ? 6
+                  : this.shade[i] === 1
+                    ? 8
+                    : this.faint[i] * 10;
       f[slot * 2] = this.animLoop[i] + tint;
       f[slot * 2 + 1] = this.flashUntil[i];
     }
