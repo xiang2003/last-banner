@@ -20,6 +20,9 @@ import { answerTo } from "./ploys/answer";
 import type { Offer } from "./progression";
 import { towardKeg } from "./heroes/kegBot";
 import { Dream } from "./rift/worlds";
+import { DrawnSword } from "./schools/DrawnSword";
+import { Feast } from "./schools/Feast";
+import { drawWay } from "./schools/swordBot";
 import type { Session } from "./Session";
 import { deriveSeed, seededRng } from "../util/rng";
 
@@ -219,20 +222,22 @@ function towardRelic(session: Session): [number, number] | null {
 const CHEST_SEEK = 25;
 const CHEST_SEEK_DUEL = 6;
 const CHEST_HP = 0.4;
+/** It drinks again once it is nearly sober (s). */
+const FEAST_OVER = 2;
 
-/** The direction of the nearest chest worth the way. */
-function towardChest({ chests, hero }: Session, duel: boolean): [number, number] | null {
-  if (hero.hp < hero.maxHp * CHEST_HP) return null;
+/** The direction of the nearest chest worth the way, or of a barrel of 酒宴's (which heals whoever is hurt). */
+function towardChest({ chests, hero, school }: Session, duel: boolean): [number, number] | null {
   let way: [number, number] | null = null;
   let nearest = duel ? CHEST_SEEK_DUEL : CHEST_SEEK;
-  for (let k = 0; k < chests.count; k++) {
-    const dx = chests.x(k) - hero.position.x;
-    const dz = chests.z(k) - hero.position.z;
+  const look = (x: number, z: number) => {
+    const [dx, dz] = [x - hero.position.x, z - hero.position.z];
     const d = Math.hypot(dx, dz);
-    if (d >= nearest) continue;
+    if (d >= nearest) return;
     nearest = d;
     way = [dx / (d || 1), dz / (d || 1)];
-  }
+  };
+  if (hero.hp >= hero.maxHp * CHEST_HP) for (let k = 0; k < chests.count; k++) look(chests.x(k), chests.z(k));
+  if (school instanceof Feast && school.drunk < FEAST_OVER) for (const { x, z } of school.barrels) look(x, z);
   return way;
 }
 
@@ -496,6 +501,12 @@ function steer(
   const grudge = duel || rages ? null : towardRival(session);
   if (grudge) {
     makeFor(grudge, hero, swarm, move);
+    return;
+  }
+  // 居合: turned to where most stand in a row, it lets go.
+  const cut = session.school instanceof DrawnSword ? drawWay(session.school, swarm, hero.position) : null;
+  if (cut) {
+    [move.x, move.z] = cut;
     return;
   }
   // 連環引信: straight through it at the last, or it rolls off to the side.
@@ -802,6 +813,9 @@ function pick(offers: Offer[], session: Session, seed: number): number {
   // Fusions: the most demanding recipe comes first.
   if (offers[0]?.kind === "fuse") return 0;
   if (offers[0]?.kind === "inherit") return pickHeirloom(offers, session);
+  // 加注: one more card while two or three lie open (each seed has a nerve of its own).
+  const stake = offers.findIndex((o) => o.kind === "stake");
+  if (stake > 0 && stake < 2 + (seed % 2)) return stake;
   const find = (test: (o: Offer) => boolean) => offers.findIndex(test);
   const hurt = session.hero.hp < session.hero.maxHp * 0.6;
   const owned = session.loadout.weapons;

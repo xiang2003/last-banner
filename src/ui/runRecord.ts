@@ -11,6 +11,7 @@ import { STOPS } from "../content/march";
 import { mountName, type MountId } from "../content/mounts";
 import { rankName } from "../content/ranks";
 import { RIFTS } from "../content/rifts";
+import { SCHOOLS } from "../content/schools";
 import { BOONS, type BoonId } from "../content/secrets";
 import { STAGES } from "../content/stages";
 import { OMENS, type OmenId } from "../content/omens";
@@ -43,6 +44,7 @@ export function sourceName(s: Session, r: MeterRow): string {
   if (r.kind === "colossus") return `化身・${COLOSSI[r.id as FactionId].name}`;
   if (r.kind === "mount") return `坐騎・${mountName(r.id as MountId)}`;
   if (r.kind === "general") return `降將・${generalName(r.id as GeneralId)}`;
+  if (r.kind === "trait" && s.schoolId) return `流派・${SCHOOLS[s.schoolId].name}`;
   if (r.kind === "risen" || r.kind === "trait") return HEROES[r.id as HeroId].trait.name;
   if (r.kind === "awaken") return `✧${PASSIVES[r.id as keyof typeof PASSIVES].awakening.name}`;
   if (r.id === STAR_SOURCE) return "墜星";
@@ -68,6 +70,10 @@ export function endTitle(s: Session): string {
   return s.hasRetreated ? "撤退" : ring ? "敗下陣來" : "陣亡";
 }
 
+/** Whoever fought, and by which way (流派). */
+const heroTitle = ({ heroId, schoolId }: Session): string =>
+  `${HEROES[heroId].name}${schoolId ? `「${SCHOOLS[schoolId].name}」` : ""}`;
+
 /** What set the run apart from a plain one, or "". */
 export function modeName(s: Session): string {
   if (s.mode.daily) return `每日挑戰 ${s.mode.daily.date}`;
@@ -86,7 +92,8 @@ export function summaryLine(s: Session): string {
   const clocked = clock(s.elapsed);
   const how = s.arena.inside ? `贏得 ${s.arena.won} 回合　用時 ${clocked}` : `存活 ${clocked}`;
   const kills = s.arena.inside ? "" : `　擊殺 ${s.kills}`;
-  return `${mode && `${mode}　`}${how}　等級 ${s.xp.level}${kills}`;
+  const school = s.schoolId ? `流派・${SCHOOLS[s.schoolId].name}　` : "";
+  return `${mode && `${mode}　`}${school}${how}　等級 ${s.xp.level}${kills}`;
 }
 
 /** The rounds of 鏡中擂台. */
@@ -177,7 +184,7 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   }
   const lines = [
     `《殘旗》${device.version}　${endTitle(s)}`,
-    `${HEROES[s.heroId].name}・${s.arena.inside ? mode : `${STAGES[s.stageId].name}${mode && `（${mode}）`}`}`,
+    `${heroTitle(s)}・${s.arena.inside ? mode : `${STAGES[s.stageId].name}${mode && `（${mode}）`}`}`,
     `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}${outcome ? `　戰功 ${outcome.merit}` : ""}`,
   ];
   if (s.march.on) lines.push(...marchText(s.march));

@@ -78,6 +78,8 @@ export interface HeroGuard {
 export interface HeroBanner {
   radius: number;
   attackSpeedMul: number;
+  /** 旗陣: whom it reaches, when it is not about the hero (then no ring is drawn round them). */
+  reaches?(x: number, z: number): boolean;
 }
 
 /** A faction's synergy right now: soldiers counted and the highest tier reached (0 = none). */
@@ -208,6 +210,8 @@ export class Army {
   kills = 0;
   /** The colour of the banner they fight under, for whoever joins from now on (null: none was sewn). */
   colours: number | null = null;
+  /** 親衛: whoever joins is one of the picked few, and looks it. */
+  picked = false;
   private soldiers: Soldier[] = [];
   private roster?: Roster;
   private readonly blockerOwner: Soldier[] = [];
@@ -439,6 +443,7 @@ export class Army {
       if (existing) return existing;
       const s = new Soldier(e.uid, e.type, e.star, this.kit);
       if (this.colours !== null) s.fightUnder(this.colours);
+      if (this.picked) s.knight();
       if (Number.isNaN(mergeX)) {
         const a = this.rng() * Math.PI * 2;
         s.position.set(heroX + Math.cos(a) * 1.5, 0, heroZ + Math.sin(a) * 1.5);
@@ -798,9 +803,11 @@ export class Army {
     this.songUntil = this.now + seconds;
   }
 
-  /** 大和: whoever stands gets this share of their full HP back. */
-  mend(share: number): void {
-    for (const s of this.soldiers) if (s.alive) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * share);
+  /** 大和, 守誓: whoever stands (and is `where` it matters) gets this share of their full HP back. */
+  mend(share: number, where?: (x: number, z: number) => boolean): void {
+    for (const s of this.soldiers)
+      if (s.alive && (!where || where(s.position.x, s.position.z)))
+        s.hp = Math.min(s.maxHp, s.hp + s.maxHp * share);
   }
 
   /** Is the hero's banner driving everybody on just now? */
@@ -864,18 +871,16 @@ export class Army {
     for (const s of this.soldiers) if (s.fallen || !playing) s.animate(dt, now, false);
     this.writeBlockers();
     const banner = hero.alive ? this.heroBanner : null;
-    this.aura.update(banner?.radius ?? null, this.heroX, this.heroZ, this.soldiers, this.bannered, now);
+    const reach = banner?.reaches ? 0 : (banner?.radius ?? null);
+    this.aura.update(reach, this.heroX, this.heroZ, this.soldiers, this.bannered, now);
   }
 
   /** Whether the banner hero's aura reaches soldier `s` (a living soldier within its radius). */
   private readonly bannered = (s: { alive: boolean; position: { x: number; z: number } }): boolean => {
     const banner = this.heroBanner;
-    return (
-      !!banner &&
-      !this.within &&
-      s.alive &&
-      Math.hypot(s.position.x - this.heroX, s.position.z - this.heroZ) <= banner.radius
-    );
+    if (!banner || this.within || !s.alive) return false;
+    const { x, z } = s.position;
+    return banner.reaches?.(x, z) ?? Math.hypot(x - this.heroX, z - this.heroZ) <= banner.radius;
   };
 
   private updateSoldier(

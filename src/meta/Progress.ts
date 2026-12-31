@@ -44,6 +44,7 @@ import { MOUNT_IDS, type MountId } from "../content/mounts";
 import { STABLE } from "../content/stable";
 import { OMEN_IDS, type OmenId } from "../content/omens";
 import { SECRETS, SECRET_IDS, SECRET_MERIT, type SecretId } from "../content/secrets";
+import { SCHOOL_IDS, SCHOOLS, schoolsOf, type SchoolId } from "../content/schools";
 import { DEFAULT_STAGE, LAST_STAGE, STAGE_IDS, stageDef, type StageId } from "../content/stages";
 import { ARENA, VOW_IDS, type VowId } from "../content/arena";
 import { DEN, type Prize, type TableId } from "../content/den";
@@ -158,6 +159,9 @@ export interface SaveData {
   lessons: LessonId[];
   /** Heroes that have won a run. */
   heroWins: HeroId[];
+  /** 流派: the way a hero goes instead of their own, and the schools that have won a run. */
+  schools: Partial<Record<HeroId, SchoolId>>;
+  schoolWins: SchoolId[];
   /** The highest banner rank won on each stage. */
   ranks: Partial<Record<StageId, number>>;
   /** The rank picked last time (0: none). */
@@ -237,6 +241,8 @@ export function emptySave(): SaveData {
     rifts: {},
     lessons: [],
     heroWins: [],
+    schools: {},
+    schoolWins: [],
     ranks: {},
     rank: 0,
     news: "",
@@ -349,6 +355,8 @@ export function readSave(raw: unknown): SaveData | null {
   save.lessons =
     "lessons" in data ? known(data.lessons, LESSON_IDS) : save.records.runs > 0 ? [...LESSON_IDS] : [];
   save.heroWins = known(data.heroWins, HERO_IDS);
+  save.schoolWins = known(data.schoolWins, SCHOOL_IDS);
+  for (const id of known(Object.values(data.schools ?? {}), SCHOOL_IDS)) save.schools[SCHOOLS[id].hero] = id;
   save.achievements = known(data.achievements, ACHIEVEMENT_IDS);
   const ranks = (typeof data.ranks === "object" && data.ranks) as Record<string, unknown> | false;
   if (ranks) {
@@ -476,6 +484,8 @@ export interface RunOutcome {
   bounties: Bounty[];
   /** Names of the stages this run's win opened. */
   opened: string[];
+  /** 流派 the hero has learnt by this run's win. */
+  learnt: SchoolId[];
   /** Names of the factions and lone soldiers this run's win brought into the recruit pool. */
   joined: string[];
   /** Names of the weapons it brought into the drafts. */
@@ -538,6 +548,28 @@ export class Progress {
   pickHero(id: HeroId): void {
     if (!this.heroOpen(id) || this.data.hero === id) return;
     this.data.hero = id;
+    this.save();
+  }
+
+  /** 流派: whether the hero has learnt this one. The first opens with a win of theirs, the next with one of the first's. */
+  schoolOpen(id: SchoolId): boolean {
+    const { hero } = SCHOOLS[id];
+    const all = schoolsOf(hero);
+    const before = all[all.indexOf(id) - 1];
+    return before ? this.data.schoolWins.includes(before) : this.data.heroWins.includes(hero);
+  }
+
+  /** The way this hero goes (undefined: their own). */
+  schoolOf(hero: HeroId): SchoolId | undefined {
+    const id = this.data.schools[hero];
+    return id && this.schoolOpen(id) ? id : undefined;
+  }
+
+  /** The hero goes this way from now on (null: their own). */
+  pickSchool(hero: HeroId, id: SchoolId | null): void {
+    if (id && (SCHOOLS[id].hero !== hero || !this.schoolOpen(id))) return;
+    if (id) this.data.schools[hero] = id;
+    else delete this.data.schools[hero];
     this.save();
   }
 
@@ -1086,6 +1118,7 @@ export class Progress {
       throne,
       bounties: [],
       opened: [],
+      learnt: [],
       joined: [],
       weapons: [],
       secrets: [],
@@ -1130,8 +1163,12 @@ export class Progress {
     const soldiersBefore = openedSoldiers(d.cleared);
     const weaponsBefore = openedWeapons(d.cleared);
     const hadEnding = this.endingSeen;
+    const strange = schoolsOf(report.hero).filter((id) => !this.schoolOpen(id));
     if (clears && !d.cleared.includes(report.stage)) d.cleared.push(report.stage);
     if (own && report.won && !d.heroWins.includes(report.hero)) d.heroWins.push(report.hero);
+    if (own && report.won && report.school && !d.schoolWins.includes(report.school))
+      d.schoolWins.push(report.school);
+    const learnt = strange.filter((id) => this.schoolOpen(id));
     let rankOpened: string | null = null;
     // An endless run never ends in a win: there, the fall of the stage's master passes the rank.
     const passes = clears || (own && report.endless && report.fieldTaken === true);
@@ -1239,6 +1276,7 @@ export class Progress {
       arena,
       bounties,
       opened,
+      learnt,
       joined,
       weapons,
       secrets,

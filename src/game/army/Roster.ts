@@ -1,4 +1,5 @@
 import { ARMY, SOLDIERS, type ClassId, type FactionId, type SoldierId } from "../../content/army";
+import { GUARDS } from "../../content/schools";
 
 export interface RosterEntry {
   /** Stable identity: the simulation keeps one soldier per uid. */
@@ -33,11 +34,18 @@ export interface Promotion {
  * cascade (three ★2 make a ★3).
  */
 export class Roster {
+  /** 親衛: only a few, each of another kind; who is called again raises the one who is there by a star. */
+  picked = false;
   private entries: RosterEntry[] = [];
   private nextUid = 1;
 
   get size(): number {
     return this.entries.length;
+  }
+
+  /** Whether somebody new could join. */
+  get room(): boolean {
+    return this.entries.length < (this.picked ? GUARDS.most : ARMY.maxSoldiers);
   }
 
   list(): readonly RosterEntry[] {
@@ -51,7 +59,12 @@ export class Roster {
 
   /** What recruiting `type` would produce, or null if there is no room for it. */
   preview(type: SoldierId): RecruitPreview | null {
-    const isNew = !this.entries.some((e) => e.type === type);
+    const own = this.entries.find((e) => e.type === type);
+    if (this.picked) {
+      if (own) return own.star < MAX_STAR ? { isNew: false, star: own.star + 1 } : null;
+      return this.room ? { isNew: true, star: 1 } : null;
+    }
+    const isNew = !own;
     // Same cascade as recruit(), counting instead of removing.
     let star = 1;
     let removed = 0;
@@ -71,7 +84,7 @@ export class Roster {
 
   /** Take in one who has their stars already (殘旗遺志). Returns null when the army is full. */
   welcome(type: SoldierId, star: number): RosterEntry | null {
-    return this.entries.length < ARMY.maxSoldiers ? this.enlist(type, star) : null;
+    return this.room || (this.picked && this.preview(type)) ? this.enlist(type, star) : null;
   }
 
   /** Every kind of soldier that could still gain a star, the highest first (then as they joined). */
@@ -96,6 +109,11 @@ export class Roster {
 
   /** Add a soldier at `star`, merging as far as it goes. */
   private enlist(type: SoldierId, star: number): RosterEntry {
+    const own = this.picked && this.entries.find((e) => e.type === type);
+    if (own) {
+      star = Math.min(MAX_STAR, Math.max(own.star, star) + 1);
+      this.remove(own.uid);
+    }
     while (star < MAX_STAR && this.count(type, star) >= ARMY.mergeCount - 1) {
       this.removeSome(type, star, ARMY.mergeCount - 1);
       star++;
@@ -110,17 +128,22 @@ export class Roster {
     this.entries = this.entries.filter((e) => e.uid !== uid);
   }
 
+  /** How many heads each of them counts for in a synergy. */
+  get heads(): number {
+    return this.picked ? GUARDS.heads : 1;
+  }
+
   /** Soldiers of a faction (for synergies). */
   factionCount(faction: FactionId): number {
     let n = 0;
-    for (const e of this.entries) if (SOLDIERS[e.type].faction === faction) n++;
+    for (const e of this.entries) if (SOLDIERS[e.type].faction === faction) n += this.heads;
     return n;
   }
 
   /** Soldiers of a class (for synergies). */
   classCount(id: ClassId): number {
     let n = 0;
-    for (const e of this.entries) if (SOLDIERS[e.type].class === id) n++;
+    for (const e of this.entries) if (SOLDIERS[e.type].class === id) n += this.heads;
     return n;
   }
 

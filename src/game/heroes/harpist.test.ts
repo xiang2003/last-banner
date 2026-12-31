@@ -9,7 +9,7 @@ import { makeArmy, makeGameSwarm, makeGems, makeHero, makeSwarm, place } from ".
 import { seededRng } from "../../util/rng";
 import { Bot, BOT_STEP } from "../Bot";
 import { CueLog, type CueName } from "../cues";
-import { Session } from "../Session";
+import { PLAIN_RUN, Session } from "../Session";
 import { MOST_STRINGS } from "./harpist";
 
 const DT = 1 / 60;
@@ -17,13 +17,25 @@ const STILL = { x: 0, z: 0 };
 
 /** The harpist on an empty field with these weapons; they stay quiet, and go off only when a test says so. */
 function field(...arms: WeaponId[]) {
+  return playing(arms);
+}
+
+/** 安魂曲: how much longer than usual the first chord of these strings makes them sleep. */
+function deep(...arms: WeaponId[]): number {
+  const run = playing(arms, "requiem");
+  wait(run, HARP.rest);
+  fire(run, ...arms);
+  return run.harp.chords[0].deep;
+}
+
+function playing(arms: WeaponId[], school?: "requiem") {
   const { swarm, time } = makeSwarm({ capacity: 400, knockback: 0 });
   const cues = new CueLog();
   const hero = makeHero();
   const gems = makeGems();
   gems.drop = () => undefined;
   const session = new Session({ hero, army: makeArmy(), swarm, gems, time, cues, rng: seededRng(3) });
-  session.restart(NO_BOOSTS, "harpist", "graveyard", false);
+  session.restart(NO_BOOSTS, "harpist", "graveyard", false, { ...PLAIN_RUN, school });
   session["director"].update = () => undefined;
   session["weapons"].clear();
   const { weapons } = session.loadout;
@@ -74,6 +86,23 @@ function blow(level: number, ...arms: WeaponId[]): number {
 }
 
 describe("五音", () => {
+  it("安魂曲: the chord sends the crowd to sleep and slows the great, and hurts nobody", () => {
+    const run = playing(["chain", "frost"], "requiem");
+    const [near, great, far] = [enemy(run, 3, 0), enemy(run, 0, 3, "deathKnight"), enemy(run, 40, 0)];
+    wait(run, HARP.rest);
+    fire(run, "chain", "frost");
+    wait(run, 0.6);
+    expect(run.harp.played).toBe(1);
+    expect([near, great, far].map((i) => run.swarm.asleep(i))).toEqual([true, false, false]);
+    expect(run.swarm.isChilled(great)).toBe(true);
+    expect([near, great].map((i) => lost(run, i))).toEqual([0, 0]);
+  });
+
+  it("安魂曲: a blade among the strings, which would strike harder, makes them sleep longer", () => {
+    expect(deep("chain", "frost")).toBe(1);
+    expect(deep("chain", "whirl")).toBeCloseTo(1.25);
+  });
+
   it("has a string for every weapon, in the order they were learned, and gives up the one that is gone", () => {
     const run = field("chain", "frost");
     const { weapons } = run.session.loadout;

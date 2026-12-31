@@ -5,6 +5,8 @@ import { GEAR_ICONS } from "../content/gearIcons";
 import { FUSION_ICONS } from "../content/fusionIcons";
 import { CHORD_GRADES, HARP_ICON, STRING_VOICES, VOICES } from "../content/harpist";
 import { MENU_ICONS } from "../content/menuIcons";
+import { SCHOOL_ICONS } from "../content/schoolIcons";
+import { SCHOOLS } from "../content/schools";
 import { recipesInReach, remnantText } from "../game/fusion";
 import type { Session } from "../game/Session";
 import type { PortraitSource } from "../render/Portraits";
@@ -66,6 +68,27 @@ export function gearLeaf(session: Session): Leaf {
   return { name: "裝備", art: GEAR_ICONS.bulwark, write };
 }
 
+/** 流派: the way the hero goes in this run, and what is different about it. */
+export function schoolLeaf(session: Session): Leaf {
+  const school = () => session.schoolId ?? "oath";
+  return {
+    name: "流派",
+    art: SCHOOL_ICONS.oath,
+    face: () => SCHOOL_ICONS[school()],
+    write: (page) => {
+      if (!session.schoolId) return false;
+      const { name, role, text } = SCHOOLS[school()];
+      const head = el(page, "div", "ui-school");
+      head.append(artImage(SCHOOL_ICONS[school()], "ui-school-icon"));
+      const words = el(head, "div", "ui-school-words");
+      el(words, "b", "", name);
+      el(words, "span", "", role);
+      el(page, "div", "ui-school-text", text);
+      return true;
+    },
+  };
+}
+
 /** 和弦: the harpist's strings and what each brings, and what a chord of enough of them does. */
 export function harpLeaf({ harp, loadout, throne }: Session): Leaf {
   return {
@@ -81,13 +104,14 @@ export function harpLeaf({ harp, loadout, throne }: Session): Leaf {
         const part = el(row, "span", "ui-harp-string");
         const icon = fused ? `x:${fused}` : form ? `f:${slot}:${form}` : `w:${slot}`;
         part.append(iconImage(icon, "ui-harp-icon", ""));
-        el(part, "span", "", VOICES[STRING_VOICES[slot]].text);
+        const { text, lull } = VOICES[STRING_VOICES[slot]];
+        el(part, "span", "", (harp.lulls && lull) || text);
       }
       for (const grade of CHORD_GRADES) {
         const has = strings.length >= grade.strings;
         const line = el(page, "div", has ? "ui-harp-grade on" : "ui-harp-grade");
         el(line, "b", "", `${grade.strings} 弦`);
-        el(line, "span", "", grade.text);
+        el(line, "span", "", (harp.lulls && grade.lull) || grade.text);
       }
       return true;
     },

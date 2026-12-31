@@ -11,6 +11,7 @@ import {
   type HarpVoice,
 } from "../../content/harpist";
 import type { HeroId } from "../../content/heroes";
+import { REQUIEM } from "../../content/schools";
 import { seededRng } from "../../util/rng";
 import type { Army } from "../army/Army";
 import type { Cues } from "../cues";
@@ -73,6 +74,8 @@ export interface Chord {
   back: boolean;
   /** The blow, in shares of a common enemy's HP. */
   damage: number;
+  /** 安魂曲: how much longer than usual they sleep. */
+  deep: number;
   chill: number;
   daze: number;
   expose: number;
@@ -101,6 +104,7 @@ const newChord = (): Chord => ({
   reach: 0,
   back: false,
   damage: 0,
+  deep: 1,
   chill: 0,
   daze: 0,
   expose: 0,
@@ -115,6 +119,8 @@ const newChord = (): Chord => ({
  */
 export class Harp {
   active = false;
+  /** 安魂曲: her chords send to sleep and hurt nobody. */
+  lulls = false;
   /** The harp's own clock. */
   t = 0;
   readonly strings: HarpString[] = [];
@@ -132,13 +138,16 @@ export class Harp {
 
   constructor(private readonly host: HarpHost) {}
 
-  reset(plays: boolean, source: HeroId, seed: number): void {
+  reset(plays: boolean, source: HeroId, seed: number, lulls = false): void {
     this.active = plays;
+    this.lulls = lulls;
     this.source = source;
     this.rng = seededRng(seed);
     this.t = 0;
     this.played = this.grand = 0;
     this.told.clear();
+    // (The school has a word of its own about how it goes.)
+    if (lulls) this.told.add(1);
     this.strings.length = 0;
     this.clear();
   }
@@ -236,11 +245,13 @@ export class Harp {
     chord.turned = false;
     let wider = 0;
     let heal = 0;
+    let deep = 0;
     for (const s of this.strings) {
       if (this.t - s.heldAt > HELD) continue;
       chord.slots.push(s.slot);
       const voice = VOICES[this.voiceOf(s.slot)];
       chord.damage += HARP.damage * (1 + HARP.perWeaponLevel * (s.level - 1)) * (voice.damage ?? 1);
+      deep += (voice.damage ?? 1) / n;
       chord.chill = Math.max(chord.chill, voice.chill ?? 0);
       chord.daze = Math.max(chord.daze, voice.daze ?? 0);
       chord.expose = Math.max(chord.expose, voice.expose ?? 0);
@@ -248,6 +259,7 @@ export class Harp {
       wider = Math.max(wider, voice.wider ?? 0);
       heal = Math.max(heal, voice.heal ?? 0);
     }
+    chord.deep = deep;
     chord.reach = (chordReach(n) + wider) * this.host.area();
     chord.back = n >= HARP.major.strings;
     const glass = this.host.mirror?.() ?? null;
@@ -284,16 +296,27 @@ export class Harp {
 
   private readonly strike = (i: number, share: number, tag: number): void => {
     const { swarm } = this.host;
-    const { x, z, line, damage, chill, daze, expose, shove } = this.chords[tag];
+    const { x, z, line, damage, deep, chill, daze, expose, shove } = this.chords[tag];
     const fromZ = line !== null && Math.sign(swarm.z[i] - line) !== Math.sign(z - line) ? 2 * line - z : z;
-    const big = swarm.common(i) ? 1 : HARP.big;
-    if (swarm.damage(i, damage * share * big * this.host.baseHp(), x, fromZ)) return;
     const now = this.host.now();
+    if (this.lulls) this.lull(i, share, deep, now);
+    else {
+      const big = swarm.common(i) ? 1 : HARP.big;
+      if (swarm.damage(i, damage * share * big * this.host.baseHp(), x, fromZ)) return;
+    }
     if (chill > 0) swarm.chill(i, now + chill);
     if (daze > 0) swarm.root(i, now + daze);
     if (expose > 0) swarm.expose(i, now + expose);
     if (shove > 0) swarm.shove(i, x, fromZ, shove);
   };
+
+  /** Whoever hears it sleeps, the longer the nearer to her; the great ones only grow heavy. */
+  private lull(i: number, share: number, deep: number, now: number): void {
+    const { swarm } = this.host;
+    const [rim, near] = REQUIEM.seconds;
+    if (swarm.common(i)) swarm.lull(i, now + (rim + (near - rim) * Math.min(1, share)) * deep);
+    else swarm.chill(i, now + REQUIEM.slows);
+  }
 
   /** The rings of `chord` go on: each is heard as it sets out, and the first blows the shots away it comes to. */
   private roll(chord: Chord, over: boolean): void {

@@ -10,6 +10,7 @@ import { generalName, GENERALS, WHITE_FLAG, type GeneralId } from "../content/ge
 import { HORSESHOE } from "../content/mounts";
 import { RELICS, type RelicId } from "../content/relics";
 import { RIFT_ICON } from "../content/riftIcons";
+import { SCHOOLS } from "../content/schools";
 import { STABLE } from "../content/stable";
 import { WATCH_NAMES } from "../content/throne";
 import type { Floor } from "../content/tower";
@@ -29,7 +30,7 @@ import { shortNumber } from "../util/format";
 import { newParts } from "./bannerUi";
 import { button, clock, el, keyLabel } from "./dom";
 import { artImage, portrait } from "./art";
-import { draftCard, evolveTitle, turnedCard } from "./draftCard";
+import { draftCard, evolveTitle, turnedCard, turnedStake } from "./draftCard";
 import { bannerLeft, legacyTitle } from "./legacyUi";
 import { rivalNews } from "./rivalUi";
 import { LoadoutBar } from "./LoadoutBar";
@@ -79,6 +80,8 @@ const CARD_STAGGER = 0.06;
 const GIFT_STAGGER = 0.2;
 /** 蓋牌: milliseconds until the card has turned its back away, and that one has to read it. */
 const TURN = { edge: 170, read: 1100 };
+/** 加注: how long one has to see the card that joins the others, and to see them all go to the joker. */
+const RAISED = { read: 420, robbed: 1900 };
 /** Card taps this soon (ms) after a draft opens are ignored. */
 const TAP_GUARD_MS = 350;
 /** A boss pointer shows only when the enemy is further out than this share of the half-screen. */
@@ -287,7 +290,7 @@ export class GameUi {
   private readonly banishButton: HTMLButtonElement;
   /** The next card picked is banished instead of taken. */
   private banishing = false;
-  /** 蓋牌: the card being turned over, and whether it lies open. */
+  /** 蓋牌, 加注: the card being turned over, and whether it lies open. */
   private turning: { index: number; open: boolean } | null = null;
   /** When the current draft's cards appeared (taps right after are ignored). */
   private draftShownAt = 0;
@@ -458,8 +461,11 @@ export class GameUi {
       const digit = /^Digit([1-9])$/.exec(e.code);
       if (this.session.state === "levelup") {
         if (digit) this.pick(Number(digit[1]) - 1);
-        else if (e.code === "Enter" || e.code === "Space") this.takeAll();
-        else if (e.code === "KeyR") this.reroll();
+        else if (e.code === "Space" && this.session.staked.length > 0) this.raise();
+        // (Whatever has the focus takes the key itself.)
+        else if (e.code === "Enter" || e.code === "Space") {
+          if (this.session.draft === "chest" || !this.cards.contains(document.activeElement)) this.takeAll();
+        } else if (e.code === "KeyR") this.reroll();
         else if (e.code === "KeyB") this.toggleBanish();
       } else if (this.ended && e.code === "Enter") {
         this.again();
@@ -514,6 +520,7 @@ export class GameUi {
       ...outcome.records.map((r) => `新紀錄：${r}`),
       ...(outcome.discovered > 0 ? [`圖鑑新增 ${outcome.discovered} 項`] : []),
       ...outcome.opened.map((name) => `新戰場開啟：${name}`),
+      ...outcome.learnt.map((id) => `學會流派「${SCHOOLS[id].name}」：選擇英雄時可以切換`),
       ...outcome.joined.map((name) => `加入招募：${name}`),
       ...outcome.weapons.map((name) => `新武器：${name}`),
       ...outcome.secrets.map((name) => `發現秘密：${name}`),
@@ -986,7 +993,9 @@ export class GameUi {
 
   private renderCards(): void {
     const s = this.session;
+    const before = this.shownOffers ?? [];
     this.shownOffers = s.offers;
+    const table = s.staked.length;
     void this.recruitModels?.load(recruitsIn(s.offers));
     const opening = s.draft === "startSoldier" || s.draft === "startSkill";
     const recruit = s.draft === "recruit" || s.draft === "startSoldier";
@@ -1015,7 +1024,9 @@ export class GameUi {
                       ? `寶箱！${s.offers.length > 1 ? `${s.offers.length} 項技能一起升級` : "一項技能升級"}`
                       : evolve
                         ? evolveTitle(s, s.evolving!)
-                        : "升級！選擇一項";
+                        : table > 0
+                          ? `加注！${table < s.offers.length ? "收下桌上全部，或再翻一張" : "桌上的牌全是你的"}`
+                          : "升級！選擇一項";
     // A word in large, and what to do in small.
     const [word, line = ""] = (towerTitle(s) ?? legacyTitle(s) ?? marchTitle(s) ?? title).split("！");
     this.levelUpTitle.textContent = word;
@@ -1033,6 +1044,8 @@ export class GameUi {
     this.levelUp.classList.toggle("road", s.draft === "road");
     this.levelUp.classList.toggle("rest", s.draft === "rest");
     this.levelUp.classList.toggle("edict", night);
+    this.levelUp.classList.toggle("stakes", table > 0);
+    this.levelUp.classList.remove("robbed");
     // The map covers the field up to the clock.
     this.root.classList.toggle("mapping", s.draft === "road");
     this.draftShownAt = performance.now();
@@ -1041,6 +1054,10 @@ export class GameUi {
     this.cards.replaceChildren();
     s.offers.forEach((offer, i) => {
       const card = draftCard(this.cards, offer, i, s, this.portraits);
+      if (table > 0 && offer.kind !== "stake") card.classList.add("on-table");
+      // (What lay open already is not dealt again.)
+      const was = before[i];
+      if (was === offer || (was?.kind === "stake" && was.card === offer)) card.classList.add("lies");
       card.style.animationDelay = `${i * (chest ? GIFT_STAGGER : CARD_STAGGER)}s`;
       card.addEventListener("mouseenter", () => {
         this.sound?.play("uiMove");
@@ -1080,39 +1097,65 @@ export class GameUi {
       this.map.go(index, () => this.session.offers === offers && this.session.choose(index));
       return;
     }
-    this.sound?.play("uiPick");
+    if (this.session.offers[index].kind !== "stake") this.sound?.play("uiPick");
     this.session.choose(index);
   }
 
   /**
    * 蓋牌: the card is turned over and lies open for a moment before it is taken; pressing it again takes it
-   * at once. While it turns nothing else can be picked. Returns whether that is what is going on.
+   * at once. 加注: it joins those on the table, or takes them all. While it turns nothing else can be picked.
+   * Returns whether that is what is going on.
    */
   private turnOver(index: number): boolean {
     const { offers } = this.session;
     const offer = offers[index];
     if (this.turning) return !(this.turning.open && this.turning.index === index);
-    if (offer.kind !== "gamble") return false;
+    if (offer.kind !== "gamble" && offer.kind !== "stake") return false;
     const turning = { index, open: false };
     this.turning = turning;
     this.sound?.play("uiMove");
     const card = this.cards.children[index];
-    for (const c of this.cards.children) c.classList.toggle("passed", c !== card);
+    if (offer.kind === "gamble")
+      for (const c of this.cards.children) c.classList.toggle("passed", c !== card);
     card.classList.add("turning");
+    this.renderTools();
+    let { read } = TURN;
+    if (offer.kind === "stake") read = offer.card ? RAISED.read : RAISED.robbed;
     setTimeout(() => {
       if (this.turning !== turning) return;
       const focused = document.activeElement === card;
-      const open = turnedCard(this.cards, offer, index, this.session, this.portraits);
+      const turn = [index, this.session, this.portraits] as const;
+      const open =
+        offer.kind === "stake"
+          ? turnedStake(this.cards, offer, ...turn)
+          : turnedCard(this.cards, offer, ...turn);
       open.addEventListener("click", () => this.pick(index));
       card.replaceWith(open);
       if (focused) open.focus();
       turning.open = true;
-      this.sound?.play(offer.prize ? "diceSix" : "diceLand");
+      if (offer.kind === "gamble") this.sound?.play(offer.prize ? "diceSix" : "diceLand");
+      else if (offer.card) this.sound?.play("cardTurn");
+      else this.robbed();
     }, TURN.edge);
     setTimeout(() => {
       if (this.turning === turning && this.session.offers === offers) this.pick(index);
-    }, TURN.edge + TURN.read);
+    }, TURN.edge + read);
     return true;
+  }
+
+  /** 加注: it was the joker, and the cards on the table go. */
+  private robbed(): void {
+    this.levelUp.classList.add("robbed");
+    this.levelUpTitle.textContent = "鬼牌";
+    this.levelUpLine.textContent = "桌上的牌全部沒收";
+    this.sound?.play("jokerLaughs");
+  }
+
+  /** 加注: turn the card that lies face down. */
+  private raise(): void {
+    if (performance.now() - this.draftShownAt < TAP_GUARD_MS) return;
+    const index = this.session.offers.findIndex((o) => o.kind === "stake");
+    if (index >= 0 && !this.turning) this.pick(index);
   }
 
   /**
@@ -1142,9 +1185,11 @@ export class GameUi {
     return true;
   }
 
-  /** A chest's upgrades leave nothing to choose: one press takes them all. */
+  /** A chest's upgrades leave nothing to choose, nor do the cards on 加注's table: one press takes them all. */
   private takeAll(): void {
-    if (this.session.draft !== "chest" || performance.now() - this.draftShownAt < TAP_GUARD_MS) return;
+    const { draft, staked } = this.session;
+    if (draft !== "chest" && staked.length === 0) return;
+    if (this.turning || performance.now() - this.draftShownAt < TAP_GUARD_MS) return;
     this.pick(0);
   }
 
@@ -1166,15 +1211,19 @@ export class GameUi {
   private renderTools(): void {
     const s = this.session;
     const { rerolls, banishes } = s.boosts;
-    const gift = s.draft === "chest";
+    const chest = s.draft === "chest";
+    const table = s.staked.length;
+    const gift = chest || table > 0;
     // (Neither a road nor a night in the camp comes out of a bag, nor does what a master decrees.)
     const drawn = s.draft !== "road" && s.draft !== "rest" && s.draft !== "edict";
     this.tools.style.display = gift || (drawn && (rerolls > 0 || banishes > 0)) ? "flex" : "none";
     this.takeButton.style.display = gift ? "" : "none";
-    this.rerollButton.style.display = rerolls > 0 && !gift ? "" : "none";
+    keyLabel(this.takeButton, table > 0 ? `收下 ${table} 張` : "收下", "Enter");
+    this.takeButton.disabled = this.turning !== null;
+    this.rerollButton.style.display = rerolls > 0 && !chest ? "" : "none";
     toolLabel(this.rerollButton, MENU_ICONS.dice, `重抽 ×${s.rerolls}`, "R", "X");
     this.rerollButton.disabled = !s.canReroll;
-    this.banishButton.style.display = banishes > 0 && !gift ? "" : "none";
+    this.banishButton.style.display = banishes > 0 && !chest ? "" : "none";
     toolLabel(
       this.banishButton,
       MENU_ICONS.banish,

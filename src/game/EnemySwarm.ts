@@ -7,6 +7,7 @@ import {
   type VatData,
 } from "../render/vat";
 import { BALANCE } from "../content/balance";
+import { REQUIEM } from "../content/schools";
 import { defaultRng, type Rng } from "../util/rng";
 import { uploadUsed } from "../util/upload";
 import { turnToward, yawToward } from "./angles";
@@ -203,6 +204,7 @@ export class EnemySwarm {
   readonly turns: Uint8Array;
   private readonly rootUntil: Float32Array;
   private readonly exposeUntil: Float32Array;
+  private readonly sleepUntil: Float32Array;
   /** Poison (the lizardfolk's venom): until when, damage per second, and who applied it. */
   readonly venomUntil: Float32Array;
   readonly venomDps: Float32Array;
@@ -299,6 +301,8 @@ export class EnemySwarm {
   onCrit?: (i: number) => void;
   /** What the hits right now are made of; set around each source's hits like `source`. */
   damageType: DamageType = "physical";
+  /** Called when a blow wakes enemy `i` (安魂曲), before it lands. */
+  onWake?: (i: number) => void;
   /** Called once when an enemy dies, at its position (index `i` is valid during the call). */
   onDeath?: (x: number, z: number, kind: number, i: number) => void;
   /** Called when an elite or boss (a kind that cannot be raised) takes damage. */
@@ -372,6 +376,7 @@ export class EnemySwarm {
     this.turns = new Uint8Array(cap);
     this.rootUntil = f32();
     this.exposeUntil = f32();
+    this.sleepUntil = f32();
     this.venomUntil = f32();
     this.venomDps = f32();
     this.venomBy = u8();
@@ -431,6 +436,7 @@ export class EnemySwarm {
       this.turns,
       this.rootUntil,
       this.exposeUntil,
+      this.sleepUntil,
       this.venomUntil,
       this.venomDps,
       this.venomBy,
@@ -530,6 +536,7 @@ export class EnemySwarm {
     this.turns[i] = 0;
     this.rootUntil[i] = 0;
     this.exposeUntil[i] = 0;
+    this.sleepUntil[i] = 0;
     this.venomUntil[i] = 0;
     this.venomDps[i] = 0;
     this.wardHp[i] = 0;
@@ -582,6 +589,7 @@ export class EnemySwarm {
         this.bracedAt,
         this.rootUntil,
         this.exposeUntil,
+        this.sleepUntil,
         this.venomUntil,
         this.wardUntil,
         this.resistUntil,
@@ -610,6 +618,11 @@ export class EnemySwarm {
       this.onCrit?.(i);
     }
     if (this.exposeUntil[i] > now) amount *= EXPOSE_MUL;
+    if (this.sleepUntil[i] > now && amount >= this.maxHp[i] * REQUIEM.stirs) {
+      amount *= REQUIEM.wakes;
+      this.sleepUntil[i] = 0;
+      this.onWake?.(i);
+    }
     if (this.resistUntil[i] > now && this.resistType[i] === RESIST_CODE[this.damageType])
       amount *= RESIST_MUL;
     if (this.cover) amount *= this.cover(i);
@@ -702,6 +715,18 @@ export class EnemySwarm {
   root(i: number, until: number): void {
     if (!this.common(i)) return;
     if (this.rootUntil[i] < until) this.rootUntil[i] = until;
+  }
+
+  /**
+   * 安魂曲: enemy `i` sleeps until `until`. It stands, harms nobody, and the next blow worth the name hits it
+   * all the harder and wakes it. Only the common crowd.
+   */
+  lull(i: number, until: number): void {
+    if (this.isAlive(i) && this.common(i) && this.sleepUntil[i] < until) this.sleepUntil[i] = until;
+  }
+
+  asleep(i: number): boolean {
+    return this.sleepUntil[i] > this.time.value;
   }
 
   /** True while enemy `i` is held in place. */
@@ -1063,9 +1088,11 @@ export class EnemySwarm {
       dz /= dist;
 
       const roused = this.rousedUntil[i] > now;
-      const contactDamage = this.meek ? 0 : roused ? k.contactDamage * this.rouseDamage : k.contactDamage;
+      const asleep = this.sleepUntil[i] > now;
+      const contactDamage =
+        this.meek || asleep ? 0 : roused ? k.contactDamage * this.rouseDamage : k.contactDamage;
       const slow =
-        (this.rootUntil[i] > now
+        (this.rootUntil[i] > now || asleep
           ? 0
           : this.chillUntil[i] > now
             ? CHILL_SLOW
@@ -1103,8 +1130,8 @@ export class EnemySwarm {
         wantX = dx * speed[i] * slow;
         wantZ = dz * speed[i] * slow;
       } else if (m === MODE.dash) {
-        wantX = goalX[i] * goalSpeed[i];
-        wantZ = goalZ[i] * goalSpeed[i];
+        wantX = asleep ? 0 : goalX[i] * goalSpeed[i];
+        wantZ = asleep ? 0 : goalZ[i] * goalSpeed[i];
         faceX = goalX[i];
         faceZ = goalZ[i];
         steerRate = DASH_STEER_RATE;
@@ -1169,7 +1196,7 @@ export class EnemySwarm {
           touchDamage = contactDamage;
           this.touchedBy = this.uid[i];
         }
-        if (!this.meek && (k.contactBurn ?? 0) > touchBurn) touchBurn = k.contactBurn!;
+        if (!this.meek && !asleep && (k.contactBurn ?? 0) > touchBurn) touchBurn = k.contactBurn!;
       }
       if (nb > 0) this.collideBlockers(i, blockers!, r, contactReach, contactDamage, dt);
 
@@ -1368,17 +1395,19 @@ export class EnemySwarm {
       a[slot * 4 + 3] = this.animSpeed[i];
       const f = mesh.geometry.attributes[VAT_FX_ATTRIBUTE].array as Float32Array;
       // Loop flag plus a tint: 2 = warded (gold), 4 = poisoned (green), 6 = roused (red), 8 = a shade,
-      // 10 = hard to make out.
+      // 10 = hard to make out, 12 = asleep.
       const tint =
-        this.wardUntil[i] > now && this.wardHp[i] > 0
-          ? 2
-          : this.venomUntil[i] > now
-            ? 4
-            : this.rousedUntil[i] > now
-              ? 6
-              : this.shade[i] === 1
-                ? 8
-                : this.faint[i] * 10;
+        this.sleepUntil[i] > now && this.state[i] === ALIVE
+          ? 12
+          : this.wardUntil[i] > now && this.wardHp[i] > 0
+            ? 2
+            : this.venomUntil[i] > now
+              ? 4
+              : this.rousedUntil[i] > now
+                ? 6
+                : this.shade[i] === 1
+                  ? 8
+                  : this.faint[i] * 10;
       f[slot * 2] = this.animLoop[i] + tint;
       f[slot * 2 + 1] = this.flashUntil[i];
     }

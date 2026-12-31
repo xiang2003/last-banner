@@ -967,6 +967,68 @@
   color: #7af0ff;
 }
 
+.pick-trait-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 流派: an emblem for every way the hero can go. */
+.pick-ways {
+  display: flex;
+  gap: 6px;
+}
+
+.pick-way {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  cursor: pointer;
+  background: #17111d;
+  border: 1px solid var(--ui-bronze);
+  border-radius: 8px;
+  opacity: 0.7;
+}
+
+.pick-way:hover:enabled {
+  opacity: 1;
+}
+
+.pick-way.on {
+  background: #3a2716;
+  border-color: #ffd27a;
+  box-shadow: 0 0 8px rgb(255 200 90 / 0.45);
+  opacity: 1;
+}
+
+.pick-way:disabled {
+  cursor: help;
+  opacity: 0.55;
+}
+
+.pick-way:disabled .pick-way-art {
+  filter: brightness(0) opacity(0.7);
+}
+
+.pick-way-art {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.pick-way-lock {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 14px;
+  height: 14px;
+  image-rendering: pixelated;
+}
+
 .pick-need {
   display: flex;
   flex-wrap: wrap;

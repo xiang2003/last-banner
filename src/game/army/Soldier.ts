@@ -8,6 +8,7 @@ import {
   type SoldierId,
   type TraitFx,
 } from "../../content/army";
+import { GUARDS } from "../../content/schools";
 import { asSign } from "../../render/signLayer";
 import { turnToward, yawToward } from "../angles";
 import { wayOf } from "./ways";
@@ -75,8 +76,27 @@ function makeHealthBar(): { bar: THREE.Group; fill: THREE.Sprite } {
  */
 const RINGED = new Set<FactionId>(["demon", "lizard", "heaven"]);
 const RING_COLOR = 0x3f6cff;
+const KNIGHT_COLOR = 0xffc83a;
 
 let ringParts: { geometry: THREE.RingGeometry; material: THREE.MeshBasicMaterial } | undefined;
+let knightParts: { geometry: THREE.RingGeometry; material: THREE.MeshBasicMaterial } | undefined;
+
+/** 親衛: a double ring of gold under each. */
+function makeKnightRing(): THREE.Mesh {
+  knightParts ??= {
+    geometry: new THREE.RingGeometry(0.6, 0.74, 32).rotateX(-Math.PI / 2),
+    material: new THREE.MeshBasicMaterial({
+      color: KNIGHT_COLOR,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    }),
+  };
+  const ring = new THREE.Mesh(knightParts.geometry, knightParts.material);
+  ring.position.y = 0.032;
+  ring.renderOrder = 1;
+  return ring;
+}
 
 function makeAllyRing(): THREE.Mesh {
   ringParts ??= {
@@ -187,7 +207,7 @@ export class Soldier {
   private readonly body: THREE.Object3D;
   private readonly banner: THREE.Object3D;
   /** The ally ring under a soldier in an enemy's model (see RINGED), if it has one. */
-  private readonly ring?: THREE.Mesh;
+  private ring?: THREE.Mesh;
   private readonly bar: THREE.Group;
   private readonly barFill: THREE.Sprite;
   private readonly mixer: THREE.AnimationMixer;
@@ -282,6 +302,17 @@ export class Soldier {
   /** Whoever fights under a banner sewn in the camp leaves its colour where they fall. */
   fightUnder(color: number): void {
     dyeBanner(this.banner, color);
+  }
+
+  /** 親衛: one of the picked few stands taller, in a ring of gold. */
+  knight(): void {
+    this.body.scale.multiplyScalar(GUARDS.size);
+    this.bar.position.y *= GUARDS.size;
+    // (It says whose they are as well.)
+    if (this.ring) this.object.remove(this.ring);
+    this.ring = makeKnightRing();
+    this.ring.scale.setScalar(this.body.scale.x);
+    this.object.add(this.ring);
   }
 
   /** Take `amount` damage (shield first). Returns true if this knocked the soldier down. */

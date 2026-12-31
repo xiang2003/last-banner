@@ -1866,6 +1866,167 @@ export const SOUNDS = {
     },
     0,
   ),
+  // --- The schools (流派) ---
+  guardBlocks: sfx(0.35, 1, 0.25, (v) => {
+    noise(v, { filter: "bandpass", freq: 2600, q: 5, decay: 0.05, gain: 0.3 });
+    tone(v, { type: "square", freq: 620, to: 540, decay: 0.12, gain: 0.05, lowpass: 2600 });
+    tone(v, { type: "triangle", freq: 1480, at: 0.01, decay: 0.22, gain: 0.05 });
+  }),
+  oathOpens: sfx(
+    1.4,
+    1,
+    0.4,
+    (v) => {
+      for (const [k, freq] of [293.7, 440, 587.3].entries())
+        tone(v, { type: "sine", freq, at: k * 0.05, attack: 0.12, decay: 0.9, gain: 0.07 });
+      noise(v, { filter: "highpass", freq: 6200, attack: 0.2, decay: 0.7, gain: 0.02 });
+    },
+    0,
+  ),
+  swordReady: sfx(
+    0.5,
+    1,
+    0.2,
+    (v) => {
+      noise(v, { filter: "highpass", freq: 6800, decay: 0.05, gain: 0.07 });
+      tone(v, { type: "sine", freq: 1318.5, decay: 0.34, gain: 0.05 });
+      tone(v, { type: "sine", freq: 2637, at: 0.02, decay: 0.16, gain: 0.02 });
+    },
+    0,
+  ),
+  swordDrawn: sfx(0.7, 1, 0.2, (v) => {
+    noise(v, { filter: "bandpass", freq: 900, to: 7600, q: 1.4, attack: 0.03, decay: 0.2, gain: 0.34 });
+    tone(v, { type: "triangle", freq: 1760, to: 2349, attack: 0.02, decay: 0.42, gain: 0.07 });
+    noise(v, { filter: "highpass", freq: 5600, at: 0.16, decay: 0.24, gain: 0.08 });
+    tone(v, { type: "sine", freq: 130, to: 60, at: 0.03, decay: 0.16, gain: 0.3 });
+  }),
+  aleBarrel: sfx(0.7, 1, 0.3, (v) => {
+    tone(v, { type: "sine", freq: 170, to: 88, decay: 0.16, gain: 0.4 });
+    noise(v, { filter: "bandpass", freq: 520, q: 3, decay: 0.07, gain: 0.3 });
+    // It sloshes, and is still.
+    for (const at of [0.16, 0.32])
+      noise(v, {
+        filter: "bandpass",
+        freq: 700,
+        to: 1500,
+        q: 2.4,
+        at,
+        attack: 0.05,
+        decay: 0.12,
+        gain: 0.08,
+      });
+  }),
+  aleCheer: sfx(1.3, 1, 0.5, (v) => {
+    // Two mugs, and everybody who is thirsty.
+    for (const [k, freq] of [1244.5, 1661.2].entries())
+      tone(v, { type: "triangle", freq, at: k * 0.03, decay: 0.24, gain: 0.07 });
+    noise(v, { filter: "bandpass", freq: 3100, q: 3, decay: 0.05, gain: 0.16 });
+    throng(v, 196, 247, 0.16, 0.55, 0.035);
+    arpeggio(v, "triangle", [293.7, 370, 440, 587.3], 0.07, 0.2, 0.06);
+  }),
+  aleLash: sfx(0.6, 1, 0.4, (v) => {
+    boom(v, 0.7, 0.5);
+    tone(v, { type: "sawtooth", freq: 150, to: 96, decay: 0.24, gain: 0.14, lowpass: 900 });
+  }),
+  flagPlanted: sfx(
+    0.45,
+    2,
+    0.2,
+    (v) => {
+      tone(v, { type: "sine", freq: 210, to: 120, decay: 0.09, gain: 0.26 });
+      noise(v, {
+        filter: "bandpass",
+        freq: 900,
+        to: 420,
+        q: 1.2,
+        at: 0.05,
+        attack: 0.02,
+        decay: 0.16,
+        gain: 0.12,
+      });
+      tone(v, { type: "triangle", freq: 587.3, at: 0.03, decay: 0.26, gain: 0.045 });
+    },
+    0,
+  ),
+  flagsClosed: sfx(
+    1.2,
+    1,
+    0.6,
+    (v) => {
+      for (const [k, freq] of [293.7, 440, 587.3, 880].entries())
+        tone(v, {
+          type: "sawtooth",
+          freq,
+          at: k * 0.045,
+          attack: 0.03,
+          decay: 0.55,
+          gain: 0.035,
+          lowpass: 2200,
+        });
+      noise(v, { filter: "highpass", freq: 5200, at: 0.12, decay: 0.4, gain: 0.035 });
+    },
+    0,
+  ),
+  boneJoins: sfx(
+    0.2,
+    2,
+    0.1,
+    (v) => {
+      noise(v, { filter: "bandpass", freq: 1700, q: 7, decay: 0.035, gain: 0.32 });
+      tone(v, { type: "triangle", freq: 520, to: 440, decay: 0.07, gain: 0.08 });
+    },
+    0.02,
+  ),
+  plateBurst: sfx(0.6, 2, 0.12, (v) => {
+    noise(v, { filter: "bandpass", freq: 1200, to: 500, q: 1.2, decay: 0.12, gain: 0.4 });
+    for (let k = 0; k < 6; k++)
+      noise(v, {
+        filter: "bandpass",
+        freq: 1500 + k * 260,
+        q: 8,
+        at: 0.04 + k * 0.045,
+        decay: 0.03,
+        gain: 0.2,
+      });
+    tone(v, { type: "sine", freq: 140, to: 70, decay: 0.14, gain: 0.3 });
+  }),
+  boneSpear: sfx(0.4, 2, 0.05, (v) => {
+    noise(v, { filter: "bandpass", freq: 700, to: 3800, q: 1.6, attack: 0.02, decay: 0.16, gain: 0.2 });
+    noise(v, { filter: "bandpass", freq: 1900, q: 7, at: 0.13, decay: 0.04, gain: 0.2 });
+  }),
+  cardTurn: sfx(0.2, 2, 0.05, (v) => {
+    noise(v, { filter: "bandpass", freq: 1400, to: 3600, q: 1.2, attack: 0.02, decay: 0.07, gain: 0.2 });
+    noise(v, { filter: "highpass", freq: 4200, at: 0.07, decay: 0.025, gain: 0.16 });
+  }),
+  jokerLaughs: sfx(1.2, 1, 0.5, (v) => {
+    // A laugh that runs down the stairs.
+    for (const [k, freq] of [622, 587, 523, 466, 392].entries())
+      tone(v, {
+        type: "square",
+        freq,
+        to: freq * 0.92,
+        at: k * 0.12,
+        decay: 0.09,
+        gain: 0.05,
+        lowpass: 2400,
+      });
+    tone(v, { type: "sawtooth", freq: 196, to: 82, at: 0.62, decay: 0.42, gain: 0.1, lowpass: 900 });
+  }),
+  cardThrown: sfx(0.2, 3, 0.05, (v) => {
+    noise(v, { filter: "bandpass", freq: 3400, to: 1900, q: 2.6, attack: 0.01, decay: 0.09, gain: 0.16 });
+  }),
+  dreamBreaks: sfx(0.3, 2, 0.14, (v) => {
+    tone(v, { type: "sine", freq: 1568, to: 2093, decay: 0.14, gain: 0.035 });
+    noise(v, { filter: "highpass", freq: 5200, decay: 0.04, gain: 0.04 });
+  }),
+  mineLaid: sfx(0.2, 1, 0.3, (v) => {
+    noise(v, { filter: "bandpass", freq: 1100, q: 5, decay: 0.03, gain: 0.16 });
+    tone(v, { type: "square", freq: 880, at: 0.07, decay: 0.04, gain: 0.02 });
+  }),
+  mineBlast: sfx(0.8, 4, 0.06, (v) => {
+    boom(v, 1.1, 0.6);
+    crackle(v, 5, 0.08, 0.24, 0.1);
+  }),
   danceBlade: sfx(0.5, 2, 0.1, (v) => {
     noise(v, { filter: "bandpass", freq: 1500, to: 7200, q: 1.6, attack: 0.05, decay: 0.2, gain: 0.2 });
     tone(v, { type: "triangle", freq: 1568, to: 2093, attack: 0.03, decay: 0.3, gain: 0.05 });

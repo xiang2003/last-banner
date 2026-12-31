@@ -22,6 +22,7 @@ import { BAG_ICON, FAN_ICON, PLOY_ICONS } from "../content/ployIcons";
 import { LIFE_SIGN, RIFT_ICON, RIFT_ICONS, TURNED_SIGN } from "../content/riftIcons";
 import { RIVAL_ICON } from "../content/rivals";
 import { KEG_ICON } from "../content/sapper";
+import { SCHOOL_ICONS } from "../content/schoolIcons";
 import { CARD_ICONS, SUN_ICON, THRONE_ICON } from "../content/throneIcons";
 import { CHEST_ICON } from "../render/markers";
 
@@ -38,6 +39,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.3.0",
+    date: "2026-12-31",
+    name: "流派",
+    news: [
+      { art: SCHOOL_ICONS.draw, text: "十位英雄各多一種打法，用他獲勝一次就學會" },
+      { art: SCHOOL_ICONS.oath, text: "聖騎士守住腳下、劍聖蓄勢拔刀、掌旗官走到哪插旗到哪" },
+      { art: SCHOOL_ICONS.stakes, text: "賭徒「加注」：收下桌上全部，還是再翻一張？" },
+    ],
+  },
   {
     version: "2.2.0",
     date: "2026-12-31",

@@ -78,6 +78,7 @@ import { RisenView } from "./render/RisenView";
 import { DancerView } from "./render/DancerView";
 import { HarpView } from "./render/HarpView";
 import { KegView } from "./render/KegView";
+import { SchoolView } from "./render/SchoolView";
 import { BlobShadows } from "./render/BlobShadows";
 import { SkyView } from "./render/SkyView";
 import { ChestBeacons } from "./render/ChestBeacons";
@@ -518,7 +519,8 @@ async function main(): Promise<void> {
   const dancerView = new DancerView(session.dance);
   const kegView = new KegView(session.kegs, effects);
   const harpView = new HarpView(session.harp);
-  scene.add(risenView.group, dancerView.group, kegView.group, harpView.group);
+  const schoolView = new SchoolView(session, swarm, () => progress.bannerOf(session.heroId));
+  scene.add(risenView.group, dancerView.group, kegView.group, harpView.group, schoolView.group);
   const challengeView = new ChallengeView(session.challenge, session.generals);
   scene.add(generalView.group, challengeView.group);
   // Everything that belongs to the battlefield is out of sight inside 通天塔.
@@ -876,7 +878,7 @@ async function main(): Promise<void> {
       id,
       stageId,
       endless,
-      { ...runMode, calm },
+      { ...runMode, calm, school: progress.schoolOf(id) },
       // (Where a march will go nobody knows yet; the ring is no battlefield, and a throne nobody's grave.)
       march || arena || throne ? null : legacies[stageId],
       march || arena || throne ? null : rivals.on[stageId],
@@ -1524,6 +1526,7 @@ async function main(): Promise<void> {
     risenView.update(time.value, session.rift.inside);
     dancerView.update(time.value, session.rift.inside);
     kegView.update(session.rift.inside);
+    schoolView.update(time.value, hero.position, mode !== "run" || session.rift.inside);
     harpView.update(hero.position.x, hero.position.z, mode !== "run" || session.rift.inside);
     // (So that the first to rise does not stall a frame.)
     if (risenView.prepare(time.value)) void renderer.compileAsync(risenView.group, follow.camera, scene);

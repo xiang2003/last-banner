@@ -28,6 +28,8 @@ import { PLOY_IDS } from "./ploys";
 import { MAX_RANK, PLAIN_RANKS } from "./ranks";
 import { RIFT_COIN, RIFT_ICON } from "./riftIcons";
 import { RIFT_IDS } from "./rifts";
+import { SCHOOL_ICONS } from "./schoolIcons";
+import { SCHOOL_IDS } from "./schools";
 import { STORY_SECRETS } from "./secrets";
 import { STAGE_IDS, stageDef } from "./stages";
 
@@ -107,6 +109,33 @@ const ALL: readonly Achievement[] = [
     merit: 200,
     goal: GUEST_HEROES.length,
     count: (s) => among(GUEST_HEROES, s.heroWins),
+  },
+  {
+    id: "firstSchool",
+    name: "另闢蹊徑",
+    art: SCHOOL_ICONS.draw,
+    text: "用任何一種流派獲勝",
+    merit: 50,
+    goal: 1,
+    count: (s) => s.schoolWins.length,
+  },
+  {
+    id: "someSchools",
+    name: "博採眾長",
+    art: SCHOOL_ICONS.oath,
+    text: "用五種流派各獲勝一次",
+    merit: 150,
+    goal: 5,
+    count: (s) => s.schoolWins.length,
+  },
+  {
+    id: "allSchools",
+    name: "開宗立派",
+    art: SCHOOL_ICONS.guards,
+    text: `用全部 ${SCHOOL_IDS.length} 種流派各獲勝一次`,
+    merit: 300,
+    goal: SCHOOL_IDS.length,
+    count: (s) => s.schoolWins.length,
   },
   {
     id: "allSecrets",

@@ -22,6 +22,7 @@ import { ENEMIES } from "../content/enemies";
 import { fusionDef, type FusionId } from "../content/fusions";
 import type { FallenBanner } from "../content/legacy";
 import { PROMOTION_CARDS } from "../content/relics";
+import { STAKES } from "../content/schools";
 import { BLESSINGS, LAWS, floorRewards, type BlessingId, type Floor } from "../content/tower";
 import {
   AWAKEN,
@@ -114,6 +115,8 @@ export type Offer =
   | SkillOffer
   /** 蓋牌: a card face down. A die has said already what is under it: a skill so many levels up, or nothing. */
   | { kind: "gamble"; pips: number; prize: SkillOffer | null }
+  /** 加注: the next card, face down; `joker` is the chance that it is the one that takes all (card: null). */
+  | { kind: "stake"; joker: number; card: SkillOffer | null }
   /** `star` is the star the new soldier ends up as (> 1 when the card completes a merge). */
   | { kind: "recruit"; id: SoldierId; star: number; isNew: boolean }
   | { kind: "heal"; amount: number }
@@ -249,6 +252,9 @@ export class Loadout {
   /** 蓋牌: an upgrade draft has one more card, face down; and the last one turned over was empty. */
   gambles = false;
   private consoled = false;
+  /** 加注: upgrades are played for, card by card; and the last deal was lost to the joker. */
+  stakes = false;
+  private robbed = false;
   /** Endless boosts taken, and how many times each. */
   readonly boosts = new Map<EndlessBoostId, number>();
   /** 塔之恩賜 received, and floors of 通天塔 cleared (some count with them). */
@@ -266,7 +272,7 @@ export class Loadout {
     this.boosts.clear();
     this.blessings.length = 0;
     this.towerFloors = 0;
-    this.consoled = false;
+    this.consoled = this.robbed = false;
     this.roster.reset();
     this.weapons.set(startingWeapon, 1);
   }
@@ -405,6 +411,7 @@ export class Loadout {
     }
     const pool = this.upgradeCandidates();
     const size = this.upgradeDraftSize;
+    if (this.stakes && pool.length > 0) return this.dealStakes(size - UPGRADE_DRAFT_SIZE, rng);
     if (this.endless && pool.length < size) {
       const boosts = shuffled(this.endlessCandidates(), rng);
       return this.withGamble([...this.weighted(pool, rng), ...boosts].slice(0, size), pool, rng);
@@ -430,6 +437,46 @@ export class Loadout {
     const skill = choice[Math.floor(rng() * choice.length)];
     const level = Math.min(maxLevel(skill), skill.level + levels - 1);
     return [...draft, { kind: "gamble", pips, prize: levels > 0 ? { ...skill, level } : null }];
+  }
+
+  /** 加注: one card lies open (one more after a joker, and with 博學), the next beside it face down. */
+  private dealStakes(more: number, rng: Rng): Offer[] {
+    const open: Offer[] = [];
+    for (let left = (this.robbed ? STAKES.consoled : 1) + more; left > 0; left--) {
+      const next = this.nextStake(open, rng);
+      if (next) open.push(next);
+    }
+    return this.raiseStake(open, rng);
+  }
+
+  /** `open` on the table, and the next card beside it, unless that was the last. */
+  raiseStake(open: readonly Offer[], rng: Rng): Offer[] {
+    const joker = STAKES.joker[open.length - 1];
+    const next = joker === undefined ? null : this.nextStake(open, rng);
+    if (!next) return [...open];
+    return [...open, { kind: "stake", joker, card: rng() < joker ? null : next }];
+  }
+
+  /** A skill that is not on the table yet, and that there would still be room for with those that are. */
+  private nextStake(open: readonly Offer[], rng: Rng): SkillOffer | null {
+    const fresh = (kind: SkillOffer["kind"]) =>
+      open.filter((o) => o.kind === kind && "level" in o && o.level === 1).length;
+    const full = {
+      weapon: this.weapons.size + fresh("weapon") >= MAX_WEAPONS,
+      passive: this.passives.size + fresh("passive") >= MAX_PASSIVES,
+    };
+    const pool = this.upgradeCandidates().filter(
+      (o): o is SkillOffer =>
+        (o.kind === "weapon" || o.kind === "passive") &&
+        !(o.level === 1 && full[o.kind]) &&
+        !open.some((other) => offerKey(other) === offerKey(o)),
+    );
+    return (this.weighted(pool, rng)[0] as SkillOffer | undefined) ?? null;
+  }
+
+  /** The table is cleared: he has taken what lay on it, or the joker has. */
+  settle(robbed: boolean): void {
+    this.robbed = robbed;
   }
 
   /** What a chest raises, a level each: up to three of the weapons and passives the hero has (尋寶符: four). */
@@ -589,6 +636,10 @@ export function describeOffer(offer: Offer): {
       tag: "隨機技能",
       text: "擲一顆骰子：1 落空，2–3 升一級，4–5 升兩級，6 升三級",
     };
+  }
+  if (offer.kind === "stake") {
+    const odds = Math.round(offer.joker * 100);
+    return { title: "再翻一張", tag: "加注", text: "翻到鬼牌，桌上的牌全部沒收", note: `鬼牌 ${odds}%` };
   }
   if (offer.kind === "endless") {
     const boost = ENDLESS_BOOSTS[offer.id];
