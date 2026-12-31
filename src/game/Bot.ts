@@ -21,7 +21,6 @@ import type { Offer } from "./progression";
 import { towardKeg } from "./heroes/kegBot";
 import { Dream } from "./rift/worlds";
 import { DrawnSword } from "./schools/DrawnSword";
-import { Feast } from "./schools/Feast";
 import { drawWay } from "./schools/swordBot";
 import type { Session } from "./Session";
 import { deriveSeed, seededRng } from "../util/rng";
@@ -222,8 +221,6 @@ function towardRelic(session: Session): [number, number] | null {
 const CHEST_SEEK = 25;
 const CHEST_SEEK_DUEL = 6;
 const CHEST_HP = 0.4;
-/** It drinks again once it is nearly sober (s). */
-const FEAST_OVER = 2;
 
 /** The direction of the nearest chest worth the way, or of a barrel of 酒宴's (which heals whoever is hurt). */
 function towardChest({ chests, hero, school }: Session, duel: boolean): [number, number] | null {
@@ -237,7 +234,8 @@ function towardChest({ chests, hero, school }: Session, duel: boolean): [number,
     way = [dx / (d || 1), dz / (d || 1)];
   };
   if (hero.hp >= hero.maxHp * CHEST_HP) for (let k = 0; k < chests.count; k++) look(chests.x(k), chests.z(k));
-  if (school instanceof Feast && school.drunk < FEAST_OVER) for (const { x, z } of school.barrels) look(x, z);
+  const errand = school?.errand;
+  if (errand) look(errand.x, errand.z);
   return way;
 }
 

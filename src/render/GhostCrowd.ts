@@ -56,7 +56,7 @@ export class GhostCrowd {
   private readonly layers = new Map<number, Layer>();
   private readonly m = new THREE.Matrix4();
   /** Which of its layer the last one placed is. */
-  private placed = 0;
+  placed = 0;
 
   constructor(
     private readonly swarm: EnemySwarm,
@@ -65,6 +65,10 @@ export class GhostCrowd {
     private readonly solid = false,
     private readonly glow: Glow = GHOSTLY,
   ) {}
+
+  has(kind: number): boolean {
+    return this.layers.has(kind);
+  }
 
   /** Have kind `kind` ready to draw; false while its model is not in. */
   prepare(kind: number): boolean {

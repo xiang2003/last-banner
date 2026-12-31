@@ -406,6 +406,10 @@ export function heroShow(id: HeroId): Show {
 }
 
 /** 流派: the same hero, gone another way. */
+/** 流派 that are shown with more soldiers, and those that live on whoever falls. */
+const SOLDIERLY: ReadonlySet<SchoolId> = new Set(["guards", "vanguard", "resolve", "anthem"]);
+const FED: ReadonlySet<SchoolId> = new Set(["bones", "stitched", "forge"]);
+
 export function schoolShow(id: SchoolId): Show {
   const { hero, name, text } = SCHOOLS[id];
   const { name: who, weapon } = heroDef(hero);
@@ -418,10 +422,10 @@ export function schoolShow(id: SchoolId): Show {
     school: id,
     weapon: { id: weapon },
     level: 2,
-    soldiers: id === "guards" ? ["footman", "archer", "priest"] : ["footman"],
+    soldiers: SOLDIERLY.has(id) ? ["footman", "archer", "priest"] : ["footman"],
     // Where the fallen feed the rule, many have to fall.
-    crowd: id === "bones" ? 38 : CROWD,
-    tough: id === "bones" ? 0.12 : 1,
+    crowd: FED.has(id) ? 38 : CROWD,
+    tough: FED.has(id) ? 0.12 : 1,
     // (His flags close into a ring once he comes round.)
     runs: id === "flags" ? 4.4 : id !== "guards",
   };

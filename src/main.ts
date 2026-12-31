@@ -520,6 +520,7 @@ async function main(): Promise<void> {
   const kegView = new KegView(session.kegs, effects);
   const harpView = new HarpView(session.harp);
   const schoolView = new SchoolView(session, swarm, () => progress.bannerOf(session.heroId));
+  schoolView.wear(heroAsset);
   scene.add(risenView.group, dancerView.group, kegView.group, harpView.group, schoolView.group);
   const challengeView = new ChallengeView(session.challenge, session.generals);
   scene.add(generalView.group, challengeView.group);
@@ -768,6 +769,7 @@ async function main(): Promise<void> {
     hero.setModel(heroAsset);
     omenView.wear(heroAsset);
     riftView.wear(heroAsset);
+    schoolView.wear(heroAsset);
     inMenus(hero.object);
   };
 
@@ -1530,6 +1532,7 @@ async function main(): Promise<void> {
     harpView.update(hero.position.x, hero.position.z, mode !== "run" || session.rift.inside);
     // (So that the first to rise does not stall a frame.)
     if (risenView.prepare(time.value)) void renderer.compileAsync(risenView.group, follow.camera, scene);
+    if (schoolView.prepare()) void renderer.compileAsync(schoolView.group, follow.camera, scene);
     challengeView.update(time.value);
 
     let shadow = 0;

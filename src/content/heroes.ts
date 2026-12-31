@@ -58,6 +58,8 @@ export interface HeroDef {
   plays?: true;
   /** 安魂曲: the chords put to sleep instead of hurting (content/schools.ts). */
   lulls?: true;
+  /** 行軍曲: the chords have every soldier strike instead of hurting anybody (content/schools.ts). */
+  rouses?: true;
   /** What is announced when an enemy with the hero's own face arrives (default: the one from the throne). */
   double?: string;
 }

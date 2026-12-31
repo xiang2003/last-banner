@@ -26,7 +26,7 @@ function heard(id: (typeof SCHOOL_IDS)[number], seconds: number): Set<string> {
     baseHp: () => hp,
     now: () => time.value,
   });
-  swarm.onDeath = (x, z) => show.fell(x, z);
+  swarm.onDeath = (x, z, _kind, i) => show.fell(x, z, i);
   const names = new Set<string>();
   const nearest = new Int32Array(1);
   for (let t = 0; t < seconds; t += DT) {
@@ -38,6 +38,7 @@ function heard(id: (typeof SCHOOL_IDS)[number], seconds: number): Set<string> {
     if (swarm.alive < crowd) swarm.spawnAt(x + Math.cos(way) * 6, z + Math.sin(way) * 6, hp * tough, 0, x, z);
     time.value += DT;
     swarm.update(DT, x, z, BALANCE.hero.radius, BALANCE.enemy.contactReach);
+    if (rng() < 0.05) show.cast();
     // (Somebody has to do the killing: his weapon is not on this stage.)
     if (rng() < 0.2 && swarm.nearestAlive(x, z, 1, 5, nearest) > 0)
       swarm.damage(nearest[0], hp * tough, x, z);
@@ -51,7 +52,7 @@ it("has every school's card show what that school does, before long", () => {
   const own = new Set(Object.keys(SCHOOL_RESPONSES));
   for (const id of SCHOOL_IDS) {
     // (Whose doings are the army's or the harp's own needs those on the stage, too.)
-    if (id === "guards" || id === "requiem") continue;
+    if (id === "guards" || id === "requiem" || id === "anthem") continue;
     const seen = [...heard(id, 12)].filter((name) => own.has(name));
     expect([SCHOOLS[id].name, seen.length > 0]).toEqual([SCHOOLS[id].name, true]);
   }

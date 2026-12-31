@@ -41,4 +41,49 @@ export type SchoolCue =
   /** 佈雷: a mine is laid at (x, z). */
   | "mineLaid"
   /** 佈雷: it goes off. Size: its reach; value: which of a chain it is. */
-  | "mineBlast";
+  | "mineBlast"
+  /** 先鋒: the wedge charges. Size: how far before him its tip is; value: which way. */
+  | "wedgeCharges"
+  /** 先鋒: the one at (x, z) is run down. Value: which way the wedge goes. */
+  | "wedgeRams"
+  /** 苦行: his pain comes back as light. Size: how far; value: whom it hit (a great one counts as several). */
+  | "painShines"
+  /** 血戰: he is a step deeper in. Value: how deep (1–3). */
+  | "bloodBoils"
+  /** 血戰: the blood blade cuts. Size: how far; value: which way. */
+  | "bloodCuts"
+  /** 鍛爐: an ingot falls at (x, z); one is taken (value: how many he carries now). */
+  | "ingotFalls"
+  | "ingotTaken"
+  /** 鍛爐: an anvil stands at (x, z); a stroke on it. Size: how far it throws them; value: strokes to come. */
+  | "anvilStands"
+  | "anvilRings"
+  /** 眾志: the sword comes down. Size: how wide; value: how many have lent their strength. */
+  | "swordFalls"
+  /** 縫屍: it rises at (x, z), grows (size: how large; value: its parts), strikes (size: how far; value: which way). */
+  | "stitchedRises"
+  | "stitchedGrows"
+  | "stitchedStrikes"
+  /** 縫屍: it bursts. Size: how far; value: of how many parts it was. */
+  | "stitchedBursts"
+  /** 輪盤: another field comes under the needle. Size: how far the wheel has slowed (0–1); value: which. */
+  | "wheelTicks"
+  /** 輪盤: it stands. Value: which field it is. */
+  | "wheelStops"
+  /** 輪盤: what the fields do. Size: how far. */
+  | "wheelBlades"
+  | "wheelFrost"
+  | "wheelHeart"
+  | "wheelCoin"
+  | "wheelJoker"
+  /** 影舞: the shadow cuts round itself; the two meet and turn together. Size: how far. */
+  | "shadeCuts"
+  | "shadeMeets"
+  /** 滾雷: a new bomb on the rope; its fuse is lit (size: how far it will reach). */
+  | "bombTied"
+  | "bombLit"
+  /** 滾雷: it rolls over the one at (x, z). Size: how large it is; value: which way it rolls. */
+  | "bombCrushes"
+  | "bombBlast"
+  /** 行軍曲: the soldier at (x, z) hears the chord. */
+  | "anthemCalls";

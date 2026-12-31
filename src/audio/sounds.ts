@@ -2027,6 +2027,111 @@ export const SOUNDS = {
     boom(v, 1.1, 0.6);
     crackle(v, 5, 0.08, 0.24, 0.1);
   }),
+  wedgeCharge: sfx(
+    1,
+    1,
+    0.6,
+    (v) => {
+      // A short call, and hooves under it.
+      for (const [k, freq] of [293.7, 440].entries())
+        tone(v, {
+          type: "sawtooth",
+          freq,
+          at: k * 0.12,
+          attack: 0.03,
+          decay: 0.4,
+          gain: 0.07,
+          lowpass: 1500,
+        });
+      for (let k = 0; k < 6; k++)
+        noise(v, { filter: "lowpass", freq: 260, at: 0.1 + k * 0.1, decay: 0.05, gain: 0.24 });
+    },
+    0,
+  ),
+  painShines: sfx(1, 1, 0.3, (v) => {
+    for (const [k, freq] of [523.3, 659.3, 784, 1046.5].entries())
+      tone(v, { type: "triangle", freq, at: k * 0.02, attack: 0.02, decay: 0.6, gain: 0.05 });
+    noise(v, { filter: "bandpass", freq: 900, to: 3600, q: 0.8, attack: 0.02, decay: 0.3, gain: 0.2 });
+    tone(v, { type: "sine", freq: 160, to: 70, decay: 0.2, gain: 0.3 });
+  }),
+  bloodBoils: sfx(0.7, 1, 0.4, (v) => {
+    for (const at of [0, 0.17]) tone(v, { type: "sine", freq: 86, to: 46, at, decay: 0.14, gain: 0.5 });
+    tone(v, { type: "sawtooth", freq: 146.8, to: 220, attack: 0.12, decay: 0.3, gain: 0.05, lowpass: 900 });
+  }),
+  bloodCuts: sfx(0.3, 2, 0.12, (v) => {
+    noise(v, { filter: "bandpass", freq: 2600, to: 900, q: 1.4, attack: 0.01, decay: 0.13, gain: 0.2 });
+    noise(v, { filter: "lowpass", freq: 520, at: 0.05, decay: 0.07, gain: 0.16 });
+  }),
+  ingotTaken: sfx(
+    0.3,
+    2,
+    0.05,
+    (v) => {
+      tone(v, { type: "triangle", freq: 1174.7, decay: 0.16, gain: 0.09 });
+      tone(v, { type: "sine", freq: 2960, decay: 0.09, gain: 0.03 });
+      noise(v, { filter: "highpass", freq: 4200, decay: 0.02, gain: 0.12 });
+    },
+    0,
+  ),
+  anvilRings: sfx(
+    0.8,
+    3,
+    0.08,
+    (v) => {
+      noise(v, { filter: "bandpass", freq: 2400, q: 1.4, decay: 0.03, gain: 0.4 });
+      tone(v, { type: "triangle", freq: 659.3, decay: 0.42, gain: 0.12 });
+      tone(v, { type: "sine", freq: 1787, decay: 0.5, gain: 0.05 });
+      tone(v, { type: "sine", freq: 2874, decay: 0.3, gain: 0.03 });
+      tone(v, { type: "sine", freq: 120, to: 60, decay: 0.12, gain: 0.3 });
+    },
+    0,
+  ),
+  swordFalls: sfx(1.2, 1, 0.5, (v) => {
+    noise(v, { filter: "bandpass", freq: 3200, to: 700, q: 1, attack: 0.05, decay: 0.16, gain: 0.26 });
+    tone(v, { type: "triangle", freq: 587.3, at: 0.1, decay: 0.7, gain: 0.07 });
+    tone(v, { type: "triangle", freq: 880, at: 0.11, decay: 0.6, gain: 0.05 });
+    tone(v, { type: "sine", freq: 130, to: 48, at: 0.12, decay: 0.3, gain: 0.5 });
+  }),
+  stitchGrows: sfx(0.5, 1, 0.3, (v) => {
+    // Thread through skin, and something groans.
+    for (let k = 0; k < 4; k++)
+      noise(v, { filter: "bandpass", freq: 900 + k * 180, q: 5, at: k * 0.06, decay: 0.04, gain: 0.18 });
+    tone(v, { type: "sawtooth", freq: 98, to: 73, attack: 0.06, decay: 0.3, gain: 0.1, lowpass: 520 });
+  }),
+  stitchStrikes: sfx(0.4, 2, 0.2, (v) => {
+    tone(v, { type: "sine", freq: 118, to: 52, decay: 0.16, gain: 0.44 });
+    noise(v, { filter: "lowpass", freq: 640, decay: 0.09, gain: 0.3 });
+  }),
+  stitchBursts: sfx(0.9, 1, 0.4, (v) => {
+    boom(v, 0.8, 0.4);
+    noise(v, { filter: "lowpass", freq: 900, to: 260, q: 2, attack: 0.02, decay: 0.34, gain: 0.34 });
+    splinters(v, 6, 0.3, 0.14);
+  }),
+  wheelTicks: sfx(
+    0.1,
+    2,
+    0.05,
+    (v) => {
+      noise(v, { filter: "bandpass", freq: 2500, q: 6, decay: 0.02, gain: 0.12 });
+      tone(v, { type: "square", freq: 1318, decay: 0.02, gain: 0.012 });
+    },
+    0,
+  ),
+  wheelStops: sfx(
+    0.8,
+    1,
+    0.4,
+    (v) => {
+      for (const [k, freq] of [784, 987.8, 1174.7].entries())
+        tone(v, { type: "triangle", freq, at: k * 0.05, decay: 0.42, gain: 0.07 });
+      noise(v, { filter: "bandpass", freq: 1900, q: 5, decay: 0.04, gain: 0.2 });
+    },
+    0,
+  ),
+  shadeCuts: sfx(0.3, 2, 0.12, (v) => {
+    noise(v, { filter: "bandpass", freq: 900, to: 3000, q: 2, attack: 0.04, decay: 0.14, gain: 0.13 });
+    tone(v, { type: "sine", freq: 466, to: 349, attack: 0.02, decay: 0.18, gain: 0.04 });
+  }),
   danceBlade: sfx(0.5, 2, 0.1, (v) => {
     noise(v, { filter: "bandpass", freq: 1500, to: 7200, q: 1.6, attack: 0.05, decay: 0.2, gain: 0.2 });
     tone(v, { type: "triangle", freq: 1568, to: 2093, attack: 0.03, decay: 0.3, gain: 0.05 });

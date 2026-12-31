@@ -37,6 +37,19 @@ describe("流派 in the save", () => {
     expect(progress.data.schoolWins).toEqual(["flags"]);
   });
 
+  it("teaches a hero's second school with a win by the first, and not before", () => {
+    const run = field("flags");
+    enemy(run, 3, 0);
+    const progress = new Progress(undefined);
+    progress.data.heroWins.push("banner");
+    progress.pickSchool("banner", "resolve");
+    expect([progress.schoolOpen("resolve"), progress.schoolOf("banner")]).toEqual([false, undefined]);
+    expect(progress.recordRun({ ...run.session.report(), won: true }).learnt).toEqual(["resolve"]);
+    progress.pickSchool("banner", "resolve");
+    expect(progress.schoolOf("banner")).toBe("resolve");
+    for (const id of HERO_IDS) expect(schoolsOf(id)).toHaveLength(2);
+  });
+
   it("never sends a hero another's way", () => {
     const progress = new Progress(undefined);
     progress.data.heroWins.push("paladin", "blademaster");

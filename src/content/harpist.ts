@@ -59,9 +59,10 @@ export const STRING_VOICES: Record<WeaponId, HarpVoice> = {
 
 /** What a voice brings into the chord; a chord has what the best of its strings brings. */
 export interface VoiceDef {
-  /** How the pause menu puts it, and how when the chord lulls instead of striking (安魂曲). */
+  /** How the pause menu puts it, and how when the chord lulls (安魂曲) or rouses (行軍曲) instead of striking. */
   text: string;
   lull?: string;
+  rouse?: string;
   /** Its own share of the blow (default 1). */
   damage?: number;
   /** Metres it carries the rings farther. */
@@ -77,7 +78,7 @@ export interface VoiceDef {
 }
 
 export const VOICES: Record<HarpVoice, VoiceDef> = {
-  blade: { text: "更痛", lull: "睡得更久", damage: 1.5 },
+  blade: { text: "更痛", lull: "睡得更久", rouse: "出手更重", damage: 1.5 },
   fire: { text: "傳得更遠", damage: 1.1, wider: 0.9 },
   frost: { text: "減速", chill: 1.6 },
   thunder: { text: "定身", daze: 0.35 },
@@ -111,7 +112,7 @@ export const HARP_NEWS: Partial<Record<number, string>> = {
 };
 
 /** What a chord of so many strings does beside the blow, as the pause menu puts it. */
-export const CHORD_GRADES: readonly { strings: number; text: string; lull?: string }[] = [
+export const CHORD_GRADES: readonly { strings: number; text: string; lull?: string; rouse?: string }[] = [
   {
     strings: HARP.minor.strings,
     text: `吹散敵箭，士兵攻速 +${Math.round((HARP.minor.haste - 1) * 100)}%`,
@@ -120,6 +121,7 @@ export const CHORD_GRADES: readonly { strings: number; text: string; lull?: stri
     strings: HARP.major.strings,
     text: `盪回來再打一次，士兵回復 ${Math.round(HARP.major.mend * 100)}% 生命`,
     lull: `盪回來再催眠一次，士兵回復 ${Math.round(HARP.major.mend * 100)}% 生命`,
+    rouse: `盪回來再出手一次，士兵回復 ${Math.round(HARP.major.mend * 100)}% 生命`,
   },
 ];
 

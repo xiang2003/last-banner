@@ -1,6 +1,5 @@
 import { FEAST } from "../../content/schools";
-import { openSpot } from "../Relics";
-import { armed, blow, type SchoolHost, type SchoolRule } from "./school";
+import { armed, blow, broughtTo, nearestTo, type SchoolHost, type SchoolRule } from "./school";
 
 export interface Barrel {
   x: number;
@@ -8,6 +7,9 @@ export interface Barrel {
   /** How long it has stood there (s). */
   age: number;
 }
+
+/** So near its end (s) it is time for another. */
+const OVER = 2;
 
 /** 酒宴: barrels are brought to the field, and whoever drinks fights the harder for a while. */
 export class Feast implements SchoolRule {
@@ -22,6 +24,11 @@ export class Feast implements SchoolRule {
 
   get hurtMul(): number {
     return this.drunk > 0 ? FEAST.guard : 1;
+  }
+
+  /** Sober, he looks for the next barrel. */
+  get errand(): Readonly<{ x: number; z: number }> | null {
+    return this.drunk < OVER ? nearestTo(this.host, this.barrels) : null;
   }
 
   clear(): void {
@@ -62,19 +69,10 @@ export class Feast implements SchoolRule {
   }
 
   private bring(): void {
-    const { hero, swarm, rng, floor, cues } = this.host;
-    const far = FEAST.from + (FEAST.to - FEAST.from) * rng();
-    let [x, z] = openSpot(swarm, hero.position.x, hero.position.z, far, rng() * Math.PI * 2);
-    const ring = floor();
-    if (ring) {
-      const [dx, dz] = [x - ring.x, z - ring.z];
-      const back = Math.min(1, (ring.radius - FEAST.edge) / (Math.hypot(dx, dz) || 1));
-      x = ring.x + dx * back;
-      z = ring.z + dz * back;
-    }
+    const { x, z } = broughtTo(this.host, FEAST.from, FEAST.to);
     this.due = FEAST.every;
     this.barrels.push({ x, z, age: 0 });
-    cues?.emit("aleBarrel", x, z);
+    this.host.cues?.emit("aleBarrel", x, z);
   }
 
   private drink({ x, z }: Barrel): void {

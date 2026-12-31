@@ -23,8 +23,8 @@ export class HarpShow {
     hero: HeroId,
     own: Weapon,
     private readonly parts: Parts,
-    /** 安魂曲: her chords send them to sleep. */
-    lulls = false,
+    /** 安魂曲: her chords send them to sleep. 行軍曲: they have the soldiers strike. */
+    { lulls, rouses }: { lulls?: true; rouses?: true } = {},
   ) {
     this.weapons = [own, ...BESIDE.map(createWeapon)];
     for (const weapon of this.weapons) weapon.level = LEVEL;
@@ -36,7 +36,7 @@ export class HarpShow {
       area: () => 1,
       heal: () => undefined,
     });
-    this.harp.reset(true, hero, 7, lulls);
+    this.harp.reset(true, hero, 7, lulls, rouses);
     this.view = new HarpView(this.harp);
     this.group = this.view.group;
   }

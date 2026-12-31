@@ -826,6 +826,7 @@ export class Session {
       level: () => this.xp.level,
       arms: () => this.armsLevel(),
       rng: () => this.schoolRng(),
+      bones: () => (this.mode.arena ? ENEMY_INDEX[ARENA.bones] : -1),
       floor: () => (this.ring.inside ? this.ring : null),
     };
     this.kegs = new Kegs({
@@ -904,7 +905,7 @@ export class Session {
       this.omens.died(x, z, kind, i);
       this.ploys.died(i);
       this.risen.fell(x, z, i);
-      this.school?.fell?.(x, z);
+      this.school?.fell?.(x, z, i);
       const shade = parts.swarm.shade[i] === 1;
       const id = ENEMY_IDS[kind];
       const { yaw } = parts.swarm;
@@ -1012,10 +1013,11 @@ export class Session {
     this.risen.reset(this.heroDef.raises ?? false, heroId, mode.arena ? ENEMY_INDEX[ARENA.bones] : undefined);
     this.dance.reset(this.heroDef.dances ?? false, heroId);
     this.kegs.reset(this.heroDef.kegs ?? false, heroId, this.runSeed);
-    const { plays, lulls, guards, stakes } = this.heroDef;
-    this.harp.reset(plays ?? false, heroId, deriveSeed(this.runSeed, "harp"), lulls);
+    const { plays, lulls, rouses, guards, stakes } = this.heroDef;
+    this.harp.reset(plays ?? false, heroId, deriveSeed(this.runSeed, "harp"), lulls, rouses);
     this.schoolRng = seededRng(deriveSeed(this.runSeed, "school"));
     swarm.onWake = undefined;
+    army.wedge = null;
     this.school = this.schoolId && ruleOf(this.schoolId, this.schoolHost);
     const { school: rule } = this;
     this.loadout.stakes = stakes ?? false;
@@ -1381,6 +1383,7 @@ export class Session {
       (frenzy?.cooldownMul ?? 1) *
       (haste?.cooldownMul ?? 1) *
       (school?.cooldownMul ?? 1);
+    hero.mercy = school?.mercy ?? 1;
     const elsewhere = ring.inside || this.rift.inside;
     this.frost.hold(hero.position);
     hero.update(own, playing ? this.omens.steer(move, own, elsewhere) : STILL, now);
@@ -1525,11 +1528,12 @@ export class Session {
           this.boons.includes("bannerHome") && this.banners.guards(hx, hz)
             ? 1 + BOON.bannerHome.weaponDamage
             : 1;
+        const might = heat * pride * (school?.damageMul ?? 1);
         // A fused skill has a line of its own on the damage meter; its 殘響 goes on with its weapon's.
-        for (const [slot, w] of this.weapons) this.wield(w, slot, w.fusion ?? slot, heat * pride, own, dt);
+        for (const [slot, w] of this.weapons) this.wield(w, slot, w.fusion ?? slot, might, own, dt);
         this.healShare = REMNANT.power;
         for (const { slot, weapon } of this.remnants.values())
-          this.wield(weapon, slot, weapon.id, heat * pride * REMNANT.power, own, dt);
+          this.wield(weapon, slot, weapon.id, might * REMNANT.power, own, dt);
         this.healShare = 1;
         swarm.source = "";
         swarm.damageType = "physical";
@@ -2554,7 +2558,9 @@ export class Session {
     const { casts } = this.ctx;
     if (honed) honed.wield(w, own, this.ctx);
     else w.update(own, this.ctx);
-    this.harp.heard(slot, this.ctx.casts !== casts);
+    const fired = this.ctx.casts !== casts;
+    this.harp.heard(slot, fired);
+    if (fired) this.school?.cast?.();
     this.meter.tick("weapon", source, dt);
   }
 

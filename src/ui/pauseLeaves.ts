@@ -97,6 +97,8 @@ export function harpLeaf({ harp, loadout, throne }: Session): Leaf {
     write: (page) => {
       if (!harp.active || throne.on) return false;
       const { strings } = harp;
+      const said = ({ text, lull, rouse }: { text: string; lull?: string; rouse?: string }) =>
+        (harp.lulls && lull) || (harp.rouses && rouse) || text;
       const row = el(page, "div", "ui-harp");
       for (const { slot } of strings) {
         const fused = loadout.fused.get(slot);
@@ -104,14 +106,13 @@ export function harpLeaf({ harp, loadout, throne }: Session): Leaf {
         const part = el(row, "span", "ui-harp-string");
         const icon = fused ? `x:${fused}` : form ? `f:${slot}:${form}` : `w:${slot}`;
         part.append(iconImage(icon, "ui-harp-icon", ""));
-        const { text, lull } = VOICES[STRING_VOICES[slot]];
-        el(part, "span", "", (harp.lulls && lull) || text);
+        el(part, "span", "", said(VOICES[STRING_VOICES[slot]]));
       }
       for (const grade of CHORD_GRADES) {
         const has = strings.length >= grade.strings;
         const line = el(page, "div", has ? "ui-harp-grade on" : "ui-harp-grade");
         el(line, "b", "", `${grade.strings} 弦`);
-        el(line, "span", "", (harp.lulls && grade.lull) || grade.text);
+        el(line, "span", "", said(grade));
       }
       return true;
     },
