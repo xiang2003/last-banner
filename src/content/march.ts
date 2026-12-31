@@ -34,7 +34,7 @@ export const MARCH = {
   beside: 2.6,
 } as const;
 
-export type StopKind = "battle" | "elite" | "omen" | "ploy" | "duel" | "rift" | "camp" | "boss";
+export type StopKind = "battle" | "elite" | "omen" | "ploy" | "duel" | "rift" | "camp" | "chance" | "boss";
 
 export interface StopDef {
   name: string;
@@ -104,6 +104,14 @@ export const STOPS: Readonly<Record<StopKind, StopDef>> = {
     gain: "休整、操練、點兵，選一樣",
     crowd: 0,
     from: 3,
+    weight: 0,
+  },
+  chance: {
+    name: "奇遇",
+    text: "路上有人，或有什麼東西",
+    gain: "怎麼做由你，後果也是",
+    crowd: 0,
+    from: 1,
     weight: 0,
   },
   boss: {

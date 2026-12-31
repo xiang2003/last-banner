@@ -8,6 +8,7 @@ import type { WornGear } from "../content/gear";
 import { HEROES, type HeroId } from "../content/heroes";
 import { generalName, type GeneralId } from "../content/generals";
 import { STOPS } from "../content/march";
+import { wayText } from "./marchTrail";
 import { mountName, type MountId } from "../content/mounts";
 import { rankName } from "../content/ranks";
 import { countText, RIFTS } from "../content/rifts";
@@ -113,9 +114,12 @@ export function towerText({ cleared, fell }: TowerRecord): string {
 }
 
 /** The way a march took: every stop it came to, and what waited there. */
-function marchText({ path }: March): string[] {
-  const way = path.map(({ name, kind }) => `${name}（${STOPS[kind].name}）`);
-  return way.length > 0 ? [`路線：${way.join("→")}`] : [];
+function marchText({ path, fates }: March): string[] {
+  const stops = path.map(({ name, kind }, k) => {
+    const way = fates.taken.get(k);
+    return `${name}（${way ? wayText(way) : STOPS[kind].name}）`;
+  });
+  return stops.length > 0 ? [`路線：${stops.join("→")}`] : [];
 }
 
 /** How a visit to another world went. */

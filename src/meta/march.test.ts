@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SCENE_IDS, waysOf } from "../content/fates";
 import { MARCH } from "../content/march";
 import { emptySave, meritFor, Progress, readSave, type SaveData } from "./Progress";
 import { lootOf } from "./forge";
@@ -135,4 +136,29 @@ describe("a march in the save", () => {
       expect(Number.isInteger(book.walked)).toBe(true);
     },
   );
+});
+
+/** A march on which these things were done. */
+const met = (...ways: string[]) => ({
+  ...march(3),
+  path: path(3).map((stop, k) => (ways[k] ? { ...stop, kind: "chance" as const, way: ways[k] } : stop)),
+});
+
+describe("奇遇 in the save", () => {
+  it("what was done on the way is kept once, and only what there is", () => {
+    const progress = campWith({ cleared: ["graveyard", "abyss"] });
+    progress.recordRun(reportOf({ march: met("bridge/mend", "grave/pull") }));
+    progress.recordRun(reportOf({ march: met("bridge/mend") }));
+    expect(progress.data.fates).toEqual(["bridge/mend", "grave/pull"]);
+    expect(readSave({ ...emptySave(), fates: ["grave/pull", "grave/dance", 7] })!.fates).toEqual([
+      "grave/pull",
+    ]);
+  });
+
+  it("whoever has met everybody is told so, no matter what they did", () => {
+    const all = SCENE_IDS.map((id) => waysOf(id)[0]);
+    const progress = campWith({ cleared: ["graveyard", "abyss"], fates: all.slice(1) });
+    const { achievements } = progress.recordRun(reportOf({ march: met(all[0]) }));
+    expect(achievements).toContain("閱盡千帆");
+  });
 });

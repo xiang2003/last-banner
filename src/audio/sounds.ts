@@ -794,6 +794,34 @@ export const SOUNDS = {
       noise(v, { filter: "highpass", freq: 2600, at: 0.2 + k * 0.23, decay: 0.02, gain: 0.16 });
     tone(v, { type: "triangle", freq: 196, at: 0.3, attack: 0.2, decay: 1.2, gain: 0.07 });
   }),
+  // 奇遇: two notes of a flute over an empty road, a seal under what was done, and stops later its bell.
+  fateMeet: sfx(1.8, 1, 1, (v) => {
+    for (const [freq, at, gain] of [
+      [587.3, 0, 0.1],
+      [440, 0.42, 0.12],
+    ]) {
+      tone(v, { type: "sine", freq: freq * 0.985, to: freq, at, attack: 0.09, decay: 0.75, gain });
+      tone(v, { type: "triangle", freq: freq * 2, at, attack: 0.12, decay: 0.4, gain: gain * 0.18 });
+      noise(v, { filter: "bandpass", freq: freq * 2, q: 3, at, attack: 0.06, decay: 0.4, gain: 0.025 });
+    }
+  }),
+  fateDone: sfx(1.1, 1, 1, (v) => {
+    noise(v, { filter: "lowpass", freq: 900, decay: 0.07, gain: 0.2 });
+    for (const [freq, at] of [
+      [392, 0.03],
+      [587.3, 0.13],
+      [784, 0.23],
+    ])
+      tone(v, { type: "triangle", freq, at, attack: 0.01, decay: 0.55, gain: 0.09 });
+  }),
+  fateDue: sfx(2.4, 1, 1, (v) => {
+    for (const [ratio, gain] of [
+      [1, 0.2],
+      [2.01, 0.1],
+      [2.76, 0.06],
+    ])
+      tone(v, { type: "sine", freq: 220 * ratio, attack: 0.005, decay: 2 / ratio, gain });
+  }),
   // 鏡中擂台: the mirror rings like a bowl, a gong calls the round, and the shades have voices.
   arenaRise: sfx(1.9, 1, 0.5, (v) => {
     for (const [f, gain] of [

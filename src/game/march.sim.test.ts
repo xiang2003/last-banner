@@ -18,7 +18,7 @@ const CAMPS: readonly { picks: Picks; over: readonly StageId[] }[] = [
   { picks: "conqueror", over: ["graveyard", "abyss", "swamp", "heaven"] },
   { picks: "royal", over: ["graveyard", "abyss", "swamp", "heaven", "citadel"] },
 ];
-const LIKED: readonly StopKind[] = ["battle", "elite", "omen", "ploy", "duel", "rift", "camp"];
+const LIKED: readonly StopKind[] = ["battle", "elite", "omen", "ploy", "duel", "rift", "camp", "chance"];
 
 const pool = new SimPool();
 const lines: string[] = [];

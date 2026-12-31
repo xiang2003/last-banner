@@ -27,6 +27,15 @@ export interface Role {
   /** Their own clip: over and over while nobody is near (`busy`), else now and then. */
   act?: string;
   busy?: boolean;
+  /** How high they stand (m). */
+  y?: number;
+  /** They do not move: this clip, so much of it gone. */
+  pose?: readonly [clip: string, share: number];
+  /** Everything about them in one colour: hewn of `stone`; or their own colours in this light (`tint`). */
+  stone?: number;
+  tint?: number;
+  /** How near somebody has to be to be looked at (m; `MINDS` unless said). */
+  minds?: number;
 }
 
 /** Somebody who lives in the camp: does their work, and looks up when the hero comes by. */
@@ -51,7 +60,7 @@ export class Person {
     /** There already, not just coming. */
     settled = false,
   ) {
-    const { x, z, toward, act, busy } = role;
+    const { x, z, y = 0, toward, act, busy, pose, stone, tint } = role;
     if (settled) this.came = COMES;
     this.object = cloneSkinned(source.scene);
     applyUnitMaterials(this.object);
@@ -60,7 +69,14 @@ export class Person {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) this.materials.push(mesh.material as THREE.MeshToonMaterial);
     });
-    this.object.position.set(x, 0, z);
+    for (const m of this.materials) {
+      if (stone !== undefined) {
+        m.map = null;
+        m.vertexColors = false;
+      }
+      if (stone !== undefined || tint !== undefined) m.color.setHex((stone ?? tint)!);
+    }
+    this.object.position.set(x, y, z);
     this.yaw = yawToward(toward.x - x, toward.z - z);
     this.object.rotation.y = this.yaw;
     this.warm = warmth(Math.hypot(x, z));
@@ -72,9 +88,14 @@ export class Person {
       this.act.setLoop(THREE.LoopOnce, 1);
       this.act.clampWhenFinished = true;
     }
-    this.active = this.idle.play();
+    const still = pose && THREE.AnimationClip.findByName(source.animations, pose[0]);
+    this.active = (still ? this.mixer.clipAction(still) : this.idle).play();
+    if (still) {
+      this.active.time = still.duration * pose[1];
+      this.active.paused = true;
+    }
     // (Not all of them breathe as one.)
-    this.idle.time = (seed * 0.37) % this.idle.getClip().duration;
+    else this.idle.time = (seed * 0.37) % this.idle.getClip().duration;
     this.nextAct = 2 + ((seed * 1.7) % EVERY);
   }
 
@@ -87,7 +108,7 @@ export class Person {
 
     const dx = heroX - role.x;
     const dz = heroZ - role.z;
-    const minds = Math.hypot(dx, dz) < MINDS;
+    const minds = !role.pose && Math.hypot(dx, dz) < (role.minds ?? MINDS);
     const { toward } = role;
     const to = minds ? yawToward(dx, dz) : yawToward(toward.x - role.x, toward.z - role.z);
     this.yaw = turnToward(this.yaw, to, 1 - Math.exp(-dt * TURNS));
@@ -106,6 +127,12 @@ export class Person {
     this.minded = minds;
     mixer.update(dt);
     for (const m of this.materials) m.emissive.copy(light).multiplyScalar(this.warm);
+  }
+
+  /** They are gone for good (what they are made of but their colours belongs to whoever looks like them). */
+  dispose(): void {
+    this.mixer.stopAllAction();
+    for (const m of this.materials) m.dispose();
   }
 
   /** Something to be glad of: they do what they do at once. */

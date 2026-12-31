@@ -28,6 +28,7 @@ import { secretClearings } from "./content/secrets";
 import { BOSS_SUMMONS, stageEnemies, withCalled } from "./content/stageEnemies";
 import type { TowerBossId } from "./content/tower";
 import { RIFT, RIFTS, type RiftId } from "./content/rifts";
+import type { SceneId } from "./content/fates";
 import { DEFAULT_STAGE, STAGES, type StageId, type StageLook } from "./content/stages";
 import { FrameProfile, type ProfileSummary } from "./debug/FrameProfile";
 import { Hud } from "./debug/Hud";
@@ -46,7 +47,6 @@ import { Gems } from "./game/Gems";
 import { Hazards } from "./game/Hazards";
 import { Hero } from "./game/Hero";
 import { Input, type MoveVector } from "./game/Input";
-import { enemiesAt } from "./game/march/March";
 import type { Offer } from "./game/progression";
 import { PLAIN_RUN, Session, type RunMode } from "./game/Session";
 import { ThronePlayer } from "./game/throne/throneBot";
@@ -88,6 +88,7 @@ import { RivalView } from "./render/RivalView";
 import { LeafView } from "./render/LeafView";
 import { FrostCrowdView } from "./render/FrostCrowdView";
 import { RelicView } from "./render/RelicView";
+import { FateView, MEET_SHOT, peopleOf, type FateSight } from "./render/FateView";
 import { RiftView } from "./render/RiftView";
 import { Effects } from "./render/Effects";
 import { EnemyModels } from "./render/EnemyModels";
@@ -595,6 +596,7 @@ async function main(): Promise<void> {
   const lookAt = () => {
     const { x, z } = hero.position;
     if (session.throne.on) return throneView.eye;
+    if (fateView.near === 1) return fateView.eye(innerWidth, innerHeight, follow.sight.flat);
     if (!session.arena.inside) return session.rift.sight ?? hero.position;
     const there = session.arena.phase === "gates" ? RING_GATES : 0;
     [eye.x, eye.z] = [x * RING_LEAN, z * RING_LEAN + there];
@@ -637,6 +639,19 @@ async function main(): Promise<void> {
     follow.snapTo(hero.position);
   };
   // 異界裂縫: another floor, light and scenery, far off from the battlefield.
+  // 奇遇: whom the hero meets on a march.
+  const fateView = new FateView((who) => assets.unitOf(who));
+  fateView.wear(heroAsset);
+  scene.add(fateView.group);
+  /** What there is to see of whoever the hero has met. */
+  const metNow = (): FateSight | null => {
+    const { march, stageId, state, draft } = session;
+    const met = session.met && mode === "run" ? march.at?.scene : undefined;
+    // (What has come of it is read before anybody draws.)
+    const reads = state === "levelup" && draft === "chance";
+    const talks = reads || march.phase !== "held";
+    return met ? { scene: met, giant: STAGES[stageId].events[0].enemy, talks } : null;
+  };
   const riftView = new RiftView(session.rift, swarm, hero);
   scene.add(riftView.group);
   riftView.wear(heroAsset);
@@ -739,8 +754,11 @@ async function main(): Promise<void> {
     omenView.reset();
     ployView.reset();
     dressStage(session.stageId);
-    follow.snapTo(hero.position);
-    assets.wantEnemies([...new Set(session.march.ahead.flatMap(enemiesAt))]);
+    if (fateView.show(metNow())) void renderer.compileAsync(fateView.group, follow.camera, scene);
+    follow.closeIn(fateView.near, MEET_SHOT);
+    const { x, z } = lookAt();
+    follow.snapTo(new THREE.Vector3(x, 0, z));
+    assets.wantEnemies([...new Set(session.march.ahead.flatMap((stop) => session.march.comers(stop)))]);
   };
   const spawn = (n: number) => {
     const hp = enemyHpAt(session.elapsed);
@@ -773,6 +791,7 @@ async function main(): Promise<void> {
     heroAsset = asset;
     hero.setModel(heroAsset);
     omenView.wear(heroAsset);
+    fateView.wear(heroAsset);
     riftView.wear(heroAsset);
     schoolView.wear(heroAsset);
     inMenus(hero.object);
@@ -1008,9 +1027,17 @@ async function main(): Promise<void> {
     const needs = { hero: session.heroId, soldiers: [], enemies: callers(bosses) };
     return assets.ready(needs) ? null : assets.prepare(needs);
   };
+  /** Scenes of 奇遇 whose people have arrived. */
+  const peopled = new Set<SceneId>();
   ui.roadModels = (stop) => {
-    const needs = { hero: session.heroId, soldiers: [], enemies: enemiesAt(stop) };
-    return assets.ready(needs) ? null : assets.prepare(needs);
+    const needs = { hero: session.heroId, soldiers: [], enemies: session.march.comers(stop) };
+    if (!stop.scene || peopled.has(stop.scene)) return assets.ready(needs) ? null : assets.prepare(needs);
+    // Whoever stands in the scene, too. (Without them it is only a little empty.)
+    const { scene: met } = stop;
+    const people = peopleOf(met, STAGES[stop.stage].events[0].enemy).map((who) => assets.unitOf(who));
+    return Promise.all([assets.prepare(needs), Promise.allSettled(people)]).then(() => {
+      peopled.add(met);
+    });
   };
   const tutorial = new Tutorial(progress);
   const lessons = new TutorialView(app, ui.draftNote, () => {
@@ -1525,6 +1552,8 @@ async function main(): Promise<void> {
     gearView.bow(mode === "heroes" || mode === "stages");
     if (!pause.paused) waves += dt;
     gearView.update(waves, (slot) => mode === "run" && session.gearAtWork(slot));
+    fateView.show(metNow());
+    fateView.update(pause.paused ? 0 : dt, waves, hero.position);
     riftView.update(time.value);
     foreseeColossus();
     colossusView.update(time.value);
@@ -1545,6 +1574,7 @@ async function main(): Promise<void> {
     for (const cast of [
       mountView.shadow,
       riftView.shadow,
+      ...fateView.shadows,
       stagView.shadow,
       ...generalView.shadows,
       ...frostCrowdView.shadows,
@@ -1566,6 +1596,7 @@ async function main(): Promise<void> {
     else shake.update(dt);
     follow.setShake(shake.x, shake.y);
     follow.drawBack(session.rift.panorama);
+    follow.closeIn(fateView.near, MEET_SHOT);
     follow.update(lookAt(), dt * speed);
     riftView.stage(follow.camera.position.x);
     const { x: groundX, z: groundZ } = ground.object.position;

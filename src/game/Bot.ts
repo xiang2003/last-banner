@@ -58,7 +58,17 @@ export class Bot {
   pick(session: Session): number {
     if (session.draft === "tower") return session.elapsed >= this.towerAt ? 0 : 1;
     if (session.draft === "road" || session.draft === "rest") return this.way(session);
+    if (session.draft === "chance") return this.fate(session);
     return pick(session.offers, session, this.seed);
+  }
+
+  /** What it does about whom it has met: now this, now that, but nothing that hurts while it is badly hurt. */
+  private fate({ offers, hero, march }: Session): number {
+    const all = offers.map((_, k) => k);
+    const well = all.filter((k) => !hurts(offers[k]));
+    const open = hero.hp < hero.maxHp * 0.45 && well.length > 0 ? well : all;
+    const rng = seededRng(deriveSeed(this.seed, `fate ${march.path.length}`));
+    return open[Math.floor(rng() * open.length)];
   }
 
   /** Which road it takes, and how it spends the night. */
@@ -902,4 +912,9 @@ function duelTarget(swarm: EnemySwarm, hero: Hero): number {
 function hasWardedBoss(swarm: EnemySwarm): boolean {
   for (let i = 0; i < swarm.count; i++) if (swarm.isAlive(i) && swarm.invulnerable[i]) return true;
   return false;
+}
+
+/** Whether it can cost some of one's life. */
+function hurts(o: Offer): boolean {
+  return o.kind === "fate" && o.choice.ends.some((end) => end.boons.some((b) => b.kind === "hurt"));
 }

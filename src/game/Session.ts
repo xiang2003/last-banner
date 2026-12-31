@@ -23,7 +23,8 @@ import { FUSION_IDS, fusionDef, REMNANT, type FusionId } from "../content/fusion
 import type { FallenBanner } from "../content/legacy";
 import { RIVAL, type Rival } from "../content/rivals";
 import { DUEL, isGeneral, type GeneralId } from "../content/generals";
-import { MARCH, REST, RESTS, type RestId } from "../content/march";
+import { FATE, FATE_WAYS, SCENE_IDS } from "../content/fates";
+import { MARCH, REST, RESTS, type RestId, type StopKind } from "../content/march";
 import { MOUNT, type MountId } from "../content/mounts";
 import { RELICS, STAR_FALL, type RelicId } from "../content/relics";
 import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
@@ -330,6 +331,10 @@ export class Session {
   readonly secrets = new Secrets();
   /** Boons from secrets solved this run, in order. */
   readonly boons: BoonId[] = [];
+  /** 提燈的孩子: what lifts the hero once is no angel but a light that was shared with them. */
+  private candle = false;
+  /** 遠征: the hero stands before somebody they have met, or has come to blows with them there. */
+  met = false;
   /** When 冥燈 next pulses. */
   private lanternAt = 0;
   private readonly solved: SecretId[] = [];
@@ -542,7 +547,15 @@ export class Session {
         this.mounts.coming !== null ||
         this.colossus.stands,
       clear: () => this.omens.phase === "idle",
-      chest: () => void this.chests.drop(parts.hero.position.x + 1.6, parts.hero.position.z),
+      chest: (k = 0) => {
+        const { x, z } = parts.hero.position;
+        void this.chests.drop(x + 1.6 * Math.cos(k * 2.1), z + 1.6 * Math.sin(k * 2.1));
+      },
+      ride: (id) => this.mounts.repay(id),
+      light: () => {
+        parts.hero.wings ??= BOON.angelWings;
+        this.candle = true;
+      },
       strike: () => this.strike(),
       announce: (text) => this.announce(text),
     });
@@ -985,6 +998,7 @@ export class Session {
     const { school } = mode;
     this.schoolId = school && SCHOOLS[school].hero === heroId && !mode.daily && !mode.throne ? school : null;
     this.march.reset(deriveSeed(this.runSeed, "march"), mode.march ?? null);
+    this.tower.absent = this.march.on;
     const marches = this.march.route?.stops[0].stage;
     stageId = marches ?? stageId;
     this.stageId = stageId;
@@ -1025,6 +1039,7 @@ export class Session {
     const local = this.stage.events.find((ev) => isGeneral(ev.enemy))?.enemy;
     this.challenge.reset(this.stream("duel"), local, calm);
     this.boons.length = 0;
+    this.candle = this.met = false;
     this.solved.length = 0;
     this.lanternAt = 0;
     const def = this.heroDef;
@@ -1171,6 +1186,7 @@ export class Session {
     const { hero, army, swarm, effects, time } = this.parts;
     const { march } = this;
     march.take(stop, this.elapsed);
+    this.met = false;
     if (stop.kind === "camp") {
       // The night goes by, and whoever holds the road ahead uses it as well.
       this.elapsed += MARCH.seconds;
@@ -1194,14 +1210,66 @@ export class Session {
     const { x, z } = march.spot();
     hero.position.x = x;
     hero.position.z = z;
-    army.regroup(x, z, time.value);
+    this.met = stop.scene !== undefined;
+    if (this.met) {
+      hero.look(0, 0);
+      this.drafts.unshift("chance");
+    }
+    const back = this.met ? FATE.army : hero.position;
+    army.regroup(back.x, back.z, time.value);
     this.mounts.follow();
     this.generals.follow();
     this.chests.gather(x, z, MARCH.beside);
     this.crystals.gather(x, z);
     this.relics.gather(x, z);
     this.onMarch?.();
-    this.parts.cues?.emit("marchArrive", x, z, 0, stop.layer);
+    if (stop.scene) this.parts.cues?.emit("fateMeet", x, z, 0, SCENE_IDS.indexOf(stop.scene));
+    else this.parts.cues?.emit("marchArrive", x, z, 0, stop.layer);
+  }
+
+  /**
+   * 奇遇: the hero does the `k`th thing one can do here. What comes of it at once is told first and then
+   * given; after that the way goes on, unless it has come to blows.
+   */
+  private decide(k: number): void {
+    const { hero, army } = this.parts;
+    const { march, drafts } = this;
+    const next: DraftKind[] = [];
+    let clash: StopKind | null = null;
+    const { boons } = march.decide(k);
+    const way = march.fates.taken.get(march.path.length - 1)!;
+    this.parts.cues?.emit("fateDone", 0, 0, 0, FATE_WAYS.indexOf(way));
+    for (const boon of boons) {
+      const many = (kind: DraftKind, n: number) => next.push(...Array.from({ length: n }, () => kind));
+      if (boon.kind === "skill") many("upgrade", boon.n);
+      else if (boon.kind === "recruit") many("recruit", boon.n);
+      else if (boon.kind === "chest") many("chest", boon.n);
+      else if (boon.kind === "star") many("promote", 1);
+      else if (boon.kind === "blessing") many("blessing", 1);
+      else if (boon.kind === "iron") march.iron += boon.n;
+      else if (boon.kind === "heal") hero.heal(hero.maxHp);
+      else if (boon.kind === "raise") army.raiseFallen(1);
+      else if (boon.kind === "life") {
+        const { hp, maxHp } = hero;
+        hero.maxHpMul *= 1 + boon.share;
+        this.syncLoadout();
+        hero.hp = Math.min(hero.maxHp, Math.max(hp, (hp / maxHp) * hero.maxHp));
+      } else if (boon.kind === "hurt") {
+        const { hp, maxHp } = hero;
+        hero.hp = Math.max(Math.min(hp, maxHp * FATE.spares), hp - maxHp * boon.share);
+      } else if (boon.kind === "swap") {
+        hero.hp = hero.maxHp * Math.max(FATE.spares, 1 - hero.hp / hero.maxHp);
+      } else if (boon.kind === "fight") clash = boon.as;
+    }
+    drafts.unshift("chance", ...next);
+    if (clash) {
+      march.clash(clash, this.elapsed);
+      this.director.reset(this.stage);
+      return;
+    }
+    // (As with a night in the camp: whoever holds the road ahead uses the time as well.)
+    this.elapsed += MARCH.seconds;
+    drafts.push("road");
   }
 
   /** 遠征: what the night in the camp is spent on. */
@@ -1672,6 +1740,7 @@ export class Session {
     }
     if (offer.kind === "road") this.setOut(offer.stop);
     if (offer.kind === "rest") this.rest(offer.id);
+    if (offer.kind === "fate") this.decide(index);
     if (offer.kind === "edict") this.throne.decree(offer.id);
     if (offer.kind === "tower") this.tower.answer(offer.go);
     if (offer.kind === "blessing") {
@@ -1753,6 +1822,7 @@ export class Session {
       this.draft !== "inherit" &&
       this.draft !== "road" &&
       this.draft !== "rest" &&
+      this.draft !== "chance" &&
       this.draft !== "edict" &&
       this.rerolls > 0 &&
       !this.raised &&
@@ -2122,7 +2192,7 @@ export class Session {
     });
     swarm.sourceKind = "weapon";
     swarm.source = "";
-    this.announce(`${BOONS.angelWings.name}！`);
+    this.announce(this.candle ? "孩子的燈照你回來了！" : `${BOONS.angelWings.name}！`);
   }
 
   /** A war banner taken (golden light throws the enemies back and mends the hero) or lost again. */
@@ -2475,10 +2545,17 @@ export class Session {
       if (this.offers.length === 0) this.roll("chest");
       return;
     }
-    if (kind === "road" || kind === "rest" || kind === "edict") {
+    if (kind === "road" || kind === "rest" || kind === "chance" || kind === "edict") {
+      const { march, throne } = this;
       this.evolving = null;
       this.offers =
-        kind === "road" ? this.march.roads() : kind === "rest" ? this.march.rests() : this.throne.offers();
+        kind === "road"
+          ? march.roads()
+          : kind === "rest"
+            ? march.rests()
+            : kind === "chance"
+              ? march.meets()
+              : throne.offers();
       this.draft = kind;
       this.state = "levelup";
       return;

@@ -70,6 +70,26 @@ export const MARCH_ICON: PixelArt = {
   palette: { k: 0x5a3a1c, p: 0xf0dcae, d: 0xd9b87c, r: 0xc8382a, g: 0x7a9a5a, b: 0x6a9ab8 },
 };
 
+/** Somebody has nailed up a question by the side of the road. */
+export const CHANCE_ICON: PixelArt = {
+  rows: [
+    ".kkkkkkkkkkk.",
+    "kwwwwwwwwwwwk",
+    "kwwwbbbbbwwwk",
+    "kwwbbwwwbbwwk",
+    "kwwwwwwwbbwwk",
+    "kwwwwwbbbwwwk",
+    "kwwwwwbbwwwwk",
+    "kwwwwwwwwwwwk",
+    "kwwwwwbbwwwwk",
+    "kwwwwwwwwwwwk",
+    ".kkkkkpkkkkk.",
+    ".....kpk.....",
+    ".....kpk.....",
+  ],
+  palette: { k: 0x2c1a10, w: 0xeed8a4, b: 0x8a2f1c, p: 0x9a6a38 },
+};
+
 const KIND_ICONS: Readonly<Record<StopKind, PixelArt>> = {
   battle: SWORDS_ICON,
   elite: HORNS_ICON,
@@ -78,6 +98,7 @@ const KIND_ICONS: Readonly<Record<StopKind, PixelArt>> = {
   duel: MENU_ICONS.flag,
   rift: RIFT_ICON,
   camp: MENU_ICONS.campfire,
+  chance: CHANCE_ICON,
   boss: MENU_ICONS.trophy,
 };
 

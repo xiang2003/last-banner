@@ -39,6 +39,10 @@ export interface Coming {
   id: MountId;
   x: number;
   z: number;
+  /** It carries them for so long (s). */
+  lasts: number;
+  /** The one from their stable, and not somebody they once let go. */
+  own: boolean;
 }
 
 /** One on its knees, waiting for the hero. */
@@ -200,8 +204,22 @@ export class Mounts {
     if (hero.hp < hero.maxHp * STABLE.below[steed.level - 1]) this.call(steed);
   }
 
-  /** The hero's own sets out for them, from where most of the enemies are, right over them. */
-  call({ id }: Steed): void {
+  /** The hero's own sets out for them. */
+  call({ id, level }: Steed): void {
+    this.calls--;
+    this.callAt = this.now + STABLE.rest;
+    this.summon(id, STABLE.seconds[level - 1], true);
+  }
+
+  /** One they once let go comes back and carries them as long as any (false: just now it cannot). */
+  repay(id: MountId): boolean {
+    if (this.riding || this.coming || this.host.floor.inside || !this.host.open()) return false;
+    this.summon(id, MOUNT.seconds, false);
+    return true;
+  }
+
+  /** It comes from where most of the enemies are, right over them. */
+  private summon(id: MountId, lasts: number, own: boolean): void {
     const { hero, swarm, cues } = this.host;
     const { x, z } = hero.position;
     let ex = 0;
@@ -215,13 +233,11 @@ export class Mounts {
       if (d <= roar && swarm.common(i)) swarm.root(i, there);
     });
     const way = Math.atan2(ez, ex);
-    this.calls--;
-    this.callAt = this.now + STABLE.rest;
     // One that knelt nearby makes way.
     const other = this.kneeling;
     if (other) cues?.emit("mountGone", other.x, other.z, 0, MOUNT_IDS.indexOf(other.id));
     this.kneeling = null;
-    this.coming = { id, x: x + Math.cos(way) * from, z: z + Math.sin(way) * from };
+    this.coming = { id, x: x + Math.cos(way) * from, z: z + Math.sin(way) * from, lasts, own };
     this.charge = this.walked = 0;
     this.struck.clear();
     hero.extinguish();
@@ -236,8 +252,8 @@ export class Mounts {
     const left = Math.hypot(x - beast.x, z - beast.z);
     const step = STABLE.pace * dt;
     if (left <= step + MOUNT.radius) {
-      this.came++;
-      this.mount(id, STABLE.seconds[this.steed!.level - 1]);
+      if (beast.own) this.came++;
+      this.mount(id, beast.lasts);
       return;
     }
     this.heading = Math.atan2(z - beast.z, x - beast.x);

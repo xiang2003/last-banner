@@ -33,6 +33,7 @@ import { artImage, chip, portrait } from "../art";
 import { el } from "../dom";
 import { iconImage } from "../LoadoutBar";
 import { heading, need } from "./parts";
+import { fateExhibits } from "./fateShelf";
 import { riftExhibits } from "./riftShelf";
 import type { Exhibit, Shelf } from "./Showcase";
 
@@ -233,6 +234,7 @@ function loreShelves(progress: Progress, portraits: PortraitSource): Shelf[] {
   );
   const secrets = SECRETS.map((s) => secretTile(s, progress));
   const rifts = riftExhibits(progress, unknown);
+  const fates = fateExhibits(progress, unknown);
   return [
     { title: "天降異象", count: tally(omens), exhibits: omens },
     { title: "三十六計", count: tally(ploys), exhibits: ploys },
@@ -242,6 +244,7 @@ function loreShelves(progress: Progress, portraits: PortraitSource): Shelf[] {
     { title: "降將", count: tally(generals), exhibits: generals },
     { title: "戰場秘密", count: tally(secrets), exhibits: secrets },
     { title: "異界裂縫", count: tally(rifts), exhibits: rifts },
+    { title: "路上奇遇", count: tally(fates), exhibits: fates },
   ];
 }
 

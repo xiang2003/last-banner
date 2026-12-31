@@ -46,6 +46,7 @@ export const MOMENTS = {
   brink: { weight: 57, after: 0.1, says: () => "命懸一線" },
   lost: { weight: 100, after: 0.4, says: () => "旗倒於此" },
   won: { weight: 100, after: 0.9, says: (who) => (who ? `大敗${who}` : "奪下戰場") },
+  chance: { weight: 75, after: 0, there: true, says: (who) => `路過${who}` },
   home: { weight: 100, after: 0, says: () => "收兵回營" },
   felled: { weight: 100, after: 0.5, says: (who) => `${who}倒下` },
   dawn: { weight: 100, after: 1.2, says: () => "天亮了" },

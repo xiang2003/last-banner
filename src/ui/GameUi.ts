@@ -610,7 +610,7 @@ export class GameUi {
       if (!this.statsShown) {
         this.renderStats();
         if (s.arena.inside) ringTrail(this.trail, s.arena, !won && !s.hasRetreated, this.portraits);
-        else marchTrail(this.trail, s.march.path, !won);
+        else marchTrail(this.trail, s.march.path, !won, s.march.fates.taken);
         this.copyButton.textContent = COPY_LABEL;
         this.recordText.style.display = "none";
       }
@@ -1043,6 +1043,7 @@ export class GameUi {
     this.levelUp.classList.toggle("inherit", s.draft === "inherit");
     this.levelUp.classList.toggle("road", s.draft === "road");
     this.levelUp.classList.toggle("rest", s.draft === "rest");
+    this.levelUp.classList.toggle("chance", s.draft === "chance");
     this.levelUp.classList.toggle("edict", night);
     this.levelUp.classList.toggle("stakes", table > 0);
     this.levelUp.classList.remove("robbed");
@@ -1188,7 +1189,9 @@ export class GameUi {
   /** A chest's upgrades leave nothing to choose, nor do the cards on 加注's table: one press takes them all. */
   private takeAll(): void {
     const { draft, staked } = this.session;
-    if (draft !== "chest" && staked.length === 0) return;
+    // (Of 奇遇 what came of it is one card, and there is nothing to do but go on.)
+    const read = draft === "chance" && this.session.offers.length === 1;
+    if (draft !== "chest" && !read && staked.length === 0) return;
     if (this.turning || performance.now() - this.draftShownAt < TAP_GUARD_MS) return;
     this.pick(0);
   }
@@ -1214,8 +1217,8 @@ export class GameUi {
     const chest = s.draft === "chest";
     const table = s.staked.length;
     const gift = chest || table > 0;
-    // (Neither a road nor a night in the camp comes out of a bag, nor does what a master decrees.)
-    const drawn = s.draft !== "road" && s.draft !== "rest" && s.draft !== "edict";
+    // (Neither a road nor a night in the camp comes out of a bag, nor whom one meets or what a master decrees.)
+    const drawn = !["road", "rest", "chance", "edict"].includes(s.draft);
     this.tools.style.display = gift || (drawn && (rerolls > 0 || banishes > 0)) ? "flex" : "none";
     this.takeButton.style.display = gift ? "" : "none";
     keyLabel(this.takeButton, table > 0 ? `收下 ${table} 張` : "收下", "Enter");

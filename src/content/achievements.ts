@@ -22,7 +22,9 @@ import { OMEN_IDS } from "./omens";
 import { ARENA_ICON, CROWD_ICON, CROWN_OF_LAUREL } from "./arenaIcons";
 import { ART_ICONS, PREY_ARROW, THRONE_ICON } from "./throneIcons";
 import { GRADES } from "./throne";
-import { HORNS_ICON, MARCH_ICON, REST_ICONS } from "./marchIcons";
+import { SCENE_ICONS } from "./fateIcons";
+import { SCENE_IDS, sceneOf } from "./fates";
+import { CHANCE_ICON, HORNS_ICON, MARCH_ICON, REST_ICONS } from "./marchIcons";
 import { FAN_ICON } from "./ployIcons";
 import { PLOY_IDS } from "./ploys";
 import { MAX_RANK, PLAIN_RANKS } from "./ranks";
@@ -208,6 +210,24 @@ const ALL: readonly Achievement[] = [
     merit: 150,
     goal: 1,
     count: feat((r) => r.won && r.march !== undefined && r.march.path.every(({ kind }) => kind !== "camp")),
+  },
+  {
+    id: "fate",
+    name: "萍水相逢",
+    art: SCENE_ICONS.lantern,
+    text: "在遠征的路上遇見一個人，或一件怪事",
+    merit: 30,
+    goal: 1,
+    count: (s) => s.fates.length,
+  },
+  {
+    id: "allFates",
+    name: "閱盡千帆",
+    art: CHANCE_ICON,
+    text: "遠征路上的每一種奇遇都遇過",
+    merit: 150,
+    goal: SCENE_IDS.length,
+    count: (s) => new Set(s.fates.map(sceneOf)).size,
   },
   {
     id: "arena",

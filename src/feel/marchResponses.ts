@@ -6,4 +6,7 @@ export const MARCH_RESPONSES: Record<MarchCue, CueResponse> = {
   marchHorn: { sound: "marchHorn" },
   marchArrive: { sound: "marchDrum" },
   marchCamp: { sound: "marchCamp" },
+  fateMeet: { sound: "fateMeet" },
+  fateDone: { sound: "fateDone" },
+  fateDue: { sound: "fateDue" },
 };

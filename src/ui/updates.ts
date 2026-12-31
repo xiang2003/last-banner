@@ -14,7 +14,8 @@ import { SEASON_TREE } from "../content/lands/forest/icon";
 import { BRAZIER, SNOW_PEAK } from "../content/lands/frost/icon";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { TORN_FLAG } from "../content/legacy";
-import { MARCH_ICON, SWORDS_ICON } from "../content/marchIcons";
+import { SCENE_ICONS } from "../content/fateIcons";
+import { CHANCE_ICON, MARCH_ICON, SWORDS_ICON } from "../content/marchIcons";
 import { BLACK_FLAG, GUARD_SHIELD, MENU_ICONS, recoloured } from "../content/menuIcons";
 import { HORSESHOE } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
@@ -39,6 +40,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.9.0",
+    date: "2026-12-31",
+    name: "奇遇",
+    news: [
+      { art: CHANCE_ICON, text: "遠征的輿圖上多了問號：走過去沒有敵人，有人在路邊等你" },
+      { art: SCENE_ICONS.lantern, text: "十八段奇遇、四十一種做法，會得到什麼、要付出什麼，先寫在卡上" },
+      { art: SCENE_ICONS.grave, text: "有些帳幾站之後才算：借走的劍有人來討，種下的樹會長大" },
+    ],
+  },
   {
     version: "2.8.0",
     date: "2026-12-31",

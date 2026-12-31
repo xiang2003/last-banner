@@ -1,5 +1,6 @@
 import { inWords } from "../content/chronicle";
 import { ENEMIES } from "../content/enemies";
+import { sceneDef } from "../content/fates";
 import { MARCH, STOPS } from "../content/march";
 import { stopArt } from "../content/marchIcons";
 import { STAGES } from "../content/stages";
@@ -37,6 +38,11 @@ const tone = (stop: Stop) => `rgb(${LAND_TONES[stop.stage].join(" ")})`;
 /** What the draft of a march asks: a word, and a line after it. */
 export function marchTitle({ draft, march }: Session): string | null {
   if (draft === "rest") return "紮營！今晚做什麼？選一樣，天一亮就上路";
+  if (draft === "chance") {
+    const { scene, done } = march.fates.now!;
+    const { name, text } = sceneDef(scene);
+    return `${name}！${done ? done.end.words : text}`;
+  }
   if (draft !== "road") return null;
   if (!march.at) return `遠征！挑一條路，一站一站打到${ENEMIES[march.end.finalBoss].name}面前`;
   const left = MARCH.stops - march.path.length;
