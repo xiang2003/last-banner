@@ -148,6 +148,82 @@ export const PLOY_ICONS: Readonly<Record<PloyId, PixelArt>> = {
     palette: { k: OUTLINE, r: 0x3e6a84, w: 0x8c4a30, p: 0x9a86d8, s: 0xb0a48e, g: 0x877a66, o: 0xffd98a },
   },
   // A chain on fire.
+  // A chest on a hook.
+  lure: {
+    rows: [
+      "......kkk....",
+      ".....kg.gk...",
+      ".....kk.gk...",
+      "......kggk...",
+      "......kgk....",
+      ".kkkkkkgkkkk.",
+      "kwwwwwwgwwwwk",
+      "kwbbbbbgbbbwk",
+      "kkkkkkyyykkkk",
+      "kbbbbkyyykbbk",
+      "kbbbbbkkkbbbk",
+      "kbbbbbbbbbbbk",
+      ".kkkkkkkkkkk.",
+    ],
+    palette: { k: OUTLINE, g: 0xd4dce8, w: 0xc08a4a, b: 0x8a5a2c, y: 0xffd36a },
+  },
+  // A snake that raises its head.
+  snake: {
+    rows: [
+      "...kkkkk.....",
+      "..kvvvvvk....",
+      ".kvyvvvvvk...",
+      "rkvvvvkvvvk..",
+      ".rkkkk.kvvk..",
+      ".....kkvvvk..",
+      "...kkvvvvk...",
+      "..kvvvvkk....",
+      ".kvvvkk......",
+      ".kvvk....kk..",
+      ".kvvvkkkkvvk.",
+      "..kvvvvvvvk..",
+      "...kkkkkkk...",
+    ],
+    palette: { k: OUTLINE, v: 0x62b84e, y: 0xffe06a, r: 0xe0603c },
+  },
+  // The crack that ends in a hole.
+  passage: {
+    rows: [
+      "......k......",
+      ".....k.......",
+      "......kk.....",
+      ".....k..k....",
+      "......k......",
+      "..kkkkkkkkk..",
+      ".kddddddddsk.",
+      "kddoooooodssk",
+      "kdoooooooodsk",
+      "kdoooooooodsk",
+      "kddoooooodssk",
+      ".kkssssssskk.",
+      "...kkkkkkk...",
+    ],
+    palette: { k: 0x3a2a1a, d: 0xb08c5a, s: 0x7a5e3a, o: 0x18100c },
+  },
+  // Fire on the other side of the water.
+  shore: {
+    rows: [
+      "......k......",
+      ".....kfk.....",
+      "....kffk.....",
+      "...kffyfk....",
+      "...kfyyfk....",
+      "...kfywyfk...",
+      "....kfyfk....",
+      ".....kkk.....",
+      ".kk..kk...kk.",
+      "kbbkkbbkkkbbk",
+      "kbbbbbbbbbbbk",
+      "kkbbkkbbbkkkk",
+      ".kkkkkkkkkkk.",
+    ],
+    palette: { k: OUTLINE, f: 0xff7a2a, y: 0xffc84a, w: 0xfff2b0, b: 0x4a9ad8 },
+  },
   chain: {
     rows: [
       "......f......",

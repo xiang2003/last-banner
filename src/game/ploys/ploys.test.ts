@@ -7,9 +7,13 @@ import {
   CICADA,
   FORT,
   GATE,
+  LURE,
+  PASSAGE,
   PLOY,
   PLOYS,
   PLOY_IDS,
+  SHORE,
+  SNAKE,
   type PloyId,
 } from "../../content/ploys";
 import { STAGES } from "../../content/stages";
@@ -23,6 +27,10 @@ import { Feint } from "./feint";
 import { Fort } from "./fort";
 import { Gate } from "./gate";
 import { Knife } from "./knife";
+import { Lure } from "./lure";
+import { Passage } from "./passage";
+import { Shore } from "./shore";
+import { Snake } from "./snake";
 import { castOf } from "./Ploy";
 
 /** What the traps have taken of the hero's health, as a share of all of it. */
@@ -362,6 +370,149 @@ describe("連環計", () => {
     until(run, PLOYS.chain.seconds);
     expect(outcome(run)).toBe("fallen");
     expect(lost(run)).toBeLessThanOrEqual(PLOY.hurt + 0.01);
+  });
+});
+
+/** Straight for (x, z), and no further. */
+const towards = ({ hero }: Run, x: number, z: number): MoveVector => {
+  const [dx, dz] = [x - hero.position.x, z - hero.position.z];
+  const d = Math.hypot(dx, dz);
+  return d < 0.2 ? STILL : { x: dx / d, z: dz / d };
+};
+const held = ({ swarm }: Run) => swarm.afloat.slice(0, swarm.count).some((a) => a > 0);
+
+describe("調虎離山", () => {
+  it("shuts the way back to whoever follows the chest", () => {
+    const { run, rule } = begin("lure", Lure);
+    const i = () => run.swarm.indexOf(rule.bearer);
+    let nearest = Infinity;
+    until(run, 10, () => {
+      const [x, z] = [run.swarm.x[i()], run.swarm.z[i()]];
+      nearest = Math.min(nearest, Math.hypot(x - run.hero.position.x, z - run.hero.position.z));
+      return towards(run, x, z);
+    });
+    expect(outcome(run)).toBe("fallen");
+    expect(nearest).toBeGreaterThan(LURE.ahead * 0.6);
+    expect(lost(run)).toBeGreaterThan(0.05);
+    expect(held(run)).toBe(false);
+  });
+
+  it("leaves the chest to whoever stays in the camp", () => {
+    const { run, rule } = begin("lure", Lure);
+    const { swarm } = run;
+    swarm.damage(swarm.indexOf(rule.bearer), 1e9, 0, 0);
+    expect(swarm.isAlive(swarm.indexOf(rule.bearer))).toBe(true);
+    const chests = run.session.chests.count;
+    until(run, 14);
+    expect(outcome(run)).toBe("seen");
+    expect(lost(run)).toBe(0);
+    expect(run.session.chests.count).toBeGreaterThan(chests);
+    expect(held(run)).toBe(false);
+  });
+});
+
+describe("a line on the ground", () => {
+  it("goes along with the hero until he has seen it", () => {
+    const { run, rule } = begin("lure", Lure);
+    const { position } = run.hero;
+    const from = position.x;
+    until(run, LURE.settles - 0.1, () => ({ x: 1, z: 0 }));
+    expect(position.x).toBeGreaterThan(from + 3);
+    expect(Math.hypot(rule.x - position.x, rule.z - position.z)).toBeLessThan(0.3);
+    until(run, 14);
+    expect(outcome(run)).toBe("seen");
+  });
+
+  it("lets whoever was on his way there turn round", () => {
+    const { run, rule } = begin("shore", Shore);
+    put(run, rule.x, rule.z);
+    until(run, SHORE.settles - 0.1);
+    expect(run.session.ploys.phase).toBe("playing");
+    until(run, 0.3);
+    expect(outcome(run)).toBe("fallen");
+  });
+});
+
+describe("打草驚蛇", () => {
+  it("shows itself to whoever stands still, and bites whoever runs about", () => {
+    const calm = begin("snake", Snake);
+    until(calm.run, 14);
+    expect(outcome(calm.run)).toBe("seen");
+    expect(lost(calm.run)).toBe(0);
+    const { swarm } = calm.run;
+    const open = Array.from({ length: swarm.count }, (_, i) => i).filter((i) => swarm.isExposed(i));
+    expect(open).toHaveLength(SNAKE.long);
+    const { run } = begin("snake", Snake);
+    until(run, 14, () => ({ x: 1, z: 0 }));
+    expect(outcome(run)).toBe("fallen");
+    expect(lost(run)).toBeGreaterThan(0.05);
+  });
+
+  it("is heard in the grass, ever nearer", () => {
+    const { run } = begin("snake", Snake);
+    until(run, SNAKE.warns);
+    expect(run.cues.count("ployGrass")).toBeGreaterThan(15);
+  });
+});
+
+describe("暗度陳倉", () => {
+  it("comes out before the blade of whoever waits where the crack ends", () => {
+    const { run, rule } = begin("passage", Passage);
+    until(run, 12, () => towards(run, rule.x, rule.z));
+    expect(outcome(run)).toBe("seen");
+    expect(lost(run)).toBe(0);
+    expect(run.cues.count("ployCrack")).toBeGreaterThan(30);
+  });
+
+  it("turns after the hero for a while, and then no more", () => {
+    const { run, rule } = begin("passage", Passage);
+    const off = () => Math.hypot(rule.x - run.hero.position.x, rule.z - run.hero.position.z);
+    const near = Math.hypot(PASSAGE.away, PASSAGE.off);
+    until(run, PASSAGE.settles - 0.1, () => ({ x: 1, z: 0 }));
+    expect(off()).toBeCloseTo(near, 0);
+    const { x, z } = rule;
+    until(run, 2);
+    expect([rule.x - x, rule.z - z].every((d) => Math.abs(d) < 0.5)).toBe(true);
+  });
+
+  it("is blocked by whoever has stood there long enough, though he had to step aside", () => {
+    const { run, rule } = begin("passage", Passage);
+    until(run, PASSAGE.digs - 0.2, () => towards(run, rule.x, rule.z));
+    until(run, 2, () => ({ x: 1, z: 0 }));
+    expect(outcome(run)).toBe("seen");
+  });
+
+  it("surrounds whoever watches the drummers", () => {
+    const { run } = begin("passage", Passage);
+    until(run, 12);
+    expect(outcome(run)).toBe("fallen");
+    expect(lost(run)).toBeGreaterThan(0.05);
+    // Where they come out is shown before they do.
+    expect(run.cues.count("ployHole")).toBeGreaterThan(2);
+    expect(PASSAGE.away).toBeGreaterThan(PASSAGE.near * 1.5);
+  });
+});
+
+describe("隔岸觀火", () => {
+  it("turns both bands on whoever comes too near", () => {
+    const { run, rule } = begin("shore", Shore);
+    until(run, 10, () => towards(run, rule.x, rule.z));
+    expect(outcome(run)).toBe("fallen");
+    expect(lost(run)).toBeGreaterThan(0.05);
+    const angry = rule.men.filter((uid) => run.swarm.isRoused(run.swarm.indexOf(uid)));
+    expect(angry.length).toBeGreaterThan(SHORE.men - 4);
+    expect(held(run)).toBe(false);
+  });
+
+  it("leaves the chest to whoever waits until they are done, but not for ever", () => {
+    const { run, rule } = begin("shore", Shore);
+    until(run, 20, () => (rule.spent ? towards(run, rule.x, rule.z) : STILL));
+    expect(outcome(run)).toBe("seen");
+    expect(lost(run)).toBe(0);
+    const idle = begin("shore", Shore);
+    until(idle.run, 25);
+    expect(outcome(idle.run)).toBe("ignored");
+    expect(held(idle.run)).toBe(false);
   });
 });
 

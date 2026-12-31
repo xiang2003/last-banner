@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { UnitSource } from "../assets/unitLoader";
-import { KNIFE } from "../content/ploys";
+import { KNIFE, LURE, SHORE } from "../content/ploys";
 import { chestMeshes } from "../game/Chests";
 import type { EnemySwarm } from "../game/EnemySwarm";
 import { Chain } from "../game/ploys/chain";
@@ -9,6 +9,9 @@ import { Feint } from "../game/ploys/feint";
 import { Fort } from "../game/ploys/fort";
 import { Gate } from "../game/ploys/gate";
 import { Knife } from "../game/ploys/knife";
+import { Lure } from "../game/ploys/lure";
+import { Passage } from "../game/ploys/passage";
+import { Shore } from "../game/ploys/shore";
 import type { Ploys } from "../game/ploys/Ploys";
 import { painted } from "./camp/solids";
 import { lightMaterial } from "./groundLight";
@@ -115,6 +118,11 @@ export class PloyView {
     lightMaterial(0.35),
   );
   private readonly chests = chestMeshes(KNIFE.chests);
+  /** A line round a place (a circle one metre wide, to be scaled). */
+  private readonly line = new THREE.Mesh(
+    new THREE.RingGeometry(0.985, 1.005, 72).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false }),
+  );
   private readonly fort = new THREE.Group();
   /** Whoever he is, nobody has seen his face. */
   private readonly lutist = new HeroDouble({ dress: (m) => void m.color.setHex(0x5a5078) });
@@ -142,7 +150,7 @@ export class PloyView {
     this.fort.scale.setScalar(BUILT);
     this.torchlight.material.color.setHex(0xff9040);
     const { poles, flags, birds, links, fires, torchlight, chests, fort } = this;
-    this.group.add(poles, flags, birds, links, fires, torchlight, ...chests, fort);
+    this.group.add(poles, flags, birds, links, fires, torchlight, ...chests, this.line, fort);
     this.group.visible = false;
   }
 
@@ -169,6 +177,7 @@ export class PloyView {
     this.drawFlags(rule, now);
     this.drawBirds(rule, now);
     this.drawChests(rule instanceof Knife ? rule : null, now);
+    this.drawBait(rule, now);
     this.drawChain(rule instanceof Chain ? rule : null, now);
     this.drawFort(rule instanceof Fort ? rule : null, dt, hx, hz);
   }
@@ -191,7 +200,8 @@ export class PloyView {
       const cloth = size * wide * (1 - Math.abs(wave) * 0.2);
       this.put(this.flags, n++, top[0], top[1], fz, wave, cloth, size, 1, roll);
     };
-    if (rule instanceof Feint) for (const [k, uid] of rule.men.entries()) flag(uid, k, 1, POLE, 1, 0);
+    if (rule instanceof Feint || rule instanceof Passage)
+      for (const [k, uid] of rule.men.entries()) flag(uid, k, 1, POLE, 1, 0);
     // Where they are in disorder the flags cannot keep still; the others hang down.
     if (rule instanceof Gate)
       for (const [k, { uid, a }] of rule.men.entries())
@@ -253,6 +263,31 @@ export class PloyView {
       const breath = k === rule.truth ? 0 : Math.sin((now / KNIFE.breath) * TAU + k);
       chest.position.set(x, 0, z);
       chest.scale.set(1.6 - breath * 0.08, 1.6 + breath * 0.3, 1.6);
+    }
+  }
+
+  /** The one chest that everybody is after, and the line on the ground that says how far to go for it. */
+  private drawBait(rule: Ploys["rule"], now: number): void {
+    const { line } = this;
+    line.visible = rule instanceof Lure || rule instanceof Shore;
+    const [chest] = this.chests;
+    if (rule instanceof Lure) {
+      const i = this.indexOf(rule.bearer);
+      chest.visible = i >= 0;
+      // On his back, and swung to and fro to be seen.
+      if (i >= 0) chest.position.set(this.swarm.x[i], 1.75 + 0.12 * Math.sin(now * 6), this.swarm.z[i]);
+      chest.scale.setScalar(1.25);
+      line.position.set(rule.x, 0.03, rule.z);
+      line.scale.setScalar(LURE.leash);
+      line.material.color.setHex(0xffe08a);
+    } else if (rule instanceof Shore) {
+      chest.visible = true;
+      chest.position.set(rule.x, 0, rule.z);
+      chest.scale.setScalar(1.5 + (rule.spent ? 0.12 * Math.sin(now * 5) : 0));
+      line.position.set(rule.x, 0.03, rule.z);
+      line.scale.setScalar(SHORE.keep);
+      line.material.color.setHex(rule.spent ? 0x9affb4 : 0xffa050);
+      line.visible = !rule.spent;
     }
   }
 

@@ -9,6 +9,10 @@ import { Feint } from "./feint";
 import { Fort } from "./fort";
 import { Gate } from "./gate";
 import { Knife } from "./knife";
+import { Lure } from "./lure";
+import { Passage } from "./passage";
+import { Shore } from "./shore";
+import { Snake } from "./snake";
 import { castOf, type Outcome, type Ploy, type PloyContext, type PloyHost } from "./Ploy";
 
 /** idle: the strategist thinks; coming: his scroll is out; playing: it is on. */
@@ -21,6 +25,10 @@ const RULES: Readonly<Record<PloyId, new () => Ploy>> = {
   gate: Gate,
   fort: Fort,
   chain: Chain,
+  lure: Lure,
+  snake: Snake,
+  passage: Passage,
+  shore: Shore,
 };
 
 /**

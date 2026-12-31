@@ -40,6 +40,17 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "2.7.0",
+    date: "2026-12-31",
+    name: "沉得住氣",
+    news: [
+      { art: PLOY_ICONS.lure, text: "「調虎離山」：揹寶箱的人在招手，追出營地就中計" },
+      { art: PLOY_ICONS.snake, text: "「打草驚蛇」：站著別動，草叢裡的蛇自己會露出來" },
+      { art: PLOY_ICONS.passage, text: "「暗度陳倉」：站到裂縫停下的地方，出來一個打一個" },
+      { art: PLOY_ICONS.shore, text: "「隔岸觀火」：等兩隊人打完，再去拿寶箱" },
+    ],
+  },
+  {
     version: "2.6.0",
     date: "2026-12-31",
     name: "萬物有形",
