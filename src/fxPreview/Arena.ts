@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import type { createSoldierKit } from "../assets/soldierKit";
+import type { Someone } from "../assets/GameAssets";
 import type { UnitSource } from "../assets/unitLoader";
+import { FATE, sceneDef, type SceneId } from "../content/fates";
+import { STAGES } from "../content/stages";
+import { FateView } from "../render/FateView";
 import { CONFIG } from "../config";
 import type { FactionId } from "../content/army";
 import { bonusOf } from "../content/affixes";
@@ -58,6 +62,9 @@ import type { Beat, Show } from "./shows";
 import { BossShow, isLed } from "./BossShow";
 import { FoeShow, type FoeLook } from "./FoeShow";
 
+/** The giant of the first land where one can meet `scene`. */
+export const giantBy = (scene: SceneId) => STAGES[sceneDef(scene).lands?.[0] ?? "graveyard"].events[0].enemy;
+
 /** What the ground all battlefields of the page share is called in the scene. */
 export const FIELD = "field";
 /** Game pixels per metre, as in a run. */
@@ -97,6 +104,8 @@ export interface ArenaKit {
   /** The light all battlefields share, and what it is when nobody turns it. */
   world: WorldLight;
   plain: StageLight;
+  /** Anybody's model. */
+  unitOf: (who: Someone) => Promise<UnitSource>;
   /** Whoever plays the lute over the open gate, once that has been asked for. */
   lutist?: UnitSource;
   /** The trees and rocks, once a show has asked for them. */
@@ -128,6 +137,8 @@ export class Arena {
   private readonly giant?: GiantShow;
   private readonly foe?: FoeShow | BossShow | RivalShow;
   private readonly rift?: RiftShow;
+  /** Somebody by the road, whom the hero stands before. */
+  private readonly fate?: FateView;
   private readonly sky?: SkyShow;
   private readonly frost?: FrostShow;
   private readonly risen?: Risen;
@@ -252,6 +263,13 @@ export class Arena {
     if (show.sky) {
       this.sky = new SkyShow(show.sky, kit.world, kit.scenery);
       this.group.add(this.sky.group);
+    }
+    if (show.meeting) {
+      this.fate = new FateView(kit.unitOf);
+      this.fate.wear(kit.hero);
+      this.hero.position.set(FATE.hero.x, 0, FATE.hero.z);
+      this.hero.look(0, 0);
+      this.group.add(this.fate.group);
     }
     if (show.frost) {
       const { hero, swarm, army, cues } = this;
@@ -455,6 +473,10 @@ export class Arena {
     this.follow.drawBack(this.rift?.panorama ?? null);
     this.follow.update(this.rift?.eye ?? this.sight(), dt);
     rift?.stage(this.camera.position.x);
+    if (this.fate && show.meeting) {
+      this.fate.show({ scene: show.meeting, giant: giantBy(show.meeting), talks: true });
+      this.fate.update(dt, now, hero.position);
+    }
     this.sky?.on(dt, x, z);
     this.frost?.update(dt, now, this.sky?.hour ?? 0);
     this.placeShadows();
@@ -465,6 +487,7 @@ export class Arena {
   private sight(): THREE.Vector3 {
     this.seen.copy(this.hero.position);
     if (this.show.colossus) this.seen.z -= LOOKS_PAST;
+    if (this.fate) this.seen.set(0.1, 0, -0.6);
     return this.seen;
   }
 
@@ -531,6 +554,7 @@ export class Arena {
     let k = 0;
     shadows.set(k++, hero.position.x, hero.position.z, 1);
     if (giant) k = giant.shade(shadows, k);
+    for (const { x, z, size } of this.fate?.shadows ?? []) shadows.set(k++, x, z, size);
     if (!giant?.holdsArmy)
       for (const s of this.army?.list ?? []) if (!s.under) shadows.set(k++, s.position.x, s.position.z, 0.85);
     shadows.commit(shadows.crowd(k, swarm, this.time.value, this.ploy?.ploys.shadows));

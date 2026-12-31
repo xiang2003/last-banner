@@ -15,7 +15,8 @@ import type { VatData } from "../render/vat";
 import type { WorldLight } from "../render/OmenView";
 import { createGround } from "../world/Ground";
 import { loadSceneryModels } from "../world/Scenery";
-import { Arena, FIELD, type ArenaKit } from "./Arena";
+import { peopleOf } from "../render/FateView";
+import { Arena, FIELD, giantBy, type ArenaKit } from "./Arena";
 import type { FoeLook } from "./FoeShow";
 import { PLOY_CAST } from "./PloyShow";
 import { sections, type Show } from "./shows";
@@ -197,6 +198,7 @@ async function main(): Promise<void> {
     world,
     plain: STAGES[DEFAULT_STAGE].look,
     scenery: null,
+    unitOf: (who) => assets.unitOf(who),
   };
   status.remove();
 
@@ -218,7 +220,19 @@ async function main(): Promise<void> {
       standing.push(...standing.splice(standing.indexOf(card), 1));
       return;
     }
-    const { soldiers, mount, general, colossus, foe, scene: act, hero, sky, ploy, throne } = card.show;
+    const {
+      soldiers,
+      mount,
+      general,
+      colossus,
+      foe,
+      scene: act,
+      hero,
+      sky,
+      ploy,
+      throne,
+      meeting,
+    } = card.show;
     if (sky) kit.scenery ??= await loadSceneryModels(CONFIG.sceneryUrl).catch(() => null);
     const sent = throne ? throneCast(throne) : [];
     const asked = new Set([...(foe ? [foe] : []), ...(act?.band ?? []), ...(ploy ? PLOY_CAST : []), ...sent]);
@@ -226,6 +240,7 @@ async function main(): Promise<void> {
     if (enemies.length > 0) await assets.prepare({ hero: "commander", enemies, soldiers: [] });
     if (ploy === "fort") kit.lutist ??= await assets.unitOf({ kind: "soldier", id: "priest" });
     if (soldiers) await assets.loadSoldiers(soldiers);
+    if (meeting) await Promise.all(peopleOf(meeting, giantBy(meeting)).map((who) => assets.unitOf(who)));
     if (hero) heroes.set(hero, await assets.unitOf({ kind: "hero", id: hero }));
     if (mount) giants.set(mount, await assets.unitOf({ kind: "mount", id: mount }));
     if (general) giants.set(general, await assets.unitOf({ kind: "general", id: general }));

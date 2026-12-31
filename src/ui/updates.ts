@@ -41,6 +41,12 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "2.9.1",
+    date: "2026-12-31",
+    name: "奇遇圖鑑",
+    news: [{ art: CHANCE_ICON, text: "特效圖鑑多了「路上奇遇」：十八個場景不用走遠征也看得到" }],
+  },
+  {
     version: "2.9.0",
     date: "2026-12-31",
     name: "奇遇",
