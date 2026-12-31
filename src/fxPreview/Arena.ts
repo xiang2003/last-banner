@@ -182,7 +182,7 @@ export class Arena {
       this.throne?.fell(i, x, z);
       this.risen?.fell(x, z, i);
       this.kegs?.fell(x, z, i);
-      this.school?.fell(x, z);
+      this.school?.fell(x, z, i);
       this.cues.emit("enemyDeath", x, z, 0, kind);
     };
     this.shadows = new BlobShadows(LILLIPUT.crowd + 40);
@@ -279,14 +279,11 @@ export class Arena {
     if (show.school) {
       const { hero, swarm, army, cues, time } = this;
       const baseHp = () => enemyHpAt(HP_AT);
-      this.school = new SchoolShow(show.school, {
-        hero,
-        swarm,
-        army: army!,
-        cues,
-        baseHp,
-        now: () => time.value,
-      });
+      this.school = new SchoolShow(
+        show.school,
+        { hero, swarm, army: army!, cues, baseHp, now: () => time.value },
+        (show.hero && kit.heroes.get(show.hero)) ?? kit.hero,
+      );
       this.group.add(this.school.group);
     }
     if (show.hero && def?.raises) {
@@ -315,7 +312,7 @@ export class Arena {
       const { hero, swarm, army, cues, time } = this;
       const baseHp = () => enemyHpAt(HP_AT);
       const parts = { hero, swarm, army, cues, baseHp, now: () => time.value };
-      this.harp = new HarpShow(show.hero, this.weapon, parts, def.lulls);
+      this.harp = new HarpShow(show.hero, this.weapon, parts, def);
       this.group.add(this.harp.group);
     }
     this.ctx = {
@@ -423,8 +420,10 @@ export class Arena {
     ctx.now = now;
     if (this.harp) this.harp.update(dt, ctx);
     else if (weapon && !throne?.sealed) {
+      const { casts } = ctx;
       if (this.honed) this.honed.wield(weapon, dt, ctx);
       else weapon.update(dt, ctx);
+      if (ctx.casts !== casts) this.school?.cast();
     }
     giant?.update(dt, now);
     this.foe?.update(dt, now);

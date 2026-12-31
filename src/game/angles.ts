@@ -10,6 +10,11 @@ export function angleFrom(from: number, to: number): number {
   return diff < -Math.PI ? diff + Math.PI * 2 : diff;
 }
 
+/** Move angle `from` toward `to` along the shorter way, by `most` at most. */
+export function turnBy(from: number, to: number, most: number): number {
+  return from + Math.max(-most, Math.min(most, angleFrom(from, to)));
+}
+
 /** Move angle `from` toward `to` along the shorter way by fraction `t` (0..1). */
 export function turnToward(from: number, to: number, t: number): number {
   return from + angleFrom(from, to) * t;

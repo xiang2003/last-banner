@@ -1243,7 +1243,7 @@ export class GameUi {
     const hero = s.hero;
     if (hero.hp < this.lastHp - 0.5 && s.state === "playing") replay(this.vignette, "hit");
     this.lastHp = hero.hp;
-    this.vignette.classList.toggle("low", hero.alive && hero.hp / hero.maxHp < LOW_HP);
+    this.vignette.classList.toggle("low", hero.alive && hero.hp / hero.maxHp < (s.school?.alarm ?? LOW_HP));
     const pop = Math.floor(s.kills / KILL_POP);
     if (pop > this.lastKillPop) replay(this.kills, "pop");
     this.lastKillPop = pop;

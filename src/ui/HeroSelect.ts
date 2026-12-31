@@ -214,12 +214,13 @@ export class HeroSelect {
       if (!open) root.append(artImage(MENU_ICONS.lock, "pick-way-lock", ""));
     };
     emblem(OWN_WAY, heroDef(hero).trait.name, !way, true, null);
-    for (const id of all) {
+    all.forEach((id, k) => {
       const open = this.progress.schoolOpen(id);
       const { name } = SCHOOLS[id];
-      const text = open ? `流派「${name}」` : `流派「${name}」：用${heroDef(hero).name}獲勝一次就能學會`;
+      const by = k > 0 ? `流派「${SCHOOLS[all[k - 1]].name}」` : heroDef(hero).name;
+      const text = open ? `流派「${name}」` : `流派「${name}」：用${by}獲勝一次就能學會`;
       emblem(SCHOOL_ICONS[id], text, way === id, open, id);
-    }
+    });
   }
 
   /** On to the battlefields; for someone not unlocked, what that takes. */

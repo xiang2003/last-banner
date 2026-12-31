@@ -11,7 +11,7 @@ import {
   type HarpVoice,
 } from "../../content/harpist";
 import type { HeroId } from "../../content/heroes";
-import { REQUIEM } from "../../content/schools";
+import { ANTHEM, REQUIEM } from "../../content/schools";
 import { seededRng } from "../../util/rng";
 import type { Army } from "../army/Army";
 import type { Cues } from "../cues";
@@ -25,7 +25,7 @@ import { Dues } from "./dues";
 export interface HarpHost {
   hero: Hero;
   swarm: EnemySwarm;
-  army?: Pick<Army, "hearten" | "mend">;
+  army?: Pick<Army, "hearten" | "mend" | "rouse">;
   hazards?: Pick<Hazards, "takeShots">;
   cues?: Cues;
   meter: DamageMeter;
@@ -121,6 +121,8 @@ export class Harp {
   active = false;
   /** 安魂曲: her chords send to sleep and hurt nobody. */
   lulls = false;
+  /** 行軍曲: they have the soldiers strike and hurt nobody themselves. */
+  rouses = false;
   /** The harp's own clock. */
   t = 0;
   readonly strings: HarpString[] = [];
@@ -138,16 +140,17 @@ export class Harp {
 
   constructor(private readonly host: HarpHost) {}
 
-  reset(plays: boolean, source: HeroId, seed: number, lulls = false): void {
+  reset(plays: boolean, source: HeroId, seed: number, lulls = false, rouses = false): void {
     this.active = plays;
     this.lulls = lulls;
+    this.rouses = rouses;
     this.source = source;
     this.rng = seededRng(seed);
     this.t = 0;
     this.played = this.grand = 0;
     this.told.clear();
     // (The school has a word of its own about how it goes.)
-    if (lulls) this.told.add(1);
+    if (lulls || rouses) this.told.add(1);
     this.strings.length = 0;
     this.clear();
   }
@@ -269,6 +272,7 @@ export class Harp {
     if (chord.back) this.grand++;
     if (heal > 0) this.host.heal(heal);
     if (n >= HARP.minor.strings) army?.hearten(HARP.minor.haste, HARP.minor.seconds);
+    if (this.rouses) army?.rouse(x, z, chord.reach, ANTHEM.stroke * deep);
     if (chord.back) army?.mend(HARP.major.mend);
     cues?.emit("harpChord", x, z, chord.reach, n);
     this.say(n);
@@ -300,7 +304,7 @@ export class Harp {
     const fromZ = line !== null && Math.sign(swarm.z[i] - line) !== Math.sign(z - line) ? 2 * line - z : z;
     const now = this.host.now();
     if (this.lulls) this.lull(i, share, deep, now);
-    else {
+    else if (!this.rouses) {
       const big = swarm.common(i) ? 1 : HARP.big;
       if (swarm.damage(i, damage * share * big * this.host.baseHp(), x, fromZ)) return;
     }
@@ -327,6 +331,7 @@ export class Harp {
       cues?.emit("harpRing", chord.x, chord.z, chord.reach, chord.rung);
     if (chord.back && !chord.turned && since >= crossing(chord)) {
       chord.turned = true;
+      if (this.rouses) this.host.army?.rouse(chord.x, chord.z, chord.reach, ANTHEM.stroke * chord.deep);
       cues?.emit("harpBack", chord.x, chord.z, chord.reach, chord.slots.length);
     }
     if (over || chord.slots.length < HARP.minor.strings || since > crossing(chord)) return;

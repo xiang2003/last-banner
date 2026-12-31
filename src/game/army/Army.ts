@@ -24,6 +24,7 @@ import type { Banners } from "../Banners";
 import type { Effects } from "../../render/Effects";
 import type { CueName, Cues } from "../cues";
 import { GEAR_RULES } from "../../content/gear";
+import { VANGUARD } from "../../content/schools";
 import { LEAVES, STAG } from "../../content/soldierWays";
 import { AWAKEN } from "../../content/upgrades";
 import { defaultRng, type Rng } from "../../util/rng";
@@ -156,6 +157,31 @@ export function formationSlots(n: number, formation: FormationId, out: Float32Ar
   }
 }
 
+/** 先鋒: the army in a wedge before the hero, its tip toward (x, z), and how far it has formed (0–1). */
+export interface Wedge {
+  readonly x: number;
+  readonly z: number;
+  readonly share: number;
+}
+
+/** Move the first `n` slots toward their places in the wedge: one man at the tip, one more in every row. */
+export function wedgeSlots(n: number, { x, z, share }: Wedge, out: Float32Array): void {
+  let row = 0;
+  let file = 0;
+  for (let k = 0; k < n; k++) {
+    const ahead = VANGUARD.tip - row * VANGUARD.row;
+    const aside = (file - row / 2) * VANGUARD.file;
+    // (Those behind the hero's place run at his sides.)
+    const clear = Math.abs(aside) < 0.9 && ahead < 1 ? 0.9 * (aside < 0 ? -1 : 1) : aside;
+    out[k * 2] += (x * ahead - z * clear - out[k * 2]) * share;
+    out[k * 2 + 1] += (z * ahead + x * clear - out[k * 2 + 1]) * share;
+    if (++file > row) {
+      row++;
+      file = 0;
+    }
+  }
+}
+
 /** What there is on the field besides enemies, for those soldiers who know what to do with it. */
 export interface Ground {
   hazards?: Pick<Hazards, "takeShots">;
@@ -226,6 +252,8 @@ export class Army {
   private now = 0;
   /** The hero's aura over the army, if its hero has one (set by the session). */
   heroGuard: HeroGuard | null = null;
+  /** 先鋒: how they run before the hero (the school's rule sets it). */
+  wedge: Wedge | null = null;
   /** The banner hero's aura, if its hero has one (set by the session). */
   heroBanner: HeroBanner | null = null;
   /** The stage's war banners: the gold ones quicken the soldiers near them (set by the session). */
@@ -803,6 +831,17 @@ export class Army {
     this.songUntil = this.now + seconds;
   }
 
+  /** 行軍曲: whoever hears the chord strikes at once, and `mul` times as hard. */
+  rouse(x: number, z: number, reach: number, mul: number): void {
+    for (const s of this.soldiers) {
+      const { position: p } = s;
+      if (!s.alive || Math.hypot(p.x - x, p.z - z) > reach) continue;
+      s.cooldown = 0;
+      s.roused = mul;
+      this.opts.cues?.emit("anthemCalls", p.x, p.z);
+    }
+  }
+
   /** 大和, 守誓: whoever stands (and is `where` it matters) gets this share of their full HP back. */
   mend(share: number, where?: (x: number, z: number) => boolean): void {
     for (const s of this.soldiers)
@@ -842,7 +881,8 @@ export class Army {
         this.updateBanners(now, hero);
         this.layoutSlots();
       }
-      const speed = hero.speed * hero.speedMul * ARMY.speedOverHero;
+      const sprint = this.wedge ? 1 + (VANGUARD.sprint - 1) * this.wedge.share : 1;
+      const speed = hero.speed * hero.speedMul * ARMY.speedOverHero * sprint;
       const grove = this.tier.sylvan >= 3;
       this.pact = this.tier.demon >= 3 && hero.alive && hero.hp < hero.maxHp * SYNERGY.demonPactBelow;
       this.lend(now, swarm, hero, speed);
@@ -971,7 +1011,8 @@ export class Army {
   /** …and what its next blow is, which lands at (x, z): every few of them count double (協同打擊). */
   private blow(s: Soldier, x: number, z: number): number {
     s.attacks++;
-    const damage = this.worth(s);
+    const damage = this.worth(s) * s.roused;
+    s.roused = 1;
     if (!this.upgrades.drill || s.attacks % AWAKEN.drill.every !== 0) return damage;
     this.opts.cues?.emit("drillStrike", x, z);
     return damage * AWAKEN.drill.damageMul;
@@ -1740,6 +1781,7 @@ export class Army {
     for (const s of this.soldiers) if (s.alive && s.def.role === "melee" && !s.def.roams) s.slot = n++;
     for (const s of this.soldiers) if (s.alive && s.def.role !== "melee") s.slot = n++;
     formationSlots(n, this.formation, slots, this.room);
+    if (this.wedge) wedgeSlots(n, this.wedge, slots);
     const f = FORMATIONS[this.formation];
     const edge = Math.max(f.ringRadius, this.room) + (n > RING_SLOTS ? f.ringStep : 0) + STAG.apart * 2;
     for (const s of this.soldiers) {

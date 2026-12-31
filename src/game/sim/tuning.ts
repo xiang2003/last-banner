@@ -13,17 +13,27 @@ import { BLACK } from "../../content/ranks";
 import { RISEN } from "../../content/risen";
 import { KEG } from "../../content/sapper";
 import {
+  ANTHEM,
+  BLOOD,
+  BOMB,
   BONES,
   DRAW,
   FEAST,
   FLAGS,
+  FORGE,
   GUARDS,
   MINES,
   OATH,
+  PENANCE,
   PETALS,
   REQUIEM,
+  RESOLVE,
   SCHOOL_DEFS,
+  SHADE,
   STAKES,
+  STITCHED,
+  VANGUARD,
+  WHEEL,
 } from "../../content/schools";
 import { ANTLER, FURY, HORNS, LEAVES, MELODY, SHAFT, STAG, TUSKS } from "../../content/soldierWays";
 import { STABLE } from "../../content/stable";
@@ -31,13 +41,16 @@ import { CARDS, EDICT, GRADES, HOSTS, PREY, THRONE, TRICKS } from "../../content
 
 /** What may be tried out without editing content/ (the names are those of the constants there). */
 const TABLES = {
+  ANTHEM,
   ANTLER,
   ARENA,
   ARMY,
   BALANCE,
   BALL,
   BLACK,
+  BLOOD,
   BLOWS,
+  BOMB,
   BONES,
   CARDS,
   CHAMPION,
@@ -49,6 +62,7 @@ const TABLES = {
   FAVOUR,
   FEAST,
   FLAGS,
+  FORGE,
   FURY,
   FUSIONS,
   GIFT,
@@ -65,24 +79,30 @@ const TABLES = {
   MINES,
   MOUNT,
   OATH,
+  PENANCE,
   PETALS,
   PREY,
   REMNANT,
   REQUIEM,
+  RESOLVE,
   RISEN,
   SCHOOL_DEFS,
+  SHADE,
   SHAFT,
   SOLDIERS,
   STABLE,
   STAG,
   STAKES,
   STATUES,
+  STITCHED,
   STRIDES,
   THRONE,
   TRAMPLE,
   TRICKS,
   TUSKS,
+  VANGUARD,
   VOW,
+  WHEEL,
 };
 
 type Numbers = Record<string, unknown>;

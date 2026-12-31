@@ -61,6 +61,8 @@ export class Hero {
   hurtMul = 1;
   /** Multiplies every heal and the regen (endless mode's corruption); set by the session. */
   healMul = 1;
+  /** What is left of any healing but that of the hero's own school (苦行, 血戰); set by the session. */
+  mercy = 1;
   /**
    * Asked when a hit would kill the hero; returning true means something took the blow (the
    * kingdom's last-stand synergy) and has set `hp` itself.
@@ -383,8 +385,9 @@ export class Hero {
     if (this.alive) this.shield = Math.max(this.shield, amount);
   }
 
-  heal(amount: number): void {
-    if (this.alive) this.hp = Math.min(this.maxHp, this.hp + amount * this.healMul);
+  /** `own`: it comes from the hero's own school. */
+  heal(amount: number, own = false): void {
+    if (this.alive) this.hp = Math.min(this.maxHp, this.hp + amount * this.healMul * (own ? 1 : this.mercy));
   }
 
   /** Raise max HP by `bonus` over the base and heal by the increase. */
@@ -398,7 +401,8 @@ export class Hero {
 
   update(dt: number, move: MoveVector, now: number): void {
     if (this.alive) {
-      const regen = (this.burnStacks > 0 ? this.regen * BURN.regenMul : this.regen) * this.healMul;
+      const regen =
+        (this.burnStacks > 0 ? this.regen * BURN.regenMul : this.regen) * this.healMul * this.mercy;
       if (regen > 0) {
         const gain = regen * dt;
         const spill = gain - (this.maxHp - this.hp);

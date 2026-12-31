@@ -171,6 +171,8 @@ export class Soldier {
   hurtAt = -Infinity;
   /** Seconds until the next attack may start. */
   cooldown = 0;
+  /** 行軍曲: what its next blow is worth (1: no more than usual). */
+  roused = 1;
   berserkUntil = 0;
   /** Attacks (or support pulses) so far, for every-n-th empowered ones. */
   attacks = 0;

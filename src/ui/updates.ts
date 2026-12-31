@@ -40,6 +40,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "2.4.0",
+    date: "2026-12-31",
+    name: "流派（下）",
+    news: [
+      { art: SCHOOL_ICONS.vanguard, text: "每位英雄的第二種流派：用第一種獲勝一次就學會" },
+      { art: SCHOOL_ICONS.stitched, text: "巫妖王縫一隻越長越大的怪物，爆破師拖著越滾越大的炸彈" },
+      { art: SCHOOL_ICONS.wheel, text: "賭徒的輪盤繞著你轉：快停時往想要的那一格走" },
+    ],
+  },
+  {
     version: "2.3.0",
     date: "2026-12-31",
     name: "流派",
