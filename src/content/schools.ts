@@ -45,7 +45,7 @@ export const SCHOOLS: Readonly<Record<SchoolId, School>> = {
     name: "親衛",
     style: "精兵",
     role: "只帶三名親衛，個個都是精銳",
-    text: "最多三名兵種，種類各不相同；再招同一種就直接升一星。每名親衛更耐打，羈絆算兩名，還替你擋下四分之一的傷害。開局帶 1 名步兵",
+    text: "最多三名兵種，種類各不相同；再招同一種就直接升一星。每名親衛更耐打，羈絆算兩名，還替你擋下一成的傷害。開局帶 1 名步兵",
     hint: "再招同一種兵，他就直接升一星",
     def: { guards: true, recruitChoices: undefined },
   },
@@ -193,7 +193,7 @@ export const SCHOOLS: Readonly<Record<SchoolId, School>> = {
     name: "輪盤",
     style: "手氣",
     role: "輪盤停下時，指針指著哪一格就開哪一格",
-    text: "輪盤繞著你轉，每 9 秒停一次。指針會慢慢轉向你走的方向，停下時指著哪一格就開哪一格：飛刀、連發、冰封、烈焰、紅心、金雨、大獎，還有一格鬼牌。不再有蓋牌",
+    text: "輪盤繞著你轉，每 11 秒停一次。指針會慢慢轉向你走的方向，停下時指著哪一格就開哪一格：飛刀、連發、冰封、烈焰、紅心、金雨、大獎，還有一格鬼牌。不再有蓋牌",
     hint: "輪盤快停的時候，往想要的那一格走",
     def: { gambles: undefined },
   },
@@ -248,7 +248,7 @@ export const GUARDS = {
   respawn: 0.7,
   /** The nearest within this distance (m) takes this share of a blow meant for the hero. */
   near: 7,
-  takes: 0.25,
+  takes: 0.1,
   /** They stand so much taller. */
   size: 1.18,
 } as const;
@@ -581,7 +581,7 @@ export const WHEEL = {
   /** Round the wheel, one beside the other. */
   fields: ["blades", "heart", "frost", "joker", "gold", "haste", "fire", "jackpot"] as readonly WheelField[],
   /** Seconds it runs freely, and runs down; how fast it runs (rad/s). */
-  runs: 5.4,
+  runs: 7.4,
   slows: 2.8,
   speed: 2.8,
   /** The needle turns toward the way he walks (rad/s). */

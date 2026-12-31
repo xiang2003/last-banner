@@ -131,12 +131,12 @@ export const HEROES = {
     speed: 4.9,
     trait: {
       name: "戰旗",
-      text: "每 2 級一次招募關；開局帶 1 名步兵；兵種傷害 +25%，身邊 5 公尺內的兵種攻擊速度 +15%；自己的武器傷害 −35%",
+      text: "每 2 級一次招募關；開局帶 1 名步兵；兵種傷害 +35%，身邊 5 公尺內的兵種攻擊速度 +15%；自己的武器傷害 −25%",
     },
     unlock: "banner",
     recruitEvery: 2,
     startSoldier: "footman",
-    banner: { weaponDamageMul: 0.65, soldierDamageMul: 1.25, radius: 5, attackSpeedMul: 1.15 },
+    banner: { weaponDamageMul: 0.75, soldierDamageMul: 1.35, radius: 5, attackSpeedMul: 1.15 },
   },
   lich: {
     name: "巫妖王",
