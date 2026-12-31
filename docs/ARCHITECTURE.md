@@ -29,6 +29,7 @@ src/
     army.ts            兵種、星級、陣形、陣營羈絆的數值
     armory.ts          局外成長：戰功計算的數值、軍備（永久加成）、解鎖、RunBoosts
     heroes.ts          英雄：模型、陣營標記、起手武器、生命與速度、被動特性
+    schools.ts         流派：每一種是哪位英雄的、改掉英雄的哪些設定、所有數值；schoolIcons.ts 是十個徽記
     affixes.ts         裝備詞墜：每一種的數值與文字、抽取、讀回存檔、整套加總（bonusOf）；
                        affixIcons.ts 是它們的圖示
     stageEnemies.ts    一局會遇到哪些敵人（波次、事件、召喚），決定要載入哪些模型
@@ -498,6 +499,10 @@ Music.ts           把音符變成節點：每首一個 Deck（聲道、回音�
 - `game/enemies/ways.ts` 是兩塊土地共用的底：一種敵人一個檔案，各自說「怎麼走、什麼時候出手、同時最多幾名」。
 - 爆破師的桶在 `game/heroes/sapper.ts`（`Kegs`）。他聽得到自己武器的爆炸，靠的是包在武器提示外面的一層，所以沒有畫面的模擬也一樣會引爆。
 - 撥弦者的弦在 `game/heroes/harpist.ts`（`Harp`）。武器有沒有出手，看的是 `WeaponContext.casts`：每把武器出手時都會呼叫 `nextCooldown`，由它計數，`Session.wield` 比較前後就知道是哪一格響了。新武器只要照常呼叫 `nextCooldown`，就自動是她的弦；音色要在 `STRING_VOICES` 補一行（少了編譯不過）。
+- **流派**在 `game/schools/`：一種一個檔案，都實作 `SchoolRule`（`school.ts`：每步更新、有人倒下、挨打、移速與冷卻的倍率、哪裡的兵種受激勵），`index.ts` 是對照表，`Session.heroDef` 給的是「換上流派後的英雄」。不選流派時 `Session.school` 是 `null`，每個掛鉤都是 `?.`，所以原本的打法一個亂數都不會多抽。
+  - 整局的畫面由 `render/SchoolView.ts` 依規則的類別挑一個場景（`render/schools/`），爆發的瞬間在 `render/schoolSpectacles.ts`，聲音在 `feel/schoolResponses.ts`；圖鑑的卡片是 `fxPreview/SchoolShow.ts`，用同一套規則。
+  - 改到別處的只有三個：親衛是 `Roster.picked`（一種只收一名、再招就升星），加注是 `Loadout.raiseStake` 與 `Session.staked`（桌上的牌），安魂曲是 `EnemySwarm.lull`（睡著的敵人不動、不傷人，貼圖染藍）。
+  - 量強弱：`npm run sim -- src/game/schools.sim.test.ts --silent=false`，`SIM_SCHOOL`、`SIM_SEEDS`、`SIM_RANK` 選流派、局數與戰旗階級；`SIM_TRY` 不改檔案就能試別的數值（`sim/tuning.ts`）。
 - `game/heroes/dues.ts`（`Dues`）記「一道走動的波什麼時候碰到誰」，劍舞者與撥弦者共用；敵人在名單裡換了位置也找得到。
 - 圖鑑的首領卡是 `fxPreview/BossShow.ts`：把首領自己的腦袋接到空的場地上跑，只看不打人。
 

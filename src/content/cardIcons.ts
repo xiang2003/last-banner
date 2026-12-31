@@ -54,6 +54,25 @@ export const DIE_FACES: readonly PixelArt[] = PIPS_AT.map((pips) => ({
   palette: { k: 0x140d08, w: 0xfff4d8, p: 0x0c3a2a },
 }));
 
+/** 加注's joker: a fool in his cap. */
+export const JOKER_ICON: PixelArt = {
+  rows: [
+    ".yy....yy...",
+    "ykkk..kkky..",
+    ".krrkkbbk...",
+    ".krrrbbbbk..",
+    ".krrrbbbbky.",
+    ".kkkkkkkkkyy",
+    ".kffffffk...",
+    ".kfkffkfk...",
+    ".kffffffk...",
+    ".kfkkkkfk...",
+    "..kffffk....",
+    "...kkkk.....",
+  ],
+  palette: { k: 0x140d08, y: 0xffd23a, r: 0xd8323c, b: 0x7a56c8, f: 0xffe0c0 },
+};
+
 /** A heart cracked through, its colour gone. */
 const BROKEN_HEART: PixelArt = {
   rows: [

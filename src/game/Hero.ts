@@ -91,8 +91,8 @@ export class Hero {
   phoenix: { hpShare: number; invulnerable: number } | null = null;
   /** 涅槃甲 has raised the hero, who cannot be hurt until then (-1: not yet). */
   private risenUntil = -1;
-  /** Told of every blow that got through (回擊甲); null when nobody asks. */
-  onHurt: ((now: number) => void) | null = null;
+  /** Told of every blow that got through, and what it was worth (回擊甲); null when nobody asks. */
+  onHurt: ((now: number, amount: number) => void) | null = null;
   /** Seconds the hero has kept moving (for 疾風步). */
   private movedFor = 0;
   /** When 疾風步 may dodge again. */
@@ -238,7 +238,7 @@ export class Hero {
       this.cues?.emit("heroHurt", this.position.x, this.position.z, 0, amount - absorbed);
     this.invulnerableUntil = now + this.stats.invulnerableFor;
     this.hurtUntil = now + HURT_FLASH;
-    this.onHurt?.(now);
+    this.onHurt?.(now, amount);
     if (this.hp <= 0) this.fall(now);
     return true;
   }

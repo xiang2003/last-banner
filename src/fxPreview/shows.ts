@@ -33,6 +33,8 @@ import { SNOW_PEAK } from "../content/lands/frost/icon";
 import { FROST_NIGHT } from "../content/lands/frost/land";
 import { MENU_ICONS } from "../content/menuIcons";
 import { RELICS } from "../content/relics";
+import { SCHOOL_ICONS } from "../content/schoolIcons";
+import { SCHOOL_IDS, SCHOOLS, type SchoolId } from "../content/schools";
 import { PASSIVES, WEAPONS, type PassiveId, type WeaponId } from "../content/upgrades";
 import { TURN_IDS, TURNS, type TurnId } from "../content/affixes";
 import { TURN_ICONS } from "../content/affixIcons";
@@ -68,6 +70,8 @@ export interface Show {
   icon?: PixelArt;
   /** Who fights here, if not the commander. */
   hero?: HeroId;
+  /** …and by which way of theirs (流派). */
+  school?: SchoolId;
   /** The hero's weapon, at its top level (or at this one). */
   weapon?: { id: WeaponId; form?: FormId };
   level?: number;
@@ -401,6 +405,28 @@ export function heroShow(id: HeroId): Show {
   };
 }
 
+/** 流派: the same hero, gone another way. */
+export function schoolShow(id: SchoolId): Show {
+  const { hero, name, text } = SCHOOLS[id];
+  const { name: who, weapon } = heroDef(hero);
+  return {
+    id: `school-${id}`,
+    name: `${name}・${who}`,
+    text: `${text}。`,
+    icon: SCHOOL_ICONS[id],
+    hero,
+    school: id,
+    weapon: { id: weapon },
+    level: 2,
+    soldiers: id === "guards" ? ["footman", "archer", "priest"] : ["footman"],
+    // Where the fallen feed the rule, many have to fall.
+    crowd: id === "bones" ? 38 : CROWD,
+    tough: id === "bones" ? 0.12 : 1,
+    // (His flags close into a ring once he comes round.)
+    runs: id === "flags" ? 4.4 : id !== "guards",
+  };
+}
+
 function omenShow(id: OmenId): Show {
   const { name, text, advice } = OMENS[id];
   return {
@@ -631,6 +657,7 @@ function outfitShow(name: string, k: number): Show {
 export function sections(): Section[] {
   return [
     { id: "heroes", name: "英雄", icon: HUD_ICONS.crown, shows: HERO_IDS.map(heroShow) },
+    { id: "schools", name: "流派", icon: SCHOOL_ICONS.guards, shows: SCHOOL_IDS.map(schoolShow) },
     ...(Object.keys(WEAPONS) as WeaponId[]).map(weaponSection),
     { id: "fusions", name: "融合技", shows: FUSION_IDS.map(fusionShow) },
     HEALING,

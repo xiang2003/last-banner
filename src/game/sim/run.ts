@@ -364,6 +364,7 @@ export function play(
   march?: PlayJob["march"],
   arena?: ArenaCard,
   throne?: PlayJob["throne"],
+  school?: PlayJob["school"],
 ): RunResult {
   const { swarm, time } = makeGameSwarm(seededRng(seed));
   const hero = makeHero();
@@ -393,7 +394,7 @@ export function play(
   if (wanted && !calm) session.omens.ids = OMEN_IDS.filter((id) => wanted.split(",").includes(id));
   if (ploys === "none") session.ploys.ids = [];
   if (ploys === "none") session.march.ploys = [];
-  const mode = { rank, daily: null, calm, march: march?.over, arena, throne };
+  const mode = { rank, daily: null, calm, march: march?.over, arena, throne, school };
   const player = throne && new ThronePlayer(throne.player, seed);
   // SIM_CARD=mob: a whole night of nothing else, to weigh one card.
   const only = CARD_IDS.find((id) => id === process.env.SIM_CARD);
@@ -682,5 +683,6 @@ export function playJob(job: PlayJob): RunResult {
     job.march,
     job.arena,
     job.throne,
+    job.school,
   );
 }

@@ -1,7 +1,7 @@
 import { ARMY, SOLDIERS, STAR_TRAITS, synergyDef, type SoldierId } from "../content/army";
 import { affixBrief, affixText, linesAbout } from "../content/affixes";
 import { affixArt } from "../content/affixIcons";
-import { BLESSING_ICONS, BOOST_ICONS, CURSE_ICONS, DIE_FACES } from "../content/cardIcons";
+import { BLESSING_ICONS, BOOST_ICONS, CURSE_ICONS, DIE_FACES, JOKER_ICON } from "../content/cardIcons";
 import { CORRUPTION } from "../content/endless";
 import { WEAPON_COLORS } from "../content/evolutions";
 import { FUSION_ICONS } from "../content/fusionIcons";
@@ -12,6 +12,7 @@ import { STOPS } from "../content/march";
 import { REST_ICONS, stopArt } from "../content/marchIcons";
 import { MENU_ICONS, mainColour } from "../content/menuIcons";
 import { EDICT_ICONS } from "../content/throneIcons";
+import { GUARDS, STAKES } from "../content/schools";
 import { STAGES } from "../content/stages";
 import { GAMBLE, PASSIVES, WEAPONS, type WeaponId } from "../content/upgrades";
 import type { Stop } from "../game/march/Route";
@@ -50,7 +51,7 @@ export function draftCard(
   const card = el(parent, "button", `ui-card ${looks(offer)}`);
   const art = el(card, "span", "ui-card-art");
   picture(art, offer, portraits);
-  el(card, "span", "ui-card-key key", String(index + 1));
+  el(card, "span", "ui-card-key key", offer.kind === "stake" ? "空白" : String(index + 1));
   const words = el(card, "span", "ui-card-words");
   const soldier = soldierOn(offer);
   el(words, "span", "ui-card-title", soldier ? SOLDIERS[soldier.id].name : d.title);
@@ -59,10 +60,13 @@ export function draftCard(
     card.dataset.faction = SOLDIERS[soldier.id].faction;
     if (soldier.star > 1) el(art, "span", "ui-card-stars", "★".repeat(soldier.star));
   }
-  const news = ribbon(offer);
+  const news = ribbon(offer, session.loadout.roster.picked);
   if (news) el(art, "span", "ui-card-ribbon", news);
 
-  if (offer.kind === "recruit") recruitWords(card, words, offer, session, d.text);
+  if (offer.kind === "stake") {
+    el(art, "span", "ui-card-odds", `${Math.round(offer.joker * 100)}%`).title = "翻到鬼牌的機會";
+    el(words, "span", "ui-card-text", d.text);
+  } else if (offer.kind === "recruit") recruitWords(card, words, offer, session, d.text);
   else if (offer.kind === "road") roadWords(card, words, offer.stop);
   else {
     const steps = climb(offer, levels);
@@ -115,6 +119,27 @@ export function turnedCard(
   return card;
 }
 
+/** 加注, turned over: the skill that joins those on the table, or the joker. */
+export function turnedStake(
+  parent: HTMLElement,
+  { card: skill }: Stake,
+  index: number,
+  session: Session,
+  portraits: PortraitSource,
+): HTMLButtonElement {
+  let card: HTMLButtonElement;
+  if (skill) card = draftCard(parent, skill, index, session, portraits);
+  else {
+    card = el(parent, "button", "ui-card of-joker");
+    el(card, "span", "ui-card-art").append(artImage(JOKER_ICON, "ui-card-icon"));
+    const words = el(card, "span", "ui-card-words");
+    el(words, "span", "ui-card-title", "鬼牌");
+    el(words, "span", "ui-card-text", `桌上的牌全部沒收；下一局先開 ${STAKES.consoled} 張`);
+  }
+  card.classList.add("turned");
+  return card;
+}
+
 /** The skills a card is about. */
 function skillsOn(offer: Offer): readonly WeaponId[] {
   if (offer.kind === "weapon" || offer.kind === "evolve") return [offer.id];
@@ -153,7 +178,7 @@ function soldierOn(offer: Offer): { id: SoldierId; star: number } | null {
 }
 
 /** The few words over the corner of the picture: something that was not there before. */
-function ribbon(offer: Offer): string {
+function ribbon(offer: Offer, picked: boolean): string {
   switch (offer.kind) {
     case "weapon":
       return offer.level === 1 ? "新武器" : "";
@@ -161,7 +186,7 @@ function ribbon(offer: Offer): string {
       if (offer.level >= PASSIVES[offer.id].levels.length) return "覺醒";
       return offer.level === 1 ? "新能力" : "";
     case "recruit":
-      return offer.isNew ? "新兵種" : offer.star > 1 ? "合成" : "";
+      return offer.isNew ? "新兵種" : offer.star > 1 ? (picked ? "升星" : "合成") : "";
     case "inherit":
       return offer.before === 0 ? (offer.what === "soldier" ? "入隊" : "學會") : "";
     case "endless":
@@ -235,6 +260,8 @@ function plainArt(offer: Offer): PixelArt {
       return PASSIVE_ICONS.medic;
     case "gamble":
       return WEAPON_ICONS.dice;
+    case "stake":
+      return JOKER_ICON;
     case "refuse":
       return WEAPON_ICONS.shield;
     case "rest":
@@ -268,6 +295,7 @@ function marks(parent: HTMLElement, from: number, to: number, of: number, classN
 
 type Recruit = Extract<Offer, { kind: "recruit" }>;
 type Gamble = Extract<Offer, { kind: "gamble" }>;
+type Stake = Extract<Offer, { kind: "stake" }>;
 
 /** A recruit: how near it brings the next star, what it does for the two synergies, and a merge's trait. */
 function recruitWords(
@@ -278,11 +306,15 @@ function recruitWords(
   text: string,
 ): void {
   const traits = STAR_TRAITS[id];
-  const mates = session.loadout.roster.list().filter((e) => e.type === id && e.star === 1).length;
+  const { roster } = session.loadout;
   const row = el(words, "span", "ui-card-merge");
-  marks(row, mates, mates + 1, ARMY.mergeCount, "round");
-  el(row, "span", "", "→ ★★");
-  row.title = `同兵種湊滿 ${ARMY.mergeCount} 名，合成一名更高星的`;
+  if (roster.picked) guardWords(row, star, roster.list().length);
+  else {
+    const mates = roster.list().filter((e) => e.type === id && e.star === 1).length;
+    marks(row, mates, mates + 1, ARMY.mergeCount, "round");
+    el(row, "span", "", "→ ★★");
+    row.title = `同兵種湊滿 ${ARMY.mergeCount} 名，合成一名更高星的`;
+  }
   card.title = traits.map((t, k) => `${"★".repeat(k + 2)} ${t.name}：${t.text}`).join("\n");
   el(words, "span", "ui-card-text", text);
   if (star > 1) {
@@ -290,8 +322,20 @@ function recruitWords(
     el(gained, "b", "", traits[star - 2].name);
     gained.append(traits[star - 2].text);
   }
-  // A merge takes soldiers away (three become one), so the counts can drop.
-  synergies(words, id, 1 - MERGED_AWAY * (star - 1), session);
+  // A merge takes soldiers away (three become one), so the counts can drop; one of the guards counts for
+  // several from the first, and stays when he is raised.
+  const heads = roster.picked ? (star > 1 ? 0 : roster.heads) : 1 - MERGED_AWAY * (star - 1);
+  synergies(words, id, heads, session);
+}
+
+/** 親衛: which of the few places he takes, or the star he gains. */
+function guardWords(row: HTMLElement, star: number, taken: number): void {
+  if (star > 1) el(row, "span", "", `${"★".repeat(star - 1)} → ${"★".repeat(star)}`);
+  else {
+    marks(row, taken, taken + 1, GUARDS.most, "round");
+    el(row, "span", "", "親衛");
+  }
+  row.title = `最多 ${GUARDS.most} 種兵；再招募同一種，直接升一星`;
 }
 
 /**

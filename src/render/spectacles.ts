@@ -22,6 +22,7 @@ import { GENERAL_SPECTACLES } from "./generalSpectacles";
 import { FOREST_BOSS_SPECTACLES } from "./forestBossSpectacles";
 import { RISEN_SPECTACLES } from "./risenSpectacles";
 import { DANCER_SPECTACLES } from "./dancerSpectacles";
+import { SCHOOL_SPECTACLES } from "./schoolSpectacles";
 import { HARPIST_SPECTACLES } from "./harpistSpectacles";
 import { BRUSH_SPECTACLES } from "./brushSpectacles";
 import { FIREWORK_SPECTACLES } from "./fireworkSpectacles";
@@ -764,6 +765,7 @@ export const SPECTACLES: Partial<Record<CueName, Spectacle>> = {
   ...FOREST_CROWD_SPECTACLES,
   ...FOREST_BOSS_SPECTACLES,
   ...DANCER_SPECTACLES,
+  ...SCHOOL_SPECTACLES,
   ...HARPIST_SPECTACLES,
   ...WAY_SPECTACLES,
   ...FIREWORK_SPECTACLES,

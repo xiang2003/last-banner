@@ -2063,6 +2063,34 @@ body {
   opacity: 1;
 }
 
+/* The pause menu's word on the school of the run. */
+.ui-school {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.ui-school-icon {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.ui-school b {
+  display: block;
+  margin-bottom: 3px;
+  font-family: var(--ui-title);
+  font-size: 18px;
+  color: #ffe08a;
+}
+
+.ui-school-text {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
 /* The pause menu's equipment: three pieces, and the words about one. */
 .ui-gear-row {
   display: flex;

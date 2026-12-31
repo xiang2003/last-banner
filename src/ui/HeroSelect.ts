@@ -4,6 +4,8 @@ import { HERO_IDS, heroDef, type HeroId } from "../content/heroes";
 import { SYNERGY_ICONS } from "../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { MENU_ICONS } from "../content/menuIcons";
+import { OWN_WAY, SCHOOL_ICONS } from "../content/schoolIcons";
+import { SCHOOL_DEFS, SCHOOLS, schoolsOf, type SchoolId } from "../content/schools";
 import type { PixelArt } from "../content/icons";
 import { WEAPONS } from "../content/upgrades";
 import type { SoundSink } from "../feel/Feel";
@@ -21,7 +23,8 @@ const SLOWEST = 3.6;
 /**
  * Pick the hero for the next run. Everyone is a portrait; only the chosen one is described, and stands
  * behind the menu in person. Locked heroes are a silhouette, and say what unlocks them once chosen.
- * ←/→ (or A/D, or 1–6) move the choice, Enter goes on, Esc goes back. The pick is remembered.
+ * ←/→ (or A/D, or 1–0) move the choice, ↑/↓ turn to another way of that hero (流派), Enter goes on, Esc goes
+ * back. The picks are remembered.
  */
 export class HeroSelect {
   private readonly root: HTMLDivElement;
@@ -61,6 +64,8 @@ export class HeroSelect {
       else if (e.code === "Escape") this.back();
       else if (e.code === "ArrowLeft" || e.code === "KeyA") this.step(-1);
       else if (e.code === "ArrowRight" || e.code === "KeyD") this.step(1);
+      else if (e.code === "ArrowUp" || e.code === "KeyW") this.turn(-1);
+      else if (e.code === "ArrowDown" || e.code === "KeyS") this.turn(1);
       else if (/^Digit\d$/.test(e.code)) {
         const id = HERO_IDS[(Number(e.code.slice(5)) + 9) % 10];
         if (id) this.pick(id);
@@ -92,6 +97,21 @@ export class HeroSelect {
   private step(delta: number): void {
     const n = HERO_IDS.length;
     this.pick(HERO_IDS[(HERO_IDS.indexOf(this.choice) + delta + n) % n]);
+  }
+
+  /** The next way this hero has learnt (流派), or back to their own. */
+  private turn(delta: number): void {
+    const ways = [null, ...schoolsOf(this.choice).filter((id) => this.progress.schoolOpen(id))];
+    if (ways.length === 1) return;
+    const at = ways.indexOf(this.progress.schoolOf(this.choice) ?? null);
+    this.go(ways[(at + delta + ways.length) % ways.length]);
+  }
+
+  private go(way: SchoolId | null): void {
+    if ((this.progress.schoolOf(this.choice) ?? null) === way) return;
+    this.progress.pickSchool(this.choice, way);
+    this.sound?.play("uiMove");
+    this.describe(this.choice);
   }
 
   private pick(id: HeroId): void {
@@ -138,7 +158,8 @@ export class HeroSelect {
 
   /** The chosen hero in words: who, how strong, with what, and the one thing only they can do. */
   private describe(id: HeroId): void {
-    const def = heroDef(id);
+    const way = this.progress.schoolOf(id);
+    const def = way ? SCHOOL_DEFS[way] : heroDef(id);
     this.card.dataset.faction = def.emblem;
     this.card.replaceChildren();
     const who = el(this.card, "div", "pick-who");
@@ -173,8 +194,32 @@ export class HeroSelect {
       const likeness = portrait(kit, this.portraits, { kind: "soldier", id: def.startSoldier });
       item(likeness, soldier.name, `開局帶 1 名${soldier.name}`);
     }
-    el(trait, "div", "pick-trait-name", def.trait.name);
+    const head = el(trait, "div", "pick-trait-head");
+    el(head, "div", "pick-trait-name", def.trait.name);
+    this.ways(head, id, way);
     el(trait, "div", "pick-text", def.trait.text);
+  }
+
+  /** 流派: the ways this hero can go, an emblem each. One not learnt yet says what it takes. */
+  private ways(parent: HTMLElement, hero: HeroId, way: SchoolId | undefined): void {
+    const all = schoolsOf(hero);
+    if (all.length === 0 || !this.progress.heroOpen(hero)) return;
+    const row = el(parent, "div", "pick-ways");
+    const emblem = (art: PixelArt, name: string, on: boolean, open: boolean, id: SchoolId | null) => {
+      const root = button(row, "pick-way", "", () => this.go(id));
+      root.append(artImage(art, "pick-way-art", name));
+      root.classList.toggle("on", on);
+      root.disabled = !open;
+      root.title = name;
+      if (!open) root.append(artImage(MENU_ICONS.lock, "pick-way-lock", ""));
+    };
+    emblem(OWN_WAY, heroDef(hero).trait.name, !way, true, null);
+    for (const id of all) {
+      const open = this.progress.schoolOpen(id);
+      const { name } = SCHOOLS[id];
+      const text = open ? `流派「${name}」` : `流派「${name}」：用${heroDef(hero).name}獲勝一次就能學會`;
+      emblem(SCHOOL_ICONS[id], text, way === id, open, id);
+    }
   }
 
   /** On to the battlefields; for someone not unlocked, what that takes. */

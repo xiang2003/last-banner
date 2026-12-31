@@ -46,12 +46,18 @@ export interface HeroDef {
   gambles?: true;
   /** 連環引信: the fallen leave powder kegs (content/sapper.ts). */
   kegs?: true;
+  /** 親衛: a few picked soldiers instead of an army (content/schools.ts). */
+  guards?: true;
+  /** 加注: upgrades are played for, card by card (content/schools.ts). */
+  stakes?: true;
   /** What the hero's own weapons deal (default 1). */
   weaponDamageMul?: number;
   /** 步步生花: the steps leave footprints, and a blade runs along them (see `DANCE`). */
   dances?: true;
   /** 五音: every weapon is a string, and all of them together make a chord (see `HARP`). */
   plays?: true;
+  /** 安魂曲: the chords put to sleep instead of hurting (content/schools.ts). */
+  lulls?: true;
   /** What is announced when an enemy with the hero's own face arrives (default: the one from the throne). */
   double?: string;
 }

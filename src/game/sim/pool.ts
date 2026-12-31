@@ -19,6 +19,7 @@ import type { WornGear } from "../../content/gear";
 import type { Rival } from "../../content/rivals";
 import type { Steed } from "../../content/stable";
 import type { HeroId } from "../../content/heroes";
+import type { SchoolId } from "../../content/schools";
 import type { FallenBanner } from "../../content/legacy";
 import type { StopKind } from "../../content/march";
 import type { StageId } from "../../content/stages";
@@ -58,6 +59,8 @@ export interface PlayJob {
   arena?: ArenaCard;
   /** 換你當魔王: the hero against somebody like this on the throne. */
   throne?: ThroneCard & { player: Cunning };
+  /** 流派: the hero goes another way. */
+  school?: SchoolId;
 }
 
 interface Pending {
@@ -108,6 +111,7 @@ export class SimPool {
       job.march ?? null,
       job.arena ?? null,
       job.throne ?? null,
+      job.school ?? null,
     ]);
     let result = this.played.get(key);
     if (!result) {

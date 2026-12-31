@@ -56,6 +56,18 @@ it("writes a run down with its result, build, damage shares and screen", () => {
   expect(lines.at(-1)).toBe("觸控 375×812");
 });
 
+it("names the school of the run, and books what its rule does under that name", () => {
+  const session = makeSession();
+  session.restart(NO_BOOSTS, "thane", "graveyard", false, { rank: 0, daily: null, school: "feast" });
+  session.update(1 / 60, { x: 0, z: 0 });
+  session.meter.hit("trait", "thane", 90);
+  session.retreat();
+  expect(summaryLine(session)).toMatch(/^流派・酒宴　存活/);
+  const lines = runRecord(session, null, DEVICE).split("\n");
+  expect(lines[1]).toBe("雷霆領主「酒宴」・亡者墓園");
+  expect(lines.some((l) => l.includes("流派・酒宴　90"))).toBe(true);
+});
+
 it("names the equipment worn and what was brought back for the craftsman", () => {
   const session = makeSession();
   const written = (outcome: RunOutcome | null) => runRecord(session, outcome, DEVICE).split("\n");

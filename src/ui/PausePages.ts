@@ -8,6 +8,8 @@ export interface Leaf {
   art: PixelArt;
   /** Writes it on `page`; false if there is nothing to say. */
   write: (page: HTMLElement) => boolean;
+  /** Its picture just now, for a leaf that has another in another run. */
+  face?: () => PixelArt;
 }
 
 /** The pause menu's leaves, one of them open; the others are pictures in the row above it. */
@@ -32,10 +34,11 @@ export class PausePages {
   }
 
   render(): void {
-    const full = this.leaves.filter(({ write, page, tab }) => {
+    const full = this.leaves.filter(({ write, page, tab, face }) => {
       page.replaceChildren();
       const any = write(page);
       tab.style.display = any ? "" : "none";
+      if (any && face) tab.querySelector("img")?.replaceWith(artImage(face(), "ui-pages-icon"));
       return any;
     });
     const open = full.find(({ name }) => name === this.open?.name) ?? full[0];

@@ -79,7 +79,7 @@ export function heirlooms(
         const after = Math.min(next.star + LEGACY.soldier.gains - 1 + more, MAX_STAR);
         out.push({ kind: "inherit", from, what: "soldier", id, before: next.from, after });
       }
-    } else if (roster.size < ARMY.maxSoldiers) {
+    } else if (roster.room) {
       const after = Math.min(Math.min(soldier.star, LEGACY.soldier.joins) + more, MAX_STAR);
       out.push({ kind: "inherit", from, what: "soldier", id, before: 0, after });
     }

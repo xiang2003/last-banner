@@ -35,6 +35,7 @@ import { FxPool } from "../render/FxPool";
 import { LeafView } from "../render/LeafView";
 import { PixelFxLayer } from "../render/PixelFxLayer";
 import { RisenView } from "../render/RisenView";
+import { SCHOOLS } from "../content/schools";
 import { Dance } from "../game/heroes/dancer";
 import { DancerView } from "../render/DancerView";
 import { Spectacles } from "../render/spectacles";
@@ -48,6 +49,7 @@ import { OmenShow } from "./OmenShow";
 import type { StageLight, WorldLight } from "../render/OmenView";
 import { RiftShow } from "./RiftShow";
 import { RivalShow } from "./RivalShow";
+import { SchoolShow } from "./SchoolShow";
 import { SkyShow } from "./SkyShow";
 import { FrostShow } from "./FrostShow";
 import { PLOY_CAST, PloyShow } from "./PloyShow";
@@ -134,6 +136,7 @@ export class Arena {
   private readonly petals?: DancerView;
   private readonly kegs?: KegShow;
   private readonly harp?: HarpShow;
+  private readonly school?: SchoolShow;
   private readonly ctx: TurnContext;
   private readonly move: MoveVector = { x: 0, z: 0 };
   private gear?: GearView;
@@ -179,6 +182,7 @@ export class Arena {
       this.throne?.fell(i, x, z);
       this.risen?.fell(x, z, i);
       this.kegs?.fell(x, z, i);
+      this.school?.fell(x, z);
       this.cues.emit("enemyDeath", x, z, 0, kind);
     };
     this.shadows = new BlobShadows(LILLIPUT.crowd + 40);
@@ -206,6 +210,7 @@ export class Arena {
         effects: this.effects,
         cues: this.cues,
       });
+      this.army.picked = show.school === "guards";
       const roster = new Roster();
       for (const id of show.soldiers) for (let k = 0; k < RECRUITS_FOR_THREE_STARS; k++) roster.recruit(id);
       this.army.sync(roster, atX, atZ);
@@ -270,7 +275,21 @@ export class Arena {
       this.foe = new RivalShow(show.rival, { hero, swarm, effects, cues });
       this.group.add(this.foe.group);
     }
-    if (show.hero && heroDef(show.hero).raises) {
+    const def = show.hero && { ...heroDef(show.hero), ...(show.school && SCHOOLS[show.school].def) };
+    if (show.school) {
+      const { hero, swarm, army, cues, time } = this;
+      const baseHp = () => enemyHpAt(HP_AT);
+      this.school = new SchoolShow(show.school, {
+        hero,
+        swarm,
+        army: army!,
+        cues,
+        baseHp,
+        now: () => time.value,
+      });
+      this.group.add(this.school.group);
+    }
+    if (show.hero && def?.raises) {
       const { hero, swarm, cues } = this;
       const host = { hero, swarm, cues, meter: new DamageMeter(), level: () => 1, open: () => true };
       this.risen = new Risen({ ...host, baseHp: () => enemyHpAt(HP_AT) });
@@ -278,7 +297,7 @@ export class Arena {
       this.dead = new RisenView(this.risen, swarm);
       this.group.add(this.dead.group);
     }
-    if (show.hero && heroDef(show.hero).dances) {
+    if (show.hero && def?.dances) {
       const { hero, swarm, cues } = this;
       const host = { hero, swarm, cues, meter: new DamageMeter(), level: () => 1, arms: () => 5 };
       this.dance = new Dance({ ...host, baseHp: () => enemyHpAt(HP_AT) });
@@ -286,23 +305,17 @@ export class Arena {
       this.petals = new DancerView(this.dance);
       this.group.add(this.petals.group);
     }
-    if (show.hero && heroDef(show.hero).kegs) {
+    if (show.hero && def?.kegs) {
       const { hero, swarm, army, cues, effects } = this;
       const baseHp = () => enemyHpAt(HP_AT);
       this.kegs = new KegShow(show.hero, { hero, swarm, army, cues, effects, baseHp });
       this.group.add(this.kegs.group);
     }
-    if (show.hero && heroDef(show.hero).plays && this.weapon) {
+    if (show.hero && def?.plays && this.weapon) {
       const { hero, swarm, army, cues, time } = this;
       const baseHp = () => enemyHpAt(HP_AT);
-      this.harp = new HarpShow(show.hero, this.weapon, {
-        hero,
-        swarm,
-        army,
-        cues,
-        baseHp,
-        now: () => time.value,
-      });
+      const parts = { hero, swarm, army, cues, baseHp, now: () => time.value };
+      this.harp = new HarpShow(show.hero, this.weapon, parts, def.lulls);
       this.group.add(this.harp.group);
     }
     this.ctx = {
@@ -387,7 +400,8 @@ export class Arena {
       ploy?.steer(move) ??
       throne?.steer(move) ??
       giant?.steer(move) ??
-      rift?.steer(move);
+      rift?.steer(move) ??
+      this.school?.steer(move);
     hero.update(dt, this.frost?.steer() ?? way ?? move, now);
     this.frost?.slide(dt);
     ploy?.update(dt, now, enemyHpAt(HP_AT));
@@ -417,6 +431,7 @@ export class Arena {
     this.risen?.update(dt, false);
     this.dead?.prepare(now);
     this.dead?.update(now, false);
+    this.school?.update(dt, way ?? move);
     dance?.update(dt, move);
     this.petals?.update(now, false);
     this.kegs?.update(dt);

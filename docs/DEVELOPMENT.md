@@ -96,7 +96,7 @@ npm run dev
 
 音效可用 `OfflineAudioContext` 離線渲染，檢查沒有錯誤、峰值不破音、長度不超過宣告的時間。配樂用 `/music-preview.html` 試聽與量測（見 ARCHITECTURE.md 的「配樂」）。
 
-**平衡模擬**（`*.sim.test.ts`，一共 16 個檔案，每個模式或系統一個）不在 `npm test` 裡，用 `npm run sim` 執行，每一局分給幾個執行緒同時玩（`src/game/sim/pool.ts`）。全部跑一次，4 個執行緒大約一個半小時，所以平常只跑改到的那一個，例如 `npm run sim -- src/game/throne.sim.test.ts --silent=false`；想把電腦留給別的事，就用 `SIM_WORKERS` 少開幾個。
+**平衡模擬**（`*.sim.test.ts`，一共 18 個檔案，每個模式或系統一個）不在 `npm test` 裡，用 `npm run sim` 執行，每一局分給幾個執行緒同時玩（`src/game/sim/pool.ts`）。全部跑一次，4 個執行緒大約一個半小時，所以平常只跑改到的那一個，例如 `npm run sim -- src/game/throne.sim.test.ts --silent=false`；想把電腦留給別的事，就用 `SIM_WORKERS` 少開幾個。
 
 主要的一個是 `balance.sim.test.ts`：約 1200 局（指揮官的軍隊組 80 個種子、其他墓園組 20、熔岩深淵 60、毒沼與天穹之門 120）。斷言保留兵種的機器人勝率在 30%～90%、存活中位數 ≥ 8 分鐘、比解散的長、兵種擊殺佔 12% 以上；每位英雄的勝率也在帶內；熔岩深淵在軍備全滿時勝率在帶內、沒有軍備時比墓園低；專挑惡魔軍團的打法在墓園勝率在帶內、兩個戰場都不比自由選兵多贏 3 局以上。數值改壞會失敗。
 

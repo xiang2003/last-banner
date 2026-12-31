@@ -21,7 +21,7 @@ const glow = () =>
   });
 
 /** A swallow-tailed cloth hanging from the pole's top, its left edge on the pole. */
-function clothGeometry(): THREE.BufferGeometry {
+export function clothGeometry(): THREE.BufferGeometry {
   const s = new THREE.Shape();
   s.moveTo(0, 0);
   s.lineTo(1.5, 0);

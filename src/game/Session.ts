@@ -28,6 +28,7 @@ import { MOUNT, type MountId } from "../content/mounts";
 import { RELICS, STAR_FALL, type RelicId } from "../content/relics";
 import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
 import { SHAFT } from "../content/soldierWays";
+import { GUARDS, SCHOOL_DEFS, SCHOOLS, type SchoolId } from "../content/schools";
 import { DEFAULT_STAGE, STAGES, type Stage, type StageEvent, type StageId } from "../content/stages";
 import {
   AWAKEN,
@@ -89,6 +90,8 @@ import { Ploys } from "./ploys/Ploys";
 import { Risen } from "./Risen";
 import { Dance } from "./heroes/dancer";
 import { Harp } from "./heroes/harpist";
+import { ruleOf, type SchoolHost, type SchoolRule } from "./schools";
+import { Stakes } from "./schools/Stakes";
 import { Mirror } from "./omens/mirror";
 import { Kegs } from "./heroes/sapper";
 import { Rift, type RiftRecord } from "./rift/Rift";
@@ -178,6 +181,8 @@ export interface Threat {
 /** How a run went, for the camp: merit, records and the codex. */
 export interface RunReport {
   hero: HeroId;
+  /** 流派, if the hero went another way than their own. */
+  school?: SchoolId | null;
   stage: StageId;
   /** Endless mode: no victory, the run lasts as long as the hero does. */
   endless: boolean;
@@ -247,6 +252,8 @@ export interface RunMode {
   arena?: ArenaCard;
   /** 換你當魔王: the bot plays the hero, and the player the master of this land. */
   throne?: ThroneCard;
+  /** 流派: the hero goes another way (not in the daily challenge, nor as the throne's prey). */
+  school?: SchoolId;
 }
 
 export const PLAIN_RUN: Readonly<RunMode> = { rank: 0, daily: null };
@@ -356,6 +363,11 @@ export class Session {
   readonly kegs: Kegs;
   /** 五音: the harpist's strings and chords. */
   readonly harp: Harp;
+  /** 流派: the way the hero goes in this run instead of their own, and its rule. */
+  schoolId: SchoolId | null = null;
+  school: SchoolRule | null = null;
+  private readonly schoolHost: SchoolHost;
+  private schoolRng: Rng = defaultRng;
   /** 叫陣: the duel a mini-boss of another battlefield asks for. */
   readonly challenge: Challenge;
   /** 異界裂縫: the way into another world, once a run. */
@@ -803,6 +815,19 @@ export class Session {
       mirror,
       announce: (text) => this.announce(text),
     });
+    this.schoolHost = {
+      hero: parts.hero,
+      swarm: parts.swarm,
+      army: parts.army,
+      cues: parts.cues,
+      meter: this.meter,
+      now: () => parts.time.value,
+      baseHp: () => this.commonHp,
+      level: () => this.xp.level,
+      arms: () => this.armsLevel(),
+      rng: () => this.schoolRng(),
+      floor: () => (this.ring.inside ? this.ring : null),
+    };
     this.kegs = new Kegs({
       ...giants,
       level: () => this.xp.level,
@@ -856,6 +881,7 @@ export class Session {
         this.stillWeapons();
         this.dance.clear();
         this.harp.clear();
+        this.school?.clear();
       },
       announce: (text) => this.announce(text),
       onFoot,
@@ -878,6 +904,7 @@ export class Session {
       this.omens.died(x, z, kind, i);
       this.ploys.died(i);
       this.risen.fell(x, z, i);
+      this.school?.fell?.(x, z);
       const shade = parts.swarm.shade[i] === 1;
       const id = ENEMY_IDS[kind];
       const { yaw } = parts.swarm;
@@ -954,6 +981,8 @@ export class Session {
     this.reseed();
     this.boosts = boosts;
     this.heroId = heroId;
+    const { school } = mode;
+    this.schoolId = school && SCHOOLS[school].hero === heroId && !mode.daily && !mode.throne ? school : null;
     this.march.reset(deriveSeed(this.runSeed, "march"), mode.march ?? null);
     const marches = this.march.route?.stops[0].stage;
     stageId = marches ?? stageId;
@@ -983,7 +1012,14 @@ export class Session {
     this.risen.reset(this.heroDef.raises ?? false, heroId, mode.arena ? ENEMY_INDEX[ARENA.bones] : undefined);
     this.dance.reset(this.heroDef.dances ?? false, heroId);
     this.kegs.reset(this.heroDef.kegs ?? false, heroId, this.runSeed);
-    this.harp.reset(this.heroDef.plays ?? false, heroId, deriveSeed(this.runSeed, "harp"));
+    const { plays, lulls, guards, stakes } = this.heroDef;
+    this.harp.reset(plays ?? false, heroId, deriveSeed(this.runSeed, "harp"), lulls);
+    this.schoolRng = seededRng(deriveSeed(this.runSeed, "school"));
+    swarm.onWake = undefined;
+    this.school = this.schoolId && ruleOf(this.schoolId, this.schoolHost);
+    const { school: rule } = this;
+    this.loadout.stakes = stakes ?? false;
+    this.loadout.roster.picked = army.picked = guards ?? false;
     const local = this.stage.events.find((ev) => isGeneral(ev.enemy))?.enemy;
     this.challenge.reset(this.stream("duel"), local, calm);
     this.boons.length = 0;
@@ -998,7 +1034,7 @@ export class Session {
     });
     army.setHeroEmblem(def.emblem);
     army.heroGuard = def.guard ?? null;
-    army.heroBanner = def.banner ?? null;
+    army.heroBanner = def.banner ? { ...def.banner, reaches: rule?.rallies?.bind(rule) } : null;
     this.dress(boosts.gear);
     this.throne.reset(deriveSeed(this.runSeed, "throne"), mode.throne ?? null, stageId, heroId);
     this.ai.signs = this.throne.on;
@@ -1080,6 +1116,7 @@ export class Session {
     this.recruited.clear();
     this.announcement = "";
     this.announceUntil = 0;
+    if (this.schoolId) this.announceNext = SCHOOLS[this.schoolId].hint;
     this.onRestart?.();
     if (marches) this.drafts.push("road");
     // The camp's opening drafts, before the first enemy: soldiers first, so the army's passives can
@@ -1251,11 +1288,12 @@ export class Session {
     swarm.bigMul = 1 + percent(hunter);
     army.martyr = martyr ? { damage: 0, fury: 1 + percent(martyr) } : null;
     hero.phoenix = phoenix ? { hpShare: percent(phoenix), ...GEAR_RULES.phoenix } : null;
-    const { dance } = this;
+    const { dance, school } = this;
     hero.onHurt =
-      recoil || dance.active
-        ? (now) => {
+      recoil || dance.active || school?.hurt
+        ? (now, amount) => {
             dance.hurt();
+            if (!this.rift.inside) school?.hurt?.(amount);
             if (recoil) this.recoil(now, recoil);
           }
         : null;
@@ -1316,11 +1354,14 @@ export class Session {
     const frenzy = this.heroDef.frenzy && now < this.frenzyUntil ? this.heroDef.frenzy : null;
     if (army.martyr) army.martyr.damage = GEAR_RULES.martyr.hurt * this.commonHp;
     const haste = now < this.haste.until ? this.haste : null;
+    /** (In another world the school rests.) */
+    const school = this.rift.inside ? null : this.school;
     const hunted = hero.hp < hero.maxHp * GEAR_RULES.gale.below;
     hero.speedMul =
       this.baseSpeedMul *
       (frenzy?.speedMul ?? 1) *
       (haste?.speedMul ?? 1) *
+      (school?.speedMul ?? 1) *
       this.mounts.pace *
       (hunted ? 1 + percent(this.gear.gale) : 1);
     this.stands = move.x === 0 && move.z === 0;
@@ -1333,8 +1374,13 @@ export class Session {
           : this.stage.hurtMul * (this.endless ? endlessHurtMul(this.elapsed) : 1)) *
       this.rankHurt *
       this.bonus.stats.guard *
+      (school?.hurtMul ?? 1) *
       (this.stands ? 1 - percent(this.gear.bulwark) : 1);
-    this.ctx.cooldownMul = this.baseCooldownMul * (frenzy?.cooldownMul ?? 1) * (haste?.cooldownMul ?? 1);
+    this.ctx.cooldownMul =
+      this.baseCooldownMul *
+      (frenzy?.cooldownMul ?? 1) *
+      (haste?.cooldownMul ?? 1) *
+      (school?.cooldownMul ?? 1);
     const elsewhere = ring.inside || this.rift.inside;
     this.frost.hold(hero.position);
     hero.update(own, playing ? this.omens.steer(move, own, elsewhere) : STILL, now);
@@ -1531,6 +1577,7 @@ export class Session {
       this.generals.update(dt, now);
       this.risen.update(dt, ring.inside);
       this.dance.update(dt, move);
+      this.school?.update(dt, move);
       this.kegs.update(dt);
       this.harp.update(dt);
     }
@@ -1593,7 +1640,16 @@ export class Session {
     if (this.state !== "levelup") return;
     const offer = this.offers[index];
     if (!offer) return;
-    const taken = this.draft === "chest" ? this.offers : [offer];
+    if (offer.kind === "stake") {
+      this.turnStake(offer);
+      return;
+    }
+    const { staked } = this;
+    const taken = this.draft === "chest" ? this.offers : staked.length > 0 ? staked : [offer];
+    if (staked.length > 0) {
+      this.loadout.settle(false);
+      if (this.school instanceof Stakes) this.school.won(staked.length);
+    }
     for (const card of taken) this.loadout.apply(card);
     if (offer.kind === "gamble") {
       const { x, z } = this.parts.hero.position;
@@ -1648,6 +1704,36 @@ export class Session {
     }
   }
 
+  /** 加注: the cards that lie open on the table, all to be had together (empty: this draft is no such game). */
+  get staked(): Offer[] {
+    if (!this.loadout.stakes || this.draft !== "upgrade") return [];
+    if (this.offers.some((o) => o.kind !== "weapon" && o.kind !== "passive" && o.kind !== "stake")) return [];
+    return this.offers.filter((o) => o.kind !== "stake");
+  }
+
+  /** 加注: a card has been turned over in the open draft, so what lies there can no longer be dealt again. */
+  private raised = false;
+
+  /** 加注: one more card is turned over. The joker takes everything on the table; any other joins it. */
+  private turnStake({ card }: Extract<Offer, { kind: "stake" }>): void {
+    const { x, z } = this.parts.hero.position;
+    const open = this.staked;
+    this.parts.cues?.emit("stakeTurned", x, z, 0, card ? open.length + 1 : 0);
+    if (card) {
+      this.raised = true;
+      const stream = `stake ${this.draftsRolled}:${open.length}`;
+      this.offers = this.loadout.raiseStake([...open, card], seededRng(deriveSeed(this.runSeed, stream)));
+      return;
+    }
+    this.loadout.settle(true);
+    this.announce("鬼牌！桌上的牌全部沒收。下一局先開兩張");
+    if (this.drafts.length > 0) this.openDraft();
+    else {
+      this.state = "playing";
+      this.offers = [];
+    }
+  }
+
   /** Whether the open draft can be rerolled (the others always show the same cards). */
   get canReroll(): boolean {
     return (
@@ -1665,6 +1751,7 @@ export class Session {
       this.draft !== "rest" &&
       this.draft !== "edict" &&
       this.rerolls > 0 &&
+      !this.raised &&
       this.offers[0]?.kind !== "heal"
     );
   }
@@ -1685,6 +1772,7 @@ export class Session {
       this.draft !== "chest" &&
       this.draft !== "rune" &&
       this.banishes > 0 &&
+      !this.raised &&
       offer !== undefined &&
       offerKey(offer) !== null
     );
@@ -1729,6 +1817,7 @@ export class Session {
     this.dance.clear();
     this.kegs.clear();
     this.harp.clear();
+    this.school?.clear();
   }
 
   /** What the hero fights with, most damage first. */
@@ -1747,6 +1836,7 @@ export class Session {
     const famous = fell && !this.ring.inside && this.elapsed >= RIVAL.minSeconds;
     return {
       hero: this.heroId,
+      school: this.schoolId,
       stage: this.stageId,
       endless: this.endless,
       won: this.state === "won",
@@ -1783,7 +1873,7 @@ export class Session {
   }
 
   get heroDef(): HeroDef {
-    return HEROES[this.heroId];
+    return this.schoolId ? SCHOOL_DEFS[this.schoolId] : HEROES[this.heroId];
   }
 
   /** The battlefield; on a march, as it is at this stop. */
@@ -2432,6 +2522,7 @@ export class Session {
 
   private roll(kind: DraftKind): void {
     this.rolled = kind;
+    this.raised = false;
     const stream = isOpeningDraft(kind) ? `opening ${this.openingsRolled++}` : `draft ${this.draftsRolled++}`;
     const draft = seededRng(deriveSeed(this.runSeed, stream));
     this.offers = this.loadout.rollOffers(draft, kind);
@@ -2541,15 +2632,20 @@ export class Session {
     const lines = this.bonus.stats;
     const stats = this.loadout.passiveStats();
     const { hero, army } = this.parts;
+    const guards = this.heroDef.guards ? GUARDS : null;
     army.sync(this.loadout.roster, hero.position.x, hero.position.z, how);
     army.setUpgrades({
-      hpMul: stats.soldierHpMul * this.boosts.soldierHpMul * lines.stout,
+      hpMul: stats.soldierHpMul * this.boosts.soldierHpMul * lines.stout * (guards?.hp ?? 1),
       damageMul:
         stats.soldierDamageMul *
         this.boosts.soldierDamageMul *
         (this.heroDef.banner?.soldierDamageMul ?? 1) *
         lines.troops,
-      respawnMul: stats.respawnMul * this.boosts.respawnMul * (1 - percent(this.gear.unyielding)),
+      respawnMul:
+        stats.respawnMul *
+        this.boosts.respawnMul *
+        (1 - percent(this.gear.unyielding)) *
+        (guards?.respawn ?? 1),
       brace: this.loadout.isAwakened("armory"),
       drill: this.loadout.isAwakened("drill"),
       medic: this.loadout.isAwakened("medic"),

@@ -76,8 +76,8 @@ export class BannerAura {
   }
 
   /**
-   * Place the ring at the hero (radius `radius`, or hidden when null) and mark the soldiers that
-   * `inside` says the aura reaches.
+   * Place the ring at the hero (radius `radius`; 0: no ring; null: nothing at all) and mark the soldiers
+   * that `inside` says the aura reaches.
    */
   update(
     radius: number | null,
@@ -92,7 +92,7 @@ export class BannerAura {
       this.marks.count = 0;
       return;
     }
-    this.ring.visible = true;
+    this.ring.visible = radius > 0;
     this.ring.position.set(heroX, Y, heroZ);
     this.ring.scale.set(radius, 1, radius);
     this.ringMaterial.opacity = RING_OPACITY + RING_PULSE * Math.sin(now * PULSE_SPEED);

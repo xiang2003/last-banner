@@ -2,7 +2,7 @@ import type { Session } from "../game/Session";
 import { button, el, keyLabel } from "./dom";
 import type { Bounty } from "../content/bounties";
 import type { PortraitSource } from "../render/Portraits";
-import { gearLeaf, harpLeaf, recipeLeaf, wantedLeaf } from "./pauseLeaves";
+import { gearLeaf, harpLeaf, recipeLeaf, schoolLeaf, wantedLeaf } from "./pauseLeaves";
 import { PausePages } from "./PausePages";
 import { deckLeaf, edictLeaf } from "./throne/nightLeaves";
 import type { Settings, SettingsData } from "./Settings";
@@ -63,6 +63,7 @@ export class PauseMenu {
     this.pages = new PausePages(columns, [
       deckLeaf(session, portraits),
       edictLeaf(session),
+      schoolLeaf(session),
       harpLeaf(session),
       wantedLeaf(session, portraits, wanted),
       gearLeaf(session),

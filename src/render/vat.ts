@@ -147,7 +147,8 @@ function dataTexture(
 export const VAT_ANIM_ATTRIBUTE = "aAnim";
 /**
  * Per-instance effects: x = 1 to loop the clip, 0 to hold its last frame, plus 2 × a tint (1 =
- * warded, gold; 2 = poisoned, green; 3 = roused, red; 4 = a shade, cold and pale); y = flash until (s).
+ * warded, gold; 2 = poisoned, green; 3 = roused, red; 4 = a shade, cold and pale; 5 = hard to make out;
+ * 6 = asleep, still and dark); y = flash until (s).
  */
 export const VAT_FX_ATTRIBUTE = "aFx";
 
@@ -189,6 +190,8 @@ ivec2 vatCoord(int frame) {
 int vatFrame() {
   float local = max(0.0, floor((uTime - ${VAT_ANIM_ATTRIBUTE}.z) * ${VAT_ANIM_ATTRIBUTE}.w * uVatFps));
   float count = max(${VAT_ANIM_ATTRIBUTE}.y, 1.0);
+  // (Whoever sleeps stands as it stood in the middle of a step.)
+  if (${VAT_FX_ATTRIBUTE}.x > 11.5) local = floor(fract(${VAT_ANIM_ATTRIBUTE}.z * 7.31) * count);
   float f = mod(${VAT_FX_ATTRIBUTE}.x, 2.0) > 0.5 ? mod(local, count) : min(local, count - 1.0);
   return int(${VAT_ANIM_ATTRIBUTE}.x + f);
 }`,
@@ -214,10 +217,11 @@ varying float vVatTint;`,
       .replace(
         "#include <emissivemap_fragment>",
         /* glsl */ `#include <emissivemap_fragment>
-if (vVatTint > 4.5 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard;
+if (vVatTint > 4.5 && vVatTint < 5.5 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard;
+if (vVatTint > 5.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.4))), 0.45) * vec3(0.5, 0.58, 0.86);
 if (vVatTint > 3.5 && vVatTint < 4.5) diffuseColor.rgb = vec3(0.3, 0.48, 0.72) * (0.08 + dot(diffuseColor.rgb, vec3(0.6)));
 totalEmissiveRadiance += vec3(0.85) * vVatFlash;
-totalEmissiveRadiance += vVatTint > 4.5 ? vec3(0.0) : vVatTint > 3.5 ? vec3(0.03, 0.11, 0.22) : vVatTint > 2.5 ? vec3(0.38, 0.04, 0.03) : vVatTint > 1.5 ? vec3(0.08, 0.35, 0.04) : vVatTint > 0.5 ? vec3(0.45, 0.34, 0.08) : vec3(0.0);`,
+totalEmissiveRadiance += vVatTint > 5.5 ? vec3(0.0, 0.02, 0.09) : vVatTint > 4.5 ? vec3(0.0) : vVatTint > 3.5 ? vec3(0.03, 0.11, 0.22) : vVatTint > 2.5 ? vec3(0.38, 0.04, 0.03) : vVatTint > 1.5 ? vec3(0.08, 0.35, 0.04) : vVatTint > 0.5 ? vec3(0.45, 0.34, 0.08) : vec3(0.0);`,
       );
   };
   material.customProgramCacheKey = () => "vat-toon-fx";
