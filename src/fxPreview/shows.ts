@@ -21,6 +21,9 @@ import { GENERAL_ICONS } from "../content/generalIcons";
 import { GENERAL_IDS, generalName, GENERALS, WHITE_FLAG, type GeneralId } from "../content/generals";
 import { HORSESHOE, MOUNT_IDS, mountName, MOUNTS, type MountId } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
+import { SCENE_ICONS } from "../content/fateIcons";
+import { SCENE_IDS, sceneDef, type SceneId } from "../content/fates";
+import { CHANCE_ICON } from "../content/marchIcons";
 import { OMEN_IDS, OMENS, type OmenId } from "../content/omens";
 import { BAG_ICONS, FAN_ICON, PLOY_ICONS } from "../content/ployIcons";
 import { BAG_IDS, BAGS, PLOY_IDS, PLOYS, type BagId, type PloyId } from "../content/ploys";
@@ -101,6 +104,8 @@ export interface Show {
   general?: GeneralId;
   /** A world behind 異界裂縫 that the hero plays, over and over. */
   rift?: RiftId;
+  /** 奇遇: whom the hero meets by the road. */
+  meeting?: SceneId;
   /** An enemy that attacks the hero, over and over (or, in a rift, the one who dreams it). */
   foe?: EnemyId;
   /** …and how, if there is more to it than one who comes on and strikes. */
@@ -528,6 +533,18 @@ function riftShow(id: RiftId): Show {
   };
 }
 
+function fateShow(id: SceneId): Show {
+  const { name, text, choices } = sceneDef(id);
+  return {
+    id: `fate-${id}`,
+    name,
+    text: `${text} ${choices.map((choice) => choice.name).join("／")}。`,
+    icon: SCENE_ICONS[id],
+    meeting: id,
+    crowd: 0,
+  };
+}
+
 function mountShow(id: MountId): Show {
   const { trait, text } = MOUNTS[id];
   return {
@@ -697,6 +714,7 @@ export function sections(): Section[] {
     },
     { id: "throne", name: THRONE_NAME, icon: THRONE_ICON, shows: [...THRONE_SHOWS] },
     { id: "rifts", name: "異界裂縫", icon: RIFT_ICON, shows: RIFT_IDS.map(riftShow) },
+    { id: "fates", name: "路上奇遇", icon: CHANCE_ICON, shows: SCENE_IDS.map(fateShow) },
     {
       id: "foes",
       name: "敵人的招式",
