@@ -276,6 +276,8 @@ export class EnemySwarm {
   speedMul = 1;
   /** How wide everybody is next to what they are (異界裂縫's 小人國). */
   girth = 1;
+  /** Everybody is a figure of ink (水墨江山). */
+  inked = false;
   /** Whose touch it was that `update` tells of (its `uid`; 0: nobody's). */
   touchedBy = 0;
   /** What a red war banner does to the enemies it rouses (set from the stage's BannerDef). */
@@ -1395,9 +1397,10 @@ export class EnemySwarm {
       a[slot * 4 + 3] = this.animSpeed[i];
       const f = mesh.geometry.attributes[VAT_FX_ATTRIBUTE].array as Float32Array;
       // Loop flag plus a tint: 2 = warded (gold), 4 = poisoned (green), 6 = roused (red), 8 = a shade,
-      // 10 = hard to make out, 12 = asleep.
-      const tint =
-        this.sleepUntil[i] > now && this.state[i] === ALIVE
+      // 10 = hard to make out, 12 = asleep, 14 = nothing but ink.
+      const tint = this.inked
+        ? 14
+        : this.sleepUntil[i] > now && this.state[i] === ALIVE
           ? 12
           : this.wardUntil[i] > now && this.wardHp[i] > 0
             ? 2

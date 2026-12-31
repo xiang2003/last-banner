@@ -49,4 +49,16 @@ export const RIFT_RESPONSES: Partial<Record<RiftCue, CueResponse>> = {
   drumMiss: { sound: "drumDull" },
   drumHold: { sound: "drumHum" },
   drumRoll: { sound: "drumRumble" },
+  scrollStroke: { sound: "scrollBrush" },
+  scrollFill: {
+    sound: "scrollFill",
+    tune: (cells) => (cells > 420 ? 7 : cells > 180 ? 4 : cells > 60 ? 2 : 0),
+  },
+  scrollBloom: { sound: "scrollBloom", tune: (hue) => FIVE_TONES[hue % 5] },
+  scrollSpill: { sound: "scrollSpill" },
+  scrollGone: { sound: "scrollDrip" },
+  scrollCranes: { sound: "scrollCrane" },
+  scrollDragon: { sound: "scrollDragon" },
+  scrollSun: { sound: "scrollSun" },
+  scrollSeal: { sound: "scrollSeal" },
 };

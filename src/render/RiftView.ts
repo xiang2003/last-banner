@@ -10,6 +10,7 @@ import { ChessView } from "./ChessView";
 import { DrumsView } from "./DrumsView";
 import { GatesView } from "./GatesView";
 import { drawArc, groundRing } from "./groundLight";
+import { InkView } from "./InkView";
 import { markerSprite } from "./markers";
 import { MazeView } from "./MazeView";
 import { OverlordView } from "./OverlordView";
@@ -35,6 +36,7 @@ const RIMS: Readonly<Record<RiftId, number>> = {
   gates: 0x58e0b0,
   puppets: 0xffc860,
   drums: 0xff9a3c,
+  ink: 0xf4e4c0,
 };
 const GOLDEN = 4;
 
@@ -85,6 +87,7 @@ export class RiftView {
   private readonly gates = new GatesView();
   private readonly puppets: PuppetView;
   private readonly drums: DrumsView;
+  private readonly ink = new InkView();
   private readonly portal = new THREE.Group();
   private readonly veil: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly ring = groundRing(0.9, 0.35);
@@ -108,7 +111,7 @@ export class RiftView {
     this.puppets = new PuppetView(swarm, hero);
     this.group.add(this.snow.group, this.chess.group, this.maze.group, this.lord.group, this.gates.group);
     this.drums = new DrumsView(hero);
-    this.group.add(this.puppets.group, this.drums.group);
+    this.group.add(this.puppets.group, this.drums.group, this.ink.group);
     this.veil = new THREE.Mesh(
       new THREE.PlaneGeometry(WIDE * 2, HIGH * 2),
       new THREE.ShaderMaterial({
@@ -181,12 +184,17 @@ export class RiftView {
     this.gates.update(rift.world, now);
     this.puppets.update(rift.world, now, dt);
     this.drums.update(rift.world, now);
+    this.ink.update(rift.world, now, dt);
   }
 
   /** While the rift stands open: make what its world needs. Whether there is something new to compile. */
   prepare(): boolean {
     const { id } = this.rift;
-    return (id === "puppets" && this.puppets.prepare()) || (id === "drums" && this.drums.prepare());
+    return (
+      (id === "puppets" && this.puppets.prepare()) ||
+      (id === "drums" && this.drums.prepare()) ||
+      (id === "ink" && this.ink.prepare())
+    );
   }
 
   /** What goes along with the picture: the camera is at `x` now. */

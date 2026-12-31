@@ -25,7 +25,7 @@ import { OMEN_IDS, OMENS, type OmenId } from "../content/omens";
 import { BAG_ICONS, FAN_ICON, PLOY_ICONS } from "../content/ployIcons";
 import { BAG_IDS, BAGS, PLOY_IDS, PLOYS, type BagId, type PloyId } from "../content/ploys";
 import { RIFT_ICON, RIFT_ICONS } from "../content/riftIcons";
-import { RIFT_IDS, RIFTS, type RiftId } from "../content/rifts";
+import { countText, RIFT_IDS, RIFTS, type RiftId } from "../content/rifts";
 import { stageEnemies } from "../content/stageEnemies";
 import { STAGE_IDS, STAGES, type StageId } from "../content/stages";
 import { FOREST_NIGHT } from "../content/lands/forest/land";
@@ -511,11 +511,11 @@ function skyShow(id: StageId): Show {
 }
 
 function riftShow(id: RiftId): Show {
-  const { name, goal, counts, marks, master } = RIFTS[id];
+  const { name, goal, marks, master } = RIFTS[id];
   return {
     id: `rift-${id}`,
     name,
-    text: `${goal}。${counts} ${marks.join("、")} 各得一顆星。`,
+    text: `${goal}。${countText(id, marks.join("、"))} 各得一顆星。`,
     icon: RIFT_ICONS[id],
     rift: id,
     foe: master ? "lichKing" : undefined,

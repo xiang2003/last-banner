@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { clockInWords, dateInWords, inWords, MOMENTS, scrollTitle } from "../content/chronicle";
+import { clockInWords, dateInWords, inWords, MOMENTS, scrollTitle, shareInWords } from "../content/chronicle";
 import { Chronicle, pickScenes, type Scene } from "./Chronicle";
 import { ENEMIES, ENEMY_IDS } from "../content/enemies";
+import { RIFT_IDS } from "../content/rifts";
 import type { Session } from "./Session";
 
 const scene = (at: number, weight: number): Scene<number> => ({
@@ -47,6 +48,7 @@ describe("words for numbers", () => {
     expect(said.join(" ")).toBe(
       "零 七 十 十二 二十 三十四 一百零五 一百一十 一千二百零四 一千零三十 一萬 一萬零五十 二萬一千三百 十萬",
     );
+    expect([5, 40, 44, 45, 99, 100].map(shareInWords).join(" ")).toBe("半成 四成 四成 四成五 九成五 十成");
     const times = [200, 241, 45, 60, 0].map(clockInWords);
     expect(times).toEqual(["三分二十秒", "四分零一秒", "四十五秒", "一分", "零秒"]);
     expect(dateInWords(new Date(2026, 11, 24))).toBe("二〇二六年十二月廿四日");
@@ -118,6 +120,29 @@ describe("a chronicle", () => {
     expect(taken()).toBe(3);
     // (The scroll shows it once, however often it was close.)
     expect(chronicle.story.filter(({ id }) => id === "brink")).toHaveLength(1);
+  });
+
+  it("has the finished painting of 水墨江山 as it is, while the hero is still in there", () => {
+    const { chronicle, pass, session } = run();
+    chronicle.begin();
+    pass(20);
+    session.rift.inside = true;
+    chronicle.hear("riftEnter", 0, 0, RIFT_IDS.indexOf("ink"));
+    pass(22);
+    chronicle.hear("scrollSeal", 0, 0, 77);
+    pass(2.7);
+    session.rift.inside = false;
+    pass(10);
+    // (Whoever hardly painted anything has nothing to show.)
+    session.rift.inside = true;
+    chronicle.hear("scrollSeal", 0, 0, 3);
+    pass(3);
+    expect(chronicle.story.map(({ title }) => title)).toEqual([
+      "聖騎士出陣",
+      "走進水墨江山",
+      "畫成江山七成五",
+    ]);
+    expect(chronicle.story.map(({ drawn }) => drawn)).toEqual([undefined, undefined, true]);
   });
 
   it("takes no picture of what is long past, and keeps no more than it can hold", () => {

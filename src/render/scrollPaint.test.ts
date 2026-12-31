@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sceneFrame } from "./scrollPaint";
+import { sceneFrame, wholeFrame } from "./scrollPaint";
 
 const WIDE = { width: 482, height: 272 };
 const UPRIGHT = { width: 190, height: 412 };
@@ -41,5 +41,22 @@ describe("the frame of a scene", () => {
         expect(x + width).toBeLessThan(picture.width);
         expect(y + height).toBeLessThan(picture.height);
       }
+  });
+});
+
+describe("the frame of a painting", () => {
+  it("is all of it, about the middle, and no larger than a scene", () => {
+    const seen = wholeFrame(WIDE, 300, 180);
+    expect(seen).toMatchObject({ x: 91, y: 46, width: 300, height: 180 });
+    expect(seen.to.width / seen.to.height).toBeCloseTo(300 / 180, 1);
+    expect(seen.to.width).toBeLessThan(300);
+  });
+
+  it("is what an upright phone shows of it", () => {
+    const { x, y, width, height, to } = wholeFrame(UPRIGHT, 260, 150);
+    expect([x, width]).toEqual([0, UPRIGHT.width]);
+    expect(y).toBe(131);
+    expect(height).toBe(150);
+    expect(to.width).toBeLessThanOrEqual(width);
   });
 });

@@ -2223,9 +2223,10 @@
   gap: 8px;
 }
 
+/* (Eleven of them just fit into one row of the camp's page.) */
 .camp-worlds {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
   gap: 8px;
 }
 

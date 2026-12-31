@@ -11,5 +11,6 @@ export const RIFT_TALES: Readonly<Partial<Record<RiftId, string>>> = {
   overlord: "坐上去才知道，每天都有人舉著一面破旗，走到王座前面來。",
   gates: "江邊亂石八陣。進去過的人都說，那些門是會走路的。",
   puppets: "燈一亮，影子就活了；燈一滅，誰也不記得自己演過誰。",
+  ink: "畫到一半的江山不算江山。最後一筆是你自己走進去的。",
   drums: "北羽、東角、南徵、西商，居中為宮。五鼓齊鳴，十萬人同時抬起了腳。",
 };

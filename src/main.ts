@@ -106,7 +106,7 @@ import { FrostWorksView } from "./render/FrostWorksView";
 import { PoolView } from "./render/PoolView";
 import { packTale, unpackTale } from "./render/scrollFile";
 import { paintChart } from "./render/mapPaint";
-import { paintScroll, sceneFrame, type Tale } from "./render/scrollPaint";
+import { paintScroll, sceneFrame, wholeFrame, type Tale } from "./render/scrollPaint";
 import { SecretView } from "./render/SecretView";
 import { Spectacles } from "./render/spectacles";
 import { VentView } from "./render/VentView";
@@ -452,14 +452,19 @@ async function main(): Promise<void> {
     await scrolls.keep({ ...(await packTale(tale())), id: Date.now() });
   };
   /** What the run will be remembered by: pictures of its great moments, for its 繪卷. */
-  const portray = (spot: Spot | null) => {
+  const portray = (spot: Spot | null, whole: boolean) => {
+    const { panorama } = session.rift;
     const seen = spot && new THREE.Vector3(spot.x, 0, spot.z).project(follow.camera);
-    const { x, y, width, height } = sceneFrame(view, seen);
+    const all = (size: number, flat = 1) => (size - 2 * panorama!.bare) * follow.pixelsPerMeter * flat;
+    const { x, y, width, height, to } =
+      whole && panorama
+        ? wholeFrame(view, all(panorama.wide), all(panorama.deep, follow.sight.flat))
+        : { ...sceneFrame(view, seen), to: null };
     const picture = document.createElement("canvas");
-    picture.width = width;
-    picture.height = height;
+    picture.width = to?.width ?? width;
+    picture.height = to?.height ?? height;
     for (const layer of [renderer.domElement, fxLayer.canvas])
-      picture.getContext("2d")!.drawImage(layer, x, y, width, height, 0, 0, width, height);
+      picture.getContext("2d")!.drawImage(layer, x, y, width, height, 0, 0, picture.width, picture.height);
     return picture;
   };
   const chronicle = new Chronicle(session, portray, () => void putAway());
@@ -1560,6 +1565,7 @@ async function main(): Promise<void> {
     if (frozen) shake.clear();
     else shake.update(dt);
     follow.setShake(shake.x, shake.y);
+    follow.drawBack(session.rift.panorama);
     follow.update(lookAt(), dt * speed);
     riftView.stage(follow.camera.position.x);
     const { x: groundX, z: groundZ } = ground.object.position;

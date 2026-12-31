@@ -2848,6 +2848,23 @@ html {
   }
 }
 
+/* 水墨江山: all of the sheet, a dot for each half metre. */
+#app .ui-ink {
+  position: static;
+  display: none;
+  box-sizing: border-box;
+  width: 88px;
+  height: auto;
+  margin: 4px auto 0;
+  border: 2px solid #c69a4c;
+  image-rendering: pixelated;
+  opacity: 0.92;
+}
+
+#app .ui-ink.show {
+  display: block;
+}
+
 /* 三十六計: the scroll is of paper and ink; the bags hang where the countdown is. */
 .ui-ploy .ui-omen-name {
   color: #f0e6cc;

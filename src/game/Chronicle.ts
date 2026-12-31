@@ -1,4 +1,11 @@
-import { inWords, MOMENTS, type Ending, type MomentDef, type MomentId } from "../content/chronicle";
+import {
+  inWords,
+  MOMENTS,
+  shareInWords,
+  type Ending,
+  type MomentDef,
+  type MomentId,
+} from "../content/chronicle";
 import { ARENA, REFLECTION_NAME } from "../content/arena";
 import { ART_IDS, LAND_ARTS } from "../content/throne";
 import { COLOSSI, COLOSSUS_IDS } from "../content/colossi";
@@ -23,6 +30,8 @@ export interface Scene<P> {
   at: number;
   weight: number;
   picture: P;
+  /** It is a painting already. */
+  drawn?: true;
 }
 
 /** A place on the field. */
@@ -61,6 +70,7 @@ const TOLD: Partial<Record<CueName, (value: number, slain: string) => [MomentId,
   steedCall: (k) => ["steed", mountName(MOUNT_IDS[k])],
   colossusRise: (k) => ["colossus", COLOSSI[COLOSSUS_IDS[k]].name],
   riftEnter: (k) => ["rift", RIFTS[RIFT_IDS[k]].name],
+  scrollSeal: (share) => (share >= 5 ? ["painted", shareInWords(share)] : null),
   omenBegin: (k) => ["omen", OMENS[OMEN_IDS[k]].name],
   ploySeen: (k) => ["ploy", PLOYS[PLOY_IDS[k]].name],
   fuse: (k) => ["fusion", fusionDef(FUSION_IDS[k]).name],
@@ -119,12 +129,12 @@ export class Chronicle<P> {
   ending: Ending | null = null;
 
   /**
-   * `take` takes a picture of a place on the field (null: of the hero), and `done` is called when the run is
-   * over and the last one taken.
+   * `take` takes a picture of a place on the field (null: of the hero), or of the `whole` of what was painted;
+   * `done` is called when the run is over and the last one taken.
    */
   constructor(
     private readonly session: Session,
-    private readonly take: (spot: Spot | null) => P,
+    private readonly take: (spot: Spot | null, whole: boolean) => P,
     private readonly done?: () => void,
   ) {}
 
@@ -183,8 +193,8 @@ export class Chronicle<P> {
       // (A picture taken in another world is of nothing that happened on the field, and the other way round.)
       const away = this.session.rift.inside;
       for (const { when, spot, ...scene } of this.due)
-        if (when <= time && time - when < LATE && away === (scene.id === "rift"))
-          this.keep({ ...scene, picture: this.take(spot) });
+        if (when <= time && time - when < LATE && away === (scene.id === "rift" || scene.id === "painted"))
+          this.keep({ ...scene, picture: this.take(spot, scene.drawn === true) });
       this.due = this.due.filter(({ when }) => when > time);
     }
     if (!this.ending || this.told || this.due.length > 0) return;
@@ -214,7 +224,7 @@ export class Chronicle<P> {
   }
 
   private note(id: MomentId, who: string, at: Spot | null = null): void {
-    const { weight, after, says, there }: MomentDef = MOMENTS[id];
+    const { weight, after, says, there, whole }: MomentDef = MOMENTS[id];
     const times = this.times.get(id) ?? 0;
     this.times.set(id, times + 1);
     const { elapsed, time } = this.session;
@@ -226,6 +236,7 @@ export class Chronicle<P> {
       weight: weight - again,
       when: time + after,
       spot: there ? at : null,
+      ...(whole && { drawn: true }),
     });
   }
 

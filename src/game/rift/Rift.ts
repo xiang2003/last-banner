@@ -1,5 +1,5 @@
 import { BALANCE } from "../../content/balance";
-import { DREAM, RIFT, RIFT_IDS, RIFTS, type RiftDef, type RiftId } from "../../content/rifts";
+import { countText, DREAM, RIFT, RIFT_IDS, RIFTS, type RiftDef, type RiftId } from "../../content/rifts";
 import type { Effects } from "../../render/Effects";
 import { defaultRng, seededRng, shuffled, type Rng } from "../../util/rng";
 import type { Army, GiantBody } from "../army/Army";
@@ -8,7 +8,7 @@ import type { Cues } from "../cues";
 import type { Heading } from "../EnemySwarm";
 import type { Hazards } from "../Hazards";
 import type { Hero } from "../Hero";
-import type { RiftContext, Spot, World } from "./world";
+import type { Panorama, RiftContext, Spot, World } from "./world";
 import { createWorld, Dream } from "./worlds";
 
 /** none: the air is whole; open: it stands on the field; inside: the hero is in the other world. */
@@ -121,9 +121,14 @@ export class Rift {
     return (this.inside && this.world?.eye) || null;
   }
 
+  /** Whether the camera has drawn back there to show more than usual. */
+  get panorama(): Panorama | null {
+    return (this.inside && this.world?.panorama) || null;
+  }
+
   /** Seconds left in there. */
   get left(): number {
-    return Math.max(0, RIFT.seconds - this.clock);
+    return Math.max(0, RIFT.seconds - (this.world?.epilogue ?? 0) - this.clock);
   }
 
   /** What the battlefield's master has left of his life when he comes: 王的夢境 takes some of it. */
@@ -297,6 +302,7 @@ export class Rift {
   private lift(): void {
     const { swarm } = this.host;
     swarm.girth = 1;
+    swarm.inked = false;
     if (this.phase === "inside") swarm.heading = undefined;
   }
 
@@ -328,7 +334,7 @@ export class Rift {
     if (!aloud) return;
     const won = stars > 0 ? "★".repeat(stars) : "沒有星";
     const weak = this.weakened < 1 ? `　他少了 ${Math.round(100 * (1 - this.weakened))}% 生命` : "";
-    host.announce(`${RIFTS[id].name}：${RIFTS[id].counts} ${score}　${won}${id === "dream" ? weak : ""}`);
+    host.announce(`${RIFTS[id].name}：${countText(id, score)}　${won}${id === "dream" ? weak : ""}`);
   }
 
   /** ★ a chest, ★★ and a general's star, ★★★ and another chest; gems for whoever tried. */
