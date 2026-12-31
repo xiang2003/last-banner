@@ -52,6 +52,7 @@ import { PLAIN_RUN, Session, type RunMode } from "./game/Session";
 import { ThronePlayer } from "./game/throne/throneBot";
 import { Tutorial } from "./game/Tutorial";
 import { wornPieces } from "./meta/forge";
+import { History } from "./meta/history";
 import { Progress } from "./meta/Progress";
 import { ScrollShelf } from "./meta/ScrollShelf";
 import { BannerView } from "./render/BannerView";
@@ -252,6 +253,7 @@ async function main(): Promise<void> {
   const loading = new LoadingScreen(app);
   const storage = typeof localStorage === "undefined" ? undefined : localStorage;
   const progress = new Progress(storage);
+  const history = new History(storage, progress.data.records.runs);
 
   // Only what the title shows is loaded before it; the rest follows as it is needed (GameAssets).
   const assets = new GameAssets(CONFIG.vatFps, (id, source, vat) => {
@@ -967,6 +969,7 @@ async function main(): Promise<void> {
   session.onEnd = (report) => {
     // A retreat shows the same end panel as a death: the damage table and the merit earned.
     const outcome = progress.recordRun(report);
+    history.book(report, outcome.merit);
     ui.showOutcome(outcome);
     chronicle.finish();
     endingDue = outcome.ending;
@@ -1101,6 +1104,7 @@ async function main(): Promise<void> {
         camp.hide();
         den.open();
       },
+      history,
       scrolls: async (row) => {
         const kept = await scrolls.list();
         scrollRow(row, kept, portraits, (scroll) => void unpackTale(scroll).then(unroll));

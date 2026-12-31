@@ -25,6 +25,7 @@ import { RIVAL_ICON } from "../content/rivals";
 import { KEG_ICON } from "../content/sapper";
 import { SCHOOL_ICONS } from "../content/schoolIcons";
 import { CARD_ICONS, SUN_ICON, THRONE_ICON } from "../content/throneIcons";
+import { LIES, STANDS } from "../content/wallArt";
 import { CHEST_ICON } from "../render/markers";
 
 /** One released version, as its players are told of it: a line and a picture for each thing worth a look. */
@@ -40,6 +41,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.10.0",
+    date: "2026-12-31",
+    name: "戰史牆",
+    news: [
+      { art: STANDS, text: "營地的「戰績」多了一面牆：每打一場，牆上就多一個小人" },
+      { art: LIES, text: "贏了的站著，輸了的倒在斷旗旁邊；點一個，看那一場怎麼打的" },
+      { art: MENU_ICONS.trophy, text: "牆下看得到每位英雄出征與獲勝的場數，和最常打倒你的敵人" },
+    ],
+  },
   {
     version: "2.9.1",
     date: "2026-12-31",
