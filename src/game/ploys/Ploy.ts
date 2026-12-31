@@ -82,6 +82,31 @@ export function place(c: PloyContext, id: EnemyId, x: number, z: number, hp: num
   return c.swarm.uid[i];
 }
 
+/**
+ * Which way to put on something that has to be seen (radians): up or down the screen and a little aside, so
+ * that 6 m are still in the picture, be it broad or upright.
+ */
+export function inView(rng: () => number): number {
+  const a = (0.3 + 0.12 * rng()) * Math.PI;
+  return (rng() < 0.5 ? a : Math.PI - a) * (rng() < 0.5 ? 1 : -1);
+}
+
+/** One of the troupe acts out his part: for all to see, but nobody can touch him, nor he anybody. */
+export function aside({ swarm }: PloyContext, uid: number): void {
+  const i = uid < 0 ? -1 : swarm.indexOf(uid);
+  if (i < 0) return;
+  swarm.away[i] = 1;
+  swarm.afloat[i] = 0.01;
+}
+
+/** His part is over. His index (-1: he is no more). */
+export function loose({ swarm }: PloyContext, uid: number): number {
+  const i = uid < 0 ? -1 : swarm.indexOf(uid);
+  if (i < 0) return -1;
+  if (swarm.afloat[i] > 0) swarm.away[i] = swarm.afloat[i] = 0;
+  return swarm.isAlive(i) ? i : -1;
+}
+
 /** Those of `uids` who still stand, as indices. */
 export function standing(c: PloyContext, uids: readonly number[]): number[] {
   return uids.map((uid) => (uid < 0 ? -1 : c.swarm.indexOf(uid))).filter((i) => i >= 0 && c.swarm.isAlive(i));

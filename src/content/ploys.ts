@@ -24,7 +24,8 @@ export const PLOY = {
   floor: 0.12,
 } as const;
 
-export type PloyId = "feint" | "knife" | "cicada" | "gate" | "fort" | "chain";
+export type PloyId =
+  "feint" | "knife" | "cicada" | "gate" | "fort" | "chain" | "lure" | "snake" | "passage" | "shore";
 
 export interface PloyDef {
   /** Its number among the thirty-six. */
@@ -103,6 +104,46 @@ export const PLOYS: Readonly<Record<PloyId, PloyDef>> = {
     ignored: "鐵鍊鬆開，各走各的",
     seconds: 22,
   },
+  lure: {
+    no: 15,
+    name: "調虎離山",
+    text: "有人揹著寶箱，邊退邊招手",
+    tell: "餌兵勿食",
+    seen: "他等不到人，丟下寶箱跑了",
+    fallen: "你一離營，伏兵就截斷退路",
+    ignored: "",
+    seconds: 14,
+  },
+  snake: {
+    no: 13,
+    name: "打草驚蛇",
+    text: "幾道波紋穿過草叢，朝你游來",
+    tell: "草動人不動，蛇先抬頭",
+    seen: "蛇忍不住，自己露了出來",
+    fallen: "腳步驚動了蛇，牠先咬一口",
+    ignored: "",
+    seconds: 14,
+  },
+  passage: {
+    no: 8,
+    name: "暗度陳倉",
+    text: "前面敲鑼打鼓，修起了棧道",
+    tell: "裂縫走到哪，人就從哪出來",
+    seen: "你堵住洞口，出來一個打一個",
+    fallen: "一隊人馬從地底鑽了出來",
+    ignored: "",
+    seconds: 12,
+  },
+  shore: {
+    no: 9,
+    name: "隔岸觀火",
+    text: "兩隊人馬為一只寶箱打了起來",
+    tell: "鷸蚌相爭，漁人勿急",
+    seen: "兩敗俱傷，寶箱歸你",
+    fallen: "兩隊人馬一起轉過頭來",
+    ignored: "剩下的人抬著寶箱走了",
+    seconds: 20,
+  },
 };
 
 export const PLOY_IDS = Object.keys(PLOYS) as PloyId[];
@@ -131,6 +172,72 @@ export const FEINT = {
   warn: 1,
   waves: 3,
   every: 2.1,
+} as const;
+
+/**
+ * 調虎離山. How far ahead of the hero he keeps (m) and how fast he is (m/s); how far from the camp is too far
+ * (m), and seconds the camp still goes along with him; seconds until the other gives up, and how many wait for
+ * whoever follows him.
+ */
+export const LURE = { ahead: 4.4, speed: 8, leash: 6, settles: 1.5, waits: 8, force: 8 } as const;
+
+/** 打草驚蛇. */
+export const SNAKE = {
+  /** Ripples, from how far off to how near they come (m), in so many seconds, and seconds between two rustles. */
+  ripples: 6,
+  from: 9,
+  to: 2.6,
+  comes: 7,
+  rustles: 0.055,
+  /** Nobody else comes nearer than this (m). */
+  clear: 2.4,
+  /** Seconds before it matters; standing so long makes it show itself, walking so long startles it. */
+  warns: 1.4,
+  waits: 2.4,
+  startles: 3.4,
+  long: 7,
+} as const;
+
+/** 暗度陳倉. */
+export const PASSAGE = {
+  /** How far off those who make the noise are (m), and how many. */
+  front: 7,
+  builders: 8,
+  /** The crack: from how far behind the hero, to how near and how far to the side (m), in so many seconds. */
+  from: 10,
+  away: 4,
+  off: 1.6,
+  digs: 4.4,
+  /** So long (s) it still turns after the hero. */
+  settles: 2.2,
+  every: 0.11,
+  /**
+   * Seconds until it opens after that; how near one has to stand (m), and for how long (s) if one does not wait
+   * for that: then it opens as soon as the crack is there. How many come out.
+   */
+  opens: 1.6,
+  near: 2,
+  blocks: 1,
+  column: 8,
+} as const;
+
+/** 隔岸觀火. */
+export const SHORE = {
+  /** How far off they fight (m), how many in all, how many of them fall, and seconds between two of those. */
+  away: 6.6,
+  men: 16,
+  fall: 12,
+  falls: 0.75,
+  every: 0.16,
+  /**
+   * Nearer than this (m) is too near, once whoever happened to be on his way there had these seconds to turn
+   * round; how near the chest is in reach when they are done.
+   */
+  keep: 3.8,
+  settles: 2.5,
+  reach: 1.4,
+  /** Seconds they are angry, or beaten. */
+  angry: 6,
 } as const;
 
 /** 笑裡藏刀. */

@@ -1072,6 +1072,19 @@ export const SOUNDS = {
     for (const at of [0, 0.38, 0.76, 0.95, 1.14])
       tone(v, { type: "sine", freq: 105, to: 52, at, decay: 0.26, gain: 0.3 });
   }),
+  // Something goes through the grass; a crack runs on; two swords meet a little way off.
+  ployGrass: sfx(0.24, 2, 0.16, (v) => {
+    noise(v, { filter: "bandpass", freq: 3400, to: 2200, q: 1.2, attack: 0.05, decay: 0.13, gain: 0.07 });
+  }),
+  ployCrack: sfx(0.3, 2, 0.2, (v) => {
+    noise(v, { filter: "lowpass", freq: 420, to: 160, attack: 0.01, decay: 0.2, gain: 0.26 });
+    noise(v, { filter: "bandpass", freq: 1500, q: 4, decay: 0.03, gain: 0.1 });
+  }),
+  ployClash: sfx(0.3, 2, 0.12, (v) => {
+    tone(v, { type: "triangle", freq: 1480, decay: 0.16, gain: 0.05 });
+    tone(v, { type: "sine", freq: 2350, decay: 0.1, gain: 0.035 });
+    noise(v, { filter: "highpass", freq: 3600, decay: 0.03, gain: 0.05 });
+  }),
   ployBirds: sfx(1.1, 1, 0.5, (v) => {
     for (let k = 0; k < 7; k++)
       noise(v, { filter: "bandpass", freq: 1500 - k * 90, q: 1.4, at: k * 0.075, decay: 0.06, gain: 0.2 });

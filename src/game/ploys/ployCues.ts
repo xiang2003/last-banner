@@ -24,6 +24,13 @@ export type PloyCue =
   /** 連環計: the chain pulls tight, and the fire runs along it (size = half its length). */
   | "ployChain"
   | "ployBlaze"
+  /** 打草驚蛇: the grass moves (value = which way). */
+  | "ployGrass"
+  /** 暗度陳倉: a crack runs on through the ground (value = which way); where it will open (size). */
+  | "ployCrack"
+  | "ployHole"
+  /** 隔岸觀火: two of them cross swords. */
+  | "ployClash"
   /** 錦囊: one more is carried; one opens (value = its place in BAG_IDS); from where 走為上計 leapt. */
   | "bagWon"
   | "bagOpen"

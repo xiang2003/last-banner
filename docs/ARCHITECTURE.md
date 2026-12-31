@@ -294,6 +294,7 @@ renderer.setAnimationLoop
   - 三十六計（敵方軍師）：
     - 規則：`src/content/ploys.ts`（文字、時間、數值）、`src/game/ploys/`：`Ploys` 負責排程、預告、進行與結局，每條計一個檔案（`Ploy` 介面：`start`、`update` 回傳識破／上當／沒理他，可選的 `guard` 決定打在誰身上只剩幾成、`shadows` 影子幾個、`straw` 是不是草人）；`Bags` 是錦囊。排程和天降異象共用 `src/game/Schedule.ts`。
     - 演戲的人：`PloyContext.troupe` 記著誰在演（`Ploys.acts`），`EnemyAI` 不讓他們出手；`castOf` 從戰場的兵種表挑出步兵、騎兵、重甲與精英，每個戰場用自己的人。`trap()` 是上當時的一擊，扣的比例固定，不受護甲與戰場影響，也殺不死人。
+    - 只演戲、誰也碰不到的人（揹寶箱的、兩隊互打的）用 `aside()` 請到一旁，`loose()` 放回場上；`inView()` 挑橫放與直立畫面都看得見的方位。地上的圈由 `PloyView.drawBait` 畫，半徑直接讀規則的數值。
     - `answerTo(rule, …)`：識破的人此刻該往哪裡走。機器人（`Bot.wits`）和圖鑑的示範都問它，所以「破綻說得通」有測試與模擬把關。
     - 畫面和聲音：`src/render/PloyView.ts`（旗、鳥、會呼吸的寶箱、城門與彈琴的人、鐵鍊、火）、`ploySpectacles.ts`、`src/feel/ployResponses.ts`、`src/ui/PloyHud.ts`（卷軸、倒數、錦囊）、`src/fxPreview/PloyShow.ts`（圖鑑）。`BlobShadows.crowd` 照 `Ploys.shadows` 畫影子，`EnemyModels.update` 的 `plain` 藏起演戲者的精英標記。
     - 遇過、識破與開過的錦囊存在 `SaveData.ploys`（`src/meta/ploys.ts`），舊存檔讀成空的。

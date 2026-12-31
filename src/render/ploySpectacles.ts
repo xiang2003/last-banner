@@ -45,6 +45,15 @@ const SPLINTER = sparkLook({
   gravity: 14,
   solid: true,
 });
+const BLADE = sparkLook({
+  shape: SPARK.petal,
+  color: 0xb4e07a,
+  endColor: 0x4a8a3a,
+  life: 0.5,
+  size: 0.24,
+  gravity: 7,
+  drag: 2,
+});
 const STEEL = sparkLook({ color: 0xf4f8ff, endColor: TONES.steel.base, life: 0.3, size: 0.18, drag: 2 });
 const EMBER = sparkLook({ color: 0xffe0a0, endColor: TONES.fire.base, life: 0.7, size: 0.2, gravity: -2 });
 const GOLD = sparkLook({
@@ -65,6 +74,36 @@ const NOTE = sparkLook({
 });
 
 export const PLOY_SPECTACLES: Record<PloyCue, Spectacle> = {
+  ployGrass: {
+    play(fx, x, z, _size, way) {
+      fx.mark(MARK.ripple, x, z, 0.95, 0.55, TONES.wind, { param: 2, alpha: 0.75 });
+      // The blades part to both sides of whatever is on its way.
+      for (const side of [-1, 1]) {
+        const a = way + side * 1.2;
+        fx.spark(BLADE, x, 0.15, z, Math.cos(a) * 2.2, 2.4, Math.sin(a) * 2.2);
+      }
+    },
+  },
+  ployCrack: {
+    play(fx, x, z) {
+      fx.mark(MARK.cracks, x, z, 0.8, 4.5, TONES.earth, { alpha: 0.9 });
+      fx.burst(DUST, 3, x, 0.2, z, 1.6, 1.8);
+    },
+  },
+  ployHole: {
+    play(fx, x, z, near) {
+      fx.mark(MARK.cracks, x, z, near, 0.9, TONES.earth, { alpha: 1 });
+      fx.mark(MARK.shock, x, z, near, 0.34, TONES.holy, { from: 0.75, param: 0.1, alpha: 0.9 });
+      fx.burst(DUST, 5, x, 0.2, z, 2, 2.6);
+    },
+  },
+  ployClash: {
+    most: 3,
+    play(fx, x, z) {
+      fx.mark(MARK.glow, x, z, 0.55, 0.14, TONES.steel, { alpha: 0.8 });
+      fx.burst(STEEL, 5, x, 1, z, 4, 2);
+    },
+  },
   ployComing: {
     play(fx, x, z) {
       // A drop of ink.
