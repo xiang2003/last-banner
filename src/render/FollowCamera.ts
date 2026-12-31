@@ -33,6 +33,9 @@ export class FollowCamera {
   /** It has drawn back so far to have something large in the picture (null: it has not). */
   private panorama: Panorama | null = null;
   private drawn = 0;
+  /** It has come so much closer to somebody, and what the picture shows when it is there (m). */
+  private near = 0;
+  private closeUp: { tall: number; across: number } | null = null;
   private width = 16;
   private height = 9;
   private shakeX = 0;
@@ -73,6 +76,14 @@ export class FollowCamera {
     this.setViewport(this.width, this.height);
   }
 
+  /** Come closer, `share` of the way to a picture this tall that shows at least this much across. */
+  closeIn(share: number, to: { tall: number; across: number }): void {
+    if (share === this.near) return;
+    this.near = share;
+    this.closeUp = to;
+    this.setViewport(this.width, this.height);
+  }
+
   setViewport(rawWidth: number, rawHeight: number): void {
     // A viewport with no size must not put NaN into the projection.
     const width = (this.width = atLeastOne(rawWidth));
@@ -85,6 +96,11 @@ export class FollowCamera {
       const { share, wide, deep } = panorama;
       const all = Math.max(this.viewHeight, deep * this.sinPitch, (wide * height) / width);
       this.viewHeight += (all - this.viewHeight) * THREE.MathUtils.smoothstep(share, 0, 1);
+    }
+    if (this.near > 0) {
+      const { tall, across } = this.closeUp!;
+      const there = Math.min(this.viewHeight, Math.max(tall, (across * height) / width));
+      this.viewHeight += (there - this.viewHeight) * THREE.MathUtils.smoothstep(this.near, 0, 1);
     }
     const halfH = this.viewHeight / 2;
     const halfW = (halfH * width) / height;

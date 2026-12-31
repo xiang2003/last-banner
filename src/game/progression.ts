@@ -36,6 +36,7 @@ import {
   type WeaponId,
 } from "../content/upgrades";
 import { shuffled, weightedOrder, type Rng } from "../util/rng";
+import type { Choice, End } from "../content/fates";
 import { RESTS, STOPS, type RestId } from "../content/march";
 import { EDICTS, type EdictId } from "../content/throne";
 import type { Stop } from "./march/Route";
@@ -91,6 +92,7 @@ export type DraftKind =
   | "inherit"
   | "road"
   | "rest"
+  | "chance"
   | "edict";
 
 /** Whether weapon `id` comes with a stage won, rather than from the start. */
@@ -146,6 +148,9 @@ export type Offer =
   /** 遠征: the road to one of the stops ahead, and what a night in the camp is spent on. */
   | { kind: "road"; stop: Stop }
   | { kind: "rest"; id: RestId }
+  /** 奇遇: something one can do, and what has come of it. */
+  | { kind: "fate"; choice: Choice }
+  | { kind: "onward"; choice: Choice; end: End }
   /** 換你當魔王: what a new watch of the night brings the horde. */
   | { kind: "edict"; id: EdictId };
 
@@ -653,6 +658,12 @@ export function describeOffer(offer: Offer): {
   if (offer.kind === "road") {
     const { kind, name } = offer.stop;
     return { title: name, tag: STOPS[kind].name, text: STOPS[kind].text, note: STOPS[kind].gain };
+  }
+  if (offer.kind === "fate")
+    return { title: offer.choice.name, tag: STOPS.chance.name, text: offer.choice.text };
+  if (offer.kind === "onward") {
+    const clash = offer.end.boons.some((b) => b.kind === "fight");
+    return { title: clash ? "拔刀" : "上路", tag: offer.choice.name, text: offer.end.words };
   }
   if (offer.kind === "rest")
     return { title: RESTS[offer.id].name, tag: "過一夜", text: RESTS[offer.id].text };

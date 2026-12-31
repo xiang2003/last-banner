@@ -108,6 +108,10 @@
   --kind: #ec7a2c;
 }
 
+.is-chance {
+  --kind: #7fd6c8;
+}
+
 .is-boss {
   --kind: #d0402c;
 }

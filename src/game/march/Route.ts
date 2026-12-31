@@ -1,4 +1,5 @@
 import { GENERAL_IDS, type GeneralId } from "../../content/generals";
+import { FATE, liesIn, SCENE_IDS, type SceneId } from "../../content/fates";
 import { MARCH, PLACES, STOP_KINDS, STOPS, type StopKind } from "../../content/march";
 import { OMEN_IDS, type OmenId } from "../../content/omens";
 import { RIFT_IDS, type RiftId } from "../../content/rifts";
@@ -21,6 +22,8 @@ export interface Stop {
   readonly omen?: OmenId;
   readonly rift?: RiftId;
   readonly duel?: GeneralId;
+  /** Whom or what one meets there. */
+  readonly scene?: SceneId;
   /** The stops the roads from here lead to. */
   readonly next: readonly number[];
 }
@@ -122,6 +125,19 @@ function drawKinds(layer: number, n: number, rng: Rng): StopKind[] {
   return kinds;
 }
 
+/** 奇遇 takes the place of what a few stops had in store: on a layer once, and never twice in a row. */
+function strewChances(kinds: StopKind[][], roads: readonly number[][][], rng: Rng): void {
+  const from = (layer: number, a: number) => roads[layer][a].some((b) => kinds[layer + 1]?.[b] === "chance");
+  const to = (layer: number, b: number) =>
+    roads[layer - 1].some((row, a) => row.includes(b) && kinds[layer - 1][a] === "chance");
+  for (const layer of shuffled(FATE.layers, rng).slice(0, FATE.stops)) {
+    const free = kinds[layer].flatMap((kind, k) =>
+      kind === "camp" || from(layer, k) || to(layer, k) ? [] : [k],
+    );
+    if (free.length > 0) kinds[layer][free[Math.floor(rng() * free.length)]] = "chance";
+  }
+}
+
 /**
  * The map of a march over the `open` battlefields, from its seed alone. Every stop can be reached and leads
  * on; whoever goes any way meets a camp only where there is one, and never the same kind of stop twice in a
@@ -144,6 +160,8 @@ export function drawRoute(seed: number, open: readonly StageId[]): Route {
     for (let k = 0; k < TRIES && again(row); k++) row = drawKinds(layer, widths[layer], rng);
     kinds.push(row);
   }
+  const luck = seededRng(deriveSeed(seed, "chance"));
+  strewChances(kinds, roads, luck);
   kinds.push(["boss"]);
 
   // A wide land runs out of names: then there is a second place by that name, farther north.
@@ -171,6 +189,8 @@ export function drawRoute(seed: number, open: readonly StageId[]): Route {
   // (Those of a later land only once it is open: until then a seed draws what it always has.)
   const met = new Set([...STORY_ARRIVALS, ...open.flatMap((id) => STAGES[id].events.map((ev) => ev.enemy))]);
   const duels = bagOf(GENERAL_IDS.filter((id) => met.has(id)));
+  // (Nobody is met twice on one way.)
+  const scenes = shuffled(SCENE_IDS, luck);
 
   const first = widths.map((_, layer) => widths.slice(0, layer).reduce((sum, n) => sum + n, 0));
   const step = alongOf(1) - alongOf(0);
@@ -195,6 +215,14 @@ export function drawRoute(seed: number, open: readonly StageId[]): Route {
         ...(kind === "rift" ? { rift: rifts() } : {}),
         // (From another battlefield than the stop's own.)
         ...(kind === "duel" ? { duel: duels((id) => !own.has(id)) } : {}),
+        ...(kind === "chance"
+          ? {
+              scene: scenes.splice(
+                scenes.findIndex((id) => liesIn(id, stage)),
+                1,
+              )[0],
+            }
+          : {}),
         next: end ? [] : roads[layer][row].map((b) => first[layer + 1] + b),
       };
     }),

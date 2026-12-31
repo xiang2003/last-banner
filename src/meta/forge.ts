@@ -134,7 +134,7 @@ export function lootOf(report: RunReport, rng: Rng, factions?: ReadonlySet<Facti
   const { arena } = report;
   if (arena) loot.iron += ARENA.iron * arena.rounds + (report.won ? ARENA.leafIron * arena.vows.length : 0);
   else if (report.won || report.fieldTaken) loot.iron += MASTER_IRON[report.stage] + report.rank;
-  if (report.march) loot.iron += MARCH.iron * report.march.stops;
+  if (report.march) loot.iron += MARCH.iron * report.march.stops + (report.march.iron ?? 0);
   for (let n = 1; n <= (report.tower?.cleared ?? 0); n++) {
     const { iron, core, quality } = floorYield(n);
     loot.iron += iron;

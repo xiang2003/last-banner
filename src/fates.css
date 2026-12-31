@@ -1,0 +1,235 @@
+/* 奇遇 (render/FateView.ts draws the scene): the picture stays free above, what one can do about it lies below. */
+
+.ui-levelup.chance {
+  --tone: #7d6238;
+  justify-content: flex-end;
+  gap: 14px;
+  padding-bottom: calc(var(--edge-bottom) + 26px);
+  background: linear-gradient(180deg, transparent 38%, rgb(10 7 14 / 0.72) 62%, rgb(10 7 14 / 0.9));
+}
+
+.ui-levelup.chance .ui-modal-title {
+  font-size: 34px;
+  color: #f4dda2;
+  text-shadow:
+    0 2px 0 #000,
+    0 0 10px rgb(0 0 0 / 0.8);
+}
+
+.ui-levelup.chance .ui-draft-line {
+  max-width: 34em;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #efe6d2;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 6px #000;
+}
+
+.ui-levelup.chance .ui-card {
+  flex-direction: row;
+  width: 316px;
+  min-height: 118px;
+  text-align: left;
+}
+
+.ui-levelup.chance .ui-card-art {
+  --faction: #b98a4a;
+  width: 76px;
+  height: auto;
+  border-right: 2px solid var(--tone);
+  border-bottom: none;
+}
+
+.ui-levelup.chance .ui-card-icon {
+  height: 48px;
+}
+
+.ui-levelup.chance .ui-card-words {
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 14px 12px;
+}
+
+.ui-levelup.chance .ui-card-title {
+  font-size: 21px;
+}
+
+.ui-levelup.chance .ui-card-text {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #d8cfbc;
+}
+
+/* What it brings. */
+.fate-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+}
+
+.fate-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #ffe9b0;
+}
+
+.fate-mark .chip-icon {
+  width: auto;
+  height: 16px;
+  image-rendering: pixelated;
+}
+
+.fate-mark.bad {
+  color: #ff9a86;
+}
+
+/* What only shows later is in the colour of the unknown. */
+.fate-mark.vow {
+  color: #c9b8ff;
+}
+
+.fate-odds {
+  min-width: 34px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #a8e4f4;
+}
+
+/* A phone held upright. */
+@media (max-width: 600px) {
+  .ui-levelup.chance {
+    gap: 9px;
+    padding-bottom: calc(var(--edge-bottom) + 10px);
+    background: linear-gradient(180deg, transparent 34%, rgb(10 7 14 / 0.8) 54%, rgb(10 7 14 / 0.94));
+  }
+
+  .ui-levelup.chance .ui-modal-title {
+    font-size: 25px;
+  }
+
+  .ui-levelup.chance .ui-draft-line {
+    padding: 0 14px;
+    font-size: 14px;
+  }
+
+  .ui-levelup.chance .ui-cards .ui-card {
+    width: 100%;
+    min-height: 84px;
+  }
+
+  .ui-levelup.chance .ui-cards .ui-card-art {
+    width: 62px;
+  }
+
+  .ui-levelup.chance .ui-card-icon {
+    height: 38px;
+  }
+
+  .ui-levelup.chance .ui-card-words {
+    gap: 4px;
+    padding: 7px 26px 8px 11px;
+  }
+
+  .ui-levelup.chance .ui-card-title {
+    font-size: 18px;
+  }
+
+  .ui-levelup.chance .ui-card-text {
+    font-size: 12px;
+  }
+}
+
+/* A phone held sideways: the scene to the left, the words and the cards to its right. */
+@media (max-height: 520px) {
+  .ui-levelup.chance {
+    align-items: flex-end;
+    justify-content: center;
+    gap: 8px;
+    padding-right: calc(var(--edge-right) + 10px);
+    padding-bottom: var(--edge-bottom);
+    background: linear-gradient(90deg, transparent 38%, rgb(10 7 14 / 0.82) 56%, rgb(10 7 14 / 0.94));
+  }
+
+  .ui-levelup.chance .ui-draft-head {
+    flex-direction: column;
+    gap: 3px;
+    width: 47vw;
+  }
+
+  .ui-levelup.chance .ui-modal-title {
+    font-size: 23px;
+  }
+
+  .ui-levelup.chance .ui-draft-line {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .ui-levelup.chance .ui-cards {
+    flex-flow: column nowrap;
+    gap: 7px;
+    width: 47vw;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .ui-levelup.chance .ui-card {
+    width: 100%;
+    min-height: 0;
+  }
+
+  .ui-levelup.chance .ui-cards .ui-card-art {
+    width: 54px;
+    height: auto;
+  }
+
+  .ui-levelup.chance .ui-card-icon {
+    height: 34px;
+  }
+
+  .ui-levelup.chance .ui-card-words {
+    gap: 3px;
+    padding: 6px 26px 7px 11px;
+  }
+
+  .ui-levelup.chance .ui-card-title {
+    font-size: 17px;
+  }
+
+  .ui-levelup.chance .ui-card-text {
+    font-size: 12px;
+  }
+}
+
+/* In the codex: what was done, and what came of it. */
+.fate-way {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 10px;
+  text-align: left;
+}
+.fate-way-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.fate-way-words {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: #cfc6b4;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.fate-way-words b {
+  color: #f0d79a;
+}

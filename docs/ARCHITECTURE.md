@@ -304,6 +304,8 @@ renderer.setAnimationLoop
     - `March.stage` 是「這一站當下的戰場」：借用原戰場的兵種表，時間換成一站的長度，強度照走到第幾站。`enemiesAt(stop)` 列出可能出現的敵人，讓模型在走路的時候先載入。
     - 輿圖：`src/render/mapPaint.ts` 算出紙、疆土的水彩、地形筆觸與道路，全部是像素點，不用圖檔；地形會避開落點、道路與地名。`src/ui/MarchMap.ts` 放上可以點的落點、英雄與說明，直立的手機上地圖由下往上走。繪卷用同一套畫法（`paintChart`）。
     - 畫面與聲音：`src/ui/MarchHud.ts`（倒數旁的圖示與九個小點）、`src/ui/marchTrail.ts`（結算的一排站）、`src/render/marchSpectacles.ts`、`src/feel/marchResponses.ts`，樣式在 `src/march.css`。
+    - 奇遇：`src/content/fates.ts` 是十八段場景的文字、做法與後果（`Boon` 立刻給，`VowDef` 之後到期）；`src/game/march/Fates.ts` 記著遇到誰、答應過什麼、敵人因此變成怎樣，`riddle.ts` 出三尊石像的題。`March.hold` 在每一站開打前問 `fates.fallen()` 有什麼到期；給的東西走 `Session.decide`，都是原本的抽卡（`draft === "chance"`）。
+    - 奇遇的畫面：`src/render/fateScenes.ts` 用低多邊形零件描述每個場景，`FateView.ts` 合成網格並放上人物（用 `camp/Person`），`FollowCamera.closeIn` 拉近鏡頭；卡片在 `src/ui/fateCard.ts` 與 `src/fates.css`，圖示在 `src/content/fateIcons.ts`。做過的事存在 `SaveData.fates`（「場景/做法」），圖鑑在 `src/ui/camp/fateShelf.ts`。
     - 存檔：`SaveData.march`（`src/meta/march.ts`）記出征、完成、最遠與累計站數，以及上次是不是選遠征。
     - 模擬：`PlayJob.march`（走哪些戰場、偏好哪種站），`src/game/march.sim.test.ts`。
   - 鏡中擂台：

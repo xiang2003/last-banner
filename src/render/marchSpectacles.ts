@@ -42,4 +42,27 @@ export const MARCH_SPECTACLES: Record<MarchCue, Spectacle> = {
       fx.rise(EMBER, 18, x, z, 1.4, 1.8, 0.7, true);
     },
   },
+  fateMeet: {
+    play(fx, x, z) {
+      fx.rim(DUST, 12, x, z, 0.8, 1.8, 1);
+    },
+  },
+  fateDone: {
+    play(fx, x, z) {
+      fx.rise(EMBER, 14, x, z, 1.1, 1.8, 0.7, true);
+    },
+  },
+  fateDue: {
+    play(fx, x, z) {
+      // A bell nobody rang: two thin rings, and sparks that rise with them.
+      for (let k = 0; k < 2; k++)
+        fx.mark(MARK.shock, x, z, 5, 1.1, TONES.wind, {
+          from: 0.1,
+          param: 0.06,
+          alpha: 0.45 - k * 0.15,
+          delay: k * 0.3,
+        });
+      fx.rise(EMBER, 16, x, z, 1.6, 2, 0.8, true);
+    },
+  },
 };

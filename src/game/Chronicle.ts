@@ -1,3 +1,4 @@
+import { FATE_WAYS, sceneDef, sceneOf } from "../content/fates";
 import {
   inWords,
   MOMENTS,
@@ -90,6 +91,7 @@ const TOLD: Partial<Record<CueName, (value: number, slain: string) => [MomentId,
   throneSnare: () => ["snared", ""],
   throneBite: () => ["bitten", ""],
   throneDawn: () => ["dawn", ""],
+  fateDone: (k) => ["chance", sceneDef(sceneOf(FATE_WAYS[k])).name],
 };
 
 /** The best of `scenes`, in the order they happened: the first and the last, and between them what counts most. */

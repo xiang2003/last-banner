@@ -529,8 +529,8 @@ export function play(
     if (mounts.riding && !riding) {
       mountLost = lostSoFar();
       mountKills = session.kills;
-      // (The hero's own giant comes without having knelt.)
-      if (mounts.came > rescues)
+      // (The hero's own giant, and one they once let go, come without having knelt.)
+      if (mounts.came > rescues || !kneeling)
         beasts.push({ id: mounts.riding, at: Math.round(session.elapsed), seconds: 0, kills: 0, lost: 0 });
       rescues = mounts.came;
     }

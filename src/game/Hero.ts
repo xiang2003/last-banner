@@ -491,6 +491,11 @@ export class Hero {
     this.mixer.update(dt);
   }
 
+  /** Turn toward (x, z) at once. */
+  look(x: number, z: number): void {
+    this.face(yawToward(x - this.position.x, z - this.position.z));
+  }
+
   private shine(light: THREE.Color): void {
     for (const m of this.materials) m.emissive.copy(light);
   }

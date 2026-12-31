@@ -75,6 +75,8 @@ export class Tower extends BossRing {
   risenAt = 0;
   /** The floor being fought, or the next one to be. */
   floor = 1;
+  /** There is none in this run (遠征): what counts its floors is no blessing. */
+  absent = false;
   /** Floors cleared this run. */
   cleared = 0;
   /** How fast the world runs next to the hero (時砂). */
@@ -231,7 +233,11 @@ export class Tower extends BossRing {
     if (kind === "tower")
       return [true, false].map((go) => ({ kind: "tower", go, floor: this.ahead, inside, seals }));
     const { blessings, roster } = this.host.loadout;
-    const left = BLESSING_IDS.filter((id) => !blessings.includes(id) && (id !== "banner" || roster.size > 0));
+    // (Away from the tower there are no floors to count.)
+    const left = BLESSING_IDS.filter(
+      (id) =>
+        !blessings.includes(id) && (id !== "banner" || roster.size > 0) && (id !== "skyward" || !this.absent),
+    );
     return shuffled(left, seededRng(deriveSeed(this.seed, `blessing ${this.cleared} ${blessings.length}`)))
       .slice(0, TOWER.blessingChoices)
       .map((id) => ({ kind: "blessing", id }));

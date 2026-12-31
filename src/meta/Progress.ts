@@ -37,6 +37,7 @@ import {
 } from "../content/gear";
 import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes";
 import { MAX_RANK, RANKS, RANK_MERIT } from "../content/ranks";
+import { FATE_WAYS } from "../content/fates";
 import { RIFT_IDS, type RiftId } from "../content/rifts";
 import { COLOSSUS_IDS } from "../content/colossi";
 import { GENERAL_IDS, type GeneralId } from "../content/generals";
@@ -155,6 +156,8 @@ export interface SaveData {
   generals: GeneralId[];
   /** 異界裂縫: the best visit to each world. */
   rifts: Partial<Record<RiftId, RiftBest>>;
+  /** 奇遇 on a march: what was done about them ("scene/choice"). */
+  fates: string[];
   /** First-run hints learned (or skipped); the tutorial shows the others. */
   lessons: LessonId[];
   /** Heroes that have won a run. */
@@ -239,6 +242,7 @@ export function emptySave(): SaveData {
     mounts: [],
     generals: [],
     rifts: {},
+    fates: [],
     lessons: [],
     heroWins: [],
     schools: {},
@@ -345,6 +349,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.colossi = known(data.colossi, COLOSSUS_IDS);
   save.mounts = known(data.mounts, MOUNT_IDS);
   save.generals = known(data.generals, GENERAL_IDS);
+  save.fates = known(data.fates, FATE_WAYS);
   const rifts = (typeof data.rifts === "object" && data.rifts) as Record<string, unknown> | false;
   for (const id of rifts ? RIFT_IDS : []) {
     const visit = (rifts as Record<string, Partial<RiftBest> | undefined>)[id];
@@ -1153,6 +1158,7 @@ export class Progress {
     d.colossi = [...new Set([...d.colossi, ...(report.colossi ?? [])])];
     d.mounts = [...new Set([...d.mounts, ...(report.mounts ?? [])])];
     d.generals = [...new Set([...d.generals, ...(report.generals ?? [])])];
+    d.fates = [...new Set([...d.fates, ...(report.march?.path ?? []).flatMap(({ way }) => way ?? [])])];
     const rifts = (report.rifts ?? []).map((visit) => {
       const { stars, score } = d.rifts[visit.id] ?? { stars: 0, score: 0 };
       d.rifts[visit.id] = { stars: Math.max(stars, visit.stars), score: Math.max(score, visit.score) };

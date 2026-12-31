@@ -25,6 +25,7 @@ import type { PortraitSource } from "../render/Portraits";
 import { wearTone } from "./affixUi";
 import { artImage, chip, portrait } from "./art";
 import { el } from "./dom";
+import { fateArt, fateWords } from "./fateCard";
 import { legacyFoot } from "./legacyUi";
 import { artOf, iconImage, offerIcon } from "./LoadoutBar";
 import { synergyIcon, tierStyle } from "./SynergyPanel";
@@ -50,7 +51,9 @@ export function draftCard(
   const d = describeOffer(offer);
   const card = el(parent, "button", `ui-card ${looks(offer)}`);
   const art = el(card, "span", "ui-card-art");
-  picture(art, offer, portraits);
+  if (offer.kind === "fate" || offer.kind === "onward")
+    art.append(artImage(fateArt(offer, session.march.fates.now!.scene), "ui-card-icon"));
+  else picture(art, offer, portraits);
   el(card, "span", "ui-card-key key", offer.kind === "stake" ? "空白" : String(index + 1));
   const words = el(card, "span", "ui-card-words");
   const soldier = soldierOn(offer);
@@ -67,6 +70,7 @@ export function draftCard(
     el(art, "span", "ui-card-odds", `${Math.round(offer.joker * 100)}%`).title = "翻到鬼牌的機會";
     el(words, "span", "ui-card-text", d.text);
   } else if (offer.kind === "recruit") recruitWords(card, words, offer, session, d.text);
+  else if (offer.kind === "fate" || offer.kind === "onward") fateWords(words, offer);
   else if (offer.kind === "road") roadWords(card, words, offer.stop);
   else {
     const steps = climb(offer, levels);
