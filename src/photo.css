@@ -1,0 +1,125 @@
+/* 留影: nothing but the picture, and the few things to make it with */
+
+#app.posing > :not(canvas, .photo),
+#app.posing > :not(canvas, .photo) * {
+  visibility: hidden !important;
+}
+
+.photo {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: auto;
+}
+
+.photo-field {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.photo-field:active {
+  cursor: grabbing;
+}
+
+.photo-tools {
+  position: absolute;
+  right: 0;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  left: 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.photo-tools > * {
+  pointer-events: auto;
+}
+
+.photo-tool {
+  min-width: 46px;
+  height: 46px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 17px;
+  color: #f2ead0;
+  cursor: pointer;
+  background: rgb(20 14 30 / 0.78);
+  border: 1px solid rgb(200 160 90 / 0.55);
+  border-radius: 10px;
+}
+
+.photo-tool.on {
+  color: #ffe9a8;
+  background: rgb(90 62 24 / 0.85);
+  border-color: #f0c870;
+}
+
+.photo-shutter {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  cursor: pointer;
+  background: radial-gradient(circle at 50% 35%, #7a5a30, #2c1c14 75%);
+  border: 3px solid #f0c870;
+  border-radius: 50%;
+}
+
+.photo-shutter:active {
+  transform: scale(0.93);
+}
+
+.photo-icon {
+  width: 42px;
+  image-rendering: pixelated;
+}
+
+/* A print that comes out of it. */
+.photo-print {
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top));
+  right: 16px;
+  padding: 7px 7px 20px;
+  background: #f2e6c6;
+  box-shadow: 0 8px 26px rgb(0 0 0 / 0.6);
+  transform: rotate(2.5deg);
+  animation: photo-print 2.6s ease-out both;
+}
+
+#app .photo-print canvas {
+  position: static;
+  display: block;
+  width: auto;
+  max-width: 220px;
+  height: auto;
+  max-height: 200px;
+}
+
+@keyframes photo-print {
+  0% {
+    opacity: 0;
+    transform: translateY(-40px) rotate(-3deg);
+  }
+
+  12%,
+  82% {
+    opacity: 1;
+    transform: rotate(2.5deg);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(30px) rotate(5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-print {
+    animation: none;
+  }
+}

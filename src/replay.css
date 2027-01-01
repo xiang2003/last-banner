@@ -278,8 +278,16 @@
   .reel-bar {
     flex-wrap: wrap;
     justify-content: center;
-    gap: 2px 8px;
-    padding: 4px 10px 8px;
+    gap: 2px 3px;
+    padding: 4px 6px 8px;
+  }
+
+  .reel-button {
+    width: 36px;
+  }
+
+  .reel-button.play {
+    width: 42px;
   }
 
   .reel-line {

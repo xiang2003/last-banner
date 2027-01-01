@@ -336,6 +336,7 @@ renderer.setAnimationLoop
     - `src/meta/Letterbox.ts`：讀網址的 `#d=`，把還沒勝過的那一封留在 `localStorage` 的 `lastBanner.letter`（在存檔之外）。
     - 介面：`src/ui/LetterSheet.ts`（標題畫面上的信紙）、`LetterHud.ts`（應戰時的差距，也替下一封記下每分鐘的擊倒數）、`letterUi.ts`（文字與結算那一行），樣式在 `src/letter.css`。
     - `main.ts` 的 `answer(letter)` 用信裡的種子開局，`duel` 是正在應戰的那一封；`Progress.recordRun` 的第三個參數是它，戰場走 `recordDuel`，不動任何戰績。
+  - 留影（[決策 143](DECISIONS.md)）：`src/ui/PhotoMode.ts`（取景與按鍵；`#app.posing` 時其他介面全部隱藏）、`FollowCamera.hold()`（停住的鏡頭，`SIGN_LAYER` 上的記號不畫）、`src/render/Film.ts` 的 `snapshot()`（和錄影用同一套合成）。只在時間停住時能用，所以不影響對局與重演。
   - 練武場（[決策 142](DECISIONS.md)）：
     - 規則：`src/game/yard/racks.ts`（架上有什麼、每樣有幾步、`put` 拿起或放回）與 `Yard.ts`（木人或會動手的對手）。`RunMode.yard` 開啟，`Session.outfit(piece, step)` 只在這裡有用；數值在 `src/content/yard.ts`。
     - 介面：`src/ui/YardPanel.ts` 與 `src/yard.css`；傷害表 `src/ui/meterTable.ts` 和暫停畫面共用。`main.ts` 的 `startRun(…, { yard: true })` 進場，離開時回到選英雄。

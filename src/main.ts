@@ -110,7 +110,7 @@ import { FollowCamera } from "./render/FollowCamera";
 import { MENU_LAYER, MenuCamera, menuPose } from "./render/MenuCamera";
 import { Portraits } from "./render/Portraits";
 import { FxPool } from "./render/FxPool";
-import { Film, LONGEST } from "./render/Film";
+import { Film, LONGEST, snapshot } from "./render/Film";
 import { FramePacer } from "./render/framePacer";
 import { HazardView } from "./render/HazardView";
 import { PloyView } from "./render/PloyView";
@@ -134,6 +134,7 @@ import { clock, watchTouch } from "./ui/dom";
 import { saveFile } from "./ui/saveFile";
 import { EndingScreen } from "./ui/EndingScreen";
 import { GAME_OVER_DELAY, GameUi, recruitsIn } from "./ui/GameUi";
+import { PhotoMode } from "./ui/PhotoMode";
 import { YardPanel } from "./ui/YardPanel";
 import { letterText } from "./ui/letterUi";
 import { HeroSelect } from "./ui/HeroSelect";
@@ -270,11 +271,18 @@ function eachTask(n: number, step: () => void): Promise<void> {
 
 /** Where a run was fought. */
 function fieldName(
-  { march, arena, throne, tale }: Partial<Record<"march" | "arena" | "throne" | "tale", unknown>>,
+  {
+    march,
+    arena,
+    throne,
+    tale,
+    yard,
+  }: Partial<Record<"march" | "arena" | "throne" | "tale" | "yard", unknown>>,
   stage: StageId,
   hero: HeroId,
 ) {
   if (tale) return TALES[hero].name;
+  if (yard) return YARD_NAME;
   return march ? "遠征" : arena ? "鏡中擂台" : throne ? THRONE_NAME : STAGES[stage].name;
 }
 
@@ -1452,19 +1460,43 @@ async function main(): Promise<void> {
     const file = await film.end(`殘旗重演-${fieldName(played, stageId, heroId)}-${dayKey(new Date())}`);
     if (file) await saveFile(file);
   };
-  /** One more picture of it. */
-  const shoot = (dt: number) => {
-    shows.brisk = film?.runs === true;
-    if (!film?.runs) return;
-    const { width, height } = view.seen;
-    if (!shows.on || !film.fits(width, height)) return void cut();
+  /** What is written on a picture of the fight. */
+  const titles = () => {
     const { heroId, stageId, elapsed, kills, mode: played } = session;
-    const titles = {
+    return {
       who: `${heroDef(heroId).name}・${fieldName(played, stageId, heroId)}`,
       tally: `${clock(elapsed)}　${kills.toLocaleString("en-US")} 斬`,
       moment: shows.passing?.title ?? "",
     };
-    film.add([renderer.domElement, fxLayer.canvas], view.corner, titles, dt, shows.still || shows.rushing);
+  };
+  const layers = [renderer.domElement, fxLayer.canvas];
+  /** 留影: the pause panel makes room, and the camera is the player's. */
+  const photo = new PhotoMode(
+    app,
+    {
+      sight: () => follow.sight,
+      hero: () => hero.position,
+      perMetre: () => (follow.pixelsPerMeter * view.scale) / (window.devicePixelRatio || 1),
+      hold: (pose) => follow.hold(pose),
+    },
+    sfx,
+  );
+  pause.onPhoto = () => photo.enter();
+  const develop = () => {
+    const picture = snapshot(layers, view.corner, view.seen, photo.titled ? titles() : null);
+    photo.show(picture);
+    const { mode: played, stageId, heroId } = session;
+    const name = `殘旗留影-${fieldName(played, stageId, heroId)}-${dayKey(new Date())}.png`;
+    picture.toBlob((blob) => void (blob && saveFile(new File([blob], name, { type: "image/png" }))));
+  };
+  /** One more picture of it. */
+  const shoot = (dt: number) => {
+    if (photo.due) develop();
+    shows.brisk = film?.runs === true;
+    if (!film?.runs) return;
+    const { width, height } = view.seen;
+    if (!shows.on || !film.fits(width, height)) return void cut();
+    film.add(layers, view.corner, titles(), dt, shows.still || shows.rushing);
     if (film.seconds >= LONGEST || shows.over) void cut();
   };
   const reel = new ReplayBar(
@@ -1473,6 +1505,10 @@ async function main(): Promise<void> {
     {
       leave: leaveShow,
       film: film ? () => void cut() : undefined,
+      photo: () => {
+        if (!shows.still) shows.toggle();
+        photo.enter();
+      },
       filmed: () => (film?.runs ? film.seconds : null),
       scale: () => {
         const { metres, flat } = follow.sight;
@@ -1529,6 +1565,7 @@ async function main(): Promise<void> {
       if (mode === "camp" && !camp.reading && !board.visible) return "walk";
       if (mode !== "run") return "menu";
       if (shows.on) return "replay";
+      if (photo.on) return "photo";
       if (pause.paused) return "pause";
       if (session.state === "playing") return session.throne.on ? "throne" : "field";
       return session.state === "levelup" ? "draft" : "menu";
@@ -1961,6 +1998,7 @@ async function main(): Promise<void> {
     follow.setShake(shake.x, shake.y);
     follow.drawBack(session.rift.panorama);
     follow.closeIn(fateView.near, MEET_SHOT);
+    if (photo.on && padControl.active) photo.steer(realDt, padControl.pad.stick);
     follow.update(lookAt(), dt * speed);
     riftView.stage(follow.camera.position.x);
     const { x: groundX, z: groundZ } = ground.object.position;

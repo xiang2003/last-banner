@@ -1,3 +1,4 @@
+import { CAMERA_ICON } from "../../content/photoIcons";
 import { REPLAY_ICONS } from "../../content/replayIcons";
 import type { PixelArt } from "../../content/icons";
 import type { SoundSink } from "../../feel/Feel";
@@ -51,6 +52,8 @@ export class ReplayBar {
       leave: () => void;
       /** 存成影片: begin with it, or that was all (undefined: this browser cannot). */
       film: (() => void) | undefined;
+      /** Take a picture of this moment. */
+      photo: () => void;
       /** How long the film is so far (s; null: none is being made). */
       filmed: () => number | null;
       /** How many metres of the field a pixel of the window is, across and down it. */
@@ -105,6 +108,7 @@ export class ReplayBar {
     this.film.title = "存成影片";
     this.film.setAttribute("aria-label", "存成影片");
     if (!this.host.film) this.film.style.display = "none";
+    tool(CAMERA_ICON, "留影", "snap", () => this.host.photo());
     tool(REPLAY_ICONS.leave, "離開", "leave", () => this.host.leave());
     this.listen();
     this.close();
@@ -270,6 +274,7 @@ export class ReplayBar {
     else if (code === "ArrowDown" || code === "KeyS") theatre.hurry(-1);
     else if (code === "KeyX") theatre.hurry(1, true);
     else if (code === "KeyV") this.host.film?.();
+    else if (code === "KeyP") this.host.photo();
     else if (code === "KeyN") theatre.leap(1);
     else if (code === "KeyB") theatre.leap(-1);
     else if (code === "Home") theatre.go(0);
