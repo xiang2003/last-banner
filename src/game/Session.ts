@@ -98,6 +98,8 @@ import { Mirror } from "./omens/mirror";
 import { Kegs } from "./heroes/sapper";
 import { Rift, type RiftRecord } from "./rift/Rift";
 import { Tale, type TaleRecord } from "./tale/Tale";
+import { put, type Piece } from "./yard/racks";
+import { Yard } from "./yard/Yard";
 import type { InheritOffer } from "./inheritance";
 import { Legacy, type LegacyRecord } from "./Legacy";
 import { Vendetta, type RivalRecord } from "./rival/Vendetta";
@@ -260,6 +262,8 @@ export interface RunMode {
   throne?: ThroneCard;
   /** 英雄外傳: the hero's own short story, in place of all that happens on a battlefield. */
   tale?: boolean;
+  /** 練武場: nobody comes but whom one calls, and nothing counts. */
+  yard?: boolean;
   /** 流派: the hero goes another way (not in the daily challenge, nor as the throne's prey). */
   school?: SchoolId;
   /** 重演: it is this run again, with the luck it had, and its enemies numbered from there. */
@@ -388,6 +392,7 @@ export class Session {
   /** 異界裂縫: the way into another world, once a run. */
   readonly rift: Rift;
   readonly tale: Tale;
+  readonly yard: Yard;
   /** 遠征: the map, and the stop the run is at (idle in an ordinary run). */
   readonly march: March;
   /** Called when the march has moved the run to another battlefield. */
@@ -934,6 +939,14 @@ export class Session {
       crowd: () => [...this.seen].map((id) => ENEMY_INDEX[id]).filter((k) => parts.swarm.kinds[k].raisable),
       master: () => this.finalKind,
     });
+    /** Somebody has been sent onto the field by what goes on there, and not by the director. */
+    const enter = (id: EnemyId, i: number) => {
+      const { x, z } = parts.hero.position;
+      if (ENEMIES[id].render === "skinned") this.enter(id, i);
+      else this.ai.arrived(i, x, z);
+      this.seen.add(id);
+    };
+    this.yard = new Yard({ swarm: parts.swarm, hazards: this.hazards, hero: parts.hero, enter });
     this.tale = new Tale({
       swarm: parts.swarm,
       hazards: this.hazards,
@@ -941,12 +954,7 @@ export class Session {
       army: parts.army,
       cues: parts.cues,
       time: parts.time,
-      enter: (id, i) => {
-        const { x, z } = parts.hero.position;
-        if (ENEMIES[id].render === "skinned") this.enter(id, i);
-        else this.ai.arrived(i, x, z);
-        this.seen.add(id);
-      },
+      enter,
       enlist: (id, x, z) => this.fallIn(id, x, z),
       announce: (text) => this.announce(text),
     });
@@ -968,7 +976,9 @@ export class Session {
       const hollow = this.throne.fell(i, x, z);
       // (Nobody goes over to the hero on whom the player sits in judgement.)
       const fallen =
-        shade || rival || back || this.throne.on || this.tale.on || kind === this.finalKind ? null : id;
+        shade || rival || back || this.throne.on || this.tale.on || this.yard.on || kind === this.finalKind
+          ? null
+          : id;
       const kneels =
         fallen !== null && (this.mounts.fell(id, x, z, yaw[i]) || this.generals.fell(id, x, z, yaw[i]));
       if (kneels) {
@@ -1055,6 +1065,7 @@ export class Session {
       mode.arena !== undefined ||
       mode.throne !== undefined ||
       (mode.tale ?? false) ||
+      (mode.yard ?? false) ||
       (mode.calm ?? false);
     // First of all: an omen of the last run may still hold.
     this.blackBanner.reset(mode.rank);
@@ -1063,11 +1074,12 @@ export class Session {
     this.ploys.reset(deriveSeed(this.runSeed, "ploys"), STAGES[stageId], endless, calm);
     this.layField();
     this.secrets.use(
-      marches || mode.arena || mode.throne || mode.tale ? undefined : secretFor(stageId),
+      marches || mode.arena || mode.throne || mode.tale || mode.yard ? undefined : secretFor(stageId),
       deriveSeed(this.runSeed, "cries"),
     );
     this.friend.use(null);
-    const own = mode.daily === null && mode.arena === undefined && mode.throne === undefined && !mode.tale;
+    const afield = mode.arena === undefined && mode.throne === undefined && !mode.tale && !mode.yard;
+    const own = mode.daily === null && afield;
     this.legacy.reset(own ? banner : null, stageId, deriveSeed(this.runSeed, "legacy"));
     // (After the banner: he keeps away from it.)
     this.vendetta.reset(own ? rival : null, stageId, deriveSeed(this.runSeed, "rival"));
@@ -1147,6 +1159,7 @@ export class Session {
     hero.reset();
     this.arena.reset(deriveSeed(this.runSeed, "arena"), mode.arena ?? null);
     this.tale.reset(deriveSeed(this.runSeed, "tale"), mode.tale ? heroId : null);
+    this.yard.reset(deriveSeed(this.runSeed, "yard"), mode.yard ?? false);
     this.director.reset(this.stage, endless ? endlessPlan(stageId, boosts.cleared) : null);
     this.curses.length = 0;
     this.nextCorrupt = CORRUPTION.every;
@@ -1227,10 +1240,11 @@ export class Session {
 
   /** What the battlefield itself does, and whose fall ends it all. */
   private layField(): void {
-    const stage: Stage = this.mode.arena || this.mode.tale ? bareGround(this.stage) : this.stage;
+    const { arena, throne, tale, yard } = this.mode;
+    const stage: Stage = arena || tale || yard ? bareGround(this.stage) : this.stage;
     const { swarm } = this.parts;
     // (On the throne the master's own fall is a loss, but not the end.)
-    this.finalKind = this.mode.throne || this.mode.tale ? -1 : ENEMY_INDEX[stage.finalBoss];
+    this.finalKind = throne || tale || yard ? -1 : ENEMY_INDEX[stage.finalBoss];
     this.eruptions.use(stage.eruptions);
     this.pools.use(stage.pools);
     this.pillars.use(stage.pillars);
@@ -1391,6 +1405,7 @@ export class Session {
     if (this.ring.inside) return this.ring.commonHp;
     if (this.throne.on) return this.throne.commonHp;
     if (this.tale.on) return this.tale.commonHp;
+    if (this.yard.on) return this.yard.commonHp;
     return enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
   }
 
@@ -1555,6 +1570,7 @@ export class Session {
       this.march.update(dt, this.elapsed);
       if (this.throne.on) this.throne.update(dt, now);
       else if (this.tale.on) this.tale.update(dt, now);
+      else if (this.yard.on) this.yard.update(dt, now);
       else if (!this.march.closing)
         this.director.update(
           dt,
@@ -1570,7 +1586,7 @@ export class Session {
       this.blackBanner.update(now, hx, hz, this.tracked);
       const theirs = dt * this.omens.pace;
       this.challenge.update(dt, now, this.elapsed, baseHp);
-      if (!this.tale.tame)
+      if (!this.tale.tame && !this.yard.tame)
         this.ai.update(theirs, now, hx, hz, baseHp, this.challenge.closed, this.ploys.acts);
       this.updateBosses(theirs, now, hx, hz, baseHp);
       this.throne.guideMaster();
@@ -1629,7 +1645,7 @@ export class Session {
     hero.position.x += swarm.hero.backX;
     hero.position.z += swarm.hero.backZ;
 
-    if (playing && !away && !this.tale.tame) {
+    if (playing && !away && !this.tale.tame && !this.yard.tame) {
       army.applyContacts(dt, now);
       if (contact > 0) hero.foe = swarm.touchedBy;
       if (
@@ -1745,7 +1761,8 @@ export class Session {
     this.tale.confine();
     if (this.state === "playing" && !away && !this.colossus.stands) this.tickSoldiers(dt);
 
-    const starry = !away && !this.arena.inside && !this.throne.on && !this.tale.on && !this.starFell;
+    const staged = this.arena.inside || this.throne.on || this.tale.on || this.yard.on;
+    const starry = !away && !staged && !this.starFell;
     if (this.state === "playing" && starry && this.elapsed >= STAR_FALL.at) this.dropStar(hx, hz);
 
     const unrolls = this.state === "playing" && !away && this.march.unrolls();
@@ -1792,6 +1809,13 @@ export class Session {
       } else if (this.drafts.length > 0) this.openDraft();
     }
     effects?.update(dt, hero.position.x, hero.position.z);
+  }
+
+  /** 練武場: take `piece` from the racks, a step further, or put it back (0). */
+  outfit(piece: Piece, step: number): void {
+    if (!this.yard.on) return;
+    put(this.loadout, piece, step);
+    this.syncLoadout("promote");
   }
 
   /** Take card `index` of the open draft; whichever it is, a chest's are all taken. Ignored unless one is open. */
@@ -1996,7 +2020,8 @@ export class Session {
   /** How the run has gone so far. */
   report(): RunReport {
     // Struck down on the field, in a run of one's own: that makes a name for somebody. (The ring is no field.)
-    const own = !this.mode.daily && !this.arena.inside && !this.throne.on && !this.tale.on;
+    const staged = this.arena.inside || this.throne.on || this.tale.on || this.yard.on;
+    const own = !this.mode.daily && !staged;
     const fell = this.state === "dead" && !this.retreated && own;
     const famous = fell && !this.ring.inside && this.elapsed >= RIVAL.minSeconds;
     return {
@@ -2506,8 +2531,8 @@ export class Session {
       this.frenzyKills = 0;
       this.rage(frenzy.seconds);
     }
-    // (In a story there is nothing to be picked up.)
-    if (this.tale.on) return;
+    // (In a story there is nothing to be picked up, nor in the yard.)
+    if (this.tale.on || this.yard.on) return;
     if (def.xp > 0 && !empty && !this.arena.inside)
       this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue * this.throne.worth);
     // (Whoever sits on the throne sends elites by the dozen: only the great ones carry treasure there.)

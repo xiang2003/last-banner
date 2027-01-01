@@ -159,6 +159,40 @@
         text-wrap: pretty;
       }
 
+      /* 英雄外傳: letters into the game. */
+      .letters {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+        gap: 12px;
+      }
+      .letter {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        padding: 14px 16px;
+        color: #3b2a18;
+        text-decoration: none;
+        background: linear-gradient(90deg, #cdb584, #f0e2b8 8%, #f2e6c2 50%, #f0e2b8 92%, #cdb584);
+        border: 2px solid #7a5a30;
+        border-width: 2px 0;
+      }
+      .letter:hover,
+      .letter:focus-visible {
+        filter: brightness(1.08);
+      }
+      .letter .icon {
+        width: 39px;
+        height: 39px;
+      }
+      .letter p {
+        margin: 3px 0 0;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .letter .goal {
+        font-weight: 700;
+      }
+
       /* Always at hand: how fast it plays. */
       .controls {
         position: fixed;

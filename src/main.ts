@@ -22,7 +22,7 @@ import { taleBoosts, TALES } from "./content/tales";
 import { TaleView } from "./render/TaleView";
 import { HUSHED, TALE_SHOTS, taleHour } from "./render/tale/staging";
 import { bannerTexture } from "./render/bannerCloth";
-import type { RunBoosts } from "./content/armory";
+import { NO_BOOSTS, type RunBoosts } from "./content/armory";
 import { BALANCE, enemyHpAt } from "./content/balance";
 import { dailyBoosts, dayKey } from "./content/daily";
 import { CAMP } from "./content/campGround";
@@ -35,6 +35,7 @@ import type { TowerBossId } from "./content/tower";
 import { RIFT, RIFTS, type RiftId } from "./content/rifts";
 import type { SceneId } from "./content/fates";
 import { DEFAULT_STAGE, STAGES, type StageId, type StageLook } from "./content/stages";
+import { YARD_NAME } from "./content/yard";
 import { FrameProfile, type ProfileSummary } from "./debug/FrameProfile";
 import { Hud } from "./debug/Hud";
 import { Feel } from "./feel/Feel";
@@ -133,6 +134,7 @@ import { clock, watchTouch } from "./ui/dom";
 import { saveFile } from "./ui/saveFile";
 import { EndingScreen } from "./ui/EndingScreen";
 import { GAME_OVER_DELAY, GameUi, recruitsIn } from "./ui/GameUi";
+import { YardPanel } from "./ui/YardPanel";
 import { letterText } from "./ui/letterUi";
 import { HeroSelect } from "./ui/HeroSelect";
 import { LoadingScreen } from "./ui/LoadingScreen";
@@ -1024,7 +1026,7 @@ async function main(): Promise<void> {
     /** The letter it is the answer to: then the hero, the land and a full camp are lent. */
     letter: Letter | null = null,
   ) => {
-    const { march, arena, throne, tale } = runMode;
+    const { march, arena, throne, tale, yard } = runMode;
     // The daily challenge brings its own camp: full, whatever the player has.
     // (Whoever rides against the throne has the lands' people behind him, and nothing of the camp's.)
     const boosts =
@@ -1034,7 +1036,9 @@ async function main(): Promise<void> {
           ? preyBoosts(progress.data.cleared)
           : tale
             ? taleBoosts(id)
-            : progress.boosts();
+            : yard
+              ? NO_BOOSTS
+              : progress.boosts();
     const goes = march
       ? "整裝待發…"
       : arena
@@ -1043,15 +1047,17 @@ async function main(): Promise<void> {
           ? "坐上寶座…"
           : tale
             ? `翻到〈${TALES[id].name}〉那一頁…`
-            : `前往${STAGES[stageId].name}…`;
+            : yard
+              ? `走進${YARD_NAME}…`
+              : `前往${STAGES[stageId].name}…`;
     // (He who rides against the throne takes whom he likes at once.)
     await setOut({ hero: id, stage: stageId, endless, mode: runMode, boosts }, goes, throne !== undefined);
-    if (!tale) assets.wantSoldiers(recruitable(id, boosts));
+    if (!tale && !yard) assets.wantSoldiers(recruitable(id, boosts));
     tutorial.reset();
     // A new save's first run has the lessons to teach: no 天降異象 yet.
     const calm = !runMode.daily && !letter && progress.data.records.runs === 0;
     const { legacies, rivals } = progress.data;
-    const fields = !(march || arena || throne || tale || letter);
+    const fields = !(march || arena || throne || tale || yard || letter);
     duel = letter;
     recorder.begin(RULES, () =>
       session.restart(
@@ -1068,12 +1074,13 @@ async function main(): Promise<void> {
     dressStage(session.stageId);
     chronicle.begin();
     // The day's challenge borrows everything, and so does a letter's: that fulfils nobody's 懸賞.
-    wanted = runMode.daily || throne || tale || letter ? [] : progress.bounties;
+    wanted = runMode.daily || throne || tale || yard || letter ? [] : progress.bounties;
     bountyWatch.begin(wanted);
     legacyView.clear(sceneries.get(stageId));
     pause.enabled = true;
     // (On the throne the keys stand on the cards.)
-    hint.style.display = throne || tale ? "none" : "";
+    hint.style.display = throne || tale || yard ? "none" : "";
+    if (yard) racks.enter();
   };
   /** 重演: watch a run again. `back` is what comes after it. */
   const watch = async (tape: Tape, back: () => void) => {
@@ -1109,6 +1116,7 @@ async function main(): Promise<void> {
     const from = mode === "run" ? "field" : mode === "title" ? "title" : "menu";
     if (mode === "run") {
       // Back from the field: on their own feet again, where a run begins.
+      racks.leave();
       session.disband();
       hero.position.set(0, 0, 0);
       hero.reset();
@@ -1144,8 +1152,8 @@ async function main(): Promise<void> {
     else stages.show();
   };
   session.onEnd = (report) => {
-    // (What is only watched was booked long ago.)
-    if (shows.on) return;
+    // (What is only watched was booked long ago, and nothing counts in the yard.)
+    if (shows.on || session.yard.on) return;
     // A retreat shows the same end panel as a death: the damage table and the merit earned.
     const outcome = progress.recordRun(report, Math.random, duel);
     if (duel && against(duel, report) > 0) letterbox.settle(duel);
@@ -1245,6 +1253,18 @@ async function main(): Promise<void> {
     return assets.soldiersReady(ids) ? null : assets.loadSoldiers(ids);
   };
   ui.missing = missing;
+  /** 練武場: what lies there, beside the field. */
+  const racks = new YardPanel(
+    app,
+    session,
+    portraits,
+    (who) => {
+      if (typeof who !== "string") return missing(who);
+      const needs = { hero: session.heroId, soldiers: [], enemies: withCalled([who]) };
+      return assets.ready(needs) ? null : assets.prepare(needs);
+    },
+    sfx,
+  );
   const tutorial = new Tutorial(progress);
   const lessons = new TutorialView(app, ui.draftNote, () => {
     sfx.play("uiMove");
@@ -1271,7 +1291,7 @@ async function main(): Promise<void> {
     portraits,
     () => wanted,
   );
-  pause.onRetreat = () => session.retreat();
+  pause.onRetreat = () => (session.yard.on ? showMenu("heroes") : session.retreat());
   ui.onPause = () => pause.toggle();
   const pace = new Pace(settings, (id) => progress.data.unlocked.includes(id));
   // (Another world goes at its own pace: one has to keep time with its drums.)
@@ -1360,6 +1380,8 @@ async function main(): Promise<void> {
         showMenu("stages");
       },
       back: () => showMenu(heroesFrom),
+      // (Anybody may be tried there, whoever has joined or not.)
+      train: (id) => void startRun(id, DEFAULT_STAGE, false, { ...PLAIN_RUN, yard: true }),
     },
     board,
     sfx,
@@ -1978,7 +2000,9 @@ async function main(): Promise<void> {
     portraits.update();
     if (mode === "run" && !shows.on) bountyWatch.update();
     ui.update(frozen ? 0 : dt);
-    const taught = mode === "run" && !autoplay && !session.throne.on && !session.tale.on && !shows.on;
+    const learns = !session.throne.on && !session.tale.on && !session.yard.on;
+    const taught = mode === "run" && !autoplay && learns && !shows.on;
+    if (mode === "run") racks.update(performance.now());
     lessons.show(taught ? tutorial.update(dt, tutorialScene()) : null);
     updateMusic(simDt, dt);
     profile.mark("ui");

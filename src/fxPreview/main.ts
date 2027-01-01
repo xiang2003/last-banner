@@ -10,6 +10,7 @@ import type { GeneralId } from "../content/generals";
 import type { HeroId } from "../content/heroes";
 import type { MountId } from "../content/mounts";
 import { DEFAULT_STAGE, STAGES } from "../content/stages";
+import { TALES_ICON } from "../content/taleIcons";
 import { drawPixelArt } from "../render/markers";
 import type { VatData } from "../render/vat";
 import type { WorldLight } from "../render/OmenView";
@@ -18,6 +19,7 @@ import { loadSceneryModels } from "../world/Scenery";
 import { peopleOf } from "../render/FateView";
 import { Arena, FIELD, giantBy, type ArenaKit } from "./Arena";
 import type { FoeLook } from "./FoeShow";
+import { LETTERS_NAME, taleLetters } from "./letters";
 import { PLOY_CAST } from "./PloyShow";
 import { sections, type Show } from "./shows";
 import { throneCast } from "./ThroneShow";
@@ -150,6 +152,26 @@ function build(): Card[] {
     links.set(section, link);
     return own;
   });
+
+  // 英雄外傳: nothing to look at here, but every one of them can be played.
+  const tales = el("section");
+  tales.id = "tales";
+  const letters = el("div", "letters");
+  for (const { name, text, goal, icon, href } of taleLetters(new URL("./", location.href).href)) {
+    const letter = el("a", "letter");
+    letter.href = href;
+    const words = el("div");
+    words.append(el("h3", "", name), el("p", "", text), el("p", "goal", goal));
+    letter.append(iconOf(icon), words);
+    letters.append(letter);
+  }
+  tales.append(el("h2", "", LETTERS_NAME), letters);
+  gallery.append(tales);
+  const way = el("a");
+  way.href = "#tales";
+  way.append(iconOf(TALES_ICON), el("span", "", LETTERS_NAME));
+  index.append(way);
+  links.set(tales, way);
 
   // Mark where on the page we are.
   const seen = new IntersectionObserver(
