@@ -3,6 +3,7 @@ import type { SoundSink } from "../feel/Feel";
 import { SCROLL_HEIGHT } from "../render/scrollPaint";
 import { artImage } from "./art";
 import { button, el } from "./dom";
+import { saveFile } from "./saveFile";
 
 /** Left alone it is unrolled by itself, so many of its heights a second, after it has opened (s). */
 const PACE = 0.26;
@@ -125,21 +126,12 @@ export class ScrollView {
     this.paper.scrollLeft = this.at;
   };
 
-  /** Keep it as a picture: a phone asks where to send it, a computer puts it with the downloads. */
+  /** Keep it as a picture. */
   private async save(): Promise<void> {
     const { canvas, name } = this;
     if (!canvas) return;
     const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.92));
     if (!blob) return;
-    const file = new File([blob], `${name}.jpg`, { type: blob.type });
-    if (document.documentElement.classList.contains("touch") && navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file] }).catch(() => undefined);
-      return;
-    }
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = file.name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    await saveFile(new File([blob], `${name}.jpg`, { type: blob.type }));
   }
 }

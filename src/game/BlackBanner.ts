@@ -44,6 +44,7 @@ export class BlackBanner {
     this.returned.clear();
     this.risen.clear();
     this.riseAt = 0;
+    this.countedAt = this.countedOf = -1;
     this.host.swarm.cover = this.rules.has("guards") ? this.cover : undefined;
   }
 

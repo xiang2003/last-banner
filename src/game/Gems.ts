@@ -61,6 +61,7 @@ export class Gems {
   }
 
   clear(): void {
+    this.overflow = 0;
     this.count = 0;
     this.mesh.count = 0;
   }

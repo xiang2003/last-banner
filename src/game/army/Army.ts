@@ -590,6 +590,11 @@ export class Army {
     this.aura.clear();
     this.projectiles.clear();
     this.blockers.count = 0;
+    for (const body of this.blockers.bodies) Object.assign(body, newBody());
+    this.blockers.touching.fill(0);
+    this.blockers.pressure.fill(0);
+    this.heroX = this.heroZ = 0;
+    this.chargeMul = this.songMul = 1;
     this.formation = STARTING_FORMATION;
     this.kills = 0;
     this.shieldTimer = 0;

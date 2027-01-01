@@ -132,6 +132,9 @@ export class Mounts {
     this.aweAt = this.burnAt = this.bonesAt = 0;
     this.ridden.length = 0;
     this.fires.count = 0;
+    this.struck.clear();
+    this.hurtAt = -Infinity;
+    this.rode = this.heading = this.walked = this.stampAt = this.strides = this.charge = 0;
     this.bring(undefined);
   }
 

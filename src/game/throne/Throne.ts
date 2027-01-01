@@ -36,6 +36,7 @@ import type { DraftKind, Offer } from "../progression";
 import type { Session } from "../Session";
 import { perform, type ArtCall, type Stride } from "./arts";
 import { Hand } from "./Hand";
+import { onGrid, type Orders } from "../replay/orders";
 
 /** What a night on the throne sets out with (the land is the run's stage, the prey its hero). */
 export interface ThroneCard {
@@ -45,6 +46,7 @@ export interface ThroneCard {
 
 /** What the throne needs of the run; the session hands it over. */
 export interface ThroneHost {
+  readonly orders?: Orders;
   readonly hero: Hero;
   readonly swarm: EnemySwarm;
   readonly gems: Gems;
@@ -457,6 +459,8 @@ export class Throne {
   /** Play the card in `slot` at (x, z), or as near to it as may be. Whether it was. */
   play(slot: number, x: number, z: number): boolean {
     if (this.barred(slot) !== null) return false;
+    [x, z] = [onGrid(x), onGrid(z)];
+    this.host.orders?.note("card", slot, x, z);
     const id = this.hand.slots[slot]!;
     const at = this.spot(x, z);
     this.power -= this.price(id);
@@ -509,6 +513,8 @@ export class Throne {
   /** The master rises from his throne and comes in person, once a night. Whether he does. */
   summon(x: number, z: number): boolean {
     if (!this.ready) return false;
+    [x, z] = [onGrid(x), onGrid(z)];
+    this.host.orders?.note("master", 0, x, z);
     const at = this.spot(x, z);
     const { hero, swarm, cues } = this.host;
     const { master, price, stays, hp, speed } = { ...THRONE.master, master: this.realm.master };

@@ -360,6 +360,13 @@ renderer.setAnimationLoop
     - `src/ui/ScrollView.ts`：攤開、自己展開、拖曳與存圖。`src/meta/ScrollShelf.ts`：藏卷，存在 IndexedDB（資料庫 `lastBanner.scrolls`），`src/ui/camp/scrolls.ts` 把它們排在戰績頁。樣式在 `src/scroll.css`。
     - 戰史牆：`src/meta/history.ts` 在每局結束時記一行（`localStorage` 的 `last-banner-history`，在存檔之外，最多 400 行，`tally` 與 `epic` 從這些行算出統計和那句話），`src/ui/camp/wall.ts` 與 `src/wall.css` 畫成牆，小人在 `src/content/wallArt.ts`。
     - `main.ts` 的 `portray` 在畫完一幀的同一刻，從 WebGL 畫布與特效層各抄一塊；除錯用 `__game.chronicle.story`。
+  - 戰局重演（[決策 138](DECISIONS.md)）：
+    - `src/game/replay/`：`tape.ts` 是格式（`TICKS` 為每秒 1440 格，搖桿以長度編碼），`orders.ts` 是玩家能下的每一種命令，`Recorder.ts` 把一幀切成整格、餵給 `Session` 並寫下來，`Player.ts` 照著再餵一次並核對檢查數（`astray`）。
+    - 規則要問「模型載好了沒」之類的外面事時，答案也寫進錄影（`Recorder.answer`、`Player.answer`）。**新系統如果讓玩家直接下命令（按鈕、點場地），要呼叫 `host.orders?.note(…)`，並在 `orders.ts` 加上怎麼重做**；新系統的狀態都要在重新開局時歸零。
+    - `vite.config.ts` 的 `rulesMark()`：把 `src/game` 與它以值匯入的所有檔案算成指紋（`RULES_MARK`）。
+    - `src/ui/replay/Theatre.ts`：播放的邏輯（沒有 DOM）；`ReplayBar.ts` 與 `src/replay.css`：時間軸與按鈕。`src/meta/TapeShelf.ts`：IndexedDB `lastBanner.tapes`，和藏卷共用 `Shelf.ts`。
+    - `src/render/Film.ts`：把兩張畫布放大整數倍疊在一起，加上題字，交給瀏覽器的 `MediaRecorder`；聲音來自 `Sfx.listen()`。
+    - 測試：`src/game/replay/replay.test.ts`（每次都跑）與 `replay.sim.test.ts`（整局一場接一場，`npx vitest run --mode sim src/game/replay`，約一分鐘）。動到 `src/game` 的版本都要跑後者。
   - 通天塔：
     - `src/content/tower.ts`：數值、塔律、恩賜，以及由種子排出樓層的 `FloorPlan`。
     - `src/game/tower/Tower.ts`：塔的流程（升起、進出、開戰、休息、獎勵）。`src/game/tower/laws.ts`：每條塔律一個類別。`Session` 只留掛鉤。

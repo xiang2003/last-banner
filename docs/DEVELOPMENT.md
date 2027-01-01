@@ -96,7 +96,7 @@ npm run dev
 
 音效可用 `OfflineAudioContext` 離線渲染，檢查沒有錯誤、峰值不破音、長度不超過宣告的時間。配樂用 `/music-preview.html` 試聽與量測（見 ARCHITECTURE.md 的「配樂」）。
 
-**平衡模擬**（`*.sim.test.ts`，一共 18 個檔案，每個模式或系統一個）不在 `npm test` 裡，用 `npm run sim` 執行，每一局分給幾個執行緒同時玩（`src/game/sim/pool.ts`）。全部跑一次，4 個執行緒大約一個半小時，所以平常只跑改到的那一個，例如 `npm run sim -- src/game/throne.sim.test.ts --silent=false`；想把電腦留給別的事，就用 `SIM_WORKERS` 少開幾個。
+**平衡模擬**（`*.sim.test.ts`，一共 19 個檔案，每個模式或系統一個）不在 `npm test` 裡，用 `npm run sim` 執行，每一局分給幾個執行緒同時玩（`src/game/sim/pool.ts`）。全部跑一次，4 個執行緒大約一個半小時，所以平常只跑改到的那一個，例如 `npm run sim -- src/game/throne.sim.test.ts --silent=false`；想把電腦留給別的事，就用 `SIM_WORKERS` 少開幾個。
 
 主要的一個是 `balance.sim.test.ts`：約 1200 局（指揮官的軍隊組 80 個種子、其他墓園組 20、熔岩深淵 60、毒沼與天穹之門 120）。斷言保留兵種的機器人勝率在 30%～90%、存活中位數 ≥ 8 分鐘、比解散的長、兵種擊殺佔 12% 以上；每位英雄的勝率也在帶內；熔岩深淵在軍備全滿時勝率在帶內、沒有軍備時比墓園低；專挑惡魔軍團的打法在墓園勝率在帶內、兩個戰場都不比自由選兵多贏 3 局以上。數值改壞會失敗。
 
@@ -156,6 +156,7 @@ npm run deploy:pages
   - `__game.fx` 像素特效池：`count`、`cost`、`scale`（這台電腦實際每單位幾毫秒）、`clear()`
   - **效能測試**：`await __game.bench({ at: 480, frames: 600 })` 開一局，讓機器人無敵快轉到第 480 秒，再以固定 60 Hz 推進 600 幀，回傳每段 CPU 的平均／p95／最大值、敵人數、繪製呼叫、三角面與 GPU 時間。要測更重的場面，先 `__game.spawn(n)` 再 `bench({ keep: true })`（不重開，量目前這一局）。用正式建置量（`npm run build` 後 `npm run preview`），開發模式較慢。
   - `__game.gpuProbe()`：目前畫面畫一次要幾毫秒 GPU（離屏繪製 60 次再讀回一個像素）。比較設定時隱藏 `__game.scene.children[i]` 前後各量一次
+  - 重演：`__game.watch(__game.recorder.film)` 從頭看這一局到目前為止的部分；`__game.shows` 是播放器（`go(秒)`、`astray`、`stops`）
   - `__game.autoplay(true, true)` 讓機器人接手（第二個參數：英雄不會死）；`__game.skip(60)` 不畫面地快轉 60 秒
   - 測武器進化：`__game.session.loadout.weapons.set("whirl", 5)` 讓武器滿級，之後擊殺會掉魂晶；或直接 `loadout.evolved.set("whirl", "bladeStorm")` 再 `__game.session["syncLoadout"]()` 換上型態
 - 網址參數：`?enemies=N`（開局額外生成）、`?px=H`（內部解析度高度）、`?hud=1`（開啟效能數據）、`?fx=B`（像素特效每幀毫秒預算，0 = 關閉）、`?bot=1`（機器人自動玩每一局）、`?day=2027-02-06`（把這一天當成今天，看節日用；只影響營地與標題畫面）。

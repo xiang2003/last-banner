@@ -278,6 +278,7 @@ export class Loadout {
     this.blessings.length = 0;
     this.towerFloors = 0;
     this.consoled = this.robbed = false;
+    this.leaning = new Map();
     this.roster.reset();
     this.weapons.set(startingWeapon, 1);
   }

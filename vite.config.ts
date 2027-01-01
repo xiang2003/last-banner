@@ -1,6 +1,7 @@
-import { existsSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { serviceWorker } from "./scripts/lib/offline.mjs";
@@ -27,8 +28,33 @@ const offline = (): Plugin => ({
   },
 });
 
+/**
+ * A mark of the rules as they are: of everything in src/game, and of what that takes from elsewhere. 重演 plays
+ * a run again only by the rules it was played by.
+ */
+function rulesMark(): string {
+  const files = new Map<string, string>();
+  const read = (path: string) => {
+    const file = [path, `${path}.ts`, `${path}/index.ts`].find((f) => /\.\w+$/.test(f) && existsSync(f));
+    if (!file) throw new Error(`${path}: no such part of the rules`);
+    if (files.has(file)) return;
+    const text = readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+    files.set(file, text);
+    // (Of another file's types nothing is left in the rules.)
+    for (const [, from] of text.matchAll(/^(?:import|export)(?! type\b)[^"';=]*? from ["'](\.[^"']+)["']/gm))
+      read(resolve(dirname(file), from));
+  };
+  const game = `${root}src/game`;
+  for (const name of readdirSync(game, { recursive: true, encoding: "utf8" }))
+    if (name.endsWith(".ts") && !name.endsWith(".test.ts")) read(resolve(game, name));
+  const hash = createHash("sha256");
+  for (const [, text] of [...files].toSorted(([a], [b]) => (a < b ? -1 : 1))) hash.update(text);
+  return hash.digest("hex").slice(0, 12);
+}
+
 export default defineConfig({
   plugins: [offline()],
+  define: { RULES_MARK: JSON.stringify(rulesMark()) },
   // "/" locally; scripts/deploy-pages.mjs builds with "/<repo>/" for GitHub Pages.
   base: process.env.BASE_PATH ?? "/",
   build: {

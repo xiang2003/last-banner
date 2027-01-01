@@ -2,7 +2,7 @@ import { Pad, type PadButton, type PadState } from "../game/Pad";
 import { PadNav } from "./padNav";
 
 /** What is on the screen, as far as a pad's buttons go. */
-export type PadScene = "field" | "throne" | "walk" | "draft" | "pause" | "den" | "table" | "menu";
+export type PadScene = "field" | "throne" | "walk" | "draft" | "pause" | "den" | "table" | "replay" | "menu";
 
 /** The key each button stands for, where it is not for the menus' marked button. */
 const KEYS: Readonly<Record<PadScene, Partial<Record<PadButton, string>>>> = {
@@ -24,10 +24,20 @@ const KEYS: Readonly<Record<PadScene, Partial<Record<PadButton, string>>>> = {
   den: { b: "Escape", x: "KeyX", y: "KeyC", lb: "KeyQ", rb: "KeyE", start: "Enter" },
   // (The stick steers what is on the table.)
   table: { a: "Enter", b: "Escape", start: "Enter" },
+  // (Back and on by ten seconds with the shoulders; X: how fast, Y: on to the next moment.)
+  replay: {
+    a: "Space",
+    b: "Escape",
+    x: "KeyX",
+    y: "KeyN",
+    lb: "ArrowLeft",
+    rb: "ArrowRight",
+    start: "Space",
+  },
   menu: { b: "Escape", start: "Enter", lb: "ArrowLeft", rb: "ArrowRight" },
 };
 /** Where the stick steers something, and does not go from button to button. */
-const STEERS: ReadonlySet<PadScene> = new Set<PadScene>(["field", "throne", "walk", "table"]);
+const STEERS: ReadonlySet<PadScene> = new Set<PadScene>(["field", "throne", "walk", "table", "replay"]);
 const BUTTONS = Object.keys({ a: 0, b: 0, x: 0, y: 0, lb: 0, rb: 0, back: 0, start: 0 }) as PadButton[];
 /** How far a list goes in a second with the other stick pushed all the way (px). */
 const SCROLLS = 900;

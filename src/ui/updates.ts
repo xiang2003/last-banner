@@ -21,6 +21,7 @@ import { HORSESHOE } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
 import { BAG_ICON, FAN_ICON, PLOY_ICONS } from "../content/ployIcons";
 import { CRANE_UP, DRAGON_HEAD, LIFE_SIGN, RIFT_ICON, RIFT_ICONS, TURNED_SIGN } from "../content/riftIcons";
+import { REPLAY_ICONS } from "../content/replayIcons";
 import { RIVAL_ICON } from "../content/rivals";
 import { KEG_ICON } from "../content/sapper";
 import { SCHOOL_ICONS } from "../content/schoolIcons";
@@ -41,6 +42,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.11.0",
+    date: "2027-01-02",
+    name: "戰局重演",
+    news: [
+      { art: REPLAY_ICONS.reel, text: "打過的仗可以整局重看：結算畫面和戰績牆上按「重演」" },
+      { art: REPLAY_ICONS.next, text: "時間軸上標著大時刻，點一下就到；可以倒回去、放慢、加速" },
+      { art: REPLAY_ICONS.film, text: "按紅點錄一段，存成影片傳給朋友" },
+    ],
+  },
   {
     version: "2.10.0",
     date: "2026-12-31",

@@ -46,6 +46,7 @@ export class Sfx {
   private master?: GainNode;
   private buses: ReadonlyMap<Bus, GainNode> = new Map();
   private noise?: AudioBuffer;
+  private tap?: MediaStreamAudioDestinationNode;
   private readonly limiter = new VoiceLimiter();
   private volume = 0.8;
   private muted = false;
@@ -87,6 +88,14 @@ export class Sfx {
     });
     // Let the panner go once the voice is over.
     setTimeout(() => panner.disconnect(), (def.duration + 0.3) * 1000);
+  }
+
+  /** All that is heard, for a film (null: there is no sound yet). */
+  listen(): MediaStream | null {
+    if (!this.ctx || !this.master) return null;
+    this.tap ??= this.ctx.createMediaStreamDestination();
+    this.master.connect(this.tap);
+    return this.tap.stream;
   }
 
   setVolume(volume: number): void {

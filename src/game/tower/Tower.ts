@@ -29,9 +29,11 @@ import type { Relics } from "../Relics";
 import type { SessionParts } from "../Session";
 import type { SoulCrystals } from "../SoulCrystals";
 import { createLaw, starStrike, type Law, type LawContext } from "./laws";
+import type { Orders } from "../replay/orders";
 
 /** What the tower needs of the run it stands in; the session hands it over. */
 export interface TowerHost extends RingHost, Omit<SessionParts, "hazards" | "chests" | "crystals" | "rng"> {
+  orders?: Orders;
   chests: Chests;
   crystals: SoulCrystals;
   relics: Relics;
@@ -223,6 +225,7 @@ export class Tower extends BossRing {
   /** Ask whether to go in (the HUD's button, the key, the gate). */
   ask(): void {
     if (this.phase !== "gate" || this.asked) return;
+    this.host.orders?.note("stairs");
     this.asked = true;
     this.host.draft("tower");
   }

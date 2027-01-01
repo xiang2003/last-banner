@@ -83,6 +83,12 @@ export class EnemyAI {
     this.frost = new FrostCrowd(swarm, hazards);
   }
 
+  /** A new run: nobody of the last one is remembered. */
+  renew(): void {
+    this.forest.forget();
+    this.frost.forget();
+  }
+
   /**
    * `baseHp` is the stage's current HP for a 1× enemy (raised dead use it). While they are `watching`
    * a duel nobody lifts a hand, and whoever `acts` a part in a stratagem does nothing else.

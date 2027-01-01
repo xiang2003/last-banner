@@ -85,6 +85,15 @@ export class Ways<C extends Step> {
     this.byKind = ENEMY_IDS.map((id) => ways[id]);
   }
 
+  /** A new run: nobody of the last one is remembered, should their numbers come again. */
+  forget(): void {
+    const { c } = this;
+    c.owners.length = c.until.length = 0;
+    c.dt = c.now = c.hx = c.hz = c.baseHp = 0;
+    c.busy.fill(0);
+    c.where.fill(0);
+  }
+
   /** Before anybody moves: who is at it already, who has fallen, and whose marks have lost their owner. */
   prepare(dt: number, now: number, baseHp: number): void {
     const { c } = this;
