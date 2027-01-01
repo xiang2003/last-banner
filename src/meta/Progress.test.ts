@@ -35,6 +35,12 @@ function memoryStore(initial: Record<string, string> = {}): Store & { data: Reco
   };
 }
 
+/** A save as it was before there was a songbook. */
+const unsung = (patch: object) => {
+  const { songs: _, tune: __, ...rest } = { ...emptySave(), ...patch };
+  return readSave(rest)!;
+};
+
 function report(patch: Partial<RunReport> = {}): RunReport {
   return {
     hero: "commander",
@@ -172,6 +178,36 @@ describe("Progress", () => {
 
     const again = new Progress(store);
     expect(again.data).toEqual(p.data);
+  });
+
+  it("曲譜: keeps the songs heard, and plays one of them at the fire", () => {
+    const store = memoryStore();
+    const progress = new Progress(store);
+    expect(progress.tune).toBe("camp");
+    expect(progress.keepTune("chess")).toBe(false);
+    progress.hear("camp");
+    progress.hear("chess");
+    progress.hear("chess");
+    expect(progress.data.songs).toEqual(["camp", "chess"]);
+    expect(progress.keepTune("chess")).toBe(true);
+    expect(new Progress(store).tune).toBe("chess");
+    // Back to what the camp always played.
+    expect(progress.keepTune("camp")).toBe(true);
+    expect(new Progress(store).data).toMatchObject({ songs: ["camp", "chess"], tune: null });
+  });
+
+  it("曲譜: a save from before it knows the songs of the lands won, and no others", () => {
+    const records = { ...emptySave().records, runs: 9, wins: 2 };
+    expect(unsung({}).songs).toEqual([]);
+    expect(unsung({ records, cleared: ["graveyard", "abyss"] }).songs).toEqual([
+      "camp",
+      "graveyard",
+      "abyss",
+    ]);
+    expect(readSave({ ...emptySave(), songs: ["den", "noise", 4], tune: "chess" })).toMatchObject({
+      songs: ["den"],
+      tune: null,
+    });
   });
 
   it("remembers the first-run hints learned, across visits, until they are replayed", () => {

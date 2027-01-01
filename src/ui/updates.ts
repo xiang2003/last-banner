@@ -43,6 +43,16 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "2.12.0",
+    date: "2027-01-02",
+    name: "曲譜",
+    news: [
+      { art: RIFT_ICON, text: "每個異界、通天塔、寶座和賭坊都有自己的曲子了" },
+      { art: MENU_ICONS.trophy, text: "十位英雄各有主題，打贏時會響起自己的那一句" },
+      { art: HARP_ICON, text: "圖鑑裡的「曲譜」：聽過的歌隨時重聽，譜會跟著亮" },
+    ],
+  },
+  {
     version: "2.11.0",
     date: "2027-01-02",
     name: "戰局重演",

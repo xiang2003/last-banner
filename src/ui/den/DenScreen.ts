@@ -163,6 +163,11 @@ export class DenScreen {
     return this.root.style.display !== "none";
   }
 
+  /** Whether something is at stake just now. */
+  get playing(): boolean {
+    return this.play.busy;
+  }
+
   open(): void {
     const { den, hero } = this.progress.data;
     this.root.style.display = "flex";

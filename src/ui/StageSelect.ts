@@ -87,6 +87,11 @@ export class StageSelect {
     return this.root.style.display !== "none";
   }
 
+  /** What is being looked at: a land, or a mode's name. */
+  get place(): string {
+    return typeof this.choice === "string" ? this.choice : this.choice.id;
+  }
+
   show(): void {
     const { stage: last } = this.progress.data;
     const way = this.ways.find(({ id }) => id === this.progress.modePicked);

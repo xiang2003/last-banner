@@ -4,13 +4,16 @@ import {
   songFor,
   type DrumId,
   type Heat,
+  type Part,
   type Song,
   type VoiceId,
 } from "../../content/music";
-import { compileSong, type CompiledSong } from "./compile";
+import type { HeroId } from "../../content/heroes";
+import { heroLine } from "../../content/songs/heroes";
+import { BARS_PER_PHRASE, compileSong, type CompiledSong } from "./compile";
 import { Kit, drumFilter, playDrum, playVoice, type Sounding } from "./instruments";
 import type { Track } from "./mood";
-import { Sequencer, type NoteSink } from "./Sequencer";
+import { Sequencer, type NoteSink, type Reading } from "./Sequencer";
 
 const dbToGain = (db: number): number => Math.pow(10, db / 20);
 
@@ -46,16 +49,17 @@ class Deck implements NoteSink {
   constructor(
     private readonly kit: Kit,
     to: AudioNode,
-    private readonly compiled: CompiledSong,
+    readonly compiled: CompiledSong,
     start: number,
     heat: Heat,
+    bar: number,
   ) {
     const { ctx } = kit;
     const { song } = compiled;
     this.out = this.keep(ctx.createGain());
     this.out.connect(to);
     // The music's randomness is its own (Math.random): a run's seeded streams never notice it.
-    this.seq = new Sequencer(compiled, start, heat, Math.random);
+    this.seq = new Sequencer(compiled, start, heat, Math.random, bar);
 
     // A dark echo, three quarters of a beat behind.
     const delay = this.keep(ctx.createDelay(2));
@@ -167,15 +171,25 @@ class Deck implements NoteSink {
 
 const compiledSongs = new Map<string, CompiledSong>();
 
-/** The compiled song of a track; the endings borrow the battlefield's key. */
-export function trackSong(track: Track, stage: string): CompiledSong {
-  const key = track === "camp" ? track : `${track}:${stage}`;
+/** The fanfare as it sounds for `hero`: the brass calls, and the answer is the first line of their theme. */
+const fanfareOf = (hero: HeroId): Part[] => [
+  ...VICTORY.parts.map((part): Part => (part.voice === "brass" ? { ...part, play: [1, 0] } : part)),
+  heroLine(hero),
+];
+
+/**
+ * The compiled song of a track. The endings borrow the key of `place`, where it was fought; and in the middle of
+ * the fanfare comes the first line of `hero`'s theme.
+ */
+export function trackSong(track: Track, place: string, hero: HeroId | null = null): CompiledSong {
+  const key =
+    track === "victory" ? `${track}:${place}:${hero}` : track === "defeat" ? `${track}:${place}` : place;
   let compiled = compiledSongs.get(key);
   if (!compiled) {
-    const home = songFor(track === "camp" ? track : stage);
+    const home = songFor(place);
     const song: Song =
       track === "victory"
-        ? { ...VICTORY, root: home.root }
+        ? { ...VICTORY, root: home.root, parts: hero ? fanfareOf(hero) : VICTORY.parts }
         : track === "defeat"
           ? { ...DEFEAT, root: home.root }
           : home;
@@ -199,7 +213,11 @@ export class Music {
   private deck?: Deck;
   private readonly leaving: Deck[] = [];
   private track: Track = "camp";
-  private stage = "";
+  private place = "";
+  /** Whose victory it would be (null: nobody's who has a theme). */
+  hero: HeroId | null = null;
+  /** In which bar the songs of this fight were left: coming back from another world, one goes on there. */
+  private readonly left = new Map<CompiledSong, number>();
   private ducked = false;
   private hushed = false;
   private volume = 0.7;
@@ -233,22 +251,19 @@ export class Music {
   }
 
   /**
-   * What should be playing now. `fight` (the heat) only matters to a battle; `duck` muffles the music
+   * What should be playing now: the song of `place`, this hot; or an ending, in its key. `duck` muffles the music
    * (pause, drafts), `hush` silences it (a world with a beat of its own).
    */
-  update(track: Track, stage: string, fight: Heat, duck: boolean, hush = false): void {
+  update(track: Track, place: string, heat: Heat, duck: boolean, hush = false): void {
     const { kit } = this;
     if (!kit) return;
-    const heat = track === "battle" ? fight : 0;
     const now = kit.ctx.currentTime;
     if (duck !== this.ducked || hush !== this.hushed) {
       this.hushed = hush;
       this.setDuck(duck, now);
     }
     if (this.leaving.length > 0) this.dropSilent(now);
-    if (!this.deck || track !== this.track || (stage !== this.stage && track !== "camp")) {
-      this.change(kit, track, stage, heat, now);
-    }
+    if (!this.deck || track !== this.track || place !== this.place) this.change(kit, track, place, heat, now);
     if (!this.audible) return;
     const { seq } = this.deck!;
     if (this.resumed) {
@@ -257,6 +272,11 @@ export class Music {
     }
     seq.ask(heat);
     if (seq.time < now + LOOKAHEAD) seq.advance(now, now + LOOKAHEAD, this.deck!);
+  }
+
+  /** Where in the song one is, for a page of its score (null: nothing plays). */
+  reading(): Reading | null {
+    return this.kit && this.deck ? this.deck.seq.reading(this.kit.ctx.currentTime) : null;
   }
 
   /** What is playing, for the debug handle, the preview page and measurements. */
@@ -272,7 +292,7 @@ export class Music {
     }
     return {
       track: this.track,
-      stage: this.stage,
+      place: this.place,
       heat: this.deck?.seq.heat ?? 0,
       bar: this.deck?.seq.bar ?? 0,
       voices,
@@ -281,17 +301,24 @@ export class Music {
     };
   }
 
-  private change(kit: Kit, track: Track, stage: string, heat: Heat, now: number): void {
+  private change(kit: Kit, track: Track, place: string, heat: Heat, now: number): void {
+    const next = trackSong(track, place, this.hero);
+    const fights = track === "battle" && this.track === "battle";
+    this.track = track;
+    this.place = place;
+    if (!fights) this.left.clear();
+    // (The land one has just looked at on the map: its song goes on.)
+    if (this.deck?.compiled === next) return;
     let start = now + 0.1;
     if (this.deck) {
+      if (fights) this.left.set(this.deck.compiled, this.deck.seq.bar);
       // Muted or stalled, the old song's grid is behind the clock; beatAfter still lands on it.
       start = this.deck.seq.beatAfter(start);
       this.deck.fade(start);
       this.leaving.push(this.deck);
     }
-    this.track = track;
-    this.stage = stage;
-    this.deck = new Deck(kit, this.input!, trackSong(track, stage), start, heat);
+    const bar = Math.ceil((this.left.get(next) ?? 0) / BARS_PER_PHRASE) * BARS_PER_PHRASE;
+    this.deck = new Deck(kit, this.input!, next, start, heat, bar);
   }
 
   private dropSilent(now: number): void {

@@ -1,9 +1,14 @@
+import type { HeroId } from "./heroes";
+import type { RiftId } from "./rifts";
+import { HERO_SONGS } from "./songs/heroes";
+import { DEN_SONG, FATE_SONG, THRONE_SONG, TOWER_SONG } from "./songs/places";
+import { WORLD_SONGS } from "./songs/worlds";
 import type { StageId } from "./stages";
 
 /**
- * The whole score, as data: one song per battlefield plus the camp's, written for this game. To give
- * a new battlefield its own music, add one entry to SONGS under its stage id; until then `songFor`
- * plays a fallback.
+ * The whole score, as data, written for this game: one song per battlefield and the camp's here, those of the
+ * worlds behind the rifts, of other places and of the heroes in `songs/`. To give a new battlefield its own music,
+ * add one entry to SONGS under its stage id; until then `songFor` plays a fallback.
  *
  * Notation. A bar has `beats × div` steps, one character each:
  * - `.` nothing starts here; `-` the note before it keeps sounding.
@@ -989,8 +994,11 @@ const CAMP: Song = {
   ],
 };
 
-/** Songs by stage id, the ring's and the camp's. */
-export const SONGS: Readonly<Record<StageId | "arena" | "camp", Song>> = {
+/** What a song is called in here: where it is played, or whose it is. (鼓陣 has none: the hero drums himself.) */
+export type SongId =
+  StageId | HeroId | Exclude<RiftId, "drums"> | "arena" | "throne" | "tower" | "fate" | "den" | "camp";
+
+export const SONGS: Readonly<Record<SongId, Song>> = {
   graveyard: GRAVEYARD,
   abyss: ABYSS,
   swamp: SWAMP,
@@ -1000,9 +1008,16 @@ export const SONGS: Readonly<Record<StageId | "arena" | "camp", Song>> = {
   frost: FROST,
   arena: ARENA,
   camp: CAMP,
+  throne: THRONE_SONG,
+  tower: TOWER_SONG,
+  fate: FATE_SONG,
+  den: DEN_SONG,
+  ...WORLD_SONGS,
+  ...HERO_SONGS,
 };
+export const SONG_IDS = Object.keys(SONGS) as SongId[];
 
-/** The song of a battlefield (or `"camp"`); one without an entry borrows the graveyard's. */
+/** The song of a place; one without an entry borrows the graveyard's. */
 export function songFor(id: string): Song {
   return Object.hasOwn(SONGS, id) ? SONGS[id as keyof typeof SONGS] : SONGS.graveyard;
 }
