@@ -10,6 +10,7 @@ import type { Hazards } from "../Hazards";
 import type { Hero } from "../Hero";
 import type { Panorama, RiftContext, Spot, World } from "./world";
 import { createWorld, Dream } from "./worlds";
+import type { Orders } from "../replay/orders";
 
 /** none: the air is whole; open: it stands on the field; inside: the hero is in the other world. */
 export type RiftPhase = "none" | "open" | "inside";
@@ -22,6 +23,7 @@ export interface RiftRecord {
 }
 
 export interface RiftHost extends Field {
+  orders?: Orders;
   hazards: Hazards;
   hero: Hero;
   army: Army;
@@ -164,7 +166,9 @@ export class Rift {
 
   /** The hero's button is pressed in there. */
   press(): void {
-    if (this.inside) this.world?.press?.();
+    if (!this.inside) return;
+    this.host.orders?.note("press");
+    this.world?.press?.();
   }
 
   /** Where a player in there would run now (null: to where they stand thickest). */

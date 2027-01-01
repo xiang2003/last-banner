@@ -4,6 +4,7 @@ import type { PixelArt } from "../content/icons";
 import { MENU_ICONS } from "../content/menuIcons";
 import type { SoundSink } from "../feel/Feel";
 import type { History } from "../meta/history";
+import type { KeptTape } from "../meta/TapeShelf";
 import type { Progress } from "../meta/Progress";
 import type { PortraitSource } from "../render/Portraits";
 import { artImage } from "./art";
@@ -78,6 +79,9 @@ export class CampScreen {
       den: () => void;
       /** What is painted on 戰史牆. */
       history: History;
+      /** 重演: the runs that were written down and can be watched again; and to watch one. */
+      tapes: () => Promise<KeptTape[]>;
+      watch: (tape: KeptTape) => void;
       /** 藏卷: put the kept scrolls in their row; whether there are any. */
       scrolls: (row: HTMLElement) => Promise<boolean>;
       /** Take a festival's gift: what it was (null: there is none). */
@@ -363,7 +367,7 @@ export class CampScreen {
   /** The records, and what is done with the save itself. */
   private recordsPage(): void {
     this.page.replaceChildren();
-    wall(this.page, this.actions.history, this.portraits);
+    wall(this.page, this.actions.history, this.portraits, this.actions);
     records(this.page, this.progress, this.portraits, this.actions.scrolls);
     if (this.progress.endingSeen) {
       button(this.page, "menu-button small camp-ending", "重看結局", () => {

@@ -5,9 +5,11 @@ import type { Cues } from "../cues";
 import { ANIM, type EnemySwarm } from "../EnemySwarm";
 import type { Hero } from "../Hero";
 import { standOff } from "./standOff";
+import type { Orders } from "../replay/orders";
 
 /** What a challenge needs of the run; the session hands it over. */
 export interface ChallengeHost {
+  orders?: Orders;
   hero: Hero;
   swarm: EnemySwarm;
   cues?: Cues;
@@ -93,6 +95,13 @@ export class Challenge {
     const story = own === undefined || STORY_GENERALS.some((id) => id === own);
     const others = (story ? STORY_GENERALS : GENERAL_IDS).filter((id) => id !== own);
     this.id = others[Math.floor(rng() * others.length)];
+  }
+
+  /** Whether he can come yet (his model has arrived). */
+  heed(ready: boolean): void {
+    if (ready === this.ready) return;
+    this.host.orders?.note("here", ready ? 1 : 0);
+    this.ready = ready;
   }
 
   /** A step of the field, `elapsed` seconds into the run; `baseHp` is a common enemy's HP now. */

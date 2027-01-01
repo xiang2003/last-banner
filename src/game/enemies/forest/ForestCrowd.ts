@@ -37,6 +37,13 @@ export class ForestCrowd extends Ways<ForestStep> {
     );
   }
 
+  override forget(): void {
+    super.forget();
+    const { bonds, herds, shaken, thorns } = this.c;
+    bonds.length = herds.length = shaken.length = 0;
+    thorns.forget();
+  }
+
   override prepare(dt: number, now: number, baseHp: number): void {
     const { c } = this;
     c.grown = 0;

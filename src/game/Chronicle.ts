@@ -134,6 +134,9 @@ export class Chronicle<P> {
    * `take` takes a picture of a place on the field (null: of the hero), or of the `whole` of what was painted;
    * `done` is called when the run is over and the last one taken.
    */
+  /** Told of every moment as it happens. */
+  onNote: ((id: MomentId, title: string) => void) | null = null;
+
   constructor(
     private readonly session: Session,
     private readonly take: (spot: Spot | null, whole: boolean) => P,
@@ -231,9 +234,11 @@ export class Chronicle<P> {
     this.times.set(id, times + 1);
     const { elapsed, time } = this.session;
     const again = id === "feat" ? 0 : AGAIN * times;
+    const title = says(who);
+    this.onNote?.(id, title);
     this.due.push({
       id,
-      title: says(who),
+      title,
       at: elapsed,
       weight: weight - again,
       when: time + after,

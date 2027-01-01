@@ -269,6 +269,7 @@ export class Arena extends BossRing implements MirrorFloor {
     hazards.onMiss = null;
     this.vows = new Set(card?.vows);
     this.champion = card?.champion ?? null;
+    this.ai.renew();
     if (!card) return;
     this.seed = seed;
     this.rng = seededRng(deriveSeed(seed, "arena"));

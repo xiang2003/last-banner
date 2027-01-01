@@ -64,7 +64,7 @@ export class FrostCrowd extends Ways<FrostStep> {
 
   /** …with the hero at (hx, hz): who is under the snow goes on there whatever else happens. */
   look(dt: number, now: number, baseHp: number, hx: number, hz: number): void {
-    if (Math.abs(now - this.c.now) > GAP) this.forget();
+    if (Math.abs(now - this.c.now) > GAP) this.drop();
     this.c.hx = hx;
     this.c.hz = hz;
     this.prepare(dt, now, baseHp);
@@ -84,8 +84,14 @@ export class FrostCrowd extends Ways<FrostStep> {
     return super.moves(i, hx, hz);
   }
 
+  override forget(): void {
+    super.forget();
+    this.drop();
+    this.c.wedges.forget();
+  }
+
   /** What was under way is not announced any more: it is over. */
-  private forget(): void {
+  private drop(): void {
     const { lanes, ice, balls } = this.c;
     lanes.length = ice.blocks.length = balls.list.length = balls.dizzy.length = 0;
   }

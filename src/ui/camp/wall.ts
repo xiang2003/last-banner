@@ -7,14 +7,16 @@ import { PASSIVE_ICONS } from "../../content/loadoutIcons";
 import { MARCH_ICON } from "../../content/marchIcons";
 import { MENU_ICONS, recoloured } from "../../content/menuIcons";
 import { rankName } from "../../content/ranks";
+import { REPLAY_ICONS } from "../../content/replayIcons";
 import { stageDef } from "../../content/stages";
 import { THRONE_ICON } from "../../content/throneIcons";
 import { LEAVES, LIES, STANDS } from "../../content/wallArt";
 import { epic, tally, type Fate, type History, type Line, type Way } from "../../meta/history";
+import type { KeptTape } from "../../meta/TapeShelf";
 import type { PortraitSource } from "../../render/Portraits";
 import { shortNumber } from "../../util/format";
 import { artImage, chip, portrait } from "../art";
-import { clock, el } from "../dom";
+import { button, clock, el } from "../dom";
 
 /** Sitting on the throne one has no colours but black. */
 const NIGHT = 0x4a3a62;
@@ -60,9 +62,15 @@ function dayOf(at: number): string {
 
 /**
  * 戰史牆: a painted figure for every run, in its hero's colours, standing if it was won and lying if it was
- * lost. One of them is told of below; under that, who went out and before whom they fell.
+ * lost. One of them is told of below; under that, who went out and before whom they fell. The last ones can be
+ * watched again.
  */
-export function wall(body: HTMLElement, { lines, early }: History, portraits: PortraitSource): void {
+export function wall(
+  body: HTMLElement,
+  { lines, early }: History,
+  portraits: PortraitSource,
+  show: { tapes: () => Promise<KeptTape[]>; watch: (tape: KeptTape) => void },
+): void {
   if (lines.length === 0) return;
   const box = el(body, "div", "hall");
   el(box, "div", "hall-epic", epic(lines));
@@ -86,6 +94,7 @@ export function wall(body: HTMLElement, { lines, early }: History, portraits: Po
     return run;
   });
 
+  const tapes = new Map<number, KeptTape>();
   let at = lines.length - 1;
   const pick = (k: number) => {
     at = k;
@@ -94,6 +103,10 @@ export function wall(body: HTMLElement, { lines, early }: History, portraits: Po
       run.tabIndex = id === k ? 0 : -1;
     });
     tellOf(told, lines[k], portraits);
+    const tape = tapes.get(lines[k].at);
+    if (!tape) return;
+    const again = button(told, "menu-button small hall-again", "重演", () => show.watch(tape));
+    again.prepend(artImage(REPLAY_ICONS.reel, "chip-icon"));
   };
   frieze.addEventListener("keydown", (e) => {
     const by = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
@@ -105,6 +118,10 @@ export function wall(body: HTMLElement, { lines, early }: History, portraits: Po
     next.focus();
   });
   pick(at);
+  void show.tapes().then((kept) => {
+    for (const tape of kept) tapes.set(tape.id, tape);
+    if (tapes.size > 0) pick(at);
+  });
   // (The last one is at the end of the wall.)
   frieze.scrollLeft = frieze.scrollWidth;
 

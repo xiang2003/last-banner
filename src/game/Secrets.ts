@@ -74,7 +74,8 @@ export class Secrets {
     this.glow = 1;
     this.solved = false;
     this.crying = -1;
-    this.cries = 0;
+    this.cries = this.cryAge = 0;
+    this.keyX = this.keyZ = 0;
     this.nextCry = 0;
     this.hush = 0;
     this.order.length = 0;

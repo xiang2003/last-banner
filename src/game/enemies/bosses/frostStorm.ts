@@ -285,7 +285,7 @@ export class Storm {
   clear(): void {
     this.rods.length = this.lines.length = this.clouds.length = 0;
     this.hammer = null;
-    this.hushed = 0;
+    this.hushed = this.clock = 0;
     this.master = null;
   }
 

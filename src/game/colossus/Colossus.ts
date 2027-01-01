@@ -10,9 +10,11 @@ import type { Floor } from "../BossRing";
 import { biggest, densest } from "../weapons/evolved/targeting";
 import { Aftermath } from "./Aftermath";
 import { GREAT_MOVES, type Giant } from "./greatMoves";
+import type { Orders } from "../replay/orders";
 
 /** What the colossus needs of the run; the session hands it over. */
 export interface ColossusHost {
+  orders?: Orders;
   hero: Hero;
   army: Army;
   swarm: EnemySwarm;
@@ -176,7 +178,9 @@ export class Colossus implements Giant {
     this.called.length = 0;
     this.carried.clear();
     this.after.clock = 0;
-    this.lookAt = 0;
+    this.lookAt = this.nextIn = this.actFor = this.blows = 0;
+    this.swing = 1;
+    this.hasPrey = this.walking = this.landed = this.spell = false;
     this.indoors = false;
     this.drop();
   }
@@ -189,6 +193,7 @@ export class Colossus implements Giant {
   /** Call the army together. False when it is not the time for it. */
   call(): boolean {
     if (!this.ready || !this.host.commanding()) return false;
+    this.host.orders?.note("giant");
     const { hero, army, cues } = this.host;
     const { x: hx, z: hz } = hero.position;
     this.faction = this.next;

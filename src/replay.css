@@ -1,0 +1,331 @@
+/* 重演 (ui/replay/ReplayBar.ts): the time line of a run that is watched again. */
+
+/* The HUD makes room for the bar. */
+#app.watching {
+  --reel: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  --edge-bottom: calc(var(--reel) + 66px);
+}
+
+/* What only whoever plays has any use for. */
+.watching
+  :is(.ui-pause-button, .ui-formation, .ui-tools, .ui-modal-hint, .ui-draft-note, .hint, .ui-dial-key) {
+  display: none !important;
+}
+
+/* The card that was taken. */
+.ui-card.taken {
+  transform: translateY(-10px) scale(1.04);
+  border-color: var(--ui-gold);
+  box-shadow:
+    0 0 0 2px var(--ui-gold),
+    0 0 34px rgb(255 210 94 / 0.55);
+  transition:
+    transform 0.18s ease-out,
+    box-shadow 0.18s ease-out;
+}
+
+/* Over everything, and nothing below is touched. */
+.reel {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.reel:active {
+  cursor: grabbing;
+}
+
+.reel-bar {
+  position: absolute;
+  left: 50%;
+  bottom: var(--reel);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(940px, 100% - 24px);
+  padding: 7px 12px;
+  background: var(--ui-frame);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 10px;
+  box-shadow: var(--ui-depth);
+  cursor: default;
+}
+
+.reel-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  color: #e8e2cf;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  background: rgb(10 8 14 / 0.55);
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.reel-button.play {
+  width: 46px;
+  height: 46px;
+  border-color: var(--ui-bronze);
+}
+
+.reel-button:hover {
+  border-color: var(--ui-gold);
+}
+
+.reel-button.rate.on {
+  color: var(--ui-gold);
+  border-color: var(--ui-gold);
+}
+
+/* 存成影片. */
+.reel-dot {
+  width: 14px;
+  height: 14px;
+  background: #ee5a44;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #0b0810;
+}
+
+.reel-button.film.on {
+  border-color: #ee5a44;
+}
+
+.reel-button.film.on .reel-dot {
+  border-radius: 2px;
+}
+
+.reel-icon {
+  width: 20px;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+/* Tall enough for a finger; the track itself is slender. */
+.reel-line {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  margin: 0 8px;
+  display: flex;
+  align-items: center;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.reel-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  background: #0b0810;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--ui-line);
+}
+
+.reel-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #6e5228, var(--ui-gold));
+  border-radius: 4px;
+}
+
+.reel-needle {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  background: #fff6da;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px #0b0810;
+}
+
+/* A moment worth going to. */
+.reel-mark {
+  --mark: #86cfe6;
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--mark);
+  box-shadow: 0 0 0 1.5px #0b0810;
+  transition: transform 0.15s ease-out;
+}
+
+.reel-mark.foe {
+  --mark: #ee7052;
+}
+
+.reel-mark.own {
+  --mark: #ffe08a;
+}
+
+.reel-mark.on {
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.55);
+}
+
+/* Where the finger points. */
+.reel-flag {
+  position: absolute;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 3px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 5px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reel-flag.on {
+  opacity: 1;
+}
+
+.reel-clock {
+  flex: none;
+  font-size: 13px;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.reel-clock.films {
+  color: #ff8a72;
+  opacity: 1;
+}
+
+/* What is happening, in the hand the chronicle is written in. */
+.reel-name {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--reel) + 84px);
+  transform: translate(-50%, 6px);
+  padding: 4px 64px 6px;
+  color: var(--ui-gold);
+  font-family: var(--ui-title);
+  font-size: 26px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 #000;
+  background: linear-gradient(90deg, #0000, rgb(8 6 12 / 0.78) 22% 78%, #0000);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+
+.reel-name.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.reel-sign {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  padding: 7px 18px;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-bronze);
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reel-sign.on {
+  opacity: 1;
+}
+
+.reel-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--reel) + 62px);
+  transform: translateX(-50%);
+  font-size: 12px;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000;
+  opacity: 0.75;
+  pointer-events: none;
+  transition: opacity 0.8s;
+}
+
+.reel-hint.told {
+  opacity: 0;
+}
+
+/* A phone held upright: the time line has a row to itself, and the thumbs the one below it. */
+@media (max-width: 620px) {
+  #app.watching {
+    --edge-bottom: calc(var(--reel) + 104px);
+  }
+
+  .reel-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 8px;
+    padding: 4px 10px 8px;
+  }
+
+  .reel-line {
+    order: -1;
+    flex: 0 0 100%;
+    margin: 0;
+    padding: 0 6px;
+    box-sizing: border-box;
+    height: 34px;
+  }
+
+  .reel-clock {
+    flex: 1 1 40px;
+    text-align: center;
+  }
+
+  /* (How long it is the time line shows well enough.) */
+  .reel-of {
+    display: none;
+  }
+
+  /* (Down there are the dials and the hero's life.) */
+  .reel-name {
+    top: 31%;
+    bottom: auto;
+    font-size: 22px;
+  }
+
+  .reel-hint {
+    bottom: calc(var(--reel) + 102px);
+  }
+}
+
+/* On 戰史牆: whoever is told of can be watched again. */
+.hall-told {
+  flex-wrap: wrap;
+}
+
+.hall-again {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  margin-left: auto;
+}
+
+.hall-by + .hall-again {
+  margin-left: 4px;
+}

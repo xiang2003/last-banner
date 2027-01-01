@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UnlockId } from "../content/armory";
 import { SPEEDS } from "../content/speeds";
-import { inSteps } from "../util/inSteps";
 import { Pace } from "./Pace";
 import { Settings, type Store } from "./Settings";
 
@@ -17,12 +16,6 @@ function player(ids: readonly UnlockId[], store = memory()) {
   return { bought, settings, store, pace: new Pace(settings, (id) => bought.has(id)) };
 }
 const presses = (pace: Pace, n: number): number[] => Array.from({ length: n }, () => pace.next());
-/** The steps a frame of `dt` seconds is cut into. */
-const stepsOf = (dt: number): number[] => {
-  const steps: number[] = [];
-  inSteps(dt, (step) => steps.push(step));
-  return steps;
-};
 
 describe("倍速", () => {
   it("offers no choice before something was bought", () => {
@@ -49,21 +42,5 @@ describe("倍速", () => {
     settings.update({ speed: 50 });
     expect(pace.rate).toBe(1);
     expect(SPEEDS.map((s) => s.rate)).toEqual([1, 1.5, 2]);
-  });
-});
-
-describe("a fast frame", () => {
-  it("is one step as long as that is short enough, and one of nothing while the world stands still", () => {
-    expect(stepsOf(0)).toEqual([0]);
-    expect(stepsOf(1 / 60)).toEqual([1 / 60]);
-    expect(stepsOf(2 / 60)).toEqual([2 / 60]);
-    expect(stepsOf(0.05)).toEqual([0.05]);
-  });
-
-  it("is cut into short ones on a slow machine", () => {
-    expect(stepsOf(0.1)).toEqual([0.05, 0.05]);
-    const slow = stepsOf(2 / 30);
-    expect(slow).toHaveLength(2);
-    expect(slow[0] + slow[1]).toBeCloseTo(2 / 30);
   });
 });

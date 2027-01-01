@@ -183,6 +183,8 @@ export class Hero {
     this.frozenUntil = 0;
     this.hurtUntil = 0;
     this.burnCap = BURN.maxStacks;
+    this.burnTickAt = this.burnDecayAt = this.foe = 0;
+    this.hurtMul = 1;
     this.dodge = null;
     this.rally = null;
     this.overflowShield = 0;

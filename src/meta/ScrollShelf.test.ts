@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ScrollShelf, SHELF, type Chest, type KeptScroll } from "./ScrollShelf";
+import { ScrollShelf, SHELF, type KeptScroll } from "./ScrollShelf";
+import type { Chest } from "./Shelf";
 
 const scroll = (id: number): KeptScroll => ({
   id,
@@ -16,7 +17,7 @@ const scroll = (id: number): KeptScroll => ({
   leaves: [],
 });
 
-function memory(): Chest & { held: Map<number, KeptScroll> } {
+function memory(): Chest<KeptScroll> & { held: Map<number, KeptScroll> } {
   const held = new Map<number, KeptScroll>();
   return {
     held,

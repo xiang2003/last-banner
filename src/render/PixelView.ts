@@ -63,8 +63,17 @@ export class PixelView {
     this.onResize?.(this.width, this.height);
   }
 
+  /** Where the picture's corner is from the window's (game pixels): a little of it is always outside. */
+  readonly corner = { x: -MARGIN, y: -MARGIN };
+  /** What of it is seen (game pixels). */
+  get seen(): { width: number; height: number } {
+    return { width: this.width - 2 * MARGIN, height: this.height - 2 * MARGIN };
+  }
+
   /** Slide the picture (and its layers) by (`x`, `y`) game pixels, right and down. */
   shift(x: number, y: number): void {
+    this.corner.x = x - MARGIN;
+    this.corner.y = y - MARGIN;
     const css = this.scale / (window.devicePixelRatio || 1);
     // Whole device pixels: the upscale stays crisp, and a still camera writes nothing.
     const tx = Math.round((x - MARGIN) * this.scale) * (css / this.scale);

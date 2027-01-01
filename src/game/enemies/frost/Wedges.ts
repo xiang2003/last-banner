@@ -31,6 +31,11 @@ export class Wedges {
   /** Per uid: which wedge it is in, and which place it has there (0: none). */
   private readonly places = new Int32Array(PLACES);
 
+  forget(): void {
+    this.list.length = 0;
+    this.places.fill(0);
+  }
+
   /** Before anybody moves: who still walks with whom, and which way. */
   muster(c: FrostStep): void {
     const { list, places } = this;

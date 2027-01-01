@@ -19,6 +19,11 @@ export class Thorns {
     private readonly hazards: Hazards,
   ) {}
 
+  forget(): void {
+    this.zones.length = this.ids.length = 0;
+    this.catchAt = this.until = 0;
+  }
+
   /** A patch at (x, z); where there is one already it only lasts longer. */
   grow(now: number, x: number, z: number, radius: number): void {
     const { most, apart, seconds, slow } = THORNS;

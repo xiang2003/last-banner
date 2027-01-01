@@ -540,7 +540,8 @@ export class EnemySwarm {
     this.invulnerable[i] = 0;
     this.chillUntil[i] = 0;
     this.staggerUntil[i] = 0;
-    this.braced[i] = 0;
+    this.braced[i] = this.bracedAt[i] = 0;
+    this.goalX[i] = this.goalZ[i] = 0;
     this.turns[i] = 0;
     this.rootUntil[i] = 0;
     this.exposeUntil[i] = 0;
@@ -569,7 +570,21 @@ export class EnemySwarm {
     return i;
   }
 
-  /** Remove every enemy at once (new run). */
+  /** The number the next enemy gets. */
+  get numbered(): number {
+    return this.nextUid;
+  }
+
+  /** A new run: nobody is here, nothing is left of who was, and they are numbered on from `uid`. */
+  renew(uid = this.nextUid): void {
+    this.clear();
+    this.nextUid = uid;
+    this.heroX = this.heroZ = this.touchedBy = this.crits = 0;
+    this.critMul = 1;
+    Object.assign(this.hero, newBody());
+  }
+
+  /** Remove every enemy at once. */
   clear(): void {
     this.count = 0;
     this.alive = 0;

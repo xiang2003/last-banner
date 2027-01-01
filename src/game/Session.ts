@@ -118,6 +118,7 @@ import { Tower, type TowerRecord } from "./tower/Tower";
 import type { Weapon } from "./weapons";
 import { createEvolved } from "./weapons/evolved";
 import { formed } from "./weapons/formed";
+import { Orders } from "./replay/orders";
 
 /** The kinds of randomness a run keeps apart (see Session.seed). */
 const RUN_STREAMS = ["spawn", "hazard", "combat", "loot", "curse", "fusion", "duel"] as const;
@@ -255,6 +256,9 @@ export interface RunMode {
   throne?: ThroneCard;
   /** 流派: the hero goes another way (not in the daily challenge, nor as the throne's prey). */
   school?: SchoolId;
+  /** 重演: it is this run again, with the luck it had, and its enemies numbered from there. */
+  seed?: number;
+  from?: number;
 }
 
 export const PLAIN_RUN: Readonly<RunMode> = { rank: 0, daily: null };
@@ -497,7 +501,14 @@ export class Session {
    */
   private readonly seed: number;
   private runs = 0;
-  private runSeed = 0;
+  /** All of the run's luck comes from this one. */
+  runSeed = 0;
+  /** Whose banner lay on the field at the start, and who waited there, as far as the caller knew. */
+  heirs: readonly [FallenBanner | null, Rival | null] = [null, null];
+  /** The number of its first enemy. */
+  numbered = 1;
+  /** What the player does besides steering. */
+  readonly orders = new Orders();
   private draftsRolled = 0;
   /** The same for the camp's opening drafts, on streams of their own (the level-ups' stay as they were). */
   private openingsRolled = 0;
@@ -626,6 +637,7 @@ export class Session {
     });
     this.tower = new Tower({
       ...parts,
+      orders: this.orders,
       hazards: this.hazards,
       chests: this.chests,
       crystals: this.crystals,
@@ -675,6 +687,7 @@ export class Session {
     });
     this.throne = new Throne({
       ...parts,
+      orders: this.orders,
       hazards: this.hazards,
       chests: this.chests,
       enter: (id, i) => this.enter(id, i),
@@ -782,6 +795,7 @@ export class Session {
       announce: (text) => this.announce(text),
     });
     const giants = {
+      orders: this.orders,
       ...parts,
       meter: this.meter,
       floor,
@@ -860,6 +874,7 @@ export class Session {
     });
     this.hazards.guest = parts.army.comrade = this.generals;
     this.challenge = new Challenge({
+      orders: this.orders,
       hero: parts.hero,
       swarm: parts.swarm,
       cues: parts.cues,
@@ -883,6 +898,7 @@ export class Session {
       !this.mounts.riding && !this.mounts.coming && !this.colossus.stands && this.challenge.phase !== "fight";
     this.rift = new Rift({
       ...parts,
+      orders: this.orders,
       hazards: this.hazards,
       chests: this.chests,
       crystals: this.crystals,
@@ -992,6 +1008,10 @@ export class Session {
   ): void {
     const { hero, army, swarm, gems, effects } = this.parts;
     this.mode = mode;
+    this.heirs = [banner, rival];
+    this.numbered = mode.from ?? swarm.numbered;
+    // (Before anybody counts their steps from where they are.)
+    hero.position.set(0, 0, 0);
     this.reseed();
     this.boosts = boosts;
     this.heroId = heroId;
@@ -1087,7 +1107,8 @@ export class Session {
     this.announceNext = "";
     this.evolving = null;
     army.clear();
-    swarm.clear();
+    swarm.renew(mode.from);
+    this.ai.renew();
     gems.clear();
     hero.reset();
     this.arena.reset(deriveSeed(this.runSeed, "arena"), mode.arena ?? null);
@@ -1386,7 +1407,7 @@ export class Session {
   /** Give the new run its own streams, derived from the session's seed and the run's number. */
   private reseed(): void {
     const own = deriveSeed(this.seed, `run ${++this.runs}`);
-    this.runSeed = this.mode.daily?.seed ?? own;
+    this.runSeed = this.mode.daily?.seed ?? this.mode.seed ?? own;
     this.draftsRolled = 0;
     this.openingsRolled = 0;
     for (const name of RUN_STREAMS) this.streams[name] = seededRng(deriveSeed(this.runSeed, name));
@@ -1712,6 +1733,7 @@ export class Session {
     if (this.state !== "levelup") return;
     const offer = this.offers[index];
     if (!offer) return;
+    this.orders.note("choose", index);
     if (offer.kind === "stake") {
       this.turnStake(offer);
       return;
@@ -1833,6 +1855,7 @@ export class Session {
   /** Deal the open draft again. Returns false when there is no reroll to spend. */
   reroll(): boolean {
     if (!this.canReroll) return false;
+    this.orders.note("reroll");
     this.rerolls--;
     this.roll(this.rolled);
     return true;
@@ -1855,6 +1878,7 @@ export class Session {
   /** Take card `index` out of this run for good, and deal the draft again (free). */
   banish(index: number): boolean {
     if (!this.canBanish(index)) return false;
+    this.orders.note("banish", index);
     this.banishes--;
     this.loadout.banished.add(offerKey(this.offers[index])!);
     this.roll(this.rolled);
@@ -1876,6 +1900,7 @@ export class Session {
   /** End the run where it stands (from the pause menu); it counts as a loss. */
   retreat(): void {
     if (this.state !== "playing" && this.state !== "levelup") return;
+    this.orders.note("retreat");
     this.rift.quit();
     this.retreated = true;
     this.state = "dead";
@@ -2080,6 +2105,7 @@ export class Session {
   /** Switch between shield wall and spread (only while the army is at hand). */
   toggleFormation(): void {
     if (!this.commanding) return;
+    this.orders.note("formation");
     const { army, time } = this.parts;
     army.toggleFormation();
     if (!this.gear.charge || time.value < this.chargeAt) return;

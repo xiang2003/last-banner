@@ -9,15 +9,14 @@ import { MENU_ICONS } from "../content/menuIcons";
 import { generalName, GENERALS, WHITE_FLAG, type GeneralId } from "../content/generals";
 import { HORSESHOE } from "../content/mounts";
 import { RELICS, type RelicId } from "../content/relics";
+import { REPLAY_ICONS } from "../content/replayIcons";
 import { RIFT_ICON } from "../content/riftIcons";
 import { SCHOOLS } from "../content/schools";
 import { STABLE } from "../content/stable";
 import { WATCH_NAMES } from "../content/throne";
-import type { Floor } from "../content/tower";
 import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Army } from "../game/army/Army";
 import type { Soldier } from "../game/army/Soldier";
-import type { Stop } from "../game/march/Route";
 import type { Offer } from "../game/progression";
 import type { Session } from "../game/Session";
 import type { SoundSink } from "../feel/Feel";
@@ -174,19 +173,14 @@ function dropIconUrl(relic: OffScreenDrop["relic"]): string {
   return url;
 }
 
-/** Soldiers' models, which load in the background: a card can come up before its model is in. */
-export interface RecruitModels {
-  ready(ids: readonly SoldierId[]): boolean;
-  /** Fetch these ahead of anything else. */
-  load(ids: readonly SoldierId[]): Promise<void>;
-}
-
 /** What the end panel's buttons do. */
 export interface EndActions {
   again: () => void;
   camp: () => void;
   /** 繪卷: lay out the scroll of the run. */
   scroll: () => void;
+  /** 重演: watch it again. */
+  replay: () => void;
 }
 
 /** How often a soldier has fallen, and what the next time would cost. */
@@ -306,16 +300,17 @@ export class GameUi {
   /** The damage table is filled once per ended run. */
   private statsShown = false;
   private readonly vignette: HTMLDivElement;
-  /** Set by main; without it every model counts as ready. */
-  recruitModels?: RecruitModels;
-  /** Set by main: fetches the models a tower floor needs; null when they are in. */
-  floorModels?: (floor: Floor) => Promise<void> | null;
-  /** The same for a stop of 遠征: whoever can come there. */
-  roadModels?: (stop: Stop) => Promise<void> | null;
+  /**
+   * Set by main: a soldier's card, a tower floor's or a road's can come up before the models it needs are in
+   * (they load in the background). Fetches them ahead of anything else; null when nothing is missing.
+   */
+  missing?: (offer: Offer) => Promise<unknown> | null;
   /** Set by main: what the camera shows. */
   sight: () => Sight = () => ({ x: 0, z: 0, metres: 12, flat: 1 });
   /** An arrow on the screen edge points at something. */
   pointing = false;
+  /** 重演: it is only looked at, and nothing comes after the end. */
+  watching = false;
   private readonly shown = new Map<string, string>();
   private shownOffers: readonly Offer[] | null = null;
   private lastHp = 0;
@@ -451,6 +446,8 @@ export class GameUi {
     button(endButtons, "menu-button", "回營地", () => this.toCamp(), "C");
     const scroll = button(endButtons, "menu-button", "繪卷", () => this.end.scroll());
     scroll.prepend(artImage(MENU_ICONS.painting, "chip-icon"));
+    const reel = button(endButtons, "menu-button", "重演", () => this.end.replay());
+    reel.prepend(artImage(REPLAY_ICONS.reel, "chip-icon"));
     this.copyButton = button(endButtons, "menu-button", COPY_LABEL, () => void this.copyRecord());
     this.recordText = el(this.gameOver, "textarea", "ui-record-text");
     this.recordText.readOnly = true;
@@ -688,7 +685,11 @@ export class GameUi {
    */
   private get ended(): boolean {
     const s = this.session;
-    return (s.state === "dead" || s.state === "won") && (s.hasRetreated || s.deadFor >= GAME_OVER_DELAY);
+    return (
+      !this.watching &&
+      (s.state === "dead" || s.state === "won") &&
+      (s.hasRetreated || s.deadFor >= GAME_OVER_DELAY)
+    );
   }
 
   /** Boss countdown, the toughest enemy's health bar and stage announcements. */
@@ -996,7 +997,8 @@ export class GameUi {
     const before = this.shownOffers ?? [];
     this.shownOffers = s.offers;
     const table = s.staked.length;
-    void this.recruitModels?.load(recruitsIn(s.offers));
+    // (A floor's and a road's people are fetched by whoever goes there.)
+    for (const offer of s.offers) if (recruitsIn([offer]).length > 0) void this.missing?.(offer);
     const opening = s.draft === "startSoldier" || s.draft === "startSkill";
     const recruit = s.draft === "recruit" || s.draft === "startSoldier";
     const chest = s.draft === "chest";
@@ -1073,6 +1075,13 @@ export class GameUi {
     });
     if (s.draft === "road") this.map.show();
     else this.map.hide();
+  }
+
+  /** 重演: this card is the one that was taken (-1: nobody knows yet). */
+  mark(index: number): void {
+    if (this.session.state !== "levelup") return;
+    [...this.cards.children].forEach((c, i) => c.classList.toggle("taken", i === index));
+    if (index >= 0) this.lightCard(index);
   }
 
   /** On the map a card and the road to where it leads light up together. */
@@ -1166,16 +1175,9 @@ export class GameUi {
   private awaitModel(index: number): boolean {
     const offers = this.session.offers;
     const offer = offers[index];
-    const models = this.recruitModels;
-    const ids = recruitsIn([offer]);
     const card = this.cards.children[index];
     if (card.classList.contains("fetching")) return true;
-    const loading =
-      offer.kind === "tower"
-        ? offer.go && this.floorModels?.(offer.floor)
-        : offer.kind === "road"
-          ? this.roadModels?.(offer.stop)
-          : models && !models.ready(ids) && models.load(ids);
+    const loading = this.missing?.(offer);
     if (!loading) return false;
     for (const c of this.cards.children) c.classList.toggle("fetching", c === card);
     void loading.then(() => {
