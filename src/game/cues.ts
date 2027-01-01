@@ -17,6 +17,7 @@ import type { MarchCue } from "./march/marchCues";
 import type { ForestCue } from "./forest/forestCues";
 import type { PloyCue } from "./ploys/ployCues";
 import type { RiftCue } from "./rift/riftCues";
+import type { TaleCue } from "./tale/taleCues";
 import type { ForestBossCue } from "./forestBossCues";
 import type { FrostBossCue } from "./frostBossCues";
 import type { SapperCue } from "./heroes/sapperCues";
@@ -416,6 +417,7 @@ export type CueName =
   | ArenaCue
   | ThroneCue
   | RiftCue
+  | TaleCue
   | ColossusCue
   | MountCue
   | GeneralCue

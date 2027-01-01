@@ -463,7 +463,7 @@ export class Army {
         mergeX = s.position.x;
         mergeZ = s.position.z;
       }
-      this.group.remove(s.object);
+      s.leave();
     }
     const byUid = new Map(this.soldiers.map((s) => [s.uid, s]));
     this.soldiers = roster.list().map((e) => {
@@ -531,6 +531,8 @@ export class Army {
     this.applyMultipliers();
   }
 
+  /** Whoever falls stays down until the hero comes by (英雄外傳: 向前). */
+  mortal = false;
   /** 亡者聽令 (降將): the fallen are down for this share of the time. */
   recall = 1;
 
@@ -581,11 +583,12 @@ export class Army {
 
   clear(): void {
     this.within = null;
+    this.mortal = false;
     this.hornAt = 0;
     this.hornUntil = -Infinity;
     this.chargeUntil = -Infinity;
     this.songUntil = -Infinity;
-    for (const s of this.soldiers) this.group.remove(s.object);
+    for (const s of this.soldiers) s.leave();
     this.soldiers = [];
     this.aura.clear();
     this.projectiles.clear();
@@ -1769,7 +1772,7 @@ export class Army {
         s.revive(ARMY.reviveHp);
         if (this.upgrades.medic) s.guardUntil = now + AWAKEN.medic.guardFor;
         this.opts.cues?.emit("soldierRevive", s.position.x, s.position.z);
-      } else if (now >= s.respawnAt) {
+      } else if (!this.mortal && now >= s.respawnAt) {
         const a = this.rng() * Math.PI * 2;
         s.position.set(hero.position.x + Math.cos(a) * 1.5, 0, hero.position.z + Math.sin(a) * 1.5);
         s.revive(ARMY.respawnHp);

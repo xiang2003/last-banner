@@ -24,6 +24,7 @@ function run() {
     challenge: { id: "deathKnight" },
     rift: { inside: false },
     throne: { on: false },
+    tale: { on: false, def: { name: "斷橋" } },
   };
   let taken = 0;
   let done = 0;

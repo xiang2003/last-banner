@@ -91,6 +91,17 @@ const TOLD: Partial<Record<CueName, (value: number, slain: string) => [MomentId,
   throneSnare: () => ["snared", ""],
   throneBite: () => ["bitten", ""],
   throneDawn: () => ["dawn", ""],
+  bridgeFalls: () => ["page", "橋斷水急"],
+  lampFull: () => ["page", "重燃一燈"],
+  duelCut: (k) => ["page", `勝第${inWords(k + 1)}人`],
+  forgeBlow: (n) => ["page", `第${inWords(n)}鎚`],
+  fireJoined: () => ["page", "弟兄歸隊"],
+  gateFalls: () => ["page", "大門倒下"],
+  wagerWon: () => ["page", "再翻一倍"],
+  trailKeg: () => ["page", "火藥開路"],
+  fuseEnd: () => ["page", "城門飛起"],
+  petalRing: (n) => ["page", `連舞${inWords(n)}步`],
+  tuneDone: (n) => ["page", `彈成${inWords(n)}音`],
   fateDone: (k) => ["chance", sceneDef(sceneOf(FATE_WAYS[k])).name],
 };
 
@@ -158,8 +169,10 @@ export class Chronicle<P> {
 
   /** Something happened (every cue comes by here). */
   hear(name: CueName, x = 0, z = 0, value = 0): void {
-    const { throne, heroId } = this.session;
-    if (name === "duelWon") this.note("beaten", generalName(this.session.challenge.id), { x, z });
+    const { throne, heroId, tale } = this.session;
+    if (name === "taleWon") this.note("told", tale.def.name);
+    else if (tale.on && (name === "taleLost" || name === "heroDeath")) this.note("untold", "");
+    else if (name === "duelWon") this.note("beaten", generalName(this.session.challenge.id), { x, z });
     // (Whoever sits on the throne has won by it.)
     else if (name === "heroDeath" && throne.on) this.note("felled", HEROES[heroId].name);
     else {
@@ -175,7 +188,8 @@ export class Chronicle<P> {
       }
     }
     if (name === "heroDeath") this.ending = throne.on ? "won" : "lost";
-    else if (name === "victory") this.ending = "won";
+    else if (name === "victory" || name === "taleWon") this.ending = "won";
+    else if (name === "taleLost") this.ending = "lost";
     else if (name === "throneDawn") this.ending = "lost";
   }
 

@@ -51,6 +51,10 @@ export const MOMENTS = {
   felled: { weight: 100, after: 0.5, says: (who) => `${who}倒下` },
   dawn: { weight: 100, after: 1.2, says: () => "天亮了" },
   risen: { weight: 100, after: 0, says: () => "寶座空了" },
+  /** 英雄外傳: what happens in it, and how it ends. */
+  page: { weight: 70, after: 0.35, there: true, says: (what) => what },
+  told: { weight: 100, after: 1.2, says: (name) => `${name}・完` },
+  untold: { weight: 100, after: 0.6, says: () => "故事未完" },
 } as const satisfies Readonly<Record<string, MomentDef>>;
 export type MomentId = keyof typeof MOMENTS;
 
@@ -78,6 +82,17 @@ export const NIGHT_EPILOGUES: Epilogues = {
   },
   lost: { seal: "天明", mark: "明", lines: ["天光乍破，英雄未倒", "一夜萬軍，留他不住"] },
   home: { seal: "離座", mark: "離", lines: ["寶座猶溫，人已離去", "夜還未盡，先行退場"] },
+};
+
+/** And for a story out of a hero's own past. */
+export const TALE_EPILOGUES: Epilogues = {
+  won: {
+    seal: "傳世",
+    mark: "傳",
+    lines: ["舊事成書，旗在其中", "一頁翻過，餘音未了", "故人已遠，此事猶新"],
+  },
+  lost: { seal: "未完", mark: "未", lines: ["墨跡未乾，且待來日", "此處擱筆，改日再說"] },
+  home: { seal: "闔卷", mark: "闔", lines: ["書頁闔上，燈還亮著", "往事不急，改日再翻"] },
 };
 
 const DIGITS = "〇一二三四五六七八九";

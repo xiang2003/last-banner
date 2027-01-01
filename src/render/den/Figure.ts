@@ -3,6 +3,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import type { Someone } from "../../assets/GameAssets";
 import { CLIPS, requireClip, type UnitSource } from "../../assets/unitLoader";
 import { turnToward } from "../../game/angles";
+import { dropBones } from "../bones";
 import { applyUnitMaterials } from "../materials";
 import { TEAM_HUES } from "../teamColor";
 
@@ -113,6 +114,7 @@ export class Figure {
   dispose(): void {
     this.gone = true;
     this.object.removeFromParent();
+    dropBones(this.object);
     this.mixer?.stopAllAction();
     for (const m of this.materials) {
       // (Only a cloth dyed for them is their own.)

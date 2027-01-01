@@ -20,6 +20,11 @@ import { RIVAL_ICON } from "../content/rivals";
 /** What can be picked: a battlefield, or another way to play. */
 type Field = StageId | Mode;
 
+/** The digit that picks a tile; there are only ten of them, and the arrows reach the rest. */
+function keyTag(tile: HTMLElement, index: number): void {
+  if (index < 10) el(tile, "span", "pick-key key", String((index + 1) % 10));
+}
+
 /**
  * Pick the battlefield, after the hero. Each is the likeness of the boss at its end, a silhouette while it
  * is locked; only the chosen one is described, and lies behind the menu. ←/→ (or A/D, or 1–9, 0) move the
@@ -174,7 +179,7 @@ export class StageSelect {
     tile.title = name;
     tile.setAttribute("aria-label", name);
     portrait(el(tile, "span", "pick-face"), this.portraits, { kind: "enemy", id: finalBoss });
-    el(tile, "span", "pick-key key", String((index + 1) % 10));
+    keyTag(tile, index);
     const { cleared, ranks, legacies, rivals } = this.progress.data;
     if (!this.progress.stageOpen(id)) {
       tile.classList.add("locked");
@@ -196,7 +201,7 @@ export class StageSelect {
     tile.title = way.name;
     tile.setAttribute("aria-label", way.name);
     el(tile, "span", "pick-face").append(artImage(way.icon, "pick-map"));
-    el(tile, "span", "pick-key key", String((index + 1) % 10));
+    keyTag(tile, index);
     const wins = way.wins();
     if (!way.open()) {
       tile.classList.add("locked");

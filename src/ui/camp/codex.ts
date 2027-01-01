@@ -26,6 +26,7 @@ import { BAG_IDS, BAGS, PLOY_IDS, PLOYS, type BagId, type PloyId } from "../../c
 import { BOONS, SECRETS, type SecretDef } from "../../content/secrets";
 import { stageEnemies } from "../../content/stageEnemies";
 import { STAGE_IDS, stageDef, type StageId } from "../../content/stages";
+import { TALES_NAME } from "../../content/tales";
 import { opensAfter, WEAPONS, type WeaponId } from "../../content/upgrades";
 import type { PloyTally } from "../../meta/ploys";
 import type { Progress } from "../../meta/Progress";
@@ -36,6 +37,7 @@ import { iconImage } from "../LoadoutBar";
 import { heading, need } from "./parts";
 import { fateExhibits } from "./fateShelf";
 import { riftExhibits } from "./riftShelf";
+import { taleExhibits } from "./taleShelf";
 import type { Exhibit, Shelf } from "./Showcase";
 
 /** The codex's books. */
@@ -237,6 +239,7 @@ function loreShelves(progress: Progress, portraits: PortraitSource): Shelf[] {
   const secrets = SECRETS.map((s) => secretTile(s, progress));
   const rifts = riftExhibits(progress, unknown);
   const fates = fateExhibits(progress, unknown);
+  const tales = taleExhibits(progress, portraits, unknown);
   return [
     { title: "天降異象", count: tally(omens), exhibits: omens },
     { title: "三十六計", count: tally(ploys), exhibits: ploys },
@@ -247,6 +250,7 @@ function loreShelves(progress: Progress, portraits: PortraitSource): Shelf[] {
     { title: "戰場秘密", count: tally(secrets), exhibits: secrets },
     { title: "異界裂縫", count: tally(rifts), exhibits: rifts },
     { title: "路上奇遇", count: tally(fates), exhibits: fates },
+    { title: TALES_NAME, count: tally(tales), exhibits: tales },
   ];
 }
 

@@ -93,6 +93,7 @@ export class Colossus implements Giant {
   private readonly carried = new Set<number>();
   private nextIn = 0;
   private landed = false;
+  private barred = false;
   private blows = 0;
   /** What a blow of share 1 takes off, and whether the one landing now is a spell. */
   private power = 0;
@@ -140,7 +141,7 @@ export class Colossus implements Giant {
 
   /** There are soldiers enough for it, or it is there (the button shows). */
   get possible(): boolean {
-    return this.enabled && (this.stands || this.host.army.living >= COLOSSUS.soldiers);
+    return this.enabled && !this.barred && (this.stands || this.host.army.living >= COLOSSUS.soldiers);
   }
 
   get ready(): boolean {
@@ -164,8 +165,9 @@ export class Colossus implements Giant {
     return best;
   }
 
-  /** A new run. */
-  reset(): void {
+  /** A new run; `barred` where nobody can call it (a hero's own story). */
+  reset(barred = false): void {
+    this.barred = barred;
     this.gauge = COLOSSUS.start;
     this.phase = "none";
     this.act = "none";

@@ -10,6 +10,7 @@ import { FESTIVALS, type FestivalId } from "../../content/festivals";
 import type { CampWalk } from "../../game/camp/CampWalk";
 import type { CampGrowth } from "../../game/camp/growth";
 import { bannerTexture } from "../bannerCloth";
+import { dropBones } from "../bones";
 import { clothTexture } from "../LegacyView";
 import { airsOf, Cheer, type Bits } from "./airs";
 import { COMMON_FIRE, firelight, Flames, flicker, ring, Rising, trodden } from "./fires";
@@ -353,7 +354,10 @@ export class CampView {
 
   private dismiss(key: string): void {
     const person = this.people.get(key);
-    if (person) this.group.remove(person.object);
+    if (person) {
+      this.group.remove(person.object);
+      dropBones(person.object);
+    }
     this.people.delete(key);
   }
 

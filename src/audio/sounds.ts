@@ -884,6 +884,323 @@ export const SOUNDS = {
     noise(v, { filter: "bandpass", freq: 2600, to: 600, q: 2, attack: 0.08, decay: 0.4, gain: 0.1 });
   }),
   arenaBreak: sfx(0.9, 3, 0.06, (v) => splinters(v, 9, 0.35, 0.2)),
+  // 英雄外傳: a page is turned; ten heroes, each with things of their own to hear.
+  taleBegin: sfx(2, 1, 0.5, (v) => {
+    for (const at of [0, 0.16])
+      noise(v, {
+        filter: "bandpass",
+        freq: 900,
+        to: 3400,
+        q: 0.9,
+        at,
+        attack: 0.07,
+        decay: 0.16,
+        gain: 0.16,
+      });
+    for (const [k, f] of [293.7, 440, 587.3].entries()) pluck(v, f, 0.4 + k * 0.17, 0.13);
+  }),
+  taleMedal: sfx(
+    1.3,
+    2,
+    0.2,
+    (v) => {
+      arpeggio(v, "triangle", [C5, G5, C6], 0.07, 0.5, 0.13);
+      tone(v, { type: "sine", freq: 2 * C6, at: 0.21, decay: 0.8, gain: 0.05 });
+    },
+    0,
+  ),
+  taleWon: sfx(
+    3.4,
+    1,
+    1,
+    (v) => {
+      tone(v, { type: "sine", freq: 98, to: 92, attack: 0.02, decay: 2.6, gain: 0.26 });
+      for (const [k, f] of [293.7, 392, 440, 587.3, 440, 587.3, 784].entries())
+        pluck(v, f, 0.1 + k * 0.2, 0.15);
+      arpeggio(v, "triangle", [587.3, 784, 1174.7], 0.05, 1.3, 0.07);
+      crackle(v, 10, 0.3, 1.6, 0.03);
+    },
+    0,
+  ),
+  taleLost: sfx(
+    2.6,
+    1,
+    1,
+    (v) => {
+      for (const [k, f] of [392, 349.2, 293.7, 196].entries()) pluck(v, f, k * 0.34, 0.13);
+      tone(v, { type: "sine", freq: 73, to: 55, attack: 0.1, decay: 1.9, gain: 0.2 });
+    },
+    0,
+  ),
+  cartAway: sfx(1.1, 2, 0.2, (v) => {
+    noise(v, { filter: "highpass", freq: 3200, decay: 0.03, gain: 0.16 });
+    for (let k = 0; k < 4; k++)
+      noise(v, { filter: "lowpass", freq: 320, at: 0.1 + k * 0.12, decay: 0.08, gain: 0.2 - 0.03 * k });
+    arpeggio(v, "sine", [E6, 2 * C6], 0.11, 0.4, 0.06);
+  }),
+  cartBitten: sfx(0.3, 3, 0.09, (v) => {
+    noise(v, { filter: "bandpass", freq: 1100, to: 500, q: 2.4, decay: 0.07, gain: 0.34 });
+    tone(v, { type: "triangle", freq: 210, to: 110, decay: 0.09, gain: 0.16 });
+  }),
+  cartLost: sfx(1.1, 2, 0.2, (v) => {
+    boom(v, 1, 0.5);
+    for (const [k, at] of [0, 0.07, 0.17, 0.32].entries())
+      noise(v, { filter: "bandpass", freq: 1500 - 260 * k, q: 2.6, at, decay: 0.09, gain: 0.34 - 0.05 * k });
+  }),
+  ropeCut: sfx(0.8, 2, 0.1, (v) => {
+    noise(v, { filter: "highpass", freq: 2600, decay: 0.05, gain: 0.26 });
+    tone(v, { type: "sawtooth", freq: 340, to: 80, decay: 0.4, gain: 0.16, lowpass: 1500 });
+    noise(v, { filter: "bandpass", freq: 1900, to: 700, q: 1.4, at: 0.03, decay: 0.24, gain: 0.13 });
+  }),
+  bridgeFalls: sfx(2.8, 1, 1, (v) => {
+    tone(v, { type: "sawtooth", freq: 96, to: 52, attack: 0.25, decay: 0.7, gain: 0.16, lowpass: 420 });
+    for (let k = 0; k < 7; k++)
+      noise(v, {
+        filter: "bandpass",
+        freq: 1700 - k * 150,
+        q: 2.4,
+        at: 0.16 + k * 0.1,
+        decay: 0.1,
+        gain: 0.3,
+      });
+    boom(v, 1.6, 0.7);
+    noise(v, { filter: "lowpass", freq: 1500, to: 220, at: 0.7, attack: 0.14, decay: 1.5, gain: 0.42 });
+  }),
+  lampFull: sfx(1.1, 2, 0.2, (v) => {
+    noise(v, { filter: "lowpass", freq: 300, to: 1300, attack: 0.1, decay: 0.3, gain: 0.24 });
+    for (const [k, f] of [G5, 2 * E5].entries())
+      tone(v, { type: "sine", freq: f, at: 0.1 + k * 0.12, decay: 0.7, gain: 0.1 });
+  }),
+  lampLow: sfx(0.7, 1, 0.9, (v) => {
+    for (const [k, f] of [392, 311.1].entries())
+      tone(v, { type: "triangle", freq: f, at: k * 0.16, decay: 0.3, gain: 0.15 });
+  }),
+  lampBitten: sfx(0.3, 2, 0.16, (v) => {
+    noise(v, { filter: "bandpass", freq: 3000, to: 1500, q: 2, decay: 0.1, gain: 0.15 });
+    tone(v, { type: "square", freq: 620, to: 410, decay: 0.06, gain: 0.04 });
+  }),
+  lampOut: sfx(1.5, 1, 0.3, (v) => {
+    noise(v, { filter: "bandpass", freq: 3600, to: 320, q: 0.8, attack: 0.02, decay: 0.9, gain: 0.26 });
+    tone(v, { type: "sine", freq: 220, to: 70, decay: 1, gain: 0.2 });
+  }),
+  duelLine: sfx(0.5, 2, 0.1, (v) => {
+    noise(v, { filter: "highpass", freq: 2600, to: 7000, attack: 0.05, decay: 0.16, gain: 0.1 });
+    tone(v, { type: "sine", freq: 2400, to: 3500, attack: 0.04, decay: 0.26, gain: 0.05 });
+  }),
+  duelFlash: sfx(0.5, 3, 0.06, (v) => {
+    noise(v, { filter: "bandpass", freq: 2400, to: 420, q: 1, decay: 0.16, gain: 0.34 });
+    tone(v, { type: "sine", freq: 3300, to: 2500, decay: 0.3, gain: 0.045 });
+  }),
+  duelOpen: sfx(0.9, 1, 0.2, (v) => {
+    for (const [k, f] of [2 * C6, 3 * C6].entries())
+      tone(v, { type: "sine", freq: f, at: k * 0.03, decay: 0.6, gain: 0.08 });
+    tone(v, { type: "triangle", freq: C6, decay: 0.3, gain: 0.08 });
+  }),
+  duelCut: sfx(1.5, 1, 0.2, (v) => {
+    noise(v, { filter: "highpass", freq: 1600, to: 5200, decay: 0.12, gain: 0.34 });
+    boom(v, 0.9, 0.55);
+    for (const f of [1244, 1865, 2960]) tone(v, { type: "sine", freq: f, at: 0.03, decay: 1, gain: 0.05 });
+    pluck(v, 146.8, 0.2, 0.16);
+  }),
+  duelWound: sfx(0.9, 1, 0.2, (v) => {
+    noise(v, { filter: "lowpass", freq: 900, to: 160, decay: 0.16, gain: 0.44 });
+    for (const at of [0.06, 0.34]) tone(v, { type: "sine", freq: 92, to: 46, at, decay: 0.2, gain: 0.4 });
+  }),
+  coalPicked: sfx(0.4, 3, 0.05, (v) => {
+    noise(v, { filter: "bandpass", freq: 2200, q: 3, decay: 0.04, gain: 0.2 });
+    tone(v, { type: "triangle", freq: 330, decay: 0.16, gain: 0.13 });
+    noise(v, { filter: "highpass", freq: 5200, at: 0.03, attack: 0.03, decay: 0.2, gain: 0.04 });
+  }),
+  coalThrown: sfx(0.7, 3, 0.07, (v) => {
+    noise(v, { filter: "lowpass", freq: 260, to: 1500, at: 0.12, attack: 0.08, decay: 0.28, gain: 0.3 });
+    crackle(v, 7, 0.14, 0.4, 0.12);
+  }),
+  // The hammer on the anvil: partials no string has, and the hall that answers.
+  forgeBlow: sfx(
+    2.2,
+    1,
+    0.4,
+    (v) => {
+      boom(v, 1.5, 0.8);
+      for (const [k, f] of [523, 837, 1381, 2094, 3190].entries())
+        tone(v, {
+          type: k === 0 ? "triangle" : "sine",
+          freq: f,
+          decay: 1.7 - 0.26 * k,
+          gain: 0.15 - 0.022 * k,
+        });
+      noise(v, { filter: "highpass", freq: 4200, decay: 0.06, gain: 0.26 });
+      crackle(v, 16, 0.06, 0.9, 0.1);
+    },
+    0.02,
+  ),
+  forgeDoused: sfx(0.8, 2, 0.16, (v) =>
+    noise(v, { filter: "highpass", freq: 3000, to: 1400, attack: 0.02, decay: 0.5, gain: 0.15 }),
+  ),
+  forgeCold: sfx(2.2, 1, 0.5, (v) => {
+    noise(v, { filter: "bandpass", freq: 3800, to: 400, q: 0.6, attack: 0.04, decay: 1.5, gain: 0.34 });
+    tone(v, { type: "triangle", freq: 196, to: 82, decay: 1.2, gain: 0.2 });
+  }),
+  fireJoined: sfx(1.9, 1, 0.3, (v) => {
+    noise(v, { filter: "lowpass", freq: 240, to: 1700, attack: 0.16, decay: 0.5, gain: 0.34 });
+    crackle(v, 14, 0.2, 1, 0.1);
+    throng(v, 150, 196, 0.12, 0.5, 0.09);
+    for (const [k, f] of [293.7, 440].entries()) pluck(v, f, 0.3 + 0.16 * k, 0.12);
+  }),
+  graveOpens: sfx(1.4, 3, 0.12, (v) => {
+    noise(v, { filter: "lowpass", freq: 420, to: 180, attack: 0.1, decay: 0.34, gain: 0.34 });
+    for (const [k, f] of [233, 277.2, 349.2].entries())
+      tone(v, {
+        type: "sine",
+        freq: f,
+        to: f * 1.5,
+        at: 0.08 + 0.04 * k,
+        attack: 0.25,
+        decay: 0.7,
+        gain: 0.07,
+      });
+  }),
+  gateStruck: sfx(0.5, 2, 0.17, (v) => {
+    tone(v, { type: "sine", freq: 116, to: 58, decay: 0.2, gain: 0.34 });
+    noise(v, { filter: "bandpass", freq: 620, q: 1.6, decay: 0.08, gain: 0.2 });
+  }),
+  gateFalls: sfx(2.6, 1, 1, (v) => {
+    boom(v, 2.2, 0.9);
+    for (let k = 0; k < 6; k++)
+      noise(v, { filter: "bandpass", freq: 1500 - 170 * k, q: 2, at: 0.1 * k, decay: 0.13, gain: 0.32 });
+    throng(v, 116, 78, 0.5, 1.4, 0.08);
+  }),
+  wagerWon: sfx(
+    1,
+    1,
+    0.3,
+    (v) => {
+      for (let k = 0; k < 5; k++)
+        tone(v, { type: "sine", freq: 2600 + Math.random() * 1700, at: k * 0.05, decay: 0.12, gain: 0.06 });
+      arpeggio(v, "triangle", [392, 493.9, 587.3], 0.08, 0.4, 0.13);
+    },
+    0.02,
+  ),
+  wagerLoss: sfx(0.5, 2, 0.14, (v) => {
+    for (let k = 0; k < 4; k++)
+      tone(v, { type: "sine", freq: 3100 - k * 420, at: k * 0.045, decay: 0.1, gain: 0.06 });
+    tone(v, { type: "triangle", freq: 260, to: 150, decay: 0.16, gain: 0.12 });
+  }),
+  wagerPlates: sfx(1.1, 1, 0.5, (v) => {
+    for (let k = 0; k < 8; k++)
+      noise(v, {
+        filter: "bandpass",
+        freq: 1300 + Math.random() * 900,
+        q: 4,
+        at: k * 0.05 + Math.random() * 0.02,
+        decay: 0.03,
+        gain: 0.26,
+      });
+    tone(v, { type: "sine", freq: G5, at: 0.44, decay: 0.5, gain: 0.12 });
+  }),
+  wagerTaken: sfx(
+    1.9,
+    1,
+    0.5,
+    (v) => {
+      for (let k = 0; k < 16; k++)
+        tone(v, {
+          type: "sine",
+          freq: 2300 + Math.random() * 2400,
+          at: 0.05 * k + Math.random() * 0.03,
+          decay: 0.16,
+          gain: 0.05,
+        });
+      arpeggio(v, "triangle", [392, 493.9, 587.3, 784], 0.09, 0.7, 0.13);
+    },
+    0.02,
+  ),
+  sparkStamped: sfx(0.24, 1, 0.24, (v) =>
+    noise(v, { filter: "bandpass", freq: 900, to: 500, q: 1.2, decay: 0.1, gain: 0.16 }),
+  ),
+  sparkOut: sfx(1.1, 1, 0.3, (v) => {
+    noise(v, { filter: "highpass", freq: 4200, to: 1100, decay: 0.55, gain: 0.2 });
+    tone(v, { type: "triangle", freq: 330, to: 147, decay: 0.6, gain: 0.16 });
+  }),
+  sparkLit: sfx(0.9, 1, 0.3, (v) => {
+    noise(v, { filter: "highpass", freq: 2400, to: 6000, attack: 0.09, decay: 0.4, gain: 0.22 });
+    crackle(v, 9, 0.1, 0.5, 0.14);
+    tone(v, { type: "triangle", freq: 294, to: 587, attack: 0.05, decay: 0.3, gain: 0.1 });
+  }),
+  trailKeg: sfx(0.9, 3, 0.08, (v) => {
+    boom(v, 1.4, 0.95);
+    crackle(v, 8, 0.1, 0.5, 0.12);
+  }),
+  fuseEnd: sfx(3.2, 1, 1, (v) => {
+    boom(v, 3, 1.1);
+    for (const at of [0.18, 0.4, 0.66])
+      noise(v, { filter: "lowpass", freq: 900, to: 120, at, decay: 0.5, gain: 0.34 });
+    crackle(v, 26, 0.3, 2, 0.12);
+  }),
+  petalStep: sfx(
+    1,
+    4,
+    0.05,
+    (v) => {
+      pluck(v, 392, 0, 0.17);
+      noise(v, { filter: "highpass", freq: 3600, attack: 0.02, decay: 0.09, gain: 0.05 });
+    },
+    0,
+  ),
+  petalMissed: sfx(
+    0.5,
+    1,
+    0.1,
+    (v) => {
+      tone(v, { type: "triangle", freq: 147, to: 131, decay: 0.24, gain: 0.14, lowpass: 700 });
+      noise(v, { filter: "lowpass", freq: 700, decay: 0.08, gain: 0.12 });
+    },
+    0,
+  ),
+  petalRing: sfx(
+    1.2,
+    1,
+    0.3,
+    (v) => {
+      noise(v, { filter: "bandpass", freq: 500, to: 2600, q: 1, attack: 0.05, decay: 0.3, gain: 0.26 });
+      arpeggio(v, "triangle", [784, 1174.7, 1568], 0.05, 0.6, 0.08);
+    },
+    0,
+  ),
+  // Five stones, five notes (feel/taleResponses tunes this one to them).
+  stoneTone: sfx(
+    1.9,
+    4,
+    0.08,
+    (v) => {
+      tone(v, { type: "sine", freq: 392, attack: 0.01, decay: 1.5, gain: 0.2 });
+      tone(v, { type: "triangle", freq: 784, attack: 0.01, decay: 0.9, gain: 0.07 });
+      tone(v, { type: "sine", freq: 1183, decay: 0.3, gain: 0.05 });
+    },
+    0,
+  ),
+  stoneWrong: sfx(
+    0.9,
+    1,
+    0.3,
+    (v) => {
+      for (const f of [155.6, 164.8])
+        tone(v, { type: "sawtooth", freq: f, to: f * 0.84, decay: 0.55, gain: 0.1, lowpass: 900 });
+      noise(v, { filter: "lowpass", freq: 500, decay: 0.14, gain: 0.2 });
+    },
+    0,
+  ),
+  tuneDone: sfx(
+    2.6,
+    1,
+    0.5,
+    (v) => {
+      for (const [k, f] of [392, 440, 493.9, 587.3, 659.3, 784].entries()) pluck(v, f, k * 0.09, 0.13);
+      for (const f of [392, 587.3, 784])
+        tone(v, { type: "sine", freq: f, at: 0.6, attack: 0.08, decay: 1.5, gain: 0.07 });
+    },
+    0,
+  ),
   // 換你當魔王: the ground breathes in and bursts; a watchman's clapper and gong tell the hours of the night.
   thronePool: sfx(0.9, 3, 0.07, (v) => {
     tone(v, { type: "sine", freq: 62, to: 128, attack: 0.25, decay: 0.5, gain: 0.24 });
