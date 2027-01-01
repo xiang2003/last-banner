@@ -20,11 +20,12 @@ export function drawMirrored(
   for (const child of hidden) child.visible = false;
   // (The world is turned over, not the eye: faces keep their front, and light falls from where it should.)
   scene.scale.y = -1;
+  const signs = camera.layers.isEnabled(SIGN_LAYER);
   camera.layers.disable(SIGN_LAYER);
   turned?.(true);
   renderer.render(scene, camera);
   turned?.(false);
-  camera.layers.enable(SIGN_LAYER);
+  if (signs) camera.layers.enable(SIGN_LAYER);
   scene.scale.y = 1;
   for (const child of hidden) child.visible = true;
   // A background would be painted over what is there already.

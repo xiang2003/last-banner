@@ -48,6 +48,22 @@ describe("follow camera viewport", () => {
     expect(follow.camera).toMatchObject({ top, right });
   });
 
+  it("stays where it is held and comes as near, and is back with the hero afterwards", () => {
+    const follow = camera();
+    follow.setViewport(480, 270);
+    const at = new THREE.Vector3(3, 0, 2);
+    follow.snapTo(at);
+    const before = { ...follow.sight };
+    const where = follow.camera.position.clone();
+    follow.hold({ x: 5, z: -1, zoom: 0.5 });
+    follow.update({ x: 40, z: 40 }, 0);
+    expect(follow.sight).toEqual({ x: 5, z: -1, metres: before.metres / 2, flat: before.flat });
+    expect(follow.camera.position.x).toBeCloseTo(5, 1);
+    follow.hold(null);
+    expect(follow.sight).toEqual(before);
+    expect(follow.camera.position.distanceTo(where)).toBeLessThan(0.001);
+  });
+
   it("fits the real window once it has a size", () => {
     const follow = camera();
     follow.setViewport(0, 0);

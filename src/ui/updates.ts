@@ -11,6 +11,7 @@ import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../content/icons";
 import { LETTER_ICON } from "../content/letterIcons";
 import { YARD_ICON } from "../content/yardIcons";
+import { CAMERA_ICON } from "../content/photoIcons";
 import { BEAST_ART } from "../content/lands/forest/beasts";
 import { SEASON_TREE } from "../content/lands/forest/icon";
 import { BRAZIER, SNOW_PEAK } from "../content/lands/frost/icon";
@@ -45,6 +46,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.16.0",
+    date: "2027-01-02",
+    name: "留影",
+    news: [
+      { art: CAMERA_ICON, text: "暫停時按「留影」，時間停住、自己取景" },
+      { art: MENU_ICONS.scroll, text: "拍下來是一張大圖，血條和按鈕不入鏡" },
+      { art: REPLAY_ICONS.reel, text: "看重演時也能拍，挑最華麗的一刻" },
+    ],
+  },
   {
     version: "2.15.0",
     date: "2027-01-02",

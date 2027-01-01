@@ -1,4 +1,6 @@
 import type { Session } from "../game/Session";
+import { CAMERA_ICON } from "../content/photoIcons";
+import { artImage } from "./art";
 import { button, el, keyLabel } from "./dom";
 import type { Bounty } from "../content/bounties";
 import type { PortraitSource } from "../render/Portraits";
@@ -28,6 +30,8 @@ export class PauseMenu {
   enabled = false;
   /** Leave the run for the camp (the run is booked as a loss). */
   onRetreat?: () => void;
+  /** 留影: the panel makes room for a camera. */
+  onPhoto?: () => void;
 
   constructor(
     private readonly parent: HTMLElement,
@@ -81,6 +85,8 @@ export class PauseMenu {
 
     const ways = el(this.panel, "div", "ui-pause-ways");
     button(ways, "menu-button primary", "繼續", () => this.close());
+    const photo = button(ways, "menu-button", "留影", () => this.onPhoto?.(), "P");
+    photo.prepend(artImage(CAMERA_ICON, "chip-icon"));
     this.leave = button(ways, "menu-button danger", "", () => {
       this.close();
       this.onRetreat?.();
@@ -88,8 +94,11 @@ export class PauseMenu {
     el(this.panel, "div", "ui-modal-hint key", "Esc 也可以繼續");
 
     window.addEventListener("keydown", (e) => {
+      // (Somebody is taking a picture: the keys are theirs.)
+      if (this.parent.classList.contains("posing")) return;
       if (e.code === "Escape") this.toggle();
       else if (e.code === "KeyM") this.toggleMute();
+      else if (e.code === "KeyP" && this.open) this.onPhoto?.();
     });
     this.render();
   }

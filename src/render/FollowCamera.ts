@@ -12,6 +12,13 @@ export interface Sight {
   flat: number;
 }
 
+/** 留影: the camera stands over (`x`, `z`) and has `zoom` times as much in the picture as otherwise. */
+export interface Pose {
+  x: number;
+  z: number;
+  zoom: number;
+}
+
 /**
  * Fixed-angle orthographic camera that eases toward a target. The camera itself is snapped to the
  * pixel grid so the static world does not shimmer as it scrolls; moving units stay sub-pixel.
@@ -36,6 +43,8 @@ export class FollowCamera {
   /** It has come so much closer to somebody, and what the picture shows when it is there (m). */
   private near = 0;
   private closeUp: { tall: number; across: number } | null = null;
+  /** Somebody holds it just so (null: it follows). */
+  private held: Pose | null = null;
   private width = 16;
   private height = 9;
   private shakeX = 0;
@@ -84,6 +93,16 @@ export class FollowCamera {
     this.setViewport(this.width, this.height);
   }
 
+  /** Stay as `pose` says, whoever moves; without one go on from where it was. */
+  hold(pose: Pose | null): void {
+    this.held = pose;
+    // (What only tells the player something is not in a picture.)
+    if (pose) this.camera.layers.disable(SIGN_LAYER);
+    else this.camera.layers.enable(SIGN_LAYER);
+    this.setViewport(this.width, this.height);
+    this.apply();
+  }
+
   setViewport(rawWidth: number, rawHeight: number): void {
     // A viewport with no size must not put NaN into the projection.
     const width = (this.width = atLeastOne(rawWidth));
@@ -102,6 +121,7 @@ export class FollowCamera {
       const there = Math.min(this.viewHeight, Math.max(tall, (across * height) / width));
       this.viewHeight += (there - this.viewHeight) * THREE.MathUtils.smoothstep(this.near, 0, 1);
     }
+    this.viewHeight *= this.held?.zoom ?? 1;
     const halfH = this.viewHeight / 2;
     const halfW = (halfH * width) / height;
     this.camera.left = -halfW;
@@ -125,7 +145,7 @@ export class FollowCamera {
   }
 
   get sight(): Sight {
-    const { x, z } = this.focus;
+    const { x, z } = this.held ?? this.focus;
     return { x, z, metres: this.viewHeight, flat: this.sinPitch };
   }
 
@@ -145,8 +165,9 @@ export class FollowCamera {
     const upp = this.unitsPerPixel;
     // Screen-right is world +X; screen-up on the ground plane is world -Z scaled by sin(pitch).
     // Shake moves the camera by whole pixels, so the shaken picture stays on the pixel grid.
-    const px = this.focus.x / upp;
-    const py = (-this.focus.z * this.sinPitch) / upp;
+    const { x: atX, z: atZ } = this.held ?? this.focus;
+    const px = atX / upp;
+    const py = (-atZ * this.sinPitch) / upp;
     const x = (Math.round(px) - this.shakeX) * upp;
     const screenUp = (Math.round(py) + this.shakeY) * upp;
     // The camera sits short of its focus by the rounding; the picture moves the other way.

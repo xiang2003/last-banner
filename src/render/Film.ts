@@ -33,6 +33,39 @@ const KINDS = [
 export const filmScale = (width: number, height: number): number =>
   Math.min(MOST, Math.max(1, Math.floor(Math.sqrt(LARGEST / Math.max(1, width * height)))));
 
+/** A picture of its own may be larger: so many pixels of it across one of the game, as long as it stays below this (px). */
+const STILL = { most: 6, largest: 3840 * 2160 };
+
+/** 留影: one picture of `seen` game pixels, made of `layers` as `Film.add` does; without `titles` no word is on it. */
+export function snapshot(
+  layers: readonly HTMLCanvasElement[],
+  corner: Readonly<{ x: number; y: number }>,
+  { width, height }: Readonly<{ width: number; height: number }>,
+  titles: Titles | null,
+): HTMLCanvasElement {
+  const fits = Math.floor(Math.sqrt(STILL.largest / Math.max(1, width * height)));
+  const scale = Math.min(STILL.most, Math.max(1, fits));
+  const canvas = document.createElement("canvas");
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const c = canvas.getContext("2d")!;
+  lay(c, layers, corner, scale);
+  if (titles) letter(c, canvas.width, canvas.height, titles);
+  return canvas;
+}
+
+/** `layers` one over the other, every pixel of them `scale` across. */
+function lay(
+  c: CanvasRenderingContext2D,
+  layers: readonly HTMLCanvasElement[],
+  corner: Readonly<{ x: number; y: number }>,
+  scale: number,
+): void {
+  c.imageSmoothingEnabled = false;
+  const [x, y] = [Math.round(corner.x * scale), Math.round(corner.y * scale)];
+  for (const layer of layers) c.drawImage(layer, x, y, layer.width * scale, layer.height * scale);
+}
+
 /**
  * 存成影片: what is drawn while it runs, with the sounds to it, as a file. The picture is the game's own pixels
  * made larger, with a line below that says who is fighting; nothing of the buttons is on it.
@@ -108,10 +141,7 @@ export class Film {
     if (recorder.state === "paused") recorder.resume();
     this.seconds += dt;
     const c = canvas.getContext("2d")!;
-    c.imageSmoothingEnabled = false;
-    const { scale } = this;
-    const [x, y] = [Math.round(corner.x * scale), Math.round(corner.y * scale)];
-    for (const layer of layers) c.drawImage(layer, x, y, layer.width * scale, layer.height * scale);
+    lay(c, layers, corner, this.scale);
     letter(c, canvas.width, canvas.height, titles);
   }
 
