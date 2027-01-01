@@ -47,6 +47,15 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "2.16.1",
+    date: "2027-01-02",
+    name: "輕裝",
+    news: [
+      { art: HUD_ICONS.heart, text: "逛過所有戰場後，每格繪圖的計算少了四成" },
+      { art: CAMERA_ICON, text: "畫面完全一樣，只是更省力" },
+    ],
+  },
+  {
     version: "2.16.0",
     date: "2027-01-02",
     name: "留影",
