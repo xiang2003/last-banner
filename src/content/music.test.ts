@@ -9,15 +9,20 @@ import {
   type CompiledSong,
 } from "../audio/music/compile";
 import { trackSong } from "../audio/music/Music";
-import { SONGS, songFor } from "./music";
+import { HERO_IDS } from "./heroes";
+import { SONG_IDS, SONGS, songFor, type Song } from "./music";
+import { CHAPTERS, SHEETS } from "./songs/book";
+import { WORLD_SONGS } from "./songs/worlds";
 import { STAGE_IDS } from "./stages";
 
 const mod12 = (n: number): number => ((n % 12) + 12) % 12;
-const BATTLES = Object.keys(SONGS).filter((id) => id !== "camp");
-const ENDINGS = BATTLES.flatMap((id) => [
-  [`${id} victory`, trackSong("victory", id)] as const,
-  [`${id} defeat`, trackSong("defeat", id)] as const,
-]);
+const ENDINGS = [
+  ...[...STAGE_IDS, "arena", "throne"].flatMap((id) => [
+    [`${id} victory`, trackSong("victory", id)] as const,
+    [`${id} defeat`, trackSong("defeat", id)] as const,
+  ]),
+  ...HERO_IDS.map((id) => [`victory of the ${id}`, trackSong("victory", "graveyard", id)] as const),
+];
 const ALL: (readonly [string, CompiledSong])[] = [
   ...Object.entries(SONGS).map(([id, song]) => [id, compileSong(song)] as const),
   ...ENDINGS,
@@ -53,6 +58,15 @@ describe("score notation", () => {
   });
 });
 
+/** What the bells of `song` play, bar by bar. */
+const bells = (song: Song) =>
+  song.parts
+    .find(({ voice }) => voice === "bell")!
+    .bars.slice(0, 2)
+    .flat();
+/** A note in passing, whichever: it goes up in a tune and in its reflection. */
+const plain = (bar: string) => bar.replaceAll(/[a-i]/g, "~");
+
 describe("the songs", () => {
   it("every battlefield has one of its own, and an unknown one still gets music", () => {
     for (const id of [...STAGE_IDS, "arena"]) expect(Object.hasOwn(SONGS, id)).toBe(true);
@@ -62,8 +76,7 @@ describe("the songs", () => {
   });
 
   it("the battlefields differ in key, scale and tempo", () => {
-    // (A land without a song of its own borrows one.)
-    const battles = [...new Set(Object.values(SONGS))].filter((song) => song !== SONGS.camp);
+    const battles = [...STAGE_IDS, "arena" as const].map((id) => SONGS[id]);
     // There are only six scales.
     const scales = Object.keys(SCALES).length;
     for (const [key, least] of [
@@ -144,6 +157,58 @@ describe("the songs", () => {
         .map(({ part }) => part.kind);
       expect(kinds).toContain("chord");
       expect(kinds).toContain("bass");
+    }
+  });
+
+  it("no two are in the same key at the same pace", () => {
+    const seen = Object.values(SONGS).map(({ root, mode, bpm }) => `${root % 12} ${mode} ${bpm}`);
+    expect(new Set(seen).size).toBe(seen.length);
+  });
+
+  it.each(SONG_IDS)("%s: its tunes can be sung: no leap wider than an octave", (id) => {
+    const { main, final, parts } = compileSong(SONGS[id]);
+    for (const p of parts) {
+      // (A tune is as long as a phrase; what is shorter is a figure of the band.)
+      if (p.part.kind !== "notes" || p.part.bars[0].length !== BARS_PER_PHRASE) continue;
+      for (const phrase of [...main.phrases, ...(final?.phrases ?? [])]) {
+        for (const bars of p.bars) {
+          const line = bars.flatMap((bar, k) =>
+            bar.flatMap((s) => (s ? [pitchOf(p, phrase[k], s.tone, s.passing)] : [])),
+          );
+          for (let k = 1; k < line.length; k++)
+            expect(Math.abs(line[k] - line[k - 1])).toBeLessThanOrEqual(12);
+        }
+      }
+    }
+  });
+
+  it.each(Object.keys(WORLD_SONGS) as (keyof typeof WORLD_SONGS)[])(
+    "%s: every star brings another voice",
+    (id) => {
+      const voices = [0, 1, 2, 3].map(
+        (heat) => WORLD_SONGS[id].parts.filter((p) => p.heat[0] <= heat && heat <= p.heat[1]).length,
+      );
+      for (let k = 1; k < 4; k++) expect(voices[k]).toBeGreaterThan(voices[k - 1]);
+    },
+  );
+
+  it("the king of the night hears the first battlefield's tune upside down", () => {
+    const turned = bells(SONGS.graveyard).map((bar) =>
+      bar.replaceAll(/\d/g, (tone) => String(4 - Number(tone))),
+    );
+    expect(bells(SONGS.throne).map(plain)).toEqual(turned.map(plain));
+  });
+});
+
+describe("曲譜", () => {
+  it("has a sheet with a name of its own for every song, in one chapter", () => {
+    expect(Object.keys(SHEETS).toSorted()).toEqual(SONG_IDS.toSorted());
+    expect(CHAPTERS.flatMap(({ songs }) => songs).toSorted()).toEqual(SONG_IDS.toSorted());
+    const sheets = Object.values(SHEETS);
+    expect(new Set(sheets.map(({ name }) => name)).size).toBe(sheets.length);
+    for (const { name, note } of sheets) {
+      expect(name.length).toBeLessThanOrEqual(6);
+      expect(note.length).toBeLessThanOrEqual(22);
     }
   });
 });

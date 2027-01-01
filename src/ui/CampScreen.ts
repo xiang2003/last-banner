@@ -14,6 +14,7 @@ import { achievementShelves } from "./camp/feats";
 import { records } from "./camp/records";
 import { wall } from "./camp/wall";
 import { seasonShelves } from "./camp/seasons";
+import { songShelves, type Player } from "./camp/songbook";
 import { SaveBox } from "./camp/SaveBox";
 import { armoryShelves, unlockShelves } from "./camp/shop";
 import { Showcase, type Shelf } from "./camp/Showcase";
@@ -84,6 +85,8 @@ export class CampScreen {
       watch: (tape: KeptTape) => void;
       /** 藏卷: put the kept scrolls in their row; whether there are any. */
       scrolls: (row: HTMLElement) => Promise<boolean>;
+      /** 曲譜: what plays while one leafs through it. */
+      songs: Player;
       /** Take a festival's gift: what it was (null: there is none). */
       gift: () => string | null;
       /** Something was bought, made or brought from elsewhere. */
@@ -297,6 +300,7 @@ export class CampScreen {
 
   hide(): void {
     this.root.style.display = "none";
+    this.actions.songs.play(null);
   }
 
   private start(): void {
@@ -334,13 +338,16 @@ export class CampScreen {
     if (this.tab === "unlocks") return unlockShelves(this.shop);
     if (this.tab === "achievements") return achievementShelves(this.progress, this.portraits);
     if (this.tab === "codex")
-      return this.book === "seasons"
-        ? seasonShelves(this.shop)
-        : codexShelves(this.book, this.progress, this.portraits);
+      return this.book === "songs"
+        ? songShelves(this.shop, this.actions.songs, this.portraits)
+        : this.book === "seasons"
+          ? seasonShelves(this.shop)
+          : codexShelves(this.book, this.progress, this.portraits);
     return null;
   }
 
   private render(): void {
+    if (this.shelfKey !== "codex:songs") this.actions.songs.play(null);
     this.merit.textContent = this.progress.data.merit.toLocaleString("en-US");
     this.actions.changed();
     this.root.classList.toggle("walking", this.tab === null);

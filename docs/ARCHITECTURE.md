@@ -484,19 +484,23 @@ pixelfx 是側面視角、畫在所有東西上面，所以只留給稀有時刻
 ### 配樂（`audio/music/`、`content/music.ts`）
 
 ```
-content/music.ts   樂譜（資料）：每個戰場一首 Song，加上擂台、營地與勝利、戰敗
+content/music.ts   樂譜（資料）：每個戰場一首 Song，加上擂台、營地與勝利、戰敗；SONGS 收齊所有的曲子
+content/songs/     worlds.ts 異界、places.ts 寶座／通天塔／賭坊／奇遇、heroes.ts 英雄主題；book.ts 是曲譜的曲名與說明
 compile.ts         把文字記譜轉成查表（和弦、音高、每一步的起音）；格式錯誤會丟例外，測試抓得到
 mood.ts            Mood：經過時間、敵人數、精英／首領 → 戰況 0–5（有遲滯）；trackFor：畫面與狀態 → 哪一首
 Sequencer.ts       在音訊時鐘上一步一步走；升溫在下一小節、降溫在樂句結尾。純邏輯，不碰 Web Audio
+page.ts            樂譜的一頁：現在這四小節、這個戰況下會奏的所有音（和 Sequencer 用同一個 strikes）
 instruments.ts     樂器：每個音 1–2 個振盪器（音色在 PeriodicWave 裡）加一個包絡，頭尾都從 0 開始
 Music.ts           把音符變成節點：每首一個 Deck（聲道、回音），換曲淡接、壓低、同時發聲上限
 ```
 
-- **新戰場的曲子**：在 `SONGS` 加一筆（鍵是 stage id），記譜法寫在檔頭。沒有的話借用墓園的。
+- **新戰場的曲子**：在 `SONGS` 加一筆（鍵是 `SongId`：戰場、異界、英雄的 id，或 `throne`、`tower`、`den`、`fate`、`arena`、`camp`），記譜法寫在檔頭；再到 `songs/book.ts` 寫曲名。新的異界或英雄少了曲子，型別檢查就會擋下來。
+- **哪一首、多熱**由 `main.ts` 的 `songOfRun`（一局之內）與 `songOfMenu`（選單與營地）決定；`Music` 只管把它放出來。戰鬥中從一首換到另一首時記得離開的小節，回來從下一個樂句接上；同一首在選單與戰鬥之間不重來。
+- **樂譜不在規則的指紋裡**：`src/game` 不可以匯入 `content/music.ts`，否則每加一首曲子，玩家留著的重演就會作廢。
 - **排程**：由遊戲迴圈每幀呼叫 `music.update()`，把 0.4 秒內要開始的音交給音訊時鐘；大多數的幀只比較兩個數字。卡頓超過這個長度時跳過漏掉的音，不會一次補播。
 - **亂數**只用 `Math.random`，不碰一局的亂數串流。
 - **匯流排**：music（−13 dB × 音樂音量）→ 與音效共用的 master → 壓縮器。
-- **試聽與量測**：開發伺服器的 `/music-preview.html` 可以逐一試聽每首、每個戰況；該頁主控台的 `musicLab.render([{ at: 0, stage: "swamp", heat: 5 }], 30)` 用同一個引擎離線渲染，回傳峰值、RMS、靜音長度、最大取樣跳動、頻譜與節點數。這頁不進正式建置。
+- **試聽與量測**：開發伺服器的 `/music-preview.html` 可以逐一試聽每首、每個戰況；該頁主控台的 `musicLab.render([{ at: 0, place: "swamp", heat: 5 }], 30)` 用同一個引擎離線渲染，回傳峰值、RMS、靜音長度、最大取樣跳動、頻譜與節點數。這頁不進正式建置。
 
 ## 新的土地（`content/lands/`、`content/coming.ts`）
 

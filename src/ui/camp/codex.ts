@@ -10,6 +10,7 @@ import {
 import { COLOSSI, COLOSSUS_IDS } from "../../content/colossi";
 import { ENEMIES, type EnemyBehavior, type EnemyDef, type EnemyId } from "../../content/enemies";
 import { EVOLUTIONS, formInfo, formsOf, type FormId } from "../../content/evolutions";
+import { HARP_ICON } from "../../content/harpist";
 import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../../content/icons";
 import { PASSIVE_ICONS, WEAPON_ICONS } from "../../content/loadoutIcons";
 import { MENU_ICONS } from "../../content/menuIcons";
@@ -38,18 +39,19 @@ import { riftExhibits } from "./riftShelf";
 import type { Exhibit, Shelf } from "./Showcase";
 
 /** The codex's books. */
-export type BookId = "enemies" | "soldiers" | "forms" | "lore" | "seasons";
+export type BookId = "enemies" | "soldiers" | "forms" | "lore" | "seasons" | "songs";
 export const BOOKS: readonly { id: BookId; name: string; art: PixelArt }[] = [
   { id: "enemies", name: "敵人", art: HUD_ICONS.skull },
   { id: "soldiers", name: "兵種", art: SYNERGY_ICONS.guardian },
   { id: "forms", name: "武器型態", art: WEAPON_ICONS.arcane },
   { id: "lore", name: "奇聞", art: OMEN_ICONS.eclipse },
   { id: "seasons", name: "時節", art: FESTIVAL_ICONS.lanterns },
+  { id: "songs", name: "曲譜", art: HARP_ICON },
 ];
 
-/** (時節 is in seasons.ts: there is something to do in that one.) */
+/** (時節 is in seasons.ts and 曲譜 in songbook.ts: there is something to do in those.) */
 export function codexShelves(
-  book: Exclude<BookId, "seasons">,
+  book: Exclude<BookId, "seasons" | "songs">,
   progress: Progress,
   portraits: PortraitSource,
 ): Shelf[] {

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { CONFIG } from "./config";
 import { tuneHarp } from "./audio/harpKey";
 import { Mood, trackFor } from "./audio/music/mood";
+import type { Heat, SongId } from "./content/music";
 import { Music } from "./audio/music/Music";
 import { Sfx } from "./audio/Sfx";
 import { GameAssets, type RunNeeds } from "./assets/GameAssets";
@@ -258,6 +259,12 @@ function fieldName(
 ) {
   return march ? "遠征" : arena ? "鏡中擂台" : throne ? THRONE_NAME : STAGES[stage].name;
 }
+
+/** 曲譜: a song that has played so long has been heard (s); and while one listens it gets warmer every so often (s). */
+const HEARD = 4;
+/** In the menus, how long a song has to be asked for before it starts (s). */
+const SETTLES = 0.3;
+const WARMS = 14;
 
 /** How long the line about the keys stays when a run begins (s). */
 const HINT_SECONDS = 20;
@@ -1205,6 +1212,16 @@ async function main(): Promise<void> {
     board,
     sfx,
   );
+  /** 曲譜: the song somebody in the camp wants to hear, and for how long it has played (s). */
+  const jukebox = {
+    song: null as SongId | null,
+    since: 0,
+    play(id: SongId | null) {
+      this.song = id;
+      this.since = 0;
+    },
+    reading: () => music.reading(),
+  };
   const camp = new CampScreen(
     app,
     progress,
@@ -1226,6 +1243,7 @@ async function main(): Promise<void> {
         scrollRow(row, kept, portraits, (scroll) => void unpackTale(scroll).then(unroll));
         return kept.length > 0;
       },
+      songs: jukebox,
       gift: () => campground.takeGift(),
       changed: () => {
         campground.grow();
@@ -1579,8 +1597,9 @@ async function main(): Promise<void> {
   void keepOffline();
 
   let bakeClock = 0;
-  /** Tell the music how the fight goes (cheap: it acts only when something is due). */
-  const updateMusic = (simDt: number) => {
+  /** Where a run is, as far as the music goes, and how hot it is there. */
+  const songOfRun = (simDt: number): [SongId, Heat] => {
+    const { rift, tower, arena, throne, march, stageId } = session;
     const playing = session.state === "playing";
     const heat = mood.update(playing ? simDt : 0, {
       elapsed: session.elapsed,
@@ -1588,11 +1607,46 @@ async function main(): Promise<void> {
       alive: swarm.alive,
       foe: session.foe(),
     });
-    const duck = mode === "run" && (pause.paused || shows.still || session.state === "levelup");
-    const hush = mode === "run" && session.rift.inside && session.rift.def.hush === true;
-    const song = session.arena.inside ? "arena" : session.stageId;
-    music.update(trackFor(mode === "run", session.state), song, heat, duck, hush);
-    tuneHarp(song);
+    if (throne.on) return ["throne", heat];
+    // (Every star brings another voice.)
+    if (rift.inside && rift.id !== "drums") return [rift.id, rift.stars as Heat];
+    if (arena.inside) return ["arena", heat];
+    if (tower.inside) return ["tower", tower.fighting ? heat : 1];
+    return march.fates.now ? ["fate", 0] : [stageId, heat];
+  };
+  /** What is asked for, and for how long (s); and what plays. */
+  let asked: { song: SongId; since: number } = { song: "camp", since: 0 };
+  let playing: SongId = "camp";
+  /** And outside of one: whoever is being looked at has a song, and so has every land on the map. */
+  const songOfMenu = (dt: number): [SongId, Heat] => {
+    // (What plays on the way there goes on until one has arrived.)
+    if (mode === "loading") return [playing, 0];
+    if (den.visible) return ["den", den.playing ? 2 : 0];
+    if (mode === "heroes") return [shownHero, 0];
+    // (遠征 goes through all of them: there the road has one.)
+    if (mode === "stages") return [stages.place === "march" ? "fate" : (stages.place as SongId), 0];
+    if (!jukebox.song) return [progress.tune, 0];
+    // (Left playing, it warms up as in a fight.)
+    jukebox.since += dt;
+    return [jukebox.song, Math.min(5, Math.floor(jukebox.since / WARMS)) as Heat];
+  };
+  /** Tell the music how things go (cheap: it acts only when something is due). */
+  const updateMusic = (simDt: number, dt: number) => {
+    const inRun = mode === "run";
+    const [song, heat] = inRun ? songOfRun(simDt) : songOfMenu(dt);
+    const track = trackFor(inRun, session.state);
+    const duck = inRun && (pause.paused || shows.still || session.state === "levelup");
+    const hush = inRun && session.rift.inside && session.rift.def.hush === true;
+    // (The night is the boss's: whoever lost it gets no line in his fanfare.)
+    music.hero = session.throne.on ? null : session.heroId;
+    if (asked.song !== song) asked = { song, since: 0 };
+    const before = asked.since;
+    asked.since += dt;
+    // (Leafing through heroes and lands, none begins before one stays with it.)
+    if (inRun || asked.since >= SETTLES) playing = song;
+    music.update(track, playing, heat, duck, hush);
+    tuneHarp(playing);
+    if (before < HEARD && asked.since >= HEARD && !shows.on) progress.hear(song);
   };
 
   const move: MoveVector = { x: 0, z: 0 };
@@ -1810,7 +1864,7 @@ async function main(): Promise<void> {
     ui.update(frozen ? 0 : dt);
     const taught = mode === "run" && !autoplay && !session.throne.on && !shows.on;
     lessons.show(taught ? tutorial.update(dt, tutorialScene()) : null);
-    updateMusic(simDt);
+    updateMusic(simDt, dt);
     profile.mark("ui");
 
     bakeClock += realDt;

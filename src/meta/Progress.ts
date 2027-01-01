@@ -38,6 +38,7 @@ import {
 import { DEFAULT_HERO, HERO_IDS, heroDef, type HeroId } from "../content/heroes";
 import { MAX_RANK, RANKS, RANK_MERIT } from "../content/ranks";
 import { FATE_WAYS } from "../content/fates";
+import { SONG_IDS, type SongId } from "../content/music";
 import { RIFT_IDS, type RiftId } from "../content/rifts";
 import { COLOSSUS_IDS } from "../content/colossi";
 import { GENERAL_IDS, type GeneralId } from "../content/generals";
@@ -158,6 +159,9 @@ export interface SaveData {
   rifts: Partial<Record<RiftId, RiftBest>>;
   /** 奇遇 on a march: what was done about them ("scene/choice"). */
   fates: string[];
+  /** 曲譜: the songs that have been heard, and the one the camp plays instead of its own. */
+  songs: string[];
+  tune: string | null;
   /** First-run hints learned (or skipped); the tutorial shows the others. */
   lessons: LessonId[];
   /** Heroes that have won a run. */
@@ -243,6 +247,8 @@ export function emptySave(): SaveData {
     generals: [],
     rifts: {},
     fates: [],
+    songs: [],
+    tune: null,
     lessons: [],
     heroWins: [],
     schools: {},
@@ -398,6 +404,14 @@ export function readSave(raw: unknown): SaveData | null {
   // Saves from before there were stages: their wins were all on the graveyard.
   save.cleared =
     "cleared" in data ? known(data.cleared, STAGE_IDS) : save.records.wins > 0 ? ["graveyard"] : [];
+  // Before there was a songbook, the camp and the battlefields had their songs: whoever won there knows them.
+  save.songs =
+    "songs" in data
+      ? known(data.songs, SONG_IDS)
+      : save.records.runs > 0
+        ? known(["camp", ...save.cleared], SONG_IDS)
+        : [];
+  save.tune = save.songs.find((id) => id === data.tune) ?? null;
   if (!stageOpenIn(save, save.stage)) save.stage = DEFAULT_STAGE;
   save.endless = data.endless === true && save.cleared.includes(save.stage);
   if (save.cleared.length < MARCH.opensAfter) save.march.picked = false;
@@ -1050,6 +1064,27 @@ export class Progress {
     data.festivals.gifts[feast.id] = feast.since;
     data.merit += GIFT.merit;
     data.forge.iron += GIFT.iron;
+    this.save();
+    return true;
+  }
+
+  /** 曲譜: song `id` has been heard. */
+  hear(id: SongId): void {
+    const { songs } = this.data;
+    if (songs.includes(id)) return;
+    songs.push(id);
+    this.save();
+  }
+
+  /** What plays at the camp's fire. */
+  get tune(): SongId {
+    return (this.data.tune ?? "camp") as SongId;
+  }
+
+  /** Have the camp play `id` from now on; one has to have heard it. */
+  keepTune(id: SongId): boolean {
+    if (!this.data.songs.includes(id)) return false;
+    this.data.tune = id === "camp" ? null : id;
     this.save();
     return true;
   }

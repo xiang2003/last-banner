@@ -1,7 +1,8 @@
 import { createMixer } from "../audio/Sfx";
 import type { Track } from "../audio/music/mood";
 import { Music } from "../audio/music/Music";
-import type { Heat } from "../content/music";
+import type { Heat, SongId } from "../content/music";
+import { CHAPTERS, SHEETS } from "../content/songs/book";
 import { clickRatio, render, soundLevels } from "./measure";
 
 /**
@@ -21,7 +22,7 @@ declare global {
 }
 
 let track: Track = "battle";
-let stage = "graveyard";
+let place: SongId = "graveyard";
 let heat: Heat = 0;
 let duck = false;
 let ctx: AudioContext | undefined;
@@ -30,6 +31,9 @@ window.musicLab = { render, soundLevels, clickRatio, music };
 
 const controls = document.getElementById("controls")!;
 const status = document.getElementById("status")!;
+
+/** Every row shows what is chosen (songs stand in several). */
+const shows: (() => void)[] = [];
 
 function row<T>(
   label: string,
@@ -46,12 +50,13 @@ function row<T>(
     b.addEventListener("click", () => {
       set(value);
       start();
-      show();
+      for (const show of shows) show();
     });
     return b;
   });
   const show = () =>
     buttons.forEach((b, k) => b.setAttribute("aria-pressed", String(choices[k][1] === get())));
+  shows.push(show);
   show();
 }
 
@@ -62,7 +67,7 @@ function start(): void {
   master.gain.value = 0.64;
   music.connect(ctx, master);
   setInterval(() => {
-    music.update(track, stage, heat, duck);
+    music.update(track, place, heat, duck);
     const s = music.stats();
     status.textContent = `戰況 ${s.heat}　第 ${s.bar + 1} 小節　同時 ${s.voices} 個音　${s.nodes} 個節點`;
   }, 50);
@@ -71,29 +76,20 @@ function start(): void {
 row<Track>(
   "場合",
   [
-    ["營地", "camp"],
-    ["戰鬥", "battle"],
+    ["平常", "battle"],
     ["勝利", "victory"],
     ["戰敗", "defeat"],
   ],
   () => track,
   (v) => (track = v),
 );
-row(
-  "戰場",
-  [
-    ["亡者墓園", "graveyard"],
-    ["熔岩深淵", "abyss"],
-    ["毒沼", "swamp"],
-    ["天穹之門", "heaven"],
-    ["淪陷王城", "citadel"],
-    ["千年古森", "forest"],
-    ["霜嶺雪原", "frost"],
-    ["鏡中擂台", "arena"],
-  ],
-  () => stage,
-  (v) => (stage = v),
-);
+for (const { name, songs } of CHAPTERS)
+  row(
+    name,
+    songs.map((id) => [`${SHEETS[id].name}（${SHEETS[id].at}）`, id] as const),
+    () => place,
+    (v) => (place = v),
+  );
 row<Heat>(
   "戰況",
   [

@@ -2,6 +2,7 @@ import { createMixer } from "../audio/Sfx";
 import { SOUNDS, type SoundId } from "../audio/sounds";
 import type { Track } from "../audio/music/mood";
 import { Music } from "../audio/music/Music";
+import type { HeroId } from "../content/heroes";
 import type { Heat } from "../content/music";
 
 /** Objective checks of the music: the real engine, driven like the frame loop, rendered offline. */
@@ -9,7 +10,9 @@ import type { Heat } from "../content/music";
 export interface Cue {
   at: number;
   track?: Track;
-  stage?: string;
+  place?: string;
+  /** Whose victory it is. */
+  hero?: HeroId | null;
   heat?: Heat;
   duck?: boolean;
 }
@@ -32,7 +35,13 @@ export async function render(
   const music = new Music();
   music.connect(ctx, master);
   music.setVolume(musicVolume);
-  const now = { track: "battle" as Track, stage: "graveyard", heat: 0 as Heat, duck: false };
+  const now = {
+    track: "battle" as Track,
+    place: "graveyard",
+    hero: null as HeroId | null,
+    heat: 0 as Heat,
+    duck: false,
+  };
   let next = 0;
   let cpu = 0;
   let worst = 0;
@@ -44,7 +53,8 @@ export async function render(
   const update = (t: number): void => {
     while (next < cues.length && cues[next].at <= t) Object.assign(now, cues[next++]);
     const t0 = performance.now();
-    music.update(now.track, now.stage, now.heat, now.duck);
+    music.hero = now.hero;
+    music.update(now.track, now.place, now.heat, now.duck);
     const ms = performance.now() - t0;
     cpu += ms;
     if (updates++ > 0) worst = Math.max(worst, ms);
