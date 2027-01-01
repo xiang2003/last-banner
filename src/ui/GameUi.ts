@@ -15,7 +15,6 @@ import { RIFT_ICON } from "../content/riftIcons";
 import { SCHOOLS } from "../content/schools";
 import { STABLE } from "../content/stable";
 import { WATCH_NAMES } from "../content/throne";
-import { dps, type MeterRow } from "../game/DamageMeter";
 import type { Army } from "../game/army/Army";
 import type { Soldier } from "../game/army/Soldier";
 import type { Offer } from "../game/progression";
@@ -41,16 +40,8 @@ import { marchTrail } from "./marchTrail";
 import { version } from "../../package.json";
 import { stamped } from "./bountyUi";
 import { lootLine } from "./gearUi";
-import {
-  dpsText,
-  endTitle,
-  modeName,
-  riftText,
-  runRecord,
-  sourceName,
-  summaryLine,
-  towerText,
-} from "./runRecord";
+import { meterTable } from "./meterTable";
+import { endTitle, modeName, riftText, runRecord, summaryLine, towerText } from "./runRecord";
 import { ringNews, ringTrail } from "./arenaUi";
 import { harmTable, nightNews } from "./throneUi";
 import { GeneralCard } from "./GeneralCard";
@@ -694,40 +685,7 @@ export class GameUi {
     }
     const told = s.tale.record();
     if (told) return lastPage(this.statsBox, told, this.portraits);
-    const meter = s.meter;
-    const total = meter.total;
-    this.statsBox.replaceChildren();
-    if (total <= 0) return;
-    const table = el(this.statsBox, "table", "ui-stats-table");
-    const head = el(el(table, "thead", ""), "tr", "");
-    for (const label of ["來源", "作用時間", "總傷害", "DPS"]) el(head, "th", "", label);
-    const body = el(table, "tbody", "");
-    const section = (title: string, rows: readonly MeterRow[]) => {
-      if (rows.length === 0) return;
-      const sum = rows.reduce((a, r) => a + r.damage, 0);
-      const tr = el(body, "tr", "ui-stats-section");
-      el(tr, "td", "", title);
-      el(tr, "td", "", "");
-      el(tr, "td", "", damageText(sum));
-      el(tr, "td", "", `${Math.round((sum / total) * 100)}%`);
-      for (const r of rows) {
-        const row = el(body, "tr", "ui-stats-row");
-        row.style.setProperty("--share", `${(r.damage / total) * 100}%`);
-        el(row, "td", "ui-stats-name", sourceName(s, r));
-        el(row, "td", "", clock(r.time));
-        el(row, "td", "", damageText(r.damage));
-        el(row, "td", "", dpsText(dps(r)));
-      }
-    };
-    const heroRows = (["weapon", "awaken", "secret", "risen", "trait", "mount"] as const)
-      .flatMap((kind) => meter.list(kind))
-      .toSorted((a, b) => b.damage - a.damage);
-    section("英雄", heroRows);
-    section("兵種", [...meter.list("soldier"), ...meter.list("general"), ...meter.list("colossus")]);
-    section(
-      "天象",
-      meter.list("omen").filter((r) => r.damage > 0),
-    );
+    meterTable(this.statsBox, s);
   }
 
   /**
@@ -750,6 +708,7 @@ export class GameUi {
     // The army waits outside: there is nothing for its buttons to do.
     this.root.classList.toggle("armyless", s.rift.inside || s.arena.alone || (s.tale.on && !s.tale.led));
     this.root.classList.toggle("taleside", s.tale.on);
+    this.root.classList.toggle("yardside", s.yard.on);
     this.root.classList.toggle("ringside", s.arena.inside);
     this.root.classList.toggle("throneside", s.throne.on);
     this.countdown.style.display = bossIn > 0 ? "" : "none";
@@ -1336,11 +1295,6 @@ export function recruitsIn(offers: readonly Offer[]): SoldierId[] {
   return offers.flatMap((o) =>
     o.kind === "recruit" || (o.kind === "inherit" && o.what === "soldier") ? [o.id] : [],
   );
-}
-
-/** A damage total: whole below a thousand, then 1.2K, 34K, 1.2M. */
-function damageText(d: number): string {
-  return shortNumber(d);
 }
 
 /** A draft tool: its picture, what it does and how often, and its key. */

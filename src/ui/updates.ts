@@ -10,6 +10,7 @@ import { HARP_ICON } from "../content/harpist";
 import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../content/icons";
 import { LETTER_ICON } from "../content/letterIcons";
+import { YARD_ICON } from "../content/yardIcons";
 import { BEAST_ART } from "../content/lands/forest/beasts";
 import { SEASON_TREE } from "../content/lands/forest/icon";
 import { BRAZIER, SNOW_PEAK } from "../content/lands/frost/icon";
@@ -44,6 +45,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.15.0",
+    date: "2027-01-02",
+    name: "練武場",
+    news: [
+      { art: YARD_ICON, text: "選英雄時按「試招」，任何技能都能先試" },
+      { art: HUD_ICONS.skull, text: "木人隨你打，也能叫真的敵人和魔王" },
+      { art: MENU_ICONS.scroll, text: "傷害就在旁邊看，還沒加入的英雄也能借" },
+    ],
+  },
   {
     version: "2.14.0",
     date: "2027-01-02",

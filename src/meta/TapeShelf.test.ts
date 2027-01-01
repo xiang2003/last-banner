@@ -30,9 +30,10 @@ describe("the shelf of tapes", () => {
   it("still has what the same rules played under another mark, and only for them", async () => {
     const [now, before] = Object.entries(ONCE)[0];
     const shelf = new TapeShelf(memory());
-    await shelf.keep(reel(1, before));
-    await shelf.keep(reel(2, now));
-    expect((await shelf.fit(now)).map(({ id }) => id)).toEqual([2, 1]);
+    await shelf.keep(reel(1, before[0]));
+    await shelf.keep(reel(2, before[1]));
+    await shelf.keep(reel(3, now));
+    expect((await shelf.fit(now)).map(({ id }) => id)).toEqual([3, 2, 1]);
     expect(await shelf.fit("others")).toEqual([]);
   });
 

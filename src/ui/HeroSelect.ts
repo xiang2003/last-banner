@@ -11,6 +11,8 @@ import { WEAPONS } from "../content/upgrades";
 import type { SoundSink } from "../feel/Feel";
 import type { Progress } from "../meta/Progress";
 import type { PortraitSource } from "../render/Portraits";
+import { YARD_NAME } from "../content/yard";
+import { YARD_ICON } from "../content/yardIcons";
 import { artImage, chip, portrait } from "./art";
 import { button, el, keyLabel } from "./dom";
 import type { BountyBoard } from "./BountyBoard";
@@ -42,7 +44,7 @@ export class HeroSelect {
     parent: HTMLElement,
     private readonly progress: Progress,
     private readonly portraits: PortraitSource,
-    private readonly actions: { start: (id: HeroId) => void; back: () => void },
+    private readonly actions: { start: (id: HeroId) => void; back: () => void; train: (id: HeroId) => void },
     private readonly board: BountyBoard,
     private readonly sound?: SoundSink,
   ) {
@@ -56,12 +58,17 @@ export class HeroSelect {
     this.row = el(dock, "div", "pick-row");
     const card = el(dock, "div", "pick-card");
     this.card = el(card, "div", "pick-body");
-    this.startButton = button(card, "menu-button primary pick-go", "選擇戰場", () => this.start(), "Enter");
+    const ends = el(card, "div", "pick-ends");
+    const trial = button(ends, "menu-button pick-try", "試招", () => this.train(), "T");
+    trial.prepend(artImage(YARD_ICON, "chip-icon"));
+    trial.title = `${YARD_NAME}：借這位英雄、任何技能和士兵來試`;
+    this.startButton = button(ends, "menu-button primary pick-go", "選擇戰場", () => this.start(), "Enter");
 
     window.addEventListener("keydown", (e) => {
       if (!this.visible || e.timeStamp <= this.openedAt) return;
       if (e.code === "Enter") this.start();
       else if (e.code === "Escape") this.back();
+      else if (e.code === "KeyT") this.train();
       else if (e.code === "ArrowLeft" || e.code === "KeyA") this.step(-1);
       else if (e.code === "ArrowRight" || e.code === "KeyD") this.step(1);
       else if (e.code === "ArrowUp" || e.code === "KeyW") this.turn(-1);
@@ -121,6 +128,11 @@ export class HeroSelect {
     this.progress.pickHero(id);
     this.render();
     this.onChoice?.(id);
+  }
+
+  private train(): void {
+    this.sound?.play("uiPick");
+    this.actions.train(this.choice);
   }
 
   private start(): void {

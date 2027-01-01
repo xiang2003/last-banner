@@ -130,12 +130,14 @@ export class PauseMenu {
 
   private render(): void {
     if (this.open) this.pages.render();
-    const { throne, tale } = this.session;
-    this.leave.textContent = tale.on
-      ? "闔上書頁，回營地"
-      : throne.on
-        ? "離座回營地（結算這一夜）"
-        : "撤退回營地（結算本局）";
+    const { throne, tale, yard } = this.session;
+    this.leave.textContent = yard.on
+      ? "離開練武場"
+      : tale.on
+        ? "闔上書頁，回營地"
+        : throne.on
+          ? "離座回營地（結算這一夜）"
+          : "撤退回營地（結算本局）";
     const d = this.settings.data;
     this.volume.textContent = `${Math.round(d.volume * 100)}%`;
     this.music.textContent = `${Math.round(d.music * 100)}%`;
