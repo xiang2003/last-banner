@@ -331,6 +331,11 @@ renderer.setAnimationLoop
     - 介面：`src/ui/taleMode.ts`（選單卡片）、`TaleHud.ts`（上方的數字、勳章、時間）、`taleUi.ts`（結局那一頁、暫停選單那一頁），樣式在 `src/tale.css`；圖鑑在 `src/ui/camp/taleShelf.ts`。
     - 存檔：`SaveData.tales`（`src/meta/tales.ts`）記每位英雄的最佳與勳章數；`Progress.recordTale` 只記這些與戰功，不動英雄的任何戰績。
     - 模擬：`src/game/sim/tale.ts`、`src/game/tales.sim.test.ts`（`HERO=banner,harpist` 挑幾段，`N` 是各幾次）。
+  - 戰書（[決策 141](DECISIONS.md)）：
+    - `src/meta/letter.ts`（沒有 DOM）：`Letter` 的內容、`sealLetter`／`openLetter`（位元組加驗算，轉成網址能用的字）、`letterOf`（哪些局能寄）、`against`（誰比較好）、存檔裡的 `LetterBook`。**新英雄與新戰場要加在 `LETTER_HEROES`、`LETTER_LANDS` 的最後面**，寄出去的信才讀得回來；有測試擋著。
+    - `src/meta/Letterbox.ts`：讀網址的 `#d=`，把還沒勝過的那一封留在 `localStorage` 的 `lastBanner.letter`（在存檔之外）。
+    - 介面：`src/ui/LetterSheet.ts`（標題畫面上的信紙）、`LetterHud.ts`（應戰時的差距，也替下一封記下每分鐘的擊倒數）、`letterUi.ts`（文字與結算那一行），樣式在 `src/letter.css`。
+    - `main.ts` 的 `answer(letter)` 用信裡的種子開局，`duel` 是正在應戰的那一封；`Progress.recordRun` 的第三個參數是它，戰場走 `recordDuel`，不動任何戰績。
   - 賭坊：
     - 規則：`src/content/den.ts`（押注、獎品換算、骰盅的賠率）、`pachinko.ts`（盤面）、`racers.ts`（跑者與怪癖）；`src/game/den/`：`dice.ts` 擲骰，`Pachinko` 用固定步長算每一顆球（圓對圓、圓對線）與輪盤，`Race` 跑一場，`Bookmaker` 試跑之後定賠率。都能指定種子；畫面與聲音只讀它們的 `news`。
     - 夾娃娃機（`game/den/claw.ts`）：每隻娃娃是幾顆用形狀匹配綁在一起的球，爪子是九顆不動的球。抓得多牢由爪子下方的重量占比決定，回程會打折，低於門檻就滑掉。推金山（`pusher.ts`）：每枚錢幣是一片有高度的圓，沒有自己的速度，只會被推、被底下的帶著走、或掉下去；新的一堆先跑幾個來回壓實，每個影格做一點。
@@ -372,7 +377,7 @@ renderer.setAnimationLoop
   - 戰局重演（[決策 138](DECISIONS.md)）：
     - `src/game/replay/`：`tape.ts` 是格式（`TICKS` 為每秒 1440 格，搖桿以長度編碼），`orders.ts` 是玩家能下的每一種命令，`Recorder.ts` 把一幀切成整格、餵給 `Session` 並寫下來，`Player.ts` 照著再餵一次並核對檢查數（`astray`）。
     - 規則要問「模型載好了沒」之類的外面事時，答案也寫進錄影（`Recorder.answer`、`Player.answer`）。**新系統如果讓玩家直接下命令（按鈕、點場地），要呼叫 `host.orders?.note(…)`，並在 `orders.ts` 加上怎麼重做**；新系統的狀態都要在重新開局時歸零。
-    - `vite.config.ts` 的 `rulesMark()`：把 `src/game` 與它以值匯入的所有檔案算成指紋（`RULES_MARK`）。
+    - `vite.config.ts` 的 `rulesMark()`：把 `src/game`（營地 `game/camp` 除外）與它以值匯入的所有檔案算成指紋（`RULES_MARK`）。規則沒變、只是指紋的算法變了時，把舊指紋記在 `TapeShelf.ts` 的 `ONCE`，舊的重演才不會被丟掉。
     - `src/ui/replay/Theatre.ts`：播放的邏輯（沒有 DOM）；`ReplayBar.ts` 與 `src/replay.css`：時間軸與按鈕。`src/meta/TapeShelf.ts`：IndexedDB `lastBanner.tapes`，和藏卷共用 `Shelf.ts`。
     - `src/render/Film.ts`：把兩張畫布放大整數倍疊在一起，加上題字，交給瀏覽器的 `MediaRecorder`；聲音來自 `Sfx.listen()`。
     - 測試：`src/game/replay/replay.test.ts`（每次都跑）與 `replay.sim.test.ts`（整局一場接一場，`npx vitest run --mode sim src/game/replay`，約一分鐘）。動到 `src/game` 的版本都要跑後者。

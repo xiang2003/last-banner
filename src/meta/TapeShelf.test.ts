@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeField, record } from "../test-support/tapes";
 import type { Chest } from "./Shelf";
-import { REELS, TapeShelf, type KeptTape } from "./TapeShelf";
+import { ONCE, REELS, TapeShelf, type KeptTape } from "./TapeShelf";
 
 const { tape } = record(makeField(1), { seconds: 2 });
 const reel = (id: number, rules = "today"): KeptTape => ({ ...tape, begin: { ...tape.begin, rules }, id });
@@ -25,6 +25,15 @@ describe("the shelf of tapes", () => {
     await shelf.keep(reel(3));
     expect((await shelf.fit("today")).map(({ id }) => id)).toEqual([3, 2]);
     expect([...chest.held.keys()]).toEqual([2, 3]);
+  });
+
+  it("still has what the same rules played under another mark, and only for them", async () => {
+    const [now, before] = Object.entries(ONCE)[0];
+    const shelf = new TapeShelf(memory());
+    await shelf.keep(reel(1, before));
+    await shelf.keep(reel(2, now));
+    expect((await shelf.fit(now)).map(({ id }) => id)).toEqual([2, 1]);
+    expect(await shelf.fit("others")).toEqual([]);
   });
 
   it("keeps the last dozen, whole", async () => {

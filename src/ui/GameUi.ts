@@ -5,6 +5,7 @@ import { CORRUPTION } from "../content/endless";
 import { FLAME_ICON, type PixelArt } from "../content/icons";
 import { TORN_FLAG } from "../content/legacy";
 import { RIVAL_ICON } from "../content/rivals";
+import { COPY_ICON, LETTER_ICON } from "../content/letterIcons";
 import { MENU_ICONS } from "../content/menuIcons";
 import { generalName, GENERALS, WHITE_FLAG, type GeneralId } from "../content/generals";
 import { HORSESHOE } from "../content/mounts";
@@ -23,6 +24,7 @@ import type { SoundSink } from "../feel/Feel";
 import type { Sight } from "../render/FollowCamera";
 import type { RunOutcome } from "../meta/Progress";
 import { CHEST_ICON, drawPixelArt } from "../render/markers";
+import type { Letter } from "../meta/letter";
 import type { PortraitSource } from "../render/Portraits";
 import { RELIC_ART } from "../render/RelicView";
 import { shortNumber } from "../util/format";
@@ -64,6 +66,8 @@ import { FrostHud } from "./FrostHud";
 import { BRAZIER } from "../content/lands/frost/icon";
 import { PloyHud } from "./PloyHud";
 import { RiftHud } from "./RiftHud";
+import { LetterHud } from "./LetterHud";
+import { letterNews } from "./letterUi";
 import { TaleHud } from "./TaleHud";
 import { lastPage, taleNews } from "./taleUi";
 
@@ -75,6 +79,8 @@ const LOW_HP = 0.3;
 const KILL_POP = 100;
 /** The end panel button that copies the run as text. */
 const COPY_LABEL = "複製本局紀錄";
+const LETTER_LABEL = "下戰書";
+const ANSWER_LABEL = "回信";
 /** Seconds between card entrances. */
 const CARD_STAGGER = 0.06;
 /** A chest's upgrades come out one by one. */
@@ -183,6 +189,8 @@ export interface EndActions {
   scroll: () => void;
   /** 重演: watch it again. */
   replay: () => void;
+  /** 戰書: the run as a message that dares somebody to do better; null if it cannot be sent as one. */
+  letter: () => string | null;
 }
 
 /** How often a soldier has fallen, and what the next time would cost. */
@@ -296,10 +304,15 @@ export class GameUi {
   private readonly summary: HTMLDivElement;
   private readonly meritBox: HTMLDivElement;
   private readonly statsBox: HTMLDivElement;
+  private readonly letterButton: HTMLButtonElement;
   private readonly copyButton: HTMLButtonElement;
+  /** 戰書: how one does next to whoever wrote it. */
+  readonly letterHud: LetterHud;
   /** The run as text, shown for copying by hand where the clipboard is not available. */
   private readonly recordText: HTMLTextAreaElement;
   private outcome: RunOutcome | null = null;
+  /** The run was the answer to a letter. */
+  private answers = false;
   /** The damage table is filled once per ended run. */
   private statsShown = false;
   private readonly vignette: HTMLDivElement;
@@ -340,6 +353,7 @@ export class GameUi {
     const kills = el(row, "span", "ui-kills");
     kills.append(hudIcon("skull", "ui-kills-icon", "擊殺"));
     this.kills = el(kills, "span", "ui-kills-count");
+    this.letterHud = new LetterHud(kills);
     this.timer = el(row, "span", "ui-timer");
     // Touch screens have no Esc: the pause menu (and the retreat in it) needs a button.
     const right = el(row, "span", "ui-row-right");
@@ -453,7 +467,9 @@ export class GameUi {
     scroll.prepend(artImage(MENU_ICONS.painting, "chip-icon"));
     const reel = button(endButtons, "menu-button", "重演", () => this.end.replay());
     reel.prepend(artImage(REPLAY_ICONS.reel, "chip-icon"));
-    this.copyButton = button(endButtons, "menu-button", COPY_LABEL, () => void this.copyRecord());
+    this.letterButton = button(endButtons, "menu-button", "", () => void this.sendLetter());
+    this.copyButton = button(endButtons, "menu-button ui-copy", "", () => void this.copyRecord());
+    this.copyButton.title = COPY_LABEL;
     this.recordText = el(this.gameOver, "textarea", "ui-record-text");
     this.recordText.readOnly = true;
     this.recordText.tabIndex = -1;
@@ -486,10 +502,12 @@ export class GameUi {
   }
 
   /** The merit and records the camp booked for the run that just ended. */
-  showOutcome(outcome: RunOutcome | null): void {
+  showOutcome(outcome: RunOutcome | null, letter: Letter | null = null): void {
     this.outcome = outcome;
+    this.answers = letter !== null;
     this.meritBox.replaceChildren();
     if (!outcome) return;
+    if (letter) letterNews(this.meritBox, letter, this.session.report());
     const lines = el(this.meritBox, "div", "ui-merit-lines");
     for (const l of outcome.lines) {
       const row = el(lines, "div", "ui-merit-line");
@@ -614,7 +632,12 @@ export class GameUi {
         this.renderStats();
         if (s.arena.inside) ringTrail(this.trail, s.arena, !won && !s.hasRetreated, this.portraits);
         else marchTrail(this.trail, s.march.path, !won, s.march.fates.taken);
-        this.copyButton.textContent = COPY_LABEL;
+        this.copyButton.replaceChildren(artImage(COPY_ICON, "chip-icon", COPY_LABEL));
+        this.letterButton.replaceChildren(
+          artImage(LETTER_ICON, "chip-icon"),
+          this.answers ? ANSWER_LABEL : LETTER_LABEL,
+        );
+        this.letterButton.style.display = this.end.letter() === null ? "none" : "";
         this.recordText.style.display = "none";
       }
     }
@@ -629,14 +652,34 @@ export class GameUi {
       height: window.innerHeight,
       touch: document.documentElement.classList.contains("touch"),
     });
+    await this.hand(text, this.copyButton, "已複製");
+  }
+
+  /** 下戰書: a phone asks whom to send it to, everywhere else it goes to the clipboard. */
+  private async sendLetter(): Promise<void> {
+    const text = this.end.letter();
+    if (text === null) return;
+    if (document.documentElement.classList.contains("touch") && "share" in navigator) {
+      const settled = await navigator.share({ text }).then(
+        () => true,
+        // (Whoever closes the list of friends has changed their mind.)
+        (e: unknown) => e instanceof DOMException && e.name === "AbortError",
+      );
+      if (settled) return;
+    }
+    await this.hand(text, this.letterButton, "已複製，貼給他吧");
+  }
+
+  /** Put `text` on the clipboard and say so on `pressed`, or lay it out to be copied by hand. */
+  private async hand(text: string, pressed: HTMLButtonElement, done: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(text);
-      this.copyButton.textContent = "已複製";
+      pressed.textContent = done;
     } catch {
       this.recordText.value = text;
       this.recordText.style.display = "block";
       this.recordText.select();
-      this.copyButton.textContent = "請手動複製";
+      pressed.textContent = "請手動複製";
     }
   }
 
@@ -735,6 +778,7 @@ export class GameUi {
     this.ploy.update();
     this.riftHud.update();
     this.taleHud.update();
+    this.letterHud.update(s);
     this.frostHud.update();
     this.colossus.update();
     this.offerCard.update(s.generals, s.challenge, s.state === "playing");

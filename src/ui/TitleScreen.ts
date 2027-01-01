@@ -11,6 +11,11 @@ import type { PortraitSource } from "../render/Portraits";
 import { artImage, chip, portrait } from "./art";
 import { button, clock, el } from "./dom";
 import type { BountyBoard } from "./BountyBoard";
+import { LETTER_ICON } from "../content/letterIcons";
+import type { Letter } from "../meta/letter";
+import type { Letterbox } from "../meta/Letterbox";
+import { LetterSheet } from "./LetterSheet";
+import { LETTER_NAME } from "./letterUi";
 import { UpdateLog } from "./UpdateLog";
 
 /**
@@ -22,14 +27,23 @@ export class TitleScreen {
   private readonly merit: HTMLDivElement;
   private readonly dailyButton: HTMLButtonElement;
   private readonly updates: UpdateLog;
+  private readonly letters: LetterSheet;
+  /** 戰書: only while one waits for an answer. */
+  private readonly letterButton: HTMLButtonElement;
   private installer?: HTMLButtonElement;
 
   constructor(
     parent: HTMLElement,
     private readonly progress: Progress,
     private readonly portraits: PortraitSource,
-    private readonly actions: { start: () => void; camp: () => void; daily: (d: Daily) => void },
+    private readonly actions: {
+      start: () => void;
+      camp: () => void;
+      daily: (d: Daily) => void;
+      answer: (letter: Letter) => void;
+    },
     private readonly board: BountyBoard,
+    private readonly letterbox: Letterbox,
     private readonly sound?: SoundSink,
   ) {
     this.root = el(parent, "div", "menu menu-title");
@@ -42,8 +56,12 @@ export class TitleScreen {
     camp.prepend(artImage(MENU_ICONS.tent, "title-icon"));
     this.dailyButton = button(this.root, "menu-button title-daily", "", () => this.daily());
     this.merit = el(this.root, "div", "title-merit");
+    // (Before the log: a letter that comes while that is open lies on top of it, and has the keys.)
+    this.letters = new LetterSheet(parent, letterbox, portraits, actions.answer, sound);
     this.updates = new UpdateLog(parent, progress, sound);
     const corner = el(this.root, "div", "title-corner");
+    this.letterButton = button(corner, "menu-button small", LETTER_NAME, () => this.letters.open());
+    this.letterButton.prepend(artImage(LETTER_ICON, "chip-icon"));
     const log = button(corner, "menu-button small", "更新日誌", () => {
       sound?.play("uiMove");
       this.updates.open();
@@ -88,10 +106,17 @@ export class TitleScreen {
     this.showDaily();
     this.board.refresh();
     this.root.style.display = "flex";
-    this.updates.offer();
+    if (!this.mail()) this.updates.offer();
+  }
+
+  /** A letter has come, or is still waiting: unfold a new one if somebody is here to read it. */
+  mail(): boolean {
+    this.letterButton.style.display = this.letterbox.waiting ? "" : "none";
+    return this.visible && this.letters.offer();
   }
 
   hide(): void {
+    this.updates.hide();
     this.root.style.display = "none";
   }
 
