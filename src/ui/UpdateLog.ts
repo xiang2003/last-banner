@@ -79,6 +79,11 @@ export class UpdateLog {
     this.list.scrollTop = 0;
   }
 
+  /** The title screen goes, and it with that. */
+  hide(): void {
+    this.root.style.display = "none";
+  }
+
   private close(): void {
     this.progress.muteNews(this.quiet.checked ? LATEST : "");
     this.root.style.display = "none";

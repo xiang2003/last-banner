@@ -29,8 +29,8 @@ const offline = (): Plugin => ({
 });
 
 /**
- * A mark of the rules as they are: of everything in src/game, and of what that takes from elsewhere. 重演 plays
- * a run again only by the rules it was played by.
+ * A mark of the rules as they are: of everything in src/game but the camp (where nobody fights), and of what that
+ * takes from elsewhere. 重演 plays a run again only by the rules it was played by.
  */
 function rulesMark(): string {
   const files = new Map<string, string>();
@@ -46,7 +46,8 @@ function rulesMark(): string {
   };
   const game = `${root}src/game`;
   for (const name of readdirSync(game, { recursive: true, encoding: "utf8" }))
-    if (name.endsWith(".ts") && !name.endsWith(".test.ts")) read(resolve(game, name));
+    if (name.endsWith(".ts") && !name.endsWith(".test.ts") && !/^camp[\\/]/.test(name))
+      read(resolve(game, name));
   const hash = createHash("sha256");
   for (const [, text] of [...files].toSorted(([a], [b]) => (a < b ? -1 : 1))) hash.update(text);
   return hash.digest("hex").slice(0, 12);

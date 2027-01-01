@@ -30,6 +30,7 @@ import { PLOY_IDS } from "./ploys";
 import { MAX_RANK, PLAIN_RANKS } from "./ranks";
 import { RIFT_COIN, RIFT_ICON } from "./riftIcons";
 import { RIFT_IDS } from "./rifts";
+import { LETTER_ICON } from "./letterIcons";
 import { TALE_ICONS, TALES_ICON } from "./taleIcons";
 import { TALE, TALES_NAME } from "./tales";
 import { SCHOOL_ICONS } from "./schoolIcons";
@@ -347,6 +348,24 @@ const ALL: readonly Achievement[] = [
     merit: 600,
     goal: HERO_IDS.length,
     count: (save) => told(save, TALE.merit.length),
+  },
+  {
+    id: "letter",
+    name: "有來有往",
+    art: LETTER_ICON,
+    text: "勝過一封別人下的戰書",
+    merit: 100,
+    goal: 1,
+    count: (save) => save.letters.won,
+  },
+  {
+    id: "letters",
+    name: "來者不拒",
+    art: LETTER_ICON,
+    text: "勝過十封不同的戰書",
+    merit: 300,
+    goal: 10,
+    count: (save) => save.letters.won,
   },
   {
     id: "colossus",

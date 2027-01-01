@@ -88,7 +88,8 @@
 .taleside .ui-xp,
 .taleside .ui-loadout,
 .taleside .ui-traits,
-.taleside .ui-kills,
+.taleside .ui-kills-icon,
+.taleside .ui-kills-count,
 .taleside .ui-timer {
   display: none;
 }

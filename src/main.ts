@@ -62,6 +62,8 @@ import { ThronePlayer } from "./game/throne/throneBot";
 import { Tutorial } from "./game/Tutorial";
 import { wornPieces } from "./meta/forge";
 import { History } from "./meta/history";
+import { against, letterOf, type Letter } from "./meta/letter";
+import { Letterbox } from "./meta/Letterbox";
 import { Progress } from "./meta/Progress";
 import { ScrollShelf } from "./meta/ScrollShelf";
 import { TapeShelf } from "./meta/TapeShelf";
@@ -131,6 +133,7 @@ import { clock, watchTouch } from "./ui/dom";
 import { saveFile } from "./ui/saveFile";
 import { EndingScreen } from "./ui/EndingScreen";
 import { GAME_OVER_DELAY, GameUi, recruitsIn } from "./ui/GameUi";
+import { letterText } from "./ui/letterUi";
 import { HeroSelect } from "./ui/HeroSelect";
 import { LoadingScreen } from "./ui/LoadingScreen";
 import { Pace } from "./ui/Pace";
@@ -830,6 +833,7 @@ async function main(): Promise<void> {
     },
   });
   session.onRestart = () => {
+    ui.letterHud.begin(shows.on ? null : duel);
     forestBossView.reset();
     frostWorksView.reset();
     // (Its bosses set up much at once: that is ready before the first of them comes.)
@@ -1005,22 +1009,32 @@ async function main(): Promise<void> {
     ui.showOutcome(null);
     ui.visible = true;
   };
+  /** 戰書: the one that came in, and the one this run is the answer to. */
+  const letterbox = new Letterbox(storage);
+  let duel: Letter | null = null;
+  const answer = (letter: Letter) => {
+    const { stage, endless, rank, seed, tale } = letter;
+    void startRun(letter.hero, stage, endless, { rank, daily: null, seed, ...(tale && { tale }) }, letter);
+  };
   const startRun = async (
     id: HeroId = session.heroId,
     stageId: StageId = session.stageId,
     endless: boolean = session.endless,
     runMode: Readonly<RunMode> = PLAIN_RUN,
+    /** The letter it is the answer to: then the hero, the land and a full camp are lent. */
+    letter: Letter | null = null,
   ) => {
     const { march, arena, throne, tale } = runMode;
     // The daily challenge brings its own camp: full, whatever the player has.
     // (Whoever rides against the throne has the lands' people behind him, and nothing of the camp's.)
-    const boosts = runMode.daily
-      ? dailyBoosts()
-      : throne
-        ? preyBoosts(progress.data.cleared)
-        : tale
-          ? taleBoosts(id)
-          : progress.boosts();
+    const boosts =
+      runMode.daily || (letter && !tale)
+        ? dailyBoosts()
+        : throne
+          ? preyBoosts(progress.data.cleared)
+          : tale
+            ? taleBoosts(id)
+            : progress.boosts();
     const goes = march
       ? "整裝待發…"
       : arena
@@ -1035,24 +1049,26 @@ async function main(): Promise<void> {
     if (!tale) assets.wantSoldiers(recruitable(id, boosts));
     tutorial.reset();
     // A new save's first run has the lessons to teach: no 天降異象 yet.
-    const calm = !runMode.daily && progress.data.records.runs === 0;
+    const calm = !runMode.daily && !letter && progress.data.records.runs === 0;
     const { legacies, rivals } = progress.data;
+    const fields = !(march || arena || throne || tale || letter);
+    duel = letter;
     recorder.begin(RULES, () =>
       session.restart(
         boosts,
         id,
         stageId,
         endless,
-        { ...runMode, calm, school: progress.schoolOf(id) },
+        { ...runMode, calm, school: letter ? (letter.school ?? undefined) : progress.schoolOf(id) },
         // (Where a march will go nobody knows yet; the ring is no battlefield, and a throne nobody's grave.)
-        march || arena || throne || tale ? null : legacies[stageId],
-        march || arena || throne || tale ? null : rivals.on[stageId],
+        fields ? legacies[stageId] : null,
+        fields ? rivals.on[stageId] : null,
       ),
     );
     dressStage(session.stageId);
     chronicle.begin();
-    // The day's challenge borrows everything, so it fulfils nobody's 懸賞.
-    wanted = runMode.daily || throne || tale ? [] : progress.bounties;
+    // The day's challenge borrows everything, and so does a letter's: that fulfils nobody's 懸賞.
+    wanted = runMode.daily || throne || tale || letter ? [] : progress.bounties;
     bountyWatch.begin(wanted);
     legacyView.clear(sceneries.get(stageId));
     pause.enabled = true;
@@ -1131,12 +1147,13 @@ async function main(): Promise<void> {
     // (What is only watched was booked long ago.)
     if (shows.on) return;
     // A retreat shows the same end panel as a death: the damage table and the merit earned.
-    const outcome = progress.recordRun(report);
+    const outcome = progress.recordRun(report, Math.random, duel);
+    if (duel && against(duel, report) > 0) letterbox.settle(duel);
     const now = Date.now();
     history.book(report, outcome.merit, now);
     recorder.end();
     if (session.elapsed >= TOLD_FROM) unshelved = now;
-    ui.showOutcome(outcome);
+    ui.showOutcome(outcome, duel);
     chronicle.finish();
     endingDue = outcome.ending;
     // The controls line would lie over the results on a small screen.
@@ -1151,12 +1168,18 @@ async function main(): Promise<void> {
     {
       // (In the ring somebody else may be waiting in the last round by now.)
       again: () => {
+        if (duel) return answer(duel);
         const { heroId, stageId, endless, mode: last } = session;
         const next = last.arena ? { ...last, arena: ringCard(progress) } : last;
         void startRun(heroId, stageId, endless, next);
       },
       camp: () => showMenu("camp"),
       scroll: () => unroll(tale()),
+      letter: () => {
+        const sealed = { seed: session.runSeed, banner: progress.bannerOf(session.heroId) };
+        const letter = letterOf(session.report(), { ...sealed, pace: ui.letterHud.pace });
+        return letter && letterText(letter, location.origin + location.pathname);
+      },
       replay: () => {
         const { film } = recorder;
         if (film) void watch(film, () => {});
@@ -1267,8 +1290,10 @@ async function main(): Promise<void> {
       start: () => showMenu("heroes"),
       camp: () => showMenu("camp"),
       daily: (d) => void startRun(d.hero, d.stage, false, { rank: 0, daily: d }),
+      answer,
     },
     board,
+    letterbox,
     sfx,
   );
   /** 曲譜: the song somebody in the camp wants to hear, and for how long it has played (s). */
@@ -1450,6 +1475,19 @@ async function main(): Promise<void> {
   // A phone switching apps (or a call coming in) leaves the run paused, not running unseen.
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && mode === "run") pause.suspend();
+  });
+  // 戰書: a link that was opened. (The address is swept: a reload is no second letter.)
+  const mail = (): boolean => {
+    const came = letterbox.take(location.hash);
+    if (came) window.history.replaceState(null, "", location.pathname + location.search);
+    return came;
+  };
+  mail();
+  window.addEventListener("hashchange", () => {
+    if (!mail()) return;
+    // (In the middle of a run it waits until the title is up again.)
+    if (mode === "title") title.mail();
+    else if (mode !== "run" && mode !== "loading") showMenu("title");
   });
   showMenu("title");
 

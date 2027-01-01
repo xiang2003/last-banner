@@ -80,6 +80,15 @@ import { giftWaits, type Feast } from "../game/camp/growth";
 import type { Rng } from "../util/rng";
 import { fillBoard, newBoard, readBoard, type Board } from "./board";
 import { bookArena, newArena, readArena, type ArenaBook, type ArenaOutcome } from "./arena";
+import {
+  against,
+  bookLetter,
+  LETTER_MERIT,
+  newLetters,
+  readLetters,
+  type Letter,
+  type LetterBook,
+} from "./letter";
 import { bookTale, newTales, outdoes, readTales, type TaleBook, type TaleOutcome } from "./tales";
 import { dayKey } from "../content/daily";
 import { bookThrone, newThrone, readThrone, type ThroneBook, type ThroneOutcome } from "./throne";
@@ -204,6 +213,8 @@ export interface SaveData {
   throne: ThroneBook;
   /** 英雄外傳: how well every hero's story was brought to its end. */
   tales: TaleBook;
+  /** 戰書 that were beaten. */
+  letters: LetterBook;
   /** 旗幟工坊: the banners sewn there. */
   heraldry: Heraldry;
   /** 賭坊: its tables, the chest, and how the luck has been. */
@@ -274,6 +285,7 @@ export function emptySave(): SaveData {
     arena: newArena(),
     throne: newThrone(),
     tales: newTales(),
+    letters: newLetters(),
     heraldry: newHeraldry(),
     den: newDen(),
   };
@@ -393,6 +405,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.arena = readArena(data.arena);
   save.throne = readThrone(data.throne);
   save.tales = readTales(data.tales);
+  save.letters = readLetters(data.letters);
   save.heraldry = readHeraldry(data.heraldry);
   save.den = readDen(data.den);
   if (typeof data.mode === "string") save.mode = data.mode;
@@ -1152,24 +1165,43 @@ export class Progress {
   }
 
   /** 英雄外傳: what was lived through long ago wins no battlefield and breaks no record of a run. */
-  private recordTale(report: RunReport): RunOutcome {
+  private recordTale(report: RunReport, letter: Letter | null): RunOutcome {
     const tale = bookTale(this.data.tales, report)!;
     const { before, merit } = tale;
     const { id, won, score, medals } = tale.tale;
     const better = won && before !== null && outdoes(id, score, before.score);
     const label = before && medals <= before.medals ? "重溫外傳" : "外傳勳章";
-    return this.aside(report, merit > 0 ? [{ label, amount: merit }] : [], {
+    const lines = merit > 0 ? [{ label, amount: merit }] : [];
+    return this.aside(null, [...lines, ...this.beat(letter, report)], {
       tale,
       records: better ? [`外傳「${TALES[id].name}」`] : [],
     });
   }
 
-  /** Book a run that is none of the hero's wars: it has brought `lines`, and whatever can be achieved there. */
-  private aside(report: RunReport, lines: MeritLine[], of: Partial<RunOutcome>): RunOutcome {
+  /**
+   * 戰書: hero, land and a full camp were lent for it, so it opens nothing, breaks no record and brings half
+   * of what such a run would.
+   */
+  private recordDuel(report: RunReport, letter: Letter): RunOutcome {
+    const whole = meritFor(report, false).reduce((sum, l) => sum + l.amount, 0);
+    const lines = whole > 1 ? [{ label: "應戰（營地是借的，算一半）", amount: Math.round(whole / 2) }] : [];
+    return this.aside(null, [...lines, ...this.beat(letter, report)], {});
+  }
+
+  /** What it brings to have done better than `letter`: once. */
+  private beat(letter: Letter | null, report: RunReport): MeritLine[] {
+    const better = letter !== null && against(letter, report) > 0;
+    return better && bookLetter(this.data.letters, letter)
+      ? [{ label: "勝過戰書", amount: LETTER_MERIT }]
+      : [];
+  }
+
+  /** Book a run that is none of the hero's wars: it has brought `lines`, and the feats of `run`, if any. */
+  private aside(run: RunReport | null, lines: MeritLine[], of: Partial<RunOutcome>): RunOutcome {
     const d = this.data;
     const lacked = PARTS.filter((part) => !earned(part, d));
     // (What was done in a story long ago is no feat of a run: only how many were told counts.)
-    const reached = this.reachAchievements(report.tale ? null : report);
+    const reached = this.reachAchievements(run);
     if (reached.length > 0)
       lines.push({ label: "成就", amount: reached.reduce((sum, a) => sum + a.merit, 0) });
     const merit = lines.reduce((sum, l) => sum + l.amount, 0);
@@ -1202,10 +1234,14 @@ export class Progress {
     };
   }
 
-  /** Book a finished run: merit, records, codex and materials (`rng` picks what the tower gives). */
-  recordRun(report: RunReport, rng: Rng = Math.random): RunOutcome {
+  /**
+   * Book a finished run: merit, records, codex and materials (`rng` picks what the tower gives; `letter`: the
+   * one it was the answer to).
+   */
+  recordRun(report: RunReport, rng: Rng = Math.random, letter: Letter | null = null): RunOutcome {
     if (report.throne) return this.recordNight(report);
-    if (report.tale) return this.recordTale(report);
+    if (report.tale) return this.recordTale(report, letter);
+    if (letter) return this.recordDuel(report, letter);
     const d = this.data;
     const lacked = PARTS.filter((part) => !earned(part, d));
     const r = d.records;

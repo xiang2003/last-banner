@@ -1,0 +1,138 @@
+/* 戰書: a run somebody dares one to do better */
+
+.news.letter {
+  z-index: 60;
+}
+
+.letter-sheet {
+  box-sizing: border-box;
+  width: min(430px, calc(100vw - 28px));
+  padding: 20px 22px 18px;
+  color: #3b2a18;
+  text-align: center;
+  background: linear-gradient(90deg, #cdb584, #f0e2b8 9%, #f2e6c2 50%, #f0e2b8 91%, #cdb584);
+  border: 2px solid #7a5a30;
+  border-width: 3px 0;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.6);
+}
+
+.letter-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ui-title);
+  font-size: 27px;
+  letter-spacing: 0.3em;
+}
+
+.letter-seal {
+  width: 45px;
+  image-rendering: pixelated;
+}
+
+.letter-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: center;
+  margin: 14px 0 10px;
+}
+
+#app .letter-cloth {
+  position: static;
+  width: auto;
+  height: 68px;
+  image-rendering: pixelated;
+}
+
+.letter-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  background: rgb(74 50 24 / 0.16);
+  border: 1px solid rgb(74 50 24 / 0.4);
+  border-radius: 7px;
+}
+
+.letter-face .portrait {
+  width: 58px;
+  height: 58px;
+}
+
+.letter-sign {
+  height: 42px;
+  image-rendering: pixelated;
+}
+
+.letter-place {
+  font-size: 15px;
+  text-wrap: balance;
+}
+
+.letter-deed {
+  margin: 6px 0 10px;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.letter-terms {
+  font-size: 13px;
+  line-height: 1.6;
+  opacity: 0.8;
+  text-wrap: balance;
+}
+
+.letter-foot {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+/* (While it is being answered: beside the count of the slain.) */
+.ui-letter {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin-left: 5px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+#app .ui-letter .letter-cloth {
+  height: 21px;
+}
+
+#app .ui-letter-news .letter-cloth {
+  height: 24px;
+}
+
+.ui-letter .ahead,
+.ui-letter-news.won {
+  color: #9be07a;
+}
+
+.ui-letter .behind {
+  color: #f0b060;
+}
+
+.ended .ui-letter {
+  display: none;
+}
+
+.ui-letter-news {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+/* (The run as text is for whoever looks for it.) */
+.ui-copy .chip-icon {
+  margin: 0;
+}

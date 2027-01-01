@@ -9,6 +9,7 @@ import { FUSION_ICONS } from "../content/fusionIcons";
 import { HARP_ICON } from "../content/harpist";
 import { GEAR_ICONS, MATERIAL_ICONS } from "../content/gearIcons";
 import { HUD_ICONS, SYNERGY_ICONS, type PixelArt } from "../content/icons";
+import { LETTER_ICON } from "../content/letterIcons";
 import { BEAST_ART } from "../content/lands/forest/beasts";
 import { SEASON_TREE } from "../content/lands/forest/icon";
 import { BRAZIER, SNOW_PEAK } from "../content/lands/frost/icon";
@@ -43,6 +44,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.14.0",
+    date: "2027-01-02",
+    name: "戰書",
+    news: [
+      { art: LETTER_ICON, text: "結算時按「下戰書」，這一局就變成一條連結" },
+      { art: HUD_ICONS.skull, text: "朋友點開就打同一局，每分鐘看得到差距" },
+      { art: MENU_ICONS.medal, text: "英雄和營地都借他用，勝過還有戰功" },
+    ],
+  },
   {
     version: "2.13.0",
     date: "2027-01-02",
