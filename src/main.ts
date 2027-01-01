@@ -111,6 +111,7 @@ import { MENU_LAYER, MenuCamera, menuPose } from "./render/MenuCamera";
 import { Portraits } from "./render/Portraits";
 import { FxPool } from "./render/FxPool";
 import { Film, LONGEST, snapshot } from "./render/Film";
+import { placeOnlyShown } from "./render/placeShown";
 import { FramePacer } from "./render/framePacer";
 import { HazardView } from "./render/HazardView";
 import { PloyView } from "./render/PloyView";
@@ -329,6 +330,7 @@ async function main(): Promise<void> {
 
   const view = new PixelView(app, CONFIG.pixelHeight);
   const renderer = view.renderer;
+  placeOnlyShown(renderer);
 
   const scene = new THREE.Scene();
   const sky = new THREE.Color();
