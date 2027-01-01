@@ -199,6 +199,8 @@ renderer.setAnimationLoop
    - 精英與 Boss 數量少，改用一般骨骼模型（`render/EnemyModels.ts`），每幀依 `uid` 對到敵群裡的位置與動畫槽，腳下有深紅精英圈、頭頂有上下浮動的深紅倒三角，無敵時發光。Boss 另加金色外圈，倒三角上方再戴金冠。頭頂標記是 `render/markers.ts` 的像素圖（字元陣列 → CanvasTexture，最近鄰取樣）做成的 Sprite：永遠面向鏡頭、不做深度測試，每個圖素約 2 個遊戲像素，並除以模型自己的縮放，所以大小固定；`Session.bossBar()` 也回傳位置，`GameUi` 在它不在畫面內時於邊緣畫出指向它的箭頭。
 6. **英雄**：一般 `SkinnedMesh` + `AnimationMixer`（只有一個，成本可忽略）。
 
+**丟掉有骨架的模型**：用 `SkeletonUtils.clone` 複製出來的模型，每一份骨架都有自己的姿勢貼圖。從場景移除不會把它還給顯示卡，幾十局下來會多出幾百張。這種模型不用了，一律呼叫 `dropBones(model)`（`src/render/bones.ts`）；形狀與材質是大家共用的，不要丟。
+
 ## 敵群模擬（`game/EnemySwarm.ts`）
 
 - 狀態以結構陣列（SoA）存放：位置、血量、種類 `kind`、穩定編號 `uid`、移動模式、計時器、動畫槽等。
@@ -322,6 +324,13 @@ renderer.setAnimationLoop
     - 模擬：`PlayJob.throne`（來頭與哪一種玩家）、`throneBot.ts`（什麼都不做、亂放、會算三種玩家）、`src/game/throne.sim.test.ts`。`SIM_CARD=mob` 讓整夜只有同一張牌，用來量每張牌值多少。
     - 畫面：`src/render/ThroneView.ts`（跟著英雄的鏡頭 `THRONE_SHOT`、地上的黑池、只有玩家看得見的陷阱、荊棘籠、瞄準的圈線與落點）、`throneSpectacles.ts`（絕活留在地上的火、沼、冰也在這裡，落地時由 `arts.ts` 通知）、`src/feel/throneResponses.ts`；介面：`src/ui/throneMode.ts`（選單卡片）、`src/ui/throne/`（`PreyBar` 上方的獵物、`Court` 下方的手牌、`ThroneHud` 把滑鼠、手指、鍵盤與手把接到 `Aim`、`nightLeaves` 暫停選單的牌組與魔令）、`throneUi.ts`（結算與營地），樣式在 `src/throne.css`。圖鑑用 `src/fxPreview/ThroneShow.ts` 直接跑這個模式的規則，卡片列在 `throneShows.ts`。
     - 存檔：`SaveData.throne`（`src/meta/throne.ts`）記場數、勝場、每位英雄的最佳、上次選的來頭與寶座，以及今天領過哪幾種戰功。`Progress.recordNight` 只記這些，不動英雄的任何戰績。
+  - 英雄外傳：
+    - 規則：`src/content/tales.ts`（十段的文字、數值、勳章門檻、會用到的敵人與兵種）、`src/game/tale/`：`Tale` 是一段的流程（開頭、進行、收場、勳章），`stories/` 一段一個檔案，都實作 `story.ts` 的 `Story`（`start`、`step`、`tally`、`score`，電腦往哪走的 `lure`，時間到的 `late`）。共用的有 `Tide`（一波波走出來的敵人）與 `around`（從哪裡冒出來）。
+    - `RunMode.tale` 帶進來，`RunReport.tale` 帶出去。`Session` 在外傳裡不掉東西、不升級、不出事件；`Colossus.reset(true)` 讓萬軍化身叫不出來，陣形鍵只有帶兵的段落有用。
+    - 畫面：`src/render/TaleView.ts` 換場景，`src/render/tale/` 一段一個 `TaleScene`（固定鏡頭的 `shot`、天色、佈景），`kit.ts` 是共用積木（圈、大批同形零件、英雄的替身）。丟掉場景前先呼叫它的 `drop()`。外傳進行中，原戰場的裝飾與石頭會收起來（`Ground.clear`）。特效在 `taleSpectacles.ts`，聲音與手感在 `src/feel/taleResponses.ts`，cue 的名字在 `taleCues.ts`。
+    - 介面：`src/ui/taleMode.ts`（選單卡片）、`TaleHud.ts`（上方的數字、勳章、時間）、`taleUi.ts`（結局那一頁、暫停選單那一頁），樣式在 `src/tale.css`；圖鑑在 `src/ui/camp/taleShelf.ts`。
+    - 存檔：`SaveData.tales`（`src/meta/tales.ts`）記每位英雄的最佳與勳章數；`Progress.recordTale` 只記這些與戰功，不動英雄的任何戰績。
+    - 模擬：`src/game/sim/tale.ts`、`src/game/tales.sim.test.ts`（`HERO=banner,harpist` 挑幾段，`N` 是各幾次）。
   - 賭坊：
     - 規則：`src/content/den.ts`（押注、獎品換算、骰盅的賠率）、`pachinko.ts`（盤面）、`racers.ts`（跑者與怪癖）；`src/game/den/`：`dice.ts` 擲骰，`Pachinko` 用固定步長算每一顆球（圓對圓、圓對線）與輪盤，`Race` 跑一場，`Bookmaker` 試跑之後定賠率。都能指定種子；畫面與聲音只讀它們的 `news`。
     - 夾娃娃機（`game/den/claw.ts`）：每隻娃娃是幾顆用形狀匹配綁在一起的球，爪子是九顆不動的球。抓得多牢由爪子下方的重量占比決定，回程會打折，低於門檻就滑掉。推金山（`pusher.ts`）：每枚錢幣是一片有高度的圓，沒有自己的速度，只會被推、被底下的帶著走、或掉下去；新的一堆先跑幾個來回壓實，每個影格做一點。

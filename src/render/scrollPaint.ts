@@ -3,6 +3,7 @@ import {
   dateInWords,
   EPILOGUES,
   NIGHT_EPILOGUES,
+  TALE_EPILOGUES,
   inWords,
   scrollTitle,
   type Ending,
@@ -11,6 +12,7 @@ import { heroDef, type HeroId } from "../content/heroes";
 import { FOREST_HILLS, FOREST_SILK } from "../content/lands/forest/land";
 import { FROST_HILLS, FROST_SILK } from "../content/lands/frost/land";
 import { STAGES, type StageId } from "../content/stages";
+import { TALES } from "../content/tales";
 import { GRADES, THRONE_NAME } from "../content/throne";
 import { bannerCanvas, CLOTH } from "./bannerCloth";
 import { clouds, grain, paint } from "./ink";
@@ -82,6 +84,8 @@ export interface ScrollFacts {
   arena?: { rounds: number };
   /** 換你當魔王: how far the hero had come (his place in GRADES). */
   throne?: { grade: number };
+  /** 英雄外傳: so many medals. */
+  tale?: { medals: number };
   /** The banner they carried, if it was sewn in the camp (its code). */
   banner?: string;
 }
@@ -101,6 +105,10 @@ export interface Tale<P> {
   facts: ScrollFacts;
   leaves: readonly Leaf<P>[];
 }
+
+/** The last words that go with a run of its kind. */
+export const epiloguesOf = ({ throne, tale }: Pick<ScrollFacts, "throne" | "tale">) =>
+  throne ? NIGHT_EPILOGUES : tale ? TALE_EPILOGUES : EPILOGUES;
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -282,12 +290,13 @@ export function paintScroll({ facts, leaves }: Tale<HTMLCanvasElement>, scale = 
   ctx.imageSmoothingEnabled = false;
   ctx.scale(scale, scale);
   const seed = Math.floor(facts.seconds * 7 + facts.kills);
-  const { march, arena, throne } = facts;
+  const { march, arena, throne, tale } = facts;
   ground(ctx, long, throne ? NIGHT_SILK : arena ? RING_SILK : SILKS[facts.stage], seed);
   hills(ctx, long, throne ? NIGHT_HILLS : arena ? RING_HILLS : HILLS[facts.stage], seed);
 
   let right = long - END;
-  const title = march ? `遠征${STAGES[march.goal].name}` : scrollTitle(STAGES[facts.stage].name);
+  const place = tale ? `外傳${TALES[facts.hero].name}` : scrollTitle(STAGES[facts.stage].name);
+  const title = march ? `遠征${STAGES[march.goal].name}` : place;
   column(ctx, throne ? THRONE_NAME : arena ? "鏡中擂台" : title, right - 58, SILK + 26, 46);
   const flags = `${facts.rank > 0 ? `${inWords(facts.rank)}階戰旗` : ""}${facts.endless ? "無盡" : ""}`;
   const how = march
@@ -296,7 +305,11 @@ export function paintScroll({ facts, leaves }: Tale<HTMLCanvasElement>, scale = 
       ? `贏得${inWords(arena.rounds)}回合`
       : throne
         ? GRADES[throne.grade].name
-        : flags;
+        : tale
+          ? tale.medals > 0
+            ? `勳章${inWords(tale.medals)}枚`
+            : ""
+          : flags;
   const { name } = heroDef(facts.hero);
   column(ctx, name, right - 118, SILK + 44, 24);
   if (how) column(ctx, how, right - 118, SILK + 64 + name.length * 26, 18, RED);
@@ -314,7 +327,7 @@ export function paintScroll({ facts, leaves }: Tale<HTMLCanvasElement>, scale = 
     right -= widths[i];
   });
 
-  const { seal: carved, lines } = (throne ? NIGHT_EPILOGUES : EPILOGUES)[facts.ending];
+  const { seal: carved, lines } = epiloguesOf(facts)[facts.ending];
   column(ctx, `歷時${clockInWords(facts.seconds)}`, right - 34, SILK + 40, 20);
   column(ctx, `${throne ? "折損" : "斬敵"}${inWords(facts.kills)}`, right - 70, SILK + 40, 20);
   const [first, second = ""] = lines[seed % lines.length].split("，");

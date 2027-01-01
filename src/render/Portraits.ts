@@ -8,6 +8,7 @@ import type { EnemyId } from "../content/enemies";
 import type { HeroId } from "../content/heroes";
 import type { GeneralId } from "../content/generals";
 import type { MountId } from "../content/mounts";
+import { dropBones } from "./bones";
 import { applyUnitMaterials } from "./materials";
 import { TEAM_HUES } from "./teamColor";
 
@@ -173,6 +174,7 @@ export class Portraits implements PortraitSource {
     const pixels = this.shoot();
     mixer.stopAllAction();
     this.scene.remove(model);
+    dropBones(model);
     // What the game draws with it as well goes back to the GPU by itself.
     for (const m of materials) {
       (m as THREE.MeshToonMaterial).map?.dispose();

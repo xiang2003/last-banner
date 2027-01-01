@@ -26,6 +26,7 @@ import { RIVAL_ICON } from "../content/rivals";
 import { KEG_ICON } from "../content/sapper";
 import { SCHOOL_ICONS } from "../content/schoolIcons";
 import { CARD_ICONS, SUN_ICON, THRONE_ICON } from "../content/throneIcons";
+import { TALE_ICONS, TALES_ICON } from "../content/taleIcons";
 import { LIES, STANDS } from "../content/wallArt";
 import { CHEST_ICON } from "../render/markers";
 
@@ -42,6 +43,16 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.13.0",
+    date: "2027-01-02",
+    name: "英雄外傳",
+    news: [
+      { art: TALES_ICON, text: "十位英雄各有一段短故事，十種只用移動的玩法" },
+      { art: TALE_ICONS.blademaster, text: "用他贏過一局，選戰場的最後一格就會打開" },
+      { art: MENU_ICONS.medal, text: "每段三枚勳章，結局收進圖鑑的「奇聞」" },
+    ],
+  },
   {
     version: "2.12.0",
     date: "2027-01-02",

@@ -64,6 +64,8 @@ import { FrostHud } from "./FrostHud";
 import { BRAZIER } from "../content/lands/frost/icon";
 import { PloyHud } from "./PloyHud";
 import { RiftHud } from "./RiftHud";
+import { TaleHud } from "./TaleHud";
+import { lastPage, taleNews } from "./taleUi";
 
 /** Seconds the death animation plays before the game-over panel appears. */
 export const GAME_OVER_DELAY = 1.4;
@@ -253,6 +255,7 @@ export class GameUi {
   private readonly omen: OmenHud;
   private readonly ploy: PloyHud;
   private readonly riftHud: RiftHud;
+  private readonly taleHud: TaleHud;
   private readonly frostHud: FrostHud;
   private readonly colossus: ColossusButton;
   private readonly offerCard: GeneralCard;
@@ -314,6 +317,7 @@ export class GameUi {
   private readonly shown = new Map<string, string>();
   private shownOffers: readonly Offer[] | null = null;
   private lastHp = 0;
+  private feltAt = 0;
   private lastKillPop = 0;
   private bossShown = false;
 
@@ -413,6 +417,7 @@ export class GameUi {
     this.omen = new OmenHud(this.root, this.countdown, this.session);
     this.ploy = new PloyHud(this.root, this.countdown, this.session);
     this.riftHud = new RiftHud(this.root, this.countdown, this.session);
+    this.taleHud = new TaleHud(this.root, this.countdown, this.session);
     this.frostHud = new FrostHud(xp, this.session);
     this.offerCard = new GeneralCard(this.root, this.portraits);
     this.night = new ThroneHud(this.root, this.session, this.portraits, this.sound);
@@ -506,6 +511,7 @@ export class GameUi {
     }
     if (outcome.arena) ringNews(this.meritBox, outcome.arena);
     if (outcome.throne) nightNews(this.meritBox, outcome.throne);
+    if (outcome.tale) taleNews(this.meritBox, outcome.tale);
     lootLine(this.meritBox, outcome.loot);
     stamped(this.meritBox, outcome.bounties, this.portraits);
     for (const visit of outcome.rifts) {
@@ -643,6 +649,8 @@ export class GameUi {
       harmTable(this.statsBox, night, this.portraits);
       return;
     }
+    const told = s.tale.record();
+    if (told) return lastPage(this.statsBox, told, this.portraits);
     const meter = s.meter;
     const total = meter.total;
     this.statsBox.replaceChildren();
@@ -695,9 +703,10 @@ export class GameUi {
   /** Boss countdown, the toughest enemy's health bar and stage announcements. */
   private updateStage(): void {
     const s = this.session;
-    const bossIn = s.ring.inside || s.rift.inside ? 0 : s.bossIn;
+    const bossIn = s.ring.inside || s.rift.inside || s.tale.on ? 0 : s.bossIn;
     // The army waits outside: there is nothing for its buttons to do.
-    this.root.classList.toggle("armyless", s.rift.inside || s.arena.alone);
+    this.root.classList.toggle("armyless", s.rift.inside || s.arena.alone || (s.tale.on && !s.tale.led));
+    this.root.classList.toggle("taleside", s.tale.on);
     this.root.classList.toggle("ringside", s.arena.inside);
     this.root.classList.toggle("throneside", s.throne.on);
     this.countdown.style.display = bossIn > 0 ? "" : "none";
@@ -725,6 +734,7 @@ export class GameUi {
     this.omen.update();
     this.ploy.update();
     this.riftHud.update();
+    this.taleHud.update();
     this.frostHud.update();
     this.colossus.update();
     this.offerCard.update(s.generals, s.challenge, s.state === "playing");
@@ -1246,7 +1256,10 @@ export class GameUi {
   private updateFeedback(): void {
     const s = this.session;
     const hero = s.hero;
-    if (hero.hp < this.lastHp - 0.5 && s.state === "playing") replay(this.vignette, "hit");
+    // (Whoever begins a run with less than the last one ended with has not been hurt.)
+    const wentOn = this.feltAt > 0 && s.elapsed >= this.feltAt;
+    this.feltAt = s.elapsed;
+    if (wentOn && hero.hp < this.lastHp - 0.5 && s.state === "playing") replay(this.vignette, "hit");
     this.lastHp = hero.hp;
     this.vignette.classList.toggle("low", hero.alive && hero.hp / hero.maxHp < (s.school?.alarm ?? LOW_HP));
     const pop = Math.floor(s.kills / KILL_POP);

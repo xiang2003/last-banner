@@ -49,6 +49,7 @@ import { SECRETS, SECRET_IDS, SECRET_MERIT, type SecretId } from "../content/sec
 import { SCHOOL_IDS, SCHOOLS, schoolsOf, type SchoolId } from "../content/schools";
 import { DEFAULT_STAGE, LAST_STAGE, STAGE_IDS, stageDef, type StageId } from "../content/stages";
 import { ARENA, VOW_IDS, type VowId } from "../content/arena";
+import { TALES } from "../content/tales";
 import { DEN, type Prize, type TableId } from "../content/den";
 import { THRONE } from "../content/throne";
 import { MARCH } from "../content/march";
@@ -79,6 +80,7 @@ import { giftWaits, type Feast } from "../game/camp/growth";
 import type { Rng } from "../util/rng";
 import { fillBoard, newBoard, readBoard, type Board } from "./board";
 import { bookArena, newArena, readArena, type ArenaBook, type ArenaOutcome } from "./arena";
+import { bookTale, newTales, outdoes, readTales, type TaleBook, type TaleOutcome } from "./tales";
 import { dayKey } from "../content/daily";
 import { bookThrone, newThrone, readThrone, type ThroneBook, type ThroneOutcome } from "./throne";
 import { bookMarch, newMarches, readMarches, type MarchBook, type MarchOutcome } from "./march";
@@ -200,6 +202,8 @@ export interface SaveData {
   arena: ArenaBook;
   /** 換你當魔王: what was picked last, and whom one has brought down. */
   throne: ThroneBook;
+  /** 英雄外傳: how well every hero's story was brought to its end. */
+  tales: TaleBook;
   /** 旗幟工坊: the banners sewn there. */
   heraldry: Heraldry;
   /** 賭坊: its tables, the chest, and how the luck has been. */
@@ -269,6 +273,7 @@ export function emptySave(): SaveData {
     march: newMarches(),
     arena: newArena(),
     throne: newThrone(),
+    tales: newTales(),
     heraldry: newHeraldry(),
     den: newDen(),
   };
@@ -387,6 +392,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.march = readMarches(data.march);
   save.arena = readArena(data.arena);
   save.throne = readThrone(data.throne);
+  save.tales = readTales(data.tales);
   save.heraldry = readHeraldry(data.heraldry);
   save.den = readDen(data.den);
   if (typeof data.mode === "string") save.mode = data.mode;
@@ -499,6 +505,8 @@ export interface RunOutcome {
   arena?: ArenaOutcome;
   /** 換你當魔王: how the night went (the rest of this is then as good as empty: it is no run of the hero's). */
   throne?: ThroneOutcome;
+  /** 英雄外傳: how the story went (nor is this one a run like the others). */
+  tale?: TaleOutcome;
   /** 懸賞 it fulfilled (paid already, and other posters hang in their places). */
   bounties: Bounty[];
   /** Names of the stages this run's win opened. */
@@ -625,6 +633,11 @@ export class Progress {
   /** Whether 鏡中擂台 lets anybody in: some battlefields have to be won first. */
   get arenaOpen(): boolean {
     return this.data.cleared.length >= ARENA.opensAfter;
+  }
+
+  /** A hero's story is told once they have won a run. */
+  taleOpen(id: HeroId): boolean {
+    return this.data.heroWins.includes(id);
   }
 
   /** Whether there is a throne to sit down on: some battlefield has to be won first. */
@@ -1129,25 +1142,46 @@ export class Progress {
    * its own book, the 戰功 of the day and what can be achieved there.
    */
   private recordNight(report: RunReport): RunOutcome {
+    const throne = bookThrone(this.data.throne, report, dayKey(new Date()))!;
+    const { night, before, merit } = throne;
+    const faster = night.felled && before?.grade === night.grade && night.seconds < before.seconds;
+    return this.aside(report, merit > 0 ? [{ label: "打倒英雄", amount: merit }] : [], {
+      throne,
+      records: faster ? ["最快打倒這位英雄"] : [],
+    });
+  }
+
+  /** 英雄外傳: what was lived through long ago wins no battlefield and breaks no record of a run. */
+  private recordTale(report: RunReport): RunOutcome {
+    const tale = bookTale(this.data.tales, report)!;
+    const { before, merit } = tale;
+    const { id, won, score, medals } = tale.tale;
+    const better = won && before !== null && outdoes(id, score, before.score);
+    const label = before && medals <= before.medals ? "重溫外傳" : "外傳勳章";
+    return this.aside(report, merit > 0 ? [{ label, amount: merit }] : [], {
+      tale,
+      records: better ? [`外傳「${TALES[id].name}」`] : [],
+    });
+  }
+
+  /** Book a run that is none of the hero's wars: it has brought `lines`, and whatever can be achieved there. */
+  private aside(report: RunReport, lines: MeritLine[], of: Partial<RunOutcome>): RunOutcome {
     const d = this.data;
     const lacked = PARTS.filter((part) => !earned(part, d));
-    const throne = bookThrone(d.throne, report, dayKey(new Date()))!;
-    const { night, before, merit: paid } = throne;
-    const lines: MeritLine[] = paid > 0 ? [{ label: "打倒英雄", amount: paid }] : [];
-    const reached = this.reachAchievements(report);
+    // (What was done in a story long ago is no feat of a run: only how many were told counts.)
+    const reached = this.reachAchievements(report.tale ? null : report);
     if (reached.length > 0)
       lines.push({ label: "成就", amount: reached.reduce((sum, a) => sum + a.merit, 0) });
     const merit = lines.reduce((sum, l) => sum + l.amount, 0);
     d.records.meritEarned += merit;
     d.merit += merit;
     this.save();
-    const faster = night.felled && before?.grade === night.grade && night.seconds < before.seconds;
     return {
       sewing: lacked.filter((part) => earned(part, d)),
       banner: null,
       lines,
       merit,
-      records: faster ? ["最快打倒這位英雄"] : [],
+      records: [],
       discovered: 0,
       endless: null,
       rifts: [],
@@ -1155,7 +1189,6 @@ export class Progress {
       rival: { beaten: null, next: null, rose: false, took: null },
       loot: { iron: 0, core: 0, pieces: [] },
       firstIron: false,
-      throne,
       bounties: [],
       opened: [],
       learnt: [],
@@ -1165,12 +1198,14 @@ export class Progress {
       achievements: reached.map((a) => a.name),
       rankOpened: null,
       ending: false,
+      ...of,
     };
   }
 
   /** Book a finished run: merit, records, codex and materials (`rng` picks what the tower gives). */
   recordRun(report: RunReport, rng: Rng = Math.random): RunOutcome {
     if (report.throne) return this.recordNight(report);
+    if (report.tale) return this.recordTale(report);
     const d = this.data;
     const lacked = PARTS.filter((part) => !earned(part, d));
     const r = d.records;

@@ -4,6 +4,7 @@ import type { SoundId } from "../audio/sounds";
 import type { CueName } from "../game/cues";
 import type { FxId } from "../render/fxLibrary";
 import { ARENA_RESPONSES } from "./arenaResponses";
+import { TALE_RESPONSES } from "./taleResponses";
 import { THRONE_RESPONSES } from "./throneResponses";
 import { COLOSSUS_RESPONSES } from "./colossusResponses";
 import { FOREST_RESPONSES } from "./forestResponses";
@@ -308,6 +309,7 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   ...MARCH_RESPONSES,
   ...ARENA_RESPONSES,
   ...THRONE_RESPONSES,
+  ...TALE_RESPONSES,
   ...RIFT_RESPONSES,
   ...COLOSSUS_RESPONSES,
   ...MOUNT_RESPONSES,

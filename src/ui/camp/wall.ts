@@ -1,3 +1,5 @@
+import { TALES_ICON } from "../../content/taleIcons";
+import { TALES_NAME } from "../../content/tales";
 import { ARENA_ICON } from "../../content/arenaIcons";
 import { ENEMIES } from "../../content/enemies";
 import { heroDef, type HeroId } from "../../content/heroes";
@@ -34,9 +36,10 @@ const WAYS: Readonly<Record<Way, { name: string; art: PixelArt }>> = {
   march: { name: "遠征", art: MARCH_ICON },
   arena: { name: "鏡中擂台", art: ARENA_ICON },
   throne: { name: "換你當魔王", art: THRONE_ICON },
+  tale: { name: TALES_NAME, art: TALES_ICON },
 };
 /** Where these are fought is no battlefield. */
-const APART: ReadonlySet<Way> = new Set(["march", "arena"]);
+const APART: ReadonlySet<Way> = new Set(["march", "arena", "tale"]);
 
 const clothOf = ({ way, hero }: Line) => (way === "throne" ? NIGHT : BANNER_CLOTH[hero]);
 

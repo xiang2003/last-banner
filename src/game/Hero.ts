@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { CLIPS, requireClip, type UnitSource } from "../assets/unitLoader";
+import { dropBones } from "../render/bones";
 import { applyUnitMaterials } from "../render/materials";
 import { turnToward, yawToward } from "./angles";
 import type { Cues } from "./cues";
@@ -135,6 +136,7 @@ export class Hero {
     if (this.model) {
       this.mixer.stopAllAction();
       this.object.remove(this.model);
+      dropBones(this.model);
     }
     this.model = cloneSkinned(asset.scene);
     applyUnitMaterials(this.model);

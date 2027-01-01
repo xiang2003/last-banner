@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { CLIPS, requireClip, type UnitSource } from "../assets/unitLoader";
 import { turnToward, yawToward } from "../game/angles";
+import { dropBones } from "./bones";
 import { applyUnitMaterials } from "./materials";
 
 const TURN_RATE = 14;
@@ -73,18 +74,24 @@ export class HeroDouble {
     this.object.visible = false;
   }
 
+  /** Nobody will see it again: its bones and colours are let go (its shape is the hero's own). */
+  drop(): void {
+    if (!this.model) return;
+    this.mixer.stopAllAction();
+    this.object.remove(this.model);
+    dropBones(this.model);
+    for (const m of this.materials) m.dispose();
+    this.materials.length = 0;
+    this.model = this.source = null;
+  }
+
   private dress(): void {
     const { wanted, look } = this;
     if (!wanted || wanted === this.source) return;
-    if (this.model) {
-      this.mixer.stopAllAction();
-      this.object.remove(this.model);
-      for (const m of this.materials) m.dispose();
-    }
+    this.drop();
     this.source = wanted;
     this.model = cloneSkinned(wanted.scene);
     applyUnitMaterials(this.model, { teamHue: look.teamHue });
-    this.materials.length = 0;
     this.model.traverse((o) => {
       o.frustumCulled = false;
       const mesh = o as THREE.Mesh;

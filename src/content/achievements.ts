@@ -30,6 +30,8 @@ import { PLOY_IDS } from "./ploys";
 import { MAX_RANK, PLAIN_RANKS } from "./ranks";
 import { RIFT_COIN, RIFT_ICON } from "./riftIcons";
 import { RIFT_IDS } from "./rifts";
+import { TALE_ICONS, TALES_ICON } from "./taleIcons";
+import { TALE, TALES_NAME } from "./tales";
 import { SCHOOL_ICONS } from "./schoolIcons";
 import { SCHOOL_IDS } from "./schools";
 import { STORY_SECRETS } from "./secrets";
@@ -69,6 +71,10 @@ const schemes = (save: SaveData) => Object.values(save.ploys.played).filter(({ s
  */
 const among = <T>(these: readonly T[], known: readonly T[]) =>
   these.filter((id) => known.includes(id)).length;
+
+/** The stories that have been brought to their end, with so many medals or more. */
+const told = (save: SaveData, medals = 1) =>
+  Object.values(save.tales.best).filter((best) => best.medals >= medals).length;
 
 const highestRank = (save: SaveData) => Math.max(0, ...Object.values(save.ranks));
 
@@ -305,6 +311,42 @@ const ALL: readonly Achievement[] = [
     goal: HERO_IDS.length,
     count: (s) => Object.keys(s.throne.best).length,
     night: true,
+  },
+  {
+    id: "tale",
+    name: "話說當年",
+    art: TALES_ICON,
+    text: `把一段「${TALES_NAME}」說到結局`,
+    merit: 60,
+    goal: 1,
+    count: (save) => told(save),
+  },
+  {
+    id: "taleBest",
+    name: "一字不漏",
+    art: TALE_ICONS.blademaster,
+    text: `在一段「${TALES_NAME}」拿到 ${TALE.merit.length} 枚勳章`,
+    merit: 100,
+    goal: 1,
+    count: (save) => told(save, TALE.merit.length),
+  },
+  {
+    id: "taleAll",
+    name: "英雄譜",
+    art: TALE_ICONS.banner,
+    text: "每一位英雄的外傳，都說到結局",
+    merit: 300,
+    goal: HERO_IDS.length,
+    count: (save) => told(save),
+  },
+  {
+    id: "taleMedals",
+    name: "滿篇星光",
+    art: TALE_ICONS.harpist,
+    text: "每一位英雄的外傳，都拿到三枚勳章",
+    merit: 600,
+    goal: HERO_IDS.length,
+    count: (save) => told(save, TALE.merit.length),
   },
   {
     id: "colossus",

@@ -3,9 +3,10 @@ import { button, el, keyLabel } from "./dom";
 import type { Bounty } from "../content/bounties";
 import type { PortraitSource } from "../render/Portraits";
 import { gearLeaf, harpLeaf, recipeLeaf, schoolLeaf, wantedLeaf } from "./pauseLeaves";
-import { PausePages } from "./PausePages";
+import { PausePages, type Leaf } from "./PausePages";
 import { deckLeaf, edictLeaf } from "./throne/nightLeaves";
 import type { Settings, SettingsData } from "./Settings";
+import { taleLeaf } from "./taleUi";
 
 /**
  * Esc pauses a run in progress and shows the settings (volume, music, mute, camera shake) and a
@@ -60,14 +61,22 @@ export class PauseMenu {
       this.render();
     });
 
+    // (A story has one page, and nothing of what a run gathers.)
+    const ofRuns = (leaf: Leaf): Leaf => ({
+      ...leaf,
+      write: (page) => !session.tale.on && leaf.write(page),
+    });
     this.pages = new PausePages(columns, [
-      deckLeaf(session, portraits),
-      edictLeaf(session),
-      schoolLeaf(session),
-      harpLeaf(session),
-      wantedLeaf(session, portraits, wanted),
-      gearLeaf(session),
-      recipeLeaf(session),
+      taleLeaf(session, portraits),
+      ...[
+        deckLeaf(session, portraits),
+        edictLeaf(session),
+        schoolLeaf(session),
+        harpLeaf(session),
+        wantedLeaf(session, portraits, wanted),
+        gearLeaf(session),
+        recipeLeaf(session),
+      ].map(ofRuns),
     ]);
 
     const ways = el(this.panel, "div", "ui-pause-ways");
@@ -121,7 +130,12 @@ export class PauseMenu {
 
   private render(): void {
     if (this.open) this.pages.render();
-    this.leave.textContent = this.session.throne.on ? "離座回營地（結算這一夜）" : "撤退回營地（結算本局）";
+    const { throne, tale } = this.session;
+    this.leave.textContent = tale.on
+      ? "闔上書頁，回營地"
+      : throne.on
+        ? "離座回營地（結算這一夜）"
+        : "撤退回營地（結算本局）";
     const d = this.settings.data;
     this.volume.textContent = `${Math.round(d.volume * 100)}%`;
     this.music.textContent = `${Math.round(d.music * 100)}%`;

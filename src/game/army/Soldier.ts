@@ -9,6 +9,7 @@ import {
   type TraitFx,
 } from "../../content/army";
 import { GUARDS } from "../../content/schools";
+import { dropBones } from "../../render/bones";
 import { asSign } from "../../render/signLayer";
 import { turnToward, yawToward } from "../angles";
 import { wayOf } from "./ways";
@@ -299,6 +300,12 @@ export class Soldier {
     this.aloof = this.rushes = false;
     if (this.sunk) this.under = false;
     this.position.y = 0;
+  }
+
+  /** It has left the army for good. */
+  leave(): void {
+    this.object.removeFromParent();
+    dropBones(this.body);
   }
 
   /** Whoever fights under a banner sewn in the camp leaves its colour where they fall. */

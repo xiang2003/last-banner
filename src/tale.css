@@ -1,0 +1,206 @@
+/* 英雄外傳: on the stage select, in the HUD, and on its last page. */
+
+.tale-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 6px;
+}
+
+.tale-sign {
+  width: 26px;
+  image-rendering: pixelated;
+}
+
+.tale-name {
+  font-size: 19px;
+  letter-spacing: 0.14em;
+  color: #ffe6a0;
+}
+
+.tale-medals {
+  display: inline-flex;
+  gap: 2px;
+  font-size: 15px;
+}
+
+.tale-medals .ui-rift-star {
+  animation: none;
+}
+
+/* A page out of a book: paper, ink, and the face of whoever it is about. */
+.tale-page {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px 10px 10px;
+  color: #2c1c12;
+  text-shadow: none;
+  background:
+    linear-gradient(90deg, rgb(120 84 44 / 0.24), transparent 9%, transparent 93%, rgb(120 84 44 / 0.2)),
+    #ecdcb4;
+  border-top: 2px solid #7a5428;
+  border-bottom: 2px solid #7a5428;
+}
+
+.tale-face .portrait {
+  width: 52px;
+  height: 52px;
+}
+
+.tale-words {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.tale-ladder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.tale-mark {
+  display: flex;
+  gap: 4px;
+  opacity: 0.72;
+}
+
+.tale-mark.won {
+  opacity: 1;
+}
+
+.tale-mark .ui-rift-star {
+  animation: none;
+}
+
+/* (In the codex: how it began, and under it how it ended.) */
+.tale-after {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px dashed #a8875a;
+}
+
+/* In the HUD there is nothing to gather and nothing to choose: only life, the count, and whoever goes along. */
+.taleside .ui-xp,
+.taleside .ui-loadout,
+.taleside .ui-traits,
+.taleside .ui-kills,
+.taleside .ui-timer {
+  display: none;
+}
+
+.ui-tale-sign {
+  display: flex;
+}
+
+.ui-tale .ui-omen-icon {
+  width: auto;
+  height: 17px;
+}
+
+.ui-tale {
+  margin-top: 2px;
+  padding: 3px 10px 5px 7px;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.ui-tale .ui-omen-fill {
+  height: 3px;
+}
+
+.ui-tale-notice .ui-omen-icon {
+  width: auto;
+  height: 42px;
+}
+
+.ui-tale-notice.ends {
+  bottom: 62%;
+}
+
+.ui-tale-notice.ends .ui-omen-notice-name {
+  font-size: 24px;
+  letter-spacing: 0.2em;
+}
+
+.ui-tale-notice.ends .ui-omen-notice-text {
+  color: var(--ui-gold);
+  font-size: 17px;
+  letter-spacing: 0.2em;
+  text-align: center;
+}
+
+.ui-stats .tale-page {
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.tale-score {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 10px;
+  font-size: 17px;
+}
+
+.tale-next {
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+@media (max-width: 600px) {
+  .tale-words {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .tale-page {
+    gap: 9px;
+    padding: 7px 10px 8px 7px;
+  }
+
+  .tale-face .portrait {
+    width: 42px;
+    height: 42px;
+  }
+
+  .ui-tale-notice .ui-omen-icon {
+    height: 32px;
+  }
+}
+
+/* A phone held sideways. */
+@media (max-height: 520px) {
+  .tale-title {
+    margin: 0 0 3px;
+  }
+
+  .tale-words {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .tale-page {
+    padding: 4px 10px 5px 6px;
+  }
+
+  .tale-ladder {
+    margin-top: 3px;
+    font-size: 12px;
+  }
+
+  .ui-tale-notice .ui-omen-icon {
+    height: 24px;
+  }
+
+  .ui-tale-notice .ui-omen-notice-text {
+    font-size: 12px;
+  }
+}

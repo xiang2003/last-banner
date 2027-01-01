@@ -93,6 +93,8 @@ export interface Ground {
   follow(x: number, z: number): void;
   /** Dress the floor and stones for a stage. */
   use(look: StageLook): void;
+  /** Nothing stands on it while this is on (a story brings a set of its own). */
+  clear(on: boolean): void;
 }
 
 type StoneShape = NonNullable<StageLook["stones"]>["shape"];
@@ -140,6 +142,12 @@ export function createGround(look: StageLook): Ground {
     return mesh;
   };
 
+  /** The stones of the land it is dressed for, and whether they are put away. */
+  let standing: THREE.InstancedMesh | null = null;
+  let cleared = false;
+  const show = () => {
+    for (const mesh of stones.values()) mesh.visible = mesh === standing && !cleared;
+  };
   let tile = TILE_METERS;
   /** To a whole texture tile, so a moved floor shows the same pattern. */
   const snap = (v: number) => Math.round(v / tile) * tile;
@@ -148,16 +156,18 @@ export function createGround(look: StageLook): Ground {
     material.map?.dispose();
     material.map = floorTexture(next, mulberry32(1337));
     material.needsUpdate = true;
-    for (const mesh of stones.values()) mesh.visible = false;
-    if (!next.stones) return;
-    const mesh = stonesFor(next.stones.shape);
-    mesh.visible = true;
-    (mesh.material as THREE.MeshLambertMaterial).color.setHex(next.stones.color);
+    standing = next.stones ? stonesFor(next.stones.shape) : null;
+    if (next.stones) (standing!.material as THREE.MeshLambertMaterial).color.setHex(next.stones.color);
+    show();
   };
   use(look);
   return {
     object: group,
     follow: (x, z) => floor.position.set(snap(x), 0, snap(z)),
     use,
+    clear: (on) => {
+      cleared = on;
+      show();
+    },
   };
 }

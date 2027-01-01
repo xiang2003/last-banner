@@ -309,6 +309,32 @@ function towardRift({ rift, hero, time }: Session): [number, number] | null {
   return d < (rift.closesAt - time) * hero.speed * 0.8 ? [dx / d, dz / d] : null;
 }
 
+/** 英雄外傳: how wide a berth it gives them on its way (m), and how much that weighs against where it is going. */
+const BERTH = 2.6;
+const WARY = 0.55;
+/** So near a place it is there (m). */
+const ARRIVED = 0.35;
+
+/** 英雄外傳: to wherever the story wants one, out of the way of what falls there, and round whoever is near. */
+function follow(session: Session, swarm: EnemySwarm, move: MoveVector): void {
+  const { tale, hero, hazards, time } = session;
+  const { x, z } = hero.position;
+  const spot = tale.lure();
+  const d = spot ? Math.hypot(spot.x - x, spot.z - z) : 0;
+  const way: [number, number] = spot && d > ARRIVED ? [(spot.x - x) / d, (spot.z - z) / d] : [0, 0];
+  const out = tale.tame ? null : escape(hazards, hero, time, way);
+  let [ax, az] = out ?? way;
+  if (!out)
+    swarm.forEachAliveInRadius(x, z, BERTH, (i) => {
+      const off = Math.hypot(x - swarm.x[i], z - swarm.z[i]) || 1;
+      ax += (((x - swarm.x[i]) / off) * WARY * (BERTH - off)) / BERTH;
+      az += (((z - swarm.z[i]) / off) * WARY * (BERTH - off)) / BERTH;
+    });
+  const long = Math.hypot(ax, az);
+  move.x = long > 0.15 ? ax / Math.max(1, long) : 0;
+  move.z = long > 0.15 ? az / Math.max(1, long) : 0;
+}
+
 /** 異界裂縫: in the other world it runs for whatever counts there, and out of the sleeper's way (m). */
 const HIS_WAY = 4.5;
 function explore(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector): void {
@@ -426,6 +452,10 @@ function steer(
   }
   if (session.rift.inside) {
     explore(session, swarm, gems, move);
+    return;
+  }
+  if (session.tale.on) {
+    follow(session, swarm, move);
     return;
   }
   // 叫陣: whatever lies outside the ring has to wait.

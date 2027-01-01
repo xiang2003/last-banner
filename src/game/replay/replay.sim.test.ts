@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { openedFactions, openedSoldiers, openedWeapons } from "../../content/armory";
+import { HERO_IDS } from "../../content/heroes";
 import { STAGE_IDS } from "../../content/stages";
+import { taleBoosts, TALES } from "../../content/tales";
 import { again, makeField, record, type Plan } from "../../test-support/tapes";
 import { TICKS } from "./tape";
 
@@ -38,6 +40,17 @@ const PLANS: Record<string, Plan[]> = {
     { mode: { arena: { vows: [], champion: null } }, seconds: 240 },
     { mode: { throne: { grade: 2 } }, seconds: 240 },
     { stage: "citadel", endless: true, seconds: 700 },
+  ],
+  // (An ordinary run comes last: no story may leave anything behind for it.)
+  stories: [
+    ...HERO_IDS.map((hero) => ({
+      hero,
+      stage: TALES[hero].land,
+      mode: { tale: true },
+      boosts: taleBoosts(hero),
+      seconds: 220,
+    })),
+    { hero: "commander", stage: "graveyard", seconds: 200 },
   ],
 };
 
