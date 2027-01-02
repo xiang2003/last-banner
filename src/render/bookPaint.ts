@@ -43,9 +43,16 @@ export function columnsOf(signs: readonly Sign[], rows: number, indent = 0): Sig
   const columns: Sign[][] = [Array.from({ length: indent }, () => ({ c: "" }))];
   for (const sign of signs) {
     const column = columns.at(-1)!;
-    const full = column.length >= rows || (column.length === rows - 1 && OPENS.has(sign.c));
-    if (full && !(HANGS.has(sign.c) && column.length === rows)) columns.push([sign]);
-    else column.push(sign);
+    const room = rows - column.length;
+    if (room > 1 || (room === 1 && !OPENS.has(sign.c))) column.push(sign);
+    else if (!HANGS.has(sign.c)) columns.push([sign]);
+    else if (room === 0) column.push(sign);
+    else {
+      // (Two of them go on to the next column, together with the sign they belong to.)
+      let from = column.findLastIndex(({ c }) => !HANGS.has(c));
+      while (from > 0 && OPENS.has(column[from - 1].c)) from--;
+      columns.push([...column.splice(from), sign]);
+    }
   }
   return columns;
 }
