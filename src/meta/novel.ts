@@ -30,6 +30,7 @@ import {
   type Deed,
   type NovelWay,
 } from "../content/novel";
+import { TALE_WORDS } from "../content/novelTales";
 import {
   armsLine,
   ENDLESS_LINE,
@@ -149,6 +150,40 @@ export function titleOf(
   return pairs.find((pair) => !used.has(pair.join(""))) ?? pairs[0];
 }
 
+interface Told {
+  text: string;
+  weight: number;
+}
+
+/** What was done, a sentence for each deed, and how much each of them weighs. */
+function tellDeeds(deeds: readonly Deed[], hero: string, walks: boolean, rng: () => number): Told[] {
+  const one = <T>(list: readonly T[]): T => list[Math.floor(rng() * list.length) % list.length];
+  // 卻說: no two sentences of one kind are made alike while there is another way to say it.
+  const links = shuffled(walks ? ROAD_LINKS : ROOM_LINKS, rng);
+  const turns = new Map<MomentId, number>();
+  return deeds.map((deed, k) => {
+    const says = TELLINGS[deed.id]!;
+    const turn = turns.get(deed.id) ?? Math.floor(rng() * says.length);
+    turns.set(deed.id, turn + 1);
+    const who = nameOf(deed, hero);
+    const text = says[turn % says.length](who, hero);
+    const weight = MOMENTS[deed.id].weight;
+    if (k % 2 === 0 || UNJOINED.test(text)) return { text, weight };
+    const named = [hero, who].some((name) => name && text.startsWith(name));
+    return { text: (named ? one(NAMED_LINKS) : (links.pop() ?? "")) + text, weight };
+  });
+}
+
+/** A hero's story: the same thing is done many times in it, and told of once. */
+function tellTale({ hero: id, deeds, ending }: NovelRun, hero: string): Told[] {
+  const { scene, deed, won } = TALE_WORDS[id];
+  const times = deeds.filter((one) => one.id === "page").length;
+  const told = [{ text: scene(hero), weight: 0 }];
+  if (times > 0) told.push({ text: deed(hero, times === 2 ? "兩" : inWords(times)), weight: 1 });
+  if (ending === "won") told.push({ text: won(hero), weight: 2 });
+  return told;
+}
+
 /** The storyteller writes a run down as the `n`th 回. */
 export function tellRun(
   run: NovelRun,
@@ -162,30 +197,17 @@ export function tellRun(
   const words = way && WAY_WORDS[way];
   const walks = !way || way === "march";
 
-  // 卻說: no two sentences of one kind are made alike while there is another way to say it.
-  const links = shuffled(walks ? ROAD_LINKS : ROOM_LINKS, rng);
-  const turns = new Map<MomentId, number>();
-  const deeds = toldOf(run.deeds);
-  const told = deeds.map((deed, k) => {
-    const says = TELLINGS[deed.id]!;
-    const turn = turns.get(deed.id) ?? Math.floor(rng() * says.length);
-    turns.set(deed.id, turn + 1);
-    const who = nameOf(deed, hero);
-    const text = says[turn % says.length](who, hero);
-    const weight = MOMENTS[deed.id].weight;
-    if (k % 2 === 0 || UNJOINED.test(text)) return { text, weight };
-    const named = [hero, who].some((name) => name && text.startsWith(name));
-    return { text: (named ? one(NAMED_LINKS) : (links.pop() ?? "")) + text, weight };
-  });
+  const tale = way === "tale";
+  const deeds = tale ? [] : toldOf(run.deeds);
+  const told = tale ? tellTale(run, hero) : tellDeeds(deeds, hero, walks, rng);
 
   const { weapon, soldiers, best } = run;
   const arms: string[] = [];
   if (way === "sand") {
     if (soldiers.length > 0) arms.push(tableLine(soldiers));
-  } else if (way !== "throne" && way !== "tale" && weapon)
-    arms.push(armsLine(hero, run.school, weapon, soldiers));
-  let half = Math.ceil(told.length / 2);
-  while (half < told.length && ENDS.has(deeds[half].id)) half++;
+  } else if (way !== "throne" && !tale && weapon) arms.push(armsLine(hero, run.school, weapon, soldiers));
+  let half = tale ? 1 : Math.ceil(told.length / 2);
+  while (half < deeds.length && ENDS.has(deeds[half].id)) half++;
   const lines = told.map(({ text }) => text);
   const start = [OPENINGS[way ?? stage], words?.enters?.(hero) ?? ENTRANCES[run.hero]];
   if (run.endless) start.push(ENDLESS_LINE);

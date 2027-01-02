@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MOMENTS, type Ending, type MomentId } from "../content/chronicle";
-import { HERO_IDS, HEROES } from "../content/heroes";
+import { HERO_IDS, HEROES, type HeroId } from "../content/heroes";
 import {
   BARE_HALVES,
   chapterName,
@@ -17,6 +17,7 @@ import {
   type Deed,
   type NovelWay,
 } from "../content/novel";
+import { TALE_WORDS } from "../content/novelTales";
 import { WAY_WORDS } from "../content/novelWays";
 import { STAGE_IDS, STAGES } from "../content/stages";
 import { chapterText, NovelShelf, tellRun, titleOf, toldOf } from "./novel";
@@ -25,10 +26,10 @@ import type { Chest } from "./Shelf";
 
 const ENDINGS: readonly Ending[] = ["won", "lost", "home"];
 const WAYS = Object.keys(WAY_WORDS) as NovelWay[];
-/** Moments that only say how it began and ended: the chapter says so itself. */
+/** Moments that only say how it began and ended: the chapter says so itself. (A hero's story has words of its own.) */
 const FRAME = new Set<MomentId>([
   ...(["start", "lost", "won", "home", "felled", "seated", "swept", "keeps"] as const),
-  ...(["daybreak", "firedead", "dawn", "risen", "told", "untold"] as const),
+  ...(["daybreak", "firedead", "dawn", "risen", "told", "untold", "page"] as const),
 ]);
 
 const dice = (seed: number) => () => {
@@ -182,13 +183,16 @@ describe("殘旗演義: a chapter", () => {
 
   it("is told of every way a run can go, at a length one can read", () => {
     const lengths: number[] = [];
+    const tales: number[] = [];
     for (const hero of HERO_IDS)
       for (const way of [null, ...WAYS])
         for (const ending of ENDINGS) {
           const text = whole(tellRun({ ...RUN, hero, way, ending, endless: !way }, 3, new Set(), dice(21)));
           expect(text).not.toMatch(/undefined|null|NaN|。。|，，|，。/);
-          lengths.push(text.length);
+          (way === "tale" ? tales : lengths).push(text.length);
         }
+    // (A story broken off at once is soon told.)
+    expect(Math.min(...tales)).toBeGreaterThan(120);
     expect(Math.min(...lengths)).toBeGreaterThan(250);
     expect(Math.max(...lengths)).toBeLessThan(800);
   });
@@ -217,6 +221,45 @@ const chest = (): Chest<Chapter> => {
     remove: (id) => Promise.resolve(kept.delete(id)),
   };
 };
+
+const tale = (hero: HeroId, ending: Ending, times: number) =>
+  tellRun(
+    {
+      ...RUN,
+      hero,
+      way: "tale",
+      ending,
+      deeds: Array.from({ length: times }, (_, k) => deed("page", "重燃一燈", k)),
+    },
+    3,
+    new Set(),
+    dice(5),
+  );
+
+describe("殘旗演義: a hero's story", () => {
+  it("says once what was done many times, and how many", () => {
+    for (const hero of HERO_IDS) {
+      const { text, best } = tale(hero, "won", 8);
+      const lines = text.flat();
+      expect(new Set(lines).size).toBe(lines.length);
+      expect(lines).toContain(best);
+      expect(text).toHaveLength(4);
+    }
+    expect(tale("paladin", "won", 8).text.flat().join("")).toContain("前後重燃八回");
+    expect(tale("banner", "won", 2).text.flat().join("")).toContain("前後收攏了兩處弟兄");
+  });
+
+  it("does not tell of an end it did not come to", () => {
+    for (const hero of HERO_IDS) {
+      const name = HEROES[hero].name;
+      const { won, scene, deed: done } = TALE_WORDS[hero];
+      const lost = tale(hero, "lost", 0).text.flat();
+      expect(lost).toContain(scene(name));
+      expect(lost).not.toContain(won(name));
+      expect(lost).not.toContain(done(name, "零"));
+    }
+  });
+});
 
 describe("殘旗演義: the book", () => {
   it("numbers them on, one volume after another, and keeps the last volume", async () => {
