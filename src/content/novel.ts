@@ -75,7 +75,7 @@ export const ENTRANCES: Readonly<Record<HeroId, string>> = {
 
 type Said = (who: string, hero: string) => string;
 
-/** 卻說: every deed, in two or three ways where it may come more than once. */
+/** 卻說: every deed, in as many ways as it is told of at most in one 回: none of them is used twice. */
 export const TELLINGS: Readonly<Partial<Record<MomentId, readonly Said[]>>> = {
   boss: [
     (who) => `忽聽得一聲怪嘯，塵土開處，${who}攔在當路。`,
@@ -149,12 +149,30 @@ export const TELLINGS: Readonly<Partial<Record<MomentId, readonly Said[]>>> = {
   ],
   chain: [(who) => `火藥桶一個引著一個，足足響了${who}聲，半邊天都紅了。`],
   chord: [(who, h) => `${h}${who}弦齊撥，聲如裂帛，當先的幾個先就站不住了。`],
-  crowd: [() => "場邊看客轟然喝采，鞋帽丟了一地。"],
+  crowd: [
+    () => "場邊看客轟然喝采，鞋帽丟了一地。",
+    () => "看台上的人都站到了凳子上，一時采聲如雷。",
+    () => "滿場看客齊聲叫好，連賣酒的也忘了收錢。",
+  ],
   mirror: [(_, h) => `最後一面鏡子裡走出一個人來，眉眼兵器，與${h}一般無二。`],
-  master: [(who) => `魔王見手下不濟，推開寶座，${who}親自出馬。`],
-  art: [(who) => `魔王念動真言，使出「${who}」，地動山搖。`, (who) => `座上一聲冷笑，「${who}」應手而來。`],
-  snared: [() => "來人一腳踩空，跌進陷坑，魔王在座上撫掌大笑。"],
-  bitten: [() => "來人喜孜孜去開寶箱，那箱子卻張開口來，一口咬住。"],
+  master: [
+    (who) => `魔王見手下不濟，推開寶座，${who}親自出馬。`,
+    (who) => `殿後一聲長吼，${who}撞破大門，直撲來人。`,
+    (who) => `座上的影子忽然立起身來，化作${who}，一步跨到階下。`,
+  ],
+  art: [
+    (who) => `魔王念動真言，使出「${who}」，地動山搖。`,
+    (who) => `座上一聲冷笑，「${who}」應手而來。`,
+    (who) => `魔王把袖一拂，殿中風起，正是一招「${who}」。`,
+  ],
+  snared: [
+    () => "來人一腳踩空，跌進陷坑，魔王在座上撫掌大笑。",
+    () => "地板一響，來人連人帶兵翻落坑中，半晌爬不上來。",
+  ],
+  bitten: [
+    () => "來人喜孜孜去開寶箱，那箱子卻張開口來，一口咬住。",
+    () => "也是貪心作怪，來人伸手去掀箱蓋，早被咬得連退數步。",
+  ],
   brink: [
     (_, h) => `${h}渾身是血，只剩一口氣在，兀自死死攥住旗桿。`,
     (_, h) => `此時性命只在呼吸之間，${h}咬緊牙關，硬是撐了過來。`,
@@ -165,15 +183,31 @@ export const TELLINGS: Readonly<Partial<Record<MomentId, readonly Said[]>>> = {
   ],
   broken: [
     (who, h) => `${h}依圖擺布，一聲鼓響，把${who}破得七零八落。`,
-    (who) => `先生又布下${who}，鼓聲未歇，已被殺得首尾不能相顧。`,
+    (who) => `先生布下${who}，鼓聲未歇，已被殺得首尾不能相顧。`,
+    (who, h) => `${who}擺將開來，${h}看了半晌，只挪動一枚木子，那陣便從中間斷作兩截。`,
+    (who) => `輪到${who}，先生捻鬚道：「此陣當年困住過十萬人。」話猶未了，陣腳已自亂了。`,
+    (who, h) => `${h}指著${who}道：「破綻在此。」一通鼓過，沙上果然只剩自家的旗。`,
+    (who) => `${who}原是先生得意之作，不料幾聲鼓罷，片甲不留。`,
   ],
-  starred: [(who) => `${who}練成三星精銳，往陣中一站，對面先自氣餒。`],
+  starred: [
+    (who) => `${who}練成三星精銳，往陣中一站，對面先自氣餒。`,
+    (who) => `${who}歷了許多陣仗，至此身掛三星，一個當得十個。`,
+    (who) => `眾人看時，${who}已是三星打扮，盔甲鮮明，與從前大不相同。`,
+  ],
   ruin: [
     (who) => `一聲呼喊，${who}已被踏平，火光裡只剩半截木樁。`,
     (who) => `顧得東來顧不得西，${who}也教人推倒了。`,
+    (who) => `牆上一聲驚呼，回頭看時，${who}已塌了半邊。`,
+    (who) => `火光沖天處，原來是${who}失守，守的人邊打邊退。`,
   ],
-  routed: [(_, h) => `${h}直取中軍，頭目應聲而倒，餘眾發一聲喊，各自逃命。`],
-  carried: [(_, h) => `${h}力竭倒地，眾人搶上前來，抬到營火旁邊。火光一照，那雙眼又睜開了。`],
+  routed: [
+    (_, h) => `${h}直取中軍，頭目應聲而倒，餘眾發一聲喊，各自逃命。`,
+    (_, h) => `${h}一擊放倒為首的，其餘的你看我、我看你，掉頭便走。`,
+  ],
+  carried: [
+    (_, h) => `${h}力竭倒地，眾人搶上前來，抬到營火旁邊。火光一照，那雙眼又睜開了。`,
+    (_, h) => `眼看${h}倒了下去，幾雙手一齊拖回火邊，灌下半碗熱湯，這才緩過一口氣來。`,
+  ],
 };
 
 /** What joins one deed to the next: before a name, and before anything else, where one goes along and where not. */
@@ -464,7 +498,7 @@ export const PLAIN_HALVES: Readonly<Record<Ending, readonly string[]>> = {
 
 /** What begins like this goes on by itself: nothing is put before it. */
 export const UNJOINED =
-  /^(?:說時遲|正殺|危急|行到|又走|半途|此時|不上|鬥到|霎時|打到|最後|抬頭|你道|看官|待到|忽|真個|但見|原來)/;
+  /^(?:說時遲|正殺|危急|行到|又走|半途|此時|不上|鬥到|霎時|打到|最後|抬頭|你道|眾人看時|也是|忽|真個|但見|原來)/;
 
 /** 眉批: what a reader of long ago wrote in red beside the best of it. */
 export const REMARKS = [

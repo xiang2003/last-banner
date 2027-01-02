@@ -100,6 +100,8 @@ export function toldOf(deeds: readonly Deed[], most = TOLD): Deed[] {
     if (!TELLINGS[deed.id]) continue;
     const later = after.get(deed.id) ?? 0;
     after.set(deed.id, later + 1);
+    // (Nothing is told twice in the same words.)
+    if (later >= TELLINGS[deed.id]!.length) continue;
     // (Of the great blows only the last, which was the greatest.)
     if (deed.id === "feat" && later > 0) continue;
     weight.set(deed, MOMENTS[deed.id].weight - AGAIN * later);
@@ -158,7 +160,7 @@ interface Told {
 /** What was done, a sentence for each deed, and how much each of them weighs. */
 function tellDeeds(deeds: readonly Deed[], hero: string, walks: boolean, rng: () => number): Told[] {
   const one = <T>(list: readonly T[]): T => list[Math.floor(rng() * list.length) % list.length];
-  // 卻說: no two sentences of one kind are made alike while there is another way to say it.
+  // 卻說: no two sentences of one kind are made alike (see `toldOf`).
   const links = shuffled(walks ? ROAD_LINKS : ROOM_LINKS, rng);
   const turns = new Map<MomentId, number>();
   return deeds.map((deed, k) => {

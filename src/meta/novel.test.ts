@@ -197,6 +197,22 @@ describe("殘旗演義: a chapter", () => {
     expect(Math.max(...lengths)).toBeLessThan(800);
   });
 
+  it("says nothing twice in the same words, however often it was done", () => {
+    const names = [..."甲乙丙丁戊己庚辛壬癸"];
+    for (const id of Object.keys(TELLINGS) as MomentId[])
+      for (const way of [null, "arena", "throne", "sand", "raid"] as const) {
+        const deeds = names.map((who, at) => deed(id, who, at * 20));
+        const { text } = tellRun({ ...RUN, way, deeds }, 1, new Set(), dice(names.length));
+        // (Without the names, and without what joins them to the sentence before.)
+        const ends = text
+          .slice(1, -1)
+          .flat()
+          .map((line) => line.replaceAll(/[甲乙丙丁戊己庚辛壬癸]/g, "").slice(-12));
+        expect(ends.length).toBeGreaterThan(0);
+        expect(new Set(ends).size).toBe(ends.length);
+      }
+  });
+
   it("is told even when nothing was done, and with nothing in hand", () => {
     const bare = { ...RUN, deeds: [], weapon: "", soldiers: [], best: null, ending: "home" as const };
     const chapter = tellRun(bare, 1, new Set(), dice(2));
