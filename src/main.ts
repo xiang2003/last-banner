@@ -156,6 +156,7 @@ import { ScrollView } from "./ui/ScrollView";
 import { novelCover } from "./ui/novel/cover";
 import { NovelView } from "./ui/novel/NovelView";
 import { novelRun } from "./ui/novel/novelRun";
+import { Scribe } from "./ui/novel/Scribe";
 import { keepOffline } from "./offline";
 import { PauseMenu } from "./ui/PauseMenu";
 import { ReplayBar } from "./ui/replay/ReplayBar";
@@ -561,15 +562,13 @@ async function main(): Promise<void> {
   const TOLD_FROM = 60;
   const putAway = async () => {
     if (session.elapsed < TOLD_FROM) return;
-    void write();
+    scribe.hear();
     await scrolls.keep({ ...(await packTale(tale())), id: Date.now() });
   };
   /** 殘旗演義: what has been written of every run, and the 回 of the last one. */
   const novel = new NovelShelf();
   let chapter: Chapter | null = null;
-  /** When the last run was booked: it goes by that on the wall, among the tapes and in the book. */
-  let booked = 0;
-  const write = async () => {
+  const write = async (at: number) => {
     const ending = chronicle.ending ?? "home";
     const run = novelRun(session, ending, chronicle.deeds);
     const { seal } = epiloguesOf(tale().facts)[ending];
@@ -581,12 +580,14 @@ async function main(): Promise<void> {
     const plate = picture ? { picture, title: best.title } : undefined;
     chapter = await novel.add((n, used) => ({
       ...tellRun(run, n, used, Math.random),
-      id: booked,
+      id: at,
       seal,
       ...(plate && { plate }),
     }));
     ui.showChapter(chapter);
   };
+  /** A run goes by the moment it was booked: on the wall, among the tapes and in the book. */
+  const scribe = new Scribe((at) => void write(at));
   const readNovel = async (at: Chapter | null) => {
     const told = await novel.list();
     novelView.open(told.length > 0 || !at ? told : [at], at?.id);
@@ -1192,6 +1193,7 @@ async function main(): Promise<void> {
     );
     dressStage(session.stageId);
     chronicle.begin();
+    scribe.begin();
     // The day's challenge borrows everything, and so does a letter's: that fulfils nobody's 懸賞.
     wanted = runMode.daily || throne || tale || yard || sand || raid || letter ? [] : progress.bounties;
     bountyWatch.begin(wanted);
@@ -1276,12 +1278,13 @@ async function main(): Promise<void> {
     // A retreat shows the same end panel as a death: the damage table and the merit earned.
     const outcome = progress.recordRun(report, Math.random, duel);
     if (duel && against(duel, report) > 0) letterbox.settle(duel);
-    const now = (booked = Date.now());
+    const now = Date.now();
     history.book(report, outcome.merit, now);
     recorder.end();
     if (session.elapsed >= TOLD_FROM) unshelved = now;
     ui.showOutcome(outcome, duel);
     chronicle.finish();
+    scribe.book(now);
     endingDue = outcome.ending;
     // The controls line would lie over the results on a small screen.
     hint.style.display = "none";
