@@ -1,0 +1,475 @@
+/* 殘旗演義 (ui/novel): a book open on the table, and as it stands on the camp's shelf. */
+
+.novel-view {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
+  background: rgb(9 5 10 / 0.9);
+  pointer-events: auto;
+}
+
+.novel-book {
+  /* One column of writing is so wide; everything on the page is as wide as some of them. */
+  --column: 38px;
+  --ink: #2c1c14;
+  --rule: rgb(156 58 40 / 0.34);
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  width: min(1060px, 100% - 24px);
+  height: min(580px, 100% - 76px);
+  padding: 14px 12px;
+  background:
+    radial-gradient(120% 90% at 30% 20%, rgb(255 250 232 / 0.5), transparent 60%),
+    linear-gradient(90deg, #d9c69a, #ecdfbd 7%, #efe4c6 88%, #cdb886);
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1px #8a7448,
+    3px 4px 0 #d6c396,
+    5px 7px 0 #b9a472,
+    0 22px 34px rgb(0 0 0 / 0.65);
+  color: var(--ink);
+  font-family: var(--ui-title);
+}
+
+/* The writing, inside a double frame and between red lines. */
+.novel-page {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 10px calc(var(--column) / 2);
+  overflow: auto hidden;
+  writing-mode: vertical-rl;
+  border: 2px solid var(--ink);
+  border-right-width: 0;
+  outline: 1px solid rgb(44 28 20 / 0.55);
+  outline-offset: 3px;
+  background: linear-gradient(90deg, var(--rule) 1px, transparent 1px) right calc(var(--column) / 2) top /
+    var(--column) 100% repeat-x local;
+  font-size: 20px;
+  line-height: var(--column);
+  letter-spacing: 1px;
+  scrollbar-width: none;
+  cursor: grab;
+  touch-action: pan-x;
+}
+
+.novel-page::-webkit-scrollbar {
+  display: none;
+}
+
+.novel-page:active {
+  cursor: grabbing;
+}
+
+/* Written down column by column. */
+.novel-page.fresh > * {
+  animation: novel-ink 0.9s ease-out both;
+}
+
+@keyframes novel-ink {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 0 100%);
+  }
+
+  to {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .novel-page.fresh > * {
+    animation: none;
+  }
+}
+
+.novel-page p {
+  margin: 0;
+  text-indent: 2em;
+}
+
+.novel-title {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.novel-title span {
+  display: block;
+}
+
+.novel-number {
+  font-size: 21px;
+  font-weight: 400;
+}
+
+.novel-half + .novel-half {
+  text-indent: 2em;
+}
+
+.novel-page .novel-verse {
+  text-indent: 0;
+}
+
+.novel-verse b {
+  color: #9c3a28;
+  font-weight: 400;
+}
+
+.novel-line {
+  display: block;
+  padding-top: 2em;
+  letter-spacing: 3px;
+}
+
+/* 圈點: circles beside the best of it, and what a reader wrote there. */
+.novel-say.best {
+  text-emphasis: open circle #b4372a;
+  text-emphasis-position: over right;
+}
+
+.novel-book .read {
+  text-emphasis: filled dot #c83a28;
+  text-emphasis-position: over right;
+}
+
+.novel-note {
+  margin: 4px 0;
+  color: #b4372a;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+/* 繡像: the print, in a frame of its own, with what it shows on a slip in the corner. */
+.novel-plate {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  width: calc(var(--column) * 10);
+  margin: 0;
+  padding: 0 calc(var(--column) / 2);
+  background: #ecdfbd content-box;
+  writing-mode: horizontal-tb;
+}
+
+.novel-plate img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--ink);
+  object-fit: cover;
+  -webkit-user-drag: none;
+}
+
+.novel-plate figcaption {
+  position: absolute;
+  right: calc(var(--column) / 2 + 9px);
+  top: 9px;
+  padding: 8px 0;
+  border: 1px solid var(--ink);
+  outline: 2px solid #efe4c6;
+  background: #efe4c6;
+  font-size: 18px;
+  line-height: 28px;
+  text-indent: 0;
+  writing-mode: vertical-rl;
+}
+
+.novel-seal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: calc(var(--column) - 2px);
+  height: calc(var(--column) * 1.7);
+  margin-top: auto;
+  border-radius: 4px;
+  background: #b4302a;
+  color: #f6ead0;
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: 2px;
+  text-indent: 0;
+}
+
+/* 版心: where the leaf is folded stand the book's name, the fish's tail, and which 回 it is. */
+.novel-fold {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: 38px;
+  padding: 16px 0;
+  border: 2px solid var(--ink);
+  outline: 1px solid rgb(44 28 20 / 0.55);
+  outline-offset: 3px;
+  writing-mode: horizontal-tb;
+  font-size: 19px;
+  letter-spacing: 2px;
+}
+
+.novel-fold span {
+  writing-mode: vertical-rl;
+}
+
+.novel-fold .novel-tail {
+  width: 100%;
+  height: 26px;
+  margin: 14px 0;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 45%, 0 100%);
+}
+
+.novel-where {
+  font-size: 16px;
+}
+
+/* The corner of the leaf, turned up. */
+.novel-corner {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(45deg, #2a1a20 49%, #a8925e 50%, #f6ecd0 62%, #dccb9c);
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  cursor: pointer;
+  transition: transform 0.15s;
+  transform-origin: 0 100%;
+}
+
+.novel-corner:hover {
+  transform: scale(1.2);
+}
+
+.novel-corner.last {
+  display: none;
+}
+
+.novel-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.novel-tools .menu-button:disabled {
+  opacity: 0.35;
+}
+
+.novel-icon.on {
+  box-shadow: 0 0 0 2px #e8b94a;
+}
+
+/* 目錄: a column for every 回. */
+.novel-entry {
+  display: block;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.88em;
+  line-height: var(--column);
+  letter-spacing: 0;
+  text-align: start;
+  cursor: pointer;
+}
+
+.novel-entry:hover {
+  color: #a8301f;
+}
+
+.novel-entry-n {
+  display: inline-block;
+  min-height: 5.5em;
+  color: #9c3a28;
+}
+
+.novel-entry-half + .novel-entry-half {
+  margin-top: 1em;
+}
+
+/* Under the run's result: what the chapter is called. */
+.ui-chapter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 12px;
+  max-width: 94vw;
+  padding: 3px 12px;
+  border: 0;
+  background: none;
+  color: #f0dcae;
+  font-family: var(--ui-title);
+  font-size: 19px;
+  letter-spacing: 1px;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 5px rgb(0 0 0 / 0.95);
+  cursor: pointer;
+  animation: novel-line 0.6s ease-out both;
+}
+
+.ui-chapter:hover {
+  color: #fff4d4;
+}
+
+@keyframes novel-line {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+/* On the shelf: bound in blue with white thread. */
+.novel-cover {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 84px;
+  height: 122px;
+  margin: 0 8px 0 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background:
+    linear-gradient(#f0e8d4 0 0) right 11px top 0 / 1px 100% no-repeat,
+    repeating-linear-gradient(transparent 0 19px, #f0e8d4 19px 20.5px) right 0 top 8px / 11px 106px no-repeat,
+    linear-gradient(90deg, rgb(255 255 255 / 0.1), transparent 30%, rgb(0 0 0 / 0.25)),
+    repeating-linear-gradient(45deg, #2b4676 0 2px, #2f4c80 2px 4px);
+  box-shadow:
+    -3px 3px 0 #e6dab8,
+    -4px 4px 0 #a8946a,
+    0 8px 12px rgb(0 0 0 / 0.55);
+  font-family: var(--ui-title);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.novel-cover:hover {
+  transform: translateY(-4px);
+}
+
+.novel-slip {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 6px 2px;
+  border: 1px solid #5a4630;
+  outline: 2px solid #efe4c6;
+  background: #efe4c6;
+  color: #2c1c14;
+  font-size: 16px;
+  line-height: 18px;
+  letter-spacing: 2px;
+  writing-mode: vertical-rl;
+}
+
+.novel-count {
+  position: absolute;
+  right: 18px;
+  bottom: 7px;
+  max-height: 104px;
+  color: #d8e0f0;
+  font-size: 12px;
+  line-height: 14px;
+  writing-mode: vertical-rl;
+}
+
+@media (width <= 700px) {
+  .novel-book {
+    --column: 32px;
+    width: calc(100% - 10px);
+    height: min(600px, 100% - 120px);
+    padding: 11px 9px;
+  }
+
+  .novel-page {
+    font-size: 17px;
+  }
+
+  .novel-title {
+    font-size: 20px;
+  }
+
+  .novel-fold {
+    width: 28px;
+    font-size: 15px;
+  }
+
+  .novel-where {
+    font-size: 13px;
+  }
+
+  .ui-chapter {
+    font-size: 15px;
+  }
+}
+
+@media (height <= 480px) {
+  .novel-view {
+    gap: 8px;
+  }
+
+  .novel-book {
+    --column: 30px;
+    height: calc(100% - 46px);
+    padding: 9px;
+  }
+
+  .novel-page {
+    font-size: 16px;
+  }
+
+  .novel-title {
+    font-size: 19px;
+  }
+
+  .novel-fold {
+    width: 26px;
+    padding: 6px 0;
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+
+  .novel-line {
+    padding-top: 0.5em;
+    letter-spacing: 0;
+  }
+
+  .novel-fold .novel-tail {
+    height: 16px;
+    margin: 5px 0;
+  }
+
+  .novel-where {
+    font-size: 12px;
+  }
+
+  .novel-tools .menu-button {
+    padding: 4px 10px;
+    font-size: 13px;
+  }
+
+  .ui-chapter {
+    font-size: 15px;
+  }
+}

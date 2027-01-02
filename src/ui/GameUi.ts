@@ -6,6 +6,9 @@ import { FLAME_ICON, type PixelArt } from "../content/icons";
 import { TORN_FLAG } from "../content/legacy";
 import { RIVAL_ICON } from "../content/rivals";
 import { COPY_ICON, LETTER_ICON } from "../content/letterIcons";
+import { NOVEL_NAME } from "../content/novel";
+import { BOOK_ICON } from "../content/novelIcons";
+import { chapterName, type Chapter } from "../meta/novel";
 import { MENU_ICONS } from "../content/menuIcons";
 import { generalName, GENERALS, WHITE_FLAG, type GeneralId } from "../content/generals";
 import { HORSESHOE } from "../content/mounts";
@@ -182,6 +185,8 @@ export interface EndActions {
   camp: () => void;
   /** 繪卷: lay out the scroll of the run. */
   scroll: () => void;
+  /** 殘旗演義: open the book at what was written of the run. */
+  novel: () => void;
   /** 重演: watch it again. */
   replay: () => void;
   /** 戰書: the run as a message that dares somebody to do better; null if it cannot be sent as one. */
@@ -299,6 +304,8 @@ export class GameUi {
   private readonly gameOver: HTMLDivElement;
   private readonly endTitle: HTMLDivElement;
   private readonly summary: HTMLDivElement;
+  /** 殘旗演義: what the run's 回 is called, once it is written. */
+  private readonly chapter: HTMLButtonElement;
   private readonly meritBox: HTMLDivElement;
   private readonly statsBox: HTMLDivElement;
   private readonly letterButton: HTMLButtonElement;
@@ -455,6 +462,7 @@ export class GameUi {
     this.gameOver = el(this.root, "div", "ui-modal ui-gameover");
     this.endTitle = el(this.gameOver, "div", "ui-modal-title");
     this.summary = el(this.gameOver, "div", "ui-summary");
+    this.chapter = button(this.gameOver, "ui-chapter", "", () => this.end.novel());
     this.trail = el(this.gameOver, "div", "ui-trail");
     const endBody = el(this.gameOver, "div", "ui-end-body");
     this.statsBox = el(endBody, "div", "ui-stats");
@@ -502,6 +510,7 @@ export class GameUi {
 
   /** The merit and records the camp booked for the run that just ended. */
   showOutcome(outcome: RunOutcome | null, letter: Letter | null = null): void {
+    this.chapter.style.display = "none";
     this.outcome = outcome;
     this.answers = letter !== null;
     this.meritBox.replaceChildren();
@@ -654,6 +663,14 @@ export class GameUi {
       }
     }
     this.statsShown = over;
+  }
+
+  /** The run has been written down as the `n`th 回 of the book. */
+  showChapter({ n, title }: Pick<Chapter, "n" | "title">): void {
+    this.chapter.replaceChildren(artImage(BOOK_ICON, "chip-icon", chapterName(n)));
+    this.chapter.title = `${NOVEL_NAME}・${chapterName(n)}`;
+    for (const half of title) el(this.chapter, "span", "", half);
+    this.chapter.style.display = "";
   }
 
   /** Copy the run as text; without clipboard access, show it selected so it can be copied by hand. */

@@ -20,6 +20,7 @@ import { TORN_FLAG } from "../content/legacy";
 import { SCENE_ICONS } from "../content/fateIcons";
 import { CHANCE_ICON, MARCH_ICON, SWORDS_ICON } from "../content/marchIcons";
 import { BLACK_FLAG, GUARD_SHIELD, MENU_ICONS, recoloured } from "../content/menuIcons";
+import { BOOK_ICON, VOICE_ICON } from "../content/novelIcons";
 import { RAID_ICON } from "../content/raidIcons";
 import { HORSESHOE } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
@@ -48,6 +49,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.19.0",
+    date: "2027-01-02",
+    name: "殘旗演義",
+    news: [
+      { art: BOOK_ICON, text: "每打完一局，說書人就寫成一回" },
+      { art: MENU_ICONS.painting, text: "最好的一幕刻成版畫插在書裡" },
+      { art: VOICE_ICON, text: "按一下，讓它唸給你聽" },
+      { art: MENU_ICONS.flag, text: "整本書收在營地的戰績頁" },
+    ],
+  },
   {
     version: "2.18.0",
     date: "2027-01-02",

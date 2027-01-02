@@ -16,6 +16,7 @@ import { POST_IDS, POSTS } from "../content/raid";
 import { ARRAYS } from "../content/sand";
 import { FUSION_IDS, fusionDef } from "../content/fusions";
 import { GENERAL_IDS, generalName } from "../content/generals";
+import type { Deed } from "../content/novel";
 import { HERO_IDS, HEROES } from "../content/heroes";
 import { MOUNT_IDS, mountName } from "../content/mounts";
 import { OMEN_IDS, OMENS } from "../content/omens";
@@ -149,6 +150,8 @@ export class Chronicle<P> {
   private strings = 0;
   /** How the run ended, once it has. */
   ending: Ending | null = null;
+  /** Everything there was a word for, as it happened: what 殘旗演義 is written from. */
+  readonly deeds: Deed[] = [];
 
   /**
    * `take` takes a picture of a place on the field (null: of the hero), or of the `whole` of what was painted;
@@ -173,6 +176,7 @@ export class Chronicle<P> {
     this.fallen = [];
     this.blow = this.best = 0;
     this.ending = null;
+    this.deeds.length = 0;
     const { heroId, sand, raid } = this.session;
     this.note(sand.on ? "seated" : raid.on ? "keeps" : "start", HEROES[heroId].name);
   }
@@ -271,6 +275,7 @@ export class Chronicle<P> {
     const again = id === "feat" ? 0 : id === "broken" ? -times : AGAIN * times;
     const title = says(who);
     this.onNote?.(id, title);
+    this.deeds.push({ id, who, at: elapsed });
     this.due.push({
       id,
       title,
