@@ -273,3 +273,97 @@ export const TOWER_SONG: Song = {
     { kind: "drum", voice: "hat", heat: [5, 5], level: -26, pan: 0.4, bars: [["x.o.x.o.x.o.x.oo"]] },
   ],
 };
+
+/** 沙盤推演: stones are set down one by one, and a lute thinks it over. When the drum is struck, brass plays it. */
+export const SAND_SONG: Song = {
+  root: 57, // A
+  mode: "dorian",
+  bpm: 92,
+  beats: 4,
+  div: 4,
+  trim: 5,
+  phrases: ["1 4 1 7", "3 4 1 5", "3 7 4 1", "1 7 3 5M"],
+  form: [0, 1, 0, 2, 3],
+  final: { bpm: 112, phrases: ["1 7 3 4", "3 4 1 5M", "1 7 4 5M"], form: [0, 1, 0, 2] },
+  parts: [
+    { kind: "chord", voice: "strings", heat: [0, 5], low: 50, level: -23, echo: 0.3, bars: [[HOLD]] },
+    {
+      kind: "bass",
+      voice: "bass",
+      heat: [0, 1],
+      low: 33,
+      level: -13,
+      bars: [["0---------------"], ["0-----------2---"]],
+    },
+    { kind: "bass", voice: "bass", heat: [2, 3], low: 33, level: -10, bars: [["0-----0-2---0---"]] },
+    { kind: "bass", voice: "bass", heat: [4, 5], low: 33, level: -10, bars: [["0-0.0-0.2-0.3-2-"]] },
+    // The one who thinks: a question, and hardly an answer.
+    {
+      kind: "notes",
+      voice: "lute",
+      heat: [0, 1],
+      low: 64,
+      level: -13,
+      echo: 0.3,
+      play: [1, 1, 0, 1, 1],
+      bars: [
+        ["4-----3-2---....", "3---2-1-........", "4-----3-4---5---", "4---------------"],
+        ["2---3---4-------", "........3-2-1---", "2---1---2-----3-", "1---------------"],
+      ],
+    },
+    {
+      kind: "notes",
+      voice: "harp",
+      heat: [0, 3],
+      low: 57,
+      level: -20,
+      pan: -0.3,
+      echo: 0.2,
+      bars: [["0...2...1...2..."], ["0...2...3...2..."]],
+    },
+    // The stones.
+    {
+      kind: "drum",
+      voice: "wood",
+      heat: [0, 1],
+      level: -17,
+      pan: 0.25,
+      echo: 0.35,
+      bars: [["x...............", "......x.......o.", "x...............", "..........x....."]],
+    },
+    // The drum has been struck: the same tune.
+    {
+      kind: "notes",
+      voice: "brass",
+      heat: [2, 5],
+      low: 52,
+      level: -14,
+      pan: 0.1,
+      echo: 0.15,
+      play: [1, 1, 0, 1, 1],
+      bars: [
+        ["4-----3-2---....", "3---2-1-........", "4-----3-4---5---", "4---------------"],
+        ["2---3---4-------", "........3-2-1---", "2---1---2-----3-", "1---------------"],
+      ],
+    },
+    {
+      kind: "notes",
+      voice: "lute",
+      heat: [3, 5],
+      low: 69,
+      level: -19,
+      pan: 0.35,
+      bars: [["0.2.1.2.0.2.1.2."], ["3.2.1.2.3.2.1.0."]],
+    },
+    {
+      kind: "drum",
+      voice: "taiko",
+      heat: [2, 5],
+      level: -11,
+      bars: [["X.....x.x...o.o.", "X.....x.x.x.o.oo"]],
+    },
+    { kind: "drum", voice: "shaker", heat: [2, 5], level: -25, pan: -0.3, bars: [["o.x.o.x.o.x.o.xo"]] },
+    { kind: "drum", voice: "tom", heat: [4, 5], level: -16, pan: 0.2, bars: [["..x...x...x.x.xx"]] },
+    { kind: "drum", voice: "anvil", heat: [5, 5], level: -21, bars: [["....x.......x..."]] },
+  ],
+};

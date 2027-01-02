@@ -14,6 +14,8 @@ export const ORDERS = [
   "here",
   /** Nobody's order: how things stood just then. */
   "check",
+  /** 沙盤推演: something done at the table (k: what, x and z: with whom, and where to). */
+  "sand",
 ] as const;
 
 export type OrderId = (typeof ORDERS)[number];

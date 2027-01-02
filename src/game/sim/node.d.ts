@@ -1,5 +1,8 @@
 // The few Node APIs the sim's thread pool uses. The project has no @types/node: everything else runs
 // in the browser.
+declare module "node:fs" {
+  export function writeFileSync(file: string, text: string): void;
+}
 declare module "node:os" {
   export function availableParallelism(): number;
 }

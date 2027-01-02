@@ -4,6 +4,7 @@ import type { ForestCrowdCue } from "./enemies/forest/forestCues";
 import type { FrostCrowdCue } from "./enemies/frost/frostCues";
 import type { GeneralCue } from "./generals/generalCues";
 import type { DancerCue } from "./heroes/dancerCues";
+import type { SandCue } from "./sand/sandCues";
 import type { SchoolCue } from "./schools/schoolCues";
 import type { HarpistCue } from "./heroes/harpistCues";
 import type { MountCue } from "./mounts/mountCues";
@@ -416,6 +417,7 @@ export type CueName =
   | MarchCue
   | ArenaCue
   | ThroneCue
+  | SandCue
   | RiftCue
   | TaleCue
   | ColossusCue

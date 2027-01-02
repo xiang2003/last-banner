@@ -21,6 +21,8 @@ import { HORSESHOE, STORY_MOUNTS } from "./mounts";
 import { OMEN_IDS } from "./omens";
 import { ARENA_ICON, CROWD_ICON, CROWN_OF_LAUREL } from "./arenaIcons";
 import { ART_ICONS, PREY_ARROW, THRONE_ICON } from "./throneIcons";
+import { SAND, SAND_GRADES, SAND_NAME } from "./sand";
+import { DRUM_ICON, LINEUP_ICON, SAND_ICON, TACTIC_ICONS } from "./sandIcons";
 import { GRADES } from "./throne";
 import { SCENE_ICONS } from "./fateIcons";
 import { SCENE_IDS, sceneOf } from "./fates";
@@ -53,8 +55,8 @@ export interface Achievement {
    */
   goal: number;
   count: (save: SaveData, run: RunReport | null) => number;
-  /** Of 換你當魔王: only a night on the throne can bring it. */
-  night?: true;
+  /** Only a run there can bring it: a night on the throne (換你當魔王), or one at the table (沙盤推演). */
+  only?: "throne" | "sand";
 }
 
 /** A feat within one run: all or nothing. */
@@ -271,7 +273,7 @@ const ALL: readonly Achievement[] = [
     merit: 80,
     goal: 1,
     count: (s) => s.throne.wins,
-    night: true,
+    only: "throne",
   },
   {
     id: "thronePerson",
@@ -281,7 +283,7 @@ const ALL: readonly Achievement[] = [
     merit: 100,
     goal: 1,
     count: feat((r) => r.throne?.inPerson === true),
-    night: true,
+    only: "throne",
   },
   {
     id: "throneEarly",
@@ -291,7 +293,7 @@ const ALL: readonly Achievement[] = [
     merit: 120,
     goal: 1,
     count: feat((r) => r.throne !== undefined && r.throne.felled && r.throne.watch < 3 && r.throne.grade > 0),
-    night: true,
+    only: "throne",
   },
   {
     id: "throneLegend",
@@ -301,7 +303,7 @@ const ALL: readonly Achievement[] = [
     merit: 150,
     goal: 1,
     count: feat((r) => r.throne !== undefined && r.throne.felled && r.throne.grade === 2),
-    night: true,
+    only: "throne",
   },
   {
     id: "throneAll",
@@ -311,7 +313,57 @@ const ALL: readonly Achievement[] = [
     merit: 200,
     goal: HERO_IDS.length,
     count: (s) => Object.keys(s.throne.best).length,
-    night: true,
+    only: "throne",
+  },
+  {
+    id: "sand",
+    name: "紙上談兵",
+    art: SAND_ICON,
+    text: `在${SAND_NAME}破盡十陣`,
+    merit: 80,
+    goal: 1,
+    count: (s) => s.sand.wins,
+    only: "sand",
+  },
+  {
+    id: "sandOnce",
+    name: "一氣呵成",
+    art: DRUM_ICON,
+    text: "一次也不重擺，破盡十陣",
+    merit: 120,
+    goal: 1,
+    count: feat((r) => r.sand !== undefined && r.sand.broken >= SAND.waves && r.sand.retries === 0),
+    only: "sand",
+  },
+  {
+    id: "sandStars",
+    name: "三星拱月",
+    art: LINEUP_ICON,
+    text: "沙盤上同時站著三名 ★3 的兵",
+    merit: 100,
+    goal: 1,
+    count: feat((r) => (r.sand?.lineup.filter(({ star }) => star >= 3).length ?? 0) >= 3),
+    only: "sand",
+  },
+  {
+    id: "sandGod",
+    name: "運籌帷幄",
+    art: recoloured(SAND_ICON, { r: 0xffce50, b: 0x8a5ad8, m: 0x3a2a5a }),
+    text: `在「${SAND_GRADES[2].name}」破盡十陣`,
+    merit: 200,
+    goal: 1,
+    count: (s) => s.sand.won[2],
+    only: "sand",
+  },
+  {
+    id: "sandAll",
+    name: "眾將獻策",
+    art: TACTIC_ICONS.scouts,
+    text: "帶每一位英雄上沙盤，都破過至少五陣",
+    merit: 150,
+    goal: HERO_IDS.length,
+    count: (s) => Object.values(s.sand.far).filter((far) => Math.max(...far) >= 5).length,
+    only: "sand",
   },
   {
     id: "tale",

@@ -8,9 +8,11 @@ import {
   type MomentId,
 } from "../content/chronicle";
 import { ARENA, REFLECTION_NAME } from "../content/arena";
+import { SOLDIERS } from "../content/army";
 import { ART_IDS, LAND_ARTS } from "../content/throne";
 import { COLOSSI, COLOSSUS_IDS } from "../content/colossi";
 import { ENEMIES, ENEMY_IDS } from "../content/enemies";
+import { ARRAYS } from "../content/sand";
 import { FUSION_IDS, fusionDef } from "../content/fusions";
 import { GENERAL_IDS, generalName } from "../content/generals";
 import { HERO_IDS, HEROES } from "../content/heroes";
@@ -103,6 +105,7 @@ const TOLD: Partial<Record<CueName, (value: number, slain: string) => [MomentId,
   petalRing: (n) => ["page", `連舞${inWords(n)}步`],
   tuneDone: (n) => ["page", `彈成${inWords(n)}音`],
   fateDone: (k) => ["chance", sceneDef(sceneOf(FATE_WAYS[k])).name],
+  sandBroken: (wave) => ["broken", ARRAYS[wave - 1].name],
 };
 
 /** The best of `scenes`, in the order they happened: the first and the last, and between them what counts most. */
@@ -164,14 +167,17 @@ export class Chronicle<P> {
     this.fallen = [];
     this.blow = this.best = 0;
     this.ending = null;
-    this.note("start", HEROES[this.session.heroId].name);
+    const { heroId, sand } = this.session;
+    this.note(sand.on ? "seated" : "start", HEROES[heroId].name);
   }
 
   /** Something happened (every cue comes by here). */
   hear(name: CueName, x = 0, z = 0, value = 0): void {
-    const { throne, heroId, tale } = this.session;
+    const { throne, heroId, tale, sand } = this.session;
     if (name === "taleWon") this.note("told", tale.def.name);
     else if (tale.on && (name === "taleLost" || name === "heroDeath")) this.note("untold", "");
+    else if (name === "victory" && sand.on) this.note("swept", "");
+    else if (name === "sandMerge") this.starred(value);
     else if (name === "duelWon") this.note("beaten", generalName(this.session.challenge.id), { x, z });
     // (Whoever sits on the throne has won by it.)
     else if (name === "heroDeath" && throne.on) this.note("felled", HEROES[heroId].name);
@@ -191,6 +197,14 @@ export class Chronicle<P> {
     else if (name === "victory" || name === "taleWon") this.ending = "won";
     else if (name === "taleLost") this.ending = "lost";
     else if (name === "throneDawn") this.ending = "lost";
+  }
+
+  /** 沙盤推演: three have become one. (Of two stars nobody speaks.) */
+  private starred(star: number): void {
+    const { sand, time } = this.session;
+    const last = sand.board.pieces.findLast((p) => p.star >= 3);
+    if (star >= 3 && last && !this.due.some(({ id, when }) => id === "starred" && when > time))
+      this.note("starred", SOLDIERS[last.type].name);
   }
 
   /** The run is over, one way or another. */
@@ -247,7 +261,8 @@ export class Chronicle<P> {
     const times = this.times.get(id) ?? 0;
     this.times.set(id, times + 1);
     const { elapsed, time } = this.session;
-    const again = id === "feat" ? 0 : AGAIN * times;
+    // (Of the great blows only the greatest is kept, and every formation is harder than the one before.)
+    const again = id === "feat" ? 0 : id === "broken" ? -times : AGAIN * times;
     const title = says(who);
     this.onNote?.(id, title);
     this.due.push({

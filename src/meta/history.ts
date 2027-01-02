@@ -10,7 +10,7 @@ import type { Store } from "./Progress";
  * it: should it be lost, or be too much for the browser, nothing else is.
  */
 
-const WAYS = ["field", "endless", "daily", "march", "arena", "throne", "tale"] as const;
+const WAYS = ["field", "endless", "daily", "march", "arena", "throne", "tale", "sand"] as const;
 /** How a run was fought. */
 export type Way = (typeof WAYS)[number];
 const FATES = ["won", "lost", "home"] as const;
@@ -71,8 +71,9 @@ function unpack(raw: unknown): Line | null {
   return { at, ...known, hero, stage, rank, seconds, level, kills, merit, slayer: who } as Line;
 }
 
-function wayOf({ throne, arena, march, daily, endless, tale }: RunReport): Way {
+function wayOf({ throne, arena, march, daily, endless, tale, sand }: RunReport): Way {
   if (throne) return "throne";
+  if (sand) return "sand";
   if (tale) return "tale";
   if (arena) return "arena";
   if (march) return "march";

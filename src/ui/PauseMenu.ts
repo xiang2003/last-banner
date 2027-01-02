@@ -6,6 +6,7 @@ import type { Bounty } from "../content/bounties";
 import type { PortraitSource } from "../render/Portraits";
 import { gearLeaf, harpLeaf, recipeLeaf, schoolLeaf, wantedLeaf } from "./pauseLeaves";
 import { PausePages, type Leaf } from "./PausePages";
+import { arraysLeaf, tacticsLeaf } from "./sand/sandLeaves";
 import { deckLeaf, edictLeaf } from "./throne/nightLeaves";
 import type { Settings, SettingsData } from "./Settings";
 import { taleLeaf } from "./taleUi";
@@ -65,13 +66,15 @@ export class PauseMenu {
       this.render();
     });
 
-    // (A story has one page, and nothing of what a run gathers.)
+    // (A story has one page and the sand table two, and nothing of what a run gathers.)
     const ofRuns = (leaf: Leaf): Leaf => ({
       ...leaf,
-      write: (page) => !session.tale.on && leaf.write(page),
+      write: (page) => !session.tale.on && !session.sand.on && leaf.write(page),
     });
     this.pages = new PausePages(columns, [
       taleLeaf(session, portraits),
+      arraysLeaf(session),
+      tacticsLeaf(session),
       ...[
         deckLeaf(session, portraits),
         edictLeaf(session),
@@ -109,8 +112,11 @@ export class PauseMenu {
   }
 
   toggle(): void {
-    // Only a run in progress pauses; drafts and the end screen already stop the world.
-    if (!this.open && (!this.enabled || this.session.state !== "playing")) return;
+    // Only a run in progress pauses; drafts and the end screen already stop the world. (One sits at the table of
+    // 沙盤推演 for minutes: whoever wants to leave it must be able to.)
+    const { state, draft } = this.session;
+    const runs = state === "playing" || (state === "levelup" && draft === "plan");
+    if (!this.open && (!this.enabled || !runs)) return;
     this.open = !this.open;
     this.panel.style.display = this.open ? "flex" : "none";
     this.parent.classList.toggle("paused", this.open);
@@ -139,14 +145,16 @@ export class PauseMenu {
 
   private render(): void {
     if (this.open) this.pages.render();
-    const { throne, tale, yard } = this.session;
+    const { throne, tale, yard, sand } = this.session;
     this.leave.textContent = yard.on
       ? "離開練武場"
       : tale.on
         ? "闔上書頁，回營地"
         : throne.on
           ? "離座回營地（結算這一夜）"
-          : "撤退回營地（結算本局）";
+          : sand.on
+            ? "收盤回營地（結算本局）"
+            : "撤退回營地（結算本局）";
     const d = this.settings.data;
     this.volume.textContent = `${Math.round(d.volume * 100)}%`;
     this.music.textContent = `${Math.round(d.music * 100)}%`;

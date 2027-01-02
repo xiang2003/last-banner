@@ -4,6 +4,7 @@ import type { OrderId } from "../../game/replay/orders";
 import { Player } from "../../game/replay/Player";
 import { AFTERMATH } from "../../game/replay/Recorder";
 import { TICKS, type Mark, type Tape } from "../../game/replay/tape";
+import { SAND_ACTS } from "../../game/sand/SandTable";
 import type { Session } from "../../game/Session";
 
 /** So fast it can be played. */
@@ -14,6 +15,9 @@ const HASTY = 4;
 const LIES = 1.3;
 const TELLS = 0.5;
 const CARDS: ReadonlySet<OrderId> = new Set<OrderId>(["choose", "reroll", "banish"]);
+/** 沙盤推演: from one thing that is done at the table to the next, and before the drum is struck (s). */
+const BEAT = 0.2;
+const DRUM = 1.1;
 /** On the way to another place: so much of a frame goes into getting there (ms). */
 const BUDGET = 22;
 /** So much is played before one looks at the clock again (ticks). */
@@ -66,6 +70,8 @@ const OWN: ReadonlySet<MomentId> = new Set<MomentId>([
   "crowd",
   "art",
   "won",
+  "starred",
+  "swept",
 ]);
 const kindOf = (id: MomentId): Stop["kind"] => (FOES.has(id) ? "foe" : OWN.has(id) ? "own" : "way");
 
@@ -285,6 +291,13 @@ export class Theatre {
     if (!turn || this.hasty) {
       this.lain = 0;
       return false;
+    }
+    if (turn.id === "sand") {
+      this.lain += dt * this.pace;
+      if (this.lain < (SAND_ACTS[turn.k] === "begin" ? DRUM : BEAT) && !this.brisk) return true;
+      this.lain = 0;
+      player.obey();
+      return true;
     }
     // (Whatever else was ordered meanwhile has nothing to do with the cards.)
     if (!CARDS.has(turn.id)) {

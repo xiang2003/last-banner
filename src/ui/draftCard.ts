@@ -11,6 +11,7 @@ import { PASSIVE_ICONS, WEAPON_ICONS } from "../content/loadoutIcons";
 import { STOPS } from "../content/march";
 import { REST_ICONS, stopArt } from "../content/marchIcons";
 import { MENU_ICONS, mainColour } from "../content/menuIcons";
+import { TACTIC_ICONS } from "../content/sandIcons";
 import { EDICT_ICONS } from "../content/throneIcons";
 import { GUARDS, STAKES } from "../content/schools";
 import { STAGES } from "../content/stages";
@@ -272,6 +273,8 @@ function plainArt(offer: Offer): PixelArt {
       return REST_ICONS[offer.id];
     case "edict":
       return EDICT_ICONS[offer.id];
+    case "tactic":
+      return TACTIC_ICONS[offer.id];
     default:
       // Away from the tower.
       return PASSIVE_ICONS.swift;

@@ -3,7 +3,7 @@ import { PadNav } from "./padNav";
 
 /** What is on the screen, as far as a pad's buttons go. */
 export type PadScene =
-  "field" | "throne" | "walk" | "draft" | "pause" | "photo" | "den" | "table" | "replay" | "menu";
+  "field" | "throne" | "walk" | "draft" | "sand" | "pause" | "photo" | "den" | "table" | "replay" | "menu";
 
 /** The key each button stands for, where it is not for the menus' marked button. */
 const KEYS: Readonly<Record<PadScene, Partial<Record<PadButton, string>>>> = {
@@ -20,6 +20,8 @@ const KEYS: Readonly<Record<PadScene, Partial<Record<PadButton, string>>>> = {
   },
   walk: { a: "KeyE", b: "Escape", start: "Enter" },
   draft: { x: "KeyR", y: "KeyB", start: "Enter" },
+  // (沙盤推演: one goes from square to square; the shoulders sell whoever is held and set everybody up.)
+  sand: { b: "KeyQ", x: "KeyD", y: "KeyF", lb: "KeyE", rb: "KeyR", back: "Space", start: "Escape" },
   pause: { b: "Escape", start: "Escape" },
   // (The stick moves the camera, the shoulders bring it closer and back.)
   photo: { a: "Enter", b: "Escape", x: "KeyC", lb: "Minus", rb: "Equal", start: "Escape" },

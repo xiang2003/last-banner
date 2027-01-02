@@ -80,8 +80,8 @@ const ORDER = 3;
 /** An entry for more steps than this says how many more. */
 const MANY = 63;
 /** Orders that come with a number, and with a place. */
-const NUMBERED: ReadonlySet<OrderId> = new Set(["choose", "banish", "card", "here"]);
-const PLACED: ReadonlySet<OrderId> = new Set(["card", "master"]);
+const NUMBERED: ReadonlySet<OrderId> = new Set(["choose", "banish", "card", "here", "sand"]);
+const PLACED: ReadonlySet<OrderId> = new Set(["card", "master", "sand"]);
 const GRID = 64;
 
 /** Writes steps and orders down: equal steps in a row cost no more than one. */

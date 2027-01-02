@@ -476,6 +476,11 @@ export class EnemySwarm {
     this.drawn = new Int32Array(kinds.length);
   }
 
+  /** Draw them as they stand, though nobody moves (沙盤推演: they are set down while time stands still). */
+  show(): void {
+    this.writeInstances(this.time.value);
+  }
+
   /** Give a crowd-drawn kind the look it was built without (its model loaded later). */
   dress(kind: number, vat: VatData): void {
     if (this.meshes[kind]) return;
@@ -557,7 +562,7 @@ export class EnemySwarm {
     this.shade[i] = 0;
     this.named[i] = 0;
     this.tossUntil[i] = 0;
-    this.flashUntil[i] = 0;
+    this.flashUntil[i] = -1;
     this.mark[i] = 0;
     this.veer[i] = 0;
     this.faint[i] = 0;
@@ -747,6 +752,11 @@ export class EnemySwarm {
    */
   lull(i: number, until: number): void {
     if (this.isAlive(i) && this.common(i) && this.sleepUntil[i] < until) this.sleepUntil[i] = until;
+  }
+
+  /** 沙盤推演: enemy `i`, whoever it is, waits until `until`: for its turn, or for the first blow. */
+  rest(i: number, until: number): void {
+    if (this.isAlive(i)) this.sleepUntil[i] = until;
   }
 
   asleep(i: number): boolean {
@@ -1265,9 +1275,13 @@ export class EnemySwarm {
     this.vz[i] = 0;
   }
 
+  /** 沙盤推演: nobody can hide there, and whoever has not set out yet looks no different. */
+  unveiled = false;
+
   /** True while enemy `i` is stealthed: alive and farther from the hero than its kind shows. */
   hidden(i: number): boolean {
     if (this.away[i]) return true;
+    if (this.unveiled) return false;
     const stealth = this.veil || (this.kinds[this.kind[i]].stealth ?? 0);
     if (stealth <= 0 || this.named[i] || !this.isAlive(i)) return false;
     return (this.x[i] - this.heroX) ** 2 + (this.z[i] - this.heroZ) ** 2 > stealth * stealth;
@@ -1426,7 +1440,7 @@ export class EnemySwarm {
         ? 14
         : this.stony && this.common(i)
           ? 16
-          : this.sleepUntil[i] > now && this.state[i] === ALIVE
+          : this.sleepUntil[i] > now && this.state[i] === ALIVE && !this.unveiled
             ? 12
             : this.wardUntil[i] > now && this.wardHp[i] > 0
               ? 2

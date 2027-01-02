@@ -71,6 +71,13 @@ describe("重演", () => {
     { name: "a march", plan: { mode: { march: ["graveyard", "abyss"] as StageId[] } } },
     { name: "the ring", plan: { mode: { arena: { vows: [], champion: null } } } },
     { name: "the throne", plan: { mode: { throne: { grade: 1 } } } },
+    {
+      name: "the sand table",
+      plan: {
+        hero: "dancer" as const,
+        mode: { sand: { grade: 1, lands: ["forest", "frost", "heaven"] as [StageId, StageId, StageId] } },
+      },
+    },
     { name: "endless", plan: { stage: "citadel" as const, endless: true, hero: "harpist" as const } },
   ])("plays $name again just as it was", ({ plan }) => {
     const field = makeField(4);

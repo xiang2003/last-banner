@@ -324,6 +324,14 @@ renderer.setAnimationLoop
     - 模擬：`PlayJob.throne`（來頭與哪一種玩家）、`throneBot.ts`（什麼都不做、亂放、會算三種玩家）、`src/game/throne.sim.test.ts`。`SIM_CARD=mob` 讓整夜只有同一張牌，用來量每張牌值多少。
     - 畫面：`src/render/ThroneView.ts`（跟著英雄的鏡頭 `THRONE_SHOT`、地上的黑池、只有玩家看得見的陷阱、荊棘籠、瞄準的圈線與落點）、`throneSpectacles.ts`（絕活留在地上的火、沼、冰也在這裡，落地時由 `arts.ts` 通知）、`src/feel/throneResponses.ts`；介面：`src/ui/throneMode.ts`（選單卡片）、`src/ui/throne/`（`PreyBar` 上方的獵物、`Court` 下方的手牌、`ThroneHud` 把滑鼠、手指、鍵盤與手把接到 `Aim`、`nightLeaves` 暫停選單的牌組與魔令）、`throneUi.ts`（結算與營地），樣式在 `src/throne.css`。圖鑑用 `src/fxPreview/ThroneShow.ts` 直接跑這個模式的規則，卡片列在 `throneShows.ts`。
     - 存檔：`SaveData.throne`（`src/meta/throne.ts`）記場數、勝場、每位英雄的最佳、上次選的來頭與寶座，以及今天領過哪幾種戰功。`Progress.recordNight` 只記這些，不動英雄的任何戰績。
+  - 沙盤推演（[決策 144](DECISIONS.md)）：
+    - 規則：`src/content/sand.ts`（格子、軍餉、三種沙盤、十陣的名字、計策、`SEATS` 英雄在沙盤上的特性、`SAND_LANDS` 各戰場的修正）、`src/game/sand/`：`Board` 只管誰在哪一格、軍餉與市集，`SandTable` 是一局的流程（擺、打、重擺、計策），`arrays.ts` 排出十陣，`sandBot.ts` 是會擺與亂擺的電腦（展示、模擬與 `__game.skip` 都用它）。
+    - 擺的時候是一種抽卡（`draft === "plan"`），所以時間停住、暫停與重演都照舊。玩家做的每件事走 `SandTable.act(order, a, b)`，重演記的就是這些（`src/game/replay/orders.ts` 的 `sand`）；`Theatre` 播放時每一步停 0.2 秒。
+    - `Session` 在沙盤上不掉東西、不升級、不出事件；兵站在自己的格子、不跟隨英雄（`Army.stations`），單次傷害上限是 `Army.mostAtOnce`，`heroDef` 換成 `SEAT_DEFS`。
+    - 畫面：`src/render/SandView.ts`（桌子、沙、格子與每個人腳下的圓座，第一次用到才建）、`src/render/sand/tableSet.ts`（桌上的東西）、`sandSpectacles.ts`、`src/feel/sandResponses.ts`。原戰場的裝飾收起來，地面換成那個戰場顏色的沙。
+    - 介面：`src/ui/sandMode.ts`（選單卡片）、`src/ui/sand/`（`SandHud` 市集與格子、`PieceCard` 看一個人、`arrayArt` 從規則畫出陣圖、`sandLeaves` 暫停頁的十陣圖與計策）、`sandUi.ts`（結算與營地），樣式在 `src/sand.css`。
+    - 存檔：`SaveData.sand`（`src/meta/sand.ts`）記場數、勝場、每位英雄在每種沙盤的最遠、上次選的難度，以及今天已經領過幾陣的戰功。
+    - 模擬：`src/game/sim/sand.ts`、`src/game/sand.sim.test.ts`（`N`、`GRADE`、`HERO`、`PLAYER=hasty`、`LANDS`）。每位英雄各抽自己的戰場，所以比的是英雄而不是戰場。
   - 英雄外傳：
     - 規則：`src/content/tales.ts`（十段的文字、數值、勳章門檻、會用到的敵人與兵種）、`src/game/tale/`：`Tale` 是一段的流程（開頭、進行、收場、勳章），`stories/` 一段一個檔案，都實作 `story.ts` 的 `Story`（`start`、`step`、`tally`、`score`，電腦往哪走的 `lure`，時間到的 `late`）。共用的有 `Tide`（一波波走出來的敵人）與 `around`（從哪裡冒出來）。
     - `RunMode.tale` 帶進來，`RunReport.tale` 帶出去。`Session` 在外傳裡不掉東西、不升級、不出事件；`Colossus.reset(true)` 讓萬軍化身叫不出來，陣形鍵只有帶兵的段落有用。

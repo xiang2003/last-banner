@@ -27,6 +27,7 @@ import { FATE, FATE_WAYS, SCENE_IDS } from "../content/fates";
 import { MARCH, REST, RESTS, type RestId, type StopKind } from "../content/march";
 import { MOUNT, type MountId } from "../content/mounts";
 import { RELICS, STAR_FALL, type RelicId } from "../content/relics";
+import { SEAT_DEFS, SEATS, TACTIC_IDS, TACTICS, type SandCard } from "../content/sand";
 import { BOON, BOONS, secretFor, type BoonId, type SecretId } from "../content/secrets";
 import { SHAFT } from "../content/soldierWays";
 import { GUARDS, SCHOOL_DEFS, SCHOOLS, type SchoolId } from "../content/schools";
@@ -96,6 +97,7 @@ import { ruleOf, type SchoolHost, type SchoolRule } from "./schools";
 import { Stakes } from "./schools/Stakes";
 import { Mirror } from "./omens/mirror";
 import { Kegs } from "./heroes/sapper";
+import { SandTable, type SandRecord } from "./sand/SandTable";
 import { Rift, type RiftRecord } from "./rift/Rift";
 import { Tale, type TaleRecord } from "./tale/Tale";
 import { put, type Piece } from "./yard/racks";
@@ -246,6 +248,8 @@ export interface RunReport {
   throne?: ThroneRecord;
   /** 英雄外傳: how the hero's own story ended. */
   tale?: TaleRecord;
+  /** 沙盤推演: how many of the ten formations were broken, and with whom. */
+  sand?: SandRecord;
 }
 
 /** What sets a run apart from a plain one on its stage: a banner rank, or the day's challenge. */
@@ -264,7 +268,9 @@ export interface RunMode {
   tale?: boolean;
   /** 練武場: nobody comes but whom one calls, and nothing counts. */
   yard?: boolean;
-  /** 流派: the hero goes another way (not in the daily challenge, nor as the throne's prey). */
+  /** 沙盤推演: soldiers are bought and set up, and stand up to ten formations by themselves. */
+  sand?: SandCard;
+  /** 流派: the hero goes another way (not in the daily challenge, nor as the throne's prey, nor at the table). */
   school?: SchoolId;
   /** 重演: it is this run again, with the luck it had, and its enemies numbered from there. */
   seed?: number;
@@ -393,6 +399,8 @@ export class Session {
   readonly rift: Rift;
   readonly tale: Tale;
   readonly yard: Yard;
+  /** 沙盤推演 (a run of its own). */
+  readonly sand: SandTable;
   /** 遠征: the map, and the stop the run is at (idle in an ordinary run). */
   readonly march: March;
   /** Called when the march has moved the run to another battlefield. */
@@ -947,6 +955,25 @@ export class Session {
       this.seen.add(id);
     };
     this.yard = new Yard({ swarm: parts.swarm, hazards: this.hazards, hero: parts.hero, enter });
+    this.sand = new SandTable({
+      ...parts,
+      orders: this.orders,
+      loadout: this.loadout,
+      enter,
+      planning: () => this.state === "levelup" && this.draft === "plan",
+      draft: (kind) => this.drafts.push(kind),
+      openNext: () => this.openDraft(),
+      sync: () => this.syncLoadout(),
+      evolve: () => {
+        const ready = this.loadout.evolvable();
+        this.evolveQueue.push(...ready);
+        this.drafts.unshift(...ready.map((): DraftKind => "evolve"));
+      },
+      rise: (level) => (this.xp.level = level),
+      play: () => (this.state = "playing"),
+      sweep: () => this.sweep(),
+      announce: (text) => this.announce(text),
+    });
     this.tale = new Tale({
       swarm: parts.swarm,
       hazards: this.hazards,
@@ -966,7 +993,9 @@ export class Session {
       this.omens.died(x, z, kind, i);
       this.ploys.died(i);
       this.risen.fell(x, z, i);
+      this.dance.fell(x, z);
       this.school?.fell?.(x, z, i);
+      this.sand.fell(kind);
       const shade = parts.swarm.shade[i] === 1;
       const id = ENEMY_IDS[kind];
       const { yaw } = parts.swarm;
@@ -976,9 +1005,7 @@ export class Session {
       const hollow = this.throne.fell(i, x, z);
       // (Nobody goes over to the hero on whom the player sits in judgement.)
       const fallen =
-        shade || rival || back || this.throne.on || this.tale.on || this.yard.on || kind === this.finalKind
-          ? null
-          : id;
+        shade || rival || back || this.throne.on || this.untreasured || kind === this.finalKind ? null : id;
       const kneels =
         fallen !== null && (this.mounts.fell(id, x, z, yaw[i]) || this.generals.fell(id, x, z, yaw[i]));
       if (kneels) {
@@ -1003,7 +1030,8 @@ export class Session {
       else if (kind === "soldier" || kind === "risen")
         this.colossus.feed(amount * (1 + percent(this.gear.gather)));
     };
-    parts.hero.onLethal = () => parts.army.sacrifice(parts.hero, parts.time.value) || this.tower.rekindle();
+    parts.hero.onLethal = () =>
+      parts.army.sacrifice(parts.hero, parts.time.value) || this.tower.rekindle() || this.sand.saved();
     parts.hero.onWings = () => this.wingsBlast();
     parts.army.warBanners = this.banners;
     parts.army.warmth = this.frost;
@@ -1051,7 +1079,7 @@ export class Session {
     this.boosts = boosts;
     this.heroId = heroId;
     const { school } = mode;
-    const schooled = !mode.daily && !mode.throne && !mode.tale;
+    const schooled = !mode.daily && !mode.throne && !mode.tale && !mode.sand;
     this.schoolId = school && SCHOOLS[school].hero === heroId && schooled ? school : null;
     this.march.reset(deriveSeed(this.runSeed, "march"), mode.march ?? null);
     this.tower.absent = this.march.on;
@@ -1066,32 +1094,33 @@ export class Session {
       mode.throne !== undefined ||
       (mode.tale ?? false) ||
       (mode.yard ?? false) ||
+      mode.sand !== undefined ||
       (mode.calm ?? false);
+    /** It is not fought on the battlefield as it lies there. */
+    const indoors = Boolean(mode.arena || mode.throne || mode.tale || mode.yard || mode.sand);
     // First of all: an omen of the last run may still hold.
     this.blackBanner.reset(mode.rank);
     const skies = this.blackBanner.has("skies") ? BLACK.skies : undefined;
     this.omens.reset(deriveSeed(this.runSeed, "omens"), this.stage, endless, calm, skies);
     this.ploys.reset(deriveSeed(this.runSeed, "ploys"), STAGES[stageId], endless, calm);
     this.layField();
-    this.secrets.use(
-      marches || mode.arena || mode.throne || mode.tale || mode.yard ? undefined : secretFor(stageId),
-      deriveSeed(this.runSeed, "cries"),
-    );
+    this.secrets.use(marches || indoors ? undefined : secretFor(stageId), deriveSeed(this.runSeed, "cries"));
     this.friend.use(null);
-    const afield = mode.arena === undefined && mode.throne === undefined && !mode.tale && !mode.yard;
+    const afield = !indoors;
     const own = mode.daily === null && afield;
     this.legacy.reset(own ? banner : null, stageId, deriveSeed(this.runSeed, "legacy"));
     // (After the banner: he keeps away from it.)
     this.vendetta.reset(own ? rival : null, stageId, deriveSeed(this.runSeed, "rival"));
-    this.colossus.reset(mode.tale);
+    this.colossus.reset(mode.tale || mode.sand !== undefined);
     this.mounts.reset();
     this.generals.reset();
     // (In his own story he raises them by hand.)
     const raises = (this.heroDef.raises ?? false) && !mode.tale;
-    this.risen.reset(raises, heroId, mode.arena ? ENEMY_INDEX[ARENA.bones] : undefined);
+    const few = mode.sand ? SEATS[heroId].risen : undefined;
+    this.risen.reset(raises, heroId, mode.arena ? ENEMY_INDEX[ARENA.bones] : undefined, few);
     /** In a story where the hero's weapon rests, what they are known for rests as well. */
     const armed = !mode.tale || TALES[heroId].armed > 0;
-    this.dance.reset((this.heroDef.dances ?? false) && armed, heroId);
+    this.dance.reset((this.heroDef.dances ?? false) && armed, heroId, mode.sand !== undefined);
     this.kegs.reset(this.heroDef.kegs ?? false, heroId, this.runSeed);
     const { plays, lulls, rouses, guards, stakes } = this.heroDef;
     this.harp.reset((plays ?? false) && armed, heroId, deriveSeed(this.runSeed, "harp"), lulls, rouses);
@@ -1160,6 +1189,7 @@ export class Session {
     this.arena.reset(deriveSeed(this.runSeed, "arena"), mode.arena ?? null);
     this.tale.reset(deriveSeed(this.runSeed, "tale"), mode.tale ? heroId : null);
     this.yard.reset(deriveSeed(this.runSeed, "yard"), mode.yard ?? false);
+    this.sand.reset(deriveSeed(this.runSeed, "sand"), mode.sand ?? null, def, SEATS[heroId]);
     this.director.reset(this.stage, endless ? endlessPlan(stageId, boosts.cleared) : null);
     this.curses.length = 0;
     this.nextCorrupt = CORRUPTION.every;
@@ -1174,7 +1204,7 @@ export class Session {
     // There is nothing to pick up in the ring.
     if (mode.arena) this.loadout.banished.add("passive:magnet");
     const { alone } = this.arena;
-    if (def.startSoldier && !alone && !mode.tale) this.loadout.roster.recruit(def.startSoldier);
+    if (def.startSoldier && !alone && !mode.tale && !mode.sand) this.loadout.roster.recruit(def.startSoldier);
     if (mode.tale) {
       const { armed: level, troops } = TALES[heroId];
       if (level > 1) this.loadout.teach(def.weapon, level - 1);
@@ -1211,6 +1241,7 @@ export class Session {
     if (this.schoolId) this.announceNext = SCHOOLS[this.schoolId].hint;
     this.onRestart?.();
     if (marches) this.drafts.push("road");
+    if (mode.sand) this.drafts.push("plan");
     // The camp's opening drafts, before the first enemy: soldiers first, so the army's passives can
     // be among the skills.
     for (let k = 0; k < boosts.startSoldierPicks; k++)
@@ -1240,11 +1271,11 @@ export class Session {
 
   /** What the battlefield itself does, and whose fall ends it all. */
   private layField(): void {
-    const { arena, throne, tale, yard } = this.mode;
-    const stage: Stage = arena || tale || yard ? bareGround(this.stage) : this.stage;
+    const { arena, throne, tale, yard, sand } = this.mode;
+    const stage: Stage = arena || tale || yard || sand ? bareGround(this.stage) : this.stage;
     const { swarm } = this.parts;
     // (On the throne the master's own fall is a loss, but not the end.)
-    this.finalKind = throne || tale || yard ? -1 : ENEMY_INDEX[stage.finalBoss];
+    this.finalKind = throne || tale || yard || sand ? -1 : ENEMY_INDEX[stage.finalBoss];
     this.eruptions.use(stage.eruptions);
     this.pools.use(stage.pools);
     this.pillars.use(stage.pillars);
@@ -1271,9 +1302,21 @@ export class Session {
     this.magnetAll();
   }
 
+  /** What still flies, burns or haunts the field is gone, and nobody of it is remembered. */
+  private sweep(): void {
+    this.stillWeapons();
+    this.hazards.clear();
+    this.parts.effects?.clear();
+    this.risen.clear();
+    this.dance.clear();
+    this.kegs.clear();
+    this.harp.clear();
+    this.bosses.length = this.tracked.length = 0;
+  }
+
   /** 遠征: on to `stop`. Everything that is the hero's comes along; the rest stays on the old field. */
   private setOut(stop: Stop): void {
-    const { hero, army, swarm, effects, time } = this.parts;
+    const { hero, army, swarm, time } = this.parts;
     const { march } = this;
     march.take(stop, this.elapsed);
     this.met = false;
@@ -1288,15 +1331,8 @@ export class Session {
     this.stageId = stop.stage;
     this.layField();
     this.director.reset(this.stage);
-    this.stillWeapons();
-    this.hazards.clear();
-    effects?.clear();
+    this.sweep();
     swarm.clear();
-    this.risen.clear();
-    this.dance.clear();
-    this.kegs.clear();
-    this.harp.clear();
-    this.bosses.length = this.tracked.length = 0;
     const { x, z } = march.spot();
     hero.position.x = x;
     hero.position.z = z;
@@ -1406,6 +1442,7 @@ export class Session {
     if (this.throne.on) return this.throne.commonHp;
     if (this.tale.on) return this.tale.commonHp;
     if (this.yard.on) return this.yard.commonHp;
+    if (this.sand.on) return this.sand.commonHp;
     return enemyHpAt(this.elapsed) * this.stage.hpMul * this.curse.hpMul;
   }
 
@@ -1493,6 +1530,8 @@ export class Session {
     const { hero, army, swarm, gems, effects, time } = this.parts;
     // 換你當魔王: the hero goes his own way; the player's stick is the master's.
     if (this.throne.on) move = this.throne.drive(this, move, dt);
+    // (At the sand table nobody walks but the figures.)
+    if (this.sand.on) move = STILL;
     dt = this.tower.flow(dt, move);
     /** The hero's own time: 時砂 slows the world, not the hero. */
     const own = dt / this.tower.pace;
@@ -1536,7 +1575,9 @@ export class Session {
           ? this.throne.hurt
           : this.tale.on
             ? TALE.hurt
-            : this.stage.hurtMul * (this.endless ? endlessHurtMul(this.elapsed) : 1)) *
+            : this.sand.on
+              ? this.sand.hurt
+              : this.stage.hurtMul * (this.endless ? endlessHurtMul(this.elapsed) : 1)) *
       this.rankHurt *
       this.bonus.stats.guard *
       (school?.hurtMul ?? 1) *
@@ -1571,6 +1612,7 @@ export class Session {
       if (this.throne.on) this.throne.update(dt, now);
       else if (this.tale.on) this.tale.update(dt, now);
       else if (this.yard.on) this.yard.update(dt, now);
+      else if (this.sand.on) this.sand.update(dt, now);
       else if (!this.march.closing)
         this.director.update(
           dt,
@@ -1660,6 +1702,8 @@ export class Session {
         this.contactFireAt = now + BALANCE.burn.contactEvery;
       }
     }
+    // (Whoever stands still is struck by everything that others step away from.)
+    if (this.sand.on) hero.hurtMul *= this.sand.blows;
     this.hazards.update(dt, now, hero, army, playing && !away, effects);
     if (playing) {
       hero.updateBurn(now);
@@ -1670,6 +1714,8 @@ export class Session {
         this.state = this.throne.on ? "won" : "dead";
         this.parts.cues?.emit("heroDeath", hx, hz);
         this.onEnd?.(this.report());
+      } else if (this.sand.phase === "over") {
+        this.won = true;
       } else if (this.tale.phase === "done") {
         this.state = this.tale.won ? "won" : "dead";
         this.onEnd?.(this.report());
@@ -1759,9 +1805,10 @@ export class Session {
     army.update(dt, now, swarm, hero, this.state === "playing");
     this.ring.confine();
     this.tale.confine();
+    this.sand.confine();
     if (this.state === "playing" && !away && !this.colossus.stands) this.tickSoldiers(dt);
 
-    const staged = this.arena.inside || this.throne.on || this.tale.on || this.yard.on;
+    const staged = this.arena.inside || this.throne.on || this.untreasured;
     const starry = !away && !staged && !this.starFell;
     if (this.state === "playing" && starry && this.elapsed >= STAR_FALL.at) this.dropStar(hx, hz);
 
@@ -1854,6 +1901,13 @@ export class Session {
     if (offer.kind === "rest") this.rest(offer.id);
     if (offer.kind === "fate") this.decide(index);
     if (offer.kind === "edict") this.throne.decree(offer.id);
+    if (offer.kind === "tactic") {
+      const { x, z } = this.parts.hero.position;
+      this.sand.take(offer.id);
+      this.announce(TACTICS[offer.id].name);
+      this.parts.cues?.emit("sandTactic", x, z, 0, TACTIC_IDS.indexOf(offer.id));
+    }
+    if (offer.kind === "weapon" && this.sand.on) this.sand.armed();
     if (offer.kind === "tower") this.tower.answer(offer.go);
     if (offer.kind === "blessing") {
       this.announce(`塔之恩賜：${BLESSINGS[offer.id].name}`);
@@ -1936,6 +1990,8 @@ export class Session {
       this.draft !== "rest" &&
       this.draft !== "chance" &&
       this.draft !== "edict" &&
+      this.draft !== "plan" &&
+      this.draft !== "tactic" &&
       this.rerolls > 0 &&
       !this.raised &&
       this.offers[0]?.kind !== "heal"
@@ -2020,7 +2076,7 @@ export class Session {
   /** How the run has gone so far. */
   report(): RunReport {
     // Struck down on the field, in a run of one's own: that makes a name for somebody. (The ring is no field.)
-    const staged = this.arena.inside || this.throne.on || this.tale.on || this.yard.on;
+    const staged = this.arena.inside || this.throne.on || this.untreasured;
     const own = !this.mode.daily && !staged;
     const fell = this.state === "dead" && !this.retreated && own;
     const famous = fell && !this.ring.inside && this.elapsed >= RIVAL.minSeconds;
@@ -2058,13 +2114,15 @@ export class Session {
       spoils: this.mode.daily ? 0 : this.bonus.stats.spoils - 1,
       march: this.march.record(this.state === "won"),
       arena: this.arena.record(this.state === "dead" && !this.retreated),
+      sand: this.sand.record(this.elapsed),
       throne: this.throne.record(this.xp.level),
       tale: this.tale.record(),
     };
   }
 
   get heroDef(): HeroDef {
-    return this.schoolId ? SCHOOL_DEFS[this.schoolId] : HEROES[this.heroId];
+    if (this.schoolId) return SCHOOL_DEFS[this.schoolId];
+    return this.mode.sand ? SEAT_DEFS[this.heroId] : HEROES[this.heroId];
   }
 
   /** The battlefield; on a march, as it is at this stop. */
@@ -2429,6 +2487,11 @@ export class Session {
     }
   }
 
+  /** In a story there is nothing to be picked up, nor in the yard, nor on the sand table. */
+  private get untreasured(): boolean {
+    return this.tale.on || this.yard.on || this.sand.on;
+  }
+
   /** The passives that have awakened (max level), in the order they were taken. */
   awakened(): PassiveId[] {
     return this.loadout.awakened();
@@ -2531,8 +2594,7 @@ export class Session {
       this.frenzyKills = 0;
       this.rage(frenzy.seconds);
     }
-    // (In a story there is nothing to be picked up, nor in the yard.)
-    if (this.tale.on || this.yard.on) return;
+    if (this.untreasured) return;
     if (def.xp > 0 && !empty && !this.arena.inside)
       this.parts.gems.drop(x, z, def.xp * BALANCE.xp.gemValue * this.throne.worth);
     // (Whoever sits on the throne sends elites by the dozen: only the great ones carry treasure there.)
@@ -2665,6 +2727,17 @@ export class Session {
       if (this.offers.length === 0) this.roll("chest");
       return;
     }
+    if (kind === "plan" || kind === "tactic") {
+      this.evolving = null;
+      this.offers = [];
+      this.draft = kind;
+      this.state = "levelup";
+      if (kind === "plan") this.sand.plan();
+      else this.offers = this.sand.offers();
+      // (Every stratagem there is has been taken.)
+      if (kind === "tactic" && this.offers.length === 0) this.deal();
+      return;
+    }
     if (kind === "road" || kind === "rest" || kind === "chance" || kind === "edict") {
       const { march, throne } = this;
       this.evolving = null;
@@ -2744,7 +2817,7 @@ export class Session {
     own: number,
     dt: number,
   ) {
-    if (slot === this.tower.stolen || this.omens.silent || this.throne.sealed) return;
+    if (slot === this.tower.stolen || this.omens.silent || this.throne.sealed || this.sand.still) return;
     const { swarm } = this.parts;
     const multi = MULTI_SHOT_WEAPONS.has(w.id);
     const honed = this.honed.get(slot);
@@ -2855,6 +2928,7 @@ export class Session {
       attackSpeedMul: stats.soldierAttackSpeedMul,
       horn: this.loadout.isAwakened("warhorn"),
     });
+    if (this.sand.on) hero.maxHpMul = this.sand.vigour;
     this.baseSpeedMul = hero.speedMul = stats.moveSpeedMul * lines.pace;
     hero.setMaxHpBonus(stats.maxHpBonus);
     hero.armor = stats.armor + (this.heroDef.steadfast?.armor ?? 0);
@@ -2877,7 +2951,8 @@ export class Session {
       stats.damageMul *
       (def.banner?.weaponDamageMul ?? def.weaponDamageMul ?? 1) *
       lines.power *
-      this.throne.might;
+      this.throne.might *
+      this.sand.might;
     this.baseCooldownMul = this.ctx.cooldownMul = stats.cooldownMul * lines.haste;
     this.pickupRadius =
       BALANCE.hero.pickupRadius * stats.pickupRadiusMul * this.boosts.pickupMul * lines.grasp;

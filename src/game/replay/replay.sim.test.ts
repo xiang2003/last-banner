@@ -39,6 +39,7 @@ const PLANS: Record<string, Plan[]> = {
     { mode: { march: ["graveyard", "abyss", "swamp"] }, seconds: 600 },
     { mode: { arena: { vows: [], champion: null } }, seconds: 240 },
     { mode: { throne: { grade: 2 } }, seconds: 240 },
+    { hero: "lich", mode: { sand: { grade: 0, lands: ["abyss", "swamp", "citadel"] } }, seconds: 400 },
     { stage: "citadel", endless: true, seconds: 700 },
   ],
   // (An ordinary run comes last: no story may leave anything behind for it.)

@@ -147,7 +147,7 @@ describe("換你當魔王 in the save", () => {
     const camp = campWith();
     camp.data.throne.wins = 3;
     const { throne: _, ...plain } = reportOf();
-    const names = new Set(ACHIEVEMENTS.filter((a) => a.night).map((a) => a.name));
+    const names = new Set(ACHIEVEMENTS.filter((a) => a.only === "throne").map((a) => a.name));
     expect(camp.recordRun(plain).achievements.filter((name) => names.has(name))).toEqual([]);
   });
 });

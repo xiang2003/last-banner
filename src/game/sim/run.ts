@@ -283,7 +283,7 @@ export interface FloorResult {
 }
 
 /** Wrap the hero and hazards so every point of damage is booked to bodies or to hazards. */
-function trackDamage(session: Session): RunResult["taken"] {
+export function trackDamage(session: Session): RunResult["taken"] {
   const taken = { contact: 0, hazard: 0, burn: 0 };
   let source: "contact" | "hazard" = "contact";
   const hero = session.hero;
