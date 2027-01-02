@@ -1,10 +1,13 @@
-import { NOVEL_NAME } from "../../content/novel";
+import { chapterName, NOVEL_NAME, volumeName } from "../../content/novel";
 import { COPY_ICON } from "../../content/letterIcons";
+import { MENU_ICONS } from "../../content/menuIcons";
 import { BOOK_ICON, VOICE_ICON } from "../../content/novelIcons";
 import type { SoundSink } from "../../feel/Feel";
-import { chapterName, chapterText, volumeName, type Chapter } from "../../meta/novel";
+import { chapterText, type Chapter } from "../../meta/novel";
+import { paintChapter } from "../../render/bookPaint";
 import { artImage } from "../art";
 import { button, el } from "../dom";
+import { saveFile } from "../saveFile";
 import { Teller } from "./Teller";
 
 /** An arrow key, or the turned-up corner, turns so much of what is seen of the page. */
@@ -23,6 +26,7 @@ export class NovelView {
   private readonly newer: HTMLButtonElement;
   private readonly voice: HTMLButtonElement;
   private readonly copy: HTMLButtonElement;
+  private readonly keep: HTMLButtonElement;
   private readonly teller: Teller;
   /** The oldest first. */
   private chapters: readonly Chapter[] = [];
@@ -51,6 +55,9 @@ export class NovelView {
     this.older = button(tools, "menu-button", "上一回 ›", () => this.show(this.at - 1));
     this.voice = button(tools, "menu-button novel-icon", "", () => this.speak());
     this.copy = button(tools, "menu-button novel-icon", "", () => void this.hand());
+    this.keep = button(tools, "menu-button novel-icon", "", () => void this.save());
+    this.keep.append(artImage(MENU_ICONS.install, "chip-icon", "存成圖片"));
+    this.keep.title = "存成圖片";
     button(tools, "menu-button primary", "闔上", () => this.close(), "Esc");
     this.teller = new Teller(loudness);
     this.teller.onLine = (k) => this.follow(k);
@@ -121,7 +128,7 @@ export class NovelView {
     this.newer.disabled = this.at < 0 || this.at >= this.chapters.length - 1;
     this.older.disabled = this.at <= 0;
     this.voice.style.display = chapter && this.teller.able ? "" : "none";
-    this.copy.style.display = chapter ? "" : "none";
+    this.copy.style.display = this.keep.style.display = chapter ? "" : "none";
     this.copy.replaceChildren(artImage(COPY_ICON, "chip-icon", "複製全文"));
     this.copy.title = "複製全文";
     this.follow(-1);
@@ -218,6 +225,18 @@ export class NovelView {
     this.voice.classList.remove("on");
     this.voice.replaceChildren(artImage(VOICE_ICON, "chip-icon", "唸給我聽"));
     this.voice.title = "唸給我聽";
+  }
+
+  /** The whole 回 as one picture, to be kept or sent to somebody. */
+  private async save(): Promise<void> {
+    const chapter = this.chapters[this.at];
+    if (!chapter) return;
+    const print = chapter.plate ? await createImageBitmap(chapter.plate.picture).catch(() => null) : null;
+    const leaf = paintChapter(NOVEL_NAME, chapter, print);
+    print?.close();
+    const blob = await new Promise<Blob | null>((done) => leaf.toBlob(done, "image/jpeg", 0.92));
+    if (blob)
+      await saveFile(new File([blob], `${NOVEL_NAME}-${chapterName(chapter.n)}.jpg`, { type: blob.type }));
   }
 
   private async hand(): Promise<void> {

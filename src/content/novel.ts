@@ -1,4 +1,4 @@
-import type { Ending, MomentId } from "./chronicle";
+import { inWords, type Ending, type MomentId } from "./chronicle";
 import type { HeroId } from "./heroes";
 import type { StageId } from "./stages";
 
@@ -10,6 +10,10 @@ export const NOVEL_NAME = "殘旗演義";
 
 /** So many 回 make a volume, and as many are kept. */
 export const VOLUME = 120;
+
+/** 第十二回, and the volume it stands in. */
+export const chapterName = (n: number): string => `第${inWords(n)}回`;
+export const volumeName = (n: number): string => `卷${inWords(Math.floor((n - 1) / VOLUME) + 1)}`;
 
 /** What is told of: which moment, whom or what it was about, and when (s). */
 export interface Deed {

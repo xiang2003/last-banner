@@ -50,6 +50,15 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "2.20.0",
+    date: "2027-01-02",
+    name: "書頁",
+    news: [
+      { art: MENU_ICONS.install, text: "演義的每一回都能存成一張圖" },
+      { art: BOOK_ICON, text: "戰史牆點一局，翻開它那一回" },
+    ],
+  },
+  {
     version: "2.19.0",
     date: "2027-01-02",
     name: "殘旗演義",

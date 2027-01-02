@@ -13,6 +13,7 @@ import { RAID_NAME } from "../../content/raid";
 import { RAID_ICON } from "../../content/raidIcons";
 import { SAND_NAME } from "../../content/sand";
 import { SAND_ICON } from "../../content/sandIcons";
+import { BOOK_ICON } from "../../content/novelIcons";
 import { REPLAY_ICONS } from "../../content/replayIcons";
 import { stageDef } from "../../content/stages";
 import { THRONE_ICON } from "../../content/throneIcons";
@@ -78,7 +79,13 @@ export function wall(
   body: HTMLElement,
   { lines, early }: History,
   portraits: PortraitSource,
-  show: { tapes: () => Promise<KeptTape[]>; watch: (tape: KeptTape) => void },
+  show: {
+    tapes: () => Promise<KeptTape[]>;
+    watch: (tape: KeptTape) => void;
+    /** 殘旗演義: the runs that stand in the book (by their `at`), and to open it there. */
+    chapters: () => Promise<number[]>;
+    read: (at: number) => void;
+  },
 ): void {
   if (lines.length === 0) return;
   const box = el(body, "div", "hall");
@@ -104,6 +111,7 @@ export function wall(
   });
 
   const tapes = new Map<number, KeptTape>();
+  const chapters = new Set<number>();
   let at = lines.length - 1;
   const pick = (k: number) => {
     at = k;
@@ -112,10 +120,18 @@ export function wall(
       run.tabIndex = id === k ? 0 : -1;
     });
     tellOf(told, lines[k], portraits);
-    const tape = tapes.get(lines[k].at);
-    if (!tape) return;
-    const again = button(told, "menu-button small hall-again", "重演", () => show.watch(tape));
-    again.prepend(artImage(REPLAY_ICONS.reel, "chip-icon"));
+    const { at: when } = lines[k];
+    const tape = tapes.get(when);
+    if (!tape && !chapters.has(when)) return;
+    const more = el(told, "div", "hall-again");
+    if (chapters.has(when))
+      button(more, "menu-button small", "演義", () => show.read(when)).prepend(
+        artImage(BOOK_ICON, "chip-icon"),
+      );
+    if (tape)
+      button(more, "menu-button small", "重演", () => show.watch(tape)).prepend(
+        artImage(REPLAY_ICONS.reel, "chip-icon"),
+      );
   };
   frieze.addEventListener("keydown", (e) => {
     const by = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
@@ -127,9 +143,10 @@ export function wall(
     next.focus();
   });
   pick(at);
-  void show.tapes().then((kept) => {
+  void Promise.all([show.tapes(), show.chapters()]).then(([kept, written]) => {
     for (const tape of kept) tapes.set(tape.id, tape);
-    if (tapes.size > 0) pick(at);
+    for (const id of written) chapters.add(id);
+    if (tapes.size + chapters.size > 0) pick(at);
   });
   // (The last one is at the end of the wall.)
   frieze.scrollLeft = frieze.scrollWidth;
