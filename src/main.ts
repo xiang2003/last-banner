@@ -17,6 +17,7 @@ import {
 } from "./content/army";
 import { bonusOf } from "./content/affixes";
 import { ARENA } from "./content/arena";
+import { comersOf, RAID_NAME } from "./content/raid";
 import { foesAt, SAND_NAME, tableBoosts } from "./content/sand";
 import { HOSTS, preyBoosts, THRONE_NAME } from "./content/throne";
 import { taleBoosts, TALES } from "./content/tales";
@@ -61,6 +62,7 @@ import type { Beginning, Tape } from "./game/replay/tape";
 import { PLAIN_RUN, Session, type RunMode } from "./game/Session";
 import type { Tale as OwnTale } from "./game/tale/Tale";
 import { SandBot } from "./game/sand/sandBot";
+import type { Raid } from "./game/raid/Raid";
 import type { SandTable } from "./game/sand/SandTable";
 import { ThronePlayer } from "./game/throne/throneBot";
 import { Tutorial } from "./game/Tutorial";
@@ -83,6 +85,7 @@ import { FrostView } from "./render/frost/FrostView";
 import { TowerView, VOID } from "./render/TowerView";
 import { ARENA_LIGHT, ArenaView, NIGHT, RING_GATES, RING_LEAN, RING_SHOT } from "./render/ArenaView";
 import { drawMirrored } from "./render/arena/mirrorPass";
+import { RAID_LEAN, RAID_SHOT, RaidView } from "./render/RaidView";
 import { SAND_LIGHT, SAND_NEAR, SAND_SHOT, SandView } from "./render/SandView";
 import { THRONE_SHOT, ThroneView } from "./render/ThroneView";
 import { OmenView } from "./render/OmenView";
@@ -155,6 +158,7 @@ import { Settings, type SettingsData } from "./ui/Settings";
 import { StageSelect } from "./ui/StageSelect";
 import { arenaMode, ringCard } from "./ui/arenaMode";
 import { marchMode } from "./ui/marchMode";
+import { raidMode } from "./ui/raidMode";
 import { sandMode } from "./ui/sandMode";
 import { throneMode } from "./ui/throneMode";
 import { taleMode } from "./ui/taleMode";
@@ -284,19 +288,27 @@ function fieldName(
     tale,
     yard,
     sand,
-  }: Partial<Record<"march" | "arena" | "throne" | "tale" | "yard" | "sand", unknown>>,
+    raid,
+  }: Partial<Record<"march" | "arena" | "throne" | "tale" | "yard" | "sand" | "raid", unknown>>,
   stage: StageId,
   hero: HeroId,
 ) {
   if (tale) return TALES[hero].name;
   if (yard) return YARD_NAME;
   if (sand) return SAND_NAME;
+  if (raid) return RAID_NAME;
   return march ? "遠征" : arena ? "鏡中擂台" : throne ? THRONE_NAME : STAGES[stage].name;
 }
 
 /** How hot it is in a hero's story: warmer and warmer to its end. */
 const taleHeat = ({ u, phase }: OwnTale): Heat =>
   phase === "told" ? (Math.min(5, 1 + Math.floor(u * 5)) as Heat) : 0;
+/** …in a night at the camp: one far drum while it is quiet; once they are over the wall, more with every watch. */
+const raidHeat = ({ phase, watch }: Raid, heat: Heat, about: number): Heat => {
+  if (phase !== "night") return 0;
+  if (heat > 3) return heat;
+  return about < 10 ? 1 : ((2 + Math.floor(watch / 2)) as Heat);
+};
 /** …and at the sand table: quiet while one plans, and a little hotter from formation to formation. */
 const sandHeat = ({ phase, wave }: SandTable): Heat =>
   phase === "plan" ? (wave > 5 ? 1 : 0) : (Math.min(5, 2 + Math.floor((wave - 1) / 3)) as Heat);
@@ -493,7 +505,8 @@ async function main(): Promise<void> {
   );
   scene.add(army.group);
 
-  const shadows = new BlobShadows(CONFIG.enemyCapacity + ARMY.maxSoldiers + 2);
+  // (Everybody on the field; the people of the camp and the heroes round the fire on top of them.)
+  const shadows = new BlobShadows(CONFIG.enemyCapacity + ARMY.maxSoldiers + 32);
   scene.add(shadows.mesh);
   inMenus(shadows.mesh);
 
@@ -700,6 +713,10 @@ async function main(): Promise<void> {
     const { x, z } = hero.position;
     if (session.throne.on) return throneView.eye;
     if (session.sand.on) return sandView.eye;
+    if (session.raid.on) {
+      [eye.x, eye.z] = [x * RAID_LEAN.x, z * RAID_LEAN.z];
+      return eye;
+    }
     if (fateView.near === 1) return fateView.eye(innerWidth, innerHeight, follow.sight.flat);
     if (session.tale.on) return session.tale.sight ?? hero.position;
     if (!session.arena.inside) return session.rift.sight ?? hero.position;
@@ -871,6 +888,24 @@ async function main(): Promise<void> {
       void renderer.compileAsync(object, menuCamera.camera, scene);
     },
   });
+  // 夜襲營地: the camp itself lies where the battlefields do, and nothing of any of those is to be seen.
+  const raidView = new RaidView(session.raid, campground.view);
+  scene.add(raidView.group);
+  const standWatch = () => {
+    if (!session.raid.on) return;
+    landmarks.visible = false;
+    const scenery = sceneries.get(dressed!);
+    if (scenery) scenery.visible = false;
+    campground.besiege();
+    dress(campground.tonight);
+    follow.frame(RAID_SHOT);
+    raidView.begin(
+      (id) => assets.unitOf({ kind: "hero", id }),
+      (object) => void renderer.compileAsync(object, follow.camera, scene),
+    );
+    const { x, z } = gaze();
+    follow.snapTo(new THREE.Vector3(x, 0, z));
+  };
   session.onRestart = () => {
     ui.letterHud.begin(shows.on ? null : duel);
     forestBossView.reset();
@@ -885,7 +920,8 @@ async function main(): Promise<void> {
     shake.clear();
     hitStop.clear();
     // Already in for a run started from the menus; a restart from the console may change stage.
-    const away = session.march.on || session.arena.inside || session.tale.on;
+    const away = session.march.on || session.arena.inside || session.tale.on || session.raid.on;
+    if (session.raid.on) assets.wantEnemies(withCalled(comersOf(session.raid.card)));
     assets.wantEnemies(needsOf(session.heroId, session.stageId, session.endless, away).enemies);
     if (session.arena.inside) assets.wantEnemies(ringNeeds());
     // (The story's own set is cleared away first: the ring and the throne set up theirs after it.)
@@ -893,6 +929,7 @@ async function main(): Promise<void> {
     stepIntoRing();
     sitDown();
     sitAtTable();
+    standWatch();
   };
   // 遠征: on to another battlefield. Whoever can come to the stops after this one is fetched meanwhile.
   session.onMarch = () => {
@@ -1013,8 +1050,8 @@ async function main(): Promise<void> {
     heroes.hide();
     stages.hide();
     campground.leave();
-    const { march, arena, throne, tale, sand } = runMode;
-    const away = march !== undefined || arena !== undefined || tale === true || sand !== undefined;
+    const { march, arena, throne, tale, sand, raid } = runMode;
+    const away = [march, arena, sand, raid].some((other) => other !== undefined) || tale === true;
     const needs = needsOf(id, stageId, endless, away, boosts);
     // (Those the equipment sends along stand there from the first moment.)
     needs.soldiers = [...needs.soldiers, ...bonusOf(boosts.gear).squires.keys()];
@@ -1028,6 +1065,7 @@ async function main(): Promise<void> {
       needs.soldiers = [...new Set([...troops.map(([soldier]) => soldier), ...joins])];
     } else if (all) needs.soldiers = [...new Set([...needs.soldiers, ...recruitable(id, boosts)])];
     if (sand) needs.enemies = foesAt(sand);
+    if (raid) needs.enemies = withCalled(comersOf(raid));
     if (!assets.ready(needs)) {
       mode = "loading";
       loading.show(goes, () => assets.progress(needs));
@@ -1066,7 +1104,7 @@ async function main(): Promise<void> {
     /** The letter it is the answer to: then the hero, the land and a full camp are lent. */
     letter: Letter | null = null,
   ) => {
-    const { march, arena, throne, tale, yard, sand } = runMode;
+    const { march, arena, throne, tale, yard, sand, raid } = runMode;
     // The daily challenge brings its own camp: full, whatever the player has.
     // (Whoever rides against the throne has the lands' people behind him, and nothing of the camp's.)
     const boosts =
@@ -1093,7 +1131,9 @@ async function main(): Promise<void> {
               ? `走進${YARD_NAME}…`
               : sand
                 ? "把沙抹平…"
-                : `前往${STAGES[stageId].name}…`;
+                : raid
+                  ? "營火旁，夜色漸深…"
+                  : `前往${STAGES[stageId].name}…`;
     // (He who rides against the throne takes whom he likes at once, and at the table everybody may be for sale.)
     const all = throne !== undefined || sand !== undefined;
     await setOut({ hero: id, stage: stageId, endless, mode: runMode, boosts }, goes, all);
@@ -1102,7 +1142,7 @@ async function main(): Promise<void> {
     // A new save's first run has the lessons to teach: no 天降異象 yet.
     const calm = !runMode.daily && !letter && progress.data.records.runs === 0;
     const { legacies, rivals } = progress.data;
-    const fields = !(march || arena || throne || tale || yard || sand || letter);
+    const fields = !(march || arena || throne || tale || yard || sand || raid || letter);
     duel = letter;
     recorder.begin(RULES, () =>
       session.restart(
@@ -1119,7 +1159,7 @@ async function main(): Promise<void> {
     dressStage(session.stageId);
     chronicle.begin();
     // The day's challenge borrows everything, and so does a letter's: that fulfils nobody's 懸賞.
-    wanted = runMode.daily || throne || tale || yard || sand || letter ? [] : progress.bounties;
+    wanted = runMode.daily || throne || tale || yard || sand || raid || letter ? [] : progress.bounties;
     bountyWatch.begin(wanted);
     legacyView.clear(sceneries.get(stageId));
     pause.enabled = true;
@@ -1224,13 +1264,14 @@ async function main(): Promise<void> {
         if (duel) return answer(duel);
         const { heroId, stageId, endless, mode: last } = session;
         // (…and at the table other peoples.)
-        const { arena, sand } = last;
+        const { arena, sand, raid } = last;
         const next = {
           ...last,
           ...(arena && { arena: ringCard(progress) }),
           ...(sand && { sand: progress.nextTable() }),
+          ...(raid && { raid: progress.nextRaid(heroId) }),
         };
-        void startRun(heroId, next.sand?.lands[0] ?? stageId, endless, next);
+        void startRun(heroId, (next.sand ?? next.raid)?.lands[0] ?? stageId, endless, next);
       },
       camp: () => showMenu("camp"),
       scroll: () => unroll(tale()),
@@ -1256,6 +1297,7 @@ async function main(): Promise<void> {
     const own = played.tale && { tale: { medals: session.tale.record()?.medals ?? 0 } };
     const table = session.sand.record(elapsed);
     const desk = table && { sand: { grade: table.grade, broken: table.broken } };
+    const fire = played.raid && { raid: { grade: played.raid.grade } };
     const facts = {
       hero: heroId,
       stage: stageId,
@@ -1266,6 +1308,7 @@ async function main(): Promise<void> {
       ...night,
       ...own,
       ...desk,
+      ...fire,
     };
     const banner = progress.bannerOf(heroId);
     const done = { ...facts, seconds: elapsed, kills, date: new Date(), ...(banner && { banner }) };
@@ -1477,6 +1520,14 @@ async function main(): Promise<void> {
         {
           hero: () => chosenHero,
           start: (sand) => void startRun(chosenHero, sand.lands[0], false, { ...PLAIN_RUN, sand }),
+        },
+        sfx,
+      ),
+      raidMode(
+        progress,
+        {
+          hero: () => chosenHero,
+          start: (raid) => void startRun(chosenHero, raid.lands[0], false, { ...PLAIN_RUN, raid }),
         },
         sfx,
       ),
@@ -1835,6 +1886,7 @@ async function main(): Promise<void> {
     if (throne.on) return ["throne", heat];
     if (session.tale.on) return [session.tale.id, taleHeat(session.tale)];
     if (session.sand.on) return ["sand", sandHeat(session.sand)];
+    if (session.raid.on) return ["raid", raidHeat(session.raid, heat, swarm.alive)];
     // (Every star brings another voice.)
     if (rift.inside && rift.id !== "drums") return [rift.id, rift.stars as Heat];
     if (arena.inside) return ["arena", heat];
@@ -1997,9 +2049,12 @@ async function main(): Promise<void> {
             ? session.throne.phase === "dawn"
             : session.tale.on
               ? session.tale.won
-              : session.state === "won",
+              : session.raid.on
+                ? session.raid.morning
+                : session.state === "won",
           ...(session.throne.on && { hour: session.throne.hour }),
           ...(session.tale.on && { hour: taleHour(session.tale.id, session.tale.u) }),
+          ...(session.raid.on && { hour: session.raid.hour, place: "camp" as const }),
         },
         hero.position.x,
         hero.position.z,
@@ -2009,6 +2064,7 @@ async function main(): Promise<void> {
       ployView.update(time.value, hero.position.x, hero.position.z);
       const goes = session.state === "playing" || session.state === "levelup";
       throneView.update(halted ? 0 : dt * speed, time.value, goes);
+      raidView.update(time.value, halted ? 0 : dt * speed, hero.position);
       if (session.sand.on) {
         const plans = session.sand.phase === "plan";
         sandView.update(halted ? 0 : dt, plans, innerWidth, innerHeight);
@@ -2064,6 +2120,9 @@ async function main(): Promise<void> {
         for (const { x, z, size } of campground.view.shadows) shadows.set(shadow++, x, z, size);
       shadows.commit(shadow);
     } else {
+      if (session.raid.on)
+        for (const { x, z, size } of [...campground.view.shadows, ...raidView.shadows])
+          shadows.set(shadow++, x, z, size);
       if (giant.stands) shadows.set(shadow++, giant.x, giant.z, giant.radius * 3);
       else for (const s of army.list) if (!s.under) shadows.set(shadow++, s.position.x, s.position.z, 0.85);
       shadows.commit(shadows.crowd(shadow, swarm, time.value, ploys.shadows));
@@ -2115,7 +2174,8 @@ async function main(): Promise<void> {
     portraits.update();
     if (mode === "run" && !shows.on) bountyWatch.update();
     ui.update(frozen ? 0 : dt);
-    const learns = !session.throne.on && !session.tale.on && !session.yard.on && !session.sand.on;
+    const { throne, tale: story, yard, sand, raid } = session;
+    const learns = ![throne, story, yard, sand, raid].some(({ on }) => on);
     const taught = mode === "run" && !autoplay && learns && !shows.on;
     if (mode === "run") racks.update(performance.now());
     lessons.show(taught ? tutorial.update(dt, tutorialScene()) : null);

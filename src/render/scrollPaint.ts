@@ -4,6 +4,7 @@ import {
   EPILOGUES,
   NIGHT_EPILOGUES,
   TABLE_EPILOGUES,
+  WATCH_EPILOGUES,
   TALE_EPILOGUES,
   inWords,
   scrollTitle,
@@ -14,6 +15,7 @@ import { FOREST_HILLS, FOREST_SILK } from "../content/lands/forest/land";
 import { FROST_HILLS, FROST_SILK } from "../content/lands/frost/land";
 import { STAGES, type StageId } from "../content/stages";
 import { TALES } from "../content/tales";
+import { RAID_GRADES, RAID_NAME } from "../content/raid";
 import { SAND_GRADES, SAND_NAME } from "../content/sand";
 import { GRADES, THRONE_NAME } from "../content/throne";
 import { bannerCanvas, CLOTH } from "./bannerCloth";
@@ -72,6 +74,9 @@ const NIGHT_HILLS = "84, 62, 112";
 /** 沙盤推演: the lacquer of the tray, and dunes. */
 export const TABLE_SILK = ["#54201a", "#a8743a"] as const;
 const TABLE_HILLS = "150, 116, 62";
+/** 夜襲營地: the night over the camp, and the fire's own gold. */
+export const WATCH_SILK = ["#1a2440", "#b0702c"] as const;
+const WATCH_HILLS = "98, 74, 66";
 
 /** What is written on it besides the scenes. */
 export interface ScrollFacts {
@@ -93,6 +98,8 @@ export interface ScrollFacts {
   tale?: { medals: number };
   /** 沙盤推演: how hard it was, and so many formations broken. */
   sand?: { grade: number; broken: number };
+  /** 夜襲營地: how hard a night it was. */
+  raid?: { grade: number };
   /** The banner they carried, if it was sewn in the camp (its code). */
   banner?: string;
 }
@@ -114,14 +121,25 @@ export interface Tale<P> {
 }
 
 /** The last words that go with a run of its kind. */
-export const epiloguesOf = ({ throne, tale, sand }: Pick<ScrollFacts, "throne" | "tale" | "sand">) =>
-  throne ? NIGHT_EPILOGUES : tale ? TALE_EPILOGUES : sand ? TABLE_EPILOGUES : EPILOGUES;
+export function epiloguesOf({
+  throne,
+  tale,
+  sand,
+  raid,
+}: Pick<ScrollFacts, "throne" | "tale" | "sand" | "raid">): typeof EPILOGUES {
+  if (raid) return WATCH_EPILOGUES;
+  return throne ? NIGHT_EPILOGUES : tale ? TALE_EPILOGUES : sand ? TABLE_EPILOGUES : EPILOGUES;
+}
 
 /** The silk it is mounted on, and the hills behind it. */
-export const silkOf = ({ throne, arena, sand, stage }: ScrollFacts): readonly [string, string] =>
-  throne ? NIGHT_SILK : arena ? RING_SILK : sand ? TABLE_SILK : SILKS[stage];
-const hillsOf = ({ throne, arena, sand, stage }: ScrollFacts): string =>
-  throne ? NIGHT_HILLS : arena ? RING_HILLS : sand ? TABLE_HILLS : HILLS[stage];
+export function silkOf({ throne, arena, sand, raid, stage }: ScrollFacts): readonly [string, string] {
+  if (raid) return WATCH_SILK;
+  return throne ? NIGHT_SILK : arena ? RING_SILK : sand ? TABLE_SILK : SILKS[stage];
+}
+function hillsOf({ throne, arena, sand, raid, stage }: ScrollFacts): string {
+  if (raid) return WATCH_HILLS;
+  return throne ? NIGHT_HILLS : arena ? RING_HILLS : sand ? TABLE_HILLS : HILLS[stage];
+}
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -303,14 +321,14 @@ export function paintScroll({ facts, leaves }: Tale<HTMLCanvasElement>, scale = 
   ctx.imageSmoothingEnabled = false;
   ctx.scale(scale, scale);
   const seed = Math.floor(facts.seconds * 7 + facts.kills);
-  const { march, arena, throne, tale, sand } = facts;
+  const { march, arena, throne, tale, sand, raid } = facts;
   ground(ctx, long, silkOf(facts), seed);
   hills(ctx, long, hillsOf(facts), seed);
 
   let right = long - END;
   const place = tale ? `外傳${TALES[facts.hero].name}` : scrollTitle(STAGES[facts.stage].name);
   const title = march ? `遠征${STAGES[march.goal].name}` : place;
-  const named = throne ? THRONE_NAME : arena ? "鏡中擂台" : sand ? SAND_NAME : title;
+  const named = throne ? THRONE_NAME : arena ? "鏡中擂台" : sand ? SAND_NAME : raid ? RAID_NAME : title;
   column(ctx, named, right - 58, SILK + 26, 46);
   const flags = `${facts.rank > 0 ? `${inWords(facts.rank)}階戰旗` : ""}${facts.endless ? "無盡" : ""}`;
   const how = march
@@ -325,7 +343,9 @@ export function paintScroll({ facts, leaves }: Tale<HTMLCanvasElement>, scale = 
             ? tale.medals > 0
               ? `勳章${inWords(tale.medals)}枚`
               : ""
-            : flags;
+            : raid
+              ? RAID_GRADES[raid.grade].name
+              : flags;
   const { name } = heroDef(facts.hero);
   column(ctx, name, right - 118, SILK + 44, 24);
   if (how) column(ctx, how, right - 118, SILK + 64 + name.length * 26, 18, RED);

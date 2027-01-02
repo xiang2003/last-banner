@@ -1557,6 +1557,76 @@ export const SOUNDS = {
     for (const [k, f] of [220, 196, 146.8].entries())
       tone(v, { type: "triangle", freq: f, at: k * 0.22, decay: 0.5, gain: 0.14, lowpass: 900 });
   }),
+  // 夜襲營地: the watch is called out on a wooden board and a gong; feet behind the wall; over it they come.
+  raidWatch: sfx(2.2, 1, 0.5, (v) => {
+    for (const at of [0, 0.2, 0.4]) {
+      tone(v, { type: "square", freq: 880, to: 760, at, decay: 0.06, gain: 0.09, lowpass: 2400 });
+      noise(v, { filter: "bandpass", freq: 1700, q: 3, at, decay: 0.05, gain: 0.16 });
+    }
+    tone(v, { type: "sine", freq: 174.6, to: 168, at: 0.62, decay: 1.4, gain: 0.26 });
+    tone(v, { type: "sine", freq: 277.2, to: 270, at: 0.62, decay: 1, gain: 0.1 });
+  }),
+  raidSign: sfx(0.9, 1, 0.5, (v) => {
+    for (const [k, at] of [0, 0.15, 0.3, 0.45].entries()) {
+      tone(v, { type: "sine", freq: 92, to: 58, at, decay: 0.16, gain: 0.16 + k * 0.05 });
+      noise(v, { filter: "lowpass", freq: 300, at, decay: 0.07, gain: 0.1 });
+    }
+  }),
+  raidBand: sfx(0.7, 2, 0.3, (v) => {
+    noise(v, { filter: "bandpass", freq: 620, to: 260, q: 0.8, attack: 0.04, decay: 0.4, gain: 0.2 });
+    for (const [k, f] of [196, 174.6, 207.7].entries())
+      tone(v, { type: "sawtooth", freq: f, to: f * 0.8, at: k * 0.05, decay: 0.3, gain: 0.05, lowpass: 900 });
+  }),
+  // Somebody of the camp does their part; it strikes.
+  raidHelp: sfx(0.6, 2, 0.08, (v) => {
+    for (const [k, f] of [440, 659.3].entries()) pluck(v, f, k * 0.07, 0.15);
+  }),
+  raidStrike: sfx(0.4, 3, 0.07, (v) => {
+    noise(v, { filter: "bandpass", freq: 900, to: 300, q: 0.9, decay: 0.2, gain: 0.2 });
+    tone(v, { type: "triangle", freq: 190, to: 90, decay: 0.2, gain: 0.18 });
+  }),
+  // A place comes down, wood and canvas and fire; and it is put up again, with three blows of a hammer.
+  raidFalls: sfx(1.6, 2, 0.3, (v) => {
+    boom(v, 0.8, 0.34);
+    for (const [k, f] of [1400, 900, 1150, 700].entries())
+      noise(v, { filter: "bandpass", freq: f, q: 2.4, at: 0.04 + k * 0.09, decay: 0.07, gain: 0.22 });
+    noise(v, { filter: "lowpass", freq: 1600, to: 300, at: 0.2, attack: 0.15, decay: 0.9, gain: 0.16 });
+  }),
+  raidRises: sfx(1.1, 1, 0.3, (v) => {
+    for (const at of [0, 0.16, 0.32]) {
+      tone(v, { type: "triangle", freq: 1244.5, at, decay: 0.12, gain: 0.1 });
+      noise(v, { filter: "bandpass", freq: 2600, q: 2, at, decay: 0.04, gain: 0.16 });
+    }
+    for (const [k, f] of [392, 587.3].entries()) pluck(v, f, 0.46 + k * 0.08, 0.17);
+  }),
+  raidDown: sfx(0.7, 2, 0.15, (v) => {
+    for (const [k, f] of [330, 247].entries())
+      tone(v, {
+        type: "triangle",
+        freq: f,
+        to: f * 0.9,
+        at: k * 0.12,
+        decay: 0.3,
+        gain: 0.14,
+        lowpass: 1200,
+      });
+    noise(v, { filter: "lowpass", freq: 500, at: 0.16, decay: 0.16, gain: 0.18 });
+  }),
+  raidUp: sfx(0.6, 2, 0.15, (v) => {
+    for (const [k, f] of [330, 440, 587.3].entries()) pluck(v, f, k * 0.06, 0.13);
+  }),
+  // The fire takes the hero in: it roars up, and one's heart beats again.
+  raidCarried: sfx(1.8, 1, 0.6, (v) => {
+    noise(v, { filter: "bandpass", freq: 300, to: 1500, q: 0.7, attack: 0.3, decay: 0.7, gain: 0.3 });
+    for (const at of [0.35, 0.53]) tone(v, { type: "sine", freq: 84, to: 50, at, decay: 0.2, gain: 0.34 });
+    for (const [k, f] of [293.7, 440, 587.3].entries()) pluck(v, f, 0.7 + k * 0.1, 0.16);
+  }),
+  raidOut: sfx(2.6, 1, 0.6, (v) => {
+    noise(v, { filter: "highpass", freq: 3600, to: 1400, attack: 0.03, decay: 1.3, gain: 0.2 });
+    noise(v, { filter: "lowpass", freq: 900, to: 160, attack: 0.05, decay: 1.5, gain: 0.24 });
+    for (const [k, f] of [196, 174.6, 130.8].entries())
+      tone(v, { type: "triangle", freq: f, at: 0.3 + k * 0.34, decay: 0.8, gain: 0.15, lowpass: 800 });
+  }),
   omenThud: sfx(0.25, 3, 0.1, (v) => boom(v, 0.7, 0.32)),
   // The reflection raises a weapon: a rim of glass, stroked.
   omenGlass: sfx(0.5, 1, 0.2, (v) => {

@@ -5,11 +5,12 @@ import { database, Shelf, type Chest } from "./Shelf";
 export const REELS = 12;
 
 /**
- * The same rules by other marks: what 2.15.0 to 2.16.1 called today's (since then there is the sand table, which
- * no run of before knows of), 2.14.0 (before there was the yard), and 2.13.0 (when the camp was still reckoned in).
+ * The same rules by other marks: what 2.17.0 called today's (since then they come to the camp by night, which no run
+ * of before knows of), 2.15.0 to 2.16.1 (before there was the sand table), 2.14.0 (before the yard), and 2.13.0
+ * (when the camp was still reckoned in).
  */
 export const ONCE: Readonly<Record<string, readonly string[]>> = {
-  "42f2a134e24c": ["66c6662fcaae", "45656f8f9c6c", "1d3536d27587"],
+  d4b70ee97b37: ["42f2a134e24c", "66c6662fcaae", "45656f8f9c6c", "1d3536d27587"],
 };
 
 /** What was written down of a run, and when it was over (as on 戰史牆). */

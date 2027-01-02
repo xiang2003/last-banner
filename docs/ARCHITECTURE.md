@@ -324,6 +324,13 @@ renderer.setAnimationLoop
     - 模擬：`PlayJob.throne`（來頭與哪一種玩家）、`throneBot.ts`（什麼都不做、亂放、會算三種玩家）、`src/game/throne.sim.test.ts`。`SIM_CARD=mob` 讓整夜只有同一張牌，用來量每張牌值多少。
     - 畫面：`src/render/ThroneView.ts`（跟著英雄的鏡頭 `THRONE_SHOT`、地上的黑池、只有玩家看得見的陷阱、荊棘籠、瞄準的圈線與落點）、`throneSpectacles.ts`（絕活留在地上的火、沼、冰也在這裡，落地時由 `arts.ts` 通知）、`src/feel/throneResponses.ts`；介面：`src/ui/throneMode.ts`（選單卡片）、`src/ui/throne/`（`PreyBar` 上方的獵物、`Court` 下方的手牌、`ThroneHud` 把滑鼠、手指、鍵盤與手把接到 `Aim`、`nightLeaves` 暫停選單的牌組與魔令）、`throneUi.ts`（結算與營地），樣式在 `src/throne.css`。圖鑑用 `src/fxPreview/ThroneShow.ts` 直接跑這個模式的規則，卡片列在 `throneShows.ts`。
     - 存檔：`SaveData.throne`（`src/meta/throne.ts`）記場數、勝場、每位英雄的最佳、上次選的來頭與寶座，以及今天領過哪幾種戰功。`Progress.recordNight` 只記這些，不動英雄的任何戰績。
+  - 夜襲營地（[決策 145](DECISIONS.md)）：
+    - 規則：`src/content/raid.ts`（五更、三種夜晚、八處崗位、進來的路）、`src/game/raid/`：`night.ts` 事先排好整夜誰從哪裡來、去哪裡，`Place` 是一處崗位或營火，`Guards` 是守夜的英雄（去哪裡、打誰、倒下與起身），`arts.ts` 是他們的成名技，`Raid` 把這些串起來。
+    - 敵人要去哪裡由 `EnemySwarm.heading` 給（沒有這一局時是 `undefined`，走原本的路）；崗位與英雄用 `Hazards.hosts` 挨首領的招式、用 `Blockers` 擋路並承受近身的傷害；英雄倒下時 `Hero.onLast` 把他抬回火旁。三者在 `Raid.reset(null)` 都會還原。
+    - 畫面：營地本來就有自己的場景，所以 `Campground.besiege()` 把它擺到原點、讓大家站起來，`arrive()` 再放回去；`src/render/RaidView.ts` 與 `src/render/raid/`（腳下的環、守夜的英雄、入侵記號）、`raidSpectacles.ts`、`src/feel/raidResponses.ts`。天色是 `SKIES.camp`，照一夜的時辰走。
+    - 介面：`src/ui/raidMode.ts`（選單卡片）、`src/ui/raid/`（`RaidHud` 更次、營火、崗位與畫面邊緣的箭頭，`raidLeaf` 暫停頁的營地）、`raidUi.ts`（結算與營地），樣式在 `src/raid.css`。
+    - 存檔：`SaveData.raid`（`src/meta/raid.ts`）；`layCard` 照存檔決定誰上陣、每處崗位幾級。傷害表裡守夜的英雄記成 `guard:<英雄>`，因為旗手與旗架同名。
+    - 模擬：`src/game/sim/raid.ts`、`src/game/raid.sim.test.ts`（`N`、`GRADE`、`CAMP=young|grown|full`、`HERO`、`LANDS`、`STILL`）。
   - 沙盤推演（[決策 144](DECISIONS.md)）：
     - 規則：`src/content/sand.ts`（格子、軍餉、三種沙盤、十陣的名字、計策、`SEATS` 英雄在沙盤上的特性、`SAND_LANDS` 各戰場的修正）、`src/game/sand/`：`Board` 只管誰在哪一格、軍餉與市集，`SandTable` 是一局的流程（擺、打、重擺、計策），`arrays.ts` 排出十陣，`sandBot.ts` 是會擺與亂擺的電腦（展示、模擬與 `__game.skip` 都用它）。
     - 擺的時候是一種抽卡（`draft === "plan"`），所以時間停住、暫停與重演都照舊。玩家做的每件事走 `SandTable.act(order, a, b)`，重演記的就是這些（`src/game/replay/orders.ts` 的 `sand`）；`Theatre` 播放時每一步停 0.2 秒。

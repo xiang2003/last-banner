@@ -21,6 +21,7 @@ import { MARCH_RESPONSES } from "./marchResponses";
 import { MOUNT_RESPONSES } from "./mountResponses";
 import { OMEN_RESPONSES } from "./omenResponses";
 import { PLOY_RESPONSES } from "./ployResponses";
+import { RAID_RESPONSES } from "./raidResponses";
 import { SAND_RESPONSES } from "./sandResponses";
 import { RIFT_RESPONSES } from "./riftResponses";
 import { INK_RESPONSES } from "./inkResponses";
@@ -308,6 +309,7 @@ export const RESPONSES: Partial<Record<CueName, CueResponse>> = {
   ...OMEN_RESPONSES,
   ...PLOY_RESPONSES,
   ...SAND_RESPONSES,
+  ...RAID_RESPONSES,
   ...MARCH_RESPONSES,
   ...ARENA_RESPONSES,
   ...THRONE_RESPONSES,

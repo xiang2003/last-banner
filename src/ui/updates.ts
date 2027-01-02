@@ -20,6 +20,7 @@ import { TORN_FLAG } from "../content/legacy";
 import { SCENE_ICONS } from "../content/fateIcons";
 import { CHANCE_ICON, MARCH_ICON, SWORDS_ICON } from "../content/marchIcons";
 import { BLACK_FLAG, GUARD_SHIELD, MENU_ICONS, recoloured } from "../content/menuIcons";
+import { RAID_ICON } from "../content/raidIcons";
 import { HORSESHOE } from "../content/mounts";
 import { OMEN_ICONS } from "../content/omenIcons";
 import { BAG_ICON, FAN_ICON, PLOY_ICONS } from "../content/ployIcons";
@@ -47,6 +48,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.18.0",
+    date: "2027-01-02",
+    name: "夜襲營地",
+    news: [
+      { art: RAID_ICON, text: "新玩法：把自己的營地守到天亮" },
+      { art: MENU_ICONS.campfire, text: "營火旁的英雄全部一起上陣" },
+      { art: MENU_ICONS.anvil, text: "八處崗位各有幫手，營地越好越有用" },
+      { art: HUD_ICONS.crown, text: "五更天打倒頭目，他們就亂了陣腳" },
+    ],
+  },
   {
     version: "2.17.0",
     date: "2027-01-02",

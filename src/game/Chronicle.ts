@@ -12,6 +12,7 @@ import { SOLDIERS } from "../content/army";
 import { ART_IDS, LAND_ARTS } from "../content/throne";
 import { COLOSSI, COLOSSUS_IDS } from "../content/colossi";
 import { ENEMIES, ENEMY_IDS } from "../content/enemies";
+import { POST_IDS, POSTS } from "../content/raid";
 import { ARRAYS } from "../content/sand";
 import { FUSION_IDS, fusionDef } from "../content/fusions";
 import { GENERAL_IDS, generalName } from "../content/generals";
@@ -106,6 +107,11 @@ const TOLD: Partial<Record<CueName, (value: number, slain: string) => [MomentId,
   tuneDone: (n) => ["page", `彈成${inWords(n)}音`],
   fateDone: (k) => ["chance", sceneDef(sceneOf(FATE_WAYS[k])).name],
   sandBroken: (wave) => ["broken", ARRAYS[wave - 1].name],
+  raidFalls: (k) => ["ruin", POSTS[POST_IDS[k]].place],
+  raidBroken: () => ["routed", ""],
+  raidCarried: () => ["carried", ""],
+  raidDawn: () => ["daybreak", ""],
+  raidOut: () => ["firedead", ""],
 };
 
 /** The best of `scenes`, in the order they happened: the first and the last, and between them what counts most. */
@@ -167,8 +173,8 @@ export class Chronicle<P> {
     this.fallen = [];
     this.blow = this.best = 0;
     this.ending = null;
-    const { heroId, sand } = this.session;
-    this.note(sand.on ? "seated" : "start", HEROES[heroId].name);
+    const { heroId, sand, raid } = this.session;
+    this.note(sand.on ? "seated" : raid.on ? "keeps" : "start", HEROES[heroId].name);
   }
 
   /** Something happened (every cue comes by here). */
@@ -195,8 +201,8 @@ export class Chronicle<P> {
     }
     if (name === "heroDeath") this.ending = throne.on ? "won" : "lost";
     else if (name === "victory" || name === "taleWon") this.ending = "won";
-    else if (name === "taleLost") this.ending = "lost";
-    else if (name === "throneDawn") this.ending = "lost";
+    else if (name === "taleLost" || name === "throneDawn" || name === "raidOut") this.ending = "lost";
+    else if (name === "raidDawn") this.ending = "won";
   }
 
   /** 沙盤推演: three have become one. (Of two stars nobody speaks.) */

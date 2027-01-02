@@ -367,3 +367,103 @@ export const SAND_SONG: Song = {
     { kind: "drum", voice: "anvil", heat: [5, 5], level: -21, bars: [["....x.......x..."]] },
   ],
 };
+
+/**
+ * 夜襲營地: the camp's own tune (〈營火〉, music.ts), the same notes over other chords: by night it is in the minor.
+ * A reed hums it while one waits; when they come over the wall the horns take it up, and the war drums with them.
+ */
+export const RAID_SONG: Song = {
+  root: 55, // G, as in the camp
+  mode: "dorian",
+  bpm: 104,
+  beats: 4,
+  div: 4,
+  trim: 2,
+  phrases: ["1 7 4 1", "3 4 1 5", "4 1 7 1", "3 7 4 5M"],
+  form: [0, 1, 0, 2, 3, 0, 1, 2],
+  final: { bpm: 120, phrases: ["1 7 4 1", "3 7 4 5M", "1 3 7 4"], form: [0, 1, 0, 2, 1] },
+  parts: [
+    { kind: "chord", voice: "strings", heat: [0, 5], low: 50, level: -22, echo: 0.25, bars: [[HOLD]] },
+    { kind: "chord", voice: "choir", heat: [4, 5], low: 55, level: -24, echo: 0.35, bars: [[HOLD]] },
+    {
+      kind: "bass",
+      voice: "bass",
+      heat: [0, 1],
+      low: 36,
+      level: -12,
+      bars: [["0-------2-------"], ["0-----------2---"]],
+    },
+    { kind: "bass", voice: "bass", heat: [2, 3], low: 36, level: -10, bars: [["0---0-0-2---0-0-"]] },
+    { kind: "bass", voice: "bass", heat: [4, 5], low: 36, level: -10, bars: [["0-000-0-2-000-2-"]] },
+    {
+      kind: "notes",
+      voice: "harp",
+      heat: [0, 2],
+      low: 57,
+      level: -17,
+      pan: -0.3,
+      echo: 0.3,
+      bars: [["0.1.2.3.2...1..."], ["0...2.1.3...2..."], ["0.2.3.2.1.2.1..."]],
+    },
+    // Whoever has the watch hums it to himself.
+    {
+      kind: "notes",
+      voice: "reed",
+      heat: [0, 1],
+      low: 62,
+      level: -17,
+      pan: 0.2,
+      echo: 0.4,
+      play: [0, 1, 1, 0, 1],
+      bars: [
+        ["1-------2-----b-", "2-------1-------", "3-------2---1---", "2---------------"],
+        ["2-----3-2---1---", "1---------------", "2-----3-4-------", "3---------------"],
+        ["3-----2-1-------", "2---------------", "1-----2-1-------", "1---------------"],
+      ],
+    },
+    // They are over the wall.
+    {
+      kind: "notes",
+      voice: "brass",
+      heat: [2, 5],
+      low: 55,
+      level: -13,
+      echo: 0.15,
+      play: [1, 1, 0, 1, 1],
+      bars: [
+        ["1-------2-----b-", "2-------1-------", "3-------2---1---", "2---------------"],
+        ["2-----3-2---1---", "1---------------", "2-----3-4-------", "3---------------"],
+        ["3-----2-1-------", "2---------------", "1-----2-1-------", "1---------------"],
+      ],
+    },
+    {
+      kind: "notes",
+      voice: "lute",
+      heat: [3, 5],
+      low: 67,
+      level: -20,
+      pan: 0.35,
+      bars: [["0.2.1.2.0.2.1.2."], ["3.2.1.2.3.2.1.0."]],
+    },
+    // One far drum, and then all of them.
+    {
+      kind: "drum",
+      voice: "taiko",
+      heat: [0, 1],
+      level: -17,
+      echo: 0.3,
+      bars: [["x...............", "x...........o.o."]],
+    },
+    {
+      kind: "drum",
+      voice: "taiko",
+      heat: [2, 5],
+      level: -9,
+      bars: [["X..x..x.X...x.x.", "X..x..x.X.x.x.xx"]],
+    },
+    { kind: "drum", voice: "shaker", heat: [2, 5], level: -25, pan: -0.3, bars: [["o.x.o.x.o.x.o.xo"]] },
+    { kind: "drum", voice: "snare", heat: [3, 5], level: -20, pan: 0.15, bars: [["....x..o....x.oo"]] },
+    { kind: "drum", voice: "tom", heat: [4, 5], level: -15, pan: 0.2, bars: [["..x...x...x.x.xx"]] },
+    { kind: "drum", voice: "anvil", heat: [5, 5], level: -21, bars: [["....x.......x..."]] },
+  ],
+};

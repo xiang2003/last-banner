@@ -17,6 +17,7 @@ import { BOONS, type BoonId } from "../content/secrets";
 import { STAGES } from "../content/stages";
 import { OMENS, type OmenId } from "../content/omens";
 import { BAGS, type BagId } from "../content/ploys";
+import { RAID_NAME } from "../content/raid";
 import { SAND_NAME } from "../content/sand";
 import { THRONE_NAME } from "../content/throne";
 import { BLESSINGS } from "../content/tower";
@@ -33,6 +34,7 @@ import { clock } from "./dom";
 import { isFusion } from "../game/fusion";
 import type { Loot } from "../meta/forge";
 import { ringText, vowText } from "./arenaUi";
+import { keeperName, raidLine, raidText, raidTitle } from "./raidUi";
 import { sandLine, sandText, sandTitle } from "./sandUi";
 import { nightLine, nightText, nightTitle } from "./throneUi";
 import { taleLine, taleTitle } from "./taleUi";
@@ -44,6 +46,7 @@ import type { RivalRecord } from "../game/rival/Vendetta";
 /** The name a damage source goes by in the end-of-run table: ✦ an evolved form, ◆ a fused skill, ✧ an awakening. */
 export function sourceName(s: Session, r: MeterRow): string {
   if (r.kind === "soldier") return SOLDIERS[r.id as SoldierId].name;
+  if (r.kind === "raid") return keeperName(r.id);
   if (r.kind === "omen") return `象・${OMENS[r.id as OmenId].name}`;
   if (r.kind === "ploy") return `錦囊・${BAGS[r.id as BagId].name}`;
   if (r.kind === "colossus") return `化身・${COLOSSI[r.id as FactionId].name}`;
@@ -75,6 +78,8 @@ export function endTitle(s: Session): string {
   if (told) return taleTitle(told, s.hasRetreated);
   const table = s.sand.record(s.elapsed);
   if (table) return sandTitle(table, s.hasRetreated);
+  const watch = s.raid.record(s.elapsed);
+  if (watch) return raidTitle(watch, s.hasRetreated);
   if (s.state === "won") return s.march.on ? "遠征完成！" : ring ? "擂台稱王！" : "勝利！";
   return s.hasRetreated ? "撤退" : ring ? "敗下陣來" : "陣亡";
 }
@@ -91,6 +96,7 @@ export function modeName(s: Session): string {
   if (s.throne.on) return THRONE_NAME;
   if (s.tale.on) return TALES_NAME;
   if (s.sand.on) return SAND_NAME;
+  if (s.raid.on) return RAID_NAME;
   const flags = s.mode.rank > 0 ? [rankName(s.mode.rank)] : [];
   return [...(s.endless ? ["無盡"] : []), ...flags].join("・");
 }
@@ -104,6 +110,8 @@ export function summaryLine(s: Session): string {
   if (told) return taleLine(told);
   const table = s.sand.record(s.elapsed);
   if (table) return sandLine(table);
+  const watch = s.raid.record(s.elapsed);
+  if (watch) return `${mode}　${raidLine(watch)}　等級 ${s.xp.level}　擊殺 ${s.kills}`;
   const clocked = clock(s.elapsed);
   const how = s.arena.inside ? `贏得 ${s.arena.won} 回合　用時 ${clocked}` : `存活 ${clocked}`;
   const kills = s.arena.inside ? "" : `　擊殺 ${s.kills}`;
@@ -207,12 +215,14 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
       played,
     ].join("\n");
   const table = s.sand.record(s.elapsed);
+  const watch = s.raid.record(s.elapsed);
   const merit = outcome ? `　戰功 ${outcome.merit}` : "";
-  const lines = table
+  const apart = table ? sandText(table) : watch && raidText(watch);
+  const lines = apart
     ? [
         `《殘旗》${device.version}　${mode}　${endTitle(s)}`,
         `${heroTitle(s)}　擊殺 ${s.kills}${merit}`,
-        ...sandText(table),
+        ...apart,
       ]
     : [
         `《殘旗》${device.version}　${endTitle(s)}`,
