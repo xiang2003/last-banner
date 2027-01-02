@@ -174,7 +174,6 @@ export const TELLINGS: Readonly<Partial<Record<MomentId, readonly Said[]>>> = {
   ],
   routed: [(_, h) => `${h}直取中軍，頭目應聲而倒，餘眾發一聲喊，各自逃命。`],
   carried: [(_, h) => `${h}力竭倒地，眾人搶上前來，抬到營火旁邊。火光一照，那雙眼又睜開了。`],
-  page: [(who) => `看官記著，${who}，這一節最是要緊。`, (who) => `待到${who}之時，在場的無一人作聲。`],
 };
 
 /** What joins one deed to the next: before a name, and before anything else, where one goes along and where not. */

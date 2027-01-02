@@ -572,7 +572,7 @@ async function main(): Promise<void> {
     const ending = chronicle.ending ?? "home";
     const run = novelRun(session, ending, chronicle.deeds);
     const { seal } = epiloguesOf(tale().facts)[ending];
-    const scenes = chronicle.story.filter(({ id }) => TELLINGS[id]);
+    const scenes = chronicle.story.filter(({ id }) => id === "page" || TELLINGS[id]);
     const best = scenes.toSorted((a, b) => b.weight - a.weight)[0] ?? chronicle.story.at(-1);
     const print = best && woodcut(best.picture);
     const picture =
