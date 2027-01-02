@@ -72,6 +72,8 @@ import { against, letterOf, type Letter } from "./meta/letter";
 import { Letterbox } from "./meta/Letterbox";
 import { Progress } from "./meta/Progress";
 import { ScrollShelf } from "./meta/ScrollShelf";
+import { NovelShelf, tellRun, type Chapter } from "./meta/novel";
+import { TELLINGS } from "./content/novel";
 import { TapeShelf } from "./meta/TapeShelf";
 import { BannerView } from "./render/BannerView";
 import { BrambleView } from "./render/forest/BrambleView";
@@ -130,7 +132,8 @@ import { FrostWorksView } from "./render/FrostWorksView";
 import { PoolView } from "./render/PoolView";
 import { packTale, unpackTale } from "./render/scrollFile";
 import { paintChart } from "./render/mapPaint";
-import { paintScroll, sceneFrame, wholeFrame, type Tale } from "./render/scrollPaint";
+import { epiloguesOf, paintScroll, sceneFrame, wholeFrame, type Tale } from "./render/scrollPaint";
+import { woodcut } from "./render/woodcut";
 import { SecretView } from "./render/SecretView";
 import { Spectacles } from "./render/spectacles";
 import { VentView } from "./render/VentView";
@@ -150,6 +153,9 @@ import { LoadingScreen } from "./ui/LoadingScreen";
 import { Pace } from "./ui/Pace";
 import { padInHand, PadControl, rumble } from "./ui/PadControl";
 import { ScrollView } from "./ui/ScrollView";
+import { novelCover } from "./ui/novel/cover";
+import { NovelView } from "./ui/novel/NovelView";
+import { novelRun } from "./ui/novel/novelRun";
 import { keepOffline } from "./offline";
 import { PauseMenu } from "./ui/PauseMenu";
 import { ReplayBar } from "./ui/replay/ReplayBar";
@@ -555,7 +561,33 @@ async function main(): Promise<void> {
   const TOLD_FROM = 60;
   const putAway = async () => {
     if (session.elapsed < TOLD_FROM) return;
+    void write();
     await scrolls.keep({ ...(await packTale(tale())), id: Date.now() });
+  };
+  /** 殘旗演義: what has been written of every run, and the 回 of the last one. */
+  const novel = new NovelShelf();
+  let chapter: Chapter | null = null;
+  const write = async () => {
+    const ending = chronicle.ending ?? "home";
+    const run = novelRun(session, ending, chronicle.deeds);
+    const { seal } = epiloguesOf(tale().facts)[ending];
+    const scenes = chronicle.story.filter(({ id }) => TELLINGS[id]);
+    const best = scenes.toSorted((a, b) => b.weight - a.weight)[0] ?? chronicle.story.at(-1);
+    const print = best && woodcut(best.picture);
+    const picture =
+      print && (await new Promise<Blob | null>((done) => print.toBlob(done, "image/webp", 0.85)));
+    const plate = picture ? { picture, title: best.title } : undefined;
+    chapter = await novel.add((n, used) => ({
+      ...tellRun(run, n, used, Math.random),
+      id: Date.now(),
+      seal,
+      ...(plate && { plate }),
+    }));
+    ui.showChapter(chapter);
+  };
+  const readNovel = async (at: Chapter | null) => {
+    const told = await novel.list();
+    novelView.open(told.length > 0 || !at ? told : [at], at?.id);
   };
   /** The tapes of the last runs; and when the run was over whose tape is not among them yet. */
   const tapes = new TapeShelf();
@@ -1275,6 +1307,7 @@ async function main(): Promise<void> {
       },
       camp: () => showMenu("camp"),
       scroll: () => unroll(tale()),
+      novel: () => void readNovel(chapter),
       letter: () => {
         const sealed = { seed: session.runSeed, banner: progress.bannerOf(session.heroId) };
         const letter = letterOf(session.report(), { ...sealed, pace: ui.letterHud.pace });
@@ -1288,6 +1321,7 @@ async function main(): Promise<void> {
     sfx,
   );
   const scrollView = new ScrollView(app, sfx);
+  const novelView = new NovelView(app, () => (sfx.isMuted ? 0 : sfx.level), sfx);
   /** The scroll of the run that is over. */
   const tale = (): Tale<HTMLCanvasElement> => {
     const { heroId, stageId, endless, elapsed, kills, mode: played, arena } = session;
@@ -1442,9 +1476,10 @@ async function main(): Promise<void> {
       tapes: () => tapes.fit(RULES),
       watch: (tape) => void watch(tape, () => camp.open("records")),
       scrolls: async (row) => {
-        const kept = await scrolls.list();
+        const [chapters, kept] = await Promise.all([novel.list(), scrolls.list()]);
+        if (chapters.length > 0) novelCover(row, chapters.length, () => novelView.open(chapters));
         scrollRow(row, kept, portraits, (scroll) => void unpackTale(scroll).then(unroll));
-        return kept.length > 0;
+        return kept.length > 0 || chapters.length > 0;
       },
       songs: jukebox,
       gift: () => campground.takeGift(),
