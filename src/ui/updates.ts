@@ -50,6 +50,12 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "2.20.4",
+    date: "2027-01-02",
+    name: "行首無標點",
+    news: [{ art: MENU_ICONS.install, text: "存成圖的書頁，標點不再跑到行首" }],
+  },
+  {
     version: "2.20.3",
     date: "2027-01-02",
     name: "話不說兩遍",
