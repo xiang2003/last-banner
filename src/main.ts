@@ -567,6 +567,8 @@ async function main(): Promise<void> {
   /** 殘旗演義: what has been written of every run, and the 回 of the last one. */
   const novel = new NovelShelf();
   let chapter: Chapter | null = null;
+  /** When the last run was booked: it goes by that on the wall, among the tapes and in the book. */
+  let booked = 0;
   const write = async () => {
     const ending = chronicle.ending ?? "home";
     const run = novelRun(session, ending, chronicle.deeds);
@@ -579,7 +581,7 @@ async function main(): Promise<void> {
     const plate = picture ? { picture, title: best.title } : undefined;
     chapter = await novel.add((n, used) => ({
       ...tellRun(run, n, used, Math.random),
-      id: Date.now(),
+      id: booked,
       seal,
       ...(plate && { plate }),
     }));
@@ -1274,7 +1276,7 @@ async function main(): Promise<void> {
     // A retreat shows the same end panel as a death: the damage table and the merit earned.
     const outcome = progress.recordRun(report, Math.random, duel);
     if (duel && against(duel, report) > 0) letterbox.settle(duel);
-    const now = Date.now();
+    const now = (booked = Date.now());
     history.book(report, outcome.merit, now);
     recorder.end();
     if (session.elapsed >= TOLD_FROM) unshelved = now;
@@ -1475,6 +1477,8 @@ async function main(): Promise<void> {
       history,
       tapes: () => tapes.fit(RULES),
       watch: (tape) => void watch(tape, () => camp.open("records")),
+      chapters: async () => (await novel.list()).map(({ id }) => id),
+      read: (at) => void novel.list().then((chapters) => novelView.open(chapters, at)),
       scrolls: async (row) => {
         const [chapters, kept] = await Promise.all([novel.list(), scrolls.list()]);
         if (chapters.length > 0) novelCover(row, chapters.length, () => novelView.open(chapters));

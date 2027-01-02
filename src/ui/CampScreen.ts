@@ -83,6 +83,9 @@ export class CampScreen {
       /** 重演: the runs that were written down and can be watched again; and to watch one. */
       tapes: () => Promise<KeptTape[]>;
       watch: (tape: KeptTape) => void;
+      /** 殘旗演義: which runs stand in the book, and to open it at one of them. */
+      chapters: () => Promise<number[]>;
+      read: (at: number) => void;
       /** 藏卷: put the kept scrolls in their row; whether there are any. */
       scrolls: (row: HTMLElement) => Promise<boolean>;
       /** 曲譜: what plays while one leafs through it. */

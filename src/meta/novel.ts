@@ -9,6 +9,7 @@ import {
 import { HEROES, type HeroId } from "../content/heroes";
 import {
   BARE_HALVES,
+  chapterName,
   CLOSINGS,
   COUPLETS,
   ENTRANCES,
@@ -204,10 +205,6 @@ export function tellRun(
     last: (words?.wonder ?? one(WONDERS[ending])(hero)) + NEXT_TIME,
   };
 }
-
-/** 第十二回, and the volume it stands in. */
-export const chapterName = (n: number): string => `第${inWords(n)}回`;
-export const volumeName = (n: number): string => `卷${inWords(Math.floor((n - 1) / VOLUME) + 1)}`;
 
 /** The whole of it as plain text. */
 export function chapterText(book: string, chapter: Omit<Chapter, "id" | "plate" | "seal">): string {

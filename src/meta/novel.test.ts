@@ -3,6 +3,7 @@ import { MOMENTS, type Ending, type MomentId } from "../content/chronicle";
 import { HERO_IDS, HEROES } from "../content/heroes";
 import {
   BARE_HALVES,
+  chapterName,
   COUPLETS,
   ENTRANCES,
   FIRST_HALVES,
@@ -12,12 +13,13 @@ import {
   TELLINGS,
   VERSES,
   VOLUME,
+  volumeName,
   type Deed,
   type NovelWay,
 } from "../content/novel";
 import { WAY_WORDS } from "../content/novelWays";
 import { STAGE_IDS, STAGES } from "../content/stages";
-import { chapterName, chapterText, NovelShelf, tellRun, titleOf, toldOf, volumeName } from "./novel";
+import { chapterText, NovelShelf, tellRun, titleOf, toldOf } from "./novel";
 import type { Chapter, NovelRun } from "./novel";
 import type { Chest } from "./Shelf";
 
