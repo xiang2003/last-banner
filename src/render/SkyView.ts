@@ -3,7 +3,7 @@ import { STAGES, type StageId } from "../content/stages";
 import { castShadows, PLAIN_LIGHT } from "./castShadow";
 import { MoteCloud, onScreen, overlay, strewn } from "./motes";
 import type { StageLight, WorldLight } from "./OmenView";
-import { between, hourOf, lightAt, MORNING_AT, SKIES, weatherAt } from "./skies";
+import { between, hourOf, lightAt, MORNING_AT, SKIES, weatherAt, type SkyId } from "./skies";
 import { COMMON } from "./vfx/shaders";
 
 /** Seconds the morning takes to come once the stage's master has fallen. */
@@ -24,6 +24,8 @@ export interface SkyRun {
   won: boolean;
   /** The hour itself, where it does not go by the run's clock (0: evening, 1: the end of the night). */
   hour?: number;
+  /** Whose sky it is under, if not the stage's. */
+  place?: SkyId;
 }
 
 /**
@@ -111,10 +113,11 @@ export class SkyView {
     const { world, light } = this;
     this.dawn = run.won ? Math.min(1, this.dawn + dt / DAWN) : 0;
     const hour = run.hour ?? hourOf(run.elapsed, STAGES[run.stage].bossAt, run.endless);
-    let now = lightAt(run.stage, hour);
+    const place = run.place ?? run.stage;
+    let now = lightAt(place, hour);
     if (this.dawn > 0) {
       const k = this.dawn * this.dawn * (3 - 2 * this.dawn);
-      now = between(now, SKIES[run.stage].dawn, k);
+      now = between(now, SKIES[place].dawn, k);
     }
     this.hour = hour + (MORNING_AT - hour) * this.dawn;
     light.sky = now.sky;
@@ -141,7 +144,7 @@ export class SkyView {
     film.uDark.value = now.dark;
     film.uClouds.value = now.clouds;
 
-    const air = weatherAt(run.stage, hour);
+    const air = weatherAt(place, hour);
     const share = (air?.share ?? 0) * (1 - this.dawn);
     this.air.draw(air?.weather.motes, share, dt, x, z);
     this.drops.visible = share > 0 && air?.weather.wet === true;

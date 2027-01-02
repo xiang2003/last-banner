@@ -1,0 +1,326 @@
+/* 夜襲營地: the night on the HUD (ui/raid/), its tile on the stage select (ui/raidMode.ts) and its end (ui/raidUi.ts). */
+
+.raid-hud,
+.raidside .ui-countdown {
+  display: none !important;
+}
+
+.raidside .raid-hud {
+  display: grid !important;
+  justify-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  pointer-events: none;
+}
+
+/* The five watches: what is gone of each. */
+.raid-night {
+  display: flex;
+  gap: 4px;
+}
+
+.raid-watch {
+  width: 30px;
+  height: 5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #b8c8ff var(--gone, 0%), rgb(10 8 14 / 0.75) var(--gone, 0%));
+  box-shadow: 0 0 0 1px #0b0810;
+}
+
+.raid-watch.now {
+  height: 7px;
+  margin-top: -1px;
+  box-shadow:
+    0 0 0 1px #0b0810,
+    0 0 6px rgb(184 200 255 / 0.6);
+}
+
+.raid-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.raid-fire,
+.raid-post {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.raid-fire {
+  grid-template-columns: auto auto;
+  align-items: center;
+  margin-right: 5px;
+}
+
+.raid-fire-art,
+.raid-post-art,
+.raid-stood-art,
+.raid-camp-art,
+.raid-arrow-icon {
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+
+.raid-fire-art {
+  width: 20px;
+  height: 24px;
+  filter: drop-shadow(0 0 4px rgb(255 140 50 / 0.8));
+}
+
+.raid-post-art {
+  width: 20px;
+  height: 20px;
+  filter: drop-shadow(0 1px 0 #000);
+}
+
+.raid-bar {
+  display: block;
+  overflow: hidden;
+  width: 20px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(10 8 14 / 0.85);
+  box-shadow: 0 0 0 1px #0b0810;
+}
+
+.raid-fire .raid-bar {
+  width: 74px;
+  height: 9px;
+}
+
+.raid-bar-fill {
+  display: block;
+  width: var(--hp, 100%);
+  height: 100%;
+  background: #58c878;
+}
+
+.raid-fire .raid-bar-fill {
+  background: linear-gradient(#ffd060, #ff8a2c);
+}
+
+.raid-post.worn .raid-bar-fill {
+  background: #f0b030;
+}
+
+.raid-post.bad .raid-bar-fill {
+  background: #ff7420;
+}
+
+.raid-post.lost {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+.raid-post.beside .raid-post-art {
+  filter: drop-shadow(0 0 3px #70b8ff) drop-shadow(0 0 3px #70b8ff);
+}
+
+.raid-post.alarm .raid-post-art,
+.raid-fire.alarm .raid-fire-art,
+.raid-fire.low .raid-bar {
+  animation: raid-alarm 0.5s steps(2, jump-none) infinite;
+}
+
+@keyframes raid-alarm {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(-2px) scale(1.12);
+  }
+}
+
+/* At the edge: to whoever is in need, and to where they will come in. */
+.raid-arrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.raid-arrow-head {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: #ffb43c;
+  clip-path: polygon(50% 0%, 100% 80%, 50% 60%, 0% 80%);
+}
+
+.raid-arrow.sign .raid-arrow-head {
+  width: 26px;
+  height: 26px;
+  background: #ff1f4f;
+  animation: raid-sign 0.4s ease-in-out infinite alternate;
+}
+
+@keyframes raid-sign {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.raid-arrow-icon {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+}
+
+:is(.ended, .paused) :is(.raid-hud, .raid-arrow) {
+  display: none !important;
+}
+
+/* The places, on the tile and on the pause menu's page; those that stood, at the end. */
+.raid-camp,
+.raid-stood,
+.raid-guards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.raid-camp-one,
+.raid-stood-one {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  width: 32px;
+  height: 40px;
+  border: 1px solid var(--ui-bronze);
+  border-radius: 4px;
+  background: rgb(10 8 14 / 0.6);
+}
+
+.raid-camp-one .pips {
+  gap: 2px;
+}
+
+.raid-camp-one .pip {
+  width: 6px;
+  height: 4px;
+}
+
+button.raid-camp-one .pip {
+  width: 9px;
+}
+
+button.raid-camp-one {
+  width: 44px;
+  height: 50px;
+  padding: 0;
+  cursor: pointer;
+}
+
+button.raid-camp-one.on {
+  border-color: var(--ui-gold);
+  background: rgb(80 60 20 / 0.5);
+}
+
+.raid-camp-one.lost,
+.raid-stood-one.lost {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+
+.raid-camp-art,
+.raid-stood-art {
+  width: 20px;
+  height: 20px;
+}
+
+button .raid-camp-art {
+  width: 24px;
+  height: 24px;
+}
+
+.raid-stood {
+  align-items: center;
+  margin-top: 10px;
+}
+
+.raid-stood-one {
+  width: 30px;
+  height: 30px;
+}
+
+.raid-stood .chip {
+  margin-left: 4px;
+}
+
+.raid-guards {
+  margin-top: 10px;
+}
+
+.raid-guard {
+  position: relative;
+  width: 44px;
+  height: 50px;
+  overflow: hidden;
+  border: 1px solid var(--ui-bronze);
+  border-radius: 4px;
+  background: rgb(10 8 14 / 0.6);
+}
+
+.raid-guard img,
+.raid-guard canvas {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.raid-guard .raid-bar {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 3px;
+  width: auto;
+}
+
+.raid-guard.down {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+@media (max-height: 480px) {
+  .raidside .raid-hud {
+    gap: 3px;
+    margin-top: 0;
+  }
+}
+
+/* (Both columns start below the boss bar, which stands lower here: style.css has them for everywhere else.) */
+@media (max-width: 600px) {
+  .raidside > :is(.ui-traits, .ui-army) {
+    top: calc(var(--edge-top) + 148px);
+  }
+}
+
+@media (max-width: 480px) {
+  .raid-row {
+    gap: 4px;
+  }
+
+  .raid-fire .raid-bar {
+    width: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .raid-post.alarm .raid-post-art,
+  .raid-fire.alarm .raid-fire-art,
+  .raid-fire.low .raid-bar,
+  .raid-arrow.sign .raid-arrow-head {
+    animation: none;
+  }
+}

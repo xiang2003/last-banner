@@ -186,6 +186,8 @@ export class Hazards {
   readonly waves: Wave[] = [];
   /** Somebody besides the hero and the army whom a blow may meet (降將). */
   guest: Guest | null = null;
+  /** …and what stands on the field and can be torn down, with whoever keeps it (夜襲營地). */
+  hosts: readonly Guest[] = [];
   /** Whose blows are being laid down now: the look of every mark that does not say its own. */
   mood: HazardLook = "plain";
   /** What the attacks of whoever acts now are worth (set by the session, like `mood`). */
@@ -383,6 +385,10 @@ export class Hazards {
           }
           const guest = this.guest;
           if (guest?.stands && Hazards.contains(h, guest.x, guest.z, guest.radius)) guest.hurt(h.damage);
+          // (What one can only run from does not tear down what cannot run.)
+          if (!h.ultimate)
+            for (const host of this.hosts)
+              if (host.stands && Hazards.contains(h, host.x, host.z, host.radius)) host.hurt(h.damage);
         }
         if (harmful && this.crosses(h.by))
           this.crossfire!.strike(h.x, h.z, h.shape === "line" ? h.length + h.width : h.radius, (px, pz, r) =>
@@ -453,6 +459,7 @@ export class Hazards {
           if (s.alive && passes(s.position.x, s.position.z)) army!.hurt(s, w.damage, now);
         }
         if (this.guest?.stands && passes(this.guest.x, this.guest.z)) this.guest.hurt(w.damage);
+        for (const host of this.hosts) if (host.stands && passes(host.x, host.z)) host.hurt(w.damage);
         if (this.crosses(w.by)) this.crossfire!.strike(w.x, w.z, Math.min(w.front, w.radius), passes);
       }
       if (w.front >= w.radius) this.waves.splice(k, 1);
@@ -556,6 +563,12 @@ export class Hazards {
             break;
           }
         }
+      }
+      for (const host of this.hosts) {
+        if (hit || !host.stands || (x - host.x) ** 2 + (z - host.z) ** 2 > (host.radius + SHOT_RADIUS) ** 2)
+          continue;
+        if (harmful) host.hurt(this.shotDamage[s]);
+        hit = true;
       }
       if (!hit && this.shotLeft[s] <= 0 && this.shotOn[s] > 0) {
         // It comes off the ice, and goes on another way.

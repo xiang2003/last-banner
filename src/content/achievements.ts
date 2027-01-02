@@ -22,6 +22,8 @@ import { OMEN_IDS } from "./omens";
 import { ARENA_ICON, CROWD_ICON, CROWN_OF_LAUREL } from "./arenaIcons";
 import { ART_ICONS, PREY_ARROW, THRONE_ICON } from "./throneIcons";
 import { SAND, SAND_GRADES, SAND_NAME } from "./sand";
+import { RAID_GRADES, RAID_NAME } from "./raid";
+import { FIRE_ICON, RAID_ICON } from "./raidIcons";
 import { DRUM_ICON, LINEUP_ICON, SAND_ICON, TACTIC_ICONS } from "./sandIcons";
 import { GRADES } from "./throne";
 import { SCENE_ICONS } from "./fateIcons";
@@ -55,8 +57,8 @@ export interface Achievement {
    */
   goal: number;
   count: (save: SaveData, run: RunReport | null) => number;
-  /** Only a run there can bring it: a night on the throne (換你當魔王), or one at the table (沙盤推演). */
-  only?: "throne" | "sand";
+  /** Only a run there can bring it: a night on the throne (換你當魔王), at the table (沙盤推演), or by the fire (夜襲營地). */
+  only?: "throne" | "sand" | "raid";
 }
 
 /** A feat within one run: all or nothing. */
@@ -364,6 +366,56 @@ const ALL: readonly Achievement[] = [
     goal: HERO_IDS.length,
     count: (s) => Object.values(s.sand.far).filter((far) => Math.max(...far) >= 5).length,
     only: "sand",
+  },
+  {
+    id: "raid",
+    name: "長夜將盡",
+    art: RAID_ICON,
+    text: `在${RAID_NAME}守住營火，直到天亮`,
+    merit: 80,
+    goal: 1,
+    count: (s) => s.raid.wins,
+    only: "raid",
+  },
+  {
+    id: "raidChief",
+    name: "擒賊擒王",
+    art: HUD_ICONS.crown,
+    text: "五更天打倒帶頭的頭目，守到天亮",
+    merit: 100,
+    goal: 1,
+    count: feat((r) => r.raid?.won === true && r.raid.felled),
+    only: "raid",
+  },
+  {
+    id: "raidStands",
+    name: "不倒之人",
+    art: FIRE_ICON,
+    text: "一次也沒被抬回營火，守到天亮",
+    merit: 120,
+    goal: 1,
+    count: feat((r) => r.raid?.won === true && r.raid.carried === 0),
+    only: "raid",
+  },
+  {
+    id: "raidWhole",
+    name: "固若金湯",
+    art: recoloured(RAID_ICON, { w: 0x8a98ac, W: 0x4e5a6e }),
+    text: "天亮時，營地裡沒有一處倒下",
+    merit: 150,
+    goal: 1,
+    count: feat((r) => r.raid?.won === true && r.raid.stood.length >= r.raid.posts),
+    only: "raid",
+  },
+  {
+    id: "raidAll",
+    name: "群魔退散",
+    art: recoloured(RAID_ICON, { m: 0xc890ff, f: 0x6426c4, F: 0xa464ff, y: 0xeed4ff }),
+    text: `守過「${RAID_GRADES[2].name}」`,
+    merit: 200,
+    goal: 1,
+    count: (s) => s.raid.won[2],
+    only: "raid",
   },
   {
     id: "tale",

@@ -78,6 +78,20 @@ describe("重演", () => {
         mode: { sand: { grade: 1, lands: ["forest", "frost", "heaven"] as [StageId, StageId, StageId] } },
       },
     },
+    {
+      name: "a night at the camp",
+      plan: {
+        hero: "lich" as const,
+        mode: {
+          raid: {
+            grade: 1,
+            lands: ["forest", "frost", "heaven"] as [StageId, StageId, StageId],
+            guards: ["paladin" as const, "gambler" as const],
+            posts: { den: 2, codex: 1, smithy: 3 },
+          },
+        },
+      },
+    },
     { name: "endless", plan: { stage: "citadel" as const, endless: true, hero: "harpist" as const } },
   ])("plays $name again just as it was", ({ plan }) => {
     const field = makeField(4);

@@ -54,6 +54,13 @@ export const MOMENTS = {
   broken: { weight: 70, after: 0.4, says: (what) => `破${what}` },
   starred: { weight: 79, after: 1, says: (who) => `${who}三星成軍` },
   swept: { weight: 100, after: 0.9, says: () => "十陣盡破" },
+  /** 夜襲營地: one keeps watch, a place is lost, their master falls, the fire takes one in, and how it ends. */
+  keeps: { weight: 100, after: 1.5, says: (who) => `${who}守夜` },
+  ruin: { weight: 62, after: 0.5, says: (what) => `${what}失守` },
+  routed: { weight: 92, after: 0.6, says: () => "擒王退敵" },
+  carried: { weight: 80, after: 0.8, says: () => "營火續命" },
+  daybreak: { weight: 100, after: 1.4, says: () => "天亮火明" },
+  firedead: { weight: 100, after: 0.7, says: () => "營火熄滅" },
   dawn: { weight: 100, after: 1.2, says: () => "天亮了" },
   risen: { weight: 100, after: 0, says: () => "寶座空了" },
   /** 英雄外傳: what happens in it, and how it ends. */
@@ -109,6 +116,17 @@ export const TABLE_EPILOGUES: Epilogues = {
   },
   lost: { seal: "覆盤", mark: "覆", lines: ["沙上先敗，陣前少輸", "一子落錯，滿盤皆動"] },
   home: { seal: "收盤", mark: "收", lines: ["燭火未熄，棋子先收", "今夜到此，明日再推"] },
+};
+
+/** And for a night by the fire of the camp. */
+export const WATCH_EPILOGUES: Epilogues = {
+  won: {
+    seal: "守明",
+    mark: "守",
+    lines: ["長夜將盡，營火猶明", "五更已過，旗還立著", "火在人在，此處是家"],
+  },
+  lost: { seal: "火熄", mark: "熄", lines: ["火熄之處，餘溫尚在", "今夜失守，來日重燃"] },
+  home: { seal: "撤營", mark: "撤", lines: ["火種帶著，先走一步", "營可再立，人在就好"] },
 };
 
 const DIGITS = "〇一二三四五六七八九";

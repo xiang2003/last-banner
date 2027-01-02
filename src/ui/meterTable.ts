@@ -36,6 +36,7 @@ export function meterTable(box: HTMLElement, s: Session): void {
     .toSorted((a, b) => b.damage - a.damage);
   section("英雄", heroRows);
   section("兵種", [...meter.list("soldier"), ...meter.list("general"), ...meter.list("colossus")]);
+  section("守營的人", meter.list("raid"));
   section(
     "天象",
     meter.list("omen").filter((r) => r.damage > 0),

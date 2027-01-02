@@ -212,6 +212,9 @@ export interface Comrade {
   pressed(damage: number): void;
 }
 
+/** So many bodies can stand in the enemy's way: the soldiers, a comrade, and a camp with all who live there. */
+const IN_THE_WAY = ARMY.maxSoldiers + 1 + 20;
+
 /**
  * The hero's soldiers. Follows the roster (who is recruited) and simulates the rest: formation
  * slots, chasing and hitting enemies, arrows, contact damage, banners and faction synergies.
@@ -221,9 +224,9 @@ export class Army {
   /** Living soldiers as obstacles for the swarm (index-aligned with `blockerOwner`). */
   readonly blockers: Blockers = {
     count: 0,
-    bodies: Array.from({ length: ARMY.maxSoldiers + 1 }, newBody),
-    touching: new Uint16Array(ARMY.maxSoldiers + 1),
-    pressure: new Float32Array(ARMY.maxSoldiers + 1),
+    bodies: Array.from({ length: IN_THE_WAY }, newBody),
+    touching: new Uint16Array(IN_THE_WAY),
+    pressure: new Float32Array(IN_THE_WAY),
   };
   /** Somebody who stands in the crowd as the soldiers do without being one of them (降將). */
   comrade: Comrade | null = null;

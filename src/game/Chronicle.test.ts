@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { POST_IDS } from "../content/raid";
 import { clockInWords, dateInWords, inWords, MOMENTS, scrollTitle, shareInWords } from "../content/chronicle";
 import { Chronicle, pickScenes, type Scene } from "./Chronicle";
 import { ENEMIES, ENEMY_IDS } from "../content/enemies";
@@ -26,6 +27,7 @@ function run() {
     throne: { on: false },
     tale: { on: false, def: { name: "斷橋" } },
     sand: { on: false, board: { pieces: [] as { type: string; star: number }[] } },
+    raid: { on: false },
   };
   let taken = 0;
   let done = 0;
@@ -207,6 +209,41 @@ describe("a chronicle", () => {
       "鏡中之我走出鏡面",
       "大敗鏡中之我",
     ]);
+  });
+
+  it("tells of a night at the camp by what was lost and who fell, to daybreak", () => {
+    const { chronicle, pass, session } = run();
+    session.raid.on = true;
+    chronicle.begin();
+    pass(12);
+    chronicle.hear("raidFalls", 0, 0, POST_IDS.indexOf("den"));
+    pass(12);
+    chronicle.hear("raidCarried");
+    pass(12);
+    chronicle.hear("raidBroken");
+    pass(12);
+    chronicle.hear("raidDawn");
+    chronicle.hear("victory");
+    pass(5);
+    expect(chronicle.story.map(({ title }) => title)).toEqual([
+      "聖騎士守夜",
+      "賭坊失守",
+      "營火續命",
+      "擒王退敵",
+      "天亮火明",
+    ]);
+    expect(chronicle.ending).toBe("won");
+  });
+
+  it("…or until the fire is out", () => {
+    const { chronicle, pass, session } = run();
+    session.raid.on = true;
+    chronicle.begin();
+    pass(12);
+    chronicle.hear("raidOut");
+    pass(5);
+    expect(chronicle.story.map(({ title }) => title)).toEqual(["聖騎士守夜", "營火熄滅"]);
+    expect(chronicle.ending).toBe("lost");
   });
 
   it("tells of the sand table by the formations that were broken, and whoever has three stars", () => {

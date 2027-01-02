@@ -335,6 +335,19 @@ function follow(session: Session, swarm: EnemySwarm, move: MoveVector): void {
   move.z = long > 0.15 ? az / Math.max(1, long) : 0;
 }
 
+/** 夜襲營地: so near to where it is needed it fights as anywhere (m); below this HP share it goes to the fire. */
+const AT_POST = 3.2;
+const TO_FIRE = 0.3;
+
+/** 夜襲營地: the way to where the hero is needed most, or to the fire if badly hurt (null: it is there). */
+function towardAlarm({ raid, hero }: Session): [number, number] | null {
+  if (raid.phase !== "night") return null;
+  const { x, z } = hero.position;
+  const spot = hero.hp < hero.maxHp * TO_FIRE ? raid.fire : raid.lure();
+  const d = Math.hypot(spot.x - x, spot.z - z);
+  return d > AT_POST ? [(spot.x - x) / d, (spot.z - z) / d] : null;
+}
+
 /** 異界裂縫: in the other world it runs for whatever counts there, and out of the sleeper's way (m). */
 const HIS_WAY = 4.5;
 function explore(session: Session, swarm: EnemySwarm, gems: Gems, move: MoveVector): void {
@@ -523,6 +536,11 @@ function steer(
       else makeFor([dx / d, dz / d], hero, swarm, move, MOUNT_WILL);
       return;
     }
+  }
+  const alarm = towardAlarm(session);
+  if (alarm) {
+    makeFor(alarm, hero, swarm, move, 2);
+    return;
   }
   const duel = duelTarget(swarm, hero) >= 0;
   const chest = rages ? null : towardChest(session, duel);

@@ -6,6 +6,7 @@ import type { Bounty } from "../content/bounties";
 import type { PortraitSource } from "../render/Portraits";
 import { gearLeaf, harpLeaf, recipeLeaf, schoolLeaf, wantedLeaf } from "./pauseLeaves";
 import { PausePages, type Leaf } from "./PausePages";
+import { raidLeaf } from "./raid/raidLeaf";
 import { arraysLeaf, tacticsLeaf } from "./sand/sandLeaves";
 import { deckLeaf, edictLeaf } from "./throne/nightLeaves";
 import type { Settings, SettingsData } from "./Settings";
@@ -75,6 +76,7 @@ export class PauseMenu {
       taleLeaf(session, portraits),
       arraysLeaf(session),
       tacticsLeaf(session),
+      raidLeaf(session, portraits),
       ...[
         deckLeaf(session, portraits),
         edictLeaf(session),
@@ -145,7 +147,7 @@ export class PauseMenu {
 
   private render(): void {
     if (this.open) this.pages.render();
-    const { throne, tale, yard, sand } = this.session;
+    const { throne, tale, yard, sand, raid } = this.session;
     this.leave.textContent = yard.on
       ? "離開練武場"
       : tale.on
@@ -154,7 +156,9 @@ export class PauseMenu {
           ? "離座回營地（結算這一夜）"
           : sand.on
             ? "收盤回營地（結算本局）"
-            : "撤退回營地（結算本局）";
+            : raid.on
+              ? "離開營火（結算這一夜）"
+              : "撤退回營地（結算本局）";
     const d = this.settings.data;
     this.volume.textContent = `${Math.round(d.volume * 100)}%`;
     this.music.textContent = `${Math.round(d.music * 100)}%`;

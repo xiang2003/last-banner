@@ -138,8 +138,11 @@ export class CampView {
     new THREE.BufferGeometry(),
     new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }),
   );
+  private readonly hearth = { x: 0, y: 0.12, z: 0, size: 1 };
+  /** How much of the fire burns (1: as it should; 夜襲營地 tears at it). */
+  burns = 1;
   private readonly flames = new Flames([
-    { x: 0, y: 0.12, z: 0, size: 1 },
+    this.hearth,
     { x: GATE.x - GATE.wide - 0.75, y: 1.62, z: GATE.z + 0.7, size: 0.42 },
     { x: GATE.x + GATE.wide + 0.75, y: 1.62, z: GATE.z + 0.7, size: 0.42 },
   ]);
@@ -214,6 +217,19 @@ export class CampView {
     lit(GATE.x + GATE.wide + 0.75, GATE.z + 0.9, 3.4, 0xff8a3a, 0.4);
     lit(FORGE_MOUTH.x, FORGE_MOUTH.z, 2.6, 0xff7a2a, 0.5);
     this.group.visible = false;
+  }
+
+  /** It lies at (x, z) in the world from now on. */
+  settle({ x, z }: Readonly<{ x: number; z: number }>): void {
+    this.group.position.set(x, 0, z);
+  }
+
+  /** Whoever keeps `spot` does their work at once (`act`), or is not to be seen. */
+  tend(spot: SpotId, there: boolean, act = false): void {
+    const person = this.people.get(spot);
+    if (!person) return;
+    person.object.visible = there;
+    if (act) person.cheer();
   }
 
   /** One comes in: whoever can be here right away has been here all along. */
@@ -299,12 +315,15 @@ export class CampView {
     const person = this.people.get(who) ?? this.people.get(`hero:${who}`);
     if (!person) return false;
     const { x, z, tall } = person.role;
-    out.set(CAMP.place.x + x, tall, CAMP.place.z + z);
+    out.set(x, tall, z).add(this.group.position);
     return true;
   }
 
-  update(dt: number, now: number, walk: CampWalk, marked = true): void {
-    const bright = flicker(now);
+  update(dt: number, now: number, walk: Pick<CampWalk, "x" | "z" | "aim">, marked = true): void {
+    const { burns } = this;
+    const bright = flicker(now) * (0.3 + 0.7 * burns);
+    this.hearth.size = burns > 0 ? 0.4 + 0.6 * burns : 0;
+    this.sparks.mesh.visible = burns > 0;
     this.light.copy(this.faces).multiplyScalar(bright);
     this.open += dt;
     for (const air of this.airs) air.update(now, walk.x, walk.z);
@@ -331,11 +350,12 @@ export class CampView {
     }
     this.sewn.rotation.x = 0.05 * Math.sin(now * 2.1);
     this.shadows.length = 0;
+    const { x: left, z: top } = this.group.position;
     for (const person of this.people.values()) {
-      if (!person) continue;
+      if (!person?.object.visible) continue;
       person.update(dt, walk.x, walk.z, this.light);
       const { x, z, shadow } = person.role;
-      this.shadows.push({ x: CAMP.place.x + x, z: CAMP.place.z + z, size: shadow });
+      this.shadows.push({ x: left + x, z: top + z, size: shadow });
     }
   }
 

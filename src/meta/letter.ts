@@ -159,7 +159,15 @@ export function letterOf(
     return tale.won
       ? { ...own, tale: true, endless: false, won: true, score: Math.round(tale.score), kills: 0, pace: [] }
       : null;
-  if (report.daily || report.march || report.arena || report.throne || report.sand || report.retreated)
+  if (
+    report.daily ||
+    report.march ||
+    report.arena ||
+    report.throne ||
+    report.sand ||
+    report.raid ||
+    report.retreated
+  )
     return null;
   return { ...own, tale: false, endless, won: report.won, score: Math.floor(report.seconds), pace };
 }

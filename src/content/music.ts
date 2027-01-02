@@ -1,7 +1,7 @@
 import type { HeroId } from "./heroes";
 import type { RiftId } from "./rifts";
 import { HERO_SONGS } from "./songs/heroes";
-import { DEN_SONG, FATE_SONG, SAND_SONG, THRONE_SONG, TOWER_SONG } from "./songs/places";
+import { DEN_SONG, FATE_SONG, RAID_SONG, SAND_SONG, THRONE_SONG, TOWER_SONG } from "./songs/places";
 import { WORLD_SONGS } from "./songs/worlds";
 import type { StageId } from "./stages";
 
@@ -1003,6 +1003,7 @@ export type SongId =
   | "throne"
   | "tower"
   | "sand"
+  | "raid"
   | "fate"
   | "den"
   | "camp";
@@ -1020,6 +1021,7 @@ export const SONGS: Readonly<Record<SongId, Song>> = {
   throne: THRONE_SONG,
   tower: TOWER_SONG,
   sand: SAND_SONG,
+  raid: RAID_SONG,
   fate: FATE_SONG,
   den: DEN_SONG,
   ...WORLD_SONGS,

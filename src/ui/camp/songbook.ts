@@ -9,6 +9,7 @@ import { SONGS, type SongId } from "../../content/music";
 import { RIFT_ICONS } from "../../content/riftIcons";
 import type { RiftId } from "../../content/rifts";
 import { CHAPTERS, keyText, SHEETS } from "../../content/songs/book";
+import { RAID_ICON } from "../../content/raidIcons";
 import { SAND_ICON } from "../../content/sandIcons";
 import { STAGE_IDS, stageDef, type StageId } from "../../content/stages";
 import { THRONE_ICON } from "../../content/throneIcons";
@@ -38,6 +39,7 @@ const ELSEWHERE: Partial<Record<SongId, PixelArt>> = {
   den: DEN_ICON,
   fate: CHANCE_ICON,
   sand: SAND_ICON,
+  raid: RAID_ICON,
 };
 const isStage = (id: string): id is StageId => STAGE_IDS.some((stage) => stage === id);
 const isHero = (id: string): id is HeroId => HERO_IDS.some((hero) => hero === id);

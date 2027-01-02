@@ -73,6 +73,8 @@ export class EnemyAI {
   readonly frost: FrostCrowd;
   /** 換你當魔王: whatever is thrown says by whom, so that one can tell who has hurt the hero. */
   signs = false;
+  /** 夜襲營地: whom or what enemy `i` is after, when it is not the hero (null: it is). */
+  sees: ((i: number) => Readonly<{ x: number; z: number }> | null) | null = null;
 
   constructor(
     private readonly swarm: EnemySwarm,
@@ -97,7 +99,7 @@ export class EnemyAI {
     dt: number,
     now: number,
     heroX: number,
-    hz: number,
+    heroZ: number,
     baseHp: number,
     watching = false,
     acts?: (i: number) => boolean,
@@ -105,11 +107,13 @@ export class EnemyAI {
     const s = this.swarm;
     this.count();
     this.forest.prepare(dt, now, baseHp);
-    this.frost.look(dt, now, baseHp, watching ? heroX + NOWHERE : heroX, hz);
+    this.frost.look(dt, now, baseHp, watching ? heroX + NOWHERE : heroX, heroZ);
     for (let i = 0; i < s.count; i++) {
       if (!s.isAlive(i) || s.named[i] || acts?.(i) || s.asleep(i) || s.afloat[i] > 0) continue;
       // 日蝕: who cannot see the hero acts as if it were nowhere near.
-      const hx = watching || s.isBlind(i) ? heroX + NOWHERE : heroX;
+      const prey = this.sees?.(i);
+      const hx = prey ? prey.x : watching || s.isBlind(i) ? heroX + NOWHERE : heroX;
+      const hz = prey ? prey.z : heroZ;
       if (this.forest.moves(i, hx, hz) || this.frost.moves(i, hx, hz)) continue;
       // (What the forest's giant has announced is taken back when it falls.)
       this.hazards.actor = this.forest.owner(i) || this.frost.owner(i) || (this.signs ? s.uid[i] : 0);

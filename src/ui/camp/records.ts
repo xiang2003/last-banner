@@ -7,6 +7,7 @@ import { MENU_ICONS, recoloured } from "../../content/menuIcons";
 import { MAX_RANK, rankName } from "../../content/ranks";
 import { RIFT_ICON, RIFT_ICONS } from "../../content/riftIcons";
 import { countText, RIFT_IDS, RIFTS } from "../../content/rifts";
+import { RAID_NAME } from "../../content/raid";
 import { SAND_NAME } from "../../content/sand";
 import { STAGE_IDS, stageDef } from "../../content/stages";
 import { THRONE_NAME } from "../../content/throne";
@@ -16,6 +17,7 @@ import type { PortraitSource } from "../../render/Portraits";
 import { shortNumber } from "../../util/format";
 import { artImage, chip, portrait } from "../art";
 import { ringBests } from "../arenaUi";
+import { raidBests } from "../raidUi";
 import { sandBests } from "../sandUi";
 import { nightBests } from "../throneUi";
 import { clock, el } from "../dom";
@@ -70,6 +72,7 @@ export function records(
   if (data.arena.runs > 0) ringBests(section(body, "鏡中擂台"), data.arena, portraits);
   if (data.throne.wins > 0) nightBests(section(body, THRONE_NAME), data.throne, portraits);
   if (Object.keys(data.sand.far).length > 0) sandBests(section(body, SAND_NAME), data.sand, portraits);
+  if (data.raid.runs > 0) raidBests(section(body, RAID_NAME), data.raid);
   if (data.den.staked > 0) denBests(section(body, "賭坊"), data.den);
 
   const floors = HERO_IDS.flatMap((hero) => {

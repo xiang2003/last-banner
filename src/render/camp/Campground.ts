@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { GameAssets } from "../../assets/GameAssets";
-import { CAMP, CAMP_SCENERY, SPOTS, type SpotId } from "../../content/campGround";
+import { CAMP, CAMP_SCENERY, SPOT_IDS, SPOTS, type SpotId } from "../../content/campGround";
 import { campLook, FESTIVALS, type FestivalId } from "../../content/festivals";
 import type { HeroId } from "../../content/heroes";
 import type { StageLook } from "../../content/stages";
@@ -23,6 +23,8 @@ const WOODS = 34;
 const FOLLOWS = 5;
 const CLOSE = 3.2;
 const STILL: MoveVector = { x: 0, z: 0 };
+/** Where the battlefields lie. */
+const FIELD = { x: 0, z: 0 };
 /** How much of the hero's way the picture goes along, when `seen` metres of the camp's `whole` are in it. */
 const follows = (seen: number, whole: number) => THREE.MathUtils.clamp(1.35 - seen / whole, 0.18, 1);
 /** Whether a piece of the woods stands low enough to look over it at the camp behind. */
@@ -57,6 +59,8 @@ export class Campground {
   readonly view: CampView;
   readonly talk: Talk;
   inside = false;
+  /** 夜襲營地: a run is fought in it. */
+  besieged = false;
   private woods: THREE.BatchedMesh | null = null;
   /** The festival the woods and the light are dressed for (undefined: not at all yet). */
   private dressed: FestivalId | null | undefined;
@@ -100,9 +104,38 @@ export class Campground {
     this.arrive();
   }
 
+  /**
+   * 夜襲營地: a run goes on in the camp, which lies where the battlefields are. Nobody sits by the fire, and
+   * nobody walks about in it by the camp's own rules.
+   */
+  besiege(): void {
+    this.inside = false;
+    this.besieged = true;
+    this.look();
+    const { view } = this;
+    view.staffed = true;
+    view.begin();
+    view.settle(FIELD);
+    view.burns = 1;
+    view.grow({ ...this.camp, heroes: [], gift: false });
+    this.plant(this.camp.festival);
+    this.woods?.position.set(FIELD.x, 0, FIELD.z);
+    view.group.visible = true;
+  }
+
+  /** How the camp looks tonight. */
+  get tonight(): StageLook {
+    return campLook(this.camp.festival);
+  }
+
   private arrive(): void {
     this.cut = true;
+    this.view.settle(CAMP.place);
+    this.view.burns = 1;
+    for (const id of SPOT_IDS) this.view.tend(id, true);
+    this.besieged = false;
     this.dress();
+    this.woods?.position.set(CAMP.place.x, 0, CAMP.place.z);
     this.view.group.visible = true;
     this.world.camera.cut();
   }
@@ -136,8 +169,8 @@ export class Campground {
   }
 
   leave(): void {
-    if (!this.inside) return;
-    this.inside = false;
+    if (!this.inside && !this.besieged) return;
+    this.inside = this.besieged = false;
     this.talk.turnTo(null);
     this.view.group.visible = false;
     if (this.woods) this.woods.visible = false;

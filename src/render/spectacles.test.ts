@@ -52,6 +52,9 @@ function coloursOf(args: unknown[]): number[] {
   );
 }
 
+/** What warns of the enemy. */
+const THEIRS: ReadonlySet<string> = new Set(["strike", "raidSign"]);
+
 describe("the looks (SPECTACLES)", () => {
   it("no cue is in two of the tables: one would silently stand over the other", () => {
     const seen = new Map<string, string>();
@@ -70,7 +73,7 @@ describe("the looks (SPECTACLES)", () => {
     expect(twice).toEqual([]);
   });
 
-  it("only the enemy's blow wears the enemy's red", () => {
+  it("only the enemy's blow, and the sign of where they will come in, wear the enemy's red", () => {
     expect(deepRed(HOSTILE_FX)).toBe(true);
     for (const [element, tone] of Object.entries(TONES))
       for (const hex of [tone.base, tone.bright])
@@ -79,7 +82,7 @@ describe("the looks (SPECTACLES)", () => {
       const { fx, calls } = recorder();
       SPECTACLES[name]!.play(fx, 1, 2, 3, 0.8);
       const red = calls.some((c) => coloursOf(c.args).some(deepRed));
-      expect({ name, red }).toEqual({ name, red: name === "strike" });
+      expect({ name, red }).toEqual({ name, red: THEIRS.has(name) });
     }
   });
 

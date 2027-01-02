@@ -69,6 +69,8 @@ export class Hero {
    * kingdom's last-stand synergy) and has set `hp` itself.
    */
   onLethal?: () => boolean;
+  /** …and when nobody and nothing else has helped. */
+  onLast?: () => void;
   /** Takes every blow meant for the hero: the giant it rides (see game/mounts). Null on foot. */
   guard: ((amount: number) => void) | null = null;
   /** Where hits are reported as moments to feel (set by the session). */
@@ -284,6 +286,8 @@ export class Hero {
       this.cues?.emit("heroRally", this.position.x, this.position.z);
       return;
     }
+    this.onLast?.();
+    if (this.alive) return;
     this.extinguish();
     this.play(this.death, 0.1);
   }

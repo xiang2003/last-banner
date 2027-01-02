@@ -51,6 +51,8 @@ import { hudIcon } from "./hudIcon";
 import { SynergyPanel } from "./SynergyPanel";
 import { TowerHud, towerTitle } from "./TowerHud";
 import { ArenaHud } from "./ArenaHud";
+import { RaidHud } from "./raid/RaidHud";
+import { raidNews } from "./raidUi";
 import { SandHud } from "./sand/SandHud";
 import { ThroneHud } from "./throne/ThroneHud";
 import { ColossusButton } from "./ColossusButton";
@@ -108,7 +110,7 @@ const MAX_CHEST_POINTERS = 2;
 const DROP_ICON_INSET = 20;
 
 /** The picture in the page's pixels: its middle on the ground, a metre across and away, and half its size. */
-interface Lens {
+export interface Lens {
   x: number;
   z: number;
   across: number;
@@ -254,6 +256,7 @@ export class GameUi {
   /** 換你當魔王: all that is on the screen of a night. */
   readonly night: ThroneHud;
   readonly table: SandHud;
+  private readonly watch: RaidHud;
   private readonly omen: OmenHud;
   private readonly ploy: PloyHud;
   private readonly riftHud: RiftHud;
@@ -426,6 +429,7 @@ export class GameUi {
     this.ploy = new PloyHud(this.root, this.countdown, this.session);
     this.riftHud = new RiftHud(this.root, this.countdown, this.session);
     this.taleHud = new TaleHud(this.root, this.countdown, this.session);
+    this.watch = new RaidHud(this.root, this.countdown, this.session);
     this.frostHud = new FrostHud(xp, this.session);
     this.offerCard = new GeneralCard(this.root, this.portraits);
     this.night = new ThroneHud(this.root, this.session, this.portraits, this.sound);
@@ -526,6 +530,14 @@ export class GameUi {
     if (outcome.throne) nightNews(this.meritBox, outcome.throne);
     if (outcome.tale) taleNews(this.meritBox, outcome.tale);
     if (outcome.sand) sandNews(this.meritBox, outcome.sand);
+    if (outcome.raid) {
+      const { posts } = this.session.raid;
+      raidNews(
+        this.meritBox,
+        outcome.raid,
+        posts.filter((p) => p.there).map((p) => p.id!),
+      );
+    }
     lootLine(this.meritBox, outcome.loot);
     stamped(this.meritBox, outcome.bounties, this.portraits);
     for (const visit of outcome.rifts) {
@@ -723,6 +735,7 @@ export class GameUi {
     this.root.classList.toggle("ringside", s.arena.inside);
     this.root.classList.toggle("throneside", s.throne.on);
     this.root.classList.toggle("sandside", s.sand.on);
+    this.root.classList.toggle("raidside", s.raid.on);
     this.root.classList.toggle("planning", s.sand.on && s.state === "levelup");
     this.countdown.style.display = bossIn > 0 ? "" : "none";
     // Who comes is worth words only once it is near.
@@ -746,6 +759,7 @@ export class GameUi {
     this.tower.update();
     this.way.update();
     this.ring.update();
+    this.watch.update();
     this.omen.update();
     this.ploy.update();
     this.riftHud.update();
@@ -801,7 +815,7 @@ export class GameUi {
     const lens: Lens = { x, z, across, away: across * flat, halfW, halfH };
     // Stop at the UI's edge margins (wider on phones), below the timer and boss bar and above
     // the HP bar, measured from the screen centre.
-    const box = threats.length > 0 || drops > 0 ? this.pointerBox() : null;
+    const box = threats.length > 0 || drops > 0 || (playing && s.raid.on) ? this.pointerBox() : null;
     let used = 0;
     const placed: { x: number; y: number }[] = [];
     for (const t of threats) {
@@ -837,6 +851,7 @@ export class GameUi {
       p.root.style.display = "none";
       p.uid = -1;
     }
+    this.watch.point(box, placed, lens);
     this.updateDropPointers(box, placed, lens);
   }
 

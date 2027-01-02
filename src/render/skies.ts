@@ -40,6 +40,9 @@ export interface StageSky {
   weather: readonly Weather[];
 }
 
+/** Every battlefield has a sky of its own, and so has the camp on the night they come (夜襲營地). */
+export type SkyId = StageId | "camp";
+
 const EVENING = [-9, 6.5, 4] as const;
 const MOON = [3, 10, 5] as const;
 const MORNING = [9, 6.5, 4] as const;
@@ -66,7 +69,7 @@ const STARS: Motes = { color: 0xfff0b0, size: 2, share: 0.4, rise: 0.12, drift: 
  * A run goes from one evening into the night, and the morning comes when the stage's master falls. No light is
  * crimson: that is the colour of what must be dodged.
  */
-export const SKIES: Record<StageId, StageSky> = {
+export const SKIES: Record<SkyId, StageSky> = {
   graveyard: {
     hours: [
       {
@@ -356,6 +359,73 @@ export const SKIES: Record<StageId, StageSky> = {
   },
   forest: FOREST_SKY,
   frost: FROST_SKY,
+  camp: {
+    hours: [
+      {
+        at: 0,
+        sky: 0x1e1524,
+        above: 0xc0a8d4,
+        below: 0x5a4438,
+        sun: 0xffb478,
+        bright: 1.05,
+        stands: EVENING,
+        shade: 0.34,
+        dark: 0,
+        clouds: 0,
+      },
+      {
+        at: 0.22,
+        sky: 0x100e1c,
+        above: 0x9a94c8,
+        below: 0x5a4436,
+        sun: 0xffcc98,
+        bright: 1,
+        stands: [-4, 10, 5],
+        shade: 0.3,
+        dark: 0.12,
+        clouds: 0,
+      },
+      {
+        at: 0.62,
+        sky: 0x0d0e1e,
+        above: 0x8c98d4,
+        below: 0x483c40,
+        sun: 0xd4d4f0,
+        bright: 1,
+        stands: MOON,
+        shade: 0.34,
+        dark: 0.18,
+        clouds: 0.18,
+      },
+      {
+        at: 0.86,
+        sky: 0x191628,
+        above: 0xa0a0d8,
+        below: 0x50404a,
+        sun: 0xe0d0d8,
+        bright: 1,
+        stands: MOON,
+        shade: 0.3,
+        dark: 0.14,
+        clouds: 0.1,
+      },
+    ],
+    dawn: {
+      sky: 0x4c3a48,
+      above: 0xffdccc,
+      below: 0x5a4438,
+      sun: 0xffd890,
+      bright: 1.12,
+      stands: MORNING,
+      shade: 0.36,
+      dark: 0,
+      clouds: 0,
+    },
+    weather: [
+      { from: 0.02, to: 0.36, motes: FIREFLIES },
+      { from: 0.56, to: 1.3, motes: EMBERS },
+    ],
+  },
 };
 
 /** Endless runs go round: the morning after the first master, and evening again at `DAY`. */
@@ -397,7 +467,7 @@ export function between(a: Light, b: Light, k: number): Light {
 }
 
 /** The light of a stage at an hour (`hourOf`). */
-export function lightAt(stage: StageId, hour: number): Light {
+export function lightAt(stage: SkyId, hour: number): Light {
   const { hours, dawn } = SKIES[stage];
   let before: Hour = hours[0];
   for (const next of [...hours, { ...dawn, at: MORNING_AT }, { ...hours[0], at: DAY }]) {
@@ -408,7 +478,7 @@ export function lightAt(stage: StageId, hour: number): Light {
 }
 
 /** What is in the air at an hour, and how much of it (0–1). */
-export function weatherAt(stage: StageId, hour: number): { weather: Weather; share: number } | null {
+export function weatherAt(stage: SkyId, hour: number): { weather: Weather; share: number } | null {
   for (const weather of SKIES[stage].weather) {
     const share = Math.min(1, (hour - weather.from) / TURNS, (weather.to - hour) / TURNS);
     if (share > 0) return { weather, share };
