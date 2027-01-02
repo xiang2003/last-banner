@@ -50,6 +50,12 @@ export interface Update {
  */
 export const UPDATES: readonly Update[] = [
   {
+    version: "2.20.3",
+    date: "2027-01-02",
+    name: "話不說兩遍",
+    news: [{ art: BOOK_ICON, text: "演義裡同一種說法，一回只用一次" }],
+  },
+  {
     version: "2.20.2",
     date: "2027-01-02",
     name: "少年舊事",
