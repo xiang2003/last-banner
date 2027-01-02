@@ -49,6 +49,11 @@ export const MOMENTS = {
   chance: { weight: 75, after: 0, there: true, says: (who) => `路過${who}` },
   home: { weight: 100, after: 0, says: () => "收兵回營" },
   felled: { weight: 100, after: 0.5, says: (who) => `${who}倒下` },
+  /** 沙盤推演: one sits down, a formation is broken, three become one of three stars, and all ten are. */
+  seated: { weight: 100, after: 1.5, says: (who) => `${who}擺陣` },
+  broken: { weight: 70, after: 0.4, says: (what) => `破${what}` },
+  starred: { weight: 79, after: 1, says: (who) => `${who}三星成軍` },
+  swept: { weight: 100, after: 0.9, says: () => "十陣盡破" },
   dawn: { weight: 100, after: 1.2, says: () => "天亮了" },
   risen: { weight: 100, after: 0, says: () => "寶座空了" },
   /** 英雄外傳: what happens in it, and how it ends. */
@@ -93,6 +98,17 @@ export const TALE_EPILOGUES: Epilogues = {
   },
   lost: { seal: "未完", mark: "未", lines: ["墨跡未乾，且待來日", "此處擱筆，改日再說"] },
   home: { seal: "闔卷", mark: "闔", lines: ["書頁闔上，燈還亮著", "往事不急，改日再翻"] },
+};
+
+/** And for a fight that was only thought through, on a tray of sand. */
+export const TABLE_EPILOGUES: Epilogues = {
+  won: {
+    seal: "運籌",
+    mark: "籌",
+    lines: ["運籌帷幄，決勝千里", "十陣盡破，沙上無敵", "旗未出帳，勝負已分"],
+  },
+  lost: { seal: "覆盤", mark: "覆", lines: ["沙上先敗，陣前少輸", "一子落錯，滿盤皆動"] },
+  home: { seal: "收盤", mark: "收", lines: ["燭火未熄，棋子先收", "今夜到此，明日再推"] },
 };
 
 const DIGITS = "〇一二三四五六七八九";

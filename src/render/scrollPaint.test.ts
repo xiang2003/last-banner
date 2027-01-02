@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { sceneFrame, wholeFrame } from "./scrollPaint";
+import { NIGHT_EPILOGUES, TABLE_EPILOGUES } from "../content/chronicle";
+import { epiloguesOf, sceneFrame, wholeFrame } from "./scrollPaint";
 
 const WIDE = { width: 482, height: 272 };
 const UPRIGHT = { width: 190, height: 412 };
@@ -58,5 +59,13 @@ describe("the frame of a painting", () => {
     expect(y).toBe(131);
     expect(height).toBe(150);
     expect(to.width).toBeLessThanOrEqual(width);
+  });
+});
+
+describe("the last words of a scroll", () => {
+  it("are another book's for a night on the throne, and for a fight on a tray of sand", () => {
+    expect(epiloguesOf({ sand: { grade: 1, broken: 10 } })).toBe(TABLE_EPILOGUES);
+    expect(epiloguesOf({ throne: { grade: 1 } })).toBe(NIGHT_EPILOGUES);
+    expect(epiloguesOf({})).not.toBe(TABLE_EPILOGUES);
   });
 });

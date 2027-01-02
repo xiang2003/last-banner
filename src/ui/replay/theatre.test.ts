@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { StageId } from "../../content/stages";
 import { pulse } from "../../game/replay/Recorder";
 import { TICKS, type Mark, type Tape } from "../../game/replay/tape";
 import { makeField, record } from "../../test-support/tapes";
@@ -93,6 +94,33 @@ describe("watching a run again", () => {
     const waited = other.session.offers;
     other.frames(300);
     expect(other.session.offers).toBe(waited);
+  });
+
+  it("shows one thing after the other at the sand table, and the drum after a while", () => {
+    const sand = { grade: 0, lands: ["graveyard", "abyss", "swamp"] as [StageId, StageId, StageId] };
+    const { tape } = record(makeField(3), { mode: { sand }, seconds: 30 }, 7);
+    const one = show(tape);
+    const { session, theatre } = one;
+    const { board } = session.sand;
+    const first = board.pieces.length;
+    expect([session.draft, theatre.taken]).toEqual(["plan", -1]);
+    one.frames(6);
+    expect(board.pieces).toHaveLength(first);
+    let frames = 6;
+    const seen = new Set<number>();
+    for (; session.state === "levelup" && frames < 2000; frames++) {
+      one.frames(1);
+      seen.add(session.sand.turns);
+    }
+    // (Everything that is done is seen by itself.)
+    expect(seen.size).toBeGreaterThan(3);
+    expect(frames / 60).toBeGreaterThan(1.5);
+    expect(theatre.astray).toBe(false);
+    // Too fast to see any of it: nothing is waited for.
+    const fast = show(tape);
+    while (fast.theatre.rate < 8) fast.theatre.hurry(1);
+    fast.frames(2);
+    expect(fast.session.state).toBe("playing");
   });
 
   it("waits for whoever a card brings", async () => {

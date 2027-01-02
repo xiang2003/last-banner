@@ -195,6 +195,9 @@ export class Soldier {
   aloof = false;
   /** It rides through the crowd: nobody holds it up, and nobody gets hold of it. */
   rushes = false;
+  /** 沙盤推演: what its place on the table makes of its blows and its life. */
+  post = 1;
+  stout = 1;
   /** How it glows with what is in it (0–1: 獸人蠻兵's rage). */
   glow = 0;
   /** 風琴師's melody: until when it attacks `tune` times as fast. */
@@ -366,6 +369,22 @@ export class Soldier {
     this.banner.visible = false;
     if (this.ring) this.ring.visible = true;
     this.cooldown = 0.5;
+    this.play(this.idle, 0.2);
+  }
+
+  /** As it was when it joined: whole and rested, with nothing of the last fight about it. */
+  renew(): void {
+    this.settle();
+    if (this.fallen) this.revive(1);
+    this.hp = this.maxHp;
+    this.shield = this.falls = this.attacks = this.leaves = this.glow = 0;
+    this.cooldown = this.thornNext = this.zoneReadyAt = 0;
+    this.berserkUntil = this.guardUntil = this.braceUntil = this.braceReadyAt = 0;
+    this.attackUntil = this.hurtUntil = 0;
+    this.hurtAt = this.tuneUntil = -Infinity;
+    this.roused = this.tune = 1;
+    this.leafBy = null;
+    this.walking = false;
     this.play(this.idle, 0.2);
   }
 

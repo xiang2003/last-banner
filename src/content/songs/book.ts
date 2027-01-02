@@ -31,6 +31,7 @@ export const SHEETS: Readonly<Record<SongId, Sheet>> = {
   arena: { name: "照影", at: "鏡中擂台", note: "倒著彈也是同一首。" },
   throne: { name: "夜王", at: "換你當魔王", note: "〈無名碑〉倒過來，就是他聽見的樣子。" },
   tower: { name: "登天", at: "通天塔", note: "鐘聲往上走四步，再從頭走起。" },
+  sand: { name: "落子", at: "沙盤推演", note: "擂鼓以前是落子聲，擂鼓以後換銅管來吹。" },
   camp: { name: "營火", at: "營地", note: "沒有人在打仗的時候，是這樣的。" },
   den: { name: "鴉面", at: "賭坊", note: "黑管早就知道這把會怎麼收場。" },
   fate: { name: "路邊", at: "遠征途中", note: "有人坐在路旁。不急。" },
@@ -59,7 +60,7 @@ export const SHEETS: Readonly<Record<SongId, Sheet>> = {
 
 /** The songbook's chapters. */
 export const CHAPTERS: readonly { name: string; songs: readonly SongId[] }[] = [
-  { name: "戰場", songs: [...STAGE_IDS, "arena", "throne", "tower"] },
+  { name: "戰場", songs: [...STAGE_IDS, "arena", "throne", "tower", "sand"] },
   { name: "異界", songs: Object.keys(WORLD_SONGS) as SongId[] },
   { name: "英雄", songs: HERO_IDS },
   { name: "營地與路上", songs: ["camp", "den", "fate"] },

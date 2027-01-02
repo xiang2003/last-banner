@@ -123,6 +123,11 @@ export class Roster {
     return entry;
   }
 
+  /** 沙盤推演: who is there is decided at the table. */
+  assign(entries: readonly RosterEntry[]): void {
+    this.entries = entries.map(({ uid, type, star }) => ({ uid, type, star }));
+  }
+
   /** Drop a soldier for good (a banner nobody picked up). */
   remove(uid: number): void {
     this.entries = this.entries.filter((e) => e.uid !== uid);

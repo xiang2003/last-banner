@@ -25,6 +25,7 @@ function run() {
     rift: { inside: false },
     throne: { on: false },
     tale: { on: false, def: { name: "斷橋" } },
+    sand: { on: false, board: { pieces: [] as { type: string; star: number }[] } },
   };
   let taken = 0;
   let done = 0;
@@ -205,6 +206,28 @@ describe("a chronicle", () => {
       "滿堂喝采",
       "鏡中之我走出鏡面",
       "大敗鏡中之我",
+    ]);
+  });
+
+  it("tells of the sand table by the formations that were broken, and whoever has three stars", () => {
+    const { chronicle, pass, session } = run();
+    session.sand.on = true;
+    chronicle.begin();
+    pass(12);
+    chronicle.hear("sandMerge", 0, 0, 2);
+    pass(12);
+    session.sand.board.pieces.push({ type: "footman", star: 3 }, { type: "priest", star: 1 });
+    chronicle.hear("sandMerge", 0, 0, 3);
+    pass(12);
+    chronicle.hear("sandBroken", 0, 0, 7);
+    pass(12);
+    chronicle.hear("victory");
+    pass(5);
+    expect(chronicle.story.map(({ title }) => title)).toEqual([
+      "聖騎士擺陣",
+      "步兵三星成軍",
+      "破七星北斗陣",
+      "十陣盡破",
     ]);
   });
 

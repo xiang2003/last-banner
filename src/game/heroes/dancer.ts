@@ -72,6 +72,8 @@ export class Dance {
   private reflection = 0;
 
   private source: HeroId = "blademaster";
+  /** 沙盤推演: she keeps to her square, and the flowers bloom where they fall. */
+  private rooted = false;
   /** Where the stride is counted from. */
   private lastX = 0;
   private lastZ = 0;
@@ -93,9 +95,10 @@ export class Dance {
     this.crescents = new Crescents(host.swarm, (i) => this.strike(i, DANCE.flightDamage));
   }
 
-  reset(dances: boolean, source: HeroId): void {
+  reset(dances: boolean, source: HeroId, rooted = false): void {
     this.active = dances;
     this.source = source;
+    this.rooted = rooted;
     this.t = 0;
     this.begunAt = -Infinity;
     this.figures = this.rounds = this.beat = this.gap = 0;
@@ -115,9 +118,17 @@ export class Dance {
     this.lastZ = this.wasZ = this.host.hero.position.z;
   }
 
+  /** Somebody has fallen at (x, z): whoever does not walk has a flower there, the first of them from her own feet on. */
+  fell(x: number, z: number): void {
+    if (!this.active || !this.rooted || this.phase !== "steps") return;
+    if (this.count === 0) this.put(this.host.hero.position.x, this.host.hero.position.z);
+    // (Two who fall on one spot leave one.)
+    if (Math.hypot(x - this.lastX, z - this.lastZ) >= DANCE.rooted.apart) this.bloom(x, z);
+  }
+
   /** A blow has landed: the last footprints are gone, and the stride is counted anew from here. */
   hurt(): void {
-    if (!this.active || this.phase !== "steps" || this.count === 0) return;
+    if (!this.active || this.rooted || this.phase !== "steps" || this.count === 0) return;
     this.count = Math.max(0, this.count - DANCE.lost);
     this.lastX = this.host.hero.position.x;
     this.lastZ = this.host.hero.position.z;
@@ -138,7 +149,17 @@ export class Dance {
     this.crescents.update(dt, DANCE.flightSpeed);
     if (this.phase === "figure") this.cut();
     if (this.phase === "breath" && this.t - this.begunAt >= DANCE.breath) this.clear();
-    if (this.phase === "steps") this.step(dt, move);
+    if (this.phase !== "steps") return;
+    if (this.rooted) this.wait();
+    else this.step(dt, move);
+  }
+
+  /** On her square she waits for enough flowers, or until no more have come for a while. */
+  private wait(): void {
+    const { most, patience } = DANCE.rooted;
+    const last = this.count - 1;
+    if (last < DANCE.least - 1) return;
+    if (last >= most || this.t - this.at[last] >= patience) this.begin(this.x[last], this.z[last]);
   }
 
   private step(dt: number, move: MoveVector): void {

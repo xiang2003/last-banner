@@ -1,7 +1,7 @@
 import type { HeroId } from "./heroes";
 import type { RiftId } from "./rifts";
 import { HERO_SONGS } from "./songs/heroes";
-import { DEN_SONG, FATE_SONG, THRONE_SONG, TOWER_SONG } from "./songs/places";
+import { DEN_SONG, FATE_SONG, SAND_SONG, THRONE_SONG, TOWER_SONG } from "./songs/places";
 import { WORLD_SONGS } from "./songs/worlds";
 import type { StageId } from "./stages";
 
@@ -996,7 +996,16 @@ const CAMP: Song = {
 
 /** What a song is called in here: where it is played, or whose it is. (鼓陣 has none: the hero drums himself.) */
 export type SongId =
-  StageId | HeroId | Exclude<RiftId, "drums"> | "arena" | "throne" | "tower" | "fate" | "den" | "camp";
+  | StageId
+  | HeroId
+  | Exclude<RiftId, "drums">
+  | "arena"
+  | "throne"
+  | "tower"
+  | "sand"
+  | "fate"
+  | "den"
+  | "camp";
 
 export const SONGS: Readonly<Record<SongId, Song>> = {
   graveyard: GRAVEYARD,
@@ -1010,6 +1019,7 @@ export const SONGS: Readonly<Record<SongId, Song>> = {
   camp: CAMP,
   throne: THRONE_SONG,
   tower: TOWER_SONG,
+  sand: SAND_SONG,
   fate: FATE_SONG,
   den: DEN_SONG,
   ...WORLD_SONGS,

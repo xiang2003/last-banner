@@ -27,6 +27,7 @@ import { CRANE_UP, DRAGON_HEAD, LIFE_SIGN, RIFT_ICON, RIFT_ICONS, TURNED_SIGN } 
 import { REPLAY_ICONS } from "../content/replayIcons";
 import { RIVAL_ICON } from "../content/rivals";
 import { KEG_ICON } from "../content/sapper";
+import { COIN_ICON, DRUM_ICON, LINEUP_ICON, SAND_ICON } from "../content/sandIcons";
 import { SCHOOL_ICONS } from "../content/schoolIcons";
 import { CARD_ICONS, SUN_ICON, THRONE_ICON } from "../content/throneIcons";
 import { TALE_ICONS, TALES_ICON } from "../content/taleIcons";
@@ -46,6 +47,17 @@ export interface Update {
  * every release writes its own; CHANGELOG.md has the details.
  */
 export const UPDATES: readonly Update[] = [
+  {
+    version: "2.17.0",
+    date: "2027-01-02",
+    name: "沙盤推演",
+    news: [
+      { art: SAND_ICON, text: "新玩法：買兵、擺位置，看他們自己打" },
+      { art: DRUM_ICON, text: "說書人的十個陣法，開戰前就看得到" },
+      { art: LINEUP_ICON, text: "三名合一名 ★2，同族同職業湊羈絆" },
+      { art: COIN_ICON, text: "擋不住可以重擺；每破兩陣選一條計策" },
+    ],
+  },
   {
     version: "2.16.1",
     date: "2027-01-02",

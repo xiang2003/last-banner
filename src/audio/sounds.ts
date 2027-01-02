@@ -1495,6 +1495,68 @@ export const SOUNDS = {
     for (const [k, f] of [523.3, 784, 1046.5, 1568].entries()) pluck(v, f, 0.05 + k * 0.06, 0.18);
     boom(v, 0.9, 0.22);
   }),
+  /** 沙盤推演: a figure is set down in the sand, three become one, coins, other faces, a bigger tent, a plan. */
+  sandSet: sfx(0.2, 3, 0.04, (v) => {
+    tone(v, { type: "triangle", freq: 620, to: 430, decay: 0.05, gain: 0.16 });
+    noise(v, { filter: "bandpass", freq: 2600, to: 1500, q: 0.9, at: 0.01, decay: 0.12, gain: 0.12 });
+  }),
+  sandMerge: sfx(1, 2, 0.1, (v) => {
+    for (const [k, f] of [392, 523.3, 659.3, 784, 1046.5].entries()) pluck(v, f, k * 0.055, 0.2);
+    noise(v, { filter: "highpass", freq: 6000, at: 0.24, decay: 0.35, gain: 0.07 });
+  }),
+  sandCoins: sfx(0.4, 2, 0.06, (v) => {
+    for (const [k, f] of [1760, 2217, 1976].entries())
+      tone(v, { type: "triangle", freq: f, at: k * 0.055, decay: 0.1, gain: 0.07 });
+  }),
+  sandShuffle: sfx(0.35, 2, 0.08, (v) => {
+    for (let k = 0; k < 5; k++)
+      noise(v, { filter: "bandpass", freq: 2100 + k * 260, q: 2.4, at: k * 0.045, decay: 0.035, gain: 0.13 });
+  }),
+  sandGrow: sfx(0.9, 1, 0.2, (v) => {
+    noise(v, { filter: "lowpass", freq: 900, to: 300, attack: 0.02, decay: 0.28, gain: 0.16 });
+    for (const [k, f] of [293.7, 440, 587.3].entries()) pluck(v, f, 0.1 + k * 0.08, 0.2);
+  }),
+  sandTactic: sfx(1.1, 1, 0.3, (v) => {
+    noise(v, { filter: "highpass", freq: 3400, attack: 0.04, decay: 0.24, gain: 0.1 });
+    for (const [k, f] of [440, 523.3, 659.3, 880].entries()) pluck(v, f, 0.08 + k * 0.09, 0.19);
+  }),
+  // The great drum, twice; the horn that sends everybody forward; the gong; and all of it swept away.
+  sandDrum: sfx(1.5, 1, 0.4, (v) => {
+    for (const [at, gain] of [
+      [0, 0.42],
+      [0.34, 0.5],
+    ]) {
+      tone(v, { type: "sine", freq: 118, to: 44, at, decay: 0.5, gain });
+      noise(v, { filter: "lowpass", freq: 520, to: 140, at, decay: 0.12, gain: 0.24 });
+    }
+  }),
+  sandCharge: sfx(1.3, 1, 0.6, (v) => {
+    for (const [at, f] of [
+      [0, 220],
+      [0.16, 293.7],
+      [0.32, 440],
+    ])
+      tone(v, {
+        type: "sawtooth",
+        freq: f,
+        at,
+        attack: 0.03,
+        decay: at > 0.3 ? 0.7 : 0.18,
+        gain: 0.09,
+        lowpass: 1300,
+      });
+  }),
+  sandBroken: sfx(2.6, 1, 0.5, (v) => {
+    tone(v, { type: "sine", freq: 196, to: 185, decay: 2, gain: 0.26 });
+    tone(v, { type: "sine", freq: 311, to: 300, decay: 1.5, gain: 0.12 });
+    noise(v, { filter: "bandpass", freq: 2400, q: 0.7, decay: 0.5, gain: 0.08 });
+    for (const [k, f] of [587.3, 740, 880, 1174.7].entries()) pluck(v, f, 0.3 + k * 0.1, 0.18);
+  }),
+  sandLost: sfx(1.8, 1, 0.5, (v) => {
+    noise(v, { filter: "lowpass", freq: 1400, to: 200, attack: 0.05, decay: 0.9, gain: 0.26 });
+    for (const [k, f] of [220, 196, 146.8].entries())
+      tone(v, { type: "triangle", freq: f, at: k * 0.22, decay: 0.5, gain: 0.14, lowpass: 900 });
+  }),
   omenThud: sfx(0.25, 3, 0.1, (v) => boom(v, 0.7, 0.32)),
   // The reflection raises a weapon: a rim of glass, stroked.
   omenGlass: sfx(0.5, 1, 0.2, (v) => {

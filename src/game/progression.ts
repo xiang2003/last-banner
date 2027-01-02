@@ -38,6 +38,7 @@ import {
 import { shuffled, weightedOrder, type Rng } from "../util/rng";
 import type { Choice, End } from "../content/fates";
 import { RESTS, STOPS, type RestId } from "../content/march";
+import { TACTICS, type TacticId } from "../content/sand";
 import { EDICTS, type EdictId } from "../content/throne";
 import type { Stop } from "./march/Route";
 import { Roster } from "./army/Roster";
@@ -93,7 +94,10 @@ export type DraftKind =
   | "road"
   | "rest"
   | "chance"
-  | "edict";
+  | "edict"
+  /** 沙盤推演: one buys and sets up (there are no cards to it), and picks a stratagem. */
+  | "plan"
+  | "tactic";
 
 /** Whether weapon `id` comes with a stage won, rather than from the start. */
 const opensLater = (id: WeaponId): boolean => opensAfter(id) !== undefined;
@@ -152,7 +156,9 @@ export type Offer =
   | { kind: "fate"; choice: Choice }
   | { kind: "onward"; choice: Choice; end: End }
   /** 換你當魔王: what a new watch of the night brings the horde. */
-  | { kind: "edict"; id: EdictId };
+  | { kind: "edict"; id: EdictId }
+  /** 沙盤推演: a stratagem for the rest of the table. */
+  | { kind: "tactic"; id: TacticId };
 
 /**
  * A corruption draft: up to `CORRUPTION.choices` curses not taken yet, then a refuse card; empty
@@ -287,6 +293,11 @@ export class Loadout {
   teach(id: WeaponId, levels: number): void {
     const level = (this.weapons.get(id) ?? 0) + levels;
     this.weapons.set(id, Math.min(level, WEAPONS[id].levels.length));
+  }
+
+  /** Passive `id` at once as far as it goes, awakened. */
+  master(id: PassiveId): void {
+    this.passives.set(id, PASSIVES[id].levels.length);
   }
 
   /** Every weapon and passive card that could be offered right now. */
@@ -670,6 +681,8 @@ export function describeOffer(offer: Offer): {
     return { title: RESTS[offer.id].name, tag: "過一夜", text: RESTS[offer.id].text };
   if (offer.kind === "edict")
     return { title: EDICTS[offer.id].name, tag: "魔令", text: EDICTS[offer.id].text };
+  if (offer.kind === "tactic")
+    return { title: TACTICS[offer.id].name, tag: "計策", text: TACTICS[offer.id].text };
   if (offer.kind === "fuse") return describeFusion(offer.id);
   if (offer.kind === "inherit") return describeHeirloom(offer);
   if (offer.kind === "recruit") {

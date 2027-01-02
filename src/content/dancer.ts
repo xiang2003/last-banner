@@ -55,6 +55,11 @@ export const DANCE = {
   perBeat: 0.1,
   /** A hit takes so many footprints, the last ones first. */
   lost: 3,
+  /**
+   * At the sand table she does not walk: a flower blooms where somebody falls, this far (m) from the last one or
+   * farther, and the blade sets out from her feet once there are so many, or after so long without another (s).
+   */
+  rooted: { most: 5, apart: 0.5, patience: 3 },
 } as const;
 
 /** How many footprints the chain holds at `level`. */

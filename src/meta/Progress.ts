@@ -51,6 +51,7 @@ import { DEFAULT_STAGE, LAST_STAGE, STAGE_IDS, stageDef, type StageId } from "..
 import { ARENA, VOW_IDS, type VowId } from "../content/arena";
 import { TALES } from "../content/tales";
 import { DEN, type Prize, type TableId } from "../content/den";
+import { SAND, SAND_NAME, type SandCard } from "../content/sand";
 import { THRONE } from "../content/throne";
 import { MARCH } from "../content/march";
 import { LESSON_IDS, type LessonId } from "../content/tutorial";
@@ -91,6 +92,7 @@ import {
 } from "./letter";
 import { bookTale, newTales, outdoes, readTales, type TaleBook, type TaleOutcome } from "./tales";
 import { dayKey } from "../content/daily";
+import { bookSand, drawLands, gradesOpen, newSand, readSand, type SandBook, type SandOutcome } from "./sand";
 import { bookThrone, newThrone, readThrone, type ThroneBook, type ThroneOutcome } from "./throne";
 import { bookMarch, newMarches, readMarches, type MarchBook, type MarchOutcome } from "./march";
 import { bookPloys, newPloys, readPloys, type PloyBook } from "./ploys";
@@ -211,6 +213,7 @@ export interface SaveData {
   arena: ArenaBook;
   /** 換你當魔王: what was picked last, and whom one has brought down. */
   throne: ThroneBook;
+  sand: SandBook;
   /** 英雄外傳: how well every hero's story was brought to its end. */
   tales: TaleBook;
   /** 戰書 that were beaten. */
@@ -284,6 +287,7 @@ export function emptySave(): SaveData {
     march: newMarches(),
     arena: newArena(),
     throne: newThrone(),
+    sand: newSand(),
     tales: newTales(),
     letters: newLetters(),
     heraldry: newHeraldry(),
@@ -404,6 +408,7 @@ export function readSave(raw: unknown): SaveData | null {
   save.march = readMarches(data.march);
   save.arena = readArena(data.arena);
   save.throne = readThrone(data.throne);
+  save.sand = readSand(data.sand);
   save.tales = readTales(data.tales);
   save.letters = readLetters(data.letters);
   save.heraldry = readHeraldry(data.heraldry);
@@ -436,6 +441,7 @@ export function readSave(raw: unknown): SaveData | null {
   if (save.cleared.length < MARCH.opensAfter) save.march.picked = false;
   if (save.cleared.length < ARENA.opensAfter && save.mode === "arena") save.mode = "";
   if (save.cleared.length < THRONE.opensAfter && save.mode === "throne") save.mode = "";
+  if (save.cleared.length < SAND.opensAfter && save.mode === "sand") save.mode = "";
   // (One sits only on the thrones one has emptied.)
   if (save.throne.land && !save.cleared.includes(save.throne.land)) save.throne.land = null;
   // (Only now is it known whose soldiers a line can be about.)
@@ -518,6 +524,8 @@ export interface RunOutcome {
   arena?: ArenaOutcome;
   /** 換你當魔王: how the night went (the rest of this is then as good as empty: it is no run of the hero's). */
   throne?: ThroneOutcome;
+  /** …or one at the table of 沙盤推演. */
+  sand?: SandOutcome;
   /** 英雄外傳: how the story went (nor is this one a run like the others). */
   tale?: TaleOutcome;
   /** 懸賞 it fulfilled (paid already, and other posters hang in their places). */
@@ -672,6 +680,23 @@ export class Progress {
     this.save();
   }
 
+  /** Whether the table of 沙盤推演 is set up: whose people would stand on it otherwise? */
+  get sandOpen(): boolean {
+    return this.data.cleared.length >= SAND.opensAfter;
+  }
+
+  /** …how hard it is to be next. */
+  pickTable(grade: number): void {
+    const { sand } = this.data;
+    sand.grade = Math.min(grade, gradesOpen(sand) - 1);
+    this.save();
+  }
+
+  /** A table as it is set up next: the grade picked, and the people of three lands. */
+  nextTable(rng: Rng = Math.random): SandCard {
+    return { grade: this.data.sand.grade, lands: drawLands(this.data.cleared, rng) };
+  }
+
   /** 自縛: take vow `id` upon the next run in the ring, or lay it down. */
   vow(id: VowId): void {
     const { arena } = this.data;
@@ -819,10 +844,11 @@ export class Progress {
   /** The achievements this save (with `run` just booked into it; null: nothing but the camp) newly reaches. */
   private reachAchievements(run: RunReport | null): readonly Achievement[] {
     const have = new Set(this.data.achievements);
-    // (On the throne it was the bot who played the hero: none of his feats are the player's.)
-    const night = run?.throne !== undefined;
+    // (On the throne it was the bot who played the hero, and at the table nobody has been anywhere: none of the
+    // feats of a run can be done there, only those of the place.)
+    const place = run?.throne ? "throne" : run?.sand ? "sand" : undefined;
     const reached = ACHIEVEMENTS.filter(
-      (a) => (a.night ?? false) === night && !have.has(a.id) && a.count(this.data, run) >= a.goal,
+      (a) => a.only === place && !have.has(a.id) && a.count(this.data, run) >= a.goal,
     );
     this.data.achievements.push(...reached.map((a) => a.id));
     return reached;
@@ -1164,6 +1190,18 @@ export class Progress {
     });
   }
 
+  /** 沙盤推演: nobody has been anywhere; only its own book is kept, and the 戰功 of the day. */
+  private recordTable(report: RunReport): RunOutcome {
+    const sand = bookSand(this.data.sand, report, dayKey(new Date()))!;
+    const { table, won, before, merit } = sand;
+    const farther = before > 0 && table.broken > before;
+    const label = won ? "破盡十陣" : `破 ${table.broken} 陣`;
+    return this.aside(report, merit > 0 ? [{ label, amount: merit }] : [], {
+      sand,
+      records: farther ? [`${SAND_NAME}破 ${table.broken} 陣`] : [],
+    });
+  }
+
   /** 英雄外傳: what was lived through long ago wins no battlefield and breaks no record of a run. */
   private recordTale(report: RunReport, letter: Letter | null): RunOutcome {
     const tale = bookTale(this.data.tales, report)!;
@@ -1240,6 +1278,7 @@ export class Progress {
    */
   recordRun(report: RunReport, rng: Rng = Math.random, letter: Letter | null = null): RunOutcome {
     if (report.throne) return this.recordNight(report);
+    if (report.sand) return this.recordTable(report);
     if (report.tale) return this.recordTale(report, letter);
     if (letter) return this.recordDuel(report, letter);
     const d = this.data;

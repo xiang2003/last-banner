@@ -17,6 +17,7 @@ import { BOONS, type BoonId } from "../content/secrets";
 import { STAGES } from "../content/stages";
 import { OMENS, type OmenId } from "../content/omens";
 import { BAGS, type BagId } from "../content/ploys";
+import { SAND_NAME } from "../content/sand";
 import { THRONE_NAME } from "../content/throne";
 import { BLESSINGS } from "../content/tower";
 import { PASSIVES, WEAPONS, type WeaponId } from "../content/upgrades";
@@ -32,6 +33,7 @@ import { clock } from "./dom";
 import { isFusion } from "../game/fusion";
 import type { Loot } from "../meta/forge";
 import { ringText, vowText } from "./arenaUi";
+import { sandLine, sandText, sandTitle } from "./sandUi";
 import { nightLine, nightText, nightTitle } from "./throneUi";
 import { taleLine, taleTitle } from "./taleUi";
 import { TALES_NAME } from "../content/tales";
@@ -71,6 +73,8 @@ export function endTitle(s: Session): string {
   if (night) return nightTitle(night);
   const told = s.tale.record();
   if (told) return taleTitle(told, s.hasRetreated);
+  const table = s.sand.record(s.elapsed);
+  if (table) return sandTitle(table, s.hasRetreated);
   if (s.state === "won") return s.march.on ? "遠征完成！" : ring ? "擂台稱王！" : "勝利！";
   return s.hasRetreated ? "撤退" : ring ? "敗下陣來" : "陣亡";
 }
@@ -86,6 +90,7 @@ export function modeName(s: Session): string {
   if (s.arena.inside) return "鏡中擂台";
   if (s.throne.on) return THRONE_NAME;
   if (s.tale.on) return TALES_NAME;
+  if (s.sand.on) return SAND_NAME;
   const flags = s.mode.rank > 0 ? [rankName(s.mode.rank)] : [];
   return [...(s.endless ? ["無盡"] : []), ...flags].join("・");
 }
@@ -97,6 +102,8 @@ export function summaryLine(s: Session): string {
   if (night) return `${mode}　${nightLine(night)}`;
   const told = s.tale.record();
   if (told) return taleLine(told);
+  const table = s.sand.record(s.elapsed);
+  if (table) return sandLine(table);
   const clocked = clock(s.elapsed);
   const how = s.arena.inside ? `贏得 ${s.arena.won} 回合　用時 ${clocked}` : `存活 ${clocked}`;
   const kills = s.arena.inside ? "" : `　擊殺 ${s.kills}`;
@@ -199,11 +206,19 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
       `${taleLine(told)}　用時 ${clock(s.elapsed)}${outcome ? `　戰功 ${outcome.merit}` : ""}`,
       played,
     ].join("\n");
-  const lines = [
-    `《殘旗》${device.version}　${endTitle(s)}`,
-    `${heroTitle(s)}・${s.arena.inside ? mode : `${STAGES[s.stageId].name}${mode && `（${mode}）`}`}`,
-    `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}${outcome ? `　戰功 ${outcome.merit}` : ""}`,
-  ];
+  const table = s.sand.record(s.elapsed);
+  const merit = outcome ? `　戰功 ${outcome.merit}` : "";
+  const lines = table
+    ? [
+        `《殘旗》${device.version}　${mode}　${endTitle(s)}`,
+        `${heroTitle(s)}　擊殺 ${s.kills}${merit}`,
+        ...sandText(table),
+      ]
+    : [
+        `《殘旗》${device.version}　${endTitle(s)}`,
+        `${heroTitle(s)}・${s.arena.inside ? mode : `${STAGES[s.stageId].name}${mode && `（${mode}）`}`}`,
+        `存活 ${clock(s.elapsed)}　等級 ${s.xp.level}　擊殺 ${s.kills}${merit}`,
+      ];
   if (s.march.on) lines.push(...marchText(s.march));
   lines.push(...ringLines(s));
   if (s.tower.record) lines.push(towerText(s.tower.record));
@@ -226,7 +241,8 @@ export function runRecord(s: Session, outcome: RunOutcome | null, device: RunDev
   );
   if (passives.length > 0) lines.push(`被動：${passives.join("、")}`);
   const army = s.army.list.map((x) => `${x.def.name}${"★".repeat(x.star)}`);
-  if (army.length > 0) lines.push(`軍隊：${army.join("、")}`);
+  // (Who stood on the table has been told.)
+  if (army.length > 0 && !table) lines.push(`軍隊：${army.join("、")}`);
   if (s.loadout.blessings.length > 0)
     lines.push(`塔之恩賜：${s.loadout.blessings.map((b) => BLESSINGS[b].name).join("、")}`);
   if (s.boosts.gear.length > 0) lines.push(`裝備：${s.boosts.gear.map(gearWords).join("、")}`);

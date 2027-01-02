@@ -9,6 +9,8 @@ import { PASSIVE_ICONS } from "../../content/loadoutIcons";
 import { MARCH_ICON } from "../../content/marchIcons";
 import { MENU_ICONS, recoloured } from "../../content/menuIcons";
 import { rankName } from "../../content/ranks";
+import { SAND_NAME } from "../../content/sand";
+import { SAND_ICON } from "../../content/sandIcons";
 import { REPLAY_ICONS } from "../../content/replayIcons";
 import { stageDef } from "../../content/stages";
 import { THRONE_ICON } from "../../content/throneIcons";
@@ -37,9 +39,10 @@ const WAYS: Readonly<Record<Way, { name: string; art: PixelArt }>> = {
   arena: { name: "鏡中擂台", art: ARENA_ICON },
   throne: { name: "換你當魔王", art: THRONE_ICON },
   tale: { name: TALES_NAME, art: TALES_ICON },
+  sand: { name: SAND_NAME, art: SAND_ICON },
 };
 /** Where these are fought is no battlefield. */
-const APART: ReadonlySet<Way> = new Set(["march", "arena", "tale"]);
+const APART: ReadonlySet<Way> = new Set(["march", "arena", "tale", "sand"]);
 
 const clothOf = ({ way, hero }: Line) => (way === "throne" ? NIGHT : BANNER_CLOTH[hero]);
 

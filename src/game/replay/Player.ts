@@ -1,5 +1,6 @@
 import type { EnemySwarm } from "../EnemySwarm";
 import type { MoveVector } from "../Input";
+import { SAND_ACTS } from "../sand/SandTable";
 import type { Session } from "../Session";
 import type { OrderId } from "./orders";
 import { pulse } from "./Recorder";
@@ -90,7 +91,8 @@ export class Player {
     }
     // Nobody took a card here when it was played: this is another run by now, but it goes on.
     this.astray = true;
-    session.choose(0);
+    if (session.draft === "plan") session.sand.act("begin");
+    else session.choose(0);
   }
 
   /** What the rules were told when they asked. */
@@ -118,6 +120,7 @@ export class Player {
     else if (id === "master") session.throne.summon(x, z);
     else if (id === "retreat") session.retreat();
     else if (id === "here") session.challenge.heed(k === 1);
+    else if (id === "sand") session.sand.act(SAND_ACTS[k], x, z);
     else if (pulse(session, this.swarm) !== k) this.astray = true;
   }
 }

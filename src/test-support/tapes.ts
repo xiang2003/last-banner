@@ -8,6 +8,7 @@ import type { MoveVector } from "../game/Input";
 import { Player } from "../game/replay/Player";
 import { pulse, Recorder } from "../game/replay/Recorder";
 import { TICKS, type Tape } from "../game/replay/tape";
+import { SandBot } from "../game/sand/sandBot";
 import { Session, type RunMode } from "../game/Session";
 import { ThronePlayer } from "../game/throne/throneBot";
 import { seededRng } from "../util/rng";
@@ -56,13 +57,15 @@ export function record(field: Field, plan: Plan, seed = 5): { tape: Tape; states
   const bot = new Bot(seed);
   bot.towerAt = 5;
   const master = new ThronePlayer("cunning", seed);
+  const planner = new SandBot(seededRng(seed));
   const stick: MoveVector = { x: 0, z: 0 };
   const states: number[] = [];
   const next = frames(seed);
   let clock = 0;
   for (let second = 1; clock < seconds && session.state !== "dead";) {
     if (session.state === "levelup") {
-      if (session.canReroll && clock % 7 < 1) session.reroll();
+      if (session.sand.on) planner.play(session);
+      else if (session.canReroll && clock % 7 < 1) session.reroll();
       else if (session.canBanish(1) && clock % 5 < 1) session.banish(1);
       else session.choose(session.throne.on ? master.decree(session) : bot.pick(session));
       continue;

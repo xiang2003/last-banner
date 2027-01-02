@@ -466,6 +466,8 @@ export class Army {
       s.leave();
     }
     const byUid = new Map(this.soldiers.map((s) => [s.uid, s]));
+    // (At the sand table they are set down by hand, and that is told there.)
+    const cues = this.stations ? undefined : this.opts.cues;
     this.soldiers = roster.list().map((e) => {
       const existing = byUid.get(e.uid);
       if (existing) return existing;
@@ -477,9 +479,9 @@ export class Army {
         s.position.set(heroX + Math.cos(a) * 1.5, 0, heroZ + Math.sin(a) * 1.5);
       } else {
         s.position.set(mergeX, 0, mergeZ);
-        this.opts.cues?.emit(how, mergeX, mergeZ, 0, e.star);
+        cues?.emit(how, mergeX, mergeZ, 0, e.star);
       }
-      if (Number.isNaN(mergeX)) this.opts.cues?.emit("recruit", s.position.x, s.position.z);
+      if (Number.isNaN(mergeX)) cues?.emit("recruit", s.position.x, s.position.z);
       this.group.add(s.object);
       return s;
     });
@@ -573,7 +575,7 @@ export class Army {
 
   private applyMultipliers(): void {
     const hpMul = this.upgrades.hpMul * (this.tier.dwarf >= 1 ? SYNERGY.dwarfHp : 1);
-    for (const s of this.soldiers) s.setMultipliers(hpMul, this.upgrades.damageMul);
+    for (const s of this.soldiers) s.setMultipliers(hpMul * s.stout, this.upgrades.damageMul * s.post);
   }
 
   /** Draw from `rng` from now on (a new run's own stream). */
@@ -584,6 +586,10 @@ export class Army {
   clear(): void {
     this.within = null;
     this.mortal = false;
+    this.stations = null;
+    this.harm = 1;
+    this.mostAtOnce = Infinity;
+    this.hunts = false;
     this.hornAt = 0;
     this.hornUntil = -Infinity;
     this.chargeUntil = -Infinity;
@@ -646,6 +652,44 @@ export class Army {
     }
   }
 
+  /** 沙盤推演: where each of them stands (by uid). Whoever has such a place keeps it, and the fallen stay down. */
+  stations: ReadonlyMap<number, { readonly x: number; readonly z: number }> | null = null;
+  /** …and how much harder the blows on them are there. */
+  harm = 1;
+  /** No single attack takes more of a soldier's life than this share (沙盤推演: nobody steps aside there). */
+  mostAtOnce = Infinity;
+  /** …until all of the enemy have set out: from then on, whoever has nobody before them goes where there is somebody. */
+  hunts = false;
+
+  /** Everybody is at their station at once, with what it makes of them, and looks at whoever is nearest. */
+  parade(swarm: EnemySwarm): void {
+    this.applyMultipliers();
+    for (const s of this.soldiers) {
+      const spot = this.stations?.get(s.uid);
+      if (!spot) continue;
+      s.position.set(spot.x, 0, spot.z);
+      s.stood.copy(s.position);
+      if (swarm.nearestAlive(spot.x, spot.z, 1, 40, this.target) === 0) continue;
+      const [foe] = this.target;
+      s.face(swarm.x[foe] - spot.x, swarm.z[foe] - spot.z, 10);
+    }
+    this.writeBlockers();
+  }
+
+  /** Nothing of the last fight is left: nobody is hurt, and nothing flies or burns. */
+  renew(): void {
+    this.projectiles.clear();
+    this.zones = this.bursts = this.plagues = 0;
+    this.zOwner.fill(null);
+    this.bOwner.fill(null);
+    this.hunts = false;
+    this.hornAt = this.nextSacrifice = this.rebirthReadyAt = 0;
+    this.hornUntil = this.chargeUntil = this.songUntil = -Infinity;
+    this.shieldTimer = this.smiteTimer = 0;
+    this.aura.clear();
+    for (const s of this.soldiers) s.renew();
+  }
+
   /** Keep every soldier within `radius` of (x, z). */
   confine(x: number, z: number, radius: number): void {
     for (const { position: p } of this.soldiers) {
@@ -690,7 +734,7 @@ export class Army {
 
   /** Hit soldier `s` with an enemy attack (formation and armour apply). */
   hurt(s: Soldier, amount: number, now: number): void {
-    this.wound(s, amount * this.damageTakenMul(s), now);
+    this.wound(s, Math.min(s.maxHp * this.mostAtOnce, amount * this.damageTakenMul(s)), now);
   }
 
   /** The cold takes `share` of max HP off whoever is not `warm`, never below `floor` of it: nobody falls to it. */
@@ -823,7 +867,7 @@ export class Army {
     if (guard && Math.hypot(s.position.x - this.heroX, s.position.z - this.heroZ) <= guard.radius) {
       mul *= guard.damageTakenMul;
     }
-    return mul * this.auraBonus(s, "damageTaken");
+    return mul * this.harm * this.auraBonus(s, "damageTaken");
   }
 
   /** 衝鋒旗: everybody attacks `mul` times as fast until then. */
@@ -967,6 +1011,8 @@ export class Army {
       ? swarm.nearestAlive(sx, sz, 1, f.engage + reach, this.target)
       : swarm.nearestAlive(s.position.x, s.position.z, 1, reach, this.target);
     let t = found > 0 ? this.target[0] : -1;
+    const hunted = t < 0 && this.hunts ? this.quarry(s, swarm) : -1;
+    if (melee) t = Math.max(t, hunted);
     if (t >= 0 && s.cooldown <= 0 && s.way?.aims) t = s.way.aims(s, t, reach, this.field!);
 
     let goalX = sx;
@@ -987,6 +1033,9 @@ export class Army {
         goalX = tx - (ex / d) * stop;
         goalZ = tz - (ez / d) * stop;
       }
+    } else if (hunted >= 0) {
+      goalX = swarm.x[hunted];
+      goalZ = swarm.z[hunted];
     }
 
     const chasing = melee && t >= 0;
@@ -1007,6 +1056,11 @@ export class Army {
       else this.volley(s, t, damage, reach, swarm);
     }
     s.animate(dt, now, s.walking);
+  }
+
+  /** Whoever is nearest to soldier `s`, wherever that is (-1: nobody is left). */
+  private quarry(s: Soldier, swarm: EnemySwarm): number {
+    return swarm.nearestAlive(s.position.x, s.position.z, 1, 40, this.target) > 0 ? this.target[0] : -1;
   }
 
   /** What a hit of soldier `s` is worth just now, with all that spurs it on. */
@@ -1765,6 +1819,7 @@ export class Army {
    * hero when their respawn time is up, weaker still.
    */
   private updateBanners(now: number, hero: Hero): void {
+    if (this.stations) return;
     for (const s of this.soldiers) {
       if (!s.fallen) continue;
       const d = Math.hypot(s.position.x - hero.position.x, s.position.z - hero.position.z);
@@ -1786,6 +1841,15 @@ export class Army {
   private layoutSlots(): void {
     const { slots } = this;
     let n = 0;
+    if (this.stations) {
+      for (const s of this.soldiers) {
+        const spot = this.stations.get(s.uid) ?? s.position;
+        slots[n * 2] = spot.x - this.heroX;
+        slots[n * 2 + 1] = spot.z - this.heroZ;
+        s.slot = n++;
+      }
+      return;
+    }
     for (const s of this.soldiers) if (s.alive && s.def.role === "melee" && !s.def.roams) s.slot = n++;
     for (const s of this.soldiers) if (s.alive && s.def.role !== "melee") s.slot = n++;
     formationSlots(n, this.formation, slots, this.room);

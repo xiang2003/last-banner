@@ -48,6 +48,8 @@ export class Risen {
   /** What the last one was who rose (the swarm's kind; −1: nobody yet), and the wait for the tower's next. */
   last = -1;
   private bones = 0;
+  /** No more at once than this, whatever his level. */
+  private few = Infinity;
   /** How many enemies have each of them by the throat, this step. */
   private readonly held = new Uint8Array(RISEN.room);
   private readonly home = { x: 0, z: 0 };
@@ -56,9 +58,10 @@ export class Risen {
 
   /**
    * A new run, with a hero who raises the fallen or not. `bones`: whose bones lie under the floor (where
-   * nobody has fallen yet; the swarm's kind).
+   * nobody has fallen yet; the swarm's kind). `few`: no more of them at once.
    */
-  reset(raises: boolean, source: string, bones = -1): void {
+  reset(raises: boolean, source: string, bones = -1, few = Infinity): void {
+    this.few = few;
     this.raises = raises;
     this.source = source;
     this.t = 0;
@@ -77,7 +80,7 @@ export class Risen {
 
   /** How many may stand at once now. */
   get most(): number {
-    return risenMost(this.host.level());
+    return Math.min(this.few, risenMost(this.host.level()));
   }
 
   /** Enemy `i` has fallen at (x, z). */
